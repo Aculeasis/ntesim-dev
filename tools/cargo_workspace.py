@@ -1,5 +1,11 @@
-"""Cargo edges shared by architecture checks and affected-package selection."""
+"""Cargo workspace inputs shared by builds, architecture checks and checkpoint selection."""
 import tomllib
+
+
+def is_runtime_source(path):
+    """Match crate sources included in the embedded engine identity."""
+    return (path.suffix == ".rs" and "tests" not in path.parts
+            and path.stem != "tests" and not path.stem.endswith("_tests"))
 
 
 def dependencies(manifest, workspace):

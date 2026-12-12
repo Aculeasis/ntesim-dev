@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tomllib
+from cargo_workspace import is_runtime_source
 from tool_output import run_logged
 from cpu_limit import limit_cpus
 
@@ -62,8 +63,7 @@ def engine_source_sha256():
     """Identity shared by builds and checks that reject stale release artifacts."""
     fingerprint = hashlib.sha256()
     runtime_sources = [path for path in (ROOT / "crates").rglob("*.rs")
-                       if "tests" not in path.relative_to(ROOT).parts
-                       and path.stem != "tests" and not path.stem.endswith("_tests")]
+                       if is_runtime_source(path.relative_to(ROOT))]
     engine_files = [ROOT / "Cargo.toml", ROOT / "Cargo.lock", ROOT / "rust-toolchain.toml"] + runtime_sources + sorted((ROOT / "crates").rglob("Cargo.toml"))
     engine_files += sorted((ROOT / "presets/research").glob("*.csv")) + sorted((ROOT / "presets/research").glob("*.json"))
     for path in sorted(engine_files):

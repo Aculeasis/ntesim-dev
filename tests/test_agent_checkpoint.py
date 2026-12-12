@@ -15,6 +15,10 @@ import checkpoint
 from verification_workspace import temporary_directory
 
 
+def fixture_url(port, host="localhost", scheme="http"):
+    return f"{scheme}://{host}:{port}"
+
+
 class CheckpointTests(unittest.TestCase):
     def setUp(self):
         self.workspace = temporary_directory(prefix="checkpoint space-")
@@ -632,15 +636,36 @@ class CheckpointTests(unittest.TestCase):
             calls.append(kwargs["env"])
             return 0
         with patch.object(checkpoint, "check_plan", return_value=[checked]):
-            for value in ("first-sandbox", "second-sandbox"):
+            for port, value in enumerate(("first-sandbox", "second-sandbox"), 11000):
+                gateway = fixture_url(port)
                 with patch.dict(os.environ, {"TEMP": value, "TMP": value,
+                                             "CODEX_TOOL_CALL_ID": value, "SHLVL": str(port),
+                                             "CODEX_NETWORK_PROXY_ACTIVE": "1",
+                                             "HTTP_PROXY": gateway, "npm_config_proxy": gateway,
+                                             "ALL_PROXY": fixture_url(port + 10, scheme="socks5"),
                                              **({"LOCALAPPDATA": value} if os.name == "nt" else {})}):
                     self.assertEqual(checkpoint.run_checkpoint(self.root, execute=execute), 0)
         self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["CODEX_TOOL_CALL_ID"], "first-sandbox")
+        self.assertEqual(calls[0]["HTTP_PROXY"], fixture_url(11000))
         for key in ("TEMP", "TMP", "LOCALAPPDATA") if os.name == "nt" else ("TEMP", "TMP"):
             path = Path(calls[0][key])
             self.assertTrue(path.is_relative_to(self.root))
             self.assertTrue(path.is_dir())
+
+    def test_environment_key_preserves_user_settings(self):
+        def fingerprint(**env):
+            with patch.dict(os.environ, env, clear=True):
+                return checkpoint.check_environment_fingerprint(self.root)
+
+        for active, host in (("0", "localhost"), ("1", "example.invalid")):
+            with self.subTest(active=active, host=host):
+                self.assertNotEqual(
+                    fingerprint(CODEX_NETWORK_PROXY_ACTIVE=active, HTTP_PROXY=fixture_url(11000, host)),
+                    fingerprint(CODEX_NETWORK_PROXY_ACTIVE=active, HTTP_PROXY=fixture_url(11001, host)))
+        managed = {"CODEX_NETWORK_PROXY_ACTIVE": "1", "HTTP_PROXY": fixture_url(11000)}
+        for setting in ("RUSTFLAGS", "CARGO_HTTP_PROXY", "NO_PROXY"):
+            self.assertNotEqual(fingerprint(**managed), fingerprint(**managed, **{setting: "custom"}))
 
     def test_granular_package_caching_skips_unchanged_upstream_packages(self):
         self.change_readme()
@@ -674,7 +699,8 @@ class CheckpointTests(unittest.TestCase):
 
             # Change only research: content is skipped, only research runs
             source_research.write_text("fn research_v2() {}", encoding="utf-8")
-            self.assertEqual(checkpoint.run_checkpoint(self.root, execute=execute), 0)
+            with patch.dict(os.environ, {"CODEX_TOOL_CALL_ID": "another-call"}):
+                self.assertEqual(checkpoint.run_checkpoint(self.root, execute=execute), 0)
             self.assertEqual(len(calls), 3)
             self.assertIn("ntesim-research", calls[2])
             self.assertNotIn("ntesim-content", calls[2])
@@ -708,31 +734,42 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual(checkpoint.game_script_checks(self.root, [compiler.replace(".rs", "_tests.rs")],
                                                        full=False), [])
 
-    def test_native_build_caching_and_artifact_invalidation(self):
+    def test_build_cache_tracks_produced_artifacts(self):
         self.change_readme()
         native = self.root / ("target/debug/ntesim.exe" if os.name == "nt" else "target/debug/ntesim")
         native.parent.mkdir(parents=True, exist_ok=True)
-        native.write_bytes(b"binary-v1")
-        checked = checkpoint.check("native-build", ["python", "tools/cargo.py", "build",
-                                                    "-p", "ntesim-cli", "--locked", "--offline"])
+        wasm = self.root / "target/wasm-bindgen/ntesim_wasm_bg.wasm"
+        wasm.parent.mkdir(parents=True)
+        bindings = wasm.with_name("bindings.js")
+        outputs = {"native-build": (native,), "wasm-build": (wasm, bindings)}
+        checks = [checkpoint.check(name, ["python", name]) for name in outputs]
         calls = []
+        generation = 0
         def execute(command, **kwargs):
-            calls.append(command)
+            nonlocal generation
+            generation += 1
+            name = command[-1]
+            calls.append(name)
+            for path in outputs[name]:
+                path.write_bytes(str(generation).encode())
             return 0
 
-        with patch.object(checkpoint, "check_plan", return_value=[checked]):
-            # First run executes build
-            self.assertEqual(checkpoint.run_checkpoint(self.root, execute=execute), 0)
-            self.assertEqual(len(calls), 1)
+        def check_twice(*expected):
+            calls.clear()
+            for _ in range(2):
+                self.assertEqual(checkpoint.run_checkpoint(self.root, execute=execute), 0)
+                self.assertEqual(calls, list(expected))
 
-            # Second run with unchanged binary and sources reuses cache
-            self.assertEqual(checkpoint.run_checkpoint(self.root, execute=execute), 0)
-            self.assertEqual(len(calls), 1)
-
-            # Deleting the artifact invalidates cache and triggers rebuild
-            native.unlink()
-            self.assertEqual(checkpoint.run_checkpoint(self.root, execute=execute), 0)
-            self.assertEqual(len(calls), 2)
+        with patch.object(checkpoint, "check_plan", return_value=checks):
+            # A zero exit without outputs must not authorize skipping either build.
+            self.assertEqual(checkpoint.run_checkpoint(self.root, execute=lambda *args, **kw: 0), 0)
+            check_twice("native-build", "wasm-build")
+            native.write_bytes(b"modified")
+            check_twice("native-build")
+            bindings.unlink()
+            check_twice("wasm-build")
+            wasm.write_bytes(b"modified")
+            check_twice("wasm-build")
 
 
 if __name__ == "__main__":

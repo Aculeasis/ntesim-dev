@@ -11,7 +11,7 @@ import time
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from cargo_workspace import package_graph
+from cargo_workspace import is_runtime_source, package_graph
 from cpu_limit import limit_cpus
 from file_checks import check_syntax, link_errors, markdown_errors, repository_markdown_files
 from source_matches import language, merged, new_matches
@@ -19,6 +19,13 @@ from tool_output import run_logged
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = 5
+BUILD_PACKAGES = {"native-build": "ntesim-cli", "wasm-build": "ntesim-wasm"}
+PROXY_ALIASES = {
+    "HTTP_PROXY", "HTTPS_PROXY", "FTP_PROXY", "ALL_PROXY", "WS_PROXY", "WSS_PROXY",
+    "BUNDLE_HTTP_PROXY", "BUNDLE_HTTPS_PROXY", "DOCKER_HTTP_PROXY", "DOCKER_HTTPS_PROXY",
+    "NPM_CONFIG_HTTP_PROXY", "NPM_CONFIG_HTTPS_PROXY", "NPM_CONFIG_PROXY", "PIP_PROXY",
+    "YARN_HTTPS_PROXY", "YARN_HTTP_PROXY",
+}
 
 DEFAULT_CRATE_UPSTREAM = {
     "ntesim-contracts": {"ntesim-contracts"},
@@ -57,7 +64,7 @@ def package_test_inputs(root, package_name, files):
     closure = crate_upstream_closure(edges, package_name)
     pkg_dirs = DEFAULT_PACKAGE_OWNERS | {pkg: owner for owner, pkg in packages.items()}
     prefixes = [f"crates/{pkg_dirs[pkg]}/" for pkg in closure if pkg in pkg_dirs]
-    exact = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "tools/cargo.py",
+    exact = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml", "tools/cargo.py",
              "tools/cargo_workspace.py", "tools/checkpoint.py", "tools/cpu_limit.py", "tools/tool_output.py"}
     if closure.intersection({"ntesim-data", "ntesim-content", "ntesim-research", "ntesim-cli", "ntesim-wasm"}):
         prefixes.append("data/")
@@ -204,7 +211,8 @@ def affected_packages(root, changed, bundled, all_packages, wasm):
     owners = {name.split("/")[1] for name in changed if name.startswith("crates/") and len(name.split("/")) > 2}
     if bundled:
         owners.add("data")
-    if all_packages or any(name in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml") for name in changed):
+    if all_packages or any(name in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml")
+                           for name in changed):
         owners = {path.name for path in (root / "crates").iterdir() if (path / "Cargo.toml").is_file()}
     packages, edges = package_graph(root)
     affected = {packages[owner] for owner in owners if owner in packages}
@@ -326,14 +334,19 @@ def covers_check(completed, required):
     return set(expected[6::2]).issubset(command[6::2])
 
 
-def check_inputs(item, files):
+def check_inputs(item, files, root=ROOT):
     name = item["name"]
     if name in ("repository-privacy", "local-links-and-formats", "structured-syntax", "markdown-links"):
         return None
-    if name == "native-build":
-        return package_test_inputs(ROOT, "ntesim-cli", files)
-    if name == "wasm-build":
-        return package_test_inputs(ROOT, "ntesim-wasm", files)
+    if name in BUILD_PACKAGES:
+        inputs = package_test_inputs(root, BUILD_PACKAGES[name], files)
+        # Both binaries embed cargo.py's workspace-wide engine source hash.
+        for path, value in files.items():
+            if path.startswith("crates/") and (path.endswith("/Cargo.toml") or is_runtime_source(Path(path))):
+                inputs[path] = value
+        if name == "wasm-build" and "tools/wasm_bindings.py" in files:
+            inputs["tools/wasm_bindings.py"] = files["tools/wasm_bindings.py"]
+        return inputs
     if name == "rust-format":
         prefixes = ("crates/",)
         exact = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "rustfmt.toml", ".rustfmt.toml"}
@@ -363,6 +376,8 @@ def check_inputs(item, files):
     else:
         return None
     exact.update(("tools/checkpoint.py", "tools/cpu_limit.py", "tools/tool_output.py"))
+    if name in ("rust-tests", "rust-quality"):
+        exact.update((".cargo/config.toml", "tools/cargo_workspace.py"))
     if name in ("web-types", "web-format"):
         exact.add("tools/studio_build.py")
     return {path: value for path, value in files.items() if path in exact or path.startswith(prefixes)}
@@ -372,13 +387,20 @@ def artifact_inputs(root, item):
     if item["name"] not in ("web-tests", "wasm-smoke", "native-wasm-parity", "native-build", "wasm-build") and not item["name"].startswith("oracle:"):
         return {}
     native = "target/debug/ntesim.exe" if os.name == "nt" else "target/debug/ntesim"
-    names = (native,)
+    names = () if item["name"] == "wasm-build" else (native,)
     if item["name"] not in ("oracle:tools/verify_game_runner_cli.py", "native-build"):
         names += ("target/wasm-bindgen/ntesim_wasm_bg.wasm", "target/wasm-bindgen/bindings.js")
     if item["name"] == "native-wasm-parity":
         names += ("cache/reviews/q10-research-batch/pilot-request.json",)
-    return {name: hashlib.sha256((root / name).read_bytes()).hexdigest() if (root / name).is_file()
-            else None for name in names}
+    artifacts = {}
+    for name in names:
+        path = root / name
+        if path.is_file():
+            with path.open("rb") as stream:
+                artifacts[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+        else:
+            artifacts[name] = None
+    return artifacts
 
 
 def check_environment(root):
@@ -393,6 +415,10 @@ def check_environment(root):
 
 def check_environment_fingerprint(root):
     env = check_environment(root)
+    # Only the managed gateway's port rotates. Keep the actual URL in child processes.
+    gateways = set()
+    if env.get("CODEX_NETWORK_PROXY_ACTIVE") == "1":
+        gateways = {env.get(key) for key in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY")}
     ephemeral_prefixes = ("ANTIGRAVITY_", "EFC_", "RPC_")
     ephemeral_suffixes = ("PORT", "_PORT")
     filtered = {}
@@ -401,13 +427,21 @@ def check_environment_fingerprint(root):
             continue
         if key in ("_TEMP", "_TMP", "_LOCALAPPDATA", "FPS_BROWSER_APP_PROFILE_STRING", "FPS_BROWSER_USER_PROFILE_STRING"):
             continue
+        if key in ("CODEX_TOOL_CALL_ID", "CODEX_SESSION_ID", "CODEX_THREAD_ID", "SHLVL", "_"):
+            continue
+        if value in gateways and key.upper() in PROXY_ALIASES:
+            value = re.sub(r"^((?:https?|socks5h?)://(?:127\.0\.0\.1|localhost|\[::1\])):\d+(/?)$",
+                           r"\1:managed\2", value, flags=re.IGNORECASE)
         filtered[key] = value
     return filtered
 
 
 def check_key(root, item, files):
-    inputs = check_inputs(item, files)
+    inputs = check_inputs(item, files, root)
     if inputs is None:
+        return None
+    artifacts = artifact_inputs(root, item)
+    if item["name"] in BUILD_PACKAGES and None in artifacts.values():
         return None
     binary = shutil.which(sys.executable if item["command"][0] == "python" else item["command"][0])
     identity = None
@@ -416,7 +450,7 @@ def check_key(root, item, files):
         identity = [str(Path(binary).resolve()), stat.st_size, stat.st_mtime_ns]
     environment = check_environment_fingerprint(root)
     value = {"version": VERSION, "root": str(root.resolve()), "check": item, "files": inputs,
-             "artifacts": artifact_inputs(root, item), "environment": environment,
+             "artifacts": artifacts, "environment": environment,
              "python": sys.version, "binary": identity}
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode("utf-8")).hexdigest()
 
@@ -615,6 +649,9 @@ class CheckRun:
             before = time.perf_counter()
             status = self.execute(command, cwd=self.root, env=env, label="checkpoint-" + name)
             self.record(name, before, status)
+        if not status and name in BUILD_PACKAGES:
+            # Bind the outputs just produced to the original source snapshot.
+            key = check_key(self.root, item, self.files)
         if not status and key is not None:
             self.completed[key] = item
         return status

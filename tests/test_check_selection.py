@@ -42,6 +42,7 @@ class CheckSelectionTests(unittest.TestCase):
              {"wasm-build", "web-tests", "validate-script:presets/studio/s2.nte"}),
             (("crates/wasm/js/wire.js",), {"web-tests", "wasm-build", "native-wasm-parity"}, set()),
             (("Cargo.lock",), {"wasm-build", "wasm-smoke"}, {"web-tests"}),
+            ((".cargo/config.toml",), {"rust-tests", "native-build", "wasm-build", "wasm-smoke"}, {"web-tests"}),
         ]
         for paths, required, excluded in cases:
             with self.subTest(paths=paths):
@@ -148,6 +149,7 @@ class CheckSelectionTests(unittest.TestCase):
 
     def test_dependency_scopes_keep_unknown_checks_uncached_and_include_new_paths(self):
         files = {name: {"sha256": name} for name in ("crates/core/src/lib.rs", "web/src/App.tsx",
+                 "crates/cli/src/main.rs", "crates/wasm/src/lib.rs", ".cargo/config.toml", "tools/wasm_bindings.py",
                  "docs/NTE_DSL.md", "data/package.json", "crates/research/tests/fixtures/profile-variants.csv", "presets/research/variants.csv", "README.md", "tools/checkpoint.py", "tools/browser_distribution.py", "tools/studio_teams.mts",
                  "tools/native_distribution.py", "tools/studio_build.py", "tools/pages_deploy.py",
                  ".github/workflows/deploy-pages.yml", "LICENSE", "licenses/pcg32-NOTICE.txt")}
@@ -182,6 +184,12 @@ class CheckSelectionTests(unittest.TestCase):
         wasm = checkpoint.check_inputs(checkpoint.check("wasm-build", ["python"]), files)
         self.assertIn("crates/core/src/lib.rs", wasm)
         self.assertNotIn("README.md", wasm)
+        for inputs in (native, wasm, runtime, checkpoint.package_test_inputs(ROOT, "ntesim-core", files)):
+            self.assertIn(".cargo/config.toml", inputs)
+        self.assertIn("crates/cli/src/main.rs", wasm)
+        self.assertIn("crates/wasm/src/lib.rs", native)
+        self.assertIn("tools/wasm_bindings.py", wasm)
+        self.assertNotIn("tools/wasm_bindings.py", native)
 
     def test_granular_package_upstream_closures_and_inputs(self):
         _, edges = checkpoint.package_graph(ROOT)
