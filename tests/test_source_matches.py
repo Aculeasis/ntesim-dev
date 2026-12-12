@@ -51,7 +51,7 @@ class SourceMatchTests(unittest.TestCase):
                          [(("b/secondary.rs", 1, 5), ("a/secondary.rs", 1, 5), "same structure after renaming")])
 
     def test_rust_advisory_keeps_literal_match_selectors(self):
-        for selector, other in [('"melee"', '"burst"'), ("1", "2")]:
+        for selector, other in [('"melee"', '"burst"'), ("1", "2"), ('Err("a")', 'Err("b")')]:
             with self.subTest(selector=selector):
                 source = f'fn apply(input: Input) {{ match input {{ {selector} => commit(input), _ => cancel() }} }}'
                 owner = [("a.rs", source)]
@@ -61,11 +61,71 @@ class SourceMatchTests(unittest.TestCase):
                 self.assertEqual(list(new_matches([("b.rs", renamed)], [], owner)),
                                  [(("b.rs", 1, 1), ("a.rs", 1, 1), "same structure after renaming")])
 
+    def test_rust_validation_survives_reworded_nested_diagnostics(self):
+        for error in ('failure("Duplicate field", loc)', 'format!("Duplicate field {}", key)'):
+            source = f"fn check(key: Key) {{ if seen.insert(key).is_some() {{ return Err({error}); }} }}"
+            renamed = source.replace("seen", "visited").replace("Duplicate field", "Repeated input")
+            with self.subTest(error=error):
+                self.assertEqual(list(new_matches([("b.rs", renamed)], [], [("a.rs", source)])),
+                                 [(("b.rs", 1, 1), ("a.rs", 1, 1), "same structure after renaming")])
+
+    def test_rust_fixture_values_distinguish_cases_without_hiding_a_real_copy(self):
+        source = '''fn first_cast() {
+    let pair = Cast { character: "mint", weapon: "fork_a", delay: 10 }.run();
+    assert_eq!(pair.report["hits"], 2);
+    pair.assert_damage(4, 25);
+}'''
+        renamed = source.replace("first_cast", "second_cast").replace("pair", "run_pair")
+        for value, other in [('"mint"', '"zero"'), ('"hits"', '"ticks"'), ("10", "20"), ("25", "50")]:
+            with self.subTest(value=value):
+                different = source.replace(value, other)
+                self.assertEqual(list(new_matches([("b.rs", renamed)], [], [("a.rs", different)])), [])
+                # The first similar case must not take ownership of a different fixture's copy.
+                owners = [("a.rs", different), ("original.rs", source)]
+                self.assertEqual(list(new_matches([("b.rs", renamed)], [], owners)),
+                                 [(("b.rs", 1, 5), ("original.rs", 1, 5), "same structure after renaming")])
+
+    def test_rust_literal_tables_and_embedded_files_are_distinct(self):
+        def table(value):
+            rows = ", ".join([f"({value}, {value}, {value})"] * 12)
+            return f"fn cases() {{ for (a, b, c) in [{rows}] {{ check(a, b, c); }} }}"
+
+        loader = 'fn load() -> Input { json::parse(include_bytes!(concat!(env!("ROOT"), "/a.json"))).unwrap() }'
+        for source, other in [(table("1"), table('"one"')), (table("1"), table("2")),
+                              (loader, loader.replace("a.json", "b.json"))]:
+            with self.subTest(source=source):
+                self.assertEqual(list(new_matches([("b.rs", other)], [], [("a.rs", source)])), [])
+                self.assertTrue(list(new_matches([("b.rs", source)], [], [("a.rs", source)])))
+
+    def test_rust_long_parameters_do_not_crowd_the_body_out_of_the_match(self):
+        params = ", ".join(f"arg{i}: Option<&str>" for i in range(7))
+        source = f"fn apply({params}) {{ let mut state = arg0.prepare().unwrap(); state.commit(arg1); }}"
+        owner = [("a.rs", source)]
+        renamed = source.replace("arg", "value").replace("state", "result")
+        self.assertEqual(list(new_matches([("b.rs", renamed.replace("commit", "cancel"))], [], owner)), [])
+        self.assertEqual(list(new_matches([("b.rs", renamed)], [], owner)),
+                         [(("b.rs", 1, 1), ("a.rs", 1, 1), "same structure after renaming")])
+
+    def test_numeric_separators_and_literal_types(self):
+        examples = [
+            ("rs", "fn sum(value: u64) -> u64 { value.checked_add(1000).unwrap() }"),
+            ("ts", "function sum(value: number) { return Math.floor(value) + 1000; }"),
+            ("py", "def total(value):\n    whole = int(value)\n    return max(whole, 1000)\n"),
+        ]
+        for suffix, source in examples:
+            with self.subTest(suffix=suffix):
+                owner = [("a." + suffix, source)]
+                formatted = [("b." + suffix, source.replace("1000", "1_000"))]
+                different = [("b." + suffix, source.replace("1000", '"1000"'))]
+                self.assertTrue(list(new_matches(formatted, [], owner)))
+                self.assertEqual(list(new_matches(different, [], owner)), [])
+
     def test_js_advisory_compares_bodies_after_destructured_parameters(self):
         for signature in (
             "({ a, b, c, d, e, f, })",
             "({ a, b, c, d, e, f, }: { [key: string]: number }): { result: number }",
             "({ a, b, c, d, e, f, } = defaults({ a: 1 }))",
+            "(a: number, b: number, " + ", ".join(f"arg{i}: number" for i in range(13)) + ")",
         ):
             with self.subTest(signature=signature):
                 header = "function total" + signature + " {\n"

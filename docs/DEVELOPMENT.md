@@ -72,10 +72,8 @@ The lookup in `characters/packet_semantics.rs` classifies summon tags only.
 Override eligibility if a kit needs a restriction. Check `python tools/cargo.py test -p ntesim-content --locked --offline -- blackbird_cycle`
 for an independent example of exact grants, primary groups and caps.
 
-`python tools/checkpoint.py run` flags possible new duplicates. These warnings
-are advisory. Compare both reported ranges and their callers before sharing
-code. The [scanner](../tools/source_matches.py) can miss equivalent logic
-across languages or flag independent test oracles.
+Duplicate warnings from `python tools/checkpoint.py run` are advisory.
+Compare both reported ranges and their callers before sharing code.
 
 ## Evidence and modeling
 

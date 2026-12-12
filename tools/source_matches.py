@@ -15,6 +15,7 @@ KEYWORDS = frozenset("""
     of pub raise ref return self static struct super switch this throw trait true try
     type typeof undefined use var where while with yield
 """.split())
+WINDOW = 72
 # Preserve literal boundaries, including Rust lifetimes vs character literals.
 COMMON = r'(?P<string>"(?:[^"\\]|\\.)*"|\x27(?:[^\x27\\\n]|\\.)\x27)|(?P<word>[\w$]+)|(?P<op>\S)'
 BLOCK = r'/\*.*?\*/'
@@ -50,6 +51,16 @@ def tokens(lang, text):
         line = last
 
 
+def rust_diagnostic(words, i):
+    """Recognize leading messages in Err(...), Err(builder(...)) and panic sites."""
+    if i < 2 or words[i - 1] != "(" or words[i + 1:i + 4] == (")", "=", ">"):
+        return False
+    callee = i - 3 if words[i - 2] == "!" else i - 2
+    if callee >= 0 and words[callee] in ("Err", "expect", "panic"):
+        return True
+    return callee >= 2 and words[callee - 2:callee] == ("Err", "(")
+
+
 def match_key(lang, words):
     names = {}
     shape = []
@@ -61,27 +72,32 @@ def match_key(lang, words):
             )
             if not qualified:
                 word = names.setdefault(word, len(names))
-        elif word[0].isdigit() or word[0] in "\"'`" or '"' in word:
-            # A literal selecting a Rust match arm identifies the dispatched case.
-            if not (lang == "rust" and words[i + 1:i + 3] == ("=", ">")):
-                word = "#literal"
+        elif word[0].isdigit():
+            word = word.replace("_", "") if lang == "rust" else "#number"
+        elif word[0] in "\"'`" or '"' in word:
+            # Rust literals identify fixture inputs, field keys and expected results.
+            # A reworded diagnostic still belongs to the same validation logic.
+            if lang != "rust":
+                word = "#string"
+            elif rust_diagnostic(words, i):
+                word = "#diagnostic"
         shape.append(word)
     return lang, tuple(shape)
 
 
-def rust_has_logic(chunk):
-    """Look past the signature for computation, control flow or multiple calls."""
+def rust_body_start(chunk):
     brackets = 0
     for start, word in enumerate(chunk):
         brackets += (word == "[") - (word == "]")
         if word == ";" and not brackets:  # Trait method without a body.
-            return False
+            return None
         if word == "{" and not brackets:
-            break
-    else:
-        return False
+            return start
+    return None
 
-    body = chunk[start + 1:]
+
+def rust_has_logic(body):
+    """Look past the signature for computation, control flow or multiple calls."""
     # A relative delegate can also short-circuit before a simple fallback
     # (e.g. accept a handled input, otherwise compare it with one enum variant).
     guarded = body[:2] == ["if", "super"] and "{" in body and body[body.index("{") - 1] == "?"
@@ -144,30 +160,31 @@ def spans(path, text):
             continue
         if lang == "css" and words[i:i + 2] == ["@", "import"]:
             continue
-        chunk = words[i:i + 72]
+        chunk = words[i:i + WINDOW]
         if definition:
             if lang == "python":
                 end = ends[stream[i][1]]
                 while stream[i + len(chunk) - 1][1] > end:
                     chunk.pop()
             else:
-                start = js_body_start(chunk) if lang == "js" else 0
-                if start is None or start + 1 >= len(chunk):
+                start = js_body_start(chunk) if lang == "js" else rust_body_start(chunk)
+                if start is None:
                     continue
+                # Give the implementation its own window even with a long signature.
+                chunk = words[i:i + start + 1 + WINDOW]
                 chunk = chunk[:group_end(chunk, start, "{", "}")]
+                if lang == "rust" and not rust_has_logic(chunk[start + 1:]):
+                    continue
         # Do not let coincidental adjacency of imports and signatures create
         # new copies when a helper between them is removed.
         if not definition and lang != "css" and any(
             boundary in chunk for boundary in ("fn", "def", "function", "import", "use")
         ):
             continue
-        if len(chunk) < (16 if definition else 72):
+        if len(chunk) < (16 if definition else WINDOW):
             continue
-        if lang == "rust":
-            if definition and not rust_has_logic(chunk):
-                continue
-            if not definition and ("mod" in chunk or chunk.count("const") > 1):
-                continue
+        if lang == "rust" and not definition and ("mod" in chunk or chunk.count("const") > 1):
+            continue
         location = (path, stream[i][1], stream[i + len(chunk) - 1][2])
         yield (lang, tuple(chunk)), location
 
