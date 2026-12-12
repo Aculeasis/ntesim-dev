@@ -93,7 +93,15 @@ python tools/cargo.py test -p ntesim-content mint --locked --offline
 
 Wrap other finite tests, verifiers, generators and acquisition commands with `tools/check.py`. Prefer focused checks after a batch; read targeted failure-log sections instead of dumping full reports. `cargo run`/metadata and interactive web dev preserve their normal output contracts. `check.py` is for exit-code-based checks, not for piping machine-readable reports to another program.
 
-`tools/python_tests.py` runs all Python test files in isolated processes, at most four at once on the inherited four-CPU affinity. Use `--pattern test_agent_checkpoint.py` for a focused file; failure output and exit codes are preserved. Kit verifiers write current run outputs under `cache/`; `--refresh-receipt` can retain a cache copy under `cache/reviews/`.
+`tools/python_tests.py` runs all Python test files in isolated processes, at most four at once on the inherited four-CPU affinity. Use `--pattern test_agent_checkpoint.py` for a focused file. Failure output and exit codes are preserved.
+
+`python tools/ntetool.py verify --list` lists matching Python verifiers and succeeds even when the list is empty. Execution with no matches exits 1. The `verify kit` and `verify weapon` commands and their direct aliases suggest Rust tests when their suites are empty. Run the suggested checks separately. These examples cover character kits and weapon critical-hit cycles.
+
+```sh
+python tools/cargo.py test -p ntesim-content --lib _kit::
+python tools/cargo.py test -p ntesim-content --lib weapon_critical_cycles
+```
+
 ## Current CLI examples
 
 `target/debug/ntesim.exe inspect-script presets/studio/s1.nte` returns the entire ordered party, canonical equipment IDs, exact compiled static stats and initial resources without running the rotation. `compile-script` returns that party alongside an executable live source artifact or source diagnostics; `validate-script` returns diagnostics only. [Script API](../openspec/specs/script-inspection/reference.md) defines null/zero, coordinate and failure semantics.

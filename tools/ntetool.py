@@ -18,6 +18,8 @@ from cpu_limit import limit_cpus
 
 ROOT = Path(__file__).resolve().parents[1]
 
+OWNER_TEST_FILTERS = {"kits": "_kit::", "weapons": "weapon_critical_cycles"}
+
 # Known weapon verifier mappings to friendly short names
 WEAPON_ALIASES = {
     "far_side_moon": "verify_far_side_moon.py",
@@ -108,10 +110,23 @@ def run_single(verifier: Path, verbose: bool = False) -> tuple[Path, bool, float
 def run_suite(
     verifiers: list[Path],
     *,
+    category: str | None = None,
     workers: int = 4,
     fail_fast: bool = False,
     verbose: bool = False,
 ) -> int:
+    if not verifiers:
+        print("No checks ran. No verifiers matched the given target or filters.", file=sys.stderr)
+        if category in OWNER_TEST_FILTERS:
+            print(
+                f"Example Rust tests for {category}: "
+                f"python tools/cargo.py test -p ntesim-content --lib {OWNER_TEST_FILTERS[category]}",
+                file=sys.stderr,
+            )
+        else:
+            print("Use --list to inspect available verifiers.", file=sys.stderr)
+        return 1
+
     workers = max(1, min(4, workers))
     print(f"Running {len(verifiers)} verifier(s) with {workers} worker(s)...")
 
@@ -256,12 +271,12 @@ def cmd_verify_kit(args: argparse.Namespace) -> int:
     run_all = getattr(args, "all", False) or target in ("all", None)
 
     if run_all:
-        verifiers = list(kits.values())
-        return run_suite(verifiers, workers=getattr(args, "jobs", 4), verbose=getattr(args, "verbose", False))
+        return run_suite(list(kits.values()), category="kits", workers=args.jobs, verbose=args.verbose)
 
     target = target.lower().strip()
     if target not in kits:
-        print(f"Error: Unknown character kit '{target}'. Available: {', '.join(sorted(kits))}", file=sys.stderr)
+        available = ", ".join(sorted(kits)) or "(none)"
+        print(f"Error: Unknown character kit '{target}'. Available: {available}", file=sys.stderr)
         return 1
 
     path = kits[target]
@@ -286,7 +301,7 @@ def cmd_verify_weapon(args: argparse.Namespace) -> int:
 
     if run_all:
         unique_paths = sorted(set(weapons.values()))
-        return run_suite(unique_paths, workers=getattr(args, "jobs", 4), verbose=getattr(args, "verbose", False))
+        return run_suite(unique_paths, category="weapons", workers=args.jobs, verbose=args.verbose)
 
     target = target.lower().strip()
     matched = None
@@ -299,7 +314,8 @@ def cmd_verify_weapon(args: argparse.Namespace) -> int:
             matched = candidates[0]
 
     if not matched:
-        print(f"Error: Unknown weapon verifier '{target}'. Available aliases: {', '.join(sorted(weapons))}", file=sys.stderr)
+        available = ", ".join(sorted(weapons)) or "(none)"
+        print(f"Error: Unknown weapon verifier '{target}'. Available aliases: {available}", file=sys.stderr)
         return 1
 
     v, passed, duration, output = run_single(matched, verbose=True)
@@ -352,7 +368,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # verify kit
     kit_p = verify_sub.add_parser("kit", help="Verify character kits")
-    kit_p.add_argument("character", nargs="?", default=None, help="Character name (e.g. mint, aurelia) or 'all'")
+    kit_p.add_argument("character", nargs="?", default=None, help="Character name from --list or 'all'")
     kit_p.add_argument("--all", action="store_true", help="Run all character kits")
     kit_p.add_argument("--list", "-l", action="store_true", help="List available character kits")
     kit_p.add_argument("--jobs", "-j", type=int, default=4, help="Max workers (1-4, default: 4)")
@@ -360,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # verify weapon
     wep_p = verify_sub.add_parser("weapon", help="Verify weapon mechanics")
-    wep_p.add_argument("weapon", nargs="?", default=None, help="Weapon name or alias (e.g. far_side_moon, koinobori) or 'all'")
+    wep_p.add_argument("weapon", nargs="?", default=None, help="Weapon name or alias from --list or 'all'")
     wep_p.add_argument("--all", action="store_true", help="Run all weapon verifiers")
     wep_p.add_argument("--list", "-l", action="store_true", help="List available weapon verifiers")
     wep_p.add_argument("--jobs", "-j", type=int, default=4, help="Max workers (1-4, default: 4)")
@@ -379,14 +395,14 @@ def main(argv: list[str] | None = None) -> int:
 
     # Top-level direct aliases
     kit_direct = sub.add_parser("verify-kit", help="Verify character kits")
-    kit_direct.add_argument("character", nargs="?", default=None, help="Character name or 'all'")
+    kit_direct.add_argument("character", nargs="?", default=None, help="Character name from --list or 'all'")
     kit_direct.add_argument("--all", action="store_true", help="Run all character kits")
     kit_direct.add_argument("--list", "-l", action="store_true", help="List available character kits")
     kit_direct.add_argument("--jobs", "-j", type=int, default=4, help="Max workers (1-4, default: 4)")
     kit_direct.add_argument("--verbose", "-v", action="store_true", help="Verbose output")
 
     wep_direct = sub.add_parser("verify-weapon", help="Verify weapon mechanics")
-    wep_direct.add_argument("weapon", nargs="?", default=None, help="Weapon name or 'all'")
+    wep_direct.add_argument("weapon", nargs="?", default=None, help="Weapon name or alias from --list or 'all'")
     wep_direct.add_argument("--all", action="store_true", help="Run all weapon verifiers")
     wep_direct.add_argument("--list", "-l", action="store_true", help="List available weapon verifiers")
     wep_direct.add_argument("--jobs", "-j", type=int, default=4, help="Max workers (1-4, default: 4)")
@@ -442,10 +458,6 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  [{categorize(v):<9}] {v.name}")
             return 0
 
-        if not verifiers:
-            print("No verifiers matched the given target or filters.")
-            return 1
-
         if len(verifiers) == 1 and not args.all:
             v, passed, duration, output = run_single(verifiers[0], verbose=True)
             status = "PASS" if passed else "FAIL"
@@ -454,7 +466,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(output.strip())
             return 0 if passed else 1
 
-        return run_suite(verifiers, workers=args.jobs, fail_fast=args.fail_fast, verbose=args.verbose)
+        return run_suite(
+            verifiers, category=args.category, workers=args.jobs, fail_fast=args.fail_fast, verbose=args.verbose
+        )
     else:
         parser.print_help()
         return 0
