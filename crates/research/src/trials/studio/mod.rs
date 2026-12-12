@@ -8,7 +8,7 @@ mod observe;
 mod statistics;
 use model::*;
 pub use model::{Aggregate, AggregateMetrics, Observation, ReactionAggregate, Sample};
-pub use observe::{observe, observe_batch};
+pub use observe::{ObservedTrial, execute_trial, observe, observe_batch};
 use statistics::{CompensatedSum, Statistics, summarize};
 
 pub struct Collector {

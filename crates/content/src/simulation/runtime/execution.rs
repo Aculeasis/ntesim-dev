@@ -286,7 +286,7 @@ impl PreparedExecution {
             let replay = self.queue.event_replay().map(|context| {
                 (
                     context,
-                    crate::characters::hotori::replay::begin_callback(&mut self.state, context),
+                    crate::characters::replay_clock::begin_callback(&mut self.state, context),
                 )
             });
             let continuing = self.process_event(
@@ -297,7 +297,7 @@ impl PreparedExecution {
                 energy_waits,
             );
             if let Some((context, control)) = replay {
-                crate::characters::hotori::replay::finish_callback(
+                crate::characters::replay_clock::finish_callback(
                     &mut self.state,
                     &self.queue,
                     context,
@@ -333,9 +333,13 @@ impl PreparedExecution {
                 )?;
             }
             self.queue.sync(&self.state.mode_clock)?;
-            self.queue.set_bud_stop_exception(self.state.actors.iter().any(|actor|
-                actor.hp > 0 && matches!(&actor.character, crate::characters::RuntimeState::Hotori(owner)
-                    if owner.timepiece.breakthrough >= 2 && owner.timepiece.mode_active(self.state.current_time_us))));
+            self.queue
+                .set_bud_stop_exception(self.state.actors.iter().any(|actor| {
+                    actor.hp > 0
+                        && actor.character.owner_state().is_some_and(|owner| {
+                            owner.keeps_buds_running(self.state.current_time_us)
+                        })
+                }));
             if self.batch.is_some() {
                 self.observe_batch()?;
             } else {
@@ -498,14 +502,16 @@ impl PreparedExecution {
                     trace: &mut self.trace,
                 },
             )?,
-            GameEventData::DaffodilStepAfterSupport { owner, command } => {
-                if let Some(step) = crate::characters::daffodil::clock::step_after_support(
-                    request,
-                    &mut self.state,
-                    &mut self.queue,
-                    owner,
-                    command,
-                )? {
+            GameEventData::FollowUpAfterSupport { owner, command } => {
+                if let Some(kit) = crate::registry::lookup_kit(&request.actors[owner].character_id)
+                    && let Some(step) = kit.after_support(
+                        request,
+                        &mut self.state,
+                        &mut self.queue,
+                        owner,
+                        command,
+                    )?
+                {
                     crate::simulation::support::dispatch_owner_entry(
                         &mut self.event_context(request, prepared_packets),
                         command,
@@ -795,6 +801,22 @@ impl PreparedExecution {
         Ok(())
     }
 
+    fn reject_switch(
+        &mut self,
+        command_index: usize,
+        old_actor: usize,
+        error: crate::simulation::rejection::AdmissionFailure,
+    ) {
+        self.rejected_action = Some(crate::simulation::GameRejectedAction {
+            command_index,
+            time_us: self.state.current_time_us,
+            actor_index: old_actor,
+            reason: error.reason,
+        });
+        self.halt_diagnostic = Some(error.message);
+        self.success = false;
+        self.execution_completed = false;
+    }
     pub(crate) fn switch_actor(
         &mut self,
         request: &GameScenarioRequest,
@@ -804,25 +826,47 @@ impl PreparedExecution {
         cooldown_us: u64,
     ) -> Result<bool, String> {
         let old_actor = self.state.active_actor_index;
-        let to_regression_ally = request.actors[old_actor].character_id == "character:1075"
-            && self.state.actors[old_actor]
-                .character
-                .iroi()
-                .is_ok_and(|s| s.regressed_allies.contains_key(&target_actor_index));
-        let revive_iroi_ally = to_regression_ally
-            && self.state.actors[old_actor]
-                .character
-                .iroi()
-                .is_ok_and(|s| s.dream_active && s.dream_is_ivory && !s.revive_used_in_dream);
-        if to_regression_ally && !revive_iroi_ally {
-            return self.execute_sheep_support(
-                request,
-                command_index,
-                old_actor,
-                target_actor_index,
-            );
-        }
-        if self.state.actors[target_actor_index].hp == 0 && !revive_iroi_ally {
+        use crate::runtime_api::SwitchPlan;
+        let plan = match crate::registry::lookup_kit(&request.actors[old_actor].character_id) {
+            Some(kit) => kit.switch_plan(request, &self.state, old_actor, target_actor_index)?,
+            None => SwitchPlan::Ordinary,
+        };
+        let revive = match plan {
+            SwitchPlan::Ordinary => None,
+            SwitchPlan::Restore(restore) => Some(restore),
+            SwitchPlan::Rejected(error) => {
+                self.reject_switch(command_index, old_actor, error);
+                return Ok(false);
+            }
+            SwitchPlan::Substitute(substitute) => {
+                if self.action_parries.contains_key(&command_index) {
+                    self.reject_entry_parry(command_index);
+                    return Ok(false);
+                }
+                let (reaction, receipt) = substitute.commit(
+                    &mut crate::runtime_api::CallbackContext {
+                        request,
+                        state: &mut self.state,
+                        queue: &mut self.queue,
+                        sequence: &mut self.seq,
+                        trace: &mut self.trace,
+                    },
+                    command_index,
+                    old_actor,
+                    target_actor_index,
+                )?;
+                crate::simulation::reactions::execute_substitute_reaction(
+                    &mut self.event_context(request, &[]),
+                    command_index,
+                    old_actor,
+                    target_actor_index,
+                    reaction,
+                )?;
+                self.trace.detail(|| receipt);
+                return Ok(true);
+            }
+        };
+        if self.state.actors[target_actor_index].hp == 0 && revive.is_none() {
             self.rejected_action = Some(crate::simulation::GameRejectedAction {
                 command_index,
                 time_us: self.state.current_time_us,
@@ -869,32 +913,29 @@ impl PreparedExecution {
         {
             Ok(timing) => timing,
             Err(error) => {
-                self.rejected_action = Some(crate::simulation::GameRejectedAction {
-                    command_index,
-                    time_us: self.state.current_time_us,
-                    actor_index: old_actor,
-                    reason: error.reason,
-                });
-                self.halt_diagnostic = Some(error.message);
-                self.success = false;
-                self.execution_completed = false;
+                self.reject_switch(command_index, old_actor, error);
                 return Ok(false);
             }
         };
         // Entry eligibility depends on the restored ally. Keep the revival and
         // its cancelled lamb timers private until all switch checks pass.
-        let mut revival = revive_iroi_ally.then(|| (self.state.clone(), self.queue.clone()));
-        let (state, queue) = if let Some((state, queue)) = &mut revival {
-            crate::characters::iroi::regression::revive_regression(
+        let mut revival = if let Some(restore) = revive {
+            let mut state = self.state.clone();
+            let mut queue = self.queue.clone();
+            restore(
                 request,
-                state,
-                queue,
+                &mut state,
+                &mut queue,
                 old_actor,
                 target_actor_index,
             )?;
-            (state, queue)
+            Some((state, queue))
         } else {
-            (&mut self.state, &mut self.queue)
+            None
+        };
+        let (state, queue) = match &mut revival {
+            Some((state, queue)) => (state, queue),
+            None => (&mut self.state, &mut self.queue),
         };
         let reaction = crate::simulation::reactions::validate_on_switch(
             request,
@@ -979,245 +1020,6 @@ impl PreparedExecution {
             target_actor_index,
             reaction,
         )?;
-        Ok(true)
-    }
-
-    fn check_sheep_support_admission(
-        &mut self,
-        request: &GameScenarioRequest,
-        command_index: usize,
-        old_actor: usize,
-        target_actor_index: usize,
-        now: u64,
-    ) -> Result<Option<(crate::characters::iroi::regression::LambType, bool)>, String> {
-        let actor = &self.state.actors[old_actor];
-        let until_us = self
-            .state
-            .player_recovery_deadline(
-                actor,
-                actor
-                    .switch_cooldown_until_us
-                    .max(actor.switch_action_locked_until_us),
-            )
-            .map_err(|error| error.message)?;
-        if now < until_us {
-            self.rejected_action = Some(crate::simulation::GameRejectedAction {
-                command_index,
-                time_us: now,
-                actor_index: old_actor,
-                reason: crate::simulation::GameAdmissionReason::Cooldown { until_us },
-            });
-            self.halt_diagnostic = Some(format!(
-                "SWITCH_ON_COOLDOWN: switch on cooldown until {until_us}"
-            ));
-            self.success = false;
-            self.execution_completed = false;
-            return Ok(None);
-        }
-        if self.state.actors[old_actor].cycle.current() < 100 {
-            self.rejected_action = Some(crate::simulation::GameRejectedAction {
-                command_index,
-                time_us: now,
-                actor_index: old_actor,
-                reason: crate::simulation::GameAdmissionReason::Other {
-                    message: format!(
-                        "INSUFFICIENT_CYCLE: Iroi requires 100 Cycle for sheep Support (available: {})",
-                        self.state.actors[old_actor].cycle.current()
-                    ),
-                },
-            });
-            self.halt_diagnostic =
-                Some("INSUFFICIENT_CYCLE: Iroi requires 100 Cycle for sheep Support".into());
-            self.success = false;
-            self.execution_completed = false;
-            return Ok(None);
-        }
-
-        let iroi_state = self.state.actors[old_actor].character.iroi()?;
-        let lamb_type = iroi_state.regressed_allies[&target_actor_index];
-        let qte_cd_until = iroi_state
-            .lamb_cooldowns
-            .get(&(target_actor_index, 0))
-            .copied()
-            .unwrap_or(0);
-        if now < qte_cd_until {
-            self.rejected_action = Some(crate::simulation::GameRejectedAction {
-                command_index,
-                time_us: now,
-                actor_index: old_actor,
-                reason: crate::simulation::GameAdmissionReason::Cooldown {
-                    until_us: qte_cd_until,
-                },
-            });
-            self.halt_diagnostic = Some("COOLDOWN: lamb QTE is on cooldown".into());
-            self.success = false;
-            self.execution_completed = false;
-            return Ok(None);
-        }
-
-        let ally_element = crate::registry::get_character_descriptor_by_id(
-            &request.actors[target_actor_index].character_id,
-        )?
-        .element;
-        let is_cosmos = matches!(ally_element.to_uppercase().as_str(), "COSMOS" | "ETHER");
-        let is_incant = matches!(
-            ally_element.to_uppercase().as_str(),
-            "INCANTATION" | "CHAOS"
-        );
-        if !is_cosmos && !is_incant {
-            self.rejected_action = Some(crate::simulation::GameRejectedAction {
-                command_index,
-                time_us: now,
-                actor_index: old_actor,
-                reason: crate::simulation::GameAdmissionReason::Other {
-                    message:
-                        "represented ally element must be Cosmos or Incantation for sheep Support"
-                            .into(),
-                },
-            });
-            self.halt_diagnostic = Some(
-                "NONADJACENT_ELEMENT: represented ally element cannot produce QTE Guang or Zhou"
-                    .into(),
-            );
-            self.success = false;
-            self.execution_completed = false;
-            return Ok(None);
-        }
-
-        Ok(Some((lamb_type, is_cosmos)))
-    }
-
-    fn execute_sheep_support(
-        &mut self,
-        request: &GameScenarioRequest,
-        command_index: usize,
-        old_actor: usize,
-        target_actor_index: usize,
-    ) -> Result<bool, String> {
-        let now = self.state.current_time_us;
-        let Some((lamb_type, is_cosmos)) = self.check_sheep_support_admission(
-            request,
-            command_index,
-            old_actor,
-            target_actor_index,
-            now,
-        )?
-        else {
-            return Ok(false);
-        };
-
-        // Sheep Support leaves Iroi on the field, so it cannot deliver an entry parry.
-        if self.action_parries.contains_key(&command_index) {
-            self.reject_entry_parry(command_index);
-            return Ok(false);
-        }
-
-        self.state.actors[old_actor]
-            .cycle
-            .spend(100)
-            .map_err(|e| format!("Cycle spend failed: {e:?}"))?;
-        self.state.actors[old_actor].cycle_ledger.spend(100)?;
-
-        let cd_us = match lamb_type {
-            crate::characters::iroi::regression::LambType::Gun => 1_000_000,
-            _ => 6_000_000,
-        };
-        self.state.actors[old_actor]
-            .character
-            .iroi_mut()?
-            .lamb_cooldowns
-            .insert((target_actor_index, 0), now.saturating_add(cd_us));
-
-        let effect = sheep_qte_effect(lamb_type, is_cosmos);
-
-        let mut metadata = crate::simulation::metadata::resolve_requested_action_packet(
-            &request.content_id,
-            ntesim_data::skill_levels::frozen::tables(),
-            &request.actors[old_actor].character_id,
-            "GA_Oneiroi_Skill",
-            effect,
-            None,
-        )?;
-        let index = crate::characters::resonance::skill_coordinate(
-            &request.actors[old_actor],
-            "GA_Oneiroi_Skill",
-        )?;
-        let (atk_rate, _) = crate::simulation::inputs::coefficient(
-            request,
-            &request.actors[old_actor],
-            "GA_Oneiroi_Skill",
-            effect,
-            index,
-        )?;
-        metadata.binding.energy_group_id = Some(crate::runtime_api::next_packet_group(
-            old_actor,
-            &mut self.state.actors[old_actor],
-        )?);
-        let metadata = std::sync::Arc::new(metadata);
-
-        for target_index in 0..request.targets.len() {
-            if self.state.targets[target_index].hp_current == 0 {
-                continue;
-            }
-            self.seq += 1;
-            self.queue
-                .push(crate::simulation::events::ScheduledGameEvent {
-                    time_us: now,
-                    priority: crate::execution::CausalPriority::HitDelivery,
-                    seq: self.seq,
-                    data: crate::simulation::events::GameEventData::HitDelivery {
-                        command_index,
-                        actor_index: old_actor,
-                        target_index,
-                        ability_id: "GA_Oneiroi_Skill".into(),
-                        damage_effect_id: effect.into(),
-                        atk_rate,
-                        scaling_stat: crate::simulation::NativeScalingStat::BaseAtk,
-                        metadata: std::sync::Arc::clone(&metadata),
-                    },
-                });
-        }
-
-        let reaction_result = if is_cosmos {
-            ntesim_data::reaction_values::ReactionResult::Blossom
-        } else {
-            ntesim_data::reaction_values::ReactionResult::Hexed
-        };
-        let mut ctx = crate::simulation::context::EventContext {
-            request,
-            prepared_packets: &[],
-            state: &mut self.state,
-            queue: &mut self.queue,
-            sequence: &mut self.seq,
-            trace: &mut self.trace,
-            rng: &mut self.rng,
-            hits: &mut self.hit_receipts,
-            action_metadata_ledger: &mut self.action_metadata_ledger,
-        };
-        crate::simulation::reactions::execute_sheep_switch_reaction(
-            &mut ctx,
-            command_index,
-            old_actor,
-            target_actor_index,
-            reaction_result,
-        )?;
-
-        self.trace.detail(|| GameEventReceipt {
-            time_us: now,
-            phase: "ActionAdmission".into(),
-            event_kind: "iroi_sheep_support".into(),
-            active_actor: old_actor,
-            hit_index: None,
-            from_actor: Some(old_actor),
-            to_actor: Some(target_actor_index),
-            energy_change: None,
-            energy_fanout: None,
-            data: Some(GameEventPayload {
-                lamb_type: Some(format!("{lamb_type:?}")),
-                ..Default::default()
-            }),
-        });
-
         Ok(true)
     }
 
@@ -1680,32 +1482,6 @@ impl PreparedExecution {
         report.validate_state_timeline()?;
         report.input_time.validate(report.absolute_elapsed_us)?;
         Ok(report)
-    }
-}
-
-fn sheep_qte_effect(
-    lamb_type: crate::characters::iroi::regression::LambType,
-    is_cosmos: bool,
-) -> &'static str {
-    match (lamb_type, is_cosmos) {
-        (crate::characters::iroi::regression::LambType::Gun, true) => {
-            "GE_Player_Oneiroi_GunAI_QTE_Guang_Damage"
-        }
-        (crate::characters::iroi::regression::LambType::Gun, false) => {
-            "GE_Player_Oneiroi_GunAI_QTE_Zhou_Damage"
-        }
-        (crate::characters::iroi::regression::LambType::Syringe, true) => {
-            "GE_Player_Oneiroi_SyringeAI_QTE_Guang_Damage"
-        }
-        (crate::characters::iroi::regression::LambType::Syringe, false) => {
-            "GE_Player_Oneiroi_SyringeAI_QTE_Zhou_Damage"
-        }
-        (crate::characters::iroi::regression::LambType::Trumpet, true) => {
-            "GE_Player_Oneiroi_TrumpetAI_QTE_Guang_Damage"
-        }
-        (crate::characters::iroi::regression::LambType::Trumpet, false) => {
-            "GE_Player_Oneiroi_TrumpetAI_QTE_Zhou_Damage"
-        }
     }
 }
 

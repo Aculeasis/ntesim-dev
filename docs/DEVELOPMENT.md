@@ -62,9 +62,9 @@ rule and its distinguishing input in the owning reference and test.
 
 For packet Cycle, run `git grep -n -E 'packet_cycle_grant|grants_packet_cycle|cycle_add' crates/content/src`.
 [Dispatch](../crates/content/src/registry/dispatch.rs) performs the frozen
-lookup and checked conversion once. In [the kit adapters](../crates/content/src/registry/kits.rs),
-`AdlerKit` uses the ordinary [trait default](../crates/content/src/registry/traits.rs).
-`BlackbirdKit` excludes foreign effects before lookup. `LinkoKit` also needs
+lookup and checked conversion once. In [Adler's kit](../crates/content/src/characters/adler/kit.rs),
+`CharacterKit::grants_packet_cycle` uses the ordinary [trait default](../crates/content/src/registry/traits.rs).
+[Blackbird](../crates/content/src/characters/blackbird/kit.rs) excludes foreign effects before lookup. [Linko](../crates/content/src/characters/linko/kit.rs) also needs
 the packet group and delegates to its synced state rule. A newly registered
 kit is eligible by default. The packet still needs a native grant and
 must pass the delivery and group checks in the [Cycle ledger](../crates/content/src/simulation/cycle.rs).

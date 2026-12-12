@@ -86,11 +86,10 @@ pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String
     if ctx.metadata.action.ability_id != MELEE || ctx.metadata.packet.damage_effect_id != PLUNGE {
         return Err("Zero plunge requires its native Normal-family landing packet".into());
     }
-    ctx.timestamp_us
-        .checked_add(ctx.input.landing_delay_us)
-        .and_then(|time| time.checked_add(PLUNGE_RECOVERY_US + PLUNGE_HITSTOP_US))
-        .ok_or("Zero plunge recovery deadline overflow")?;
-    Ok(())
+    ctx.validate_recovery(
+        PLUNGE_RECOVERY_US + PLUNGE_HITSTOP_US,
+        "Zero plunge recovery deadline overflow",
+    )
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {

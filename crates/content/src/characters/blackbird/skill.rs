@@ -340,8 +340,26 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
     Ok(())
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for Box<State> {
+    fn normal_stage(&self, now: u64) -> Option<usize> {
+        if self.form.is_some() {
+            Some(crate::characters::normal::after_gap(
+                self.evolve_melee_stage,
+                self.evolve_melee_started_us,
+                now,
+            ))
+        } else {
+            None
+        }
+    }
+    fn fractional_resources(
+        &self,
+        _now_us: u64,
+    ) -> Result<crate::characters::FractionalSummaries, String> {
+        super::malice::summary(self).map(crate::characters::state::exact_summaries)
+    }
+
+    fn pause_owner_timers(
         &mut self,
         from: u64,
         delta: u64,
@@ -362,7 +380,7 @@ impl State {
         Ok(())
     }
 
-    pub(crate) fn pause_owner_action(
+    fn pause_owner_action(
         &mut self,
         owner: usize,
         start: u64,

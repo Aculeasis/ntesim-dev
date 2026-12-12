@@ -1,235 +1,106 @@
-#[derive(Clone, Debug)]
-pub(crate) enum RuntimeState {
-    Generic,
-    Mint(super::mint::skill::State),
-    Sakiri(super::sakiri::awakenings::State),
-    Zero(super::zero::awakenings::State),
-    Iroi(super::iroi::awakenings::State),
-    Daffodil(super::daffodil::awakenings::State),
-    Nanally(super::nanally::awakenings::State),
-    Hotori(super::hotori::awakenings::State),
-    Edgar(super::edgar::awakenings::State),
-    Blackbird(Box<super::blackbird::skill::State>),
-    Skia(super::skia::skill::State),
-    Haniel(super::haniel::skill::State),
-    Fadia(super::fadia::skill::State),
-    Lacrimosa(super::lacrimosa::skill::State),
-    Zankou(super::zankou::awakenings::State),
-    Hathor(super::hathor::awakenings::State),
-    Shinku(super::shinku::awakenings::State),
-    Baicang(super::baicang::awakenings::State),
-    Aurelia(super::aurelia::awakenings::State),
-    Chiz(super::chiz::awakenings::State),
-    Jiuyuan(super::jiuyuan::skill::State),
-    Chaos(Box<super::chaos::skill::State>),
-    Linko(super::linko::awakenings::State),
-    Adler(super::adler::awakenings::State),
-    Akane(Box<super::akane::skill::State>),
-    Elyms(Box<super::elyms::skill::State>),
-    Exe(Box<super::exe::State>),
-}
-impl RuntimeState {
-    pub(crate) fn new(character_id: &str) -> Self {
-        match character_id {
-            "character:1019" => Self::Mint(Default::default()),
-            "character:1003" => Self::Sakiri(Default::default()),
-            "character:1046" => Self::Zero(Default::default()),
-            "character:1075" => Self::Iroi(Default::default()),
-            "character:1054" => Self::Daffodil(Default::default()),
-            "character:1010" => Self::Nanally(Default::default()),
-            "character:1052" => Self::Hotori(Default::default()),
-            "character:1021" => Self::Edgar(Default::default()),
-            "character:1042" => Self::Blackbird(Default::default()),
-            "character:1008" => Self::Skia(Default::default()),
-            "character:1020" => Self::Haniel(Default::default()),
-            "character:1039" => Self::Fadia(Default::default()),
-            "character:1004" => Self::Lacrimosa(Default::default()),
-            "character:1036" => Self::Zankou(Default::default()),
-            "character:1025" => Self::Hathor(Default::default()),
-            "character:1076" => Self::Shinku(Default::default()),
-            "character:1023" => Self::Baicang(Default::default()),
-            "character:1070" => Self::Aurelia(Default::default()),
-            "character:1073" => Self::Chiz(Default::default()),
-            "character:1055" => Self::Jiuyuan(Default::default()),
-            "character:1071" => Self::Chaos(Default::default()),
-            "character:1072" => Self::Linko(Default::default()),
-            "character:1033" => Self::Adler(Default::default()),
-            "character:1057" => Self::Akane(Default::default()),
-            "character:1090" => Self::Elyms(Default::default()),
-            super::exe::ID => Self::Exe(Default::default()),
-            _ => Self::Generic,
-        }
-    }
-    /// Ordinary combo fields only; a replayed virtual cast restores these
-    /// without reverting source effects it legitimately re-runs.
-    pub(crate) fn normal_chain_fields(&mut self) -> Option<(&mut usize, &mut Option<u64>)> {
-        match self {
-            Self::Generic => None,
-            Self::Mint(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Sakiri(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Zero(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Iroi(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Daffodil(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Nanally(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Hotori(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Edgar(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Blackbird(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Skia(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Haniel(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Fadia(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Lacrimosa(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Zankou(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Hathor(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Shinku(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Baicang(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Aurelia(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Chiz(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Jiuyuan(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Chaos(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Linko(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Adler(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Akane(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Elyms(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-            Self::Exe(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),
-        }
-    }
-    pub(crate) fn reset_normal_chain(&mut self) {
-        match self {
-            Self::Exe(state) => {
-                state.normal_stage = 0;
-                state.normal_started_us = None;
-                state.riposte_ready = false;
-            }
-            Self::Generic => {}
-            Self::Mint(s) => {
-                s.riposte_ready = false;
-                s.airborne = false;
-                s.entry_normal_pending = false;
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Sakiri(s) => {
-                s.riposte_ready = false;
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Zero(s) => {
-                s.riposte_ready = false;
-                s.airborne = false;
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Iroi(s) => {
-                s.riposte_ready = false;
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Daffodil(s) => {
-                s.riposte_ready = false;
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Nanally(s) => {
-                s.riposte_ready = false;
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Hotori(s) => {
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Edgar(s) => {
-                s.riposte_ready = false;
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Blackbird(s) => {
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Skia(s) => {
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-                s.gnaw_until_us = 0;
-                s.gnaw_generation = s.gnaw_generation.saturating_add(1);
-            }
-            Self::Haniel(s) => {
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Fadia(s) => {
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Lacrimosa(s) => {
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Zankou(s) => {
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Hathor(s) => {
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Shinku(s) => {
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Baicang(s) => {
-                s.riposte_ready = false;
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-                s.heavy_dodge_until_us = 0;
-                s.cancel_window = None;
-                s.clock.end_action();
-            }
-            Self::Aurelia(s) => {
-                s.riposte_ready = false;
-                s.riposte_normal_window = None;
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Chiz(s) => {
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Jiuyuan(s) => {
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Chaos(s) => {
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Linko(s) => {
-                s.airborne = false;
-                s.riposte_ready = false;
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Adler(s) => {
-                s.riposte_ready = false;
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Akane(s) => {
-                s.riposte_ready = false;
-                s.melee_pre_ready = false;
-                s.entry_normal_ready = false;
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-            Self::Elyms(s) => {
-                s.riposte_ready = false;
-                s.entry_normal_ready = false;
-                s.normal_stage = 0;
-                s.normal_started_us = None;
-            }
-        }
-    }
+use crate::registry::traits::CharacterKit;
 
+// One executable binding per owner. The historical catalog has a different population.
+macro_rules! roster {
+    ($($id:expr => $variant:ident($state:ty), $owner:ident;)+) => {
+        $(impl super::$owner::kit::Kit {
+            pub(crate) const ID: &'static str = $id;
+        })+
+        #[derive(Clone, Debug)]
+        pub(crate) enum RuntimeState {
+            Generic,
+            $($variant($state),)+
+        }
+        pub(crate) fn lookup_kit(character_id: &str) -> Option<&'static dyn CharacterKit> {
+            match character_id {
+                $(super::$owner::kit::Kit::ID => Some(&super::$owner::kit::Kit),)+
+                _ => None,
+            }
+        }
+        impl RuntimeState {
+            pub(crate) fn new(character_id: &str) -> Self {
+                match character_id {
+                    $(super::$owner::kit::Kit::ID => Self::$variant(Default::default()),)+
+                    _ => Self::Generic,
+                }
+            }
+            pub(crate) fn kit(&self) -> Option<&'static dyn CharacterKit> {
+                match self {
+                    $(Self::$variant(_) => Some(&super::$owner::kit::Kit),)+
+                    Self::Generic => None,
+                }
+            }
+            pub(crate) fn owner_state(&self) -> Option<&dyn OwnerState> {
+                match self {
+                    $(Self::$variant(state) => Some(state),)+
+                    Self::Generic => None,
+                }
+            }
+            pub(crate) fn owner_state_mut(&mut self) -> Option<&mut dyn OwnerState> {
+                match self {
+                    $(Self::$variant(state) => Some(state),)+
+                    Self::Generic => None,
+                }
+            }
+            pub(super) fn ordinary_stage(&self, now: u64) -> Option<usize> {
+                match self {
+                    $(Self::$variant(state) => Some(OwnerState::normal_stage(state, now)
+                        .unwrap_or_else(|| super::normal::after_gap(
+                            state.normal_stage, state.normal_started_us, now,
+                        ))),)+
+                    Self::Generic => None,
+                }
+            }
+            /// Replay restores ordinary fields without undoing other cast effects.
+            pub(crate) fn normal_chain_fields(&mut self) -> Option<(&mut usize, &mut Option<u64>)> {
+                match self {
+                    $(Self::$variant(state) => Some((&mut state.normal_stage, &mut state.normal_started_us)),)+
+                    Self::Generic => None,
+                }
+            }
+        }
+    };
+}
+
+roster! {
+    "character:1033" => Adler(super::adler::awakenings::State), adler;
+    "character:1057" => Akane(Box<super::akane::skill::State>), akane;
+    "character:1070" => Aurelia(super::aurelia::awakenings::State), aurelia;
+    "character:1023" => Baicang(super::baicang::awakenings::State), baicang;
+    "character:1042" => Blackbird(Box<super::blackbird::skill::State>), blackbird;
+    "character:1071" => Chaos(Box<super::chaos::skill::State>), chaos;
+    "character:1073" => Chiz(super::chiz::awakenings::State), chiz;
+    "character:1054" => Daffodil(super::daffodil::awakenings::State), daffodil;
+    "character:1021" => Edgar(super::edgar::awakenings::State), edgar;
+    "character:1090" => Elyms(Box<super::elyms::skill::State>), elyms;
+    super::exe::ID => Exe(Box<super::exe::State>), exe;
+    "character:1039" => Fadia(super::fadia::skill::State), fadia;
+    "character:1020" => Haniel(super::haniel::skill::State), haniel;
+    "character:1025" => Hathor(super::hathor::awakenings::State), hathor;
+    "character:1052" => Hotori(super::hotori::awakenings::State), hotori;
+    "character:1075" => Iroi(super::iroi::awakenings::State), iroi;
+    "character:1055" => Jiuyuan(super::jiuyuan::skill::State), jiuyuan;
+    "character:1004" => Lacrimosa(super::lacrimosa::skill::State), lacrimosa;
+    "character:1072" => Linko(super::linko::awakenings::State), linko;
+    "character:1019" => Mint(super::mint::skill::State), mint;
+    "character:1010" => Nanally(super::nanally::awakenings::State), nanally;
+    "character:1003" => Sakiri(super::sakiri::awakenings::State), sakiri;
+    "character:1076" => Shinku(super::shinku::awakenings::State), shinku;
+    "character:1008" => Skia(super::skia::skill::State), skia;
+    "character:1036" => Zankou(super::zankou::awakenings::State), zankou;
+    "character:1046" => Zero(super::zero::awakenings::State), zero;
+}
+
+impl RuntimeState {
+    pub(crate) fn reset_normal_chain(&mut self) {
+        if let Some((stage, anchor)) = self.normal_chain_fields() {
+            *stage = 0;
+            *anchor = None;
+        }
+        if let Some(owner) = self.owner_state_mut() {
+            owner.reset_chain_effects();
+        }
+    }
     pub(crate) fn exe(&self) -> Result<&super::exe::State, String> {
         match self {
             Self::Exe(state) => Ok(state),
@@ -473,83 +344,93 @@ impl RuntimeState {
 }
 
 impl RuntimeState {
-    pub(crate) fn pause_owner_timers(
-        &mut self,
-        from: u64,
-        delta: u64,
-        world: bool,
-        object: bool,
-    ) -> Result<(), String> {
-        match self {
-            Self::Mint(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Iroi(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Daffodil(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Nanally(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Edgar(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Blackbird(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Skia(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Haniel(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Fadia(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Lacrimosa(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Zankou(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Hathor(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Shinku(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Baicang(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Aurelia(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Chaos(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Chiz(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Sakiri(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Jiuyuan(state) => state.pause_owner_timers(from, delta, world, object),
-            Self::Adler(state) if world => state.pause_owner_timers(from, delta, world, object),
-            Self::Akane(state) if world => state.pause_owner_timers(from, delta, world, object),
-            _ => Ok(()),
-        }
-    }
-
     pub(crate) fn pause_owner_action(
         &mut self,
         owner: usize,
         start: u64,
         duration: u64,
     ) -> Result<(), String> {
-        if let Self::Iroi(state) = self {
-            state.pause_dream_release(start, duration)?;
+        if let Some(state) = self.owner_state_mut() {
+            state.before_action_pause(start, duration)?;
         }
         if let Some((_, Some(anchor_us))) = self.normal_chain_fields() {
             crate::simulation::timer_state::anchor(anchor_us, duration)?;
         }
-        match self {
-            Self::Aurelia(state) => state.pause_owner_action(owner, start, duration),
-            Self::Mint(state) => state.pause_owner_action(owner, start, duration),
-            Self::Nanally(state) => state.pause_owner_action(owner, start, duration),
-            Self::Lacrimosa(state) => state.pause_owner_action(owner, start, duration),
-            Self::Iroi(state) => state.pause_owner_action(owner, start, duration),
-            Self::Hathor(state) => state.pause_owner_action(owner, start, duration),
-            Self::Haniel(state) => state.pause_owner_action(owner, start, duration),
-            Self::Fadia(state) => state.pause_owner_action(owner, start, duration),
-            Self::Edgar(state) => state.pause_owner_action(owner, start, duration),
-            Self::Daffodil(state) => state.pause_owner_action(owner, start, duration),
-            Self::Zankou(state) => state.pause_owner_action(owner, start, duration),
-            Self::Blackbird(state) => state.pause_owner_action(owner, start, duration),
-            Self::Chaos(state) => state.pause_owner_action(owner, start, duration),
-            Self::Baicang(state) => state.pause_owner_action(owner, start, duration),
-            Self::Chiz(state) => state.pause_owner_action(owner, start, duration),
-            Self::Akane(state) => state.pause_owner_action(owner, start, duration),
-            Self::Jiuyuan(state) => state.pause_owner_action(owner, start, duration),
-            _ => Ok(()),
-        }
+        self.owner_state_mut().map_or(Ok(()), |state| {
+            state.pause_owner_action(owner, start, duration)
+        })
     }
+}
 
-    pub(crate) fn pause_special_mode(
+pub(crate) type ResourceSummaries =
+    std::collections::BTreeMap<String, ntesim_core::kernel::state::Pool>;
+pub(crate) type FractionalSummaries =
+    std::collections::BTreeMap<String, ntesim_core::kernel::state::ResourcePoolSummary>;
+
+pub(super) fn exact_summaries(
+    pools: std::collections::BTreeMap<String, ntesim_core::kernel::state::ExactPoolSummary>,
+) -> FractionalSummaries {
+    pools
+        .into_iter()
+        .map(|(key, pool)| (key, pool.into()))
+        .collect()
+}
+
+/// Hooks that only need the owner's typed state, never another actor or the queue.
+pub(crate) trait OwnerState {
+    fn energy(&self) -> Option<&dyn crate::runtime_api::OwnerEnergy> {
+        None
+    }
+    fn suppresses_charge(&self, _now: u64) -> bool {
+        false
+    }
+    fn normal_stage(&self, _now: u64) -> Option<usize> {
+        None
+    }
+    fn reset_chain_effects(&mut self) {}
+    fn pause_owner_timers(
         &mut self,
-        owner: usize,
-        from: u64,
-        end: u64,
-        clock: &ntesim_core::kernel::timing::RuntimeModeClock,
+        _from: u64,
+        _delta: u64,
+        _world: bool,
+        _object: bool,
     ) -> Result<(), String> {
-        if let Self::Hotori(state) = self {
-            state.timepiece.pause_world(owner, from, end, clock)?;
-        }
         Ok(())
+    }
+    fn pause_special_mode(
+        &mut self,
+        _owner: usize,
+        _from: u64,
+        _end: u64,
+        _clock: &ntesim_core::kernel::timing::RuntimeModeClock,
+    ) -> Result<(), String> {
+        Ok(())
+    }
+    fn pause_owner_action(
+        &mut self,
+        _owner: usize,
+        _start: u64,
+        _duration: u64,
+    ) -> Result<(), String> {
+        Ok(())
+    }
+    fn before_action_pause(&mut self, _start: u64, _delta: u64) -> Result<(), String> {
+        Ok(())
+    }
+    fn expire_bud_copy(&mut self, _id: u64) {}
+    fn keeps_buds_running(&self, _now: u64) -> bool {
+        false
+    }
+    fn blossom_buds(&self) -> Option<crate::registry::BlossomBudPolicy> {
+        None
+    }
+    fn resources(&self) -> ResourceSummaries {
+        Default::default()
+    }
+    fn fractional_resources(&self, _now_us: u64) -> Result<FractionalSummaries, String> {
+        Ok(Default::default())
+    }
+    fn deployment(&self, _now: u64) -> Option<(&'static str, u64)> {
+        None
     }
 }

@@ -56,7 +56,7 @@ pub(super) fn project(
                 "{character} primary packet {packet} is not owned by {ability}"
             ));
         }
-        let (mut recovery_us, mut cooldown_us, mut energy_cost) = match kind {
+        let (recovery_us, cooldown_us, energy_cost) = match kind {
             "attack" => (800_000, 0, 0),
             "skill" => (1_200_000, 6_000_000, 0),
             "burst" => (
@@ -68,156 +68,23 @@ pub(super) fn project(
             ),
             _ => return Err(format!("unsupported native primary input role {kind}")),
         };
-        let mut hit_delay_us = 0;
-        if character == "character:1070"
-            && let Some(timing) = crate::characters::aurelia::timing::public(kind)
-        {
-            (recovery_us, cooldown_us, hit_delay_us) = timing;
+        let mut timing = crate::runtime_api::ActionTiming {
+            recovery_us,
+            cooldown_us,
+            energy_cost,
+            hit_delay_us: 0,
+            advance_us: None,
+        };
+        if let Some(kit) = crate::registry::lookup_kit(character) {
+            kit.project_action(kind, ability, &mut timing);
         }
-        if character == "character:1033"
-            && let Some(timing) = crate::characters::adler::timing::public_timing(kind)
-        {
-            (recovery_us, cooldown_us, hit_delay_us) = timing;
-        }
-        if character == "character:1072"
-            && let Some(timing) = crate::characters::linko::skill::timing(kind)
-        {
-            (recovery_us, cooldown_us, hit_delay_us) = timing;
-        }
-        if character == "character:1055"
-            && let Some(timing) = crate::characters::jiuyuan::skill::public_timing(kind)
-        {
-            (recovery_us, cooldown_us, hit_delay_us) = timing;
-        }
-        if character == "character:1003" && kind == "skill" {
-            cooldown_us = 16_000_000;
-        }
-        if character == "character:1004" && kind == "skill" {
-            cooldown_us = crate::characters::lacrimosa::sleep_in::COOLDOWN_US;
-        }
-        if character == "character:1023" && kind == "skill" {
-            cooldown_us = 14_000_000;
-        }
-        if character == "character:1010" && kind == "skill" {
-            (recovery_us, cooldown_us, hit_delay_us) =
-                crate::characters::nanally::clock::skill_timing();
-        }
-        if character == "character:1010" && kind == "burst" {
-            (recovery_us, cooldown_us, hit_delay_us) =
-                crate::characters::nanally::clock::burst_timing();
-        }
-        if character == "character:1075" && kind == "attack" {
-            recovery_us = 955_811;
-        }
-        if character == "character:1075" && kind == "burst" {
-            recovery_us = 4_015_812;
-            cooldown_us = crate::characters::iroi::skill::BURST_COOLDOWN_US;
-        }
-        if character == "character:1075" && kind == "skill" {
-            recovery_us = 1_449_905;
-            cooldown_us = 12_000_000;
-        }
-        if character == "character:1036" && kind == "skill" {
-            (recovery_us, cooldown_us, hit_delay_us) =
-                crate::characters::zankou::skill::public_skill_timing();
-        }
-        if character == "character:1046" {
-            match kind {
-                "skill" => cooldown_us = crate::characters::zero::SKILL_COOLDOWN_US,
-                "burst" => cooldown_us = crate::characters::zero::BURST_COOLDOWN_US,
-                _ => {}
-            }
-        }
-        if character == "character:1008" && kind == "skill" {
-            (recovery_us, cooldown_us, hit_delay_us) =
-                crate::characters::skia::entry_state::public_skill_timing();
-        }
-        if character == "character:1008" && kind == "burst" {
-            (recovery_us, cooldown_us, hit_delay_us) =
-                crate::characters::skia::skill::public_burst_timing();
-        }
-        if character == "character:1052" {
-            match kind {
-                "skill" => {
-                    (recovery_us, cooldown_us, hit_delay_us) =
-                        crate::characters::hotori::skill::public_skill_timing();
-                    energy_cost = crate::characters::hotori::timepiece::ability_cost(ability);
-                }
-                "burst" => {
-                    (recovery_us, cooldown_us, hit_delay_us) =
-                        crate::characters::hotori::skill::public_burst_timing();
-                    energy_cost = crate::characters::hotori::timepiece::ability_cost(ability);
-                }
-                _ => {}
-            }
-        }
-        if character == "character:1076" {
-            match kind {
-                "attack" => {
-                    recovery_us =
-                        crate::characters::shinku::parameters::PARAMETERS.normal_recoveries_us[0];
-                }
-                "skill" => {
-                    recovery_us =
-                        crate::characters::shinku::parameters::PARAMETERS.skill_recovery_us;
-                    cooldown_us =
-                        crate::characters::shinku::parameters::PARAMETERS.skill_cooldown_us;
-                }
-                "burst" => {
-                    recovery_us =
-                        crate::characters::shinku::parameters::PARAMETERS.burst_default_recovery_us;
-                    cooldown_us =
-                        crate::characters::shinku::parameters::PARAMETERS.burst_cooldown_us;
-                }
-                _ => {}
-            }
-        }
-        if character == "character:1057" {
-            match kind {
-                "skill" => {
-                    cooldown_us =
-                        crate::characters::akane::parameters::PARAMETERS.skill_cooldown_us;
-                    recovery_us = 1_498_994;
-                    hit_delay_us = 345_126;
-                }
-                "burst" => {
-                    cooldown_us =
-                        crate::characters::akane::parameters::PARAMETERS.burst_cooldown_us;
-                    recovery_us = 4_115_238;
-                    hit_delay_us = 2_856_699;
-                }
-                _ => {}
-            }
-        }
-        if character == "character:1090" {
-            match kind {
-                "attack" => {
-                    recovery_us = crate::characters::elyms::clock::profile::NORMAL_RECOVERY[0];
-                    hit_delay_us = crate::characters::elyms::clock::profile::MELEE1_HITS[0].1;
-                }
-                "skill" => {
-                    cooldown_us =
-                        crate::characters::elyms::parameters::PARAMETERS.skill_cooldown_us;
-                    recovery_us = crate::characters::elyms::clock::profile::SKILL1_RECOVERY;
-                    hit_delay_us = crate::characters::elyms::clock::profile::SKILL1_HITS[0].1;
-                }
-                "burst" => {
-                    cooldown_us =
-                        crate::characters::elyms::parameters::PARAMETERS.burst_cooldown_us;
-                    recovery_us = crate::characters::elyms::clock::profile::BURSTA_RECOVERY;
-                    hit_delay_us = crate::characters::elyms::clock::profile::BURSTA_HITS[0].1;
-                }
-                _ => {}
-            }
-        }
-        if character == crate::characters::exe::ID
-            && let Some((impact, recovery, cooldown)) =
-                crate::characters::exe::timing::public_timing(ability)
-        {
-            hit_delay_us = impact;
-            recovery_us = recovery;
-            cooldown_us = cooldown;
-        }
+        let crate::runtime_api::ActionTiming {
+            recovery_us,
+            cooldown_us,
+            energy_cost,
+            hit_delay_us,
+            advance_us,
+        } = timing;
         actions.insert(
             kind.into(),
             PublicAction {
@@ -234,60 +101,13 @@ pub(super) fn project(
                     cooldown_us,
                     hit_delay_us,
                 },
-                // Static compilation has no live chain stage.
-                advance_us: match (character, kind) {
-                    ("character:1033", "attack") => {
-                        crate::characters::adler::timing::SCHEDULED_NORMAL_ADVANCE
-                    }
-                    ("character:1070", "attack") => {
-                        crate::characters::aurelia::timing::SCHEDULED_NORMAL_ADVANCE
-                    }
-                    _ => recovery_us,
-                },
+                advance_us: advance_us.unwrap_or(recovery_us),
             },
         );
     }
-    if character == "character:1023" {
-        actions.insert(
-            "plunge".into(),
-            crate::characters::baicang::plunge::public_action(),
-        );
-    }
-    if character == "character:1033" {
-        actions.insert(
-            "plunge".into(),
-            crate::characters::adler::plunge::public_action(),
-        );
-    }
-    if character == "character:1057" {
-        actions.insert(
-            "plunge".into(),
-            crate::characters::akane::secondary::public_plunge(),
-        );
-    }
-    if character == "character:1090" {
-        actions.insert(
-            "plunge".into(),
-            crate::characters::elyms::secondary::public_plunge(),
-        );
-    }
-    if character == crate::characters::exe::ID {
-        actions.insert(
-            "plunge".into(),
-            crate::characters::exe::combat::public_plunge(),
-        );
-    }
-    if character == "character:1071" {
-        actions.insert(
-            "plunge".into(),
-            crate::characters::chaos::secondary::public_plunge(),
-        );
-    }
-    if character == "character:1010" {
-        actions.insert(
-            "plunge".into(),
-            crate::characters::nanally::plunge::public_action(),
-        );
+    if let Some(plunge) = crate::registry::lookup_kit(character).and_then(|kit| kit.public_plunge())
+    {
+        actions.insert("plunge".into(), plunge);
     }
     if let Some(normal) = actions.get("attack")
         && let Some(plunge) = crate::characters::source_choices::plunge(character, normal)?

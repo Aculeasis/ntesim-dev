@@ -40,8 +40,16 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     super::clock::cast(ctx)
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for State {
+    fn normal_stage(&self, now: u64) -> Option<usize> {
+        if self.lilith_until_us.is_some_and(|end| now < end) {
+            Some(self.lilith_stage)
+        } else {
+            None
+        }
+    }
+
+    fn pause_owner_timers(
         &mut self,
         from: u64,
         delta: u64,
@@ -56,7 +64,7 @@ impl State {
         Ok(())
     }
 
-    pub(crate) fn pause_owner_action(
+    fn pause_owner_action(
         &mut self,
         owner: usize,
         start: u64,

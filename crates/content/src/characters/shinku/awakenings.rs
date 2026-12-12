@@ -155,8 +155,18 @@ pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, S
     effect_bonus.add(resonance_bonus)
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for State {
+    fn normal_stage(&self, now: u64) -> Option<usize> {
+        Some(super::timing::normal_stage(self, now))
+    }
+    fn fractional_resources(
+        &self,
+        _now_us: u64,
+    ) -> Result<crate::characters::FractionalSummaries, String> {
+        super::resource_summaries(self).map(crate::characters::state::exact_summaries)
+    }
+
+    fn pause_owner_timers(
         &mut self,
         from: u64,
         delta: u64,

@@ -44,8 +44,25 @@ pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, S
     ExactFraction::new(0, 1)
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for State {
+    fn resources(&self) -> crate::characters::ResourceSummaries {
+        self.pressed
+            .as_ref()
+            .map_or_else(Default::default, |pressed| {
+                std::collections::BTreeMap::from([(
+                    "chiz.skill_stocks".into(),
+                    pressed.stocks.clone(),
+                )])
+            })
+    }
+    fn fractional_resources(
+        &self,
+        _now_us: u64,
+    ) -> Result<crate::characters::FractionalSummaries, String> {
+        super::resource::summary(self)
+    }
+
+    fn pause_owner_timers(
         &mut self,
         from: u64,
         delta: u64,
@@ -61,7 +78,7 @@ impl State {
         Ok(())
     }
 
-    pub(crate) fn pause_owner_action(
+    fn pause_owner_action(
         &mut self,
         owner: usize,
         start: u64,

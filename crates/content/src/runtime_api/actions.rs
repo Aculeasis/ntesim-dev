@@ -45,6 +45,31 @@ pub(crate) struct PlungeInputContext<'a> {
     pub(crate) timestamp_us: u64,
 }
 
+impl PlungeInputContext<'_> {
+    pub(crate) fn validate_recovery(
+        &self,
+        recovery_us: u64,
+        overflow: &'static str,
+    ) -> Result<(), String> {
+        self.timestamp_us
+            .checked_add(self.input.landing_delay_us)
+            .and_then(|landing| landing.checked_add(recovery_us))
+            .ok_or(overflow)?;
+        Ok(())
+    }
+
+    pub(crate) fn validate_landing(&self, packet: &str, owner: &str) -> Result<(), String> {
+        if self.metadata.packet.damage_effect_id != packet
+            || self.input.height_bonus.numerator > self.input.height_bonus.denominator
+        {
+            return Err(format!(
+                "{owner} plunge requires the native landing packet and height in 0..1"
+            ));
+        }
+        Ok(())
+    }
+}
+
 pub(crate) struct HeldAbilityContext<'a> {
     pub(crate) request: &'a GameScenarioRequest,
     pub(crate) command: usize,
@@ -154,3 +179,56 @@ pub(crate) fn increment_sequence(sequence: &mut u64) -> Result<(), String> {
     *sequence = sequence.checked_add(1).ok_or("event sequence overflow")?;
     Ok(())
 }
+
+/// Native authoring defaults. An owner may bind a static advance distinct
+/// from the live recovery when no chain stage is available.
+pub(crate) struct ActionTiming {
+    pub recovery_us: u64,
+    pub cooldown_us: u64,
+    pub hit_delay_us: u64,
+    pub energy_cost: u64,
+    pub advance_us: Option<u64>,
+}
+
+/// Read-only access to a clock-backed account. Writes stay in the owner.
+pub(crate) trait OwnerEnergy {
+    fn current(&self, now: u64) -> Result<crate::simulation::ExactFraction, String>;
+    fn cost(&self, ability: &str) -> u64;
+    fn totals(&self, now: u64) -> Result<crate::simulation::state::CombatEnergyTotals, String>;
+    fn threshold(&self, now: u64, threshold: u64) -> Result<Option<u64>, String>;
+    fn source(&self) -> (crate::simulation::GameEnergySource, &'static str);
+}
+
+pub(crate) type RestoreAlly = fn(
+    &crate::simulation::GameScenarioRequest,
+    &mut crate::simulation::state::GameSimulatorState,
+    &mut crate::simulation::timer_queue::EventQueue,
+    usize,
+    usize,
+) -> Result<bool, String>;
+
+pub(crate) enum SwitchPlan {
+    Ordinary,
+    Restore(RestoreAlly),
+    Substitute(Box<dyn SwitchSubstitution>),
+    Rejected(crate::simulation::rejection::AdmissionFailure),
+}
+
+pub(crate) trait SwitchSubstitution {
+    fn commit(
+        self: Box<Self>,
+        ctx: &mut super::CallbackContext<'_>,
+        command: usize,
+        outgoing: usize,
+        incoming: usize,
+    ) -> Result<
+        (
+            ntesim_data::reaction_values::ReactionResult,
+            crate::simulation::GameEventReceipt,
+        ),
+        String,
+    >;
+}
+
+pub(crate) type GazeSetter =
+    fn(&crate::simulation::GameActorConfig, &mut ActorRuntime, bool, u64) -> Result<(), String>;

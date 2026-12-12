@@ -1,4 +1,4 @@
-import type { DamageInterval } from '../playback/inspectDamage';
+import type { DamageInterval } from '../../domain/replay/events';
 import { useState } from 'react';
 import type { SimulationState } from '../simulation/useSimulation';
 import { Panel, Select } from '../../components/ui/Panel';

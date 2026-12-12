@@ -71,22 +71,23 @@ pub(super) fn entry_ready(
     incoming: usize,
     entry: Option<&crate::runtime_api::OwnerEntryAction>,
 ) -> bool {
-    crate::characters::daffodil::phantom::entry_parry_charge(
-        &state.actors[incoming],
-        state.current_time_us,
-    ) && match entry {
-        Some(crate::runtime_api::OwnerEntryAction::Attack(_)) => true,
-        Some(crate::runtime_api::OwnerEntryAction::Support(entry)) => {
-            crate::simulation::availability::ability(
-                request,
-                state,
-                incoming,
-                entry.ability_id,
-                entry.damage_effect_id,
-                0,
-            )
-            .ready
+    state.actors[incoming]
+        .character
+        .kit()
+        .is_some_and(|kit| kit.entry_parry_charge(&state.actors[incoming], state.current_time_us))
+        && match entry {
+            Some(crate::runtime_api::OwnerEntryAction::Attack(_)) => true,
+            Some(crate::runtime_api::OwnerEntryAction::Support(entry)) => {
+                crate::simulation::availability::ability(
+                    request,
+                    state,
+                    incoming,
+                    entry.ability_id,
+                    entry.damage_effect_id,
+                    0,
+                )
+                .ready
+            }
+            _ => false,
         }
-        _ => false,
-    }
 }

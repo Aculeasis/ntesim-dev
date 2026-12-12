@@ -7,6 +7,7 @@ pub(crate) mod combat;
 pub(crate) mod cyclone;
 pub(crate) mod gaze;
 pub(crate) mod held;
+pub(crate) mod kit;
 mod parameters;
 pub(crate) mod power;
 pub(crate) mod preview;

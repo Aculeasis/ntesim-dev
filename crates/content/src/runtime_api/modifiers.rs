@@ -155,3 +155,10 @@ pub(crate) struct HealingSettlement {
     pub(crate) before_hp: u64,
     pub(crate) after_hp: u64,
 }
+
+pub(crate) struct HitEnergy {
+    pub display_name: &'static str,
+    pub abilities: &'static [&'static str],
+    pub source: crate::simulation::GameEnergySource,
+    pub event_kind: &'static str,
+}

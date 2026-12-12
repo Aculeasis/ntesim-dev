@@ -1582,6 +1582,13 @@ fn batch_observations_preserve_full_trial_metrics_and_failure_inspection() {
         assert!(invalid.report.validate_state_timeline().is_err());
     }
     let program = program("", "mint burst;");
+    for offset in [0, 1] {
+        let ObservedTrial::Failed(failure) = execute_trial(&program, offset).unwrap() else {
+            panic!("admission failure must remain inspectable");
+        };
+        assert!(failure.diagnostic.is_some());
+        assert_eq!(failure.report.seed, 42 + offset);
+    }
     let full = program.run(42).unwrap();
     let SourceTrialOutcome::Failed(batch) = program.run_batch(42).unwrap() else {
         panic!("failed admission must produce a detailed run");
@@ -1599,6 +1606,15 @@ fn batch_observations_preserve_full_trial_metrics_and_failure_inspection() {
     )
     .unwrap();
     let full = insight.run(insight.seed()).unwrap();
+    let ObservedTrial::Sample(sample) = execute_trial(&insight, 0).unwrap() else {
+        panic!("offset zero must retain the replay");
+    };
+    assert_eq!(sample.report.seed, insight.seed());
+    let ObservedTrial::Batch(row) = execute_trial(&insight, 1).unwrap() else {
+        panic!("subsequent successful trials must be compact");
+    };
+    assert_eq!(row.sample.seed, insight.seed() + 1);
+    assert!(matches!(execute_trial(&insight, u64::MAX), Err(e) if e == "seed overflow"));
     let batch = completed_batch(&insight, insight.seed());
     assert!(full.report.execution_completed && full.report.game_dps_computed);
     assert!(full.diagnostic.is_none());

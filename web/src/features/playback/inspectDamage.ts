@@ -1,5 +1,4 @@
-import type { ReplayEvent } from '../../domain/replay/events';
-export type DamageInterval = { start: number; end: number; last: boolean };
+import type { DamageInterval, ReplayEvent } from '../../domain/replay/events';
 export function inspectDamage(events: ReplayEvent[], horizon: number, interval: DamageInterval) {
   const { start, end, last } = interval;
   let best: ReplayEvent | undefined;

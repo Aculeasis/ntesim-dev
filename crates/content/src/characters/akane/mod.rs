@@ -1,6 +1,7 @@
 pub(crate) mod awakenings;
 pub(crate) mod clock;
 pub(crate) mod events;
+pub(crate) mod kit;
 pub(crate) mod parameters;
 pub(crate) mod passive;
 pub(crate) mod preview;

@@ -8,6 +8,7 @@ pub(crate) mod events;
 pub(crate) mod fadia_assist;
 pub(crate) mod hold;
 pub(crate) mod interrupt;
+pub(crate) mod kit;
 pub(crate) mod plunge;
 pub(crate) mod preview;
 pub(crate) mod riposte;

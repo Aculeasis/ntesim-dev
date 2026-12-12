@@ -106,8 +106,44 @@ pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, S
     }
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for State {
+    fn normal_stage(&self, now: u64) -> Option<usize> {
+        if self.clock.is_some() {
+            Some(super::clock::controls::normal_stage(self, now, true))
+        } else {
+            None
+        }
+    }
+    fn resources(&self) -> crate::characters::ResourceSummaries {
+        self.power.as_ref().map_or_else(Default::default, |power| {
+            std::collections::BTreeMap::from([
+                (
+                    "hathor.express_delivery_power".into(),
+                    ntesim_core::kernel::state::Pool::new(self.express_delivery_power.into(), 6)
+                        .expect("Hathor Power bounded by six"),
+                ),
+                (
+                    "hathor.a5_earned".into(),
+                    ntesim_core::kernel::state::Pool::new(power.earned.into(), 15)
+                        .expect("Hathor A5 earned bounded by fifteen"),
+                ),
+            ])
+        })
+    }
+    fn fractional_resources(
+        &self,
+        _now_us: u64,
+    ) -> Result<crate::characters::FractionalSummaries, String> {
+        Ok(match &self.power {
+            Some(power) => std::collections::BTreeMap::from([(
+                "hathor.express_delivery_power".into(),
+                power.pool.summary()?.into(),
+            )]),
+            None => Default::default(),
+        })
+    }
+
+    fn pause_owner_timers(
         &mut self,
         from: u64,
         delta: u64,
@@ -134,7 +170,7 @@ impl State {
         Ok(())
     }
 
-    pub(crate) fn pause_owner_action(
+    fn pause_owner_action(
         &mut self,
         owner: usize,
         start: u64,

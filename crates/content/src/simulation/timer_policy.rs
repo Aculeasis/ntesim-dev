@@ -41,7 +41,7 @@ pub(crate) fn domain(event: &GameEventData) -> ClockDomain {
             ..
         } => action(*actor_index, *command_index, false),
         FollowupHit { packet, .. } => action(packet.actor_index, packet.command_index, false),
-        DaffodilStepAfterSupport { owner, command } => action(*owner, *command, false),
+        FollowUpAfterSupport { owner, command } => action(*owner, *command, false),
         Content(event) => event.timer_clock(),
         TargetBreakRecovery { .. }
         | ReactionPistil(_)

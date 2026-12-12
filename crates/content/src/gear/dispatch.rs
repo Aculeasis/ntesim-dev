@@ -113,10 +113,9 @@ pub(crate) fn schedule_cast_buff(
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx.config.character_id == "character:1004"
-        && ctx.packet_metadata.is_some_and(|packet| {
-            crate::characters::lacrimosa::gift::is_slam(ctx.ability_id, &packet.damage_effect_id)
-        })
+    if let Some(packet) = ctx.packet_metadata
+        && let Some(kit) = crate::registry::lookup_kit(&ctx.config.character_id)
+        && !kit.triggers_gear_cast(ctx.ability_id, &packet.damage_effect_id)
     {
         return Ok(());
     }
@@ -159,10 +158,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     crate::weapons::tiger_tally::on_cast(ctx)?;
     crate::weapons::echoes_on_hold::on_cast(ctx)?;
     crate::sets::speedy_hedgehog::on_cast(ctx)?;
-    crate::registry::weapon_passive_on_cast("", ctx)?;
-    crate::registry::set_effect_on_cast("", ctx)?;
-    let _ = crate::registry::weapon_passive_id("");
-    let _ = crate::registry::set_effect_id("");
     Ok(())
 }
 
@@ -206,8 +201,6 @@ pub(crate) fn damage_bonus(
     let modifiers = crate::weapons::black_book::damage_bonus(ctx, packet, modifiers)?;
     let modifiers = crate::weapons::dotted_horizon::damage_bonus(ctx, packet, modifiers)?;
     let modifiers = crate::weapons::echoes_on_hold::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::registry::weapon_passive_damage_bonus("", ctx, modifiers)?;
-    let modifiers = crate::registry::set_effect_damage_bonus("", ctx, modifiers)?;
     let modifiers = crate::sets::devils_blood::damage_bonus(ctx, modifiers)?;
     let modifiers = crate::sets::diabolos::damage_bonus(ctx, packet, modifiers)?;
     crate::weapons::bit_game::damage_bonus(ctx, packet, modifiers)
@@ -263,9 +256,7 @@ pub(crate) fn on_hit(
     crate::weapons::spider::on_hit(ctx)?;
     crate::weapons::bit_game::on_hit(ctx)?;
     crate::weapons::nest_bird::on_hit(ctx, target_index)?;
-    crate::weapons::yaodao::on_hit(ctx)?;
-    crate::registry::weapon_passive_on_hit("", ctx, critical)?;
-    crate::registry::set_effect_on_hit("", ctx, critical)
+    crate::weapons::yaodao::on_hit(ctx)
 }
 
 pub(crate) fn on_hp_loss_hit(

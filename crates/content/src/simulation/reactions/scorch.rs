@@ -162,20 +162,22 @@ pub(super) fn apply_scorch_with_application(
         },
     );
     use crate::characters::adler::temperance;
-    if !resonance_refresh && let Some(adler) = temperance::owner(ctx.request, &ctx.state.actors)? {
-        let outcome = ctx
-            .state
-            .reactions
-            .reaction_rng()?
-            .uniform_value(temperance::RNG_STREAM, 3)?;
-        let id = temperance::apply(
+    if !resonance_refresh
+        && let Some(effect) = temperance::on_scorch(
+            ctx.request,
+            &ctx.state.actors,
             &mut ctx.state.buffs,
-            adler,
             target_index,
             ctx.state.mode_clock.relative_us(),
-            outcome,
-        )?;
-        if outcome == 0 {
+            |stream, count| {
+                ctx.state
+                    .reactions
+                    .reaction_rng()?
+                    .uniform_value(stream, count)
+            },
+        )?
+    {
+        if effect.track_attack_expiry {
             // Report live target ATK even when its expiry falls in an idle gap.
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {
@@ -185,10 +187,10 @@ pub(super) fn apply_scorch_with_application(
                 data: GameEventData::Content(crate::callbacks::ContentEvent::BuffLifecycleExpiry),
             });
         }
-        trace(ctx, "adler_temperance_applied", Some(adler), || {
+        trace(ctx, "adler_temperance_applied", Some(effect.owner), || {
             GameEventPayload {
                 target_index: Some(target_index),
-                buff_id: Some(id.into()),
+                buff_id: Some(effect.buff_id.into()),
                 duration_us: Some(temperance::DURATION_US),
                 ..Default::default()
             }

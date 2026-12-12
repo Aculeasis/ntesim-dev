@@ -10,11 +10,7 @@ pub(crate) fn validate_input(
     {
         return Err("no supported owner plunge binding".into());
     }
-    ctx.timestamp_us
-        .checked_add(ctx.input.landing_delay_us)
-        .and_then(|time| time.checked_add(198_548))
-        .ok_or("Baicang plunge deadline overflow")?;
-    Ok(())
+    ctx.validate_recovery(198_548, "Baicang plunge deadline overflow")
 }
 
 pub(crate) fn public_action() -> crate::build::PublicAction {

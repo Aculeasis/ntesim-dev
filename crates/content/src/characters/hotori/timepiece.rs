@@ -1004,3 +1004,43 @@ impl Event {
         }
     }
 }
+
+impl crate::runtime_api::OwnerEnergy for Timepiece {
+    fn current(&self, now: u64) -> Result<F, String> {
+        Ok(self.projected(now)?.pool.current())
+    }
+    fn cost(&self, ability: &str) -> u64 {
+        ability_cost(ability)
+    }
+    fn totals(&self, now: u64) -> Result<crate::simulation::state::CombatEnergyTotals, String> {
+        use crate::simulation::state::CombatEnergyTotals;
+        let pool = self.summary(now)?;
+
+        let whole = |value: F| value.numerator / value.denominator;
+        let current = whole(pool.current);
+        let initial = whole(pool.initial);
+        let spent = whole(pool.spent);
+        let overflow = whole(pool.overflow);
+        // Derive whole credited units from the rounded balance and sinks so the
+        // integer report reconciles even when the exact ledger carries fractions.
+        let granted = u64::try_from(current + spent + overflow - initial)
+            .map_err(|_| "Timepiece grants exceed report range")?;
+        Ok(CombatEnergyTotals {
+            current: current as u64,
+            initial: initial as u64,
+            granted,
+            spent: spent as u64,
+            overflow: overflow as u64,
+            conserved: pool.conserved,
+        })
+    }
+    fn threshold(&self, now: u64, threshold: u64) -> Result<Option<u64>, String> {
+        self.energy_threshold_us(now, threshold)
+    }
+    fn source(&self) -> (crate::simulation::GameEnergySource, &'static str) {
+        (
+            crate::simulation::GameEnergySource::HotoriTimepiece,
+            "hotori_timepiece_recovery",
+        )
+    }
+}

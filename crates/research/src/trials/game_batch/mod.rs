@@ -192,7 +192,33 @@ fn statistics(values: &[ExactFraction]) -> Result<Statistics, String> {
     })
 }
 
-/// In-memory only; no filesystem, workers, ambient clocks or implicit seed domains.
+/// Bind the experiment to the original build and batch bytes. The serialized
+/// compiled scenario in the build receipt is the input that was actually run.
+pub fn run_built(
+    compiled: ntesim_content::build::Compiled,
+    input: &[u8],
+    batch: &[u8],
+) -> Result<Value, String> {
+    let scenario =
+        serde_json::to_vec(&compiled.receipt["compiled_scenario"]).map_err(|e| e.to_string())?;
+    let batch_report = run(&scenario, batch)?;
+    let mut identity = b"ntesim-built-game-batch-v1".to_vec();
+    for bytes in [input, batch] {
+        identity.extend_from_slice(&(bytes.len() as u64).to_be_bytes());
+        identity.extend_from_slice(bytes);
+    }
+    Ok(serde_json::json!({
+        "kind":"built-game-batch-research-v1", "schema_version":1,
+        "content_id":compiled.scenario.content_id, "status":"INCOMPLETE", "quality":"incomplete",
+        "game_dps_computed":false, "acceptance_ready":false,
+        "complete":batch_report.complete, "input_sha256":sha256(&identity),
+        "build_request_sha256":sha256(input), "batch_request_sha256":sha256(batch),
+        "compiled_scenario_sha256":sha256(&scenario),
+        "build_binding":compiled.receipt, "batch":batch_report,
+    }))
+}
+
+/// Runs in memory with explicit seeds and no filesystem, workers or ambient clocks.
 pub fn run(scenario_bytes: &[u8], request_bytes: &[u8]) -> Result<Report, String> {
     run_with_limits(scenario_bytes, request_bytes, &ExecutionLimits::default())
 }

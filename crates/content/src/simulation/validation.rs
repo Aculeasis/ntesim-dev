@@ -315,11 +315,11 @@ fn validate_action_contents(
 ) -> Result<Option<super::metadata::ActionPacketMetadata>, String> {
     match action {
         GameActionCommand::SetMenacingGaze { actor_index, .. } => {
-            if !request
-                .actors
-                .get(*actor_index)
-                .is_some_and(|actor| actor.character_id == crate::characters::shinku::CHARACTER_ID)
-            {
+            if !request.actors.get(*actor_index).is_some_and(|actor| {
+                crate::registry::lookup_kit(&actor.character_id)
+                    .and_then(|kit| kit.menacing_gaze())
+                    .is_some()
+            }) {
                 return Err("Setting Menacing Gaze requires Shinku in the party.".into());
             }
             Ok(None)
@@ -541,12 +541,9 @@ fn validate_actors(request: &GameScenarioRequest, limits: &ExecutionLimits) -> R
         if a.initial_energy > a.energy_capacity {
             return Err(format!("actor {i} initial_energy exceeds energy_capacity"));
         }
-        if a.character_id == crate::characters::hotori::CHARACTER_ID {
-            crate::characters::hotori::timepiece::initial_pool(
-                a.initial_resources.timepiece,
-                a.initial_energy,
-            )
-            .map_err(|error| format!("actor {i}: {error}"))?;
+        if let Some(kit) = crate::registry::lookup_kit(&a.character_id) {
+            kit.validate_energy(a)
+                .map_err(|error| format!("actor {i}: {error}"))?;
         }
         crate::registry::validate_initial_resources(
             &a.character_id,

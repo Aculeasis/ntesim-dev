@@ -4,6 +4,7 @@ pub(crate) mod clock;
 pub(crate) mod events;
 pub(crate) mod form;
 mod grouped;
+pub(crate) mod kit;
 mod parameters;
 pub(crate) mod preview;
 pub(crate) mod remora;

@@ -27,6 +27,10 @@ The [browser decision](decisions/0002-react-static-browser.md) records the reaso
 | `web/src/generated` | Display catalogs, audited native build inputs and fixture projections as JSON |
 | `web/src/styles` | Small CSS modules preserving the existing cascade |
 
+Compose features in `app` and keep dependencies between features acyclic. For a new source-location display, reuse [SourceView](../web/src/components/ui/SourceView.tsx) and the shared `textareaRange` conversion. Both the editor and replay use it for normalized line endings. Use `ReferenceLink` for guide buttons. The editor provides the navigation context. Keep the damage interval type with replay events and selection messages in playback. Components consume presentation contracts without importing features or transport.
+
+Check imports with `node tools/web.mjs test web/tests/architecture.test.mjs`. For selection or replay changes include `web/tests/studio.test.tsx` and `web/tests/replay.test.mjs`. Worker scheduling, cancellation and persistence belong to infrastructure. Rust selects detailed and compact trials by global offset.
+
 Team list is a modal launched from the center of the navigation, independently
 of the three actual view tabs grouped at the left. Its compact
 cards, name search and independent Include/Exclude portrait pickers consume

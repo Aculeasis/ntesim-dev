@@ -41,11 +41,7 @@ pub(crate) fn validate_plunge(
     if c.metadata.packet.damage_effect_id != PACKET {
         return Err("Hathor falling Normal requires its native AirAttack packet".into());
     }
-    c.timestamp_us
-        .checked_add(c.input.landing_delay_us)
-        .and_then(|v| v.checked_add(584_348))
-        .ok_or("Hathor AirAttack deadline overflow")?;
-    Ok(())
+    c.validate_recovery(584_348, "Hathor AirAttack deadline overflow")
 }
 pub(crate) fn admission(
     r: &GameScenarioRequest,

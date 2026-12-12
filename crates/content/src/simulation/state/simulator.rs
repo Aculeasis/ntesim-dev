@@ -212,7 +212,7 @@ impl GameSimulatorState {
         Ok(timing)
     }
 
-    pub(in crate::simulation) fn player_recovery_deadline(
+    pub(crate) fn player_recovery_deadline(
         &self,
         actor: &ActorRuntime,
         recovery_us: u64,
@@ -521,7 +521,10 @@ impl GameSimulatorState {
             let (hp_max_base, hp_max_static_bonus) = super::actor::initial_hp_projection(a)
                 .expect("validated actor HP projection must remain representable");
             let (ordinary_energy, ordinary_capacity) =
-                if a.character_id == crate::characters::hotori::CHARACTER_ID {
+                if crate::registry::lookup_kit(&a.character_id)
+                    .and_then(|kit| kit.energy_capacity())
+                    .is_some()
+                {
                     (0, 0)
                 } else {
                     (a.initial_energy, a.energy_capacity)
@@ -764,8 +767,8 @@ impl GameSimulatorState {
         if self.mode_clock.is_paused() {
             return Ok(None);
         }
-        match self.actors[index].timepiece() {
-            Some(timepiece) => timepiece.energy_threshold_us(self.current_time_us, threshold),
+        match self.actors[index].owner_energy() {
+            Some(pool) => pool.threshold(self.current_time_us, threshold),
             None => Ok(None),
         }
     }

@@ -3,11 +3,10 @@ use ntesim_content::{
     dsl::{compiler::SourceRequest, source::CompiledSourceProgram},
     simulation::{
         GameScenarioReport, GameScenarioRequest, PreparedSourceScenario, SourceScenarioReport,
-        SourceTrialOutcome,
     },
 };
 use ntesim_research::trials::studio::{
-    Aggregate, Collector, Observation, Sample, observe, observe_batch,
+    Aggregate, Collector, Observation, ObservedTrial, Sample, execute_trial, observe,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -18,30 +17,6 @@ struct Session {
     collector: Collector,
     total: u64,
     failed: bool,
-}
-
-// Compact observations move directly into the collector or a chunk response.
-#[allow(clippy::large_enum_variant)]
-enum ObservedTrial {
-    Sample(Box<SourceScenarioReport>),
-    Batch(Observation),
-    Failed(Box<SourceScenarioReport>),
-}
-
-fn execute_trial(program: &PreparedSourceScenario, offset: u64) -> Result<ObservedTrial, String> {
-    let seed = program.seed().checked_add(offset).ok_or("seed overflow")?;
-    if offset == 0 {
-        let execution = Box::new(program.run_sample(seed)?);
-        return Ok(if ntesim_research::trials::source::completed(&execution) {
-            ObservedTrial::Sample(execution)
-        } else {
-            ObservedTrial::Failed(execution)
-        });
-    }
-    match program.run_batch(seed)? {
-        SourceTrialOutcome::Completed(trial) => Ok(ObservedTrial::Batch(observe_batch(trial))),
-        SourceTrialOutcome::Failed(execution) => Ok(ObservedTrial::Failed(execution)),
-    }
 }
 
 thread_local! {

@@ -44,11 +44,7 @@ pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String
             "Chiz plunge requires its native Normal-family action and landing packet".into(),
         );
     }
-    ctx.timestamp_us
-        .checked_add(ctx.input.landing_delay_us)
-        .and_then(|time| time.checked_add(648_515))
-        .ok_or("Chiz plunge deadline overflow")?;
-    Ok(())
+    ctx.validate_recovery(648_515, "Chiz plunge deadline overflow")
 }
 pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> {
     matches!(&actor.character,crate::characters::RuntimeState::Chiz(state) if state.riposte_ready)
@@ -61,18 +57,6 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
 pub(crate) fn critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String> {
     ctx.actor.character.chiz_mut()?.riposte_ready = true;
     Ok(())
-}
-pub(crate) fn validate_input(
-    request: &GameScenarioRequest,
-    input: PlayerInput,
-) -> Result<bool, String> {
-    if input != PlayerInput::Dash {
-        return Ok(false);
-    }
-    if request.combat_stamina.is_none() {
-        return Err("Chiz paid Dodge requires explicit combat stamina".into());
-    }
-    Ok(true)
 }
 pub(crate) fn on_input(
     _request: &GameScenarioRequest,

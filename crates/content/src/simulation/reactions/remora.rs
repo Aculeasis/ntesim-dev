@@ -280,8 +280,13 @@ pub(super) fn charge(
 ) -> Result<(), String> {
     // Suppress the Charge reaction before owner overrides can consume an ICD
     // or create a receipt. Ordinary/direct packet energy keeps its own rules.
-    if ctx.state.actors.iter().any(|actor| actor.hp > 0 && matches!(&actor.character,
-        crate::characters::RuntimeState::Hotori(owner) if owner.timepiece.mode_active(ctx.state.current_time_us))) {
+    if ctx.state.actors.iter().any(|actor| {
+        actor.hp > 0
+            && actor
+                .character
+                .owner_state()
+                .is_some_and(|state| state.suppresses_charge(ctx.state.current_time_us))
+    }) {
         return Ok(());
     }
     let recipient = ctx.state.active_actor_index;
@@ -301,7 +306,6 @@ pub(super) fn charge(
     let bonus = crate::registry::charge_reaction_bonus(ctx.request)?;
     let raw =
         crate::registry::charge_reaction_override(ctx.request, ctx.state)?.unwrap_or(10 + bonus);
-    let is_shinku = ctx.request.actors[recipient].character_id == "character:1076";
     let ready = world_now
         .checked_add(CHARGE_COOLDOWN_US)
         .ok_or("Charge cooldown deadline overflow")?;
@@ -319,17 +323,11 @@ pub(super) fn charge(
         sequence: ctx.sequence,
         trace: ctx.trace,
     };
-    let positive_grant = if cb.state.actors[recipient].timepiece().is_some() {
-        crate::characters::hotori::timepiece::grant_charge(
-            &mut cb,
-            recipient,
-            snapshot.owner_index,
-            raw,
-            Some(bud_id),
-        )?;
-        raw > 0
-    } else if is_shinku {
-        false
+    let positive_grant = if let Some(kit) = cb.state.actors[recipient].character.kit()
+        && let Some(granted) =
+            kit.charge_grant(&mut cb, recipient, snapshot.owner_index, raw, bud_id)?
+    {
+        granted
     } else {
         let actor = &mut cb.state.actors[recipient];
         let before = crate::simulation::energy::EnergySnapshot::capture(actor);

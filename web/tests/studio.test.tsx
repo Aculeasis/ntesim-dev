@@ -20,7 +20,7 @@ import { createReplay } from '../src/domain/replay/model';
 import type { ReportBundle } from '../src/domain/contracts/source-report';
 import { sameObservation } from '../src/domain/reports/identity';
 import { highlightTokens } from '../src/features/editor/highlight';
-import { textareaRange } from '../src/features/editor/CodeEditor';
+import { textareaRange } from '../src/components/ui/textareaRange';
 import { CATALOG } from '../src/domain/catalog';
 import { ARTWORK } from '../src/domain/artwork';
 import { compileNte, getPresetSource, engine } from './native-compiler';

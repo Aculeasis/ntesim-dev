@@ -17,16 +17,8 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 pub(crate) fn validate_plunge(
     ctx: &crate::runtime_api::PlungeInputContext<'_>,
 ) -> Result<(), String> {
-    if ctx.metadata.packet.damage_effect_id != PACKET
-        || ctx.input.height_bonus.numerator > ctx.input.height_bonus.denominator
-    {
-        return Err("Iroi plunge requires the native landing packet and height in 0..1".into());
-    }
-    ctx.timestamp_us
-        .checked_add(ctx.input.landing_delay_us)
-        .and_then(|landing| landing.checked_add(MOVE))
-        .ok_or("Iroi plunge recovery overflow")?;
-    Ok(())
+    ctx.validate_landing(PACKET, "Iroi")?;
+    ctx.validate_recovery(MOVE, "Iroi plunge recovery overflow")
 }
 
 pub(crate) fn direct_packet_energy(

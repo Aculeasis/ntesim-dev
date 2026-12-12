@@ -50,29 +50,13 @@ pub(crate) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
     }
     Ok(())
 }
-pub(crate) fn validate_input(
-    request: &GameScenarioRequest,
-    input: PlayerInput,
-) -> Result<bool, String> {
-    if input != PlayerInput::Dash {
-        return Ok(false);
-    }
-    if request.combat_stamina.is_none() {
-        return Err("Chaos dodge requires an explicit combat stamina profile".into());
-    }
-    Ok(true)
-}
 pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String> {
     if ctx.metadata.action.ability_id != "GA_Chaos071_Melee"
         || ctx.metadata.packet.damage_effect_id != PLUNGE
     {
         return Err("Chaos plunge requires its ordinary canonical Normal-family plunge row; form selects the live counterpart".into());
     }
-    ctx.timestamp_us
-        .checked_add(ctx.input.landing_delay_us)
-        .and_then(|time| time.checked_add(159_289))
-        .ok_or("Chaos plunge deadline overflow")?;
-    Ok(())
+    ctx.validate_recovery(159_289, "Chaos plunge deadline overflow")
 }
 pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> {
     matches!(&actor.character,crate::characters::RuntimeState::Chaos(state) if state.riposte_ready)

@@ -22,10 +22,9 @@ pub(super) fn validate(request: &GameScenarioRequest) -> Result<(), String> {
             crate::registry::validate_interrupt(request, config)?;
         }
         if let Some(pressure) = event.armor_damage {
-            if !matches!(
-                config.character_id.as_str(),
-                "character:1036" | crate::characters::exe::ID
-            ) {
+            if !crate::registry::lookup_kit(&config.character_id)
+                .is_some_and(|kit| kit.supports_armor_pressure())
+            {
                 return Err("armor pressure requires Zankou or Exe".into());
             }
             super::ExactFraction::from_ratio(pressure)?;
@@ -46,21 +45,11 @@ pub(super) fn settle(
         return Ok(ctx.state.record_detail.then_some(receipt));
     }
     if let Some(pressure) = ctx.request.interrupt_events[event_index].armor_damage
-        && ctx.request.actors[actor_index].character_id == "character:1036"
-        && !crate::characters::zankou::combat_passives::armor_pressure(ctx, actor_index, pressure)?
+        && let Some(kit) =
+            crate::registry::lookup_kit(&ctx.request.actors[actor_index].character_id)
+        && let Some(receipt) = kit.absorb_interrupt(ctx, actor_index, event_index, pressure)?
     {
-        let actor = &ctx.state.actors[actor_index];
-        let cooldown = actor.ability_cooldowns.get("GA_Zankou_Skill").copied();
-        return Ok(ctx
-            .state
-            .record_detail
-            .then_some(GameActorInterruptReceipt::unchanged(
-                event_index,
-                actor_index,
-                ctx.state.current_time_us,
-                actor.locked_until_us,
-                cooldown,
-            )));
+        return Ok(ctx.state.record_detail.then_some(receipt));
     }
     let receipt = crate::registry::interrupt_actor(ctx, actor_index, event_index)?;
     if let Some(command) = receipt.interrupted_command_index {

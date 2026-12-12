@@ -1,4 +1,4 @@
-import { ReferenceLink } from '../editor/ReferenceLink';
+import { ReferenceLink } from '../../components/ui/ReferenceLink';
 import { useState, type ReactNode } from 'react';
 import type { OptionValue } from '../../domain/contracts/display';
 import type { CompiledOptions } from '../../domain/contracts/script';

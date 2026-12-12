@@ -73,3 +73,13 @@ pub(crate) fn damage_bonus(
     }
     Ok(dmg_bonus)
 }
+
+impl crate::characters::OwnerState for State {
+    fn reset_chain_effects(&mut self) {
+        self.riposte_ready = false;
+        self.airborne = false;
+    }
+    fn normal_stage(&self, now: u64) -> Option<usize> {
+        Some(super::timing::normal_stage(self, now))
+    }
+}

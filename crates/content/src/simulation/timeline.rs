@@ -112,23 +112,10 @@ impl Recorder {
                     ));
                 }
             }
-            use crate::characters::RuntimeState;
-            let deployed = match &actor.character {
-                RuntimeState::Edgar(state) => {
-                    state.field.as_ref().map(|field| ("field", field.until))
-                }
-                RuntimeState::Haniel(state) => state.hootie_until_us.map(|end| ("hootie", end)),
-                RuntimeState::Baicang(state) if state.domain_start_us <= now => {
-                    Some(("domain", state.domain_until_us))
-                }
-                RuntimeState::Iroi(state)
-                    if state.dream_active && state.dream_release_us <= now =>
-                {
-                    Some(("dream", state.dream_end_us))
-                }
-                RuntimeState::Nanally(state) => Some(("underboss", state.underboss_until_us)),
-                _ => None,
-            };
+            let deployed = actor
+                .character
+                .owner_state()
+                .and_then(|state| state.deployment(now));
             if let Some((key, end)) = deployed
                 && end > now
             {

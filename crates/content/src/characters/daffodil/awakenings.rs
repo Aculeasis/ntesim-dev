@@ -68,8 +68,29 @@ pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, S
     }
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for State {
+    fn reset_chain_effects(&mut self) {
+        self.riposte_ready = false;
+    }
+    fn resources(&self) -> crate::characters::ResourceSummaries {
+        std::collections::BTreeMap::from([
+            (
+                "daffodil.resonance".into(),
+                ntesim_core::kernel::state::Pool::new(u64::from(self.resonance_stacks), 2)
+                    .expect("Daffodil Resonance is capped at two"),
+            ),
+            (
+                "daffodil.phantom_step_charges".into(),
+                ntesim_core::kernel::state::Pool::new(
+                    u64::from(self.phantom.charges),
+                    u64::from(super::phantom::CHARGE_CAP),
+                )
+                .expect("Daffodil Phantom Step charges are capped at two"),
+            ),
+        ])
+    }
+
+    fn pause_owner_timers(
         &mut self,
         from: u64,
         delta: u64,
@@ -93,7 +114,7 @@ impl State {
         Ok(())
     }
 
-    pub(crate) fn pause_owner_action(
+    fn pause_owner_action(
         &mut self,
         owner: usize,
         start: u64,

@@ -911,3 +911,17 @@ pub(crate) fn on_field_exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Resu
 pub(crate) fn on_field_entry(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
     super::on_the_line::on_field_entry(ctx, owner)
 }
+
+impl crate::characters::OwnerState for Box<State> {
+    fn reset_chain_effects(&mut self) {
+        self.riposte_ready = false;
+        self.entry_normal_ready = false;
+    }
+    fn normal_stage(&self, _now: u64) -> Option<usize> {
+        if self.entry_normal_ready {
+            Some(0)
+        } else {
+            None
+        }
+    }
+}

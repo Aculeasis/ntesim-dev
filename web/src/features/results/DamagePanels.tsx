@@ -1,4 +1,4 @@
-import type { DamageInterval } from '../playback/inspectDamage';
+import type { DamageInterval } from '../../domain/replay/events';
 import { useState } from 'react';
 import type { TrialResult } from '../../domain/contracts/trials';
 import { english } from '../../domain/localization';

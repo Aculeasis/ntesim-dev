@@ -70,9 +70,10 @@ impl PreparedExecution {
             }
         }
         for (owner_index, actor) in self.state.actors.iter_mut().enumerate() {
-            actor
-                .character
-                .pause_owner_timers(from_us, delta, true, object_paused)?;
+            let owner = actor.character.owner_state_mut();
+            if let Some(state) = owner {
+                state.pause_owner_timers(from_us, delta, true, object_paused)?;
+            }
             let shift = |deadline: &mut u64| {
                 crate::simulation::timer_state::shift_runtime_deadline(deadline, from_us, delta)
             };
@@ -81,12 +82,9 @@ impl PreparedExecution {
             for shield in &mut actor.shields {
                 shift(&mut shield.expires_at_us)?;
             }
-            actor.character.pause_special_mode(
-                owner_index,
-                from_us,
-                end_us,
-                &self.state.mode_clock,
-            )?;
+            if let Some(state) = actor.character.owner_state_mut() {
+                state.pause_special_mode(owner_index, from_us, end_us, &self.state.mode_clock)?;
+            }
             if actor
                 .action_clock
                 .is_some_and(|domain| !self.state.mode_clock.progresses(domain))

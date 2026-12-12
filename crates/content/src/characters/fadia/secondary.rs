@@ -1,7 +1,7 @@
 //! Explicit paid secondary inputs and qualified Support; no inferred combat success.
 use super::clock::profile::Plan;
 use crate::runtime_api::{CastContext, NormalActionOverride, SupportEntry};
-use crate::simulation::{GameActionCommand, GameScenarioRequest, PlayerInput, state::ActorRuntime};
+use crate::simulation::{GameActionCommand, GameScenarioRequest, state::ActorRuntime};
 pub(crate) const PLUNGE: &str = "GE_Player_Fadia_AirAttack_Damage";
 pub(crate) const RIPOSTE: &str = "GE_Player_Fadia_PerfectEvadeAttack_Damage";
 pub(crate) const QTE: &str = "GE_Player_Fadia_QTE1_Damage";
@@ -35,18 +35,6 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
         }
     }
     Ok(())
-}
-pub(crate) fn validate_input(
-    req: &GameScenarioRequest,
-    input: PlayerInput,
-) -> Result<bool, String> {
-    if matches!(input, PlayerInput::Dash | PlayerInput::Jump) {
-        if req.combat_stamina.is_none() {
-            return Err("Fadia Dodge/Jump requires an explicit stamina profile".into());
-        }
-        return Ok(true);
-    }
-    Ok(false)
 }
 pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> {
     matches!(&actor.character,crate::characters::RuntimeState::Fadia(s) if s.riposte_ready)

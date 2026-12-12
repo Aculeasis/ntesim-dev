@@ -1,6 +1,6 @@
 //! Supported action families for an explicitly assumed parry at admission.
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Input {
     Dodge,
     Entry,
@@ -17,16 +17,9 @@ impl Input {
 }
 
 pub(crate) fn validate(character: &str, input: Input) -> Result<(), String> {
-    match (character, input) {
-        (
-            "character:1019"
-            | "character:1042"
-            | "character:1025"
-            | "character:1020"
-            | super::exe::ID,
-            Input::Dodge,
-        )
-        | ("character:1054", Input::Entry) => Ok(()),
-        _ => Err(format!("Unsupported parry action for {character}.")),
+    if crate::registry::lookup_kit(character).and_then(|kit| kit.parry_input()) == Some(input) {
+        Ok(())
+    } else {
+        Err(format!("Unsupported parry action for {character}."))
     }
 }

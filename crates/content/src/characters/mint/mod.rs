@@ -1,5 +1,6 @@
 pub(crate) mod awakenings;
 pub(crate) mod hold;
+pub(crate) mod kit;
 pub(crate) mod levels;
 mod parameters;
 pub(crate) mod plunge;

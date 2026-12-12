@@ -3,9 +3,40 @@ use ntesim_content::simulation::{
     CompletedSourceTrial, GameEnergySource, GameScenarioReport, GameScenarioRequest, PlayerInput,
     report_actions::{admitted_action_kind, damage_action_kind, player_action_kind},
 };
+use ntesim_content::simulation::{
+    PreparedSourceScenario, SourceScenarioReport, SourceTrialOutcome,
+};
 use std::collections::BTreeMap;
 #[cfg(test)]
 use {ntesim_content::simulation::GameActorShieldSummary, std::collections::BTreeSet};
+
+// Compact observations move directly into the collector or a chunk response.
+#[allow(clippy::large_enum_variant)]
+pub enum ObservedTrial {
+    Sample(Box<SourceScenarioReport>),
+    Batch(Observation),
+    Failed(Box<SourceScenarioReport>),
+}
+
+/// Only the first successful offset-zero trial carries a detailed sample.
+pub fn execute_trial(
+    program: &PreparedSourceScenario,
+    offset: u64,
+) -> Result<ObservedTrial, String> {
+    let seed = program.seed().checked_add(offset).ok_or("seed overflow")?;
+    if offset == 0 {
+        let execution = Box::new(program.run_sample(seed)?);
+        return Ok(if crate::trials::source::completed(&execution) {
+            ObservedTrial::Sample(execution)
+        } else {
+            ObservedTrial::Failed(execution)
+        });
+    }
+    match program.run_batch(seed)? {
+        SourceTrialOutcome::Completed(trial) => Ok(ObservedTrial::Batch(observe_batch(trial))),
+        SourceTrialOutcome::Failed(execution) => Ok(ObservedTrial::Failed(execution)),
+    }
+}
 
 pub fn observe_batch(trial: CompletedSourceTrial) -> Observation {
     let mut actors = Vec::with_capacity(trial.final_energy.len());

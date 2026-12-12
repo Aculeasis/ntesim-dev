@@ -86,30 +86,16 @@ pub(crate) fn validate_hold(
     Ok(())
 }
 
-pub(crate) fn validate_input(
-    request: &GameScenarioRequest,
-    input: PlayerInput,
-) -> Result<bool, String> {
-    if input != PlayerInput::Dash {
-        return Ok(false);
-    }
-    if request.combat_stamina.is_none() {
-        return Err("Elyms Evade requires an explicit combat stamina profile".into());
-    }
-    Ok(true)
-}
-
 pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String> {
     if ctx.metadata.action.ability_id != "GA_Elyms_Melee"
         || ctx.metadata.packet.damage_effect_id != PLUNGE
     {
         return Err("Elyms Falling Dream requires Normal-family plunge row".into());
     }
-    ctx.timestamp_us
-        .checked_add(ctx.input.landing_delay_us)
-        .and_then(|time| time.checked_add(super::clock::profile::PLUNGE_RECOVERY))
-        .ok_or("Elyms Falling Dream deadline overflow")?;
-    Ok(())
+    ctx.validate_recovery(
+        super::clock::profile::PLUNGE_RECOVERY,
+        "Elyms Falling Dream deadline overflow",
+    )
 }
 
 pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> {

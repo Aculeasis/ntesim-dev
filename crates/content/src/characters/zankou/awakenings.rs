@@ -67,8 +67,8 @@ pub(crate) fn damage_bonus(
     Ok(dmg_bonus)
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for State {
+    fn pause_owner_timers(
         &mut self,
         from: u64,
         delta: u64,
@@ -119,7 +119,7 @@ impl State {
         Ok(())
     }
 
-    pub(crate) fn pause_owner_action(
+    fn pause_owner_action(
         &mut self,
         owner: usize,
         start: u64,

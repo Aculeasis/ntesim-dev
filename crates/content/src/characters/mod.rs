@@ -37,5 +37,7 @@ pub(crate) mod source_choices;
 mod state;
 pub(crate) mod zankou;
 pub(crate) mod zero;
-pub(crate) use state::RuntimeState;
+pub(crate) use state::{
+    FractionalSummaries, OwnerState, ResourceSummaries, RuntimeState, lookup_kit,
+};
 pub(crate) mod team;

@@ -86,8 +86,15 @@ pub(crate) fn on_team_defeat(
     Ok(())
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for State {
+    fn reset_chain_effects(&mut self) {
+        self.riposte_ready = false;
+    }
+    fn normal_stage(&self, now: u64) -> Option<usize> {
+        Some(super::timing::normal_stage(self, now))
+    }
+
+    fn pause_owner_timers(
         &mut self,
         from: u64,
         delta: u64,

@@ -165,8 +165,29 @@ pub(crate) fn crit_bonus(_ctx: &DamageContext<'_>) -> Result<ExactFraction, Stri
     ExactFraction::new(0, 1)
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for State {
+    fn reset_chain_effects(&mut self) {
+        self.riposte_ready = false;
+    }
+    fn normal_stage(&self, now: u64) -> Option<usize> {
+        if self.clock.is_some() {
+            Some(crate::characters::normal::at_boundary(
+                self.normal_stage,
+                self.normal_started_us,
+                now,
+            ))
+        } else {
+            None
+        }
+    }
+    fn deployment(&self, now: u64) -> Option<(&'static str, u64)> {
+        (self.dream_active && self.dream_release_us <= now).then_some(("dream", self.dream_end_us))
+    }
+    fn expire_bud_copy(&mut self, id: u64) {
+        self.bud_copy_ids.retain(|bud| *bud != id);
+    }
+
+    fn pause_owner_timers(
         &mut self,
         from: u64,
         delta: u64,
@@ -195,7 +216,7 @@ impl State {
         Ok(())
     }
 
-    pub(crate) fn pause_owner_action(
+    fn pause_owner_action(
         &mut self,
         owner: usize,
         start: u64,
@@ -207,7 +228,7 @@ impl State {
         Ok(())
     }
 
-    pub(crate) fn pause_dream_release(&mut self, start: u64, duration: u64) -> Result<(), String> {
+    fn before_action_pause(&mut self, start: u64, duration: u64) -> Result<(), String> {
         if self.dream_active {
             crate::simulation::timer_state::shift_runtime_deadline(
                 &mut self.dream_release_us,

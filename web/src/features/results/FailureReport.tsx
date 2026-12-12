@@ -1,7 +1,7 @@
 import type { FailedSourceTrial } from '../../domain/contracts/source';
 import type { SimulationController } from '../../infrastructure/worker/controller';
 import type { ExportFile } from '../import-export/ExportDialog';
-import { SourceView } from '../playback/SourceView';
+import { SourceView } from '../../components/ui/SourceView';
 import { ReportTools } from './ReportTools';
 import { JsonDetails } from '../../components/ui/JsonDetails';
 

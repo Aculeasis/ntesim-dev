@@ -12,10 +12,7 @@ const OUTCOMES: [&str; 3] = [
     "adler.temperance_break",
 ];
 
-pub(crate) fn owner(
-    request: &GameScenarioRequest,
-    actors: &[ActorRuntime],
-) -> Result<Option<usize>, String> {
+fn owner(request: &GameScenarioRequest, actors: &[ActorRuntime]) -> Result<Option<usize>, String> {
     let Some((owner, config)) = request
         .actors
         .iter()
@@ -32,7 +29,33 @@ pub(crate) fn owner(
     Ok((breakthrough >= 2).then_some(owner))
 }
 
-pub(crate) fn apply(
+pub(crate) struct Application {
+    pub owner: usize,
+    pub buff_id: &'static str,
+    pub track_attack_expiry: bool,
+}
+
+pub(crate) fn on_scorch(
+    request: &GameScenarioRequest,
+    actors: &[ActorRuntime],
+    buffs: &mut BuffManager,
+    target: usize,
+    now_us: u64,
+    draw: impl FnOnce(&'static str, u64) -> Result<u64, String>,
+) -> Result<Option<Application>, String> {
+    let Some(owner) = owner(request, actors)? else {
+        return Ok(None);
+    };
+    let outcome = draw(RNG_STREAM, OUTCOMES.len() as u64)?;
+    let buff_id = apply(buffs, owner, target, now_us, outcome)?;
+    Ok(Some(Application {
+        owner,
+        buff_id,
+        track_attack_expiry: outcome == 0,
+    }))
+}
+
+fn apply(
     buffs: &mut BuffManager,
     owner: usize,
     target: usize,

@@ -308,11 +308,12 @@ impl BatchReceipts {
             return Err("missing actor states or positive execution duration".into());
         }
         let final_energy = execution.state.actors.iter().enumerate().map(|(slot, actor)| {
-            if actor.timepiece().is_some() {
+            if let Some(pool)=actor.owner_energy() {
+let (source,kind)=pool.source();
                 let energy = actor.energy_totals(execution.state.current_time_us)?;
                 if energy.granted > 0 {
-                    self.energy.entry((slot, GameEnergySource::HotoriTimepiece)).or_default().insert(
-                        "hotori_timepiece_recovery".into(),
+                    self.energy.entry((slot, source)).or_default().insert(
+                        kind.into(),
                         (energy.granted as f64, (energy.granted - energy.overflow) as f64, energy.overflow as f64),
                     );
                 }

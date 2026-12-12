@@ -20,7 +20,7 @@ def reference_growth(actual, baseline):
                    for symbol, count in references.items())}
 
 
-def rust_tokens(source):
+def rust_tokens(source, *, literals=False):
     tokens = []
     i = 0
     while i < len(source):
@@ -41,8 +41,11 @@ def rust_tokens(source):
                     i += 1
         elif match := re.match(r'(?:br|cr|r)(#*)"', source[i:]):
             end = source.find('"' + match[1], i + len(match[0]))
+            if literals:
+                tokens.append(source[i:end + 1])
             i = len(source) if end < 0 else end + 1 + len(match[1])
         elif source[i] == '"':
+            start = i
             i += 1
             while i < len(source):
                 if source[i] == '\\':
@@ -52,6 +55,8 @@ def rust_tokens(source):
                     break
                 else:
                     i += 1
+            if literals:
+                tokens.append(source[start:i])
         elif match := re.match(r"'(?:\\(?:u\{[0-9a-fA-F_]+\}|x[0-9a-fA-F]{2}|.)|[^'\\\n])'", source[i:]):
             i += len(match[0])
         elif match := re.match(r'[A-Za-z_][A-Za-z_0-9]*|::|[^\s]', source[i:]):
@@ -76,8 +81,8 @@ def closing(tokens, start):
     raise ValueError('unbalanced Rust delimiter in ownership guard')
 
 
-def production_tokens(source):
-    tokens = rust_tokens(source)
+def production_tokens(source, *, literals=False):
+    tokens = rust_tokens(source, literals=literals)
     result = []
     i = 0
     while i < len(tokens):

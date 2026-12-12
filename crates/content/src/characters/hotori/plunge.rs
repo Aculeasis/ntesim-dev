@@ -18,11 +18,7 @@ pub(crate) fn validate(ctx: &PlungeInputContext<'_>) -> Result<(), String> {
     {
         return Err("Hotori plunge requires the normal airborne input descriptor".into());
     }
-    ctx.timestamp_us
-        .checked_add(ctx.input.landing_delay_us)
-        .and_then(|time| time.checked_add(TIME_STOP_RECOVERY_US))
-        .ok_or("Hotori plunge deadline overflow")?;
-    Ok(())
+    ctx.validate_recovery(TIME_STOP_RECOVERY_US, "Hotori plunge deadline overflow")
 }
 
 pub(crate) fn replacement(

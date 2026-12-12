@@ -216,8 +216,22 @@ fn awakening_buff(ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for Box<State> {
+    fn normal_stage(&self, _now: u64) -> Option<usize> {
+        if self.entry_normal_ready {
+            Some(0)
+        } else {
+            None
+        }
+    }
+    fn fractional_resources(
+        &self,
+        _now_us: u64,
+    ) -> Result<crate::characters::FractionalSummaries, String> {
+        super::resources::summary(self).map(crate::characters::state::exact_summaries)
+    }
+
+    fn pause_owner_timers(
         &mut self,
         _from: u64,
         delta: u64,
@@ -230,7 +244,7 @@ impl State {
         Ok(())
     }
 
-    pub(crate) fn pause_owner_action(
+    fn pause_owner_action(
         &mut self,
         owner: usize,
         start: u64,

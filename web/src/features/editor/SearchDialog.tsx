@@ -1,4 +1,4 @@
-import { ReferenceLink } from './ReferenceLink';
+import { ReferenceLink } from '../../components/ui/ReferenceLink';
 import { useMemo, useRef, useState } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
 import { Artwork } from '../../components/ui/Artwork';

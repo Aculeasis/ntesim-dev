@@ -296,8 +296,16 @@ fn shadow_packet(
     })
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for State {
+    fn reset_chain_effects(&mut self) {
+        self.gnaw_until_us = 0;
+        self.gnaw_generation = self.gnaw_generation.saturating_add(1);
+    }
+    fn normal_stage(&self, now: u64) -> Option<usize> {
+        Some(super::timing::next_normal(self, now))
+    }
+
+    fn pause_owner_timers(
         &mut self,
         from: u64,
         delta: u64,

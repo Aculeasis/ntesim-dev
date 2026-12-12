@@ -46,11 +46,7 @@ pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String
     if ctx.input.height_bonus.numerator > ctx.input.height_bonus.denominator {
         return Err("Daffodil plunge height must be in0..1".into());
     }
-    ctx.timestamp_us
-        .checked_add(ctx.input.landing_delay_us)
-        .and_then(|t| t.checked_add(320_849))
-        .ok_or("Daffodil plunge deadline overflow")?;
-    Ok(())
+    ctx.validate_recovery(320_849, "Daffodil plunge deadline overflow")
 }
 pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> {
     matches!(&actor.character,crate::characters::RuntimeState::Daffodil(s) if s.riposte_ready)
@@ -63,18 +59,6 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
 pub(crate) fn critical(ctx: &mut CastContext<'_>) -> Result<(), String> {
     ctx.actor.character.daffodil_mut()?.riposte_ready = true;
     Ok(())
-}
-pub(crate) fn validate_input(
-    req: &GameScenarioRequest,
-    input: PlayerInput,
-) -> Result<bool, String> {
-    if input != PlayerInput::Dash {
-        return Ok(false);
-    }
-    if req.combat_stamina.is_none() {
-        return Err("Daffodil paid Dodge requires explicit combat stamina".into());
-    }
-    Ok(true)
 }
 pub(crate) fn committed(
     ctx: &mut CallbackContext<'_>,

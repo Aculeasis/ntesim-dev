@@ -1,4 +1,5 @@
-import { inspectDamage, type DamageInterval } from './inspectDamage';
+import { inspectDamage } from './inspectDamage';
+import type { DamageInterval } from '../../domain/replay/events';
 import { useState, useImperativeHandle, type Ref } from 'react';
 import type { TrialResult } from '../../domain/contracts/trials';
 import type { SourceExecution } from '../../domain/contracts/source';
@@ -8,7 +9,7 @@ import { validateObservations } from '../../domain/reports/validation';
 import { usePlayback } from './usePlayback';
 import { ReplayStage } from './ReplayStage';
 import { EventLog } from './EventLog';
-import { SourceView } from './SourceView';
+import { SourceView } from '../../components/ui/SourceView';
 import { StatePanel } from './StatePanel';
 import { ReportTools } from '../results/ReportTools';
 import type { ExportFile } from '../import-export/ExportDialog';

@@ -2,6 +2,7 @@ pub(crate) mod awakenings;
 pub(crate) mod cadenza;
 pub(crate) mod crescendo;
 pub(crate) mod harmonics;
+pub(crate) mod kit;
 mod parameters;
 pub(crate) mod plunge;
 pub(crate) mod preview;

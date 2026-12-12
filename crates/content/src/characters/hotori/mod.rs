@@ -1,5 +1,6 @@
 pub(crate) mod awakenings;
 pub(crate) mod katana;
+pub(crate) mod kit;
 mod parameters;
 pub(crate) mod plunge;
 pub(crate) mod preview;
@@ -56,3 +57,12 @@ pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
 // EnterTimeStop hands setup to the actual generation-owned active mode.
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::TimeStop;
+
+impl crate::simulation::state::ActorRuntime {
+    fn timepiece(&self) -> Option<&timepiece::Timepiece> {
+        match &self.character {
+            crate::characters::RuntimeState::Hotori(owner) => Some(&owner.timepiece),
+            _ => None,
+        }
+    }
+}

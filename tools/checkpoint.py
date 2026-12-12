@@ -8,10 +8,10 @@ import shutil
 import subprocess
 import sys
 import time
-import tomllib
 from urllib.parse import urlsplit
 from uuid import uuid4
 
+from cargo_workspace import package_graph
 from cpu_limit import limit_cpus
 from file_checks import check_syntax, link_errors, markdown_errors, repository_markdown_files
 from source_matches import language, merged, new_matches
@@ -40,44 +40,12 @@ DEFAULT_PACKAGE_OWNERS = {
 }
 
 
-def crate_manifests(root):
-    crates_dir = root / "crates"
-    if not crates_dir.is_dir():
-        return {}
-    manifests = {}
-    for path in crates_dir.glob("*/Cargo.toml"):
-        try:
-            manifests[path.parent.name] = tomllib.loads(path.read_text(encoding="utf-8"))
-        except (OSError, tomllib.TOMLDecodeError):
-            pass
-    return manifests
-
-
-def package_to_crate_dirs(root):
-    manifests = crate_manifests(root)
-    dirs = DEFAULT_PACKAGE_OWNERS.copy()
-    for owner, m in manifests.items():
-        pkg = m.get("package", {}).get("name")
-        if pkg:
-            dirs[pkg] = owner
-    return dirs
-
-
-def crate_upstream_closure(root, package_name):
-    manifests = crate_manifests(root)
-    pkg_by_name = {m.get("package", {}).get("name"): m for m in manifests.values() if "package" in m}
-    if not pkg_by_name or package_name not in pkg_by_name:
+def crate_upstream_closure(edges, package_name):
+    if package_name not in edges:
         return DEFAULT_CRATE_UPSTREAM.get(package_name, {package_name})
     closure = {package_name}
     while True:
-        expanded = closure.copy()
-        for pkg in closure:
-            if pkg in pkg_by_name:
-                manifest = pkg_by_name[pkg]
-                for section in ("dependencies", "dev-dependencies", "build-dependencies"):
-                    for dep in manifest.get(section, {}):
-                        if dep in pkg_by_name:
-                            expanded.add(dep)
+        expanded = closure | {dep for pkg in closure for dep in edges[pkg] if dep in edges}
         if expanded == closure:
             break
         closure = expanded
@@ -85,11 +53,12 @@ def crate_upstream_closure(root, package_name):
 
 
 def package_test_inputs(root, package_name, files):
-    closure = crate_upstream_closure(root, package_name)
-    pkg_dirs = package_to_crate_dirs(root)
+    packages, edges = package_graph(root)
+    closure = crate_upstream_closure(edges, package_name)
+    pkg_dirs = DEFAULT_PACKAGE_OWNERS | {pkg: owner for owner, pkg in packages.items()}
     prefixes = [f"crates/{pkg_dirs[pkg]}/" for pkg in closure if pkg in pkg_dirs]
     exact = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "tools/cargo.py",
-             "tools/checkpoint.py", "tools/cpu_limit.py", "tools/tool_output.py"}
+             "tools/cargo_workspace.py", "tools/checkpoint.py", "tools/cpu_limit.py", "tools/tool_output.py"}
     if closure.intersection({"ntesim-data", "ntesim-content", "ntesim-research", "ntesim-cli", "ntesim-wasm"}):
         prefixes.append("data/")
         prefixes.append("presets/")
@@ -287,13 +256,10 @@ def check_plan(root, changed, *, full=False, wasm_smoke=False):
             owners.add("data")
         if full or model_inputs or any(name in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml") for name in changed):
             owners = {path.name for path in (root / "crates").iterdir() if (path / "Cargo.toml").is_file()}
-        manifests = {path.parent.name: tomllib.loads(path.read_text(encoding="utf-8"))
-                     for path in (root / "crates").glob("*/Cargo.toml")}
-        affected = {manifests[owner]["package"]["name"] for owner in owners if owner in manifests}
+        packages, edges = package_graph(root)
+        affected = {packages[owner] for owner in owners if owner in packages}
         while True:
-            expanded = affected | {value["package"]["name"] for value in manifests.values()
-                                   if any(affected.intersection(value.get(section, {}))
-                                          for section in ("dependencies", "dev-dependencies", "build-dependencies"))}
+            expanded = affected | {pkg for pkg, deps in edges.items() if affected.intersection(deps)}
             if expanded == affected:
                 break
             affected = expanded

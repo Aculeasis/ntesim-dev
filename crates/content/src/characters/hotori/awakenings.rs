@@ -83,3 +83,42 @@ pub(crate) fn recipient_modifiers(
     }
     Ok(value)
 }
+
+impl crate::characters::OwnerState for State {
+    fn normal_stage(&self, now: u64) -> Option<usize> {
+        if self.timepiece.mode_active(now) {
+            Some(super::katana::next_stage(self.timepiece.katana_count).unwrap_or(0))
+        } else {
+            None
+        }
+    }
+    fn fractional_resources(
+        &self,
+        now_us: u64,
+    ) -> Result<crate::characters::FractionalSummaries, String> {
+        Ok(std::collections::BTreeMap::from([(
+            "hotori.timepiece".into(),
+            self.timepiece.summary(now_us)?.into(),
+        )]))
+    }
+    fn keeps_buds_running(&self, now: u64) -> bool {
+        self.timepiece.breakthrough >= 2 && self.timepiece.mode_active(now)
+    }
+
+    fn energy(&self) -> Option<&dyn crate::runtime_api::OwnerEnergy> {
+        Some(&self.timepiece)
+    }
+    fn suppresses_charge(&self, now: u64) -> bool {
+        self.timepiece.mode_active(now)
+    }
+
+    fn pause_special_mode(
+        &mut self,
+        owner: usize,
+        from: u64,
+        end: u64,
+        clock: &ntesim_core::kernel::timing::RuntimeModeClock,
+    ) -> Result<(), String> {
+        self.timepiece.pause_world(owner, from, end, clock)
+    }
+}

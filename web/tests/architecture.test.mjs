@@ -1,8 +1,46 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../src/', import.meta.url));
+const ts = createRequire(import.meta.url)('typescript');
+const forbidden = {
+  domain: ['app', 'components', 'features', 'infrastructure', 'react', 'react-dom'],
+  infrastructure: ['app', 'components', 'features', 'react', 'react-dom'],
+  components: ['app', 'features', 'infrastructure'],
+  features: ['app'],
+};
+
+function checkImports(file, source, edges) {
+  const [layer, feature] = file.split('/');
+  for (const { fileName } of ts.preProcessFile(source, true, true).importedFiles) {
+    const target = fileName.startsWith('.')
+      ? path.posix.join(path.posix.dirname(file), fileName)
+      : fileName.replace(/^\/src\//, '');
+    const [dependency, other] = target.split('/');
+    assert.ok(!forbidden[layer]?.includes(dependency), `${file} cannot import ${fileName}`);
+    if (layer === 'features' && dependency === layer && feature !== other) {
+      if (!edges.has(feature)) edges.set(feature, new Set());
+      edges.get(feature).add(other);
+    }
+  }
+}
+
+function checkFeaturePaths(edges, feature, route = []) {
+  assert.ok(!route.includes(feature), [...route, feature].join(' -> '));
+  for (const next of edges.get(feature) ?? []) checkFeaturePaths(edges, next, [...route, feature]);
+}
+
+for (const source of [
+  "export type { Card as Other } from '../../features/team/Card';",
+  "import '../../components/ui/Panel';",
+  "const lazy = import('../nested/../../infrastructure/worker');",
+  "import type { Component as View } from 'react';",
+]) {
+  assert.throws(() => checkImports('domain/nested/helper.ts', source, new Map()), /cannot import/);
+}
+const edges = new Map();
 function walk(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)],
@@ -22,19 +60,10 @@ for (const file of code) {
   assert.ok(source.split('\n').length <= 350, `${file}: split modules exceeding 350 lines`);
   assert.doesNotMatch(source, /@ts-ignore|@ts-nocheck|\bas any\b|dangerouslySetInnerHTML/);
   assert.doesNotMatch(file, /kqm/i);
-  if (file.includes(path.join('src', 'domain')))
-    assert.doesNotMatch(
-      source,
-      /from ['"][^'"]*(?:features|components|infrastructure|react)[^'"]*['"]/,
-      'Domain cannot depend on UI or infrastructure',
-    );
-  if (file.includes(path.join('src', 'infrastructure')))
-    assert.doesNotMatch(
-      source,
-      /from ['"][^'"]*(?:features|\/app\/|components)[^'"]*['"]/,
-      'Infrastructure cannot depend on features',
-    );
+  if (!file.endsWith('.css'))
+    checkImports(path.relative(root, file).split(path.sep).join('/'), source, edges);
 }
+for (const feature of edges.keys()) checkFeaturePaths(edges, feature);
 assert.ok(!files.some((f) => f.endsWith('.js')), 'Application source is TypeScript');
 assert.ok(
   !files.some((file) => file.includes(path.join('domain', 'language'))),

@@ -1,5 +1,5 @@
 import { Icon } from '../../components/ui/Artwork';
-import { ReferenceLink } from './ReferenceLink';
+import { ReferenceLink } from '../../components/ui/ReferenceLink';
 import type { RefObject } from 'react';
 import { useState, useLayoutEffect, useRef } from 'react';
 import type { ConfigState } from './useConfig';

@@ -19,6 +19,8 @@ function actionLabel(ability: string, role?: InputActionRole | null) {
   return english.skill(ability);
 }
 
+export type DamageInterval = { start: number; end: number; last: boolean };
+
 export interface ReplayEvent {
   index: number;
   time: number;

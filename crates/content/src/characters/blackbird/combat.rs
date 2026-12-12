@@ -1,19 +1,6 @@
 //! Authored parry and combat transitions, independent of dodge success.
 use crate::runtime_api::CallbackContext;
-use crate::simulation::{
-    ExactFraction, GameActorCombatTransitionReceipt, GameActorConfig, GameActorParryReceipt,
-    GameScenarioRequest,
-};
-
-pub(crate) fn validate(
-    _request: &GameScenarioRequest,
-    config: &GameActorConfig,
-) -> Result<(), String> {
-    if config.character_id != "character:1042" {
-        return Err("unsupported parry/combat-transition owner".into());
-    }
-    Ok(())
-}
+use crate::simulation::{ExactFraction, GameActorCombatTransitionReceipt, GameActorParryReceipt};
 
 pub(crate) fn parry(
     ctx: &mut CallbackContext<'_>,

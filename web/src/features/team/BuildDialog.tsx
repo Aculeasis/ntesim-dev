@@ -6,7 +6,7 @@ import { errorMessage } from '../../components/ui/format';
 import { CATALOG } from '../../domain/catalog';
 import type { ActorInspection, CharacterBuild, WeaponChoices } from '../../domain/contracts/script';
 import { CharacterStats } from './CharacterStats';
-import { ReferenceLink } from '../editor/ReferenceLink';
+import { ReferenceLink } from '../../components/ui/ReferenceLink';
 
 export type BuildField = 'details' | 'level' | 'awakening' | 'talent' | 'weapon' | 'set';
 export type EditCard = (actor: ActorInspection, field: BuildField) => void;

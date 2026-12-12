@@ -82,3 +82,16 @@ pub(crate) fn recipient_modifiers(
     }
     Ok(value)
 }
+
+impl crate::characters::OwnerState for State {
+    fn reset_chain_effects(&mut self) {
+        self.airborne = false;
+        self.riposte_ready = false;
+    }
+    fn resources(&self) -> crate::characters::ResourceSummaries {
+        std::collections::BTreeMap::from([(
+            "linko.modulation".into(),
+            ntesim_core::kernel::state::Pool::new(u64::from(self.modulation), 100).unwrap(),
+        )])
+    }
+}

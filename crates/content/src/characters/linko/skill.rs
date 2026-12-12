@@ -331,11 +331,7 @@ pub(crate) fn validate_plunge(
     if ctx.metadata.action.ability_id != NORMAL || ctx.metadata.packet.damage_effect_id != PLUNGE {
         return Err("Linko plunge requires its native Normal landing packet".into());
     }
-    ctx.timestamp_us
-        .checked_add(ctx.input.landing_delay_us)
-        .and_then(|time| time.checked_add(247_857))
-        .ok_or("Linko plunge deadline overflow")?;
-    Ok(())
+    ctx.validate_recovery(247_857, "Linko plunge deadline overflow")
 }
 
 pub(crate) fn riposte_binding(effect: &str) -> Option<&'static str> {

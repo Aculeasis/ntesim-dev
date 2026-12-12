@@ -27,7 +27,10 @@ pub(super) fn admit(
             ..
         } => {
             let on_field = ctx.state.active_actor_index == actor_index;
-            crate::characters::shinku::passive::set_menacing_gaze(
+            let setter = crate::registry::lookup_kit(&ctx.request.actors[actor_index].character_id)
+                .and_then(|kit| kit.menacing_gaze())
+                .ok_or("Setting Menacing Gaze requires Shinku in the party.")?;
+            setter(
                 &ctx.request.actors[actor_index],
                 &mut ctx.state.actors[actor_index],
                 on_field,
@@ -154,18 +157,14 @@ fn resolve_action_selection(
             }));
         }
     };
-    let replacement = if config.character_id == crate::characters::hotori::CHARACTER_ID
-        && let Some(input) = request.plunge_inputs.get(&command_index)
-    {
-        Some(crate::characters::hotori::plunge::replacement(
-            actor, *input, time_us,
-        )?)
+    let replacement = if let Some(input) = request.plunge_inputs.get(&command_index) {
+        crate::registry::lookup_kit(&config.character_id)
+            .map_or(Ok(None), |kit| kit.plunge_override(actor, *input, time_us))?
     } else {
         held.or_else(|| crate::registry::normal_action_override(config, actor, time_us))
     };
     let selected = normal_input::select(
         request,
-        command_index,
         config,
         replacement,
         &cmd.ability_id,
@@ -365,7 +364,8 @@ pub(super) fn admit_ability(
 
     let actor = &state.actors[cmd.actor_idx];
     let recovery_override = if research_packet
-        || crate::characters::hotori::plunge::is_packet(&cmd.damage_effect_id)
+        || crate::registry::lookup_kit(&config.character_id)
+            .is_some_and(|kit| kit.plunge_packet(&cmd.damage_effect_id))
         || request.plunge_inputs.contains_key(&command_index)
     {
         None
@@ -383,11 +383,11 @@ pub(super) fn admit_ability(
             crate::runtime_api::RecoveryPhase::Admission,
         )?
     };
-    let timepiece_cost = (!research_packet)
-        .then(|| state.actors[cmd.actor_idx].timepiece())
+    let owner_cost = (!research_packet)
+        .then(|| state.actors[cmd.actor_idx].owner_energy())
         .flatten()
-        .map(|_| crate::characters::hotori::timepiece::ability_cost(&cmd.ability_id));
-    let ordinary_cost = if timepiece_cost.is_some() {
+        .map(|pool| pool.cost(&cmd.ability_id));
+    let ordinary_cost = if owner_cost.is_some() {
         0
     } else {
         cmd.energy_cost
@@ -447,7 +447,7 @@ pub(super) fn admit_ability(
             || crate::registry::preserves_cooldown(config, &cmd.ability_id, &cmd.damage_effect_id),
     )?;
 
-    let cost = timepiece_cost.unwrap_or(cmd.energy_cost);
+    let cost = owner_cost.unwrap_or(cmd.energy_cost);
     record_admission_trace(
         trace,
         state.current_time_us,

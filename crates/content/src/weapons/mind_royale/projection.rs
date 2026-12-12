@@ -57,3 +57,38 @@ pub(crate) fn project(
         }),
     )
 }
+
+/// Restricted Mint trigger policy used by the two authored research projections.
+pub(crate) fn project_mint(
+    tables: &BTreeMap<String, Value>,
+    schema_version: u32,
+    content_id: &str,
+    relative_duration_us: u64,
+    actor: &mut GameActorConfig,
+) -> Result<Option<Value>, String> {
+    let positions = crate::build::proc_positions(
+        actor,
+        |proc| matches!(proc, GearProcConfig::MindRoyaleEnergy { .. }),
+        "Mind Royale",
+    )?;
+    if actor.weapon_id != "weapon:fork_lingganzhongjiezhe" {
+        if !positions.is_empty() {
+            return Err("Mind Royale proc disagrees with equipped native weapon".into());
+        }
+        return Ok(None);
+    }
+    if actor.character_id != "character:1019" {
+        return Err(
+            "native Mind Royale projection currently supports the Mint trigger policy only".into(),
+        );
+    }
+    project(
+        tables,
+        schema_version,
+        content_id,
+        relative_duration_us,
+        actor,
+        &positions,
+    )
+    .map(Some)
+}

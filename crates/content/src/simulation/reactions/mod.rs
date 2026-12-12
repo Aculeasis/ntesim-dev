@@ -435,7 +435,7 @@ fn trace(
 #[derive(Clone, Copy)]
 pub(super) struct QualifiedSwitchReaction {
     kind: ntesim_data::reaction_values::ReactionResult,
-    free_lacrimosa_entry: bool,
+    free_entry: bool,
 }
 
 fn qualifying_switch_reaction(
@@ -479,18 +479,14 @@ fn qualifying_switch_reaction(
     {
         return Ok(None);
     }
-    let free_lacrimosa_entry =
-        matches!(
-            result,
-            ntesim_data::reaction_values::ReactionResult::Nova
-                | ntesim_data::reaction_values::ReactionResult::Scorch
-        ) && crate::characters::lacrimosa::support::ready(request, state, new_actor);
-    if !free_lacrimosa_entry && state.actors[old_actor].cycle.current() < SWITCH_CYCLE_COST {
+    let free_entry = crate::registry::lookup_kit(&request.actors[new_actor].character_id)
+        .is_some_and(|kit| kit.free_entry(request, state, new_actor, result));
+    if !free_entry && state.actors[old_actor].cycle.current() < SWITCH_CYCLE_COST {
         return Ok(None);
     }
     Ok(Some(QualifiedSwitchReaction {
         kind: result,
-        free_lacrimosa_entry,
+        free_entry,
     }))
 }
 
@@ -710,17 +706,19 @@ pub(super) fn admit_on_switch(
         [old_actor, new_actor],
         &result,
     )?;
-    if qualified.free_lacrimosa_entry {
-        crate::characters::lacrimosa::support::consume(
-            &mut crate::runtime_api::CallbackContext {
-                state: ctx.state,
-                request,
-                queue: ctx.queue,
-                sequence: ctx.sequence,
-                trace: ctx.trace,
-            },
-            new_actor,
-        )?;
+    if qualified.free_entry {
+        crate::registry::lookup_kit(&request.actors[new_actor].character_id)
+            .ok_or("unbound free entry")?
+            .consume_free_entry(
+                &mut crate::runtime_api::CallbackContext {
+                    state: ctx.state,
+                    request,
+                    queue: ctx.queue,
+                    sequence: ctx.sequence,
+                    trace: ctx.trace,
+                },
+                new_actor,
+            )?;
     } else {
         ctx.state.actors[old_actor]
             .cycle
@@ -748,7 +746,7 @@ pub(super) fn admit_on_switch(
     }
 }
 
-pub(in crate::simulation) fn execute_sheep_switch_reaction(
+pub(in crate::simulation) fn execute_substitute_reaction(
     ctx: &mut EventContext<'_>,
     command_index: usize,
     old_actor: usize,

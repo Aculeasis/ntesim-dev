@@ -8,7 +8,7 @@ import { BarChart } from '../src/components/charts/BarChart';
 import type { SourceExecution } from '../src/domain/contracts/source';
 import type { ReplayModel } from '../src/domain/replay/model';
 import { eventLogRows, logRowAt } from '../src/features/playback/eventLogRows';
-import { SourceView } from '../src/features/playback/SourceView';
+import { SourceView } from '../src/components/ui/SourceView';
 import { StatePanel } from '../src/features/playback/StatePanel';
 import { usePlayback } from '../src/features/playback/usePlayback';
 export function stackedBars(rows: { name: string; values: number[] }[], series: Series[]) {

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SourceExecution } from '../../domain/contracts/source';
 import type { ReplayEvent } from '../../domain/replay/events';
-import { textareaRange } from '../editor/CodeEditor';
-import { Panel } from '../../components/ui/Panel';
+import { textareaRange } from './textareaRange';
+import { Panel } from './Panel';
 import { eventLocation } from '../../domain/replay/source';
 import type { SourceLocation } from '../../domain/contracts/script';
 

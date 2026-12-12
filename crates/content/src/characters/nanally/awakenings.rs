@@ -65,8 +65,15 @@ pub(crate) fn crit_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, Strin
     }
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for State {
+    fn reset_chain_effects(&mut self) {
+        self.riposte_ready = false;
+    }
+    fn deployment(&self, _now: u64) -> Option<(&'static str, u64)> {
+        Some(("underboss", self.underboss_until_us))
+    }
+
+    fn pause_owner_timers(
         &mut self,
         from: u64,
         delta: u64,
@@ -96,7 +103,7 @@ impl State {
         Ok(())
     }
 
-    pub(crate) fn pause_owner_action(
+    fn pause_owner_action(
         &mut self,
         owner: usize,
         start: u64,

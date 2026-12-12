@@ -216,6 +216,40 @@ fn dash_direction_rejects_wrong_command_unknown_values_and_unbound_owners() {
 }
 
 #[test]
+fn ordinary_input_profiles_keep_jump_and_critical_dodge_independent() {
+    use crate::simulation::PlayerInput::{Dash, Jump, Special};
+    let mut req = super::chaos_secondary::request(false);
+    req.combat_stamina = None;
+    let mut actor = req.actors[0].clone();
+    for (id, name, jump_requires_profile) in [
+        ("character:1073", "Chiz", false),
+        ("character:1054", "Daffodil", false),
+        ("character:1020", "Haniel", true),
+        ("character:1039", "Fadia", true),
+    ] {
+        actor.character_id = id.into();
+        let error = crate::registry::validate_player_input(&req, &actor, Dash).unwrap_err();
+        assert!(error.contains(name) && error.contains("stamina"));
+        assert_eq!(
+            crate::registry::validate_player_input(&req, &actor, Jump).is_err(),
+            jump_requires_profile
+        );
+    }
+    actor.character_id = "character:1046".into(); // Zero
+    assert!(crate::registry::requires_stamina_for_critical_dodge(&actor));
+    assert!(crate::registry::validate_player_input(&req, &actor, Dash).is_ok());
+    assert!(crate::registry::validate_back_dash_binding(&req, &actor).is_err());
+    stamina(&mut req, 100);
+    assert!(crate::registry::validate_back_dash_binding(&req, &actor).is_ok());
+    for id in ["character:1019", "character:1025"] {
+        // Mint and Hathor
+        actor.character_id = id.into();
+        assert!(crate::registry::validate_player_input(&req, &actor, Special).is_err());
+        assert!(crate::registry::validate_player_input(&req, &actor, Jump).is_ok());
+    }
+}
+
+#[test]
 fn explicit_front_dash_profile_preserves_the_default_full_report() {
     let mut req = super::chaos_secondary::request(false);
     req.actions = vec![dash(0, true), chaos_normal(998_284, false)];

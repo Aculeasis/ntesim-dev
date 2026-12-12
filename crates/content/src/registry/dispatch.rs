@@ -1,5 +1,5 @@
-use super::kits::*;
-use super::traits::{CharacterKit, SetEffect, WeaponPassive};
+use super::lookup_kit;
+use super::traits::CharacterKit;
 use crate::runtime_api::{
     ActorHitContext, BreakContext, BreakModifiers, CastContext, DamageContext, HitContext,
     HitModifiers, RecipientContext,
@@ -9,131 +9,6 @@ use crate::simulation::state::{ActorRuntime, GameSimulatorState};
 use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
 use ntesim_data::reaction_values::ReactionResult;
 use std::sync::Arc;
-pub(crate) fn lookup_weapon_passive(weapon_id: &str) -> Option<&'static dyn WeaponPassive> {
-    let _ = weapon_id;
-    None
-}
-
-pub(crate) fn lookup_set_effect(set_id: &str) -> Option<&'static dyn SetEffect> {
-    let _ = set_id;
-    None
-}
-
-pub(crate) fn weapon_passive_on_cast(
-    weapon_id: &str,
-    ctx: &mut CastContext<'_>,
-) -> Result<(), String> {
-    lookup_weapon_passive(weapon_id).map_or(Ok(()), |p| p.on_cast(ctx))
-}
-
-pub(crate) fn weapon_passive_on_hit(
-    weapon_id: &str,
-    ctx: &mut CastContext<'_>,
-    critical: bool,
-) -> Result<(), String> {
-    lookup_weapon_passive(weapon_id).map_or(Ok(()), |p| p.on_hit(ctx, critical))
-}
-
-pub(crate) fn weapon_passive_damage_bonus(
-    weapon_id: &str,
-    ctx: &DamageContext<'_>,
-    bonus: HitModifiers,
-) -> Result<HitModifiers, String> {
-    match lookup_weapon_passive(weapon_id) {
-        Some(p) => p.damage_bonus(ctx, bonus),
-        None => Ok(bonus),
-    }
-}
-
-pub(crate) fn set_effect_on_cast(set_id: &str, ctx: &mut CastContext<'_>) -> Result<(), String> {
-    lookup_set_effect(set_id).map_or(Ok(()), |s| s.on_cast(ctx))
-}
-
-pub(crate) fn set_effect_on_hit(
-    set_id: &str,
-    ctx: &mut CastContext<'_>,
-    critical: bool,
-) -> Result<(), String> {
-    lookup_set_effect(set_id).map_or(Ok(()), |s| s.on_hit(ctx, critical))
-}
-
-pub(crate) fn set_effect_damage_bonus(
-    set_id: &str,
-    ctx: &DamageContext<'_>,
-    bonus: HitModifiers,
-) -> Result<HitModifiers, String> {
-    match lookup_set_effect(set_id) {
-        Some(s) => s.damage_bonus(ctx, bonus),
-        None => Ok(bonus),
-    }
-}
-
-pub(crate) fn weapon_passive_id(weapon_id: &str) -> Option<&'static str> {
-    lookup_weapon_passive(weapon_id).map(|p| p.weapon_id())
-}
-
-pub(crate) fn set_effect_id(set_id: &str) -> Option<&'static str> {
-    lookup_set_effect(set_id).map(|s| s.set_id())
-}
-
-static ADLER_KIT: AdlerKit = AdlerKit;
-static AKANE_KIT: AkaneKit = AkaneKit;
-static AURELIA_KIT: AureliaKit = AureliaKit;
-static BAICANG_KIT: BaicangKit = BaicangKit;
-static BLACKBIRD_KIT: BlackbirdKit = BlackbirdKit;
-static CHAOS_KIT: ChaosKit = ChaosKit;
-static CHIZ_KIT: ChizKit = ChizKit;
-static DAFFODIL_KIT: DaffodilKit = DaffodilKit;
-static EDGAR_KIT: EdgarKit = EdgarKit;
-static ELYMS_KIT: ElymsKit = ElymsKit;
-static EXE_KIT: ExeKit = ExeKit;
-static FADIA_KIT: FadiaKit = FadiaKit;
-static HANIEL_KIT: HanielKit = HanielKit;
-static HATHOR_KIT: HathorKit = HathorKit;
-static HOTORI_KIT: HotoriKit = HotoriKit;
-static IROI_KIT: IroiKit = IroiKit;
-static JIUYUAN_KIT: JiuyuanKit = JiuyuanKit;
-static LACRIMOSA_KIT: LacrimosaKit = LacrimosaKit;
-static LINKO_KIT: LinkoKit = LinkoKit;
-static MINT_KIT: MintKit = MintKit;
-static NANALLY_KIT: NanallyKit = NanallyKit;
-static SAKIRI_KIT: SakiriKit = SakiriKit;
-static SHINKU_KIT: ShinkuKit = ShinkuKit;
-static SKIA_KIT: SkiaKit = SkiaKit;
-static ZANKOU_KIT: ZankouKit = ZankouKit;
-static ZERO_KIT: ZeroKit = ZeroKit;
-
-pub(crate) fn lookup_kit(character_id: &str) -> Option<&'static dyn CharacterKit> {
-    match character_id {
-        "character:1033" => Some(&ADLER_KIT),
-        "character:1057" => Some(&AKANE_KIT),
-        "character:1070" => Some(&AURELIA_KIT),
-        "character:1023" => Some(&BAICANG_KIT),
-        "character:1042" => Some(&BLACKBIRD_KIT),
-        "character:1071" => Some(&CHAOS_KIT),
-        "character:1073" => Some(&CHIZ_KIT),
-        "character:1054" => Some(&DAFFODIL_KIT),
-        "character:1021" => Some(&EDGAR_KIT),
-        "character:1090" => Some(&ELYMS_KIT),
-        crate::characters::exe::ID => Some(&EXE_KIT),
-        "character:1039" => Some(&FADIA_KIT),
-        "character:1020" => Some(&HANIEL_KIT),
-        "character:1025" => Some(&HATHOR_KIT),
-        "character:1052" => Some(&HOTORI_KIT),
-        "character:1075" => Some(&IROI_KIT),
-        "character:1055" => Some(&JIUYUAN_KIT),
-        "character:1004" => Some(&LACRIMOSA_KIT),
-        "character:1072" => Some(&LINKO_KIT),
-        "character:1019" => Some(&MINT_KIT),
-        "character:1010" => Some(&NANALLY_KIT),
-        "character:1003" => Some(&SAKIRI_KIT),
-        "character:1076" => Some(&SHINKU_KIT),
-        "character:1008" => Some(&SKIA_KIT),
-        "character:1036" => Some(&ZANKOU_KIT),
-        "character:1046" => Some(&ZERO_KIT),
-        _ => None,
-    }
-}
 
 pub(crate) fn static_hp(
     character: &str,
@@ -179,29 +54,7 @@ pub(crate) fn cooldown_override(
     ability_id: &str,
     damage_effect_id: &str,
 ) -> Option<u64> {
-    if config.character_id == "character:1057" {
-        crate::characters::akane::skill::cooldown_override(actor, ability_id, damage_effect_id)
-    } else if config.character_id == "character:1090" {
-        crate::characters::elyms::skill::cooldown_override(actor, ability_id, damage_effect_id)
-    } else if config.character_id == "character:1004"
-        && crate::characters::lacrimosa::gift::is_slam(ability_id, damage_effect_id)
-    {
-        Some(0)
-    } else if config.character_id == crate::characters::shinku::CHARACTER_ID
-        && ability_id == "GA_Shinku_UltraSkill"
-    {
-        if crate::characters::shinku::skill::is_burst_followup(damage_effect_id) {
-            Some(0)
-        } else {
-            actor
-                .character
-                .shinku()
-                .ok()
-                .map(|state| state.paid_burst_until_us)
-        }
-    } else {
-        None
-    }
+    lookup_kit(&config.character_id)?.cooldown_override(actor, ability_id, damage_effect_id)
 }
 
 pub(crate) fn reads_owned_status_counts(character_id: &str) -> bool {
@@ -213,14 +66,8 @@ pub(crate) fn preserves_cooldown(
     ability_id: &str,
     damage_effect_id: &str,
 ) -> bool {
-    (config.character_id == "character:1057"
-        && crate::characters::akane::skill::preserves_cooldown(ability_id, damage_effect_id))
-        || (config.character_id == "character:1090"
-            && crate::characters::elyms::skill::preserves_cooldown(ability_id, damage_effect_id))
-        || (config.character_id == "character:1004"
-            && crate::characters::lacrimosa::gift::is_slam(ability_id, damage_effect_id))
-        || (config.character_id == crate::characters::shinku::CHARACTER_ID
-            && crate::characters::shinku::skill::is_burst_followup(damage_effect_id))
+    lookup_kit(&config.character_id)
+        .is_some_and(|kit| kit.preserves_cooldown(ability_id, damage_effect_id))
 }
 
 pub(crate) fn utility_invocation(
@@ -263,26 +110,18 @@ pub(crate) fn normal_action_override(
     actor: &ActorRuntime,
     now: u64,
 ) -> Option<crate::runtime_api::NormalActionOverride> {
-    if config.character_id == "character:1020" {
-        return crate::characters::haniel::secondary::replacement(actor, now);
-    }
-    if config.character_id == "character:1021" {
-        return crate::characters::edgar::secondary::replacement(actor, now);
-    }
-    if let Some(value) =
-        lookup_kit(&config.character_id).and_then(|kit| kit.normal_action_override(actor))
-    {
-        return Some(value);
-    }
-    actor
-        .aiming
-        .then(|| crate::characters::player_inputs::aim_packet(&config.character_id))
-        .flatten()
-        .map(|packet| crate::runtime_api::NormalActionOverride {
-            packet,
-            role: None,
-            timing: None,
-        })
+    let kit = lookup_kit(&config.character_id)?;
+    kit.normal_action_override(actor, now).or_else(|| {
+        actor
+            .aiming
+            .then(|| kit.aim_packet())
+            .flatten()
+            .map(|packet| crate::runtime_api::NormalActionOverride {
+                packet,
+                role: None,
+                timing: None,
+            })
+    })
 }
 
 pub(crate) fn held_normal_override(
@@ -291,46 +130,13 @@ pub(crate) fn held_normal_override(
     actor: &ActorRuntime,
     time_us: u64,
 ) -> Result<Option<crate::runtime_api::NormalActionOverride>, String> {
-    request
-        .hold_inputs
-        .get(&command_index)
-        .map_or(Ok(None), |input| match &actor.character {
-            crate::characters::RuntimeState::Zankou(_) => {
-                crate::characters::zankou::normal::held(actor, *input, time_us)
-            }
-            crate::characters::RuntimeState::Hotori(_) => {
-                crate::characters::hotori::katana::held_replacement(actor, *input, time_us)
-            }
-            crate::characters::RuntimeState::Edgar(_)
-            | crate::characters::RuntimeState::Mint(_)
-            | crate::characters::RuntimeState::Haniel(_)
-            | crate::characters::RuntimeState::Linko(_)
-            | crate::characters::RuntimeState::Hathor(_)
-            | crate::characters::RuntimeState::Iroi(_)
-            | crate::characters::RuntimeState::Akane(_) => Ok(None),
-            crate::characters::RuntimeState::Daffodil(_) => {
-                crate::characters::daffodil::held::replacement(request, actor, time_us)
-            }
-            crate::characters::RuntimeState::Nanally(_) => {
-                crate::characters::nanally::clock::held::replacement(actor, *input, time_us)
-            }
-            crate::characters::RuntimeState::Chiz(_) => {
-                crate::characters::chiz::barren::replacement(request, actor, command_index, time_us)
-            }
-            crate::characters::RuntimeState::Blackbird(_) => {
-                crate::characters::blackbird::branches::replacement(request, actor, *input, time_us)
-            }
-            crate::characters::RuntimeState::Chaos(_) => {
-                crate::characters::chaos::verdict::replacement(request, actor, *input, time_us)
-            }
-            crate::characters::RuntimeState::Elyms(_) => {
-                crate::characters::elyms::secondary::held_replacement(request, actor, *input)
-            }
-            crate::characters::RuntimeState::Exe(_) => {
-                crate::characters::exe::combat::held(actor, *input, time_us)
-            }
-            _ => crate::characters::baicang::hold::replacement(actor, *input, time_us),
-        })
+    let Some(&input) = request.hold_inputs.get(&command_index) else {
+        return Ok(None);
+    };
+    match actor.character.kit() {
+        Some(kit) => kit.held_normal(request, command_index, actor, input, time_us),
+        None => super::traits::unsupported_hold(input),
+    }
 }
 
 fn held_recovery_override(
@@ -340,67 +146,9 @@ fn held_recovery_override(
     input: Option<crate::simulation::GameHoldInput>,
     now: u64,
 ) -> Result<Option<u64>, String> {
-    let Some(input) = input else {
-        return Ok(None);
-    };
-    if matches!(
-        &actor.character,
-        crate::characters::RuntimeState::Baicang(_)
-    ) && ability == "GA_Cang_Melee"
-        && input.duration_us >= crate::characters::baicang::hold::THRESHOLD_US
-    {
-        return Ok(Some(actor.locked_until_us));
-    }
-    if matches!(&actor.character, crate::characters::RuntimeState::Exe(_)) {
-        return Ok(if ability == crate::characters::exe::MELEE {
-            crate::characters::exe::timing::held_gate(actor)
-        } else {
-            None
-        });
-    }
-    if matches!(&actor.character, crate::characters::RuntimeState::Linko(_)) {
-        return Ok(crate::characters::linko::timing::held_normal_recovery(
-            request, actor, ability, input,
-        ));
-    }
-    if matches!(&actor.character, crate::characters::RuntimeState::Elyms(_)) {
-        return Ok(crate::characters::elyms::clock::cancel::held_recovery(
-            request, actor, ability, input,
-        ));
-    }
-    if matches!(&actor.character, crate::characters::RuntimeState::Zankou(_))
-        && ability == "GA_Zankou_Melee"
-    {
-        return Ok(crate::characters::zankou::clock::recovery(
-            request,
-            actor,
-            "held_normal",
-            now,
-        ));
-    }
-    if matches!(
-        &actor.character,
-        crate::characters::RuntimeState::Daffodil(_)
-    ) {
-        return Ok(crate::characters::daffodil::held::recovery(
-            request, actor, now,
-        ));
-    }
-    if matches!(&actor.character, crate::characters::RuntimeState::Chiz(_)) {
-        return Ok(crate::characters::chiz::barren::recovery(
-            actor, ability, input,
-        ));
-    }
-    if matches!(&actor.character, crate::characters::RuntimeState::Chaos(_)) {
-        return crate::characters::chaos::verdict::recovery_override(request, actor, input, now);
-    }
-    if matches!(
-        &actor.character,
-        crate::characters::RuntimeState::Blackbird(_)
-    ) {
-        crate::characters::blackbird::branches::recovery_override(request, actor, input, now)
-    } else {
-        Ok(None)
+    match (input, actor.character.kit()) {
+        (Some(input), Some(kit)) => kit.held_recovery(request, actor, ability, input, now),
+        _ => Ok(None),
     }
 }
 
@@ -409,77 +157,20 @@ pub(crate) fn held_input_window(
     actor: &ActorRuntime,
     now: u64,
 ) -> Result<u64, String> {
-    match &actor.character {
-        crate::characters::RuntimeState::Zankou(_) => Ok(actor.locked_until_us.max(now)),
-        crate::characters::RuntimeState::Blackbird(_) => {
-            crate::characters::blackbird::branches::input_window(request, actor, now)
-        }
-        crate::characters::RuntimeState::Chaos(_) => {
-            crate::characters::chaos::cancel::input_window(request, actor, now)
-        }
-        crate::characters::RuntimeState::Daffodil(_) => {
-            crate::characters::daffodil::held::input_window(request, actor, now)
-        }
-        _ => Err("Unsupported owner hold input window.".into()),
-    }
+    actor
+        .character
+        .kit()
+        .and_then(|kit| kit.held_input_window(request, actor, now))
+        .ok_or("Unsupported owner hold input window.")?
 }
 
 pub(crate) fn validate_back_dash_binding(
     request: &crate::simulation::GameScenarioRequest,
     config: &GameActorConfig,
 ) -> Result<(), String> {
-    let supported = match config.character_id.as_str() {
-        "character:1046" if request.combat_stamina.is_some() => true,
-        "character:1019" => crate::characters::mint::clock::secondary::validate_input(
-            request,
-            crate::simulation::PlayerInput::Dash,
-        )?,
-        "character:1036" => crate::characters::zankou::secondary::validate_input(
-            request,
-            crate::simulation::PlayerInput::Dash,
-        )?,
-        "character:1025" => crate::characters::hathor::secondary::validate_input(
-            request,
-            crate::simulation::PlayerInput::Dash,
-        )?,
-        "character:1020" => crate::characters::haniel::secondary::validate_input(
-            request,
-            crate::simulation::PlayerInput::Dash,
-        )?,
-        "character:1039" => crate::characters::fadia::secondary::validate_input(
-            request,
-            crate::simulation::PlayerInput::Dash,
-        )?,
-        "character:1021" => lookup_kit(&config.character_id)
-            .unwrap()
-            .validate_player_input(request, crate::simulation::PlayerInput::Dash)?,
-        "character:1054" => crate::characters::daffodil::secondary::validate_input(
-            request,
-            crate::simulation::PlayerInput::Dash,
-        )?,
-        "character:1073" => crate::characters::chiz::secondary::validate_input(
-            request,
-            crate::simulation::PlayerInput::Dash,
-        )?,
-        "character:1071" => crate::characters::chaos::secondary::validate_input(
-            request,
-            crate::simulation::PlayerInput::Dash,
-        )?,
-        "character:1042" => crate::characters::blackbird::secondary::validate_input(
-            request,
-            crate::simulation::PlayerInput::Dash,
-        )?,
-        "character:1057" => crate::characters::akane::secondary::validate_input(
-            request,
-            crate::simulation::PlayerInput::Dash,
-        )?,
-        "character:1090" => crate::characters::elyms::secondary::validate_input(
-            request,
-            crate::simulation::PlayerInput::Dash,
-        )?,
-        _ => return Err("no owner Back Dodge binding".into()),
-    };
-    if supported {
+    if let Some(kit) = lookup_kit(&config.character_id)
+        && kit.back_dash(request)?
+    {
         Ok(())
     } else {
         Err("no owner Back Dodge binding".into())
@@ -492,98 +183,9 @@ pub(crate) fn on_committed_player_input(
     actor: usize,
     input: crate::simulation::PlayerInput,
 ) -> Result<(), String> {
-    if ctx.request.actors[actor].character_id == "character:1046" {
-        crate::characters::zero::timing::committed_input(ctx, actor, command_index, input)?;
-    }
-    if ctx.request.actors[actor].character_id == "character:1008"
-        && input == crate::simulation::PlayerInput::Dash
-    {
-        crate::characters::skia::timing::committed_dash(ctx, actor, command_index)?;
-    }
-    if ctx.request.actors[actor].character_id == "character:1023" {
-        crate::characters::baicang::cancel::on_committed_input(ctx, actor, command_index, input)?;
-    }
-    if ctx.request.actors[actor].character_id == "character:1055" {
-        let runtime = &mut ctx.state.actors[actor];
-        crate::characters::jiuyuan::normal::stop(runtime, ctx.queue, actor)?;
-        runtime.character.reset_normal_chain();
-    }
-    if ctx.request.actors[actor].character_id == "character:1072" {
-        crate::characters::linko::timing::committed_input(ctx, actor, input)?;
-    }
-    if ctx.request.actors[actor].character_id == "character:1036" {
-        crate::characters::zankou::secondary::committed(ctx, actor, command_index, input)?;
-    }
-    if ctx.request.actors[actor].character_id == "character:1075" {
-        crate::characters::iroi::clock::stop(
-            &mut ctx.state.actors[actor],
-            ctx.queue,
-            ctx.state.current_time_us,
-        )?;
-    }
-    if ctx.request.actors[actor].character_id == "character:1019" {
-        crate::characters::mint::clock::controls::committed(ctx, actor, command_index, input)?;
-    }
-    if ctx.request.actors[actor].character_id == "character:1010" {
-        crate::characters::nanally::clock::input(ctx, actor, command_index, input)?;
-    }
-    if ctx.request.actors[actor].character_id == "character:1020" {
-        crate::characters::haniel::clock::committed(ctx, actor, command_index, input)?;
-    }
-    if ctx.request.actors[actor].character_id == "character:1025" {
-        crate::characters::hathor::clock::controls::committed(ctx, actor, command_index, input)?;
-    }
-    if ctx.request.actors[actor].character_id == "character:1039" {
-        crate::characters::fadia::clock::controls::committed(ctx, actor, command_index, input)?;
-    }
-    if ctx.request.actors[actor].character_id == "character:1021" {
-        crate::characters::edgar::clock::committed(ctx, actor, command_index, input)?;
-    }
-    if matches!(
-        &ctx.state.actors[actor].character,
-        crate::characters::RuntimeState::Daffodil(_)
-    ) {
-        crate::characters::daffodil::clock::cancel::committed(ctx, actor, input)?;
-        crate::characters::daffodil::secondary::committed(ctx, actor, command_index, input)?;
-    }
-    if matches!(
-        &ctx.state.actors[actor].character,
-        crate::characters::RuntimeState::Blackbird(_)
-    ) {
-        crate::characters::blackbird::clock::on_input(ctx, actor, command_index, input)?;
-    }
-    if matches!(
-        &ctx.state.actors[actor].character,
-        crate::characters::RuntimeState::Chaos(_)
-    ) {
-        crate::characters::chaos::secondary::committed_input(ctx, actor, command_index, input)?;
-    }
-    if matches!(
-        &ctx.state.actors[actor].character,
-        crate::characters::RuntimeState::Chiz(_)
-    ) {
-        crate::characters::chiz::cancel::committed_input(ctx, actor, input)?;
-        crate::characters::chiz::secondary::committed(ctx, actor, command_index, input)?;
-    }
-    if matches!(
-        &ctx.state.actors[actor].character,
-        crate::characters::RuntimeState::Akane(_)
-    ) {
-        crate::characters::akane::secondary::committed_input(ctx, actor, command_index, input)?;
-    }
-    if matches!(
-        &ctx.state.actors[actor].character,
-        crate::characters::RuntimeState::Elyms(_)
-    ) {
-        crate::characters::elyms::secondary::committed_input(ctx, actor, command_index, input)?;
-    }
-    if matches!(
-        input,
-        crate::simulation::PlayerInput::Jump | crate::simulation::PlayerInput::Dash
-    ) {
-        crate::characters::exe::combat::control(ctx, actor)?;
-    }
-    Ok(())
+    lookup_kit(&ctx.request.actors[actor].character_id).map_or(Ok(()), |kit| {
+        kit.committed_input(ctx, command_index, actor, input)
+    })
 }
 
 pub(crate) fn validate_source_held_opener(
@@ -680,51 +282,22 @@ fn ordinary_input_recovery(
     {
         return Ok(Some(actor.switch_action_locked_until_us));
     }
-    if config.character_id == "character:1071"
-        && let Some(value) =
-            crate::characters::chaos::cancel::recovery(request, actor, ability_id, now_us)?
-    {
-        return Ok(Some(value));
-    }
-    if config.character_id == "character:1042"
-        && let Some(value) = crate::characters::blackbird::cancel::recovery_override(
-            request, actor, ability_id, now_us,
-        )?
-    {
-        return Ok(Some(value));
-    }
-    Ok(lookup_kit(&config.character_id)
-        .and_then(|kit| kit.recovery_for_input(request, actor, input, now_us)))
+    let Some(kit) = lookup_kit(&config.character_id) else {
+        return Ok(None);
+    };
+    Ok(kit
+        .cancel_recovery(request, actor, ability_id, now_us)?
+        .or_else(|| kit.recovery_for_input(request, actor, input, now_us)))
 }
 
 pub(crate) fn validate_parry(
     request: &GameScenarioRequest,
     config: &GameActorConfig,
 ) -> Result<(), String> {
-    if config.character_id == crate::characters::exe::ID {
-        return Ok(());
-    }
-    if config.character_id == "character:1019" {
-        return crate::characters::mint::clock::controls::validate_parry(request);
-    }
-    if config.character_id == "character:1025" {
-        return if request.combat_stamina.is_some() {
-            Ok(())
-        } else {
-            Err("Hathor parry requires an explicit combat stamina profile for Dodge".into())
-        };
-    }
-    if config.character_id == "character:1020" {
-        return if request.combat_stamina.is_some() {
-            Ok(())
-        } else {
-            Err("Haniel parry requires an explicit combat stamina profile for Dodge".into())
-        };
-    }
-    if config.character_id == "character:1054" {
-        return crate::characters::daffodil::phantom::validate_parry(request, config);
-    }
-    crate::characters::blackbird::combat::validate(request, config)
+    lookup_kit(&config.character_id)
+        .filter(|kit| kit.parry_input().is_some())
+        .ok_or("unsupported parry/combat-transition owner")?
+        .validate_parry(request, config)
 }
 
 pub(crate) fn parry_actor(
@@ -732,64 +305,19 @@ pub(crate) fn parry_actor(
     actor: usize,
     event: usize,
 ) -> Result<crate::simulation::GameActorParryReceipt, String> {
-    if ctx.request.actors[actor].character_id == crate::characters::exe::ID {
-        if ctx.state.actors[actor].hp == 0 || ctx.state.active_actor_index != actor {
-            return Err("Exe parry requires a living active actor".into());
-        }
-        ctx.state.actors[actor].character.exe_mut()?.update_rating(
-            ctx.state.mode_clock.relative_us(),
-            &ctx.request.actors[actor],
-            200,
-        );
-        return Ok(crate::simulation::GameActorParryReceipt {
-            event_index: event,
-            actor_index: actor,
-            time_us: ctx.state.current_time_us,
-            malice_granted: ExactFraction::new(0, 1)?,
-            skill_permission_until_us: None,
-        });
-    }
-    if ctx.request.actors[actor].character_id == "character:1019" {
-        return crate::characters::mint::clock::controls::parry(ctx, actor, event);
-    }
-    if ctx.request.actors[actor].character_id == "character:1025" {
-        return crate::characters::hathor::secondary::parry(ctx, actor, event);
-    }
-    if ctx.request.actors[actor].character_id == "character:1020" {
-        return crate::characters::haniel::secondary::parry(ctx, actor, event);
-    }
-    if ctx.request.actors[actor].character_id == "character:1054" {
-        return crate::characters::daffodil::phantom::parry(ctx, actor, event);
-    }
-    crate::characters::blackbird::combat::parry(ctx, actor, event)
+    lookup_kit(&ctx.request.actors[actor].character_id)
+        .ok_or("unsupported parry/combat-transition owner")?
+        .parry_actor(ctx, actor, event)
 }
 
 pub(crate) fn validate_combat_transition(
-    request: &GameScenarioRequest,
+    _request: &GameScenarioRequest,
     config: &GameActorConfig,
 ) -> Result<(), String> {
-    if config.character_id == "character:1036" {
-        return Ok(());
-    }
-    if config.character_id == "character:1010" {
-        return Ok(());
-    }
-    if config.character_id == "character:1025" {
-        return Ok(());
-    }
-    if config.character_id == "character:1020" {
-        return Ok(());
-    }
-    if config.character_id == "character:1039" {
-        return Ok(());
-    }
-    if config.character_id == "character:1021" {
-        return Ok(());
-    }
-    if config.character_id == "character:1073" {
-        return Ok(());
-    }
-    crate::characters::blackbird::combat::validate(request, config)
+    lookup_kit(&config.character_id)
+        .filter(|kit| kit.supports_combat_transition())
+        .map(|_| ())
+        .ok_or_else(|| "unsupported parry/combat-transition owner".into())
 }
 
 pub(crate) fn combat_transition(
@@ -797,40 +325,9 @@ pub(crate) fn combat_transition(
     actor: usize,
     event: usize,
 ) -> Result<crate::simulation::GameActorCombatTransitionReceipt, String> {
-    if ctx.request.actors[actor].character_id == "character:1036" {
-        let zankou = ctx.state.actors[actor].character.zankou_mut()?;
-        zankou.a5_targets.clear();
-        zankou.kindling_stacks = 0;
-        zankou.kindling_active_for_ultra = false;
-        return Ok(crate::simulation::GameActorCombatTransitionReceipt {
-            event_index: event,
-            actor_index: actor,
-            time_us: ctx.state.current_time_us,
-            leaving: ctx.request.combat_transition_events[event].leaving,
-            malice_granted: crate::simulation::ExactFraction::new(0, 1)?,
-            leave_grant_due_us: None,
-            resource_deposits: Default::default(),
-        });
-    }
-    if ctx.request.actors[actor].character_id == "character:1010" {
-        return crate::characters::nanally::combat::transition(ctx, actor, event);
-    }
-    if ctx.request.actors[actor].character_id == "character:1025" {
-        return crate::characters::hathor::combat::transition(ctx, actor, event);
-    }
-    if ctx.request.actors[actor].character_id == "character:1020" {
-        return crate::characters::haniel::stats::transition(ctx, actor, event);
-    }
-    if ctx.request.actors[actor].character_id == "character:1039" {
-        return crate::characters::fadia::stats::transition(ctx, actor, event);
-    }
-    if ctx.request.actors[actor].character_id == "character:1021" {
-        return crate::characters::edgar::effects::transition(ctx, actor, event);
-    }
-    if ctx.request.actors[actor].character_id == "character:1073" {
-        return crate::characters::chiz::combat::transition(ctx, actor, event);
-    }
-    crate::characters::blackbird::combat::transition(ctx, actor, event)
+    lookup_kit(&ctx.request.actors[actor].character_id)
+        .ok_or("unsupported parry/combat-transition owner")?
+        .combat_transition(ctx, actor, event)
 }
 
 pub(crate) fn validate_interrupt(
@@ -853,7 +350,12 @@ pub(crate) fn interrupt_actor(
 }
 
 pub(crate) fn requires_stamina_for_critical_dodge(config: &GameActorConfig) -> bool {
-    lookup_kit(&config.character_id).is_some_and(|kit| kit.requires_stamina_for_critical_dodge())
+    lookup_kit(&config.character_id).is_some_and(|kit| {
+        !matches!(
+            kit.inputs().stamina,
+            super::traits::StaminaProfile::Optional
+        )
+    })
 }
 
 pub(crate) fn on_critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -867,18 +369,8 @@ pub(crate) fn validate_ability_admission(
     ability: &str,
     now: u64,
 ) -> Result<(), String> {
-    if config.character_id == "character:1042"
-        && ability == "GA_BlackBird_Evolve_Skill"
-        && actor
-            .character
-            .blackbird()?
-            .skill_permission_until_us
-            .is_some_and(|until| now > until)
-    {
-        return Err("Blackbird Evolve Skill permission has expired".into());
-    }
     lookup_kit(&config.character_id).map_or(Ok(()), |kit| {
-        kit.validate_ability_admission(request, config, actor, ability)
+        kit.validate_ability_admission(request, config, actor, ability, now)
     })
 }
 
@@ -915,13 +407,8 @@ pub(crate) fn resource_admission_failure(
     now: u64,
     stamina: Option<&crate::simulation::CombatStaminaReport>,
 ) -> Option<crate::simulation::rejection::AdmissionFailure> {
-    if config.character_id == "character:1025"
-        && let Some(failure) = crate::characters::hathor::air::admission(request, command, stamina)
-    {
-        return Some(failure);
-    }
-    lookup_kit(&config.character_id)
-        .and_then(|kit| kit.resource_admission_failure(request, command, actor, ability, now))
+    lookup_kit(&config.character_id)?
+        .resource_admission_failure(request, command, actor, ability, now, stamina)
 }
 
 pub(crate) fn fixed_crit_encoding(effect: &str) -> Option<(ExactFraction, ExactFraction)> {
@@ -1101,9 +588,8 @@ pub(crate) fn validate_player_input(
     request: &GameScenarioRequest,
     config: &GameActorConfig,
     input: crate::simulation::PlayerInput,
-) -> Result<bool, String> {
-    lookup_kit(&config.character_id)
-        .map_or(Ok(false), |kit| kit.validate_player_input(request, input))
+) -> Result<(), String> {
+    lookup_kit(&config.character_id).map_or(Ok(()), |kit| kit.validate_player_input(request, input))
 }
 
 pub(crate) fn has_before_hit(character_id: &str) -> bool {
@@ -1266,81 +752,29 @@ pub(crate) fn on_target_defeated(
     actor: &mut crate::simulation::state::ActorRuntime,
     time_us: u64,
 ) -> Result<(), String> {
-    match &actor.character {
-        crate::characters::RuntimeState::Sakiri(_) => {
-            crate::characters::sakiri::awakenings::on_team_defeat(config, actor, time_us)
-        }
-        _ => Ok(()),
-    }
+    actor
+        .character
+        .kit()
+        .map_or(Ok(()), |kit| kit.on_target_defeated(config, actor, time_us))
 }
 pub(crate) fn owned_direct_packet_energy(
-    _request: &GameScenarioRequest,
-    character: &str,
+    kit: &dyn CharacterKit,
     ability: &str,
     packet: &str,
 ) -> Option<crate::runtime_api::DirectPacketEnergyPolicy> {
-    let kit = lookup_kit(character)?;
-    kit.direct_packet_energy(ability, packet)
-        .or_else(|| {
-            let support = &kit.single_packet_support()?.entry;
-            (ability == support.ability_id && packet == support.damage_effect_id).then_some(
-                crate::runtime_api::DirectPacketEnergyPolicy {
-                    trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-                    event_kind: "support_hit_energy_grant",
-                },
-            )
-        })
-        .filter(|_policy| true)
+    kit.direct_packet_energy(ability, packet).or_else(|| {
+        let support = &kit.single_packet_support()?.entry;
+        (ability == support.ability_id && packet == support.damage_effect_id).then_some(
+            crate::runtime_api::DirectPacketEnergyPolicy {
+                trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
+                event_kind: "support_hit_energy_grant",
+            },
+        )
+    })
 }
 
 pub(crate) fn cancel_owned_packet_after_defeat(config: &GameActorConfig, effect_id: &str) -> bool {
-    if config.character_id == "character:1072" {
-        return true;
-    }
-    if config.character_id == "character:1025" && effect_id.starts_with("GE_Player_Hathor_Melee") {
-        return true;
-    }
-    if config.character_id == "character:1071"
-        && matches!(
-            effect_id,
-            crate::characters::chaos::secondary::RIPOSTE | crate::characters::chaos::remora::PACKET
-        )
-    {
-        return true;
-    }
-    if config.character_id == "character:1057"
-        && matches!(
-            effect_id,
-            crate::characters::akane::secondary::RIPOSTE
-                | crate::characters::akane::passive::PACKET
-        )
-    {
-        return true;
-    }
-    if config.character_id == "character:1090"
-        && matches!(
-            effect_id,
-            crate::characters::elyms::secondary::RIPOSTE
-                | crate::characters::elyms::on_the_line::XIETONG_A
-                | crate::characters::elyms::on_the_line::XIETONG_B
-        )
-    {
-        return true;
-    }
-    (config.character_id == "character:1042"
-        && crate::characters::blackbird::secondary::cancel_after_defeat(effect_id))
-        || (config.character_id == "character:1036"
-            && crate::characters::zankou::vile_ash::is_vile_ash_packet(effect_id))
-        || (config.character_id == "character:1055"
-            && crate::characters::jiuyuan::pact::is_packet(effect_id))
-        || (config.character_id == "character:1010"
-            && crate::characters::nanally::riposte::cancel_after_defeat(effect_id))
-        || (config.character_id == "character:1003"
-            && crate::characters::sakiri::skill::cancel_after_defeat(effect_id))
-        || (config.character_id == "character:1019"
-            && crate::characters::mint::riposte::cancel_after_defeat(effect_id))
-        || (config.character_id == "character:1046"
-            && crate::characters::zero::skill::cancel_after_defeat(effect_id))
+    lookup_kit(&config.character_id).is_some_and(|kit| kit.cancel_after_defeat(effect_id))
 }
 
 pub(crate) fn on_zero_periodic_delivery(
@@ -1349,15 +783,9 @@ pub(crate) fn on_zero_periodic_delivery(
     target_index: usize,
     effect_id: &str,
 ) -> Result<(), String> {
-    if ctx.request.actors[actor_index].character_id == "character:1036" {
-        crate::characters::zankou::vile_ash::continue_zero_packet(
-            ctx,
-            actor_index,
-            target_index,
-            effect_id,
-        )?;
-    }
-    Ok(())
+    lookup_kit(&ctx.request.actors[actor_index].character_id).map_or(Ok(()), |kit| {
+        kit.on_zero_periodic_delivery(ctx, actor_index, target_index, effect_id)
+    })
 }
 
 pub(crate) fn scorch_enhancement(
@@ -1571,34 +999,17 @@ pub(crate) fn on_nova_removed(
 ) -> Result<Vec<crate::runtime_api::NovaEndEffect>, String> {
     let mut effects = Vec::new();
     for owner in 0..ctx.request.actors.len() {
-        match ctx.request.actors[owner].character_id.as_str() {
-            "character:1020" if status_ended => {
-                crate::characters::haniel::stats::nova_end(ctx, owner, target_index, generation)?
-            }
-            "character:1039" if status_ended => {
-                crate::characters::fadia::stats::nova_end(ctx, owner, target_index)?
-            }
-            "character:1042" => {
-                if let Some(effect) = crate::characters::blackbird::nova::end(
-                    ctx.request,
-                    ctx.state,
-                    owner,
-                    target_index,
-                    generation,
-                    status_ended,
-                )? {
-                    effects.push(effect);
-                }
-            }
-            "character:1070" if status_ended => {
-                crate::characters::aurelia::harmonics::schedule_harmonics_if_eligible(
-                    ctx,
-                    owner,
-                    target_index,
-                    command_index,
-                )?
-            }
-            _ => {}
+        if let Some(kit) = lookup_kit(&ctx.request.actors[owner].character_id)
+            && let Some(effect) = kit.nova_removed(
+                ctx,
+                owner,
+                target_index,
+                generation,
+                command_index,
+                status_ended,
+            )?
+        {
+            effects.push(effect);
         }
     }
     Ok(effects)
@@ -1609,49 +1020,7 @@ pub(crate) fn initialize_actor(
     actor: &mut crate::simulation::state::ActorRuntime,
     request: &GameScenarioRequest,
 ) -> Result<(), String> {
-    if let Some(kit) = lookup_kit(&config.character_id) {
-        kit.initialize(request, config, actor)?;
-    }
-    match &actor.character {
-        crate::characters::RuntimeState::Adler(_) => {
-            let state = actor.character.adler_mut()?;
-            state.karma_stacks = crate::characters::adler::awakenings::initial_karma(
-                config.initial_resources.karma,
-            )?;
-            Ok(())
-        }
-        crate::characters::RuntimeState::Edgar(_) => {
-            let state = actor.character.edgar_mut()?;
-            state.keys_of_truth =
-                crate::characters::edgar::awakenings::initial_keys(config.initial_resources.keys)?;
-            Ok(())
-        }
-        crate::characters::RuntimeState::Haniel(_) => {
-            crate::characters::haniel::resource::initialize(config, actor)
-        }
-        crate::characters::RuntimeState::Zankou(_) => {
-            let state = actor.character.zankou_mut()?;
-            state.kindling_stacks = crate::characters::zankou::passives::initial_kindling(
-                config.initial_resources.kindling,
-            )?;
-            crate::characters::zankou::passives::initialize_actor(actor)
-        }
-        crate::characters::RuntimeState::Hotori(_) => {
-            crate::characters::hotori::initialize(config, actor)
-        }
-        crate::characters::RuntimeState::Chiz(_) => {
-            crate::characters::chiz::resource::initialize(config, actor)?;
-            crate::characters::chiz::finance::initialize(config, actor)?;
-            crate::characters::chiz::combat::deposit(config, actor, 0).map(|_| ())
-        }
-        crate::characters::RuntimeState::Iroi(_) => {
-            crate::characters::iroi::resource::initialize(config, actor)
-        }
-        crate::characters::RuntimeState::Shinku(_) => {
-            crate::characters::shinku::initialize(config, actor)
-        }
-        _ => Ok(()),
-    }
+    lookup_kit(&config.character_id).map_or(Ok(()), |kit| kit.initialize(request, config, actor))
 }
 pub(crate) fn initialize_team_effect(
     config: &GameActorConfig,
@@ -1736,44 +1105,15 @@ pub(crate) fn on_blossom_pistil_hit(
 pub(crate) fn blossom_bud_policy(
     state: &crate::simulation::state::GameSimulatorState,
 ) -> BlossomBudPolicy {
-    let jiuyuan_b2 = state.actors.iter().any(|actor| {
-        actor.hp > 0
-            && matches!(&actor.character, crate::characters::RuntimeState::Jiuyuan(jiuyuan)
-                if jiuyuan.breakthrough >= 2)
-    });
-    if jiuyuan_b2 {
-        BlossomBudPolicy {
-            bud_cap: 6,
-            num_buds: 2,
-        }
-    } else {
-        BlossomBudPolicy {
+    state
+        .actors
+        .iter()
+        .filter(|actor| actor.hp > 0)
+        .find_map(|actor| actor.character.owner_state()?.blossom_buds())
+        .unwrap_or(BlossomBudPolicy {
             bud_cap: crate::simulation::reactions::BLOSSOM_PARTY_BUD_CAP,
             num_buds: 1,
-        }
-    }
-}
-
-/// Audit helper for Sakiri Scorch extension (DT_ReactionExtendDataTable row 1003, Buff_Reaction_ZhouAn8_1003).
-#[allow(dead_code)]
-pub(crate) fn sakiri_scorch_extension_eligible(
-    request: &GameScenarioRequest,
-    state: &crate::simulation::state::GameSimulatorState,
-) -> bool {
-    crate::characters::sakiri::passive::scorch_extension_eligible(request, state)
-}
-
-/// Audit helper for Shinku Reaction AoE (DT_ReactionExtendDataTable row 1076, Buff_Shinku076_Passive1).
-#[allow(dead_code)]
-pub(crate) fn shinku_reaction_aoe_eligible(
-    request: &GameScenarioRequest,
-    state: &crate::simulation::state::GameSimulatorState,
-) -> bool {
-    request.actors.iter().enumerate().any(|(i, actor)| {
-        actor.character_id == "character:1076"
-            && state.actors[i].hp > 0
-            && crate::characters::shinku::passive::passive1_unlocked(actor).unwrap_or(false)
-    })
+        })
 }
 
 pub(crate) fn on_actor_defeated(
@@ -1870,83 +1210,10 @@ pub(crate) fn on_field_exit(
 pub(crate) fn resource_summaries(
     actor: &crate::simulation::state::ActorRuntime,
 ) -> std::collections::BTreeMap<String, ntesim_core::kernel::state::Pool> {
-    match &actor.character {
-        crate::characters::RuntimeState::Linko(state) => std::collections::BTreeMap::from([(
-            "linko.modulation".into(),
-            ntesim_core::kernel::state::Pool::new(u64::from(state.modulation), 100).unwrap(),
-        )]),
-        crate::characters::RuntimeState::Adler(state) => std::collections::BTreeMap::from([(
-            "adler.karma".into(),
-            ntesim_core::kernel::state::Pool::new(state.karma_stacks.into(), 20)
-                .expect("Adler Karma capped at twenty"),
-        )]),
-        crate::characters::RuntimeState::Chiz(state) => {
-            state
-                .pressed
-                .as_ref()
-                .map_or_else(Default::default, |pressed| {
-                    std::collections::BTreeMap::from([(
-                        "chiz.skill_stocks".into(),
-                        pressed.stocks.clone(),
-                    )])
-                })
-        }
-        crate::characters::RuntimeState::Haniel(state) => std::collections::BTreeMap::from([
-            (
-                "haniel.harmony".into(),
-                ntesim_core::kernel::state::Pool::new(u64::from(state.harmony), 3)
-                    .expect("Harmony below four"),
-            ),
-            (
-                "haniel.plot_armor".into(),
-                ntesim_core::kernel::state::Pool::new(
-                    u64::from(state.plot),
-                    u64::from(state.plot_cap.max(4)),
-                )
-                .expect("Plot Armor capped"),
-            ),
-        ]),
-        crate::characters::RuntimeState::Daffodil(state) => std::collections::BTreeMap::from([
-            (
-                "daffodil.resonance".into(),
-                ntesim_core::kernel::state::Pool::new(u64::from(state.resonance_stacks), 2)
-                    .expect("Daffodil Resonance is capped at two"),
-            ),
-            (
-                "daffodil.phantom_step_charges".into(),
-                ntesim_core::kernel::state::Pool::new(
-                    u64::from(state.phantom.charges),
-                    u64::from(crate::characters::daffodil::phantom::CHARGE_CAP),
-                )
-                .expect("Daffodil Phantom Step charges are capped at two"),
-            ),
-        ]),
-        crate::characters::RuntimeState::Edgar(state) => std::collections::BTreeMap::from([(
-            "edgar.keys_of_truth".into(),
-            ntesim_core::kernel::state::Pool::new(state.keys_of_truth.into(), 3)
-                .expect("Edgar keys capped at three"),
-        )]),
-        crate::characters::RuntimeState::Hathor(state) => {
-            state.power.as_ref().map_or_else(Default::default, |power| {
-                std::collections::BTreeMap::from([
-                    (
-                        "hathor.express_delivery_power".into(),
-                        ntesim_core::kernel::state::Pool::new(
-                            state.express_delivery_power.into(),
-                            6,
-                        )
-                        .expect("Hathor Power bounded by six"),
-                    ),
-                    (
-                        "hathor.a5_earned".into(),
-                        ntesim_core::kernel::state::Pool::new(power.earned.into(), 15)
-                            .expect("Hathor A5 earned bounded by fifteen"),
-                    ),
-                ])
-            })
-        }
-        _ => Default::default(),
-    }
+    actor
+        .character
+        .owner_state()
+        .map_or_else(Default::default, |state| state.resources())
 }
 
 pub(crate) fn fractional_resource_summaries(
@@ -1956,46 +1223,10 @@ pub(crate) fn fractional_resource_summaries(
     std::collections::BTreeMap<String, ntesim_core::kernel::state::ResourcePoolSummary>,
     String,
 > {
-    let summaries = match &actor.character {
-        crate::characters::RuntimeState::Hotori(state) => {
-            let summary = state.timepiece.summary(now_us)?;
-            Ok(std::collections::BTreeMap::from([(
-                "hotori.timepiece".into(),
-                summary,
-            )]))
-        }
-        crate::characters::RuntimeState::Hathor(state) => Ok(match &state.power {
-            Some(power) => std::collections::BTreeMap::from([(
-                "hathor.express_delivery_power".into(),
-                power.pool.summary()?,
-            )]),
-            None => Default::default(),
-        }),
-        crate::characters::RuntimeState::Edgar(state) => {
-            let mut summaries = std::collections::BTreeMap::new();
-            if let Some(pool) = &state.pending_charge {
-                summaries.insert("edgar.pending_charge".into(), pool.summary()?);
-            }
-            Ok(summaries)
-        }
-        crate::characters::RuntimeState::Chiz(state) => {
-            return crate::characters::chiz::resource::summary(state);
-        }
-        crate::characters::RuntimeState::Blackbird(state) => {
-            crate::characters::blackbird::malice::summary(state)
-        }
-        crate::characters::RuntimeState::Chaos(state) => {
-            crate::characters::chaos::resources::summary(state)
-        }
-        crate::characters::RuntimeState::Shinku(state) => {
-            crate::characters::shinku::resource_summaries(state)
-        }
-        _ => Ok(Default::default()),
-    }?;
-    Ok(summaries
-        .into_iter()
-        .map(|(key, value)| (key, value.into()))
-        .collect())
+    actor.character.owner_state().map_or_else(
+        || Ok(Default::default()),
+        |state| state.fractional_resources(now_us),
+    )
 }
 
 pub fn primary_packet(character_id: &str, ability: &str) -> Option<&'static str> {
@@ -2094,12 +1325,8 @@ pub(crate) fn initialize_combat(
     crate::characters::hathor::gaze::initialize(ctx)?;
     crate::characters::mint::clock::tenacity::initialize(ctx)?;
     for owner in 0..ctx.request.actors.len() {
-        if ctx.request.actors[owner].character_id == "character:1073" {
-            crate::characters::chiz::pressed::initialize_combat(ctx, owner)?;
-        } else if ctx.request.actors[owner].character_id == "character:1072" {
-            crate::characters::linko::synced::initialize(ctx, owner)?;
-        } else if ctx.request.actors[owner].character_id == "character:1076" {
-            crate::characters::shinku::passive::initialize_combat(ctx, owner)?;
+        if let Some(kit) = lookup_kit(&ctx.request.actors[owner].character_id) {
+            kit.initialize_combat(ctx, owner)?;
         }
     }
     Ok(())

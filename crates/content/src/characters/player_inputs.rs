@@ -1,14 +1,10 @@
 use crate::simulation::{PlayerInput, state::ActorRuntime};
 
-pub(crate) fn aim_packet(character: &str) -> Option<&'static str> {
-    crate::registry::lookup_kit(character).and_then(|kit| kit.aim_packet())
-}
-
 pub(crate) fn validate(character: &str, input: PlayerInput) -> Result<(), String> {
     let kit = crate::registry::lookup_kit(character);
     match input {
         PlayerInput::Dash => Ok(()),
-        PlayerInput::Jump if kit.is_some_and(|kit| kit.supports_jump()) => Ok(()),
+        PlayerInput::Jump if kit.is_some_and(|kit| kit.inputs().jump) => Ok(()),
         PlayerInput::Jump => Err(format!("Unsupported jump model for {character}")),
         PlayerInput::Special if kit.is_some_and(|kit| kit.supports_special_input()) => Ok(()),
         PlayerInput::Special => Err(format!("Unsupported {input:?} model for {character}")),

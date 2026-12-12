@@ -158,7 +158,8 @@ pub(crate) fn apply(
     actor_index: usize,
     amount: u64,
 ) -> Result<(), String> {
-    if ctx.state.actors[actor_index].hp == 0 || ctx.state.actors[actor_index].timepiece().is_some()
+    if ctx.state.actors[actor_index].hp == 0
+        || ctx.state.actors[actor_index].owner_energy().is_some()
     {
         return Ok(());
     }

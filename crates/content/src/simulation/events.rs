@@ -95,7 +95,7 @@ pub(crate) enum GameEventData {
         target_actor_index: usize,
         cooldown_us: u64,
     },
-    DaffodilStepAfterSupport {
+    FollowUpAfterSupport {
         owner: usize,
         command: usize,
     },

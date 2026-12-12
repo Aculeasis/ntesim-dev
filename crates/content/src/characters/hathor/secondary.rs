@@ -1,7 +1,7 @@
 //! Grounded paid responses and engine-qualified Support; airborne branches are separate.
 use super::clock::{Kind, Plan};
 use crate::runtime_api::{CastContext, NormalActionOverride, SupportEntry};
-use crate::simulation::{GameActionCommand, GameScenarioRequest, PlayerInput, state::ActorRuntime};
+use crate::simulation::{GameActionCommand, GameScenarioRequest, state::ActorRuntime};
 pub(crate) const RIPOSTE: &str = "GE_Player_Hathor_PerfectEvadeAttack_Damage";
 pub(crate) const RIPOSTE2: &str = "GE_Player_Hathor_PerfectEvadeAttack1_Damage";
 pub(crate) const QTE: &str = "GE_Player_Hathor_QTE1_Damage";
@@ -13,14 +13,6 @@ const ENTRY: SupportEntry = SupportEntry {
     recovery_us: 1_350_067,
     extra_damage_effects: &[],
 };
-pub(crate) fn validate_input(r: &GameScenarioRequest, input: PlayerInput) -> Result<bool, String> {
-    if !matches!(input, PlayerInput::Dash | PlayerInput::Jump) || r.combat_stamina.is_none() {
-        return Err(
-            "Hathor grounded controls support paid Dodge/Jump with explicit stamina".into(),
-        );
-    }
-    Ok(true)
-}
 pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> {
     matches!(&actor.character,crate::characters::RuntimeState::Hathor(s) if s.riposte_ready_us.is_some())
         .then_some(NormalActionOverride{packet:RIPOSTE,role:Some(crate::simulation::metadata::InputActionRole::CriticalRiposte),

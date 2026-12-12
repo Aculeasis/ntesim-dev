@@ -825,7 +825,11 @@ impl Trial<'_> {
                     .request
                     .actors
                     .iter()
-                    .position(|actor| actor.character_id == crate::characters::shinku::CHARACTER_ID)
+                    .position(|actor| {
+                        crate::registry::lookup_kit(&actor.character_id)
+                            .and_then(|kit| kit.menacing_gaze())
+                            .is_some()
+                    })
                     .ok_or("set shinku.res.menacing_gaze requires Shinku in the party.")?;
                 GameActionCommand::SetMenacingGaze {
                     timestamp_us,

@@ -2,6 +2,12 @@ use crate::simulation::tests::support::run_source as run;
 
 #[test]
 fn source_next_normal_tracks_two_continuing_chains_for_every_released_owner() {
+    let unknown = "character:9999";
+    let mut generic = crate::characters::RuntimeState::new(unknown);
+    assert!(crate::registry::lookup_kit(unknown).is_none());
+    assert!(generic.kit().is_none());
+    assert!(generic.normal_chain_fields().is_none());
+    assert!(generic.next_normal(0).is_err());
     for owner in crate::registry::character_descriptors().unwrap() {
         let name = owner.slug;
         let length = if matches!(name, "aurelia" | "akane") {

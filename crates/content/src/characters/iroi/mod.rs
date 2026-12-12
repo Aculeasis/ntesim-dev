@@ -4,6 +4,7 @@ pub(crate) mod bud_copy;
 pub(crate) mod callback;
 pub(crate) mod clock;
 pub(crate) mod dream;
+pub(crate) mod kit;
 mod parameters;
 pub(crate) mod plunge;
 pub(crate) mod preview;
@@ -11,6 +12,7 @@ pub(crate) mod regression;
 pub(crate) mod resource;
 pub(crate) mod riposte;
 pub(crate) mod skill;
+mod switch;
 
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {

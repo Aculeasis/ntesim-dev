@@ -7,6 +7,7 @@ pub(crate) mod clock;
 pub(crate) mod combat;
 pub(crate) mod events;
 pub(crate) mod form;
+pub(crate) mod kit;
 pub(crate) mod malice;
 pub(crate) mod nova;
 mod parameters;

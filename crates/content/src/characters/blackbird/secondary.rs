@@ -27,16 +27,10 @@ pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String
     let packet = ctx.metadata.packet.damage_effect_id.as_str();
     match (packet, ctx.metadata.action.ability_id.as_str()) {
         (PLUNGE, "GA_BlackBird_Melee") => {
-            ctx.timestamp_us
-                .checked_add(ctx.input.landing_delay_us)
-                .and_then(|time| time.checked_add(409_949))
-                .ok_or("Blackbird plunge deadline overflow")?;
+            ctx.validate_recovery(409_949, "Blackbird plunge deadline overflow")?;
         }
         (EVOLVE_PLUNGE, "GA_BlackBird_Evolve_Melee") => {
-            ctx.timestamp_us
-                .checked_add(ctx.input.landing_delay_us)
-                .and_then(|time| time.checked_add(409_949))
-                .ok_or("Blackbird evolved plunge deadline overflow")?;
+            ctx.validate_recovery(409_949, "Blackbird evolved plunge deadline overflow")?;
         }
         _ => return Err("no supported owner plunge binding".into()),
     }
@@ -79,18 +73,6 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
             timing: Some((903_675, 282_278)),
         })
     }
-}
-pub(crate) fn validate_input(
-    request: &GameScenarioRequest,
-    input: PlayerInput,
-) -> Result<bool, String> {
-    if input == PlayerInput::Dash {
-        if request.combat_stamina.is_none() {
-            return Err("Blackbird dodge requires an explicit combat stamina profile".into());
-        }
-        return Ok(true);
-    }
-    Ok(false)
 }
 pub(crate) fn on_input(
     _request: &GameScenarioRequest,

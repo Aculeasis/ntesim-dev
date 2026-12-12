@@ -989,25 +989,23 @@ fn character_reaction_passives_audit_and_dispatch() {
 
     let mut sakiri_req = request(&[(0, "character:1003", 100, 0)]);
     let sakiri_state = crate::simulation::state::GameSimulatorState::new(&sakiri_req);
-    assert!(crate::registry::sakiri_scorch_extension_eligible(
-        &sakiri_req,
-        &sakiri_state
-    ));
+    assert!(
+        crate::characters::sakiri::passive::scorch_extension_eligible(&sakiri_req, &sakiri_state)
+    );
     sakiri_req.actors[0].character_level = 1;
     sakiri_req.actors[0].character_max_level = Some(20);
-    assert!(!crate::registry::sakiri_scorch_extension_eligible(
-        &sakiri_req,
-        &sakiri_state
-    ));
+    assert!(
+        !crate::characters::sakiri::passive::scorch_extension_eligible(&sakiri_req, &sakiri_state)
+    );
 
     let shinku_req = request(&[(0, "character:1076", 100, 0)]);
     let mut shinku_state = crate::simulation::state::GameSimulatorState::new(&shinku_req);
-    assert!(crate::registry::shinku_reaction_aoe_eligible(
+    assert!(crate::characters::shinku::passive::reaction_aoe_eligible(
         &shinku_req,
         &shinku_state
     ));
     shinku_state.actors[0].hp = 0;
-    assert!(!crate::registry::shinku_reaction_aoe_eligible(
+    assert!(!crate::characters::shinku::passive::reaction_aoe_eligible(
         &shinku_req,
         &shinku_state
     ));

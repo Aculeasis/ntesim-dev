@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
 import type { Playback } from './usePlayback';
-import { ReferenceLink } from '../editor/ReferenceLink';
+import { ReferenceLink } from '../../components/ui/ReferenceLink';
 
 export function ReplayWindow({
   playback: p,

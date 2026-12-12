@@ -24,14 +24,28 @@ pub(crate) struct State {
     pub(super) riposte_pause_pending: Option<usize>,
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for State {
+    fn reset_chain_effects(&mut self) {
+        self.riposte_ready = false;
+    }
+    fn resources(&self) -> crate::characters::ResourceSummaries {
+        std::collections::BTreeMap::from([(
+            "adler.karma".into(),
+            ntesim_core::kernel::state::Pool::new(self.karma_stacks.into(), 20)
+                .expect("Adler Karma capped at twenty"),
+        )])
+    }
+
+    fn pause_owner_timers(
         &mut self,
         from: u64,
         delta: u64,
-        _world: bool,
+        world: bool,
         _object: bool,
     ) -> Result<(), String> {
+        if !world {
+            return Ok(());
+        }
         use crate::simulation::timer_state::future;
 
         for deadline in self.skill_deadlines.values_mut() {

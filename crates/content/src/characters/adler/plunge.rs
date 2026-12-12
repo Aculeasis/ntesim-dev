@@ -31,11 +31,7 @@ pub(crate) fn validate_input(
     {
         return Err("no supported Adler plunge binding".into());
     }
-    ctx.timestamp_us
-        .checked_add(ctx.input.landing_delay_us)
-        .and_then(|time| time.checked_add(LANDING_RECOVERY_US))
-        .ok_or("Adler plunge deadline overflow")?;
-    Ok(())
+    ctx.validate_recovery(LANDING_RECOVERY_US, "Adler plunge deadline overflow")
 }
 
 pub(crate) fn is_plunge_packet(packet: &str) -> bool {

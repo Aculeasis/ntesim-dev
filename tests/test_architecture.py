@@ -1,15 +1,17 @@
 """Protect portable engine boundaries independently of Cargo compilation."""
 import re
 import json
-import tomllib
 import unittest
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from content_boundary import DISPATCH, module_path, owner_references, reexports, reference_growth
+from cargo_workspace import dependencies, package_graph
+from content_boundary import DISPATCH, module_path, owner_references, production_tokens, reexports, reference_growth
 from verification_workspace import temporary_directory
+
+ROSTER_LOOKUP = 'crate::characters::state::lookup_kit'
 
 
 class ArchitectureTests(unittest.TestCase):
@@ -37,13 +39,32 @@ class ArchitectureTests(unittest.TestCase):
         energy_path = source_root / 'simulation/energy.rs'
         refs = owner_references(energy_path.read_text(encoding='utf-8'),
                                 module=module_path(energy_path, source_root), exports=exports)
-        for symbol in refs:
+        for symbol in refs.keys() - {ROSTER_LOOKUP}:
             self.assertFalse(symbol.startswith('crate::characters::'),
                              f"energy.rs must not import characters: {symbol}")
             self.assertFalse(symbol.startswith('crate::weapons::'),
                              f"energy.rs must not import weapons: {symbol}")
             self.assertFalse(symbol.startswith('crate::sets::'),
                              f"energy.rs must not import sets: {symbol}")
+
+    def test_shared_routing_has_no_kit_ids_or_state_branches(self):
+        root = ROOT / 'crates/content/src'
+        exports = reexports(root)
+        forbidden = r'character:\d+|\b(?:GA|GE)_[A-Z]|\bRuntimeState ::'
+        code = 'mod inner { const ID: &str = r#"character:1234"#; }'
+        self.assertRegex(' '.join(production_tokens(code, literals=True)), forbidden)
+        self.assertNotRegex(' '.join(production_tokens('#[cfg(test)] ' + code, literals=True)), forbidden)
+        for service in ('registry/dispatch', 'build/public_actions', 'simulation/admission',
+                        'simulation/runtime/execution', 'simulation/energy'):
+            for path in [root / (service + '.rs'), *(root / service).rglob('*.rs')]:
+                source = path.read_text(encoding='utf-8')
+                with self.subTest(path=path):
+                    self.assertNotRegex(' '.join(production_tokens(source, literals=True)), forbidden)
+                    if service in ('simulation/admission', 'simulation/runtime/execution'):
+                        refs = owner_references(source, module=module_path(path, root), exports=exports)
+                        for symbol in refs.keys() - {ROSTER_LOOKUP}:
+                            self.assertTrue(symbol.startswith(('crate::characters::team::',
+                                                               'crate::characters::replay_clock::')), symbol)
 
     def test_owner_ratchet_handles_aliases_groups_reexports_and_test_only_items(self):
         source = '''
@@ -127,7 +148,7 @@ class ArchitectureTests(unittest.TestCase):
     def test_kit_adapters_leave_native_cycle_lookup_to_dispatch(self):
         content = ROOT / "crates/content/src"
         # Packet semantics also consults the table to validate the native classification.
-        for path in [content / "registry/kits.rs", *(content / "characters").rglob("*.rs")]:
+        for path in (content / "characters").rglob("*.rs"):
             if path != content / "characters/packet_semantics.rs":
                 self.assertNotRegex(path.read_text(encoding="utf-8"), r"\bcycle_add\b", str(path))
 
@@ -177,12 +198,19 @@ class ArchitectureTests(unittest.TestCase):
             "cli": {"contracts", "core", "data", "content", "research"},
             "wasm": {"contracts", "core", "data", "content", "research"},
         }
-        for crate, dependencies in allowed.items():
-            manifest = tomllib.loads((ROOT / "crates" / crate / "Cargo.toml").read_text(encoding="utf-8"))
-            for section in ("dependencies", "dev-dependencies", "build-dependencies"):
-                actual = {name.removeprefix("ntesim-") for name in manifest.get(section, {}) if name.startswith("ntesim-")}
-                with self.subTest(crate=crate, section=section):
-                    self.assertLessEqual(actual, dependencies)
+        packages, edges = package_graph(ROOT)
+        self.assertEqual(set(packages), set(allowed))
+        for crate, permitted in allowed.items():
+            actual = {name.removeprefix("ntesim-") for name in edges[packages[crate]] if name.startswith("ntesim-")}
+            with self.subTest(crate=crate):
+                self.assertLessEqual(actual, permitted)
+
+    def test_target_or_workspace_alias_cannot_hide_a_content_dependency(self):
+        forbidden = {"package": "ntesim-content", "path": "../content"}
+        manifest = {"target": {"cfg(unix)": {"build-dependencies": {"adapter": forbidden}}}}
+        self.assertIn("ntesim-content", set(dependencies(manifest, {})))
+        inherited = {"dev-dependencies": {"adapter": {"workspace": True}}}
+        self.assertIn("ntesim-content", set(dependencies(inherited, {"adapter": forbidden})))
 
     def test_shared_services_have_no_io_clock_or_game_content(self):
         forbidden = re.compile(r"\b(?:SystemTime|Instant)\b|std::(?:fs|net|process|time)|\b(?:character|weapon|set):\d|\b(?:GA|GE)_[A-Z]")

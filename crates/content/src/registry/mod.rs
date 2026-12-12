@@ -1,5 +1,5 @@
 pub mod dispatch;
-pub mod kits;
+pub(crate) use crate::characters::lookup_kit;
 pub mod profiles;
 mod resources;
 pub mod traits;

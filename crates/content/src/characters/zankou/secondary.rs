@@ -37,11 +37,7 @@ pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String
     if ctx.input.height_bonus.numerator > ctx.input.height_bonus.denominator {
         return Err("Zankou plunge height bonus must be in0..1".into());
     }
-    ctx.timestamp_us
-        .checked_add(ctx.input.landing_delay_us)
-        .and_then(|t| t.checked_add(281_249))
-        .ok_or("Zankou landing deadline overflow")?;
-    Ok(())
+    ctx.validate_recovery(281_249, "Zankou landing deadline overflow")
 }
 pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> {
     matches!(&actor.character,crate::characters::RuntimeState::Zankou(s) if s.riposte_ready)
@@ -54,18 +50,6 @@ pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> 
 pub(crate) fn critical(ctx: &mut CastContext<'_>) -> Result<(), String> {
     ctx.actor.character.zankou_mut()?.riposte_ready = true;
     Ok(())
-}
-pub(crate) fn validate_input(
-    req: &GameScenarioRequest,
-    input: PlayerInput,
-) -> Result<bool, String> {
-    if !matches!(input, PlayerInput::Jump | PlayerInput::Dash) {
-        return Ok(false);
-    }
-    if input == PlayerInput::Dash && req.combat_stamina.is_none() {
-        return Err("Zankou paid Dodge requires explicit combat stamina".into());
-    }
-    Ok(true)
 }
 pub(crate) fn admission(
     req: &GameScenarioRequest,

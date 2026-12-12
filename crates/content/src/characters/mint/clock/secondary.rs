@@ -2,7 +2,7 @@
 use super::{DodgeKind, Kind, profile::Hit};
 use crate::runtime_api::{CastContext, PlungeInputContext, SupportEntry};
 use crate::simulation::{
-    ExactFraction, GameActionCommand, GameScenarioRequest, PlayerInput, state::GameSimulatorState,
+    ExactFraction, GameActionCommand, GameScenarioRequest, state::GameSimulatorState,
 };
 pub(crate) const SUPPORT_PACKET: &str = "GE_Player_Mint_QTE1_Damage";
 const SUPPORT: SupportEntry = SupportEntry {
@@ -29,7 +29,8 @@ pub(super) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
         } = action
             && req.actors[*actor_index].character_id == "character:1019"
         {
-            validate_input(req, *input)?;
+            use crate::registry::traits::ActionPolicy;
+            super::super::kit::Kit.validate_player_input(req, *input)?;
         }
     }
     Ok(())
@@ -72,26 +73,7 @@ pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String
     {
         return Err("Mint plunge requires its native landing packet".into());
     }
-    ctx.timestamp_us
-        .checked_add(ctx.input.landing_delay_us)
-        .and_then(|t| t.checked_add(865790))
-        .ok_or("Mint plunge deadline overflow")?;
-    Ok(())
-}
-pub(crate) fn validate_input(
-    req: &GameScenarioRequest,
-    input: PlayerInput,
-) -> Result<bool, String> {
-    if input == PlayerInput::Arc {
-        return Ok(false);
-    }
-    if !matches!(input, PlayerInput::Dash | PlayerInput::Jump) {
-        return Err("Mint native controls support Dodge and Jump".into());
-    }
-    if input == PlayerInput::Dash && req.combat_stamina.is_none() {
-        return Err("Mint Dodge requires explicit combat stamina".into());
-    }
-    Ok(true)
+    ctx.validate_recovery(865790, "Mint plunge deadline overflow")
 }
 pub(crate) fn select_support(
     _req: &GameScenarioRequest,

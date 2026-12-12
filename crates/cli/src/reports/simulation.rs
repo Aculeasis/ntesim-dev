@@ -1,6 +1,5 @@
 use crate::report_context::constant_report;
-use ntesim_contracts::sha256;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 pub(crate) fn combat_report(input: &[u8]) -> Result<Value, String> {
     let request: ntesim_core::combat::Request =
@@ -76,33 +75,9 @@ fn parse_game_build_request(input: &[u8]) -> Result<ntesim_content::build::Reque
     serde_json::from_slice(input).map_err(|e| e.to_string())
 }
 
-fn game_build_tables(request: &ntesim_content::build::Request) -> Vec<String> {
-    let mut names: Vec<String> = ntesim_data::equipment::TABLES
-        .iter()
-        .map(|name| name.to_string())
-        .collect();
-    if request.action_projection.is_some() {
-        for name in ntesim_data::damage_values::TABLES {
-            if !names.iter().any(|existing| existing == name) {
-                names.push(name.to_owned());
-            }
-        }
-    }
-    if request.gear_projection.is_some() {
-        for name in ntesim_data::weapon_passive_values::TABLES {
-            if !names.iter().any(|existing| existing == name) {
-                names.push(name.to_owned());
-            }
-        }
-    }
-    names
-}
-
 pub(crate) fn game_build_report(input: &[u8]) -> Result<Value, String> {
     let request = parse_game_build_request(input)?;
-    let names = game_build_tables(&request);
-    let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    constant_report(input, &names, |tables, coverage| {
+    constant_report(input, &[], |tables, coverage| {
         ntesim_content::build::run(
             tables,
             coverage,
@@ -117,32 +92,14 @@ pub(crate) fn game_built_batch_report(input: &[u8], batch: &[u8]) -> Result<Valu
     if batch.len() > 1024 * 1024 {
         return Err("built batch request exceeds 1 MiB".into());
     }
-    let names = game_build_tables(&request);
-    let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    constant_report(input, &names, |tables, coverage| {
+    constant_report(input, &[], |tables, coverage| {
         let compiled = ntesim_content::build::compile(
             tables,
             coverage,
             &request,
             &ntesim_core::execution::ExecutionLimits::default(),
         )?;
-        let scenario = serde_json::to_vec(&compiled.receipt["compiled_scenario"])
-            .map_err(|e| e.to_string())?;
-        let batch_report = ntesim_research::game_batch::run(&scenario, batch)?;
-        let mut identity = b"ntesim-built-game-batch-v1".to_vec();
-        for bytes in [input, batch] {
-            identity.extend_from_slice(&(bytes.len() as u64).to_be_bytes());
-            identity.extend_from_slice(bytes);
-        }
-        Ok(json!({
-            "kind":"built-game-batch-research-v1", "schema_version":1,
-            "content_id":request.scenario.content_id, "status":"INCOMPLETE", "quality":"incomplete",
-            "game_dps_computed":false, "acceptance_ready":false,
-            "complete":batch_report.complete, "input_sha256":sha256(&identity),
-            "build_request_sha256":sha256(input), "batch_request_sha256":sha256(batch),
-            "compiled_scenario_sha256":sha256(&scenario),
-            "build_binding":compiled.receipt, "batch":batch_report,
-        }))
+        ntesim_research::game_batch::run_built(compiled, input, batch)
     })
 }
 

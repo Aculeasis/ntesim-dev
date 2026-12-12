@@ -56,7 +56,7 @@ pub(super) fn ability(
         .saturating_sub(state.current_time_us);
     let ready = actor.hp > 0
         && cooldown_us == 0
-        && (actor.timepiece().is_some() || actor.energy.current() >= energy_cost)
+        && (actor.owner_energy().is_some() || actor.energy.current() >= energy_cost)
         && crate::registry::validate_ability_admission(
             request,
             config,

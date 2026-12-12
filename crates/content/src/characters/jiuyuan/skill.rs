@@ -346,8 +346,15 @@ pub(crate) fn before_hit(ctx: &mut HitContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for State {
+    fn blossom_buds(&self) -> Option<crate::registry::BlossomBudPolicy> {
+        (self.breakthrough >= 2).then_some(crate::registry::BlossomBudPolicy {
+            bud_cap: 6,
+            num_buds: 2,
+        })
+    }
+
+    fn pause_owner_timers(
         &mut self,
         _from: u64,
         delta: u64,
@@ -371,7 +378,7 @@ impl State {
         Ok(())
     }
 
-    pub(crate) fn pause_owner_action(
+    fn pause_owner_action(
         &mut self,
         _owner: usize,
         start: u64,

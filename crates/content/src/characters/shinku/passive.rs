@@ -21,9 +21,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) const LONE_STRIDE_ATK_BUFF_ID: &str = "shinku.lone_stride_atk";
 pub(crate) const A5_DEF_BUFF_ID: &str = "shinku.a5_def";
 
-pub(crate) fn passive1_unlocked(
-    config: &crate::simulation::GameActorConfig,
-) -> Result<bool, String> {
+#[cfg(test)]
+fn passive1_unlocked(config: &crate::simulation::GameActorConfig) -> Result<bool, String> {
     let tier = ntesim_data::skill_levels::breakthrough(
         &config.character_id,
         config.character_level,
@@ -399,7 +398,7 @@ pub(crate) fn on_charge_reaction(
             {
                 continue;
             }
-            if ctx.state.actors[teammate].timepiece().is_some() {
+            if ctx.state.actors[teammate].owner_energy().is_some() {
                 crate::characters::hotori::timepiece::grant_charge(
                     ctx,
                     teammate,
@@ -553,4 +552,16 @@ pub(crate) fn on_charge_reaction(
         });
     }
     Ok(())
+}
+
+#[cfg(test)]
+pub(crate) fn reaction_aoe_eligible(
+    request: &crate::simulation::GameScenarioRequest,
+    state: &crate::simulation::state::GameSimulatorState,
+) -> bool {
+    request.actors.iter().enumerate().any(|(i, actor)| {
+        actor.character_id == "character:1076"
+            && state.actors[i].hp > 0
+            && passive1_unlocked(actor).unwrap_or(false)
+    })
 }

@@ -134,8 +134,36 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     super::clock::cast(ctx)
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for State {
+    fn normal_stage(&self, now: u64) -> Option<usize> {
+        if self.clock.is_some() {
+            Some(super::clock::controls::normal_stage(self, now, true))
+        } else {
+            None
+        }
+    }
+    fn resources(&self) -> crate::characters::ResourceSummaries {
+        std::collections::BTreeMap::from([
+            (
+                "haniel.harmony".into(),
+                ntesim_core::kernel::state::Pool::new(u64::from(self.harmony), 3)
+                    .expect("Harmony below four"),
+            ),
+            (
+                "haniel.plot_armor".into(),
+                ntesim_core::kernel::state::Pool::new(
+                    u64::from(self.plot),
+                    u64::from(self.plot_cap.max(4)),
+                )
+                .expect("Plot Armor capped"),
+            ),
+        ])
+    }
+    fn deployment(&self, _now: u64) -> Option<(&'static str, u64)> {
+        self.hootie_until_us.map(|end| ("hootie", end))
+    }
+
+    fn pause_owner_timers(
         &mut self,
         from: u64,
         delta: u64,
@@ -162,7 +190,7 @@ impl State {
         Ok(())
     }
 
-    pub(crate) fn pause_owner_action(
+    fn pause_owner_action(
         &mut self,
         owner: usize,
         start: u64,

@@ -22,7 +22,7 @@ class CheckpointTests(unittest.TestCase):
         self.addCleanup(self.workspace.__exit__, None, None, None)
         self.addCleanup(self.make_fixture_objects_writable)
         (self.root / "tools").mkdir()
-        for name in ("checkpoint.py", "tool_output.py", "cpu_limit.py", "file_checks.py", "source_matches.py"):
+        for name in ("checkpoint.py", "cargo_workspace.py", "tool_output.py", "cpu_limit.py", "file_checks.py", "source_matches.py"):
             shutil.copyfile(ROOT / "tools" / name, self.root / "tools" / name)
         (self.root / ".githooks").mkdir()
         shutil.copyfile(ROOT / ".githooks/pre-commit", self.root / ".githooks/pre-commit")
@@ -34,6 +34,20 @@ class CheckpointTests(unittest.TestCase):
         self.git("init", "-q")
         self.git("add", ".")
         self.git("-c", "core.hooksPath=cache/no-hooks", "commit", "-qm", "Create fixture")
+
+    def test_renamed_target_dependency_affects_both_package_selection_and_inputs(self):
+        for name in ("adapter", "engine"):
+            directory = self.root / "crates" / name
+            directory.mkdir(parents=True)
+            manifest = f'[package]\nname = "{name}"\n'
+            if name == "adapter":
+                manifest += '[target."cfg(unix)".dependencies]\nlocal = { package = "engine", path = "../engine" }\n'
+            (directory / "Cargo.toml").write_text(manifest, encoding="utf-8")
+        source = "crates/engine/src/lib.rs"
+        checks = checkpoint.check_plan(self.root, [source])
+        selected = next(item for item in checks if item["name"] == "rust-tests")
+        self.assertIn("adapter", selected["command"])
+        self.assertIn(source, checkpoint.package_test_inputs(self.root, "adapter", {source: {}}))
 
     def make_fixture_objects_writable(self):
         if os.name == "nt":
@@ -820,9 +834,10 @@ class CheckSelectionTests(unittest.TestCase):
         self.assertNotIn("README.md", wasm)
 
     def test_granular_package_upstream_closures_and_inputs(self):
-        core_closure = checkpoint.crate_upstream_closure(ROOT, "ntesim-core")
+        _, edges = checkpoint.package_graph(ROOT)
+        core_closure = checkpoint.crate_upstream_closure(edges, "ntesim-core")
         self.assertEqual(core_closure, {"ntesim-contracts", "ntesim-core"})
-        content_closure = checkpoint.crate_upstream_closure(ROOT, "ntesim-content")
+        content_closure = checkpoint.crate_upstream_closure(edges, "ntesim-content")
         self.assertEqual(content_closure, {"ntesim-contracts", "ntesim-core", "ntesim-data", "ntesim-content"})
         self.assertNotIn("ntesim-research", content_closure)
         self.assertNotIn("ntesim-cli", content_closure)

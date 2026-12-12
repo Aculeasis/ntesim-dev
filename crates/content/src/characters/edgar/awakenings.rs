@@ -127,8 +127,43 @@ pub(crate) fn damage_bonus(
     Ok(dmg_bonus)
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for State {
+    fn reset_chain_effects(&mut self) {
+        self.riposte_ready = false;
+    }
+    fn normal_stage(&self, now: u64) -> Option<usize> {
+        if self.clock.is_some() {
+            Some(crate::characters::normal::at_boundary(
+                self.normal_stage,
+                self.normal_started_us,
+                now,
+            ))
+        } else {
+            None
+        }
+    }
+    fn resources(&self) -> crate::characters::ResourceSummaries {
+        std::collections::BTreeMap::from([(
+            "edgar.keys_of_truth".into(),
+            ntesim_core::kernel::state::Pool::new(self.keys_of_truth.into(), 3)
+                .expect("Edgar keys capped at three"),
+        )])
+    }
+    fn fractional_resources(
+        &self,
+        _now_us: u64,
+    ) -> Result<crate::characters::FractionalSummaries, String> {
+        let mut summaries = std::collections::BTreeMap::new();
+        if let Some(pool) = &self.pending_charge {
+            summaries.insert("edgar.pending_charge".into(), pool.summary()?.into());
+        }
+        Ok(summaries)
+    }
+    fn deployment(&self, _now: u64) -> Option<(&'static str, u64)> {
+        self.field.as_ref().map(|field| ("field", field.until))
+    }
+
+    fn pause_owner_timers(
         &mut self,
         from: u64,
         delta: u64,
@@ -150,7 +185,7 @@ impl State {
         Ok(())
     }
 
-    pub(crate) fn pause_owner_action(
+    fn pause_owner_action(
         &mut self,
         owner: usize,
         start: u64,

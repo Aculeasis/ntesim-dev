@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 
 pub(crate) mod combat;
 pub(crate) mod events;
+pub(crate) mod kit;
 pub(crate) mod passives;
 pub(crate) mod preview;
 pub(crate) mod timing;
@@ -192,4 +193,10 @@ pub(crate) fn atk_percent(
         0
     };
     ExactFraction::new(percent.into(), 100)
+}
+
+impl crate::characters::OwnerState for Box<State> {
+    fn reset_chain_effects(&mut self) {
+        self.riposte_ready = false;
+    }
 }

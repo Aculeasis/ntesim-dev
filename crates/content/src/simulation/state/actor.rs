@@ -58,64 +58,44 @@ pub(crate) struct CombatEnergyTotals {
 }
 
 impl ActorRuntime {
-    pub(crate) fn timepiece(&self) -> Option<&crate::characters::hotori::timepiece::Timepiece> {
-        match &self.character {
-            crate::characters::RuntimeState::Hotori(owner) => Some(&owner.timepiece),
-            _ => None,
-        }
+    pub(crate) fn owner_energy(&self) -> Option<&dyn crate::runtime_api::OwnerEnergy> {
+        self.character.owner_state()?.energy()
     }
-
+    pub(crate) fn accepts_shared_energy(&self) -> bool {
+        self.character
+            .kit()
+            .is_none_or(|kit| kit.accepts_shared_energy())
+    }
     pub(crate) fn combat_energy(&self, now: u64) -> Result<ExactFraction, String> {
-        if let Some(timepiece) = self.timepiece() {
-            return Ok(timepiece.projected(now)?.pool.current());
+        match self.owner_energy() {
+            Some(pool) => pool.current(now),
+            None => ExactFraction::new(self.energy.current().into(), 1),
         }
-        ExactFraction::new(self.energy.current().into(), 1)
     }
-
     pub(crate) fn combat_energy_whole(&self, now: u64) -> Result<u64, String> {
         let energy = self.combat_energy(now)?;
         Ok((energy.numerator / energy.denominator) as u64)
     }
 
     pub(crate) fn combat_energy_capacity(&self) -> u64 {
-        if self.timepiece().is_some() {
-            crate::characters::hotori::timepiece::CAPACITY
-        } else {
-            self.energy.capacity()
-        }
+        self.character
+            .kit()
+            .and_then(|kit| kit.energy_capacity())
+            .unwrap_or(self.energy.capacity())
     }
-
     pub(crate) fn energy_totals(&self, now: u64) -> Result<CombatEnergyTotals, String> {
-        let Some(timepiece) = self.timepiece() else {
-            return Ok(CombatEnergyTotals {
-                current: self.energy.current(),
-                initial: self.initial_energy,
-                granted: self.granted_energy,
-                spent: self.spent_energy,
-                overflow: self.overflow_energy,
-                conserved: self.energy_conserved(),
-            });
-        };
-        let pool = timepiece.summary(now)?;
-        let whole = |value: ExactFraction| value.numerator / value.denominator;
-        let current = whole(pool.current);
-        let initial = whole(pool.initial);
-        let spent = whole(pool.spent);
-        let overflow = whole(pool.overflow);
-        // Derive whole credited units from the rounded balance and sinks so the
-        // integer report reconciles even when the exact ledger carries fractions.
-        let granted = u64::try_from(current + spent + overflow - initial)
-            .map_err(|_| "Timepiece grants exceed report range")?;
+        if let Some(pool) = self.owner_energy() {
+            return pool.totals(now);
+        }
         Ok(CombatEnergyTotals {
-            current: current as u64,
-            initial: initial as u64,
-            granted,
-            spent: spent as u64,
-            overflow: overflow as u64,
-            conserved: pool.conserved,
+            current: self.energy.current(),
+            initial: self.initial_energy,
+            granted: self.granted_energy,
+            spent: self.spent_energy,
+            overflow: self.overflow_energy,
+            conserved: self.energy_conserved(),
         })
     }
-
     /// Combat-entry owner overrides establish the actual ledger origin before
     /// any grants/spends; this is not a continuing-combat resource reset.
     pub(crate) fn initialize_cycle(&mut self, value: u64) -> Result<(), String> {
@@ -276,7 +256,7 @@ impl ActorRuntime {
     }
 
     pub(crate) fn grant_fractional_energy(&mut self, amount: ExactFraction) -> Result<u64, String> {
-        if self.timepiece().is_some() {
+        if self.owner_energy().is_some() {
             return Ok(0);
         }
         self.grant_unscaled_fractional_energy(
@@ -285,7 +265,7 @@ impl ActorRuntime {
     }
 
     pub(crate) fn restore_energy(&mut self, amount: u64) -> Result<(), String> {
-        if self.timepiece().is_some() {
+        if self.owner_energy().is_some() {
             return Ok(());
         }
         let next_granted = self

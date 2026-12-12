@@ -13,17 +13,13 @@ pub(super) struct SelectedNormal {
 
 pub(super) fn select(
     request: &GameScenarioRequest,
-    command_index: usize,
     config: &GameActorConfig,
     replacement: Option<NormalActionOverride>,
     ability: &str,
     coordinate: usize,
     prepared: &ActionPacketMetadata,
 ) -> Result<Option<SelectedNormal>, String> {
-    if prepared.action.primary_slot != Some(PrimaryActionSlot::Normal)
-        || (request.plunge_inputs.contains_key(&command_index)
-            && config.character_id != crate::characters::hotori::CHARACTER_ID)
-    {
+    if prepared.action.primary_slot != Some(PrimaryActionSlot::Normal) {
         return Ok(None);
     }
     let Some(NormalActionOverride {

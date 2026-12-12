@@ -5,6 +5,7 @@ pub(crate) mod clock;
 pub(crate) mod discord;
 pub(crate) mod held;
 pub(crate) mod insight;
+pub(crate) mod kit;
 mod parameters;
 pub(crate) mod phantom;
 pub(crate) mod preview;

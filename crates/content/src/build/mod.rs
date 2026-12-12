@@ -33,7 +33,7 @@ pub(crate) use actions::supports_hp_packet;
 pub(crate) use actions::{PacketCoefficientRequest, resolve_native_packet_coefficient};
 mod gear;
 mod weapon_projection;
-pub(crate) use gear::project_gear;
+pub(crate) use gear::{proc_positions, project_gear};
 pub(crate) use weapon_projection::{
     StaticHpContribution, StaticHpRequest, StudioStaticHpEvidence, WeaponParameters,
     add_base_hp_ratio, compile_weapon_values, equipped_item, finish_weapon_projection,

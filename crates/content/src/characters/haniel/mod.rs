@@ -2,6 +2,7 @@ pub(crate) mod awakenings;
 pub(crate) mod cannon;
 pub(crate) mod clock;
 pub(crate) mod hootie;
+pub(crate) mod kit;
 mod owned_packet;
 pub(crate) mod preview;
 pub(crate) mod resource;

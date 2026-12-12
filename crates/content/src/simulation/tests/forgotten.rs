@@ -342,7 +342,7 @@ fn forgotten_samples_the_off_field_wearers_live_hp_at_hit_delivery() {
             crate::simulation::events::GameEventData::ReactionScorchRefresh { .. }
             | crate::simulation::events::GameEventData::CinematicRelease { .. }
             | crate::simulation::events::GameEventData::FollowupHit { .. }
-            | crate::simulation::events::GameEventData::DaffodilStepAfterSupport { .. }
+            | crate::simulation::events::GameEventData::FollowUpAfterSupport { .. }
             | crate::simulation::events::GameEventData::DummyCombat { .. }
             | crate::simulation::events::GameEventData::Content(_)
             | crate::simulation::events::GameEventData::IncomingDamage { .. }

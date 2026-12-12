@@ -1,5 +1,5 @@
 import { Icon } from '../components/ui/Artwork';
-import type { DamageInterval } from '../features/playback/inspectDamage';
+import type { DamageInterval } from '../domain/replay/events';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useConfig } from '../features/editor/useConfig';
 import { EditorPage } from '../features/editor/EditorPage';

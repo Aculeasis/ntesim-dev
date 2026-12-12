@@ -132,8 +132,15 @@ impl RuntimeState {
         }
     }
 
-    pub(crate) fn live_resource(&self, name: &str, now: u64) -> Result<BigRational, String> {
+    pub(crate) fn live_resource(
+        &self,
+        name: &str,
+        now: u64,
+        world: u64,
+        config: &crate::simulation::GameActorConfig,
+    ) -> Result<BigRational, String> {
         match self {
+            Self::Exe(state) if name == "rating" => wide_fraction(state.rating(world, config)?),
             Self::Exe(state) if name == "frames" => wide_fraction(state.frames()?),
             Self::Exe(state) if name == "echoes" => wide_fraction(
                 crate::simulation::ExactFraction::new(state.echo_count() as u128, 1)?,

@@ -4,6 +4,7 @@ pub(crate) mod clock;
 pub(crate) mod combat_passives;
 mod dot_kind;
 pub(crate) mod forms;
+pub(crate) mod kit;
 pub(crate) mod modifiers;
 pub(crate) mod normal;
 mod parameters;

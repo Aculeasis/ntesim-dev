@@ -516,7 +516,7 @@ pub(super) fn project_static_hp(
     }
 }
 
-fn proc_positions(
+pub(crate) fn proc_positions(
     actor: &GameActorConfig,
     matches: fn(&GearProcConfig) -> bool,
     label: &str,
@@ -543,37 +543,18 @@ pub(crate) fn project_gear(
     let relative_duration_us = scenario.absolute_limit_us;
     let mut receipts = Vec::new();
     for actor in &mut scenario.actors {
-        let is_mind_royale = actor.weapon_id == "weapon:fork_lingganzhongjiezhe";
-
         match projection.policy {
             GearProjectionPolicy::NativeMindRoyaleCurveV1
             | GearProjectionPolicy::NativeMindRoyaleFirefliesSoloV1 => {
-                let positions = proc_positions(
-                    actor,
-                    |proc| matches!(proc, GearProcConfig::MindRoyaleEnergy { .. }),
-                    "Mind Royale",
-                )?;
-                if !is_mind_royale {
-                    if !positions.is_empty() {
-                        return Err("Mind Royale proc disagrees with equipped native weapon".into());
-                    }
-                    continue;
-                }
-                if actor.character_id != "character:1019" {
-                    return Err(
-                        "native Mind Royale projection currently supports the Mint trigger policy only"
-                            .into(),
-                    );
-                }
-                let receipt = crate::weapons::mind_royale::projection::project(
+                if let Some(receipt) = crate::weapons::mind_royale::projection::project_mint(
                     tables,
                     schema_version,
                     &content_id,
                     relative_duration_us,
                     actor,
-                    &positions,
-                )?;
-                receipts.push(receipt);
+                )? {
+                    receipts.push(receipt);
+                }
             }
             GearProjectionPolicy::NativeWeaponCurveV1 => {
                 let adapter = WEAPON_ADAPTERS

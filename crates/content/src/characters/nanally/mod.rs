@@ -5,6 +5,7 @@ pub(crate) mod callback;
 pub(crate) mod clock;
 pub(crate) mod combat;
 pub(crate) mod fair_duel;
+pub(crate) mod kit;
 mod parameters;
 pub(crate) mod plunge;
 pub(crate) mod preview;

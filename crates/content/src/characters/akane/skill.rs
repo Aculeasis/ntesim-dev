@@ -706,14 +706,30 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
-impl State {
-    pub(crate) fn pause_owner_timers(
+impl crate::characters::OwnerState for Box<State> {
+    fn reset_chain_effects(&mut self) {
+        self.riposte_ready = false;
+        self.melee_pre_ready = false;
+        self.entry_normal_ready = false;
+    }
+    fn normal_stage(&self, _now: u64) -> Option<usize> {
+        if self.entry_normal_ready || self.melee_pre_ready {
+            Some(0)
+        } else {
+            None
+        }
+    }
+
+    fn pause_owner_timers(
         &mut self,
         from: u64,
         delta: u64,
-        _world: bool,
+        world: bool,
         _object: bool,
     ) -> Result<(), String> {
+        if !world {
+            return Ok(());
+        }
         use crate::simulation::timer_state::future;
 
         match &mut self.mode {
@@ -748,7 +764,7 @@ impl State {
         Ok(())
     }
 
-    pub(crate) fn pause_owner_action(
+    fn pause_owner_action(
         &mut self,
         owner: usize,
         start: u64,

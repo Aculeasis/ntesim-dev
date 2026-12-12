@@ -60,13 +60,12 @@ pub(in crate::simulation) fn element_resistance(
         target_index,
         &element_tag,
     )?;
-    if element_key == "CHAOS" {
-        let ignore = crate::sets::diabolos::chaos_resistance_ignore(
-            &ctx.request.actors[snapshot.owner_index],
-            |key| buff_stat(ctx, snapshot.owner_index, key),
-        )?;
-        reduction = reduction.add(ignore)?;
-    }
+    reduction = crate::gear::source_stats::reaction_reduction(
+        reduction,
+        element_key,
+        &ctx.request.actors[snapshot.owner_index],
+        |key| buff_stat(ctx, snapshot.owner_index, key),
+    )?;
     resistance_factor(ExactFraction::from_ratio(resistance)?, reduction)
 }
 

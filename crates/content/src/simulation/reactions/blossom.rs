@@ -131,8 +131,8 @@ pub(crate) fn expire_bud(
 ) -> Result<(), String> {
     if is_copy {
         for actor in &mut ctx.state.actors {
-            if let crate::characters::RuntimeState::Iroi(state) = &mut actor.character {
-                state.bud_copy_ids.retain(|id| *id != bud_id);
+            if let Some(owner) = actor.character.owner_state_mut() {
+                owner.expire_bud_copy(bud_id);
             }
         }
     } else {

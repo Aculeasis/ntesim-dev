@@ -94,7 +94,7 @@ fn belongs(event: &ScheduledGameEvent, action: &Action) -> bool {
         GameEventData::Content(crate::callbacks::ContentEvent::Daffodil(
             Event::SkillCooldown { owner, command } | Event::FinisherCheck { owner, command },
         ))
-        | GameEventData::DaffodilStepAfterSupport { owner, command } => {
+        | GameEventData::FollowUpAfterSupport { owner, command } => {
             *owner == action.owner && *command == action.command
         }
         _ => false,
@@ -141,7 +141,7 @@ fn project(
                 GameEventData::Content(crate::callbacks::ContentEvent::Daffodil(
                     Event::FinisherCheck { .. },
                 )) => Some(super::phantom::FINISHER_US),
-                GameEventData::DaffodilStepAfterSupport { .. } => Some(transition),
+                GameEventData::FollowUpAfterSupport { .. } => Some(transition),
                 _ => None,
             };
             Ok(match progress {
@@ -339,7 +339,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 .ok_or("Daffodil Support transition overflow")?,
             priority: crate::execution::CausalPriority::ProcCallback,
             seq: *ctx.sequence,
-            data: GameEventData::DaffodilStepAfterSupport {
+            data: GameEventData::FollowUpAfterSupport {
                 owner: ctx.actor_index,
                 command: ctx.command_index,
             },

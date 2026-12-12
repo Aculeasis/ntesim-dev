@@ -37,11 +37,7 @@ pub(crate) fn validate_input(ctx: &PlungeInputContext<'_>) -> Result<(), String>
     {
         return Err("Nanally plunge requires its native landing packet".into());
     }
-    ctx.timestamp_us
-        .checked_add(ctx.input.landing_delay_us)
-        .and_then(|time| time.checked_add(808_561))
-        .ok_or("Nanally plunge deadline overflow")?;
-    Ok(())
+    ctx.validate_recovery(808_561, "Nanally plunge deadline overflow")
 }
 
 pub(crate) fn public_action() -> crate::build::PublicAction {

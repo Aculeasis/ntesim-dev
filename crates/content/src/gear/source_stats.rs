@@ -142,3 +142,83 @@ impl AtkPercent {
         }))
     }
 }
+
+impl crate::runtime_api::CallbackContext<'_> {
+    pub(crate) fn live_shield_bonus(&self, source_actor: usize) -> Result<ExactFraction, String> {
+        let living_sources = self
+            .state
+            .actors
+            .iter()
+            .enumerate()
+            .filter_map(|(index, actor)| (actor.hp > 0).then_some(index))
+            .collect::<std::collections::BTreeSet<_>>();
+        let modifiers = self
+            .state
+            .buffs
+            .get_stat_modifiers_for_actor_with_living_sources(
+                source_actor,
+                self.state.active_actor_index,
+                self.state.mode_clock.relative_us(),
+                &living_sources,
+            )
+            .map_err(|error| format!("shield modifier query failed: {error:?}"))?;
+        let bonus = modifiers
+            .get("shield_bonus")
+            .copied()
+            .map(ExactFraction::from_ratio)
+            .transpose()?;
+        Ok(bonus.unwrap_or(ExactFraction {
+            numerator: 0,
+            denominator: 1,
+        }))
+    }
+
+    pub(crate) fn outgoing_shield_bonus(
+        &self,
+        source_actor: usize,
+        recipient_actor: usize,
+    ) -> Result<ExactFraction, String> {
+        let source = self
+            .state
+            .actors
+            .get(source_actor)
+            .ok_or("shield granter actor is out of bounds")?;
+        let max_hp = crate::simulation::state::effective_hp_max(
+            &self.state.buffs,
+            source.hp_max_base,
+            &source.hp_max_static_bonus,
+            source_actor,
+            source.hp_max,
+        )?;
+        let gear_bonus = crate::weapons::yuren::grant_time_shield_bonus(
+            self.request
+                .actors
+                .get(source_actor)
+                .ok_or("shield granter config is out of bounds")?,
+            source.hp,
+            max_hp,
+            source_actor,
+            recipient_actor,
+        )?;
+        let static_bonus =
+            ExactFraction::from_ratio(self.request.actors[source_actor].static_stats.shield_bonus)?;
+        static_bonus
+            .add(self.live_shield_bonus(source_actor)?)?
+            .add(gear_bonus)
+    }
+}
+
+pub(crate) fn reaction_reduction(
+    base: ExactFraction,
+    element: &str,
+    config: &GameActorConfig,
+    modifier: impl FnOnce(&str) -> Result<ExactFraction, String>,
+) -> Result<ExactFraction, String> {
+    if element == "CHAOS" {
+        base.add(crate::sets::diabolos::chaos_resistance_ignore(
+            config, modifier,
+        )?)
+    } else {
+        Ok(base)
+    }
+}

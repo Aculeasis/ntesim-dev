@@ -11,11 +11,7 @@ pub(crate) fn validate_input(ctx: &PlungeInputContext<'_>) -> Result<(), String>
     {
         return Err("unsupported Aurelia plunge packet".into());
     }
-    ctx.timestamp_us
-        .checked_add(ctx.input.landing_delay_us)
-        .and_then(|time| time.checked_add(RECOVERY_US))
-        .ok_or("Aurelia plunge deadline overflow")?;
-    Ok(())
+    ctx.validate_recovery(RECOVERY_US, "Aurelia plunge deadline overflow")
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {

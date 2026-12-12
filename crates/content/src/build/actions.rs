@@ -67,31 +67,8 @@ static PACKET_COEFFICIENT_CACHE: LazyLock<RwLock<CoeffCache>> = LazyLock::new(Rw
 const MAX_CACHED_COEFFICIENTS: usize = 4_096;
 
 pub(crate) fn supports_hp_packet(character_id: &str, ability_id: &str, effect_id: &str) -> bool {
-    character_id == "character:1039"
-        && ((ability_id == "GA_Fadia_Transfer" && effect_id == "GE_Player_Fadia_ZhouYin_Damage")
-            || (ability_id == "GA_Fadia_Skill"
-                && matches!(
-                    effect_id,
-                    "GE_Player_Fadia_Skill1_Damage"
-                        | "GE_Player_Fadia_Skill2_Damage"
-                        | "GE_Player_Fadia_Skill3_Damage"
-                        | "GE_Player_Fadia_ZhouYin_Damage"
-                ))
-            || (matches!(ability_id, "GA_Fadia_Melee" | "GA_Fadia_UltraSkill")
-                && matches!(
-                    effect_id,
-                    "GE_Player_Fadia_UltraSkill1_Damage"
-                        | "GE_Player_Fadia_UltraSkill2_Damage"
-                        | "GE_Player_Fadia_UltraSkill3_Damage"
-                        | "GE_Player_Fadia_UltraSkillMelee1_Damage"
-                        | "GE_Player_Fadia_UltraSkillMelee2_Damage"
-                        | "GE_Player_Fadia_UltraSkillMelee3_Damage"
-                        | "GE_Player_Fadia_UltraSkillMelee4_Damage"
-                        | "GE_Player_Fadia_UltraSkillMelee5_Damage"
-                        | "GE_Player_Fadia_UltraSkillMelee6_Damage"
-                        | "GE_Player_Fadia_UltraSkillMelee7_Damage"
-                        | "GE_Player_Fadia_UltraSkillMelee8_Damage"
-                )))
+    crate::registry::lookup_kit(character_id)
+        .is_some_and(|kit| kit.supports_hp_packet(ability_id, effect_id))
 }
 
 /// Compile one selected packet's coefficient from its frozen source row.

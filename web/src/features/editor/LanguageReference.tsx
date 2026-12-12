@@ -1,7 +1,7 @@
 import { createElement, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import reference from '../../../../docs/NTE_DSL.md';
 import type { ReferenceNode } from '../../../reference';
-import { ReferenceContext } from './ReferenceLink';
+import { ReferenceContext } from '../../components/ui/ReferenceLink';
 import { Dialog } from '../../components/ui/Dialog';
 import { highlightTokens } from './highlight';
 import { ReferenceSearch } from './ReferenceSearch';

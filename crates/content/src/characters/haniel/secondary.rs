@@ -1,6 +1,6 @@
 //! Paid controls, explicit landing and engine-owned Support/entry selection.
 use crate::runtime_api::{CastContext, NormalActionOverride, SupportEntry};
-use crate::simulation::{GameActionCommand, GameScenarioRequest, PlayerInput, state::ActorRuntime};
+use crate::simulation::{GameActionCommand, GameScenarioRequest, state::ActorRuntime};
 pub(crate) const PLUNGE: &str = "GE_Player_Haniel_Airattack_Damage";
 pub(crate) const RIPOSTE: &str = "GE_Player_Haniel020_PerfectEvadeAttack_Damage";
 pub(crate) const QTE: &str = "GE_Player_Haniel_QTE_Damage";
@@ -12,18 +12,6 @@ pub(crate) const ENTRY: SupportEntry = SupportEntry {
     recovery_us: 1_177_904,
     extra_damage_effects: &[],
 };
-pub(crate) fn validate_input(
-    req: &GameScenarioRequest,
-    input: PlayerInput,
-) -> Result<bool, String> {
-    if matches!(input, PlayerInput::Dash | PlayerInput::Jump) {
-        if req.combat_stamina.is_none() {
-            return Err("Haniel Dodge/Jump requires an explicit stamina profile".into());
-        }
-        return Ok(true);
-    }
-    Ok(false)
-}
 pub(crate) fn replacement(actor: &ActorRuntime, now: u64) -> Option<NormalActionOverride> {
     let crate::characters::RuntimeState::Haniel(state) = &actor.character else {
         return None;

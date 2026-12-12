@@ -5,6 +5,7 @@ pub(crate) mod clock;
 pub(crate) mod combat;
 pub(crate) mod events;
 pub(crate) mod finance;
+pub(crate) mod kit;
 pub(crate) mod market;
 mod parameters;
 pub(crate) mod passives;
