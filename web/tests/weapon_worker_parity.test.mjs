@@ -1,64 +1,22 @@
+import { wasmBytes as bytes } from './fixtures/wasm.ts';
+import { openWorker } from './fixtures/worker.mjs';
 import { verifyResonanceParity } from './fixtures/resonance_parity.mjs';
 import { verifyWeaponUpgradeParity } from './fixtures/weapon_upgrade_parity.mjs';
 import { verifySwitchReactionParity } from './fixtures/switch_reaction_parity.mjs';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { Worker } from 'node:worker_threads';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { NtesimWasm } from '../src/infrastructure/wasm/client.ts';
 import { createReplay } from '../src/domain/replay/model.ts';
 import { runSourceFixture, assertNativeParity } from './native-suite.mjs';
 
-const bytes = readFileSync(
-  new URL('../../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url),
-);
 const engine = await NtesimWasm.create(bytes);
 const cache = new URL('../../cache/verification/', import.meta.url);
 mkdirSync(cache, { recursive: true });
 const directory = mkdtempSync(new URL('weapon-worker-', cache));
 const input = `${directory}/scenario.json`;
-const cli = fileURLToPath(
-  new URL(
-    process.platform === 'win32' ? '../../target/debug/ntesim.exe' : '../../target/debug/ntesim',
-    import.meta.url,
-  ),
-);
-const worker = new Worker(new URL('./node_worker_bridge.mjs', import.meta.url), {
-  workerData: { script: new URL('../src/infrastructure/worker/worker.ts', import.meta.url).href },
-});
-let id = 0;
+const worker = openWorker(15000);
+const simulate = (request) => worker.success('SIMULATE_GAME', request);
 const nativeCases = [];
-function simulate(request) {
-  return new Promise((resolve, reject) => {
-    const requestId = ++id;
-    const timeout = setTimeout(() => failure(new Error('Worker response timeout')), 15000);
-    const cleanup = () => {
-      clearTimeout(timeout);
-      worker.off('message', receive);
-      worker.off('error', failure);
-    };
-    const failure = (error) => {
-      cleanup();
-      reject(error);
-    };
-    const receive = (message) => {
-      if (message.id !== requestId) return;
-      if (message.type === 'ERROR') failure(new Error(message.error));
-      if (message.type === 'SUCCESS') {
-        cleanup();
-        resolve(message.result);
-      }
-    };
-    worker.on('message', receive);
-    worker.once('error', failure);
-    worker.postMessage({
-      id: requestId,
-      type: 'SIMULATE_GAME',
-      payload: request,
-      wasmSource: bytes,
-    });
-  });
-}
 try {
   await verifySwitchReactionParity({ engine, simulate });
   for (const tier of [1, 2, 3, 4, 5]) {
@@ -157,7 +115,7 @@ try {
     }
   assertNativeParity(nativeCases);
   await verifyResonanceParity({ engine, simulate });
-  await verifyWeaponUpgradeParity({ engine, simulate, input, cli });
+  await verifyWeaponUpgradeParity({ engine, simulate, input });
 } finally {
   await worker.terminate();
   rmSync(directory, { recursive: true });

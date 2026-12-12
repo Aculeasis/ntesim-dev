@@ -1,9 +1,7 @@
+import { wasmBytes } from './fixtures/wasm.ts';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 
-export const wasmBytes = readFileSync(
-  new URL('../../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url),
-);
+export { wasmBytes };
 
 export function installFetchFixture(base) {
   const original = globalThis.fetch;

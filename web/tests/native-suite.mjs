@@ -1,10 +1,9 @@
+import { nativeJson } from './fixtures/native.ts';
 /** One current-content CLI process for a suite; file output avoids JSON buffer limits. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
-import { parseLosslessJson } from '../src/infrastructure/storage/lossless-json.ts';
 import { stringifyWasmInput } from '../src/infrastructure/wasm/client.ts';
 
 /** Obtain actual native command times from the live Rust source executor. */
@@ -28,30 +27,14 @@ export function runNativeSuite(requests, command = 'run-game-suite', expectedSta
   const input = path.join(work, 'requests.json');
   const output = path.join(work, 'reports.json');
   fs.writeFileSync(input, stringifyWasmInput(requests));
-  const fd = fs.openSync(output, 'w');
-  let result;
-  try {
-    result = spawnSync(
-      path.join(root, 'target/debug', process.platform === 'win32' ? 'ntesim.exe' : 'ntesim'),
-      [command, input],
-      { encoding: 'utf8', timeout: 60000, stdio: ['ignore', fd, 'pipe'] },
-    );
-  } finally {
-    fs.closeSync(fd);
-  }
-  assert.ifError(result.error);
-  assert.equal(
-    result.status,
-    expectedStatus,
-    `Native suite failed: ${result.stderr}; artifacts: ${work}`,
-  );
-  const native = parseLosslessJson(fs.readFileSync(output, 'utf8'));
+  const native = nativeJson([command, input], expectedStatus, output);
   assert.equal(native.reports.length, requests.length);
   fs.rmSync(work, { recursive: true, force: true });
   return native;
 }
 
 export function assertNativeParity(cases) {
+  assert.ok(cases.length, 'Native parity requires at least one scenario');
   // Bound retained full-report batches; every input is still compared.
   for (let offset = 0; offset < cases.length; offset += 64) {
     const batch = cases.slice(offset, offset + 64);

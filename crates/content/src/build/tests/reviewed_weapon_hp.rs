@@ -51,7 +51,7 @@ fn reviewed_weapon_hp_native_build_settles_hp_and_fractional_def() {
             ExactFraction::new(6, 25).unwrap(),
         ),
     ] {
-        let build = super::legal_native_build(&tables, &coverage, character, weapon, "set:Suit1");
+        let build = super::legal_native_build(character, weapon, "set:Suit1");
         let bare = equipment::compile(&tables, &build).unwrap();
         let base_hp = receipt(&bare["known_attributes"]["HPMaxBase"]["receipt"]).unwrap();
         let hp = receipt(&bare["known_derived_stats"]["hp_receipt"]).unwrap();

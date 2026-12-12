@@ -3,7 +3,7 @@ use crate::simulation::GameActorConfig;
 
 #[test]
 fn raging_flames_binds_four_curves_and_rejects_changed_units() {
-    let tables: BTreeMap<String, Value> = weapon_parameter_tables();
+    let tables: BTreeMap<String, Value> = weapon_projection_tables();
     let item = ntesim_data::weapon_definitions::lookup(&tables, "fork_wushoutieyu")
         .unwrap()
         .1;
@@ -13,14 +13,7 @@ fn raging_flames_binds_four_curves_and_rejects_changed_units() {
         "ECharacterGroupType::CHARACTER_GROUP_TYPE_THREE"
     );
     assert_eq!(item["ElementData"]["ExclusiveCharacterIDArray"], json!([]));
-    let mut actor: GameActorConfig = serde_json::from_value(json!({
-        "slot":0,"character_id":"character:1010","character_level":80,"awakening":[],
-        "purchased_skill_level":8,"initial_hp":1,"initial_hp_max":1,"initial_energy":0,
-        "energy_capacity":100,"weapon_id":"weapon:fork_wushoutieyu","weapon_tier":1,
-        "static_stats":{"base_atk":1,"atk":"1/1","hp":1,"def":1,
-          "crit_rate":"0/1","crit_damage_bonus":"0/1"}
-    }))
-    .unwrap();
+    let mut actor: GameActorConfig = projection_wearer("character:1010", "weapon:fork_wushoutieyu");
     let mut incompatible = actor.clone();
     incompatible.character_id = "character:1003".into();
     assert!(
@@ -90,7 +83,7 @@ fn raging_flames_binds_four_curves_and_rejects_changed_units() {
 
 #[test]
 fn raging_flames_catalog_projects_all_refinements_for_nanally() {
-    let tables = weapon_parameter_tables();
+    let tables = weapon_projection_tables();
     let coverage = ntesim_data::character::released_inventory();
     let catalog = crate::build::studio::catalog(&tables, &coverage).unwrap();
     let procs = catalog["weapon_procs"]["weapon:fork_wushoutieyu"]

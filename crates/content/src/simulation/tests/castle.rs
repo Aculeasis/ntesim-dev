@@ -185,13 +185,7 @@ fn castle_redirect_can_grant_again_at_expiry_and_failed_or_other_roles_do_not_gr
 use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
-    serde_json::from_value(serde_json::json!({
-        "slot":0,"character_id":"character:1021","initial_hp":1,"initial_hp_max":1,"initial_energy":0,
-        "energy_capacity":100,"weapon_id":"weapon:fork_Castle","weapon_tier":1,
-        "static_stats":{"base_atk":1,"atk":"1/1","hp":1,"def":1,
-        "crit_rate":"0/1","crit_damage_bonus":"0/1"}
-    }))
-    .unwrap()
+    super::support::projection_wearer("character:1021", "weapon:fork_Castle")
 }
 
 #[test]
@@ -238,28 +232,20 @@ fn castle_projection_binds_five_refinement_tiers() {
 
 #[test]
 fn castle_zone_math_hand_derived_t1_t5() {
-    use crate::simulation::tests::support::reduced;
-    // Healing-zone multipliers 1 + bonus for T1..T5, hand-derived exact fractions,
-    // no core calls. Frozen buff_Castle_HealUp: 0.12/0.14/0.16/0.18/0.20.
-    // Gross healing against the 570 base (nearest integer, ties up, contract section 6):
-    // 570 x 28/25 = 638.4 -> 638; 570 x 57/50 = 649.8 -> 650; 570 x 29/25 = 661.2 -> 661;
-    // 570 x 59/50 = 672.6 -> 673; 570 x 6/5 = 684.
-    let cases: [((u128, u128), u128); 5] = [
-        ((28, 25), 638),
-        ((57, 50), 650),
-        ((29, 25), 661),
-        ((59, 50), 673),
-        ((6, 5), 684),
-    ];
-    let bonuses = [(3, 25), (7, 50), (4, 25), (9, 50), (1, 5)];
-    for (i, ((en, ed), gross)) in cases.iter().enumerate() {
-        let (n, d) = (bonuses[i].0 as u128, bonuses[i].1 as u128);
-        assert_eq!(reduced(d + n, d), (*en, *ed));
-        let exact = 570.0 * (d + n) as f64 / d as f64;
-        assert_eq!(exact.round() as u128, *gross);
+    // Gross heal is 570 times the projected multiplier, rounded once at settlement.
+    let tables = projection_tables();
+    for (tier, gross) in (1..=5).zip([638, 650, 661, 673, 684]) {
+        let mut req = fixture();
+        let actor = &mut req.actors[0];
+        actor.weapon_tier = tier;
+        actor.gear_procs.clear();
+        crate::weapons::castle::projection::project(&tables, 1, "ntesim-current", actor, &[])
+            .unwrap();
+        req.actions = vec![
+            super::edgar_full::skill(0),
+            super::edgar_full::burst(2_000_000),
+        ];
+        let report = super::support::run_completed(&req);
+        assert_eq!(ticks(&report)[0]["data"]["gross"], gross, "T{tier}");
     }
-    // Tier-confusion falsifier: each tier's multiplier is distinct from its neighbors,
-    // guarding against shifted refinement rows (T4 is 59/50, not T2's 57/50).
-    assert_ne!(reduced(50 + 9, 50), (57, 50));
-    assert_ne!(reduced(50 + 9, 50), (6, 5));
 }

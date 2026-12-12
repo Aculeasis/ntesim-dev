@@ -3,7 +3,7 @@ use crate::simulation::GameActorConfig;
 
 #[test]
 fn far_side_of_the_moon_binds_all_five_refinement_curves_and_ignores_cosmetic_exclusives() {
-    let tables: BTreeMap<String, Value> = weapon_parameter_tables();
+    let tables: BTreeMap<String, Value> = weapon_projection_tables();
     let item = ntesim_data::weapon_definitions::lookup(&tables, "fork_prism")
         .unwrap()
         .1;
@@ -16,14 +16,7 @@ fn far_side_of_the_moon_binds_all_five_refinement_curves_and_ignores_cosmetic_ex
         item["ElementData"]["ExclusiveCharacterIDArray"],
         json!(["1057"])
     );
-    let mut actor: GameActorConfig = serde_json::from_value(json!({
-        "slot":0,"character_id":"character:1054","character_level":80,"awakening":[],
-        "purchased_skill_level":8,"initial_hp":1,"initial_hp_max":1,"initial_energy":0,
-        "energy_capacity":100,"weapon_id":"weapon:fork_prism","weapon_tier":1,
-        "static_stats":{"base_atk":1,"atk":"1/1","hp":1,"def":1,
-          "crit_rate":"0/1","crit_damage_bonus":"0/1"}
-    }))
-    .unwrap();
+    let mut actor: GameActorConfig = projection_wearer("character:1054", "weapon:fork_prism");
     let mut incompatible = actor.clone();
     incompatible.character_id = "character:1003".into();
     assert!(
@@ -68,30 +61,35 @@ fn far_side_of_the_moon_binds_all_five_refinement_curves_and_ignores_cosmetic_ex
         }
         assert_eq!(proc["duration_us"], 15_000_000);
         assert_eq!(report["native_parameter_report"]["parameter_count"], 5);
+        assert_eq!(report["runtime_execution_validated"], true);
+        assert_eq!(actor.gear_procs.len(), 1);
     }
 
-    let mut changed = tables.clone();
-    actor.weapon_tier = 1;
-    let row = changed.get_mut("DT_ForkUpgradeStarDataTable").unwrap()["rows"]["upgradestar_pack_fork_prism_1"]["DataList"]
+    for (name, wrong_unit) in [
+        ("buff_Prism_DamageUp2_CD", true),
+        ("buff_Prism_DamageUp1", false),
+    ] {
+        let mut changed = tables.clone();
+        actor.weapon_tier = 1;
+        let row = changed.get_mut("DT_ForkUpgradeStarDataTable").unwrap()["rows"]["upgradestar_pack_fork_prism_1"]["DataList"]
         .as_array_mut().unwrap();
-    row.iter_mut()
-        .find(|entry| entry["NameID"] == "buff_Prism_DamageUp2_CD")
-        .unwrap()["bIsPercent"] = json!(true);
-    assert!(
-        crate::weapons::far_side_moon::projection::project(
-            &changed,
-            1,
-            "ntesim-current",
-            &mut actor,
-            &[]
-        )
-        .unwrap_err()
-        .contains("unit hint")
-    );
-
-    let catalog_tables = weapon_parameter_tables();
+        row.iter_mut()
+            .find(|entry| entry["NameID"] == name)
+            .unwrap()["bIsPercent"] = json!(wrong_unit);
+        assert!(
+            crate::weapons::far_side_moon::projection::project(
+                &changed,
+                1,
+                "ntesim-current",
+                &mut actor,
+                &[]
+            )
+            .unwrap_err()
+            .contains("unit hint")
+        );
+    }
     let coverage = ntesim_data::character::released_inventory();
-    let catalog = crate::build::studio::catalog(&catalog_tables, &coverage).unwrap();
+    let catalog = crate::build::studio::catalog(&tables, &coverage).unwrap();
     let procs = catalog["weapon_procs"]["weapon:fork_prism"]
         .as_array()
         .unwrap();

@@ -2,13 +2,7 @@ use super::*;
 
 #[test]
 fn prepared_game_cache_preserves_seeded_reports_and_invalidates_all_input_changes() {
-    let mut request: GameScenarioRequest = serde_json::from_slice(include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/research-crit.json"
-    )))
-    .unwrap();
-    request.actors[0].talent_levels = Some([1, 2, 3]);
-    request.actors[0].character_max_level = Some(80);
+    let mut request = research_request();
     let limits = ExecutionLimits::default();
     let compare = |request: &GameScenarioRequest| {
         let cached = dispatch_simulate_game(&serde_json::to_vec(request).unwrap());
@@ -48,10 +42,7 @@ fn prepared_game_cache_preserves_seeded_reports_and_invalidates_all_input_change
 
 #[test]
 fn program_single_and_batch_caches_reuse_replace_and_recover_from_rejected_preparation() {
-    let mut request: GameScenarioRequest =
-        serde_json::from_slice(include_bytes!("../../../../examples/research-crit.json")).unwrap();
-    request.actors[0].talent_levels = Some([1, 2, 3]);
-    request.actors[0].character_max_level = Some(80);
+    let request = research_request();
     let mut program = GameScenarioProgramRequest {
         request,
         branches: vec![],

@@ -1,17 +1,10 @@
 use super::*;
-use ntesim_core::combat::{BreakDamageRequest, break_damage};
 use serde_json::json;
 
 use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
-    serde_json::from_value(json!({
-        "slot":0,"character_id":"character:1039","initial_hp":1,"initial_hp_max":1,"initial_energy":0,
-        "energy_capacity":100,"weapon_id":"weapon:fork_tuansanlang","weapon_tier":1,
-        "static_stats":{"base_atk":1,"atk":"1/1","hp":1,"def":1,
-        "crit_rate":"0/1","crit_damage_bonus":"0/1"}
-    }))
-    .unwrap()
+    super::support::projection_wearer("character:1039", "weapon:fork_tuansanlang")
 }
 
 fn tuansanlang_proc(bonus: u64) -> GearProcConfig {
@@ -130,50 +123,4 @@ fn tuansanlang_validate_config_rejects_mismatches() {
         },
     };
     assert!(crate::weapons::tuansanlang::validate_config(&bad_ratio, &ctx).is_err());
-}
-
-#[test]
-fn tuansanlang_zone_math_t1_t3_t5_hand_derived() {
-    // Hand-derived from frozen buff_tuansanlang_Unbal (T1 = 70, T3 = 98, T5 = 126
-    // points, bIsPercent=false): the bonus points join the break damage zone
-    // additively as 1 + BI/300 + break_bonus_sum (COMBAT_FORMULA_CONTRACT section 5).
-    // With baseline BI = 300 the zone ratio is (600 + B)/600:
-    // T1: 67/60, T3: 349/300, T5: 121/100.
-    // A multiplicative misreading ("+70%/+98%/+126% damage") would give
-    // 1.70/1.98/2.26 instead. The continuing-cycle test covers the adapter
-    // through live Break contributions.
-    let base = || BreakDamageRequest {
-        base_break: 91.0,
-        intensity: 300.0,
-        original_cap: 45.0,
-        attacker_level: 1,
-        enemy_defense: 654.0,
-        resistance: 0.20,
-        extra_bonus: 0.0,
-        shred: 0.0,
-        ignore: 0.0,
-        special: 1.0,
-    };
-    let plain = break_damage(&base()).unwrap();
-    let t1 = break_damage(&BreakDamageRequest {
-        intensity: 370.0,
-        ..base()
-    })
-    .unwrap();
-    assert!((t1 / plain - 67.0 / 60.0).abs() < 1e-12);
-    assert!((t1 / plain - 1.70).abs() > 1e-9);
-    let t3 = break_damage(&BreakDamageRequest {
-        intensity: 398.0,
-        ..base()
-    })
-    .unwrap();
-    assert!((t3 / plain - 349.0 / 300.0).abs() < 1e-12);
-    assert!((t3 / plain - 1.98).abs() > 1e-9);
-    let t5 = break_damage(&BreakDamageRequest {
-        intensity: 426.0,
-        ..base()
-    })
-    .unwrap();
-    assert!((t5 / plain - 121.0 / 100.0).abs() < 1e-12);
-    assert!((t5 / plain - 2.26).abs() > 1e-9);
 }

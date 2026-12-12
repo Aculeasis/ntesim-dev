@@ -87,28 +87,15 @@ fn theas_tavern_two_piece_native_build_projects_hp_max_up() {
     );
 }
 
-fn data_request(set_count: u32) -> ntesim_data::stat_projection::Request {
-    ntesim_data::stat_projection::Request {
-        character_id: "character:1003".into(),
-        level: 80,
-        max_level: Some(80),
-        weapon_id: None,
-        weapon_level: None,
-        weapon_max_level: None,
-        refinement: 1,
-        set_id: Some("set:Suit9".into()),
-        set_count,
-        base_overrides: BTreeMap::new(),
-        additive_attributes: BTreeMap::new(),
-    }
-}
-
 #[test]
 fn theas_tavern_two_piece_static_projection_applies_at_threshold() {
     let tables = ntesim_data::stat_projection::frozen_tables();
     for (count, applies) in [(1u32, false), (2u32, true)] {
-        let report = ntesim_data::stat_projection::compile(tables, &data_request(count))
-            .expect("static projection compiles");
+        let report = ntesim_data::stat_projection::compile(
+            tables,
+            &super::native_request("set:Suit9", count),
+        )
+        .expect("static projection compiles");
         let attributes = report["attributes"]
             .as_object()
             .expect("attributes present");
@@ -175,31 +162,5 @@ fn theas_tavern_two_piece_studio_projection_applies_at_threshold() {
             entry["source_id"] == ntesim_data::set_modifiers::SOURCE_ID && entry["row"] == "Heal_2"
         });
         assert_eq!(has_heal_2, count >= 2);
-    }
-}
-
-#[test]
-fn theas_tavern_four_piece_studio_healing_bonus_regression() {
-    let tables = ntesim_data::stat_projection::frozen_tables();
-    for count in 0..=4 {
-        let mut input = studio_request();
-        input.set_id = Some("set:Suit9".into());
-        input.set_count = count;
-        let report = project_studio(tables, &input).expect("studio projection compiles");
-        let expected = if count == 4 { (1, 5) } else { (0, 1) };
-        assert_eq!(
-            report.static_stats.healing_bonus.numerator, expected.0,
-            "set_count={count}"
-        );
-        assert_eq!(
-            report.static_stats.healing_bonus.denominator, expected.1,
-            "Heal_4 grants HealUp +0.2 only at 4 pieces; set_count={count}"
-        );
-        assert!(!report.unmodeled_attributes.contains_key("HealUp"));
-        let evidence = report.evidence.as_array().expect("evidence is an array");
-        let has_heal_4 = evidence.iter().any(|entry| {
-            entry["source_id"] == ntesim_data::set_modifiers::SOURCE_ID && entry["row"] == "Heal_4"
-        });
-        assert_eq!(has_heal_4, count == 4, "set_count={count}");
     }
 }

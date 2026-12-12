@@ -1,20 +1,17 @@
+import { wasmBytes as bytes } from './fixtures/wasm.ts';
+import { nativeJson } from './fixtures/native.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { NtesimWasm } from '../src/infrastructure/wasm/client.ts';
 import { buildSearchItems } from '../src/features/editor/snippets.ts';
 import { ScriptError } from '../src/infrastructure/wasm/script.ts';
-import { parseLosslessJson } from '../src/infrastructure/storage/lossless-json.ts';
 import { validateRejectedAction } from '../src/domain/reports/rejection.ts';
 import { nativeSourceFixtures } from './native_source_fixtures.mjs';
 
 const { NtesimWasm: Universal } = createRequire(import.meta.url)('../../crates/wasm/js/ntesim.js');
-const bytes = readFileSync(
-  new URL('../../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url),
-);
 const typed = await NtesimWasm.create(bytes);
 const universal = await Universal.create(bytes);
 assert.deepEqual(typed.version(), universal.version());
@@ -28,19 +25,15 @@ const source = readFileSync(path, 'utf8');
 const compiled = typed.compileScript(source);
 assert.deepEqual(compiled, universal.invoke('compile_script', { source }).data.compiled);
 assert.equal(compiled.language, 'nte-gcsl-1');
+assert.deepEqual(
+  compiled.actionLocations.map(({ offset, length }) => source.slice(offset, offset + length)),
+  ['attack', 'skill', 'burst'],
+);
 assert.equal(compiled.request.actions.length, compiled.actionLocations.length);
 assert.equal(typeof compiled.optionRanges[0].valueStart, 'number');
 assert.deepEqual(typed.validateScript(source), []);
-const cliExecutable = fileURLToPath(
-  process.platform === 'win32'
-    ? new URL('../../target/debug/ntesim.exe', import.meta.url)
-    : new URL('../../target/debug/ntesim', import.meta.url),
-);
 function compileNative(filename, expectedStatus = 0) {
-  const cli = spawnSync(cliExecutable, ['compile-script', filename], { encoding: 'utf8' });
-  assert.ifError(cli.error);
-  assert.equal(cli.status, expectedStatus, cli.stderr || cli.stdout);
-  return parseLosslessJson(cli.stdout);
+  return nativeJson(['compile-script', filename], expectedStatus);
 }
 const native = compileNative(fileURLToPath(path));
 assert.deepEqual(typed.compileSource(source), native);
@@ -127,12 +120,7 @@ assert.deepEqual(inspection.party, native.party);
 assert.deepEqual(inspection.diagnostics, []);
 const envelope = { action: 'inspect_script', payload: { source } };
 assert.deepEqual(universal.call('invoke', envelope), universal.call('invoke', envelope, true));
-const inspectCli = spawnSync(cliExecutable, ['inspect-script', fileURLToPath(path)], {
-  encoding: 'utf8',
-});
-assert.ifError(inspectCli.error);
-assert.equal(inspectCli.status, 0, inspectCli.stderr);
-assert.deepEqual(parseLosslessJson(inspectCli.stdout), inspection);
+assert.deepEqual(nativeJson(['inspect-script', fileURLToPath(path)]), inspection);
 const invalidRotation = source.replace(/# Rotation[\s\S]*/, 'wait(-1);');
 const failed = universal.invoke('compile_script', { source: invalidRotation }).data;
 assert.equal(failed.compiled, null);

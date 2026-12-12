@@ -2,7 +2,6 @@ use super::*;
 use crate::runtime_api::HitModifiers;
 use crate::simulation::state::GameSimulatorState;
 use crate::simulation::tests::support::run_completed;
-use ntesim_core::combat::{BreakDamageRequest, break_damage};
 use serde_json::json;
 
 fn t1_proc() -> GearProcConfig {
@@ -180,100 +179,6 @@ fn black_book_validate_config_rejects_wrong_weapon_and_bad_ratios() {
         run_game_scenario(&duplicate, &ExecutionLimits::default())
             .unwrap_err()
             .contains("duplicates")
-    );
-}
-
-#[test]
-fn black_book_break_intensity_joins_break_damage_zone_additively() {
-    let base = BreakDamageRequest {
-        base_break: 91.0,
-        intensity: 300.0,
-        original_cap: 45.0,
-        attacker_level: 1,
-        enemy_defense: 654.0,
-        resistance: 0.20,
-        extra_bonus: 0.0,
-        shred: 0.0,
-        ignore: 0.0,
-        special: 1.0,
-    };
-    let plain = break_damage(&base).unwrap();
-    let staged = break_damage(&BreakDamageRequest {
-        intensity: 360.0,
-        ..base
-    })
-    .unwrap();
-    let expected_zone_ratio = (1.0 + 360.0 / 300.0) / (1.0 + 300.0 / 300.0);
-    assert!((staged / plain - expected_zone_ratio).abs() < 1e-12);
-    assert!((expected_zone_ratio - 1.10).abs() < 1e-12);
-}
-
-fn break_damage_baseline() -> BreakDamageRequest {
-    BreakDamageRequest {
-        base_break: 91.0,
-        intensity: 300.0,
-        original_cap: 45.0,
-        attacker_level: 1,
-        enemy_defense: 654.0,
-        resistance: 0.20,
-        extra_bonus: 0.0,
-        shred: 0.0,
-        ignore: 0.0,
-        special: 1.0,
-    }
-}
-
-#[test]
-fn black_book_zone_math_t1_hand_derived() {
-    let base = break_damage_baseline();
-    let plain = break_damage(&base).unwrap();
-    let staged = break_damage(&BreakDamageRequest {
-        intensity: 360.0,
-        ..base.clone()
-    })
-    .unwrap();
-    let ratio = staged / plain;
-    let expected = 11.0 / 10.0;
-    assert!((ratio - expected).abs() < 1e-12, "T1 +60 BI: {ratio}");
-    assert!(
-        (ratio - 1.60).abs() > 0.4,
-        "rejects the multiplicative misreading of +60 BI points as x1.60"
-    );
-}
-
-#[test]
-fn black_book_zone_math_t3_t5_hand_derived() {
-    let base = break_damage_baseline();
-    let plain = break_damage(&base).unwrap();
-    let t3 = break_damage(&BreakDamageRequest {
-        intensity: 374.0,
-        ..base.clone()
-    })
-    .unwrap();
-    let ratio_t3 = t3 / plain;
-    let expected_t3 = 337.0 / 300.0;
-    assert!(
-        (ratio_t3 - expected_t3).abs() < 1e-12,
-        "T3 +74 BI: {ratio_t3}"
-    );
-    assert!(
-        (ratio_t3 - 1.74).abs() > 0.4,
-        "rejects the multiplicative misreading of +74 BI points as x1.74"
-    );
-    let t5 = break_damage(&BreakDamageRequest {
-        intensity: 388.0,
-        ..base
-    })
-    .unwrap();
-    let ratio_t5 = t5 / plain;
-    let expected_t5 = 86.0 / 75.0;
-    assert!(
-        (ratio_t5 - expected_t5).abs() < 1e-12,
-        "T5 +88 BI: {ratio_t5}"
-    );
-    assert!(
-        (ratio_t5 - 1.88).abs() > 0.4,
-        "rejects the multiplicative misreading of +88 BI points as x1.88"
     );
 }
 

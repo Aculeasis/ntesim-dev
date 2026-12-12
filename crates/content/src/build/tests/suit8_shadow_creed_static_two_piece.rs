@@ -89,53 +89,23 @@ fn frozen_suit8_rows_bind_static_two_piece_and_unresolved_four_piece() {
 
 #[test]
 fn native_build_applies_static_atk_two_piece() {
-    let (tables, coverage, _) = super::skill_fixture();
-    let report = ntesim_data::equipment::compile(
+    let tables = ntesim_data::skill_levels::frozen::overlay_tables();
+    super::assert_two_piece_pack(
         &tables,
-        &super::equipped_set_request(SET_ID, &tables, &coverage),
-    )
-    .unwrap();
-    assert_eq!(report["set_id"], SET_ID);
-    assert!(report["known_attributes"].get("AtkUp").is_some());
-    let two_piece = report["contributions"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|contribution| {
-            contribution["category"] == "set_unconditional_pack" && contribution["threshold"] == 2
-        })
-        .expect("two-piece set pack contribution missing");
-    assert_eq!(
-        two_piece["attributes"]["AtkUp"],
-        super::make_receipt("1", "10")
-    );
-    assert!(
-        two_piece["evidence"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|entry| entry["row"] == TWO_PIECE_PACK)
+        SET_ID,
+        TWO_PIECE_PACK,
+        "AtkUp",
+        super::make_receipt("1", "10"),
     );
 }
 
 #[test]
 fn native_build_marks_four_piece_unresolved_with_threshold() {
-    let (tables, coverage, _) = super::skill_fixture();
-    let report = ntesim_data::equipment::compile(
-        &tables,
-        &super::equipped_set_request(SET_ID, &tables, &coverage),
-    )
-    .unwrap();
-    let four_piece = report["unresolved_set_buffs"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|effect| effect["threshold"] == 4)
-        .expect("four-piece unresolved set buff missing");
-    let buff = four_piece["buff"]["ObjectPath"].as_str().unwrap();
-    assert!(buff.contains(FOUR_PIECE_BUFF_CLASS));
-    let description = four_piece["description"].as_str().unwrap();
-    assert!(description.contains("Increases wearer's ATK by 25% for 20s after casting a Skill"));
+    super::assert_dynamic_four_piece(
+        SET_ID,
+        FOUR_PIECE_BUFF_CLASS,
+        "Increases wearer's ATK by 25% for 20s after casting a Skill",
+    );
 }
 
 #[test]
@@ -184,5 +154,5 @@ fn atk_up_sums_within_single_zone_not_multiplicatively() {
 
 #[test]
 fn invalid_studio_configurations_reject() {
-    super::assert_invalid_studio_sets(SET_ID);
+    super::assert_invalid_studio_sets(|count| super::studio_request(SET_ID, count));
 }

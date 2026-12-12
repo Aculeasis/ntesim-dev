@@ -88,13 +88,10 @@ fn charge_packets() -> Vec<u64> {
 
 fn reduced_fraction(numerator: u64, denominator: u64) -> Value {
     if numerator == 0 {
-        return Value::Null;
+        Value::Null
+    } else {
+        super::support::reduced_ratio(numerator, denominator)
     }
-    let (mut a, mut b) = (numerator, denominator);
-    while b != 0 {
-        (a, b) = (b, a % b);
-    }
-    json!(format!("{}/{}", numerator / a, denominator / a))
 }
 
 #[derive(Clone, Default)]

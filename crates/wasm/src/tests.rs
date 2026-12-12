@@ -129,8 +129,7 @@ fn actor_projection_dispatch_uses_shared_stats_and_rejects_missing_native_rules(
     );
 }
 
-#[test]
-fn game_batch_dispatch_matches_individual_runs() {
+fn research_request() -> GameScenarioRequest {
     let mut request: GameScenarioRequest = serde_json::from_slice(include_bytes!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../examples/research-crit.json"
@@ -138,7 +137,12 @@ fn game_batch_dispatch_matches_individual_runs() {
     .unwrap();
     request.actors[0].talent_levels = Some([1, 2, 3]);
     request.actors[0].character_max_level = Some(80);
+    request
+}
 
+#[test]
+fn game_batch_dispatch_matches_individual_runs() {
+    let request = research_request();
     let batch_req = WasmGameBatchRequest {
         scenario: request.clone(),
         start_seed: 100,

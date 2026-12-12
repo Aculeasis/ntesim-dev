@@ -1,6 +1,5 @@
+import { nativeJson } from './fixtures/native.ts';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { Localization, english } from '../src/domain/localization';
 import names from '../src/generated/names.json';
 import catalog from '../src/generated/catalog.json';
@@ -14,18 +13,7 @@ for (const [slug, id] of Object.entries(names.aliases)) {
   assert.equal(english.character(native), expected);
   assert.equal(english.character(id.replace(':', '_')), expected);
 }
-const binary = fileURLToPath(
-  new URL(
-    `../../target/debug/ntesim${process.platform === 'win32' ? '.exe' : ''}`,
-    import.meta.url,
-  ),
-);
-const nativeCatalog = JSON.parse(
-  execFileSync(binary, ['studio-build-catalog'], {
-    encoding: 'utf8',
-    maxBuffer: 32 * 1024 * 1024,
-  }),
-);
+const nativeCatalog = nativeJson(['studio-build-catalog']) as { ability_names: unknown };
 assert.deepEqual(names.abilities, nativeCatalog.ability_names);
 assert.equal(new Localization('unsupported').locale, 'en');
 assert.equal(english.character('unknown'), 'unknown');

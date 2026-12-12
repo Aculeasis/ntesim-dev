@@ -1,16 +1,39 @@
 use super::matches;
 use crate::commands::{CliCommand, parse_command};
 
+struct Workspace(std::path::PathBuf);
+
+impl Drop for Workspace {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+impl Workspace {
+    fn join(&self, name: &str) -> std::path::PathBuf {
+        self.0.join(name)
+    }
+}
+
+fn workspace(case: &str) -> Workspace {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../cache");
+    std::fs::create_dir_all(&root).unwrap();
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let directory = root.join(format!("source-{case}-cli-{}-{stamp}", std::process::id()));
+    std::fs::create_dir(&directory).unwrap();
+    Workspace(directory)
+}
+
 fn execute(args: &[String]) -> Result<(serde_json::Value, bool), String> {
     crate::commands::execute(&matches(args)?)
 }
 
 #[test]
 fn cli_cooperative_cancel_retains_prefix_and_resumes_from_relocated_checkpoint() {
-    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../cache/source-control-cli")
-        .join(std::process::id().to_string());
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = workspace("control");
     let checkpoint = directory.join("moved=checkpoint.json");
     let signal = directory.join("cancel=now");
     let source = concat!(
@@ -55,22 +78,11 @@ fn cli_cooperative_cancel_retains_prefix_and_resumes_from_relocated_checkpoint()
     assert!(complete);
     assert_eq!(continued["execution"], full["execution"]);
     assert!(continued["checkpoint"].is_null());
-    std::fs::remove_file(checkpoint).unwrap();
 }
 
 #[test]
 fn cli_exports_lossless_reports_and_replays_relocated_complete_and_failed_prefixes() {
-    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../cache/source-report-cli")
-        .join(format!(
-            "{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = workspace("report");
     let source = directory.join("input.nte");
     let original = "options duration=10; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; mint skill;";
     for complete in [true, false] {
@@ -129,10 +141,7 @@ fn cli_exports_lossless_reports_and_replays_relocated_complete_and_failed_prefix
 
 #[test]
 fn cli_source_experiments_read_native_scripts_and_preserve_rejections() {
-    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../cache/source-experiment-cli")
-        .join(std::process::id().to_string());
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = workspace("experiment");
     let request_path = directory.join("seeds.json");
     std::fs::write(&request_path, r#"{"schema_version":1,"seeds":[42,43],"max_events_per_run":1000,"max_total_events":10000,"max_receipt_bytes":8388608}"#).unwrap();
     let source_path = concat!(
@@ -185,16 +194,11 @@ fn cli_source_experiments_read_native_scripts_and_preserve_rejections() {
     assert_eq!(comparison["mean_damage_delta"]["numerator"], "0");
     assert_eq!(comparison["mean_dps_delta"], serde_json::Value::Null);
     assert_eq!(comparison["pairs"].as_array().unwrap().len(), 6);
-    std::fs::remove_file(request_path).unwrap();
-    std::fs::remove_file(failed_path).unwrap();
 }
 
 #[test]
 fn cli_searches_legal_equipped_sources_and_resumes_a_saved_trial_prefix() {
-    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../cache/source-search-cli")
-        .join(std::process::id().to_string());
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = workspace("search");
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let mut request: serde_json::Value =
         serde_json::from_slice(&std::fs::read(root.join("native-source-search.json")).unwrap())
@@ -248,8 +252,6 @@ fn cli_searches_legal_equipped_sources_and_resumes_a_saved_trial_prefix() {
         .unwrap_err()
         .contains("identity mismatch")
     );
-    std::fs::remove_file(request_path).unwrap();
-    std::fs::remove_file(checkpoint_path).unwrap();
 }
 
 #[test]
@@ -337,26 +339,19 @@ fn cli_runs_a_saved_compile_response_without_internal_scenario_edits() {
     );
     let (compiled, valid) = execute(&["compile-script".into(), source_path.into()]).unwrap();
     assert!(valid);
-    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../cache/source-artifact-cli")
-        .join(std::process::id().to_string());
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = workspace("artifact");
     let path = directory.join("compiled.json");
     std::fs::write(&path, serde_json::to_vec(&compiled).unwrap()).unwrap();
     let args = vec!["run-compiled-script".into(), path.to_str().unwrap().into()];
     let (actual, complete) = execute(&args).unwrap();
     let (expected, source_complete) = execute(&["run-script".into(), source_path.into()]).unwrap();
-    std::fs::remove_file(path).unwrap();
     assert!(complete && source_complete);
     assert!(actual == expected);
 }
 
 #[test]
 fn cli_source_outcomes_survive_saved_artifacts_and_native_export_replay() {
-    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../cache/source-failure-cli")
-        .join(std::process::id().to_string());
-    std::fs::create_dir_all(&directory).unwrap();
+    let directory = workspace("failure");
     let source_path = directory.join("failure.nte");
     let artifact_path = directory.join("compiled.json");
     for (rotation, completed) in [
@@ -391,8 +386,6 @@ fn cli_source_outcomes_survive_saved_artifacts_and_native_export_replay() {
             assert_eq!(&replay[key], value, "saved export replay {key}: {rotation}");
         }
     }
-    std::fs::remove_file(source_path).unwrap();
-    std::fs::remove_file(artifact_path).unwrap();
 }
 
 #[test]

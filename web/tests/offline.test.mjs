@@ -1,3 +1,4 @@
+import { wasmBytes } from './fixtures/wasm.ts';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -73,10 +74,7 @@ assert.ok([...stores.get(current).keys()].some((k) => k.endsWith('.wasm')));
 const wasmUrls = [...stores.get(current).keys()].filter((k) => k.endsWith('.wasm'));
 assert.equal(wasmUrls.length, 2);
 const engineWasmUrl = wasmUrls.find((url) => url.includes('ntesim_wasm_bg'));
-assert.deepEqual(
-  stores.get(current).get(engineWasmUrl),
-  readFileSync(new URL('../../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url)),
-);
+assert.deepEqual(stores.get(current).get(engineWasmUrl), wasmBytes);
 assert.ok([...stores.get(current).keys()].some((k) => /worker-.*\.js$/.test(k)));
 // Execute the bundled Worker without Node's require/module globals. Source-only
 // Worker tests cannot detect a CommonJS loader leaking into the browser bundle.

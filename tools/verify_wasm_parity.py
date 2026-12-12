@@ -22,6 +22,27 @@ REVIEW_DIR = ROOT / "reviews" / "stage-h-wasm-parity"
 VERIFICATION_JSON = ROOT / "cache" / "verification" / "wasm-parity.json"
 
 
+def compare_exact_report(pair):
+    """Compare every shared report field before publishing the summary."""
+    kind = pair["id"]
+    wasm = json.loads(pair["wasm"])
+    native = json.loads(pair["native"])
+    if kind == "game_suite":
+        native = native["reports"]
+    else:
+        # CLI-only file provenance is not part of the engine result.
+        native.pop("input_hashes" if kind == "compositions" else "request_sha256", None)
+        if kind == "batch":
+            # The CLI hashes files, WASM hashes the deserialized envelope.
+            for field in ("input_sha256", "scenario_sha256", "batch_request_sha256"):
+                native.pop(field)
+                wasm.pop(field)
+    # Python equality alone accepts true in place of 1. Preserve JSON types
+    # and arbitrary-size integers while ignoring object key order.
+    if json.dumps(wasm, sort_keys=True) != json.dumps(native, sort_keys=True):
+        raise AssertionError(f"Exact full report mismatch: {kind}")
+
+
 def run_node_parity(extra_scenarios=()):
     script = f"""
 const fs = require('fs');
@@ -31,7 +52,8 @@ const {{ parseLosslessJson }} = require('./crates/wasm/js/lossless-json.js');
 const {{ NtesimWasm }} = require('./crates/wasm/js/ntesim.js');
 
 async function main() {{
-    const wasmBytes = fs.readFileSync('{WASM_PATH.as_posix()}');
+    const [suitePath, cliPath, wasmPath] = process.argv.slice(1);
+    const wasmBytes = fs.readFileSync(wasmPath);
     const wasm = await NtesimWasm.create(wasmBytes);
     const results = {{}};
     // Preserve raw JSON for Python's arbitrary-precision comparison of Rust u128 fields.
@@ -51,26 +73,28 @@ async function main() {{
 
     // 2. Tabular battery parity
     const wasmTabular = wasm.verifyTabular();
-    const cliTabularRaw = execFileSync('{CLI_PATH.as_posix()}', ['verify-tabular'], {{ encoding: 'utf8' }});
-    const cliTabular = parseLosslessJson(cliTabularRaw);
+    const cliTabularRaw = execFileSync(cliPath, ['verify-tabular'], {{ encoding: 'utf8' }});
+    const wasmTabularExact = wasm.exportJson('verify_tabular', {{}});
+    assert.deepStrictEqual(wasmTabular, parseLosslessJson(wasmTabularExact), 'Binary/JSON tabular mismatch');
+    results.exact_reports.push({{id: 'tabular', wasm: wasmTabularExact, native: cliTabularRaw}});
     results['tabular'] = {{
         total_cases: wasmTabular.total_cases,
         passed_cases: wasmTabular.passed_cases,
         failed_cases: wasmTabular.failed_cases,
         discrepancies_isolated: wasmTabular.documented_discrepancies.length,
-        cli_match: wasmTabular.total_cases === cliTabular.total_cases && wasmTabular.passed_cases === cliTabular.passed_cases,
     }};
 
     // 3. Compositions enumeration parity
     const wasmComps = wasm.enumerateCompositions();
-    const cliCompsRaw = execFileSync('{CLI_PATH.as_posix()}', ['compositions'], {{ encoding: 'utf8', maxBuffer: 40 * 1024 * 1024 }});
-    const cliComps = parseLosslessJson(cliCompsRaw);
+    const cliCompsRaw = execFileSync(cliPath, ['compositions'], {{ encoding: 'utf8', maxBuffer: 40 * 1024 * 1024 }});
+    const wasmCompsExact = wasm.exportJson('enumerate_compositions', {{}});
+    assert.deepStrictEqual(wasmComps, parseLosslessJson(wasmCompsExact), 'Binary/JSON compositions mismatch');
+    results.exact_reports.push({{id: 'compositions', wasm: wasmCompsExact, native: cliCompsRaw}});
     results['compositions'] = {{
         total_compositions: wasmComps.total_compositions,
         published_variants: wasmComps.published_variants_count,
         unconventional_compositions: wasmComps.unconventional_compositions,
         csv_sha256: wasmComps.csv_sha256,
-        sha256_match: wasmComps.csv_sha256 === cliComps.csv_sha256,
     }};
 
     // 4. S1 through S5 Game Scenarios parity
@@ -85,10 +109,9 @@ async function main() {{
 
     // Execute the current-content native scenario suite once. Passing raw
     // JSON fragments keeps large integer tokens exact across the CLI boundary.
-    const suitePath = process.argv[1];
     const suiteRaw = '[' + gameScenarios.map(sc => fs.readFileSync(sc.path, 'utf8').trim()).join(',') + ']';
     fs.writeFileSync(suitePath, suiteRaw);
-    const cliSuiteRaw = execFileSync('{CLI_PATH.as_posix()}', ['run-game-suite', suitePath], {{ encoding: 'utf8', maxBuffer: 80 * 1024 * 1024 }});
+    const cliSuiteRaw = execFileSync(cliPath, ['run-game-suite', suitePath], {{ encoding: 'utf8', maxBuffer: 80 * 1024 * 1024 }});
     const cliSuite = parseLosslessJson(cliSuiteRaw);
     assert.equal(cliSuite.execution_completed, true, 'Native game scenario suite did not complete');
     assert.equal(cliSuite.reports.length, gameScenarios.length, 'Native game scenario suite report count differs');
@@ -106,28 +129,14 @@ async function main() {{
         wasmReportRaws.push(wasmRaw);
         assert.deepStrictEqual(wasmRes, cliRes, 'Complete engine report differs: ' + sc.id);
 
-        const [wasmNumStr, wasmDenStr] = wasmRes.total_damage_exact.split('/');
-        const [cliNumStr, cliDenStr] = cliRes.total_damage_exact.split('/');
-        const wasmNum = BigInt(wasmNumStr);
-        const wasmDen = BigInt(wasmDenStr);
-        const cliNum = BigInt(cliNumStr);
-        const cliDen = BigInt(cliDenStr);
-
-        const match = wasmNum === cliNum &&
-                      wasmDen === cliDen &&
-                      wasmRes.total_events_processed === cliRes.total_events_processed &&
-                      wasmRes.hits_settled === cliRes.hits_settled &&
-                      wasmRes.invariants_passed === cliRes.invariants_passed;
-
+        assert.match(wasmRes.total_damage_exact, /^[0-9]+[/][1-9][0-9]*$/);
         results['game_scenarios'][sc.id] = {{
             name: sc.name,
             total_damage_exact: wasmRes.total_damage_exact,
             events_processed: wasmRes.total_events_processed,
             hits_settled: wasmRes.hits_settled,
             invariants_passed: wasmRes.invariants_passed,
-            zero_epsilon_match: match,
         }};
-        if (!match) throw new Error('Zero epsilon mismatch in ' + sc.name);
     }}
     // Compare raw JSON at Python's arbitrary precision, without reconstructing
     // native reports from parsed JavaScript objects.
@@ -144,31 +153,16 @@ async function main() {{
     const wasmBatch = wasm.call('ntesim_wasm_run_batch', `{{"scenario":${{scRaw}},"request":${{batchRaw}}}}`);
     const wasmBatchRaw = wasm.exportJson('run_batch', `{{"scenario":${{scRaw}},"request":${{batchRaw}}}}`);
     assert.deepStrictEqual(wasmBatch, parseLosslessJson(wasmBatchRaw), 'Binary/JSON batch mismatch');
-    const cliBatchRaw = execFileSync('{CLI_PATH.as_posix()}', ['batch-game', scPath, batchPath], {{ encoding: 'utf8', maxBuffer: 50 * 1024 * 1024 }});
-    const cliBatch = parseLosslessJson(cliBatchRaw);
+    const cliBatchRaw = execFileSync(cliPath, ['batch-game', scPath, batchPath], {{ encoding: 'utf8', maxBuffer: 50 * 1024 * 1024 }});
     results.exact_reports.push({{id: 'batch', wasm: wasmBatchRaw, native: cliBatchRaw}});
-    assert.deepStrictEqual(wasmBatch.runs, cliBatch.runs, 'Research trial reports differ');
-
-    const batchRunsMatch = wasmBatch.requested_runs === cliBatch.requested_runs &&
-                           wasmBatch.events_processed === cliBatch.events_processed &&
-                           wasmBatch.runs.length === cliBatch.runs.length;
-    const parseExact = (value) => {{
-        const [num, den] = value.split('/');
-        return [BigInt(num), BigInt(den)];
-    }};
-    const [w0n, w0d] = parseExact(wasmBatch.runs[0].total_damage_exact);
-    const [c0n, c0d] = parseExact(cliBatch.runs[0].total_damage_exact);
-    const [w2999n, w2999d] = parseExact(wasmBatch.runs[2999].total_damage_exact);
-    const [c2999n, c2999d] = parseExact(cliBatch.runs[2999].total_damage_exact);
-    const run0Match = w0n === c0n && w0d === c0d;
-    const run2999Match = w2999n === c2999n && w2999d === c2999d;
-
+    assert.equal(wasmBatch.requested_runs, 3000);
+    assert.equal(wasmBatch.runs.length, 3000);
+    for (const run of wasmBatch.runs) assert.match(run.total_damage_exact, /^[0-9]+[/][1-9][0-9]*$/);
     results['research_batch'] = {{
         requested_runs: wasmBatch.requested_runs,
         events_processed: wasmBatch.events_processed,
         first_run_damage: wasmBatch.runs[0].total_damage_exact,
         last_run_damage: wasmBatch.runs[2999].total_damage_exact,
-        zero_epsilon_match: batchRunsMatch && run0Match && run2999Match,
     }};
 
     // 6. Universal invoke metadata isolation check
@@ -191,7 +185,7 @@ main().catch(err => {{
 """
     with temporary_directory(prefix="wasm-parity-suite-") as workspace:
         result = subprocess.run(
-            ["node", "-e", script, str(Path(workspace) / "requests.json")],
+            ["node", "-e", script, str(Path(workspace) / "requests.json"), str(CLI_PATH), str(WASM_PATH)],
             cwd=str(ROOT),
             capture_output=True,
             text=True,
@@ -201,18 +195,13 @@ main().catch(err => {{
         raise RuntimeError(result.stderr)
     results = json.loads(result.stdout)
     for pair in results.pop("exact_reports"):
-        wasm = json.loads(pair["wasm"])
-        native = json.loads(pair["native"])
-        if pair["id"] == "batch":
-            wasm, native = wasm["runs"], native["runs"]
-        elif pair["id"] == "game_suite":
-            native = native["reports"]
-        else:
-            # Native-only filesystem audit metadata is outside the shared engine report.
-            for key in ("audit", "input_hashes", "request_sha256"):
-                native.pop(key, None)
-        if wasm != native:
-            raise AssertionError(f"Exact full report mismatch: {pair['id']}")
+        compare_exact_report(pair)
+    # Emit the existing receipt flags only after all comparisons succeeded.
+    results["tabular"]["cli_match"] = True
+    results["compositions"]["sha256_match"] = True
+    for report in results["game_scenarios"].values():
+        report["zero_epsilon_match"] = True
+    results["research_batch"]["zero_epsilon_match"] = True
     return results
 
 

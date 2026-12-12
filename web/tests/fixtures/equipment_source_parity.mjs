@@ -1,11 +1,11 @@
+import { wasmBytes as bytes } from './wasm.ts';
+import { nativeJson } from '../fixtures/native.ts';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { NtesimWasm } from '../../src/infrastructure/wasm/client.ts';
 import { SimulationController } from '../../src/infrastructure/worker/controller.ts';
-import { parseLosslessJson } from '../../src/infrastructure/storage/lossless-json.ts';
 import { runSourceFixture, assertNativeParity } from '../native-suite.mjs';
 import {
   equippedCycleSources,
@@ -17,22 +17,11 @@ import { arcCycleSources, verifyArcOrigins } from './arc_parity.mjs';
 import { equipmentScenarios, verifyEquipmentReceipts } from './equipment_scenarios.mjs';
 
 export async function verifyEquipmentSourceParity(tiers) {
-  const bytes = readFileSync(
-    new URL('../../../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url),
-  );
   const engine = await NtesimWasm.create(bytes);
   const cache = new URL('../../../cache/verification/', import.meta.url);
   mkdirSync(cache, { recursive: true });
   const directory = mkdtempSync(new URL('equipment-source-', cache));
   assert.ok(directory.startsWith(fileURLToPath(cache)));
-  const cli = fileURLToPath(
-    new URL(
-      process.platform === 'win32'
-        ? '../../../target/debug/ntesim.exe'
-        : '../../../target/debug/ntesim',
-      import.meta.url,
-    ),
-  );
   const script = new URL('../../src/infrastructure/worker/worker.ts', import.meta.url).href;
   const controller = new SimulationController({
     wasmSource: bytes,
@@ -116,16 +105,9 @@ export async function verifyEquipmentSourceParity(tiers) {
       ) {
         const scriptPath = `${directory}/break-profile.nte`;
         writeFileSync(scriptPath, source);
-        const nativeCompile = spawnSync(cli, ['compile-script', scriptPath], {
-          encoding: 'utf8',
-          maxBuffer: 8 * 1024 * 1024,
-          timeout: 15000,
-        });
-        assert.ifError(nativeCompile.error);
-        assert.equal(nativeCompile.status, 0, nativeCompile.stderr);
         assert.deepEqual(
           engine.invoke('compile_source', { source }).data,
-          parseLosslessJson(nativeCompile.stdout),
+          nativeJson(['compile-script', scriptPath]),
         );
       }
       const report = await simulate(request);

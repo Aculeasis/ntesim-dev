@@ -19,15 +19,11 @@ import {
 import { createReplay } from '../src/domain/replay/model.ts';
 import { sameObservation } from '../src/domain/reports/identity.ts';
 
-// Shared cases stay within the existing report-controls and Studio boundaries.
-export async function checkPortableReportImports(reportState, importedReport, engine) {
-  const healingSource = reportState.source;
-  await init();
-  const loadCodec = async () => ({ compress, decompress });
-  const decode = (bytes) => decodeContainer(bytes, loadCodec);
-  const compactReport = serializeReportBundle(reportState, true);
-  const binary = await encodeContainer(new TextEncoder().encode(compactReport), loadCodec);
-  const png = new Uint8Array([
+const loadCodec = async () => ({ compress, decompress });
+const decode = (bytes) => decodeContainer(bytes, loadCodec);
+
+function blankPng() {
+  return new Uint8Array([
     137,
     80,
     78,
@@ -40,6 +36,15 @@ export async function checkPortableReportImports(reportState, importedReport, en
     ...pngChunk('IDAT', new Uint8Array([0])),
     ...pngChunk('IEND', new Uint8Array()),
   ]);
+}
+
+// Shared cases stay within the existing report-controls and Studio boundaries.
+export async function checkPortableReportImports(reportState, importedReport, engine) {
+  const healingSource = reportState.source;
+  await init();
+  const png = blankPng();
+  const compactReport = serializeReportBundle(reportState, true);
+  const binary = await encodeContainer(new TextEncoder().encode(compactReport), loadCodec);
   for (const [name, payload] of [
     ['report.json', compactReport.replace('{', '{"untrusted_field":true,')],
     ['report.nter', binary],
@@ -50,6 +55,7 @@ export async function checkPortableReportImports(reportState, importedReport, en
     assert.ok(restored.result.aggregate.actors[0].field.relative);
     assert.ok(restored.result.aggregate.actors[0].field.absolute);
   }
+  const original = JSON.parse(serializeReportBundle(reportState));
   for (const edit of [
     (v) => {
       delete v.report.clock_contract;
@@ -129,14 +135,14 @@ export async function checkPortableReportImports(reportState, importedReport, en
       v.aggregate.actors[0].action_damage = { attack: -1 };
     },
   ]) {
-    const bad = JSON.parse(serializeReportBundle(reportState));
+    const bad = structuredClone(original);
     edit(bad);
     await assert.rejects(
       importReportFile(new File([JSON.stringify(bad)], 'bad.json'), engine),
       /simulation report data|clock contract|timer policy|native.*clock|native.*timer|relative.*duration/,
     );
   }
-  const missingActionDamage = JSON.parse(serializeReportBundle(reportState));
+  const missingActionDamage = structuredClone(original);
   delete missingActionDamage.aggregate.actors[0].action_damage;
   await assert.rejects(
     importReportFile(new File([JSON.stringify(missingActionDamage)], 'old.json'), engine),
@@ -278,40 +284,12 @@ export async function checkPortableReportImports(reportState, importedReport, en
   );
 }
 
-export async function checkPortablePlayback(state, roundTrip, engine, execution, model) {
-  await init();
-  const load = async () => ({ compress, decompress });
-  const bytes = await encodeContainer(
-    new TextEncoder().encode(serializeReportBundle(state, true)),
-    load,
-  );
-  const png = new Uint8Array([
-    137,
-    80,
-    78,
-    71,
-    13,
-    10,
-    26,
-    10,
-    ...pngChunk('IHDR', new Uint8Array([0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0])),
-    ...pngChunk('IDAT', new Uint8Array([0])),
-    ...pngChunk('IEND', new Uint8Array()),
-  ]);
-  for (const [name, payload] of [
-    ['roundtrip.nter', bytes],
-    ['roundtrip.png', attachPngReport(png, bytes)],
-  ]) {
-    const imported = await importReportFile(new File([payload], name), engine, (input) =>
-      decodeContainer(input, load),
-    );
-    assert.deepEqual(imported, roundTrip);
-    assert.ok(sameObservation(imported.result.report, execution.report));
-    assert.equal(
-      createReplay(imported.result.request, imported.result.report).events.length,
-      model.events.length,
-    );
-  }
+function assertPlayback(imported, execution, model) {
+  assert.ok(sameObservation(imported.result.report, execution.report));
+  const replay = createReplay(imported.result.request, imported.result.report);
+  assert.deepEqual(replay.events, model.events);
+  const end = execution.report.absolute_elapsed_us;
+  assert.deepEqual(replay.stateAt(end), model.stateAt(end));
 }
 
 export async function checkStudioReportRoundtrip(state, engine, execution, model) {
@@ -322,10 +300,19 @@ export async function checkStudioReportRoundtrip(state, engine, execution, model
     engine,
   );
   assert.equal(roundTrip.source.trim(), state.source.trim());
-  assert.ok(sameObservation(roundTrip.result.report, execution.report));
-  assert.equal(
-    createReplay(roundTrip.result.request, roundTrip.result.report).events.length,
-    model.events.length,
+  assertPlayback(roundTrip, execution, model);
+
+  await init();
+  const bytes = await encodeContainer(
+    new TextEncoder().encode(serializeReportBundle(state, true)),
+    loadCodec,
   );
-  await checkPortablePlayback(state, roundTrip, engine, execution, model);
+  for (const [name, payload] of [
+    ['roundtrip.nter', bytes],
+    ['roundtrip.png', attachPngReport(blankPng(), bytes)],
+  ]) {
+    const imported = await importReportFile(new File([payload], name), engine, decode);
+    assert.deepEqual(imported, roundTrip);
+    assertPlayback(imported, execution, model);
+  }
 }

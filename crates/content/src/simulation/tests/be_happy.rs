@@ -602,19 +602,18 @@ fn be_happy_applies_both_live_bonuses_before_rounding_exact_base_heal() {
 
 #[test]
 fn be_happy_hand_derived_heal_math_t1_t5() {
-    use crate::simulation::tests::support::reduced;
-    // Frozen buff_vine_Hp: T1 3/25, T2 7/50, T3 4/25, T4 9/50, T5 1/5.
-    // T1: MaxHP 100 * 3/25 = 12 exact.
-    assert_eq!(reduced(100 * 3, 25), (12, 1));
-    // T2: MaxHP 25 * 7/50 = 175/50 = 7/2 = 3.5 -> nearest-integer ties-up -> 4.
-    assert_eq!(reduced(25 * 7, 50), (7, 2));
-    // T5: MaxHP 100 * 1/5 = 20 exact.
-    assert_eq!(reduced(100, 5), (20, 1));
-    // Modifier ordering: exact base 3.5 with one 1/5 live bonus:
-    // 7/2 * 6/5 = 21/5 = 4.2 -> 4 (one final rounding).
-    assert_eq!(reduced(7 * 6, 2 * 5), (21, 5));
-    // Two-rounding misreading rejected: rounding the 3.5 base first gives 4,
-    // then 4 * 6/5 = 24/5 = 4.8 -> 5, contradicting the one-final-rounding 4.
-    assert_eq!(reduced(4 * 6, 5), (24, 5));
-    assert_ne!((21, 5), (24, 5));
+    // The fractional T2 case and live healing modifiers are checked at the callback.
+    let mut req = native_kill_request();
+    req.actors[0].weapon_tier = 5;
+    req.actors[0].gear_procs.clear();
+    crate::weapons::be_happy::projection::project(
+        &super::support::weapon_projection_tables(),
+        1,
+        "ntesim-current",
+        &mut req.actors[0],
+        &[],
+    )
+    .unwrap();
+    let report = run_completed(&req);
+    assert_eq!(report["final_actor_states"][0]["hp"], 70); // 50 + 100 × 20%
 }

@@ -1,20 +1,19 @@
+import { wasmBytes } from './fixtures/wasm.ts';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { SimulationController, SourceTrialError } from '../src/infrastructure/worker/controller.ts';
-import { installControlledTrialWorker } from './fixtures/controlled_trial_worker.mjs';
+import {
+  installControlledTrialWorker,
+  trialSource,
+  failOnCrit,
+} from './fixtures/controlled_trial_worker.mjs';
 import { importReportFile, serializeReportBundle } from '../src/infrastructure/storage/files.ts';
 
 async function workerReports() {
-  const source = `options duration=10 iteration=3 seed=42 crit=random;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-target hp=100000000 def=0 resist%=0; active mint;
-mint attack; wait(1);`;
+  const source = trialSource(3, 'mint attack; wait(1);');
   const previous = globalThis.Worker;
   installControlledTrialWorker();
   const controller = new SimulationController({
-    wasmSource: readFileSync(
-      new URL('../../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url),
-    ),
+    wasmSource: wasmBytes,
     workerCount: 2,
     timeoutMs: 30000,
   });
@@ -42,18 +41,13 @@ mint attack; wait(1);`;
       [42, 43, 44],
     );
     const completed = { source, result, status: 'completed', failure: null, failedTrial: null };
-    const foreign = await failureOf(source.replace('mint attack', 'mint burst'));
-    // Seed 51 is the first crit that crosses the threshold.
-    const conditional = source
-      .replace('iteration=3', 'iteration=12')
-      .replace(
-        'mint attack; wait(1);',
-        'while .time < 3 { mint attack; wait(1); } if .target.hp < 99999680 { mint burst; }',
-      );
-    const failed = await failureOf(conditional);
-    assert.equal(failed.result.aggregate.completed, 9);
-    assert.equal(failed.failedTrial.execution.report.seed, 51);
-    const pending = await failureOf(conditional.replace('mint burst', 'wait_for_energy(100)'));
+    const foreign = await failureOf(trialSource(3, 'mint burst; wait(1);'));
+    const failed = await failureOf(failOnCrit(trialSource(12)));
+    const pending = await failureOf(failOnCrit(trialSource(12), 'wait_for_energy(100)'));
+    for (const trial of [failed, pending]) {
+      assert.equal(trial.result.aggregate.completed, 9);
+      assert.equal(trial.failedTrial.execution.report.seed, 51);
+    }
     return { completed, foreign, failed, pending };
   } finally {
     controller.terminateWorker();

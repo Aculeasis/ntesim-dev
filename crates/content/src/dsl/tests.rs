@@ -1,3 +1,14 @@
+// Representative language fixtures. The static compiler intentionally excludes
+// s5, which uses live state. Checkpoint validates the complete script catalog.
+pub(super) const PRESET_EXAMPLES: [&str; 6] = [
+    include_str!("../../../../presets/studio/s1.nte"),
+    include_str!("../../../../presets/studio/s2.nte"),
+    include_str!("../../../../presets/studio/s3.nte"),
+    include_str!("../../../../presets/studio/s4.nte"),
+    include_str!("../../../../presets/studio/s5.nte"),
+    include_str!("../../../../presets/studio/language-reference.nte"),
+];
+
 use super::*;
 
 #[test]

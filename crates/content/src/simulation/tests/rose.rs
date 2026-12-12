@@ -11,16 +11,10 @@ fn tables() -> BTreeMap<String, serde_json::Value> {
 }
 
 fn projection_actor(character_id: &str, tier: u32) -> GameActorConfig {
-    serde_json::from_value(json!({
-        "slot": 0, "character_id": character_id, "character_level": 80, "awakening": [],
-        "purchased_skill_level": 8, "initial_hp": 1, "initial_hp_max": 1, "initial_energy": 0,
-        "energy_capacity": 100, "weapon_id": "weapon:fork_Rose", "weapon_tier": tier,
-        "static_stats": {
-            "base_atk": 1, "atk": "1/1", "hp": 1, "def": 1,
-            "crit_rate": "0/1", "crit_damage_bonus": "0/1"
-        }
-    }))
-    .unwrap()
+    GameActorConfig {
+        weapon_tier: tier,
+        ..super::support::projection_wearer(character_id, "weapon:fork_Rose")
+    }
 }
 
 fn t1_proc() -> GearProcConfig {

@@ -1,67 +1,27 @@
 use crate::build::studio_projection::{BaseOverrides, Request, project as studio_project};
 use ntesim_core::formula::Ratio;
-use serde_json::{Value, json};
+use serde_json::json;
 use std::collections::BTreeMap;
 
 const SET_ID: &str = "set:Suit10";
 const TWO_PIECE_PACK: &str = "Mag_2";
 const FOUR_PIECE_BUFF_CLASS: &str = "Buff_Equipment_HPsuit_4";
 
-fn receipt(numerator: &str, denominator: &str) -> Value {
-    json!({"numerator": numerator, "denominator": denominator})
-}
+use super::make_receipt as receipt;
 
 fn studio_request(set_count: u32) -> Request {
     Request {
-        slot: 0,
-        content_id: "ntesim-current".into(),
-        character_id: "character:1003".into(),
-        level: 80,
-        awakening: ntesim_data::AwakeningSelection::prefix(0),
-        max_level: Some(80),
-        weapon_id: None,
-        weapon_level: None,
-        weapon_max_level: None,
-        weapon_fons: None,
-        refinement: 1,
-        set_id: Some(SET_ID.into()),
-        set_count,
         base_overrides: BaseOverrides {
             atk: None,
             hp: Some(1000),
             def: None,
         },
-        additive_stats: BTreeMap::new(),
+        ..super::studio_request(SET_ID, set_count)
     }
 }
 
 fn native_request(set_count: u32) -> ntesim_data::stat_projection::Request {
-    ntesim_data::stat_projection::Request {
-        character_id: "character:1003".into(),
-        level: 80,
-        max_level: Some(80),
-        weapon_id: None,
-        weapon_level: None,
-        weapon_max_level: None,
-        refinement: 1,
-        set_id: Some(SET_ID.into()),
-        set_count,
-        base_overrides: BTreeMap::new(),
-        additive_attributes: BTreeMap::new(),
-    }
-}
-
-fn equipped_hp_suit_request(
-    tables: &BTreeMap<String, Value>,
-    coverage: &Value,
-) -> ntesim_data::equipment::Request {
-    super::legal_native_build(
-        tables,
-        coverage,
-        "character:1003",
-        "weapon:fork_mofeikesi",
-        SET_ID,
-    )
+    super::native_request(SET_ID, set_count)
 }
 
 #[test]
@@ -165,27 +125,13 @@ fn hp_up_sums_within_single_zone_not_multiplicatively() {
 
 #[test]
 fn native_build_applies_static_hp_two_piece() {
-    let (tables, coverage, _) = super::skill_fixture();
-    let report =
-        ntesim_data::equipment::compile(&tables, &equipped_hp_suit_request(&tables, &coverage))
-            .unwrap();
-    assert_eq!(report["set_id"], SET_ID);
-    assert!(report["known_attributes"].get("HPMaxUp").is_some());
-    let two_piece = report["contributions"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|contribution| {
-            contribution["category"] == "set_unconditional_pack" && contribution["threshold"] == 2
-        })
-        .expect("two-piece set pack contribution missing");
-    assert_eq!(two_piece["attributes"]["HPMaxUp"], receipt("1", "10"));
-    assert!(
-        two_piece["evidence"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|entry| entry["row"] == TWO_PIECE_PACK)
+    let tables = ntesim_data::skill_levels::frozen::overlay_tables();
+    super::assert_two_piece_pack(
+        &tables,
+        SET_ID,
+        TWO_PIECE_PACK,
+        "HPMaxUp",
+        super::make_receipt("1", "10"),
     );
     // Four-piece native binding behind the equipped HpSuitMaxHp proc:
     // frozen single-coordinate curves give 1/25 per stack and 10 seconds,
@@ -204,17 +150,5 @@ fn native_build_applies_static_hp_two_piece() {
 
 #[test]
 fn invalid_studio_configurations_reject() {
-    let tables = ntesim_data::stat_projection::frozen_tables();
-    let over_count = studio_project(tables, &studio_request(5));
-    assert!(
-        over_count
-            .unwrap_err()
-            .contains("set count must be in 0..=4")
-    );
-    let mut missing_set = studio_request(2);
-    missing_set.set_id = None;
-    assert!(studio_project(tables, &missing_set).is_err());
-    let mut unknown_set = studio_request(2);
-    unknown_set.set_id = Some("set:Suit999".into());
-    assert!(studio_project(tables, &unknown_set).is_err());
+    super::assert_invalid_studio_sets(studio_request);
 }

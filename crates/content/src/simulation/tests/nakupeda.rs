@@ -35,13 +35,7 @@ fn t1_proc() -> GearProcConfig {
 use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
-    serde_json::from_value(json!({
-        "slot":0,"character_id":"character:1020","initial_hp":1,"initial_hp_max":1,"initial_energy":0,
-        "energy_capacity":100,"weapon_id":"weapon:fork_Nakupeda","weapon_tier":1,
-        "static_stats":{"base_atk":1,"atk":"1/1","hp":1,"def":1,
-        "crit_rate":"0/1","crit_damage_bonus":"0/1"}
-    }))
-    .unwrap()
+    super::support::projection_wearer("character:1020", "weapon:fork_Nakupeda")
 }
 
 fn damage_request() -> crate::simulation::GameScenarioRequest {

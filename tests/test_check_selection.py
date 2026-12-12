@@ -16,6 +16,9 @@ class CheckSelectionTests(unittest.TestCase):
         cases = [
             (("docs/NTE_DSL.md",), {"local-links-and-formats", "web-tests"}, {"rust-tests"}),
             (("docs/DEVELOPMENT.md",), {"local-links-and-formats"}, {"rust-tests", "web-tests"}),
+            (("clippy.toml",), {"rust-quality"}, {"rust-tests", "native-build"}),
+            (("tools/wasm_bindings.py",), {"wasm-smoke", "wasm-build"}, {"web-tests"}),
+            (("tools/verify_wasm_parity.py",), {"native-build", "wasm-build", "parity-inputs", "native-wasm-parity"}, {"web-tests"}),
             (("tools/checkpoint.py",), {"python-tests"}, {"rust-quality", "web-tests"}),
             ((".github/workflows/deploy-pages.yml",), {"python-tests"}, {"rust-tests", "web-tests"}),
             (("tools/pages_deploy.py",), {"python-tests"}, {"rust-tests", "web-tests"}),
@@ -55,6 +58,35 @@ class CheckSelectionTests(unittest.TestCase):
             self.assertIn(package, packages)
         self.assertNotIn("ntesim-wasm", packages)
         self.assertNotIn("wasm-build", {item["name"] for item in plan})
+
+    def test_embedded_fixture_edits_select_consumers_and_expire_their_package_keys(self):
+        for path, owner in (("examples/build-stats.json", "ntesim-data"),
+                            ("reviews/s1-mint-a0/build.json", "ntesim-data"),
+                            ("presets/studio/s1.nte", "ntesim-content"),
+                            ("examples/game-scenario.json", "ntesim-content"),
+                            ("crates/research/tests/fixtures/source-mean-overflow.nte", "ntesim-research"),
+                            ("crates/research/tests/fixtures/source-mean-overflow.json", "ntesim-research")):
+            with self.subTest(path=path):
+                plan = checkpoint.check_plan(ROOT, [path])
+                self.assertFalse({"wasm-build", "web-tests"} & {item["name"] for item in plan})
+                command = next(item["command"] for item in plan if item["name"] == "rust-tests")
+                consumers = {owner, "ntesim-cli"}
+                if not path.startswith("reviews/"):
+                    consumers.add("ntesim-wasm")
+                for package in consumers | {"ntesim-core"}:
+                    before, after = [checkpoint.package_check_key(ROOT, package, {path: {"oid": value}})
+                                     for value in ("old", "new")]
+                    if package in consumers:
+                        self.assertIn(package, command)
+                        self.assertNotEqual(before, after)
+                    else:
+                        self.assertEqual(before, after)
+
+    def test_quality_config_and_web_launchers_are_check_inputs(self):
+        quality = checkpoint.check("rust-quality", ["python"])
+        self.assertIn("clippy.toml", checkpoint.check_inputs(quality, {"clippy.toml": {}}))
+        web = checkpoint.check("web-tests", ["node"])
+        self.assertIn("cache/web/node_modules/tsx/dist/loader.mjs", checkpoint.artifact_inputs(ROOT, web))
 
     def test_model_fixture_and_receipt_changes_select_their_consumers(self):
         required = {"rust-tests", "native-build"}

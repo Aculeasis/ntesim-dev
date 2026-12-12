@@ -268,12 +268,9 @@ pub(crate) fn causal_trace_and_persistent_state() {
             .unwrap();
         assert_eq!(command.phase, "command");
     }
-}
-
-#[test]
-pub(crate) fn same_input_reproduces_serialized_result() {
+    // Replay the independently checked trace and balances byte for byte.
     assert_eq!(
-        serde_json::to_vec(&run(EXAMPLE).unwrap()).unwrap(),
+        serde_json::to_vec(&r).unwrap(),
         serde_json::to_vec(&run(EXAMPLE).unwrap()).unwrap()
     );
 }

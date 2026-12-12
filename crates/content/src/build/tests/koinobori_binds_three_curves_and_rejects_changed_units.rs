@@ -3,7 +3,7 @@ use crate::simulation::GameActorConfig;
 
 #[test]
 fn koinobori_binds_three_curves_and_rejects_changed_units() {
-    let tables: BTreeMap<String, Value> = weapon_parameter_tables();
+    let tables: BTreeMap<String, Value> = weapon_projection_tables();
     let item = ntesim_data::weapon_definitions::lookup(&tables, "fork_koinobori")
         .unwrap()
         .1;
@@ -18,16 +18,7 @@ fn koinobori_binds_three_curves_and_rejects_changed_units() {
         item["ElementData"]["ExclusiveDesc"]["CultureInvariantString"],
         Value::Null
     );
-    let mut actor: GameActorConfig = serde_json::from_value(json!({
-        "slot": 0, "character_id": "character:1033", "character_level": 80, "awakening": [],
-        "purchased_skill_level": 8, "initial_hp": 1, "initial_hp_max": 1, "initial_energy": 0,
-        "energy_capacity": 100, "weapon_id": "weapon:fork_koinobori", "weapon_tier": 1,
-        "static_stats": {
-            "base_atk": 1, "atk": "1/1", "hp": 1, "def": 1,
-            "crit_rate": "0/1", "crit_damage_bonus": "0/1"
-        }
-    }))
-    .unwrap();
+    let mut actor: GameActorConfig = projection_wearer("character:1033", "weapon:fork_koinobori");
 
     let expected_ratios = [(1, 10), (3, 25), (7, 50), (4, 25), (9, 50)];
     for character_id in [

@@ -323,35 +323,3 @@ fn spider_team_atk_buff_applies_to_ally() {
     let wearer_post = hits.iter().rfind(|hit| hit["actor_index"] == 0).unwrap();
     assert_eq!(wearer_post["rounded_damage"], 1030);
 }
-
-#[test]
-fn spider_eight_stack_bonus_hand_derived_t1_t5() {
-    use crate::simulation::tests::support::reduced;
-    // Frozen buff_spider_AtkUp per-stack (T1..T5): 1/100, 23/2000, 13/1000, 29/2000, 2/125.
-    // Frozen buff_spider_AtkUp2 8-stack extra: 1/50, 23/1000, 13/500, 29/1000, 4/125.
-    // 8-stack total bonus = 8 * per_stack + max_stack.
-    let totals: Vec<(u128, u128)> = [
-        (1u128, 100u128, 1u128, 50u128),
-        (23, 2000, 23, 1000),
-        (13, 1000, 13, 500),
-        (29, 2000, 29, 1000),
-        (2, 125, 4, 125),
-    ]
-    .iter()
-    .map(|(a, b, c, d)| reduced(8 * a * d + c * b, b * d))
-    .collect();
-    assert_eq!(totals, [(1, 10), (23, 200), (13, 100), (29, 200), (4, 25)]);
-    // Cross-check against the scenario damages: 1000 * (1 + bonus) exact.
-    for (bonus, damage) in [
-        ((1u128, 10u128), 1100u128),
-        ((23, 200), 1115),
-        ((13, 100), 1130),
-        ((29, 200), 1145),
-        ((4, 25), 1160),
-    ] {
-        assert_eq!(1000 * (bonus.1 + bonus.0) / bonus.1, damage);
-    }
-    // No-cap misreading rejected: a 9th stack would add another per-stack bonus,
-    // giving 9/100 + 1/50 = 11/100 at T1, not the capped 1/10.
-    assert_ne!(reduced(9 + 2, 100), (1, 10));
-}

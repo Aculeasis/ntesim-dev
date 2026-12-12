@@ -396,16 +396,29 @@ fn forgotten_atk_branch_applies_above_half_on_atk_packets() {
 
 #[test]
 fn forgotten_zone_math_hand_derived_t1_t5() {
-    use crate::simulation::tests::support::reduced;
-    // T1 atk_bonus 1/5 is base-scaled and joins the live atk_percent zone additively.
-    // Against a pre-existing live 1/10: 1000 * (1 + 1/10 + 1/5) = 1000 * 13/10 = 1300.
-    assert_eq!(reduced(13, 10), (13, 10));
-    let additive = 1000 * 13 / 10;
-    assert_eq!(additive, 1300);
-    // Multiplicative misreading 1000 * 11/10 * 6/5 = 1320 is rejected.
-    assert_ne!(additive, 1000 * 11 / 10 * 6 / 5);
-    // Double-application misreading 1000 * (6/5)^2 = 1440 is rejected.
-    assert_ne!(additive, 1000 * 36 / 25);
-    // T5 atk_bonus 9/25: 1000 + 1000 * 9/25 = 1360.
-    assert_eq!(reduced(1000 + 1000 * 9 / 25, 1), (1360, 1));
+    // The passive adds a fraction of 1000 base ATK, including when
+    // the existing ATK already contains a 10% addition.
+    for (tier, atk, bonus, expected) in [(1, 1100, (1, 5), 1300), (5, 1000, (9, 25), 1360)] {
+        let mut req = request();
+        let actor = &mut req.actors[0];
+        actor.initial_hp = actor.initial_hp_max;
+        actor.weapon_tier = tier;
+        actor.static_stats.atk.numerator = atk;
+        let GearProcConfig::ForgottenHpStats { atk_bonus, .. } = &mut actor.gear_procs[0] else {
+            unreachable!()
+        };
+        *atk_bonus = Ratio {
+            numerator: bonus.0,
+            denominator: bonus.1,
+        };
+        let GameActionCommand::InvokeAbility { scaling_stat, .. } = &mut req.actions[0] else {
+            unreachable!()
+        };
+        *scaling_stat = crate::simulation::NativeScalingStat::Atk;
+        let report = super::support::run_completed(&req);
+        assert_eq!(
+            report["hit_receipts"][0]["rounded_damage"], expected,
+            "T{tier}"
+        );
+    }
 }

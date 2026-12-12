@@ -125,16 +125,8 @@ fn rounded(report: &Value) -> Vec<(u64, u64)> {
 #[test]
 fn kite_projection_binds_five_refinements_with_independent_curve_oracles() {
     let tables = tables();
-    let mut actor: GameActorConfig = serde_json::from_value(json!({
-        "slot": 0, "character_id": "character:1003", "character_level": 80, "awakening": [],
-        "purchased_skill_level": 8, "initial_hp": 1, "initial_hp_max": 1, "initial_energy": 0,
-        "energy_capacity": 100, "weapon_id": "weapon:fork_Kite", "weapon_tier": 1,
-        "static_stats": {
-            "base_atk": 1, "atk": "1/1", "hp": 1, "def": 1,
-            "crit_rate": "0/1", "crit_damage_bonus": "0/1"
-        }
-    }))
-    .unwrap();
+    let mut actor: GameActorConfig =
+        super::support::projection_wearer("character:1003", "weapon:fork_Kite");
     let expected = [(1u64, 10u64), (3, 25), (7, 50), (4, 25), (9, 50)];
     for (tier, (numerator, denominator)) in (1..=5u32).zip(expected) {
         actor.weapon_tier = tier;
@@ -174,16 +166,8 @@ fn kite_projection_binds_five_refinements_with_independent_curve_oracles() {
 #[test]
 fn kite_projection_rejects_incompatible_group() {
     let tables = tables();
-    let mut actor: GameActorConfig = serde_json::from_value(json!({
-        "slot": 0, "character_id": "character:1019", "character_level": 80, "awakening": [],
-        "purchased_skill_level": 8, "initial_hp": 1, "initial_hp_max": 1, "initial_energy": 0,
-        "energy_capacity": 100, "weapon_id": "weapon:fork_Kite", "weapon_tier": 1,
-        "static_stats": {
-            "base_atk": 1, "atk": "1/1", "hp": 1, "def": 1,
-            "crit_rate": "0/1", "crit_damage_bonus": "0/1"
-        }
-    }))
-    .unwrap();
+    let mut actor: GameActorConfig =
+        super::support::projection_wearer("character:1019", "weapon:fork_Kite");
     assert!(
         crate::weapons::kite::projection::project(&tables, 1, "ntesim-current", &mut actor, &[],)
             .unwrap_err()

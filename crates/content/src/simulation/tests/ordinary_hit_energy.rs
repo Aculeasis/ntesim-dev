@@ -433,15 +433,7 @@ fn grants<'a>(report: &'a Value, case: &Case) -> Vec<&'a Value> {
         .collect()
 }
 
-fn fraction(mut numerator: u64, mut denominator: u64) -> Value {
-    let (mut a, mut b) = (numerator, denominator);
-    while b != 0 {
-        (a, b) = (b, a % b);
-    }
-    numerator /= a;
-    denominator /= a;
-    json!(format!("{}/{}", numerator, denominator))
-}
+use super::support::reduced_ratio as fraction;
 
 fn check_flow(
     case: &Case,

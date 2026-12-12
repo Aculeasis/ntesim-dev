@@ -1,23 +1,15 @@
 use super::*;
 
 fn sample_build(cid: &str, wid: &str) -> equipment::Request {
-    let mut build: equipment::Request = serde_json::from_slice(include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/build-stats.json"
-    )))
-    .unwrap();
+    let mut build = crate::equipment::tests::sample_build();
     build.character_id = format!("character:{cid}");
     build.weapon_id = format!("weapon:{wid}");
     build
 }
 
-fn load_test_tables() -> BTreeMap<String, Value> {
-    BTreeMap::new()
-}
-
 #[test]
 fn team_compiles_four_distinct_actors_and_validates_scenario() {
-    let tables = load_test_tables();
+    let tables = BTreeMap::new();
     let request = Request {
         schema_version: 1,
         content_id: "ntesim-current".into(),
@@ -92,7 +84,7 @@ fn team_compiles_four_distinct_actors_and_validates_scenario() {
 
 #[test]
 fn team_rejects_duplicate_characters() {
-    let tables = load_test_tables();
+    let tables = BTreeMap::new();
     let request = Request {
         schema_version: 1,
         content_id: "ntesim-current".into(),
@@ -131,7 +123,7 @@ fn team_rejects_duplicate_characters() {
 
 #[test]
 fn team_rejects_empty_targets_and_out_of_bounds_slots() {
-    let tables = load_test_tables();
+    let tables = BTreeMap::new();
     let mut request = Request {
         schema_version: 1,
         content_id: "ntesim-current".into(),
@@ -163,7 +155,7 @@ fn team_rejects_empty_targets_and_out_of_bounds_slots() {
 
 #[test]
 fn team_uses_compiler_identities_and_rejects_unknown_state_instead_of_defaults() {
-    let tables = load_test_tables();
+    let tables = BTreeMap::new();
     let request = Request {
         schema_version: 1,
         content_id: "ntesim-current".into(),

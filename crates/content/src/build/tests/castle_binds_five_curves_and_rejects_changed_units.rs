@@ -1,28 +1,9 @@
 use super::*;
 
-fn inputs() -> (BTreeMap<String, Value>, GameScenarioRequest, GearProjection) {
-    let tables = weapon_parameter_tables();
-    let request: Request = serde_json::from_slice(include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/native-gear-built-game-research.json"
-    )))
-    .unwrap();
-    let mut scenario = request.scenario;
-    scenario.actors[0].character_id = "character:1021".into();
-    scenario.actors[0].weapon_id = "weapon:fork_Castle".into();
-    scenario.actors[0].gear_procs.clear();
-    (
-        tables,
-        scenario,
-        GearProjection {
-            policy: GearProjectionPolicy::NativeWeaponCurveV1,
-        },
-    )
-}
-
 #[test]
 fn castle_binds_five_curves_and_rejects_changed_units() {
-    let (tables, mut scenario, projection) = inputs();
+    let (tables, mut scenario, projection) =
+        weapon_scenario("character:1021", "weapon:fork_Castle");
     for (tier, numerator, denominator) in
         [(1, 3, 25), (2, 7, 50), (3, 4, 25), (4, 9, 50), (5, 1, 5)]
     {
@@ -34,7 +15,8 @@ fn castle_binds_five_curves_and_rejects_changed_units() {
         );
         assert_eq!(receipts[0]["compiled_proc"]["duration_us"], 50_000_000);
     }
-    let (tables, mut scenario, projection) = inputs();
+    let (tables, mut scenario, projection) =
+        weapon_scenario("character:1021", "weapon:fork_Castle");
     let mut wrong_unit = tables.clone();
     *wrong_unit
         .get_mut("DT_ForkUpgradeStarDataTable")
@@ -56,7 +38,7 @@ fn castle_binds_five_curves_and_rejects_changed_units() {
         .remove("buff_Castle_HealUp");
     assert!(project_gear(&missing_curve, &mut scenario, &projection).is_err());
 
-    let (tables, _scenario, _projection) = inputs();
+    let tables = weapon_projection_tables();
     let mut incompatible = scenario.actors[0].clone();
     incompatible.character_id = "character:1003".into();
     assert!(
@@ -70,7 +52,8 @@ fn castle_binds_five_curves_and_rejects_changed_units() {
         .contains("group is incompatible")
     );
 
-    let (tables, mut scenario, projection) = inputs();
+    let (tables, mut scenario, projection) =
+        weapon_scenario("character:1021", "weapon:fork_Castle");
     scenario.actors[0].gear_procs = vec![
         GearProcConfig::CastleHealingBonus {
             healing_bonus: Ratio {

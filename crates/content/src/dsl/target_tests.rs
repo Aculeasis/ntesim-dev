@@ -239,14 +239,7 @@ fn incomplete_or_invalid_break_profiles_fail_at_source_admission() {
 
 #[test]
 fn public_preset_targets_compile_to_the_native_schema() {
-    for source in [
-        include_str!("../../../../presets/studio/s1.nte"),
-        include_str!("../../../../presets/studio/s2.nte"),
-        include_str!("../../../../presets/studio/s3.nte"),
-        include_str!("../../../../presets/studio/s4.nte"),
-        include_str!("../../../../presets/studio/s5.nte"),
-        include_str!("../../../../presets/studio/language-reference.nte"),
-    ] {
+    for source in super::tests::PRESET_EXAMPLES {
         for declaration in &parse_nte(source).unwrap().declarations {
             if matches!(declaration.kind, DeclarationKind::Target { .. }) {
                 assert!(

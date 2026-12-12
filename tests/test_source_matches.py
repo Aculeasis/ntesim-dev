@@ -1,0 +1,105 @@
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from source_matches import new_matches
+
+
+class SourceMatchTests(unittest.TestCase):
+    def test_rust_advisory_skips_declarations_data_and_forwarders(self):
+        examples = [
+            "fn validate(&self, req: &Request, input: Input) -> Result<bool, String> "
+            "{ super::secondary::validate_input(req, input) }",
+            "fn validate(&self, req: &Request, input: Input) -> Result<bool, String> { "
+            "if super::secondary::validate_input(req, input)? { return Ok(true); } Ok(input == Input::Jump) }",
+            "fn on_hit(&self, ctx: &mut Context) -> Result<(), String> { super::skill::on_hit(ctx)?; Ok(()) }",
+            "fn support(&self) -> Option<&'static Support> { Some(&super::SUPPORT) }",
+            'fn energy(&self) -> HitEnergy { HitEnergy { abilities: &["skill"], ..Default::default() } }',
+            "trait Kit { fn validate(&self, input: Input) -> Result<bool, String>; fn ready() -> bool { 1 > 0 } }",
+            "".join(f"pub(crate) mod part{i};" for i in range(15)),
+            "".join(f"pub(crate) const ID{i}: usize = {i};" for i in range(10)),
+        ]
+        for source in examples:
+            with self.subTest(source=source):
+                self.assertEqual(list(new_matches(
+                    [("a/kit.rs", source), ("b/kit.rs", source)], [], [])), [])
+
+    def test_rust_advisory_keeps_state_changes_and_composed_calls(self):
+        for body in [
+            "if super::secondary::validate_input(ctx)? { ctx.ready = true; } Ok(())",
+            "super::prepare(ctx)?; super::commit(ctx)",
+        ]:
+            with self.subTest(body=body):
+                source = f"fn apply(ctx: &mut Context) -> Result<(), String> {{ {body} }}"
+                self.assertEqual(list(new_matches([("b.rs", source)], [], [("a.rs", source)])),
+                                 [(("b.rs", 1, 1), ("a.rs", 1, 1), "identical tokens")])
+
+    def test_rust_advisory_preserves_fields_and_paths_but_finds_renamed_validation(self):
+        source = """fn validate_input(request: &Request, input: Input) -> Result<bool, String> {
+    if input != Input::Dash { return Ok(false); }
+    if request.combat_stamina.is_none() { return Err("Missing stamina".into()); }
+    Ok(true)
+}"""
+        owner = [("a/secondary.rs", source)]
+        renamed = source.replace("request", "req").replace("Missing stamina", "Stamina required")
+        for old, new in [("combat_stamina", "power"), ("Dash", "Jump"), ("is_none", "is_some")]:
+            with self.subTest(name=old):
+                changed = [("b/secondary.rs", renamed.replace(old, new))]
+                self.assertEqual(list(new_matches(changed, [], owner)), [])
+        self.assertEqual(list(new_matches([("b/secondary.rs", renamed)], [], owner)),
+                         [(("b/secondary.rs", 1, 5), ("a/secondary.rs", 1, 5), "same structure after renaming")])
+
+    def test_rust_advisory_keeps_literal_match_selectors(self):
+        for selector, other in [('"melee"', '"burst"'), ("1", "2")]:
+            with self.subTest(selector=selector):
+                source = f'fn apply(input: Input) {{ match input {{ {selector} => commit(input), _ => cancel() }} }}'
+                owner = [("a.rs", source)]
+                renamed = source.replace("input", "action")
+                changed = renamed.replace(selector, other)
+                self.assertEqual(list(new_matches([("b.rs", changed)], [], owner)), [])
+                self.assertEqual(list(new_matches([("b.rs", renamed)], [], owner)),
+                                 [(("b.rs", 1, 1), ("a.rs", 1, 1), "same structure after renaming")])
+
+    def test_js_advisory_compares_bodies_after_destructured_parameters(self):
+        for signature in (
+            "({ a, b, c, d, e, f, })",
+            "({ a, b, c, d, e, f, }: { [key: string]: number }): { result: number }",
+            "({ a, b, c, d, e, f, } = defaults({ a: 1 }))",
+        ):
+            with self.subTest(signature=signature):
+                header = "function total" + signature + " {\n"
+                source = header + "  return { result: a + b };\n}"
+                owner = [("owner.tsx", source)]
+                other = source.replace("total", "difference").replace("+", "-")
+                self.assertEqual(list(new_matches([("other.ts", other)], [], owner)), [])
+                copy = source.replace("total", "sum")
+                self.assertEqual(list(new_matches([("copy.ts", copy)], [], owner)),
+                                 [(("copy.ts", 1, 3), ("owner.tsx", 1, 3), "same structure after renaming")])
+
+    def test_css_advisory_skips_import_lists_but_indexes_following_rules(self):
+        imports = "".join(f'@import "./style-{i}.css";\n' for i in range(24))
+        self.assertEqual(list(new_matches([("index.css", imports)], [], [])), [])
+        rules = ".panel { " + " ".join(f"--size-{i}: {i}px;" for i in range(15)) + " }"
+        matches = new_matches([("index.css", imports + rules)], [], [("owner.css", rules)])
+        self.assertIn((("index.css", 25, 25), ("owner.css", 1, 1), "identical tokens"), list(matches))
+
+    def test_new_copy_in_changed_owner_reports_only_added_span(self):
+        helper = "fn sum(a: u64, b: u64) -> u64 { a.checked_add(b).unwrap() }\n"
+        previous = [("a.rs", helper)]
+        changed = [("a.rs", helper + helper.replace("sum", "second"))]
+        self.assertEqual(list(new_matches(changed, previous, [("b.rs", helper)])),
+                         [(("a.rs", 2, 2), ("a.rs", 1, 1), "same structure after renaming")])
+
+    def test_advisory_distinguishes_a_third_copy_from_a_move(self):
+        definition = "fn sum(a: u64, b: u64) -> u64 { a.checked_add(b).unwrap() }"
+        owners = [("a.rs", definition), ("b.rs", definition)]
+        copy = [("third.rs", definition)]
+        self.assertEqual(list(new_matches(copy, [], owners)),
+                         [(("third.rs", 1, 1), ("a.rs", 1, 1), "identical tokens")])
+        self.assertEqual(list(new_matches(copy, owners[:1], owners[1:])), [])
+        self.assertEqual(list(new_matches(owners, owners, [])), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

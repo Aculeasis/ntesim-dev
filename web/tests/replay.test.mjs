@@ -1,6 +1,6 @@
+import { wasmBytes } from './fixtures/wasm.ts';
 import { inspectDamage } from '../src/features/playback/inspectDamage';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { createReplay } from '../src/domain/replay/model.ts';
 import { compileNte, getPresetSource, editOptions, engine } from './native-compiler.ts';
@@ -17,9 +17,7 @@ import {
   checkStudioReplayValidation,
 } from './replay-state-cases.mjs';
 const { NtesimWasm } = createRequire(import.meta.url)('../../crates/wasm/js/ntesim.js');
-const wasm = await NtesimWasm.create(
-  fs.readFileSync(new URL('../../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url)),
-);
+const wasm = await NtesimWasm.create(wasmBytes);
 
 checkReplayMeters(wasm, compileNte, engine);
 

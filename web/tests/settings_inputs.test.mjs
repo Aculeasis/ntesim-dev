@@ -1,5 +1,5 @@
+import { wasmBytes as bytes } from './fixtures/wasm.ts';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SettingsDialog } from '../src/features/settings/SettingsDialog.tsx';
@@ -7,9 +7,6 @@ import { optionInput } from '../src/features/settings/option-input.ts';
 import { loadEngine } from '../src/infrastructure/wasm/load.ts';
 
 const originalFetch = globalThis.fetch;
-const bytes = readFileSync(
-  new URL('../../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url),
-);
 let loads = 0;
 globalThis.fetch = async () => {
   loads++;

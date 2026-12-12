@@ -1,3 +1,4 @@
+import { failOnCrit, trialSource } from './fixtures/controlled_trial_worker.mjs';
 import {
   decodeObservationSamples,
   MAX_CHUNK_SIZE,
@@ -181,7 +182,7 @@ export async function checkOrderedFailures(
   }
 
   // Random crits at 51 and 58 trigger an unaffordable burst inside two different chunks.
-  const conditional = source + '\nif .target.hp < 99999680 { mint burst; }';
+  const conditional = failOnCrit(source);
   const barriers = new Map([0, 1, 2, 3, 11].map((offset) => [offset, Promise.withResolvers()]));
   const sent = [];
   const frozen = mock.method(performance, 'now', () => 0);
@@ -256,7 +257,7 @@ export async function checkBufferedCancellation(controller, delivery, source, se
     };
     const blocked = controller.execute(
       'SIMULATE_NTE',
-      { source: source.replace('iteration=51', 'iteration=401') },
+      { source: trialSource(401) },
       {
         onProgress: (_, stage) => callbacks.push(stage),
         onUpdate: () => callbacks.push('update'),

@@ -89,13 +89,7 @@ fn damage_bonus_at(state: &GameSimulatorState, time_us: u64) -> Option<ExactFrac
 use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
-    serde_json::from_value(json!({
-        "slot":0,"character_id":"character:1003","initial_hp":1,"initial_hp_max":1,"initial_energy":0,
-        "energy_capacity":100,"weapon_id":"weapon:fork_ThiefCandy","weapon_tier":1,
-        "static_stats":{"base_atk":1,"atk":"1/1","hp":1,"def":1,
-        "crit_rate":"0/1","crit_damage_bonus":"0/1"}
-    }))
-    .unwrap()
+    super::support::projection_wearer("character:1003", "weapon:fork_ThiefCandy")
 }
 
 #[test]

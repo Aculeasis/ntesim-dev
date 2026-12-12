@@ -1,20 +1,9 @@
 use super::*;
 
-fn request() -> Request {
-    serde_json::from_slice(include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/build-stats.json"
-    )))
-    .unwrap()
-}
-fn tables() -> BTreeMap<String, Value> {
-    BTreeMap::new()
-}
-
 #[test]
 fn console_stats_are_explicit_and_never_inferred_from_character_or_set() {
-    let tables = tables();
-    let mut req = request();
+    let tables = BTreeMap::new();
+    let mut req = sample_build();
     req.set_count = 0;
     req.additive_attributes.clear();
     let bare = compile(&tables, &req).unwrap();
@@ -53,8 +42,8 @@ fn console_stats_are_explicit_and_never_inferred_from_character_or_set() {
 
 #[test]
 fn set_static_bonuses_activate_once_at_declared_two_and_four_piece_thresholds() {
-    let tables = tables();
-    let mut req = request();
+    let tables = BTreeMap::new();
+    let mut req = sample_build();
     req.additive_attributes.clear();
     req.set_id = "set:Suit9".into();
     for (count, hp_up, heal) in [

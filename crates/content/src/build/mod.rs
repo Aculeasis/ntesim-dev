@@ -51,4 +51,4 @@ pub mod studio_projection;
 pub use compiler::{compile, run};
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

@@ -7,4 +7,4 @@ pub use compiler::{Request, TABLES, compile};
 pub(crate) use group::weapon_group_binding;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

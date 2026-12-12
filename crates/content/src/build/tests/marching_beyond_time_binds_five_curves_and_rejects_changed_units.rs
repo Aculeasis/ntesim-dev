@@ -3,7 +3,7 @@ use crate::simulation::GameActorConfig;
 
 #[test]
 fn marching_beyond_time_binds_t1_to_t5_curves_and_rejects_unit_changes() {
-    let tables: BTreeMap<String, Value> = weapon_parameter_tables();
+    let tables: BTreeMap<String, Value> = weapon_projection_tables();
     let item = ntesim_data::weapon_definitions::lookup(&tables, "fork_Time")
         .unwrap()
         .1;
@@ -28,12 +28,7 @@ fn marching_beyond_time_binds_t1_to_t5_curves_and_rejects_unit_changes() {
             "buff_Time_DefIgnore_Dur",
         ]
     );
-    let mut actor: GameActorConfig = serde_json::from_value(json!({
-        "slot":0,"character_id":"character:1052","initial_hp":1,"initial_hp_max":1,"initial_energy":0,
-        "energy_capacity":100,"weapon_id":"weapon:fork_Time","weapon_tier":1,
-        "static_stats":{"base_atk":1,"atk":"1/1","hp":1,"def":1,
-        "crit_rate":"0/1","crit_damage_bonus":"0/1"}
-    })).unwrap();
+    let mut actor: GameActorConfig = projection_wearer("character:1052", "weapon:fork_Time");
     actor.character_id = "character:1019".into();
     assert!(
         crate::weapons::marching_beyond_time::projection::project(

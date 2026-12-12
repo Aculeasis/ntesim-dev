@@ -2,12 +2,8 @@ use super::*;
 
 #[test]
 fn native_gear_projection_rejects_unsupported_identity_duplicates_units_and_rounding() {
-    let tables: BTreeMap<String, Value> = weapon_parameter_tables();
-    let request: Request = serde_json::from_slice(include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/native-gear-built-game-research.json"
-    )))
-    .unwrap();
+    let tables: BTreeMap<String, Value> = weapon_projection_tables();
+    let request = gear_request();
     let projection = request.gear_projection.as_ref().unwrap();
     let mut wrong_weapon = request.scenario.clone();
     wrong_weapon.actors[0].weapon_id = "weapon:fork_Rose".into();

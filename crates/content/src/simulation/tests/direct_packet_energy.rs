@@ -148,17 +148,7 @@ fn team_request(owner: &DirectOwner) -> GameScenarioRequest {
     req
 }
 
-fn gcd(mut left: u64, mut right: u64) -> u64 {
-    while right != 0 {
-        (left, right) = (right, left % right);
-    }
-    left
-}
-
-fn reduced_ratio(numerator: u64, denominator: u64) -> serde_json::Value {
-    let divisor = gcd(numerator, denominator);
-    json!(format!("{}/{}", numerator / divisor, denominator / divisor))
-}
+use super::support::reduced_ratio;
 
 fn expected_basis(charge_milli: u32) -> serde_json::Value {
     reduced_ratio(u64::from(charge_milli), 1000)

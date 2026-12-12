@@ -195,38 +195,77 @@ fn negative_resistance_uses_the_rational_factor() {
     assert!((factor - 7.0 / 6.0).abs() < 1e-12);
 }
 
+fn break_request(intensity: f64, resistance: f64) -> BreakDamageRequest {
+    BreakDamageRequest {
+        base_break: 91.0,
+        intensity,
+        original_cap: 45.0,
+        attacker_level: 1,
+        enemy_defense: 654.0,
+        resistance,
+        extra_bonus: 0.0,
+        shred: 0.0,
+        ignore: 0.0,
+        special: 1.0,
+    }
+}
+
+#[test]
+fn break_intensity_points_add_to_the_existing_zone() {
+    // At 300 initial points, another B points scale the existing hit by
+    // (600 + B) / 600. Keep the independently reduced factors explicit.
+    let plain = break_damage(&break_request(300.0, 0.20)).unwrap();
+    use exact::ExactFraction as F;
+    let mut exact = ExactBreakDamageRequest {
+        base_break: F::new(1, 1).unwrap(),
+        intensity: F::new(300, 1).unwrap(),
+        original_cap: F::new(3, 1).unwrap(),
+        attacker_level: 80,
+        enemy_defense: F::new(1080, 1).unwrap(),
+        resistance: F::new(0, 1).unwrap(),
+        bonus: F::new(0, 1).unwrap(),
+        shred: F::new(0, 1).unwrap(),
+        ignore: F::new(0, 1).unwrap(),
+        resistance_reduction: F::new(0, 1).unwrap(),
+        special: F::new(1, 1).unwrap(),
+    };
+    // Unit base, one capacity multiple and half defense give a baseline of one.
+    assert_eq!(exact_break_damage(&exact).unwrap(), F::new(1, 1).unwrap());
+    for (points, numerator, denominator) in [
+        (48, 27, 25),
+        (60, 11, 10),
+        (66, 111, 100),
+        (70, 67, 60),
+        (74, 337, 300),
+        (84, 57, 50),
+        (88, 86, 75),
+        (90, 23, 20),
+        (98, 349, 300),
+        (126, 121, 100),
+        (162, 127, 100),
+    ] {
+        exact.intensity = F::new(300 + points as u128, 1).unwrap();
+        assert_eq!(
+            exact_break_damage(&exact).unwrap(),
+            F::new(numerator, denominator).unwrap(),
+            "+{points} points"
+        );
+        let expected = numerator as f64 / denominator as f64;
+        let boosted = break_damage(&break_request(300.0 + f64::from(points), 0.20)).unwrap();
+        assert!(
+            (boosted / plain - expected).abs() < 1e-12,
+            "+{points} points"
+        );
+    }
+}
+
 #[test]
 fn published_reference_break_example_matches_zero_mint_lv1() {
     // Zero+Mint Lv1 vs frame Lv9 (enemy DEF 654)
     // base_break = 91, original_cap = 45, intensity = 0
     // Sum of break damage for res = 0.20 and res = 0.16 is 1076.66 (floor = 1076)
-    let req1 = BreakDamageRequest {
-        base_break: 91.0,
-        intensity: 0.0,
-        original_cap: 45.0,
-        attacker_level: 1,
-        enemy_defense: 654.0,
-        resistance: 0.20,
-        extra_bonus: 0.0,
-        shred: 0.0,
-        ignore: 0.0,
-        special: 1.0,
-    };
-    let d1 = break_damage(&req1).unwrap();
-
-    let req2 = BreakDamageRequest {
-        base_break: 91.0,
-        intensity: 0.0,
-        original_cap: 45.0,
-        attacker_level: 1,
-        enemy_defense: 654.0,
-        resistance: 0.16,
-        extra_bonus: 0.0,
-        shred: 0.0,
-        ignore: 0.0,
-        special: 1.0,
-    };
-    let d2 = break_damage(&req2).unwrap();
+    let d1 = break_damage(&break_request(0.0, 0.20)).unwrap();
+    let d2 = break_damage(&break_request(0.0, 0.16)).unwrap();
 
     let sum = d1 + d2;
     assert!((sum - 1076.66).abs() < 0.01);

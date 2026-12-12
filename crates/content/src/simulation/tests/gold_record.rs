@@ -311,23 +311,18 @@ fn gold_record_refinement_scaling_progresses_from_t1_to_t5() {
 
 #[test]
 fn gold_record_zone_math_hand_derived_t1_t5() {
-    use crate::simulation::tests::support::reduced;
-    // T1..T5 ATK_live = 1000 * (1 + p), p in {6/25, 3/10, 9/25, 21/50, 12/25}.
-    let atk: Vec<u128> = [(6u128, 25u128), (3, 10), (9, 25), (21, 50), (12, 25)]
-        .iter()
-        .map(|(n, d)| 1000 * (d + n) / d)
-        .collect();
-    assert_eq!(atk, [1240, 1300, 1360, 1420, 1480]);
-    // T1 QTE crit: C = 1 + 1/2 + 33/50 = 54/25; D = 1240 * 54/25 = 2678.4 -> 2678.
-    assert_eq!(reduced(54, 25), (54, 25));
-    assert_eq!(reduced(1240 * 54, 25), (13392, 5));
-    // Multiplicative misreading 1240 * 3/2 * 83/50 = 3087.6 -> 3088 is rejected.
-    assert_ne!(reduced(1240 * 54, 25), reduced(1240 * 3 * 83, 100));
-    // T5 3-stack ult: C = 1 + 1/2 + 33/25 = 141/50; D = 1480 * 141/50 = 4173.6 -> 4174.
-    assert_eq!(reduced(141, 50), (141, 50));
-    assert_eq!(reduced(1480 * 141, 50), (20868, 5));
-    // Multiplicative misreading 1480 * 3/2 * 58/25 = 5150.4 -> 5150 is rejected.
-    assert_ne!(reduced(1480 * 141, 50), reduced(1480 * 3 * 58, 50));
+    // Three stacks add to the existing 50% crit damage. T1 1240 × 2.16,
+    // T5 1480 × 2.82. Compare before per-hit rounding.
+    for (tier, damage) in [(1, "13392/5"), (5, "20868/5")] {
+        let mut req = fixture(tier);
+        enable_guaranteed_crit(&mut req);
+        for time in [0, 200_000, 400_000] {
+            append_action(&mut req, time, InputActionRole::Qte, 0);
+        }
+        append_action(&mut req, 1_000_000, InputActionRole::Ultimate, 0);
+        let report = super::support::run_completed(&req);
+        assert_eq!(report["hit_receipts"][3]["damage"], damage, "T{tier}");
+    }
 }
 
 #[test]

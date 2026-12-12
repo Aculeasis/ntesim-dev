@@ -91,19 +91,9 @@ fn awakening_selection_checks_identity_and_preserves_nonprefix_sets() {
 
 #[test]
 fn all_public_presets_pass_frontend_binding_validation() {
-    for source in [
-        include_str!("../../../../presets/studio/s1.nte"),
-        include_str!("../../../../presets/studio/s2.nte"),
-        include_str!("../../../../presets/studio/s3.nte"),
-        include_str!("../../../../presets/studio/s4.nte"),
-        include_str!("../../../../presets/studio/s5.nte"),
-        include_str!("../../../../presets/studio/language-reference.nte"),
-    ] {
-        assert!(
-            validate_frontend(source).is_empty(),
-            "{:?}",
-            validate_frontend(source)
-        );
+    for source in super::tests::PRESET_EXAMPLES {
+        let diagnostics = validate_frontend(source);
+        assert!(diagnostics.is_empty(), "{diagnostics:?}");
     }
 }
 

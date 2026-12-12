@@ -1,7 +1,6 @@
 use crate::formula::Ratio;
 use crate::simulation::GameScenarioRequest;
-use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use serde_json::json;
 
 struct ElementalSuitCase {
     suit_key: &'static str,
@@ -79,41 +78,9 @@ const ELEMENTAL_SUITS: &[ElementalSuitCase] = &[
 
 fn studio_request(set_id: &str, set_count: u32) -> crate::build::studio_projection::Request {
     crate::build::studio_projection::Request {
-        slot: 0,
-        content_id: "ntesim-current".into(),
-        character_id: "character:1003".into(),
-        level: 80,
-        awakening: ntesim_data::AwakeningSelection::prefix(0),
-        max_level: Some(80),
-        weapon_id: None,
-        weapon_level: None,
-        weapon_max_level: None,
-        weapon_fons: None,
-        refinement: 1,
-        set_id: Some(set_id.into()),
-        set_count,
         base_overrides: Default::default(),
-        additive_stats: BTreeMap::new(),
+        ..super::studio_request(set_id, set_count)
     }
-}
-
-fn native_tables() -> (BTreeMap<String, Value>, Value) {
-    let (tables, coverage, _) = super::skill_fixture();
-    (tables, coverage)
-}
-
-fn elemental_native_request(
-    tables: &BTreeMap<String, Value>,
-    coverage: &Value,
-    set_id: &str,
-) -> ntesim_data::equipment::Request {
-    super::legal_native_build(
-        tables,
-        coverage,
-        "character:1003",
-        "weapon:fork_mofeikesi",
-        set_id,
-    )
 }
 
 fn damage_fixture_request(damage_type_ex: &str) -> GameScenarioRequest {
@@ -135,19 +102,7 @@ fn two_piece_static_pack_projects_exact_elemental_attributes() {
         for set_count in [1u32, 2] {
             let report = ntesim_data::stat_projection::compile(
                 tables,
-                &ntesim_data::stat_projection::Request {
-                    character_id: "character:1003".into(),
-                    level: 80,
-                    max_level: Some(80),
-                    weapon_id: None,
-                    weapon_level: None,
-                    weapon_max_level: None,
-                    refinement: 1,
-                    set_id: Some(suit.set_id.into()),
-                    set_count,
-                    base_overrides: BTreeMap::new(),
-                    additive_attributes: BTreeMap::new(),
-                },
+                &super::native_request(suit.set_id, set_count),
             )
             .unwrap();
             let attribute = report["attributes"].get(suit.attribute_name);
@@ -300,41 +255,18 @@ fn frozen_elemental_suit_rows_bind_static_two_piece_and_four_piece() {
 
 #[test]
 fn native_build_applies_static_elemental_two_piece() {
-    let (tables, coverage) = native_tables();
+    let tables = ntesim_data::skill_levels::frozen::overlay_tables();
     for suit in ELEMENTAL_SUITS {
-        let report = ntesim_data::equipment::compile(
+        let expected = super::make_receipt("1", "10");
+        let report = super::assert_two_piece_pack(
             &tables,
-            &elemental_native_request(&tables, &coverage, suit.set_id),
-        )
-        .unwrap();
-        assert_eq!(report["set_id"], suit.set_id);
-        assert_eq!(
-            report["known_attributes"][suit.attribute_name]["receipt"],
-            json!({"numerator": "1", "denominator": "10"}),
-            "{}",
-            suit.set_id
+            suit.set_id,
+            suit.two_piece_pack,
+            suit.attribute_name,
+            expected.clone(),
         );
-        let two_piece = report["contributions"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|contribution| {
-                contribution["category"] == "set_unconditional_pack"
-                    && contribution["threshold"] == 2
-            })
-            .unwrap_or_else(|| panic!("{}: two-piece set pack contribution missing", suit.set_id));
         assert_eq!(
-            two_piece["attributes"][suit.attribute_name],
-            json!({"numerator": "1", "denominator": "10"}),
-            "{}",
-            suit.set_id
-        );
-        assert!(
-            two_piece["evidence"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|entry| entry["row"] == suit.two_piece_pack),
+            report["known_attributes"][suit.attribute_name]["receipt"], expected,
             "{}",
             suit.set_id
         );
@@ -359,20 +291,7 @@ fn elemental_packet_damage_applies_elemental_bonus_additively() {
 
 #[test]
 fn invalid_studio_configurations_reject() {
-    let tables = ntesim_data::stat_projection::frozen_tables();
-    let over_count =
-        crate::build::studio_projection::project(tables, &studio_request("set:Suit1", 5));
-    assert!(
-        over_count
-            .unwrap_err()
-            .contains("set count must be in 0..=4")
-    );
-    let mut missing_set = studio_request("set:Suit1", 2);
-    missing_set.set_id = None;
-    assert!(crate::build::studio_projection::project(tables, &missing_set).is_err());
-    let mut unknown_set = studio_request("set:Suit1", 2);
-    unknown_set.set_id = Some("set:Suit999".into());
-    assert!(crate::build::studio_projection::project(tables, &unknown_set).is_err());
+    super::assert_invalid_studio_sets(|count| studio_request("set:Suit1", count));
 }
 
 #[test]
@@ -407,13 +326,8 @@ fn devils_blood_native_equipped_build_projects_four_piece_and_keeps_two_piece_st
     request.scenario.actors[0].weapon_tier = 1;
     request.scenario.actors[0].gear_procs.clear();
     let actor = &request.scenario.actors[0];
-    request.builds[0].build = super::legal_native_build(
-        &tables,
-        &coverage,
-        &actor.character_id,
-        &actor.weapon_id,
-        "set:Suit3",
-    );
+    request.builds[0].build =
+        super::legal_native_build(&actor.character_id, &actor.weapon_id, "set:Suit3");
     request.builds[0].build.additive_attributes.insert(
         "HPMaxAdd".into(),
         serde_json::json!({"numerator":"5600","denominator":"1"}),

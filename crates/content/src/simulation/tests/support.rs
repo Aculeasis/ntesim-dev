@@ -1,10 +1,11 @@
 mod equipment;
 mod receipts;
 mod requests;
+pub(crate) use crate::build::tests::{projection_wearer, weapon_projection_tables};
 pub(crate) use equipment::redirect_weapon_fixture;
 pub(super) use equipment::{
     assert_off_field_weapon_damage, gear_zone_modifiers, gear_zone_modifiers_for_element,
-    invoke_gear_cast, invoke_gear_hook, weapon_projection_tables,
+    invoke_gear_cast, invoke_gear_hook,
 };
 pub(crate) use receipts::*;
 pub(crate) use requests::*;
@@ -16,21 +17,7 @@ use serde_json::Value;
 /// Keep authored fixtures on the live native clock before applying independent
 /// numeric stat overrides. Positive contact remains the same in these fixtures.
 pub(crate) fn live_source_request(source: &str) -> GameScenarioRequest {
-    let result = crate::simulation::PreparedSourceScenario::new(
-        source,
-        Default::default(),
-        &ExecutionLimits::default(),
-    )
-    .unwrap()
-    .run(42)
-    .unwrap();
-    assert!(
-        result.report.success && result.report.execution_completed,
-        "{:?}; {:?}",
-        result.diagnostic,
-        result.report.halt_diagnostic
-    );
-    result.request
+    run_completed_source(source).request
 }
 
 pub(crate) fn declared_test_action(
@@ -59,27 +46,15 @@ pub(crate) fn append_synthetic_cast(
     hit_delay_us: u64,
     damage_source_category: Option<&str>,
 ) {
-    let index = req.actions.len();
-    req.actions.push(GameActionCommand::InvokeAbility {
-        timestamp_us: time_us,
-        actor_index: 0,
-        ability_id: "caller-test".into(),
-        damage_effect_id: "caller-effect".into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost: 0,
-        recovery_us: 0,
-        cooldown_us: 0,
+    append_packet(
+        req,
+        0,
+        time_us,
+        role,
         hit_delay_us,
-    });
-    let mut metadata = req.action_metadata[&0].clone();
-    metadata.input_action_role = Some(role);
-    metadata.action_gameplay_tags = Some(vec!["Ability.Melee".into()]);
-    if let Some(category) = damage_source_category {
-        metadata.damage_source_category = Some(category.into());
-    }
-    req.action_metadata.insert(index, metadata);
+        damage_source_category,
+        None,
+    );
 }
 
 impl crate::simulation::state::GameSimulatorState {
@@ -133,6 +108,26 @@ pub(crate) fn append_elemental_hit(
     element: &str,
     delay: u64,
 ) {
+    append_packet(
+        req,
+        actor,
+        time,
+        role,
+        delay,
+        Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"),
+        Some(element),
+    );
+}
+
+fn append_packet(
+    req: &mut GameScenarioRequest,
+    actor: usize,
+    time: u64,
+    role: InputActionRole,
+    delay: u64,
+    category: Option<&str>,
+    element: Option<&str>,
+) {
     let index = req.actions.len();
     req.actions.push(GameActionCommand::InvokeAbility {
         timestamp_us: time,
@@ -150,9 +145,12 @@ pub(crate) fn append_elemental_hit(
     let mut metadata = req.action_metadata[&0].clone();
     metadata.input_action_role = Some(role);
     metadata.action_gameplay_tags = Some(vec!["Ability.Melee".into()]);
-    metadata.damage_source_category =
-        Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A".into());
-    metadata.damage_type_ex = Some(format!("EExecutionDamageTypeEX::DAMAGE_TYPE_{element}"));
+    if let Some(category) = category {
+        metadata.damage_source_category = Some(category.into());
+    }
+    if let Some(element) = element {
+        metadata.damage_type_ex = Some(format!("EExecutionDamageTypeEX::DAMAGE_TYPE_{element}"));
+    }
     req.action_metadata.insert(index, metadata);
 }
 
@@ -261,8 +259,9 @@ pub(crate) fn run_completed_source(text: &str) -> SourceScenarioReport {
     let result = run_source(text);
     assert!(
         result.report.success && result.report.execution_completed,
-        "{:?}",
-        result.diagnostic
+        "{:?}; {:?}",
+        result.diagnostic,
+        result.report.halt_diagnostic
     );
     result
 }
@@ -335,7 +334,12 @@ pub(crate) fn current_resource(report: &Value, key: &str) -> Value {
     report["final_actor_states"][0]["fractional_resources"][key]["current"].clone()
 }
 
-/// Independent test arithmetic, separate from the engine's reduction and rounding.
+/// Independent integer reduction for wire values, including explicit zero as "0/1".
+pub(crate) fn reduced_ratio(n: u64, d: u64) -> Value {
+    let (n, d) = reduced(n.into(), d.into());
+    serde_json::json!(format!("{n}/{d}"))
+}
+
 pub(crate) fn reduced(n: u128, d: u128) -> (u128, u128) {
     let (mut a, mut b) = (n, d);
     while b != 0 {

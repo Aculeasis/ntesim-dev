@@ -3,11 +3,7 @@ use super::*;
 #[test]
 fn every_static_pack_producer_requires_explicit_condition_metadata() {
     let tables = BTreeMap::new();
-    let request: Request = serde_json::from_slice(include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/build-stats.json"
-    )))
-    .unwrap();
+    let request = sample_build();
     let baseline = compile(&tables, &request).unwrap();
     let mut reached = Vec::new();
     for source in baseline["evidence"].as_array().unwrap() {

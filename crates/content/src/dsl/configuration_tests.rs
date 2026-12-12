@@ -61,14 +61,7 @@ fn configuration_constants_are_evaluated_before_their_consuming_declarations() {
 
 #[test]
 fn public_presets_compile_equipment_and_keep_rotation_source_nodes() {
-    for source in [
-        include_str!("../../../../presets/studio/s1.nte"),
-        include_str!("../../../../presets/studio/s2.nte"),
-        include_str!("../../../../presets/studio/s3.nte"),
-        include_str!("../../../../presets/studio/s4.nte"),
-        include_str!("../../../../presets/studio/s5.nte"),
-        include_str!("../../../../presets/studio/language-reference.nte"),
-    ] {
+    for source in super::tests::PRESET_EXAMPLES {
         let config = compile(source).unwrap();
         assert!(!config.actors.is_empty());
         assert!(!config.rotation.is_empty());

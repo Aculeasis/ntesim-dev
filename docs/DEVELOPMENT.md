@@ -102,6 +102,22 @@ Repeat a check across layers only for a distinct integration risk. Combine input
 
 There are no test-count, test-LOC or code-to-test ratio targets, quotas or checkpoint requirements. Use these measurements only for a requested audit. A lower line count is not sufficient reason to remove a test.
 
+### Extending an existing check
+
+For T5 native cast damage, start with the Boxing Candy case in [native_weapon_damage.rs](../crates/content/src/build/tests/native_weapon_damage.rs). `NativeCast::run` checks tier 5 on both the actor and loadout from [the Fireflies fixture](../examples/native-fireflies-built-game-research.json) and compiles one legal cast. It runs that cast again with only gear procs cleared. Keep the independent expectation in the case. Nanally's skill settles five hits and `assert_first_hit` checks the first hit against the existing damage zone plus 38/100. A change to eligibility or timing needs its own observation at the relevant tier or timestamp.
+
+| Risk | Where to extend | Focused command |
+| --- | --- | --- |
+| Native cast bonus or attribution | The paired case above | `python tools/cargo.py test -p ntesim-content --locked --offline -- native_weapon_damage` |
+| Invalid curve unit or incompatible wearer | [Build tests](../crates/content/src/build/tests.rs) supply `weapon_projection_tables` and `projection_wearer`. Mutate a local copy in the relevant projection test. | `python tools/cargo.py test -p ntesim-content --locked --offline -- bopu_binds` |
+| Equipment or team legality after editing `examples/build-stats.json` | [Equipment tests](../crates/data/src/equipment/tests/mod.rs) supply `sample_build` to [team tests](../crates/data/src/builds/team/tests.rs) | `python tools/cargo.py test -p ntesim-data --locked --offline` |
+| Missing fixture dependency or stale receipt | [Selection tests](../tests/test_check_selection.py) exercise the plan and package keys | `python tools/python_tests.py --pattern test_check_selection.py` |
+| Out-of-order Worker failure or invalid resume | [Streaming trials](../web/tests/streaming_trials.test.mjs) control delivery from real Workers | `node tools/web.mjs test tests/streaming_trials.test.mjs` |
+
+The tier 1 `examples/build-stats.json` fixture also drives two content tests. Check them with `python tools/cargo.py test -p ntesim-content --locked --offline -- native_build_replaces_manual_efficiency universal_skill_level_projection_supports_sakiri`.
+
+Check that a Rust filter actually selects the intended cases. For web integration, first build the current CLI and WASM artifacts with the [runbook](RUNBOOK.md). The web runner discovers top-level `web/tests/*.test.{ts,tsx,mjs,cjs}` files. Import supporting cases from a selected test. Including `tests/offline.test.mjs` also builds Studio with Vite.
+
 ## Toolchain
 
 Python 3.11+ and rustup on PATH are required by tools/cargo.py. It verifies pinned Rust 1.98.1, looks in local and installed toolchains, and in online mode can install the pin into local cache. Offline/frozen mode fails without the compiler/dependencies; it does not download. Cargo.lock pins Rust dependencies. On Linux and WSL, use native Linux tools and a C linker with libc development files (`build-essential` on Ubuntu). Run the documented `python` commands with `python3` if that is the installed command.
@@ -355,7 +371,7 @@ receipt performance phases only within the corresponding detail level.
 
 Run the focused existing owner/crate/transport check while implementing. Finish edits and review before `python tools/checkpoint.py run`; checkpoint selects formatting, Clippy, affected native tests, tooling and document checks and reuses valid successes. Fix failures with focused checks, then rerun the stable-tree checkpoint. Source/report/adapter changes select current native/WASM builds and bounded `wasm-smoke`; web and JavaScript tooling changes retain full Worker/replay/aggregation and native/WASM transport checks. Ordinary native mechanics changes do not force a WASM build or DPS refresh.
 
-Maintained `presets/research/` CSV/conditions changes select affected Rust consumers, native/WASM rebuilds and minimal Worker smoke without the full browser suite. Crate-local CSV fixtures select their owning existing tests. Check fingerprints include these inputs; Cargo identities include maintained bundled research inputs. A changed CSV must not reuse a stale test success or old bundled artifact.
+Maintained `presets/research/` CSV/conditions changes select affected Rust consumers, native/WASM rebuilds and minimal Worker smoke. Crate-local test fixtures, shared examples and Studio scripts also select dependent Rust tests, including the WASM crate's native tests. Editing a test fixture alone does not require rebuilding the browser binary. Changes to the parity verifier or its input producer select current binaries, regenerate the batch input and compare the shared reports.
 
 After the native build, checkpoint runs `validate-script` on added or edited gameplay `.nte` files in `examples/` and `presets/`. Changes to production Rust files in `crates/content/src/dsl/` and `run --full` select the complete gameplay script set. This checks compilation without running trials or refreshing Team list DPS. The `examples/synthetic-*.nte` files use the [synthetic rotation language](../openspec/specs/synthetic-rotations/reference.md).
 
@@ -363,7 +379,9 @@ Core mechanics and independent numeric/causal expectations belong in Rust. Remov
 
 The baseline validates privacy, Markdown links/anchors and JSON/TOML syntax. OpenSpec changes run strict active and archived validation. Tooling changes run isolated Python files sharing four logical CPUs. Rust source changes run the Python module-boundary checks through the focused architecture test file or through the full Python suite when selected. Quality uses `python tools/cargo.py fmt --all -- --check` and `python tools/cargo.py clippy --workspace --all-targets --locked --offline -- -D warnings`; Java/PMD and quality baselines are retired.
 
-Use `python tools/checkpoint.py run --wasm-smoke` at native integration milestones. `run --full` selects workspace tests, native/WASM parity, Worker and web regression checks. To exercise production Studio in Chrome, run `node tools/web.mjs verify-trials --browser` with the [browser prerequisites](BROWSER_PERFORMANCE.md#reproduce). To verify the actual release archives, run the [native](NATIVE_DISTRIBUTION.md) and [Studio](BROWSER_DISTRIBUTION.md#build-and-exercise) distribution checks against the built ZIPs. These commands can be included in the checkpoint with [`--extra-checks`](RUNBOOK.md#agent-checkpoints).
+Use `python tools/checkpoint.py run --wasm-smoke` at native integration milestones. `run --full` selects default-feature workspace tests, native/WASM parity, Node Workers and web regression checks. For feature-gated throughput cases use `python tools/cargo.py test --workspace --all-features --locked --offline`. The [Pages workflow](../.github/workflows/deploy-pages.yml) prepares and builds the browser package. Run local verification before publishing.
+
+To exercise production Studio in Chrome, run `node tools/web.mjs verify-trials --browser` with the [browser prerequisites](BROWSER_PERFORMANCE.md#reproduce). To verify the actual release archives, run the [native](NATIVE_DISTRIBUTION.md) and [Studio](BROWSER_DISTRIBUTION.md#build-and-exercise) distribution checks against the built ZIPs. These commands can be included in the checkpoint with [`--extra-checks`](RUNBOOK.md#agent-checkpoints).
 
 Successful checks and builds are cached individually under `cache/checkpoint/successes.json`, binding dependency bytes, modes, commands, environment, executables and consumed artifacts. Rust package tests track individual upstream dependency closures, skipping unchanged passing packages when downstream crates or unrelated tests are edited. Each build records the hashes of its own outputs after success. Reuse requires those outputs to remain present and unchanged, along with the build inputs and the workspace sources used for the embedded engine identity.
 

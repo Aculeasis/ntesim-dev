@@ -3,7 +3,7 @@ use crate::simulation::GameActorConfig;
 
 #[test]
 fn spider_binds_three_curves_and_rejects_changed_units() {
-    let tables: BTreeMap<String, Value> = weapon_parameter_tables();
+    let tables: BTreeMap<String, Value> = weapon_projection_tables();
     let item = ntesim_data::weapon_definitions::lookup(&tables, "fork_spider")
         .unwrap()
         .1;
@@ -17,16 +17,7 @@ fn spider_binds_three_curves_and_rejects_changed_units() {
         "ECharacterGroupType::CHARACTER_GROUP_TYPE_FOUR"
     );
     assert_eq!(item["ElementData"]["ExclusiveCharacterIDArray"], json!([]));
-    let mut actor: GameActorConfig = serde_json::from_value(json!({
-        "slot": 0, "character_id": "character:1003", "character_level": 80, "awakening": [],
-        "purchased_skill_level": 8, "initial_hp": 1, "initial_hp_max": 1, "initial_energy": 0,
-        "energy_capacity": 100, "weapon_id": "weapon:fork_spider", "weapon_tier": 1,
-        "static_stats": {
-            "base_atk": 1, "atk": "1/1", "hp": 1, "def": 1,
-            "crit_rate": "0/1", "crit_damage_bonus": "0/1"
-        }
-    }))
-    .unwrap();
+    let mut actor: GameActorConfig = projection_wearer("character:1003", "weapon:fork_spider");
 
     let expected_atk_per_stack = [(1, 100), (23, 2000), (13, 1000), (29, 2000), (2, 125)];
     let expected_atk_max_stack = [(1, 50), (23, 1000), (13, 500), (29, 1000), (4, 125)];

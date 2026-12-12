@@ -1,7 +1,6 @@
 use super::*;
 use crate::simulation::metadata::PacketMetadata;
 use ntesim_core::buffs::dispatch::BuffManager;
-use ntesim_core::combat::{BreakDamageRequest, break_damage};
 use serde_json::json;
 
 fn dustbin_proc() -> GearProcConfig {
@@ -18,13 +17,7 @@ fn dustbin_proc() -> GearProcConfig {
 use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
-    serde_json::from_value(json!({
-        "slot":0,"character_id":"character:1023","initial_hp":1,"initial_hp_max":1,"initial_energy":0,
-        "energy_capacity":100,"weapon_id":"weapon:fork_dustbin","weapon_tier":1,
-        "static_stats":{"base_atk":1,"atk":"1/1","hp":1,"def":1,
-        "crit_rate":"0/1","crit_damage_bonus":"0/1"}
-    }))
-    .unwrap()
+    super::support::projection_wearer("character:1023", "weapon:fork_dustbin")
 }
 
 #[test]
@@ -282,44 +275,6 @@ fn dustbin_buff_expires_at_frozen_duration() {
         buff_instances(&buffs, crate::weapons::dustbin::BUFF_ID).len(),
         0
     );
-}
-
-#[test]
-fn dustbin_break_intensity_joins_break_damage_zone_additively() {
-    let base = BreakDamageRequest {
-        base_break: 91.0,
-        intensity: 300.0,
-        original_cap: 45.0,
-        attacker_level: 1,
-        enemy_defense: 654.0,
-        resistance: 0.20,
-        extra_bonus: 0.0,
-        shred: 0.0,
-        ignore: 0.0,
-        special: 1.0,
-    };
-    let plain = break_damage(&base).unwrap();
-    let boosted = break_damage(&BreakDamageRequest {
-        intensity: 360.0,
-        ..base
-    })
-    .unwrap();
-    let expected_zone_ratio = (1.0 + 360.0 / 300.0) / (1.0 + 300.0 / 300.0);
-    assert!((boosted / plain - expected_zone_ratio).abs() < 1e-12);
-    assert!((expected_zone_ratio - 1.1).abs() < 1e-12);
-    assert!((boosted / plain - 1.2).abs() > 1e-9);
-}
-
-#[test]
-fn dustbin_zone_math_hand_derived_t1_t5() {
-    use crate::simulation::tests::support::reduced;
-    // Break-zone ratio against the BI=300 baseline:
-    // (1 + (300 + BI)/300) / (1 + 300/300) = (600 + BI)/600.
-    // Frozen buff_dustbin_Unbal: T1 +60, T5 +84 points.
-    assert_eq!(reduced(600 + 60, 600), (11, 10));
-    assert_ne!(reduced(600 + 60, 600), (6, 5));
-    assert_eq!(reduced(600 + 84, 600), (57, 50));
-    assert_ne!(reduced(600 + 84, 600), (32, 25));
 }
 
 fn live_request() -> GameScenarioRequest {

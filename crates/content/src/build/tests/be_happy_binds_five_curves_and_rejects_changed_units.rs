@@ -3,7 +3,7 @@ use crate::simulation::GameActorConfig;
 
 #[test]
 fn be_happy_binds_five_curves_and_rejects_changed_units() {
-    let tables: BTreeMap<String, Value> = weapon_parameter_tables();
+    let tables: BTreeMap<String, Value> = weapon_projection_tables();
     let data =
         &tables["DT_ForkUpgradeStarDataTable"]["rows"]["upgradestar_pack_fork_vine_1"]["DataList"];
     assert_eq!(
@@ -14,12 +14,7 @@ fn be_happy_binds_five_curves_and_rejects_changed_units() {
             .collect::<Vec<_>>(),
         ["buff_vine_Hp", "buff_vine_CD"]
     );
-    let mut actor: GameActorConfig = serde_json::from_value(json!({
-        "slot":0,"character_id":"character:1008","initial_hp":1,"initial_hp_max":1,"initial_energy":0,
-        "energy_capacity":100,"weapon_id":"weapon:fork_vine","weapon_tier":1,
-        "static_stats":{"base_atk":1,"atk":"1/1","hp":1,"def":1,
-        "crit_rate":"0/1","crit_damage_bonus":"0/1"}
-    })).unwrap();
+    let mut actor: GameActorConfig = projection_wearer("character:1008", "weapon:fork_vine");
     let expected = [(3, 25), (7, 50), (4, 25), (9, 50), (1, 5)];
     for tier in 1..=5 {
         actor.weapon_tier = tier as u32;

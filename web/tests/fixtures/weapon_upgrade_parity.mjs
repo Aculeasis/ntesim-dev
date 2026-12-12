@@ -1,19 +1,13 @@
+import { nativeJson } from '../fixtures/native.ts';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { runNativeSuite } from '../native-suite.mjs';
-import { parseLosslessJson } from '../../src/infrastructure/storage/lossless-json.ts';
+import { assertNativeParity } from '../native-suite.mjs';
 import { buildSearchItems } from '../../src/features/editor/snippets.ts';
 import { createReplay } from '../../src/domain/replay/model.ts';
 
-export async function verifyWeaponUpgradeParity({ engine, simulate, input, cli }) {
-  const result = spawnSync(cli, ['studio-build-catalog'], {
-    encoding: 'utf8',
-    maxBuffer: 32 * 1024 * 1024,
-  });
-  assert.ifError(result.error);
-  assert.equal(result.status, 0, result.stderr);
-  const catalog = parseLosslessJson(result.stdout);
+export async function verifyWeaponUpgradeParity({ engine, simulate, input }) {
+  const catalog = nativeJson(['studio-build-catalog']);
+  const nativeCases = [];
   const { characters, weapons: weaponNames } = JSON.parse(
     readFileSync(new URL('../../src/generated/catalog.json', import.meta.url), 'utf8'),
   );
@@ -52,24 +46,19 @@ export async function verifyWeaponUpgradeParity({ engine, simulate, input, cli }
     const compiled = engine.compileScript(source);
     const sourcePath = `${input}.nte`;
     writeFileSync(sourcePath, source);
-    const nativeCompile = spawnSync(cli, ['compile-script', sourcePath], {
-      encoding: 'utf8',
-      maxBuffer: 8 * 1024 * 1024,
-    });
-    assert.ifError(nativeCompile.error);
-    assert.equal(nativeCompile.status, 0, nativeCompile.stderr);
     const response = engine.invoke('compile_source', { source }).data;
-    assert.deepEqual(response, parseLosslessJson(nativeCompile.stdout));
+    assert.deepEqual(response, nativeJson(['compile-script', sourcePath]));
     assert.equal(response.party.actors[0].weapon.id, weaponId);
     const { request } = compiled;
-    const native = runNativeSuite([request]);
     const report = await simulate(request);
     assert.ok(report.execution_completed && report.invariants_passed, weaponId);
-    assert.deepEqual(report, native.reports[0]);
+    assert.equal(report.success, true, weaponId);
+    nativeCases.push({ request, report });
     assert.deepEqual(report, engine.simulateGame(request));
     assert.equal(
       createReplay(request, report).stateAt(report.absolute_elapsed_us).hits,
       report.hits_settled,
     );
   }
+  assertNativeParity(nativeCases);
 }

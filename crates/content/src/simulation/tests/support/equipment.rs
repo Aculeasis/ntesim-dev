@@ -63,17 +63,6 @@ pub(in crate::simulation::tests) fn invoke_gear_hook(
     with_gear_context(request, state, time_us, &action, Some(packet), after_hit);
 }
 
-pub(in crate::simulation::tests) fn weapon_projection_tables() -> BTreeMap<String, serde_json::Value>
-{
-    BTreeMap::from([
-        (
-            "DT_ForkUpgradeStarDataTable".into(),
-            ntesim_data::weapon_refinements::overlay(),
-        ),
-        ("CT_ForkBuff".into(), ntesim_data::weapon_curves::overlay()),
-    ])
-}
-
 pub(in crate::simulation::tests) fn assert_off_field_weapon_damage(
     weapon: &str,
     proc: GearProcConfig,

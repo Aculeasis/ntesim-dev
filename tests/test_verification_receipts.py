@@ -1,4 +1,3 @@
-import ast
 from contextlib import redirect_stdout
 import io
 import json
@@ -9,6 +8,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+from verify_wasm_parity import compare_exact_report
 import verification_workspace as workspace
 import verification_engine as engine
 
@@ -18,7 +18,6 @@ class VerificationReceiptTests(unittest.TestCase):
         with workspace.temporary_directory(prefix='parity-inputs-') as directory, \
              patch.object(workspace, 'ROOT', Path(directory)), \
              patch.object(engine, 'ROOT', Path(directory)), \
-             patch.object(engine, 'write_review_receipt', workspace.write_review_receipt), \
              redirect_stdout(io.StringIO()):
             root = Path(directory)
             (root / 'examples').mkdir()
@@ -76,19 +75,23 @@ class VerificationReceiptTests(unittest.TestCase):
                  self.assertRaises(ValueError):
                 workspace.review_receipt_path('reviews/out.json')
 
-    def test_all_kit_oracles_parse_and_route_review_writes_through_explicit_refresh(self):
-        for path in (ROOT / "tools").glob("verify_*_kit.py"):
-            with self.subTest(path=path.name):
-                text = path.read_text(encoding="utf-8")
-                tree = ast.parse(text)
-                if "write_review_receipt" not in text:
-                    continue  # Some oracles produce only temporary scenario files.
-                calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
-                         and isinstance(node.func, ast.Name) and node.func.id == "write_review_receipt"]
-                self.assertEqual(len(calls), 1)
-                self.assertTrue(any(keyword.arg == "refresh" and isinstance(keyword.value, ast.Attribute)
-                                    and keyword.value.attr == "refresh_receipt" for keyword in calls[0].keywords))
-                self.assertIn('"--refresh-receipt"', text)
+    def test_parity_rejects_different_reports_with_matching_counts_and_digests(self):
+        for kind, report, change in (
+            ("tabular", {"passed_cases": 1, "cases": ["A"]}, {"cases": ["B"]}),
+            ("compositions", {"csv_sha256": "same", "rows": [1]}, {"rows": [2]}),
+            ("batch", {"runs": [1], "events_processed": 1, "execution_completed": True},
+             {"execution_completed": False}),
+            ("batch", {"runs": [{"completed": True}]}, {"runs": [{"completed": 1}]}),
+            ("batch", {"runs": [{"damage": 2**100}]}, {"runs": [{"damage": 2**100 + 1}]}),
+        ):
+            with self.subTest(kind=kind):
+                hashes = ("input_sha256", "scenario_sha256", "batch_request_sha256") if kind == "batch" else ()
+                native = {**report, **dict.fromkeys(hashes, "file")}
+                wasm = {**report, **dict.fromkeys(hashes, "envelope")}
+                pair = dict(id=kind, native=json.dumps(native), wasm=json.dumps(wasm))
+                compare_exact_report(pair)
+                with self.assertRaisesRegex(AssertionError, kind):
+                    compare_exact_report(dict(pair, wasm=json.dumps({**wasm, **change})))
 
 
 if __name__ == "__main__":

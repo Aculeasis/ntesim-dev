@@ -3,7 +3,7 @@ use crate::simulation::GameActorConfig;
 
 #[test]
 fn oraora_binds_five_curves_to_legal_group_three_wearers() {
-    let tables: BTreeMap<String, Value> = weapon_parameter_tables();
+    let tables: BTreeMap<String, Value> = weapon_projection_tables();
     let item = ntesim_data::weapon_definitions::lookup(&tables, "fork_oulaquantao")
         .unwrap()
         .1;
@@ -18,14 +18,7 @@ fn oraora_binds_five_curves_to_legal_group_three_wearers() {
         item["ElementData"]["ExclusiveDesc"]["CultureInvariantString"],
         Value::Null
     );
-    let mut actor: GameActorConfig = serde_json::from_value(json!({
-        "slot":0,"character_id":"character:1010","character_level":80,"awakening":[],
-        "purchased_skill_level":8,"initial_hp":1,"initial_hp_max":1,"initial_energy":0,
-        "energy_capacity":100,"weapon_id":"weapon:fork_oulaquantao","weapon_tier":1,
-        "static_stats":{"base_atk":1,"atk":"1/1","hp":1,"def":1,
-          "crit_rate":"0/1","crit_damage_bonus":"0/1"}
-    }))
-    .unwrap();
+    let mut actor: GameActorConfig = projection_wearer("character:1010", "weapon:fork_oulaquantao");
     for character_id in ["character:1010", "character:1025"] {
         actor.character_id = character_id.into();
         for (tier, expected) in (1..=5).zip([(1, 50), (3, 125), (7, 250), (4, 125), (9, 250)]) {

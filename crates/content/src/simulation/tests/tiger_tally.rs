@@ -829,31 +829,6 @@ fn tiger_tally_arc_bonus_is_additive_boss_gated_and_cannot_rearm_until_expiry() 
 }
 
 #[test]
-fn tiger_tally_arc_zone_math_hand_derived() {
-    use crate::simulation::tests::support::reduced;
-    // Frozen buff_TigerTally_Qup values T1..T5: 0.10, 0.125, 0.15, 0.175, 0.20.
-    // Hand-derived exact fractions: (tier + 3) / 40.
-    let boss: Vec<(u128, u128)> = (1u128..=5).map(|t| reduced(t + 3, 40)).collect();
-    assert_eq!(boss, [(1, 10), (1, 8), (3, 20), (7, 40), (1, 5)]);
-    // Misreadings rejected: T2 is 1/8, not 1/10; T4 is 7/40, not 3/16.
-    assert_ne!(boss[1], (1, 10));
-    assert_ne!(boss[3], (3, 16));
-
-    // T1: two Normal stacks (3/20 each) plus the T1 Arc bonus (1/10) join the
-    // single additive damage-bonus zone. In fortieths: 6/40 + 6/40 + 4/40 =
-    // 16/40 = 2/5, so M_bonus = 1 + 2/5 = 7/5 = 1.4.
-    assert_eq!(reduced(6 + 6 + 4, 40), (2, 5));
-    assert_eq!(reduced(40 + 16, 40), (7, 5));
-    // A multiplicative reading (1 + 3/10) * (1 + 1/10) = 143/100 is rejected.
-    assert_ne!(reduced(52 * 44, 40 * 40), reduced(7, 5));
-
-    // Without the Boss flag the same two Normal stacks give bonus_sum 3/10 and
-    // M_bonus 13/10; the Arc contribution is exactly zero, not merely small.
-    assert_eq!(reduced(6 + 6, 40), (3, 10));
-    assert_eq!(reduced(40 + 12, 40), (13, 10));
-}
-
-#[test]
 fn tiger_tally_equipped_native_casts_use_scenario_boss_flag_at_all_refinements() {
     // With independent 25% DMG and two weapon stacks, Boss/non-Boss normal-hit
     // ratios are (1.25 + 2*normal + arc)/(1.25 + 2*normal). These constants are

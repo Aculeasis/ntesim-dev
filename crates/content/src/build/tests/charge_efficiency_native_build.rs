@@ -3,11 +3,7 @@ use super::*;
 #[test]
 fn native_build_replaces_manual_efficiency_and_preserves_fractional_energy() {
     let (tables, coverage, mut request) = skill_fixture();
-    let build: equipment::Request = serde_json::from_slice(include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/build-stats.json"
-    )))
-    .unwrap();
+    let build = sample_build();
     let report = equipment::compile(&tables, &build).unwrap();
     let actor = &mut request.scenario.actors[0];
     actor.character_id = build.character_id.clone();

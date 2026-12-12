@@ -1,12 +1,9 @@
+import { wasmBytes as bytes } from './fixtures/wasm.ts';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { SimulationController } from '../src/infrastructure/worker/controller.ts';
 import { installControlledTrialWorker } from './fixtures/controlled_trial_worker.mjs';
 import { engine } from './native-compiler.ts';
 
-const bytes = readFileSync(
-  new URL('../../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url),
-);
 const source = `options duration=10 iteration=7 seed=42 crit=random;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 target hp=100000000 def=0 resist%=0; active mint;
@@ -39,11 +36,11 @@ try {
       stages.includes(count === 1 ? 'Running 1 / 7' : `Simulating across ${count} workers...`),
     );
     assert.deepEqual(result.samples, baseline.samples);
-    controller.setWorkerCount(1);
-    const sequential =
-      count === 1 ? result : await controller.execute('SIMULATE_NTE', { source: configuredSource });
-    assert.deepEqual(result.report, sequential.report);
-    assert.deepEqual(result.aggregate.metrics, sequential.aggregate.metrics);
+    // Use the identical source on the other scheduling path, including workers=1.
+    controller.setWorkerCount(count === 1 ? 4 : 1);
+    const reference = await controller.execute('SIMULATE_NTE', { source: configuredSource });
+    assert.deepEqual(result.report, reference.report);
+    assert.deepEqual(result.aggregate.metrics, reference.aggregate.metrics);
     assert.equal(result.partial, false);
   }
 } finally {

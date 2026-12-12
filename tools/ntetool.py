@@ -64,12 +64,8 @@ def categorize(verifier: Path) -> str:
 
 
 def discover_kits() -> dict[str, Path]:
-    tools_dir = ROOT / "tools"
-    kits = {}
-    for p in sorted(tools_dir.glob("verify_*_kit.py")):
-        char = p.stem.removeprefix("verify_").removesuffix("_kit")
-        kits[char] = p
-    return kits
+    return {p.stem.removeprefix("verify_").removesuffix("_kit"): p
+            for p in discover_verifiers() if categorize(p) == "kits"}
 
 
 def discover_weapons() -> dict[str, Path]:
@@ -79,9 +75,7 @@ def discover_weapons() -> dict[str, Path]:
         target = tools_dir / filename
         if target.is_file():
             weapons[alias] = target
-    for p in sorted(tools_dir.glob("verify_*.py")):
-        if p.name in ("verify_all.py", "ntetool.py"):
-            continue
+    for p in discover_verifiers():
         if "weapon" in p.name:
             short = p.stem.removeprefix("verify_")
             weapons[short] = p

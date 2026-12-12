@@ -4,11 +4,7 @@ use super::*;
 fn native_gear_projection_overwrites_t_parameters_or_inserts_the_supported_proc() {
     let tables: BTreeMap<String, Value> =
         BTreeMap::from([("CT_ForkBuff".into(), ntesim_data::weapon_curves::overlay())]);
-    let request: Request = serde_json::from_slice(include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/native-gear-built-game-research.json"
-    )))
-    .unwrap();
+    let request = gear_request();
     for tier in 1..=5 {
         let mut scenario = request.scenario.clone();
         scenario.actors[0].weapon_tier = tier;

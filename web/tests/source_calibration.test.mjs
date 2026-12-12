@@ -1,10 +1,11 @@
+import { wasmBytes as bytes } from './fixtures/wasm.ts';
+import { openWorker } from './fixtures/worker.mjs';
+import { nativeJson } from './fixtures/native.ts';
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
-import { Worker } from 'node:worker_threads';
 import { NtesimWasm } from '../src/infrastructure/wasm/client.ts';
 import { parseLosslessJson } from '../src/infrastructure/storage/lossless-json.ts';
 import { createReplay } from '../src/domain/replay/model.ts';
@@ -25,47 +26,10 @@ const budgets = {
   max_receipt_bytes: 64 * 1024 * 1024,
 };
 fs.writeFileSync(experiment, JSON.stringify(budgets));
-const bytes = fs.readFileSync(path.join(root, 'target/wasm-bindgen/ntesim_wasm_bg.wasm'));
 const engine = await NtesimWasm.create(bytes);
-const worker = new Worker(new URL('./node_worker_bridge.mjs', import.meta.url), {
-  workerData: { script: new URL('../src/infrastructure/worker/worker.ts', import.meta.url).href },
-});
-let id = 0;
-function request(type, payload) {
-  const requestId = ++id;
-  return new Promise((resolve, reject) => {
-    const receive = (message) => {
-      if (message.id !== requestId || !['SUCCESS', 'ERROR'].includes(message.type)) return;
-      worker.off('message', receive);
-      worker.off('error', reject);
-      resolve(message);
-    };
-    worker.on('message', receive);
-    worker.once('error', reject);
-    worker.postMessage({ id: requestId, type, payload, wasmSource: bytes });
-  });
-}
-async function success(type, payload) {
-  const message = await request(type, payload);
-  assert.equal(message.type, 'SUCCESS', message.error);
-  return message.result;
-}
+const { request, success, terminate } = openWorker();
 function native(args, expectedStatus = 0) {
-  const output = path.join(directory, 'native.json');
-  const fd = fs.openSync(output, 'w');
-  let result;
-  try {
-    result = spawnSync(
-      path.join(root, 'target/debug', process.platform === 'win32' ? 'ntesim.exe' : 'ntesim'),
-      args,
-      { encoding: 'utf8', timeout: 60000, stdio: ['ignore', fd, 'pipe'] },
-    );
-  } finally {
-    fs.closeSync(fd);
-  }
-  assert.ifError(result.error);
-  assert.equal(result.status, expectedStatus, `${args[0]}: ${result.stderr}; ${directory}`);
-  return parseLosslessJson(fs.readFileSync(output, 'utf8'));
+  return nativeJson(args, expectedStatus, path.join(directory, 'native.json'));
 }
 function observations(aggregate) {
   const { elapsed_ms, trials_per_second, ...result } = aggregate;
@@ -73,7 +37,7 @@ function observations(aggregate) {
   return result;
 }
 after(async () => {
-  await worker.terminate();
+  await terminate();
   fs.rmSync(directory, { recursive: true, force: true });
 });
 

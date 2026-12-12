@@ -295,15 +295,25 @@ fn oraora_off_field_delivery_preserves_deadlines_with_live_zankou_team_buffs() {
 
 #[test]
 fn oraora_zone_math_hand_derived_t1_t5() {
-    use crate::simulation::tests::support::reduced;
-    // T1 per-stack 1/50: n stacks -> M_bonus = 1 + n/50 (additive, zones §1).
-    // 10 stacks -> 60/50 = 6/5 = 1.2.
-    assert_eq!(reduced(50 + 10, 50), (6, 5));
-    // T5 per-stack 9/250: 10 stacks -> 1 + 90/250 = 340/250 = 34/25 = 1.36.
-    assert_eq!(reduced(250 + 90, 250), (34, 25));
-    // Multiplicative misreadings are rejected: (51/50)^10 != 6/5, (259/250)^10 != 34/25.
-    assert_ne!(reduced(51u128.pow(10), 50u128.pow(10)), (6, 5));
-    assert_ne!(reduced(259u128.pow(10), 250u128.pow(10)), (34, 25));
+    let mut req = request();
+    req.actors[0].weapon_tier = 5;
+    req.actors[0].gear_procs = vec![GearProcConfig::OraoraBasicAttackDamage {
+        damage_bonus_per_stack: Ratio {
+            numerator: 9,
+            denominator: 250,
+        },
+        duration_us: 10_000_000,
+    }];
+    for _ in 0..10 {
+        append(&mut req, 0, "A");
+    }
+    append(&mut req, 5_000_000, "A");
+    let report = run(&req);
+    let hits = &report["hit_receipts"];
+    let factor = exact(&hits[10]["non_crit_damage"])
+        .div(exact(&hits[0]["non_crit_damage"]))
+        .unwrap();
+    assert_eq!(factor, ExactFraction::new(34, 25).unwrap());
 }
 
 #[test]

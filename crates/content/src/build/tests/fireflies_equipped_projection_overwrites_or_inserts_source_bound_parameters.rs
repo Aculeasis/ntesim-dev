@@ -65,13 +65,7 @@ fn native_fireflies_team_builds_bind_every_wearer_and_buff_later_off_field_damag
     ally.weapon_tier = 1;
     request.builds.push(ActorBuild {
         slot: 1,
-        build: legal_native_build(
-            &tables,
-            &coverage,
-            &ally.character_id,
-            &ally.weapon_id,
-            "set:Suit2",
-        ),
+        build: legal_native_build(&ally.character_id, &ally.weapon_id, "set:Suit2"),
         purchased_skill_levels: None,
     });
     let ally_stats = project(

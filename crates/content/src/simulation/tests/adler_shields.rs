@@ -750,3 +750,51 @@ fn adler_skill_and_snowman_use_settled_shields_through_switch_depletion_and_expi
             .is_none_or(Vec::is_empty)
     );
 }
+
+#[test]
+fn field_entry_transfers_shields_before_owner_work_and_only_then_notifies_party() {
+    // Shinku queues Watch on entry. Exhausting the event sequence stops the
+    // dispatch between Adler's transfer and Haniel's initial membership.
+    for exhaust in [true, false] {
+        let mut req = super::reactions::request(&[
+            (0, "character:1076", 0, 0),
+            (1, "character:1033", 0, 0),
+            (2, "character:1020", 0, 0),
+        ]);
+        req.actors[2].character_level = 80;
+        req.actors[2].character_max_level = Some(80);
+        let mut state = crate::simulation::state::GameSimulatorState::new(&req);
+        settle_adler_callback(&req, &mut state, 1, 1, 123);
+        let shield = state.actors[1].shields[0].remaining_hp;
+        let mut sequence = if exhaust { u64::MAX } else { 0 };
+        let mut queue = crate::simulation::timer_queue::EventQueue::new();
+        let result = crate::registry::dispatch::on_field_entry(
+            &mut crate::runtime_api::CallbackContext {
+                request: &req,
+                state: &mut state,
+                queue: &mut queue,
+                sequence: &mut sequence,
+                trace: &mut crate::simulation::GameTrace::new(true),
+            },
+            0,
+            GameCausalTrigger::InitialState,
+        );
+        assert!(state.actors[1].shields.is_empty());
+        assert_eq!(state.actors[0].shields[0].remaining_hp, shield);
+        if exhaust {
+            assert_eq!(result.unwrap_err(), "event sequence overflow");
+        } else {
+            result.unwrap();
+            assert_eq!(sequence, 1);
+        }
+        assert_eq!(
+            state.actors[2]
+                .character
+                .haniel_mut()
+                .unwrap()
+                .membership
+                .is_some(),
+            !exhaust
+        );
+    }
+}

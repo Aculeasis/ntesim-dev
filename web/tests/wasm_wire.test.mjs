@@ -1,3 +1,4 @@
+import { wasmBytes as bytes } from './fixtures/wasm.ts';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -17,9 +18,6 @@ assert.throws(() => decodeWire(Buffer.concat([golden, Buffer.from([0])])), /Trai
 assert.throws(() => decodeWire(Buffer.from([78, 84, 69, 1, 5, 0, 0, 0, 0])), /reference/);
 assert.throws(() => decodeWire(Buffer.from([78, 84, 69, 2, 0])), /header/);
 
-const bytes = readFileSync(
-  new URL('../../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url),
-);
 const engine = await NtesimWasm.create(bytes);
 const other = await NtesimWasm.create(bytes);
 const input = JSON.parse(

@@ -3,7 +3,7 @@ use crate::simulation::GameActorConfig;
 
 #[test]
 fn bopu_binds_three_curves_and_rejects_changed_units() {
-    let tables: BTreeMap<String, Value> = weapon_parameter_tables();
+    let tables: BTreeMap<String, Value> = weapon_projection_tables();
     let item = ntesim_data::weapon_definitions::lookup(&tables, "fork_bopu")
         .unwrap()
         .1;
@@ -21,17 +21,9 @@ fn bopu_binds_three_curves_and_rejects_changed_units() {
         item["ElementData"]["ExclusiveDesc"]["CultureInvariantString"],
         Value::Null
     );
-    let mut actor: GameActorConfig = serde_json::from_value(json!({
-        "slot": 0, "character_id": "character:1003", "character_level": 80, "awakening": [],
-        "purchased_skill_level": 8, "initial_hp": 1, "initial_hp_max": 1, "initial_energy": 0,
-        "energy_capacity": 100, "weapon_id": "weapon:fork_bopu", "weapon_tier": 1,
-        "static_stats": {
-            "base_atk": 1, "atk": "1/1", "hp": 1, "def": 1,
-            "crit_rate": "0/1", "crit_damage_bonus": "0/1"
-        }
-    }))
-    .unwrap();
+    let mut actor: GameActorConfig = projection_wearer("character:1003", "weapon:fork_bopu");
 
+    // Frozen buff_haokewu_Up values, 18%, 21%, 24%, 27%, 30%.
     let expected_ratios = [(9, 50), (21, 100), (6, 25), (27, 100), (3, 10)];
     for character_id in [
         "character:1003",
@@ -64,16 +56,25 @@ fn bopu_binds_three_curves_and_rejects_changed_units() {
             assert_eq!(report["compiled_proc"]["duration_us"], 10_000_000);
             assert_eq!(report["compiled_proc"]["cooldown_us"], 20_000_000);
             assert_eq!(report["native_parameter_report"]["parameter_count"], 3);
+            assert_eq!(report["runtime_execution_validated"], true);
+            assert_eq!(actor.gear_procs.len(), 1);
         }
     }
 
-    actor.character_id = "character:1010".into();
-    assert!(
-        crate::weapons::bopu::projection::project(&tables, 1, "ntesim-current", &mut actor, &[])
+    for incompatible in ["character:1010", "character:1019"] {
+        actor.character_id = incompatible.into();
+        assert!(
+            crate::weapons::bopu::projection::project(
+                &tables,
+                1,
+                "ntesim-current",
+                &mut actor,
+                &[]
+            )
             .unwrap_err()
             .contains("group is incompatible")
-    );
-
+        );
+    }
     actor.character_id = "character:1003".into();
     actor.weapon_tier = 1;
     let mut changed = tables.clone();

@@ -2,7 +2,6 @@ use super::*;
 use crate::runtime_api::HitModifiers;
 use crate::simulation::state::GameSimulatorState;
 use crate::simulation::tests::support::run_completed;
-use ntesim_core::combat::{BreakDamageRequest, break_damage};
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -247,44 +246,6 @@ fn jiaojuan_validate_config_rejects_wrong_weapon_and_bad_ratios() {
             .unwrap_err()
             .contains("duplicates")
     );
-}
-
-#[test]
-fn jiaojuan_break_intensity_joins_break_damage_zone_additively() {
-    let base = BreakDamageRequest {
-        base_break: 91.0,
-        intensity: 300.0,
-        original_cap: 45.0,
-        attacker_level: 1,
-        enemy_defense: 654.0,
-        resistance: 0.20,
-        extra_bonus: 0.0,
-        shred: 0.0,
-        ignore: 0.0,
-        special: 1.0,
-    };
-    let plain = break_damage(&base).unwrap();
-    let staged = break_damage(&BreakDamageRequest {
-        intensity: 348.0,
-        ..base
-    })
-    .unwrap();
-    let expected_zone_ratio = (1.0 + 348.0 / 300.0) / (1.0 + 300.0 / 300.0);
-    assert!((staged / plain - expected_zone_ratio).abs() < 1e-12);
-    assert!((expected_zone_ratio - 1.08).abs() < 1e-12);
-}
-
-#[test]
-fn jiaojuan_zone_math_hand_derived_t1_t3_t5() {
-    use crate::simulation::tests::support::reduced;
-    // Break-zone ratio against the BI=300 baseline:
-    // (1 + (300 + BI)/300) / (1 + 300/300) = (600 + BI)/600.
-    assert_eq!(reduced(600 + 48, 600), (27, 25));
-    assert_ne!(reduced(600 + 48, 600), (37, 25));
-    assert_eq!(reduced(600 + 66, 600), (111, 100));
-    assert_ne!(reduced(600 + 66, 600), (83, 50));
-    assert_eq!(reduced(600 + 84, 600), (57, 50));
-    assert_ne!(reduced(600 + 84, 600), (46, 25));
 }
 
 #[test]

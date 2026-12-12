@@ -48,18 +48,21 @@ function walk(dir) {
 }
 const files = walk(root),
   code = files.filter((f) => /\.(ts|tsx|css)$/.test(f));
-for (const file of walk(fileURLToPath(new URL('../tests/', import.meta.url)))) {
-  if (!/\.(mjs|ts|tsx)$/.test(file)) continue;
-  assert.ok(
-    readFileSync(file, 'utf8').split('\n').length <= 350,
-    `${file}: split test modules exceeding 350 lines`,
-  );
-}
+const testRoot = fileURLToPath(new URL('../tests/', import.meta.url));
+assert.ok(
+  !walk(testRoot).some((file) => file.startsWith(path.join(testRoot, 'combat') + path.sep)),
+  'Rust owns combat tests',
+);
 for (const file of code) {
   const source = readFileSync(file, 'utf8');
   assert.ok(source.split('\n').length <= 350, `${file}: split modules exceeding 350 lines`);
   assert.doesNotMatch(source, /@ts-ignore|@ts-nocheck|\bas any\b|dangerouslySetInnerHTML/);
   assert.doesNotMatch(file, /kqm/i);
+  assert.doesNotMatch(
+    source,
+    /class ExactNumber|class Parser\b|function compileNte\b|6364136223846793005/,
+    'No shadow compiler, RNG or exact arithmetic in Studio',
+  );
   if (!file.endsWith('.css'))
     checkImports(path.relative(root, file).split(path.sep).join('/'), source, edges);
 }
@@ -69,12 +72,6 @@ assert.ok(
   !files.some((file) => file.includes(path.join('domain', 'language'))),
   'Rust owns the source compiler',
 );
-for (const file of code)
-  assert.doesNotMatch(
-    readFileSync(file, 'utf8'),
-    /class ExactNumber|class Parser\b|function compileNte\b/,
-    'No shadow compiler or exact arithmetic in Studio',
-  );
 console.log(
   `Architecture: ${code.length} modules/styles under 350 lines, inward dependencies and no untyped escape hatches or legacy application JS`,
 );

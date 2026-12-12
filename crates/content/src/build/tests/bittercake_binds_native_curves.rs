@@ -1,28 +1,9 @@
 use super::*;
 
-fn inputs() -> (BTreeMap<String, Value>, GameScenarioRequest, GearProjection) {
-    let tables = weapon_parameter_tables();
-    let request: Request = serde_json::from_slice(include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/native-gear-built-game-research.json"
-    )))
-    .unwrap();
-    let mut scenario = request.scenario;
-    scenario.actors[0].character_id = "character:1033".into();
-    scenario.actors[0].weapon_id = "weapon:fork_BitterCake".into();
-    scenario.actors[0].gear_procs.clear();
-    (
-        tables,
-        scenario,
-        GearProjection {
-            policy: GearProjectionPolicy::NativeWeaponCurveV1,
-        },
-    )
-}
-
 #[test]
 fn bittercake_binds_all_refinements_and_rejects_changed_units_or_dependencies() {
-    let (tables, mut scenario, projection) = inputs();
+    let (tables, mut scenario, projection) =
+        weapon_scenario("character:1033", "weapon:fork_BitterCake");
     assert_eq!(
         ntesim_data::weapon_definitions::lookup(&tables, "fork_BitterCake")
             .unwrap()
@@ -42,7 +23,8 @@ fn bittercake_binds_all_refinements_and_rejects_changed_units_or_dependencies() 
         assert_eq!(reports[0]["compiled_proc"]["cooldown_us"], 20_000_000);
     }
 
-    let (tables, mut scenario, projection) = inputs();
+    let (tables, mut scenario, projection) =
+        weapon_scenario("character:1033", "weapon:fork_BitterCake");
     let mut wrong_unit = tables.clone();
     *wrong_unit
         .get_mut("DT_ForkUpgradeStarDataTable")

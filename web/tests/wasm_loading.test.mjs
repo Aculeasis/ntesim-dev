@@ -1,15 +1,14 @@
+import { nativeJson } from './fixtures/native.ts';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { Worker } from 'node:worker_threads';
 import { readFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { nativeSourceFixtures } from './native_source_fixtures.mjs';
 import { NtesimWasm } from '../src/infrastructure/wasm/client.ts';
 import { installFetchFixture, wasmBytes as bytes } from './wasm_loading_fixture.mjs';
 import { validateObservations } from '../src/domain/reports/validation.ts';
-import { parseLosslessJson } from '../src/infrastructure/storage/lossless-json.ts';
 import { runNativeSuite } from './native-suite.mjs';
 
 const expected = (await NtesimWasm.create(bytes)).version();
@@ -144,19 +143,7 @@ try {
   assert.equal(exeWorker.status, 'ok');
   assert.deepEqual(exeWorker, direct.invoke('run_script', { source: exeSource }));
   assert.equal(exeWorker.data.execution.report.execution_completed, true);
-  const exeCli = fileURLToPath(
-    new URL(
-      process.platform === 'win32' ? '../../target/debug/ntesim.exe' : '../../target/debug/ntesim',
-      import.meta.url,
-    ),
-  );
-  const exeNative = spawnSync(exeCli, ['run-script', fileURLToPath(exePath)], {
-    encoding: 'utf8',
-    maxBuffer: 32 * 1024 * 1024,
-  });
-  assert.ifError(exeNative.error);
-  assert.equal(exeNative.status, 0, exeNative.stderr);
-  assert.deepEqual(exeWorker.data, parseLosslessJson(exeNative.stdout));
+  assert.deepEqual(exeWorker.data, nativeJson(['run-script', fileURLToPath(exePath)]));
   const lambSource = `options duration=12 crit=fixed;
     iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
     zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8;

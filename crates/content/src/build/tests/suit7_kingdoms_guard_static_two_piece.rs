@@ -1,27 +1,11 @@
 use crate::build::studio_projection::{BaseOverrides, Request, project as studio_project};
 use ntesim_core::formula::Ratio;
-use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-fn receipt(numerator: &str, denominator: &str) -> Value {
-    json!({"numerator": numerator, "denominator": denominator})
-}
+use super::make_receipt as receipt;
 
 fn studio_request(set_count: u32) -> Request {
     Request {
-        slot: 0,
-        content_id: "ntesim-current".into(),
-        character_id: "character:1003".into(),
-        level: 80,
-        awakening: ntesim_data::AwakeningSelection::prefix(0),
-        max_level: Some(80),
-        weapon_id: None,
-        weapon_level: None,
-        weapon_max_level: None,
-        weapon_fons: None,
-        refinement: 1,
-        set_id: Some("set:Suit7".into()),
-        set_count,
         base_overrides: BaseOverrides {
             atk: Some(100),
             hp: Some(200),
@@ -57,20 +41,12 @@ fn studio_request(set_count: u32) -> Request {
                 },
             ),
         ]),
+        ..super::studio_request("set:Suit7", set_count)
     }
 }
 
 fn native_request(set_count: u32) -> ntesim_data::stat_projection::Request {
     ntesim_data::stat_projection::Request {
-        character_id: "character:1003".into(),
-        level: 80,
-        max_level: Some(80),
-        weapon_id: None,
-        weapon_level: None,
-        weapon_max_level: None,
-        refinement: 1,
-        set_id: Some("set:Suit7".into()),
-        set_count,
         base_overrides: BTreeMap::from([
             ("AtkBase".into(), receipt("100", "1")),
             ("HPMaxBase".into(), receipt("200", "1")),
@@ -83,20 +59,12 @@ fn native_request(set_count: u32) -> ntesim_data::stat_projection::Request {
             ("HPMaxAdd".into(), receipt("1", "2")),
             ("DefAdd".into(), receipt("1", "3")),
         ]),
+        ..super::native_request("set:Suit7", set_count)
     }
 }
 
-fn equipped_native_request(
-    tables: &BTreeMap<String, serde_json::Value>,
-    coverage: &serde_json::Value,
-) -> ntesim_data::equipment::Request {
-    super::legal_native_build(
-        tables,
-        coverage,
-        "character:1020",
-        "weapon:fork_Nakupeda",
-        "set:Suit7",
-    )
+fn equipped_native_request() -> ntesim_data::equipment::Request {
+    super::legal_native_build("character:1020", "weapon:fork_Nakupeda", "set:Suit7")
 }
 
 #[test]
@@ -277,8 +245,8 @@ fn four_piece_shield_efficiency_projects_as_static_granter_bonus() {
 
 #[test]
 fn native_equipped_four_piece_projects_typed_shield_bonus() {
-    let (tables, coverage, _) = super::skill_fixture();
-    let request = equipped_native_request(&tables, &coverage);
+    let tables = ntesim_data::skill_levels::frozen::overlay_tables();
+    let request = equipped_native_request();
     let mut report = ntesim_data::equipment::compile(&tables, &request).unwrap();
     assert_eq!(
         report["known_attributes"]["ShieldEfficiency"]["receipt"],
@@ -323,14 +291,8 @@ fn native_equipped_four_piece_projects_typed_shield_bonus() {
 
 #[test]
 fn native_equipped_build_without_shield_attribute_defaults_to_zero() {
-    let (tables, coverage, _) = super::skill_fixture();
-    let request = super::legal_native_build(
-        &tables,
-        &coverage,
-        "character:1020",
-        "weapon:fork_Nakupeda",
-        "set:Suit1",
-    );
+    let tables = ntesim_data::skill_levels::frozen::overlay_tables();
+    let request = super::legal_native_build("character:1020", "weapon:fork_Nakupeda", "set:Suit1");
     let mut report = ntesim_data::equipment::compile(&tables, &request).unwrap();
     report["known_attributes"]
         .as_object_mut()

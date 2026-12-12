@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn universal_skill_level_projection_supports_sakiri_and_mint_team() {
-    let (mut tables, coverage, _) = skill_fixture();
+    let (mut tables, coverage, mut request) = skill_fixture();
     for name in ["1003AwakenEffect", "1046AwakenEffect", "1075AwakenEffect"] {
         tables.insert(
             name.into(),
@@ -30,20 +30,11 @@ fn universal_skill_level_projection_supports_sakiri_and_mint_team() {
 
     assert!(ntesim_data::AwakeningSelection::selected(1..=7).is_err());
 
-    let mut request: Request = serde_json::from_slice(include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/skill-level-built-game-research.json"
-    )))
-    .unwrap();
     request.action_projection = Some(ActionProjection {
         policy: ActionProjectionPolicy::NativeSkillLevelV1,
     });
 
-    let sakiri_build_req: equipment::Request = serde_json::from_slice(include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../examples/build-stats.json"
-    )))
-    .unwrap();
+    let sakiri_build_req = sample_build();
 
     let mut sakiri_levels = BTreeMap::new();
     sakiri_levels.insert("GA_Sagiri_Melee".into(), 1);

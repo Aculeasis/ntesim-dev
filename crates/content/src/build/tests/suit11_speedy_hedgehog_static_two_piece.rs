@@ -1,6 +1,5 @@
 use crate::formula::Ratio;
-use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use serde_json::json;
 
 const SET_ID: &str = "set:Suit11";
 const TWO_PIECE_PACK: &str = "GetEfficiency_2";
@@ -8,63 +7,17 @@ const FOUR_PIECE_BUFF_CLASS: &str = "Buff_Equipment_GetEfficiency2_4";
 
 fn studio_request(set_count: u32) -> crate::build::studio_projection::Request {
     crate::build::studio_projection::Request {
-        slot: 0,
-        content_id: "ntesim-current".into(),
-        character_id: "character:1003".into(),
-        level: 80,
-        awakening: ntesim_data::AwakeningSelection::prefix(0),
-        max_level: Some(80),
-        weapon_id: None,
-        weapon_level: None,
-        weapon_max_level: None,
-        weapon_fons: None,
-        refinement: 1,
-        set_id: Some(SET_ID.into()),
-        set_count,
         base_overrides: Default::default(),
-        additive_stats: BTreeMap::new(),
+        ..super::studio_request(SET_ID, set_count)
     }
-}
-
-fn native_tables() -> (BTreeMap<String, Value>, Value) {
-    let (tables, coverage, _) = super::skill_fixture();
-    (tables, coverage)
-}
-
-fn speedy_hedgehog_native_request(
-    tables: &BTreeMap<String, Value>,
-    coverage: &Value,
-) -> ntesim_data::equipment::Request {
-    super::legal_native_build(
-        tables,
-        coverage,
-        "character:1003",
-        "weapon:fork_mofeikesi",
-        SET_ID,
-    )
 }
 
 #[test]
 fn two_piece_static_pack_projects_exact_charge_efficiency() {
     let tables = ntesim_data::stat_projection::frozen_tables();
     let compile = |set_count: u32| {
-        ntesim_data::stat_projection::compile(
-            tables,
-            &ntesim_data::stat_projection::Request {
-                character_id: "character:1003".into(),
-                level: 80,
-                max_level: Some(80),
-                weapon_id: None,
-                weapon_level: None,
-                weapon_max_level: None,
-                refinement: 1,
-                set_id: Some(SET_ID.into()),
-                set_count,
-                base_overrides: BTreeMap::new(),
-                additive_attributes: BTreeMap::new(),
-            },
-        )
-        .unwrap()["attributes"]["ChargeGetEfficiencyBase"]
+        ntesim_data::stat_projection::compile(tables, &super::native_request(SET_ID, set_count))
+            .unwrap()["attributes"]["ChargeGetEfficiencyBase"]
             .clone()
     };
     let below = compile(1);
@@ -141,57 +94,28 @@ fn frozen_suit11_rows_bind_static_two_piece_and_unresolved_four_piece() {
 
 #[test]
 fn native_build_applies_static_charge_efficiency_two_piece() {
-    let (tables, coverage) = native_tables();
-    let report = ntesim_data::equipment::compile(
+    let tables = ntesim_data::skill_levels::frozen::overlay_tables();
+    let report = super::assert_two_piece_pack(
         &tables,
-        &speedy_hedgehog_native_request(&tables, &coverage),
-    )
-    .unwrap();
-    assert_eq!(report["set_id"], SET_ID);
+        SET_ID,
+        TWO_PIECE_PACK,
+        "ChargeGetEfficiencyBase",
+        super::make_receipt("3", "25"),
+    );
+    // The 3/25 contribution adds to a native base of one.
     assert_eq!(
         report["known_attributes"]["ChargeGetEfficiencyBase"]["receipt"],
-        json!({"numerator": "28", "denominator": "25"})
-    );
-    let two_piece = report["contributions"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|contribution| {
-            contribution["category"] == "set_unconditional_pack" && contribution["threshold"] == 2
-        })
-        .expect("two-piece set pack contribution missing");
-    assert_eq!(
-        two_piece["attributes"]["ChargeGetEfficiencyBase"],
-        json!({"numerator": "3", "denominator": "25"}),
-        "the pack contributes exactly +0.12; the native 1/1 base stays outside the contribution"
-    );
-    assert!(
-        two_piece["evidence"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|entry| entry["row"] == TWO_PIECE_PACK)
+        super::make_receipt("28", "25")
     );
 }
 
 #[test]
 fn native_build_marks_four_piece_unresolved_with_threshold() {
-    let (tables, coverage) = native_tables();
-    let report = ntesim_data::equipment::compile(
-        &tables,
-        &speedy_hedgehog_native_request(&tables, &coverage),
-    )
-    .unwrap();
-    let four_piece = report["unresolved_set_buffs"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|effect| effect["threshold"] == 4)
-        .expect("four-piece unresolved set buff missing");
-    let buff = four_piece["buff"]["ObjectPath"].as_str().unwrap();
-    assert!(buff.contains(FOUR_PIECE_BUFF_CLASS));
-    let description = four_piece["description"].as_str().unwrap();
-    assert!(description.contains("Increases all allies' ATK by 15%"));
+    super::assert_dynamic_four_piece(
+        SET_ID,
+        FOUR_PIECE_BUFF_CLASS,
+        "Increases all allies' ATK by 15%",
+    );
 }
 
 #[test]
@@ -224,17 +148,5 @@ fn charge_efficiency_two_piece_stacks_additively_with_studio_addition() {
 
 #[test]
 fn invalid_studio_configurations_reject() {
-    let tables = ntesim_data::stat_projection::frozen_tables();
-    let over_count = crate::build::studio_projection::project(tables, &studio_request(5));
-    assert!(
-        over_count
-            .unwrap_err()
-            .contains("set count must be in 0..=4")
-    );
-    let mut missing_set = studio_request(2);
-    missing_set.set_id = None;
-    assert!(crate::build::studio_projection::project(tables, &missing_set).is_err());
-    let mut unknown_set = studio_request(2);
-    unknown_set.set_id = Some("set:Suit999".into());
-    assert!(crate::build::studio_projection::project(tables, &unknown_set).is_err());
+    super::assert_invalid_studio_sets(studio_request);
 }

@@ -3,7 +3,7 @@ use crate::simulation::GameActorConfig;
 
 #[test]
 fn bit_game_binds_five_curves_and_rejects_changed_units() {
-    let tables: BTreeMap<String, Value> = weapon_parameter_tables();
+    let tables: BTreeMap<String, Value> = weapon_projection_tables();
     let item = ntesim_data::weapon_definitions::lookup(&tables, "fork_BitGame")
         .unwrap()
         .1;
@@ -14,16 +14,7 @@ fn bit_game_binds_five_curves_and_rejects_changed_units() {
         "ECharacterGroupType::CHARACTER_GROUP_TYPE_ONE"
     );
     assert_eq!(item["ElementData"]["ExclusiveCharacterIDArray"], json!([]));
-    let mut actor: GameActorConfig = serde_json::from_value(json!({
-        "slot": 0, "character_id": "character:1055", "character_level": 80, "awakening": [],
-        "purchased_skill_level": 8, "initial_hp": 1, "initial_hp_max": 1, "initial_energy": 0,
-        "energy_capacity": 100, "weapon_id": "weapon:fork_BitGame", "weapon_tier": 1,
-        "static_stats": {
-            "base_atk": 1, "atk": "1/1", "hp": 1, "def": 1,
-            "crit_rate": "0/1", "crit_damage_bonus": "0/1"
-        }
-    }))
-    .unwrap();
+    let mut actor: GameActorConfig = projection_wearer("character:1055", "weapon:fork_BitGame");
 
     let expected_off_field_atk_base = [(1, 10), (11, 100), (3, 25), (13, 100), (7, 50)];
     let expected_off_field_atk_per_stack = [(1, 50), (23, 1000), (13, 500), (29, 1000), (4, 125)];

@@ -2,7 +2,6 @@ use crate::build::studio_projection::project as project_studio;
 use crate::formula::Ratio;
 use crate::simulation::ExactFraction;
 use serde_json::json;
-use std::collections::BTreeMap;
 
 const SET_ID: &str = "set:Suit9";
 const FOUR_PIECE_PACK: &str = "Heal_4";
@@ -50,14 +49,8 @@ fn frozen_suit9_rows_bind_static_four_piece() {
 
 #[test]
 fn native_build_applies_static_heal_four_piece() {
-    let (tables, coverage, _) = super::skill_fixture();
-    let request = super::legal_native_build(
-        &tables,
-        &coverage,
-        "character:1003",
-        "weapon:fork_mofeikesi",
-        SET_ID,
-    );
+    let tables = ntesim_data::skill_levels::frozen::overlay_tables();
+    let request = super::equipped_set_request(SET_ID);
     let report =
         ntesim_data::equipment::compile(&tables, &request).expect("Suit9 native build compiles");
     assert_eq!(report["set_id"], SET_ID);
@@ -104,29 +97,16 @@ fn native_build_applies_static_heal_four_piece() {
     // build in the 2pc file's native test.
 }
 
-fn data_request(set_count: u32) -> ntesim_data::stat_projection::Request {
-    ntesim_data::stat_projection::Request {
-        character_id: "character:1003".into(),
-        level: 80,
-        max_level: Some(80),
-        weapon_id: None,
-        weapon_level: None,
-        weapon_max_level: None,
-        refinement: 1,
-        set_id: Some(SET_ID.into()),
-        set_count,
-        base_overrides: BTreeMap::new(),
-        additive_attributes: BTreeMap::new(),
-    }
-}
-
 #[test]
 fn four_piece_static_projection_applies_at_threshold() {
     let tables = ntesim_data::stat_projection::frozen_tables();
     let zero = ExactFraction::new(0, 1).unwrap();
     for count in [1u32, 2, 3, 4] {
-        let report = ntesim_data::stat_projection::compile(tables, &data_request(count))
-            .expect("static projection compiles");
+        let report = ntesim_data::stat_projection::compile(
+            tables,
+            &super::native_request("set:Suit9", count),
+        )
+        .expect("static projection compiles");
         let attributes = report["attributes"]
             .as_object()
             .expect("attributes present");
@@ -244,7 +224,7 @@ fn heal_up_sums_within_single_zone_not_multiplicatively() {
         },
         "the manual additive stands alone below the 4pc threshold"
     );
-    let mut native = data_request(4);
+    let mut native = super::native_request("set:Suit9", 4);
     native.additive_attributes.insert(
         "HealUp".into(),
         json!({"numerator": "1", "denominator": "4"}),
@@ -256,7 +236,7 @@ fn heal_up_sums_within_single_zone_not_multiplicatively() {
         json!({"numerator": "9", "denominator": "20"}),
         "the data layer composes HealUp additively too"
     );
-    let mut native_below = data_request(3);
+    let mut native_below = super::native_request("set:Suit9", 3);
     native_below.additive_attributes.insert(
         "HealUp".into(),
         json!({"numerator": "1", "denominator": "4"}),

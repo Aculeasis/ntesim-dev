@@ -6,7 +6,14 @@ fn registered_native_weapon_projections_satisfy_runtime_validation() {
     let projection = GearProjection {
         policy: GearProjectionPolicy::NativeWeaponCurveV1,
     };
+    let mut ids = BTreeSet::new();
+    assert!(!gear::WEAPON_ADAPTERS.is_empty());
     for adapter in gear::WEAPON_ADAPTERS {
+        assert!(
+            ids.insert(adapter.weapon_id),
+            "duplicate {}",
+            adapter.weapon_id
+        );
         for tier in [1, 5] {
             let mut scenario = request.scenario.clone();
             let actor = &mut scenario.actors[0];

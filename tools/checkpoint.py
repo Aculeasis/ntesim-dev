@@ -66,24 +66,28 @@ def package_test_inputs(root, package_name, files):
     prefixes = [f"crates/{pkg_dirs[pkg]}/" for pkg in closure if pkg in pkg_dirs]
     exact = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml", "tools/cargo.py",
              "tools/cargo_workspace.py", "tools/checkpoint.py", "tools/cpu_limit.py", "tools/tool_output.py"}
-    if closure.intersection({"ntesim-data", "ntesim-content", "ntesim-research", "ntesim-cli", "ntesim-wasm"}):
-        prefixes.append("data/")
-        prefixes.append("presets/")
-    if closure.intersection({"ntesim-research", "ntesim-cli"}):
-        prefixes.extend(["fixtures/", "research/", "reviews/"])
-    if "ntesim-cli" in closure:
-        prefixes.append("examples/")
+    if "ntesim-data" in closure:
+        prefixes.extend(("data/", "presets/research/"))
+        exact.update(("examples/build-stats.json", "reviews/s1-mint-a0/build.json"))
+    if "ntesim-content" in closure:
+        prefixes.extend(("examples/", "presets/"))
+    if "ntesim-research" in closure:
+        prefixes.extend(("fixtures/", "research/", "reviews/"))
     pfx = tuple(prefixes)
     return {path: value for path, value in files.items() if path in exact or path.startswith(pfx)}
 
 
+def executable_identity(command):
+    binary = shutil.which(command)
+    if not binary:
+        return None
+    stat = Path(binary).stat()
+    return [str(Path(binary).resolve()), stat.st_size, stat.st_mtime_ns]
+
+
 def package_check_key(root, package_name, files):
     inputs = package_test_inputs(root, package_name, files)
-    binary = shutil.which(sys.executable)
-    identity = None
-    if binary:
-        stat = Path(binary).stat()
-        identity = [str(Path(binary).resolve()), stat.st_size, stat.st_mtime_ns]
+    identity = executable_identity(sys.executable)
     environment = check_environment_fingerprint(root)
     value = {"version": VERSION, "root": str(root.resolve()), "package": package_name,
              "files": inputs, "environment": environment, "python": sys.version, "binary": identity}
@@ -207,10 +211,16 @@ def game_script_checks(root, changed, *, full):
             and not re.fullmatch(r"examples/synthetic-[^/]*\.nte", path) and (root / path).is_file()]
 
 
+def is_scenario_fixture(name):
+    return name.startswith(("examples/", "presets/studio/", "presets/native/")) and name.endswith((".nte", ".json"))
+
+
 def affected_packages(root, changed, bundled, all_packages, wasm):
     owners = {name.split("/")[1] for name in changed if name.startswith("crates/") and len(name.split("/")) > 2}
-    if bundled:
+    if bundled or "examples/build-stats.json" in changed:
         owners.add("data")
+    if any(is_scenario_fixture(name) for name in changed):
+        owners.add("content")
     if all_packages or any(name in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml")
                            for name in changed):
         owners = {path.name for path in (root / "crates").iterdir() if (path / "Cargo.toml").is_file()}
@@ -236,8 +246,9 @@ def check_plan(root, changed, *, full=False, wasm_smoke=False):
     rust_source = full or any(name.endswith(".rs") or name.startswith(".cargo/") or name in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml")
                or name.startswith("crates/") and name.endswith("Cargo.toml") for name in changed)
     bundled = any(name.startswith("presets/research/") and name.endswith((".csv", ".json")) for name in changed)
-    csv_fixtures = any(name.startswith("crates/") and "/tests/fixtures/" in name and name.endswith(".csv") for name in changed)
-    rust = rust_source or bundled or csv_fixtures
+    fixtures = any(is_scenario_fixture(name) or name.startswith("crates/") and "/tests/fixtures/" in name
+                   for name in changed)
+    rust = rust_source or bundled or fixtures
     runtime = full or any(name.startswith("crates/") and "/tests/" not in name and not name.endswith("/tests.rs")
                   and name.endswith((".rs", "Cargo.toml"))
                   or name.startswith(".cargo/")
@@ -246,6 +257,8 @@ def check_plan(root, changed, *, full=False, wasm_smoke=False):
     scenarios = any(name.startswith(("examples/", "presets/")) and not name.endswith(".md") for name in changed)
     # Check browser integration when its API or delivery boundary is affected.
     browser, wasm = browser_boundaries(changed, full=full, wasm_smoke=wasm_smoke)
+    parity = browser or any(name in ("tools/verify_wasm_parity.py", "tools/verification_engine.py") for name in changed)
+    wasm = wasm or parity or "tools/wasm_bindings.py" in changed
     deleted_configs = {name for name in changed if name.startswith("configs/") and not (root / name).exists()}
     tooling = any(name.startswith(("tools/", "tests/", ".codex/", ".githooks/"))
                   or name == ".github/workflows/deploy-pages.yml"
@@ -254,7 +267,7 @@ def check_plan(root, changed, *, full=False, wasm_smoke=False):
                and not name.startswith(("crates/", "data/", "docs/", "openspec/", ".agents/", "examples/", "presets/", "web/", "tools/",
                                         ".cargo/", "tests/", ".codex/", ".githooks/", "reviews/", "research/", "fixtures/", "licenses/"))
                and name not in deleted_configs
-               and name not in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".gitattributes", ".gitignore",
+               and name not in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "clippy.toml", ".gitattributes", ".gitignore",
                                 "LICENSE", "NOTICE", ".github/workflows/deploy-pages.yml")]
     if unknown:
         raise ValueError("classify new checkpoint inputs before committing: " + ", ".join(unknown[:10]))
@@ -279,14 +292,14 @@ def check_plan(root, changed, *, full=False, wasm_smoke=False):
         commands.append(check("rust-architecture", ["python", "tools/python_tests.py",
                                                     "--pattern", "test_architecture.py"]))
     if rust or model_inputs:
-        affected = affected_packages(root, changed, bundled, full or model_inputs, wasm)
+        affected = affected_packages(root, changed, bundled, full or model_inputs, wasm or fixtures)
         args = ["python", "tools/cargo.py", "test", "--locked", "--offline"]
         for package in sorted(affected):
             args += ["-p", package]
         commands.append(check("rust-tests", args))
-        if rust_source:
-            commands.append(check("rust-quality", ["python", "tools/cargo.py", "clippy", "--workspace",
-                                                   "--all-targets", "--locked", "--offline", "--", "-D", "warnings"]))
+    if rust_source or "clippy.toml" in changed:
+        commands.append(check("rust-quality", ["python", "tools/cargo.py", "clippy", "--workspace",
+                                               "--all-targets", "--locked", "--offline", "--", "-D", "warnings"]))
     if runtime or data or scenarios or wasm:
         commands.append(check("native-build", ["python", "tools/cargo.py", "build", "-p", "ntesim-cli", "--locked", "--offline"]))
         commands.extend(game_script_checks(root, changed, full=full))
@@ -295,10 +308,11 @@ def check_plan(root, changed, *, full=False, wasm_smoke=False):
                                             "--target", "wasm32-unknown-unknown", "--locked", "--offline"]))
     if browser:
         commands.append(check("web-types", ["node", "tools/web.mjs", "check"]))
-        # Full parity is retained for web changes and explicit integration runs.
+    if parity:
         commands.append(check("parity-inputs", ["python", "tools/verification_engine.py", "--prepare-batch-inputs"]))
         commands.append(check("native-wasm-parity", ["python", "tools/verify_wasm_parity.py", "--output",
                                                     "cache/verification/checkpoint-wasm-parity.json"]))
+    if browser:
         commands.append(check("web-tests", ["node", "tools/web.mjs", "test"],
                               {"NTESIM_VERIFY_NATIVE": "1", "NTESIM_VERIFY_WEAPON": "",
                                "NTESIM_TEST_LOOPBACK": ""}))
@@ -350,16 +364,15 @@ def check_inputs(item, files, root=ROOT):
     if name == "rust-format":
         prefixes = ("crates/",)
         exact = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "rustfmt.toml", ".rustfmt.toml"}
-    elif name == "rust-quality":
-        prefixes = ("crates/",)
-        exact = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "tests/test_architecture.py",
-                 "tools/cargo.py"}
     elif name in ("web-types", "web-format"):
         prefixes = ("web/", "crates/wasm/js/", "examples/", "presets/")
         exact = {path for path in files if path.startswith("tools/") and path.endswith((".mjs", ".js", ".mts"))}
-    elif name == "rust-tests":
+    elif name in ("rust-tests", "rust-quality"):
         prefixes = ("crates/", "data/", "examples/", "presets/", "fixtures/", "research/", "reviews/")
-        exact = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "tools/cargo.py"}
+        exact = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "tools/cargo.py",
+                 ".cargo/config.toml", "tools/cargo_workspace.py"}
+        if name == "rust-quality":
+            exact.add("clippy.toml")
     elif name.startswith("oracle:") or name == "native-wasm-parity":
         prefixes = ("crates/", "data/", "examples/", "presets/", "fixtures/", "research/", "reviews/")
         exact = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml"}
@@ -376,22 +389,28 @@ def check_inputs(item, files, root=ROOT):
     else:
         return None
     exact.update(("tools/checkpoint.py", "tools/cpu_limit.py", "tools/tool_output.py"))
-    if name in ("rust-tests", "rust-quality"):
-        exact.update((".cargo/config.toml", "tools/cargo_workspace.py"))
     if name in ("web-types", "web-format"):
         exact.add("tools/studio_build.py")
     return {path: value for path, value in files.items() if path in exact or path.startswith(prefixes)}
 
 
 def artifact_inputs(root, item):
-    if item["name"] not in ("web-tests", "wasm-smoke", "native-wasm-parity", "native-build", "wasm-build") and not item["name"].startswith("oracle:"):
-        return {}
     native = "target/debug/ntesim.exe" if os.name == "nt" else "target/debug/ntesim"
-    names = () if item["name"] == "wasm-build" else (native,)
-    if item["name"] not in ("oracle:tools/verify_game_runner_cli.py", "native-build"):
-        names += ("target/wasm-bindgen/ntesim_wasm_bg.wasm", "target/wasm-bindgen/bindings.js")
-    if item["name"] == "native-wasm-parity":
-        names += ("cache/reviews/q10-research-batch/pilot-request.json",)
+    name = item["name"]
+    names = []
+    if name in ("web-tests", "wasm-smoke", "native-wasm-parity", "native-build", "wasm-build") or name.startswith("oracle:"):
+        if name != "wasm-build":
+            names.append(native)
+        if name not in ("oracle:tools/verify_game_runner_cli.py", "native-build"):
+            names.extend(("target/wasm-bindgen/ntesim_wasm_bg.wasm", "target/wasm-bindgen/bindings.js"))
+    if name == "native-wasm-parity":
+        names.append("cache/reviews/q10-research-batch/pilot-request.json")
+    if name in ("web-format", "web-types", "web-tests", "wasm-smoke"):
+        modules = "cache/web/node_modules/"
+        launcher = {"web-format": "prettier/bin/prettier.cjs", "web-types": "typescript/bin/tsc"}
+        names.extend((modules + ".package-lock.json", modules + launcher.get(name, "tsx/dist/cli.mjs")))
+        if name in ("web-tests", "wasm-smoke"):
+            names.append(modules + "tsx/dist/loader.mjs")
     artifacts = {}
     for name in names:
         path = root / name
@@ -443,11 +462,15 @@ def check_key(root, item, files):
     artifacts = artifact_inputs(root, item)
     if item["name"] in BUILD_PACKAGES and None in artifacts.values():
         return None
-    binary = shutil.which(sys.executable if item["command"][0] == "python" else item["command"][0])
-    identity = None
-    if binary:
-        stat = Path(binary).stat()
-        identity = [str(Path(binary).resolve()), stat.st_size, stat.st_mtime_ns]
+    command = item["command"][0]
+    identity = [executable_identity(sys.executable if command == "python" else command)]
+    if item["name"] == "native-wasm-parity":
+        identity.append(executable_identity("node"))
+    if item["name"] == "wasm-build":
+        suffix = ".exe" if os.name == "nt" else ""
+        for tool in ("wasm-bindgen", "wasm-opt"):
+            local = root / "cache" / tool / "bin" / (tool + suffix)
+            identity.append(executable_identity(str(local) if local.is_file() else tool))
     environment = check_environment_fingerprint(root)
     value = {"version": VERSION, "root": str(root.resolve()), "check": item, "files": inputs,
              "artifacts": artifacts, "environment": environment,

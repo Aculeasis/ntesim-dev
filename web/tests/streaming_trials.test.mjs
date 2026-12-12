@@ -1,5 +1,5 @@
+import { wasmBytes as bytes } from './fixtures/wasm.ts';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { SimulationController } from '../src/infrastructure/worker/controller.ts';
 import {
   checkChunkRanges,
@@ -12,15 +12,9 @@ import {
 } from './parallel-trial-cases.mjs';
 import { engine, getPresetSource } from './native-compiler.ts';
 import { createReplay } from '../src/domain/replay/model.ts';
-import { installControlledTrialWorker } from './fixtures/controlled_trial_worker.mjs';
+import { installControlledTrialWorker, trialSource } from './fixtures/controlled_trial_worker.mjs';
 
-const bytes = fs.readFileSync(
-  new URL('../../target/wasm-bindgen/ntesim_wasm_bg.wasm', import.meta.url),
-);
-const source = `options duration=10 iteration=51 seed=42 crit=random;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-target hp=100000000 def=0 resist%=0; active mint;
-while .time < 3 { mint attack; wait(1); }`;
+const source = trialSource(51);
 const compiled = engine.compileSource(source).compiled;
 assert.ok(compiled);
 const direct = Array.from({ length: compiled.trials }, (_, i) =>
@@ -173,7 +167,7 @@ try {
   );
   const retried = await controller.execute('SIMULATE_NTE', { source });
   assert.deepEqual(retried.samples, result.samples);
-  const failedSource = source.replace('while .time < 3 { mint attack; wait(1); }', 'mint burst;');
+  const failedSource = trialSource(51, 'mint burst;');
   await checkOrderedFailures(controller, delivery, source, failedSource, sequential, summarize);
   const failedCompiled = engine.compileSource(failedSource).compiled;
   const failed = await controller.execute('EXPORT_SOURCE_REPORT', {

@@ -3,6 +3,7 @@ import subprocess
 import sys
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 from verification_workspace import CACHE, ROOT, output_directory, temporary_directory
 
 

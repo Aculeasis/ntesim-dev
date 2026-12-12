@@ -1,7 +1,6 @@
 use super::*;
 use crate::simulation::metadata::InputActionRole;
 use crate::simulation::tests::support::run_completed;
-use ntesim_core::combat::{BreakDamageRequest, break_damage};
 use serde_json::json;
 
 fn fixture() -> GameScenarioRequest {
@@ -35,13 +34,7 @@ fn crowbar_buffs(report: &serde_json::Value) -> Vec<serde_json::Value> {
 use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
-    serde_json::from_value(json!({
-        "slot":0,"character_id":"character:1052","initial_hp":1,"initial_hp_max":1,"initial_energy":0,
-        "energy_capacity":100,"weapon_id":"weapon:fork_Crowbar","weapon_tier":1,
-        "static_stats":{"base_atk":1,"atk":"1/1","hp":1,"def":1,
-        "crit_rate":"0/1","crit_damage_bonus":"0/1"}
-    }))
-    .unwrap()
+    super::support::projection_wearer("character:1052", "weapon:fork_Crowbar")
 }
 
 #[test]
@@ -215,68 +208,4 @@ fn crowbar_buff_expires_and_regrants_after_expiry() {
     let buffs = crowbar_buffs(&report);
     assert_eq!(buffs.len(), 1);
     assert_eq!(buffs[0]["duration"]["expires_at_us"], 105_000_000);
-}
-
-#[test]
-fn crowbar_break_intensity_joins_break_damage_zone_additively() {
-    let base = BreakDamageRequest {
-        base_break: 91.0,
-        intensity: 300.0,
-        original_cap: 45.0,
-        attacker_level: 1,
-        enemy_defense: 654.0,
-        resistance: 0.20,
-        extra_bonus: 0.0,
-        shred: 0.0,
-        ignore: 0.0,
-        special: 1.0,
-    };
-    let plain = break_damage(&base).unwrap();
-    let boosted = break_damage(&BreakDamageRequest {
-        intensity: 390.0,
-        ..base
-    })
-    .unwrap();
-    let expected_zone_ratio = (1.0 + 390.0 / 300.0) / (1.0 + 300.0 / 300.0);
-    assert!((boosted / plain - expected_zone_ratio).abs() < 1e-12);
-    assert!((expected_zone_ratio - 1.15).abs() < 1e-12);
-    assert!((boosted / plain - 1.30).abs() > 1e-9);
-}
-
-#[test]
-fn crowbar_zone_math_t3_t5_hand_derived() {
-    // Hand-derived from frozen buff_Crowbar_Unbal (T3 = 126, T5 = 162 points):
-    // the bonus points join the break damage zone additively as
-    // 1 + BI/300 + break_bonus_sum (COMBAT_FORMULA_CONTRACT section 5).
-    // T3: (1 + 426/300) / (1 + 300/300) = 2.42/2 = 1.21.
-    // T5: (1 + 462/300) / (1 + 300/300) = 2.54/2 = 1.27.
-    // A multiplicative misreading ("+126%") would give 1.42 and 1.54 instead.
-    // This independent core oracle complements the continuing content capture.
-    let base = || BreakDamageRequest {
-        base_break: 91.0,
-        intensity: 300.0,
-        original_cap: 45.0,
-        attacker_level: 1,
-        enemy_defense: 654.0,
-        resistance: 0.20,
-        extra_bonus: 0.0,
-        shred: 0.0,
-        ignore: 0.0,
-        special: 1.0,
-    };
-    let plain = break_damage(&base()).unwrap();
-    let t3 = break_damage(&BreakDamageRequest {
-        intensity: 426.0,
-        ..base()
-    })
-    .unwrap();
-    assert!((t3 / plain - 1.21).abs() < 1e-12);
-    assert!((t3 / plain - 1.42).abs() > 1e-9);
-    let t5 = break_damage(&BreakDamageRequest {
-        intensity: 462.0,
-        ..base()
-    })
-    .unwrap();
-    assert!((t5 / plain - 1.27).abs() < 1e-12);
-    assert!((t5 / plain - 1.54).abs() > 1e-9);
 }

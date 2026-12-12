@@ -3,7 +3,7 @@ use crate::simulation::GameActorConfig;
 
 #[test]
 fn echoes_on_hold_binds_six_native_curves_at_each_refinement() {
-    let tables: BTreeMap<String, Value> = weapon_parameter_tables();
+    let tables: BTreeMap<String, Value> = weapon_projection_tables();
     let item = ntesim_data::weapon_definitions::lookup(&tables, "fork_elyms")
         .unwrap()
         .1;
@@ -29,12 +29,7 @@ fn echoes_on_hold_binds_six_native_curves_at_each_refinement() {
             "buff_Elyms_Penetrate_Dur",
         ]
     );
-    let mut actor: GameActorConfig = serde_json::from_value(json!({
-        "slot":0,"character_id":"character:1020","initial_hp":1,"initial_hp_max":1,"initial_energy":0,
-        "energy_capacity":100,"weapon_id":"weapon:fork_elyms","weapon_tier":1,
-        "static_stats":{"base_atk":1,"atk":"1/1","hp":1,"def":1,
-        "crit_rate":"0/1","crit_damage_bonus":"0/1"}
-    })).unwrap();
+    let mut actor: GameActorConfig = projection_wearer("character:1020", "weapon:fork_elyms");
     actor.character_id = "character:1019".into();
     assert!(
         crate::weapons::echoes_on_hold::projection::project(
@@ -125,7 +120,7 @@ fn echoes_on_hold_binds_six_native_curves_at_each_refinement() {
 
 #[test]
 fn echoes_on_hold_maxed_stats_contribute_570_base_atk_and_24_crit_rate() {
-    let tables: BTreeMap<String, Value> = weapon_parameter_tables();
+    let tables: BTreeMap<String, Value> = weapon_projection_tables();
     let compiled = ntesim_data::weapon::compile(
         &tables,
         &ntesim_data::weapon::Request {

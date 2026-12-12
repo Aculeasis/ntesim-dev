@@ -6,12 +6,7 @@ use serde_json::json;
 use crate::simulation::tests::support::make_action;
 
 fn blackbird_energy_basis(charge_milli: u64) -> serde_json::Value {
-    let mut left = charge_milli;
-    let mut right = 1000;
-    while right != 0 {
-        (left, right) = (right, left % right);
-    }
-    json!(format!("{}/{}", charge_milli / left, 1000 / left))
+    super::support::reduced_ratio(charge_milli, 1000)
 }
 
 pub(super) const CHAIN_STARTS: [u64; 6] = [0, 785_620, 1_578_963, 3_427_968, 4_875_378, 5_940_361];

@@ -145,14 +145,7 @@ fn compilation_also_rejects_duplicate_options_in_direct_ast_inputs() {
 
 #[test]
 fn all_public_preset_options_compile_in_rust() {
-    for source in [
-        include_str!("../../../../presets/studio/s1.nte"),
-        include_str!("../../../../presets/studio/s2.nte"),
-        include_str!("../../../../presets/studio/s3.nte"),
-        include_str!("../../../../presets/studio/s4.nte"),
-        include_str!("../../../../presets/studio/s5.nte"),
-        include_str!("../../../../presets/studio/language-reference.nte"),
-    ] {
+    for source in super::tests::PRESET_EXAMPLES {
         assert!(compile_options(&parse_nte(source).unwrap()).is_ok());
     }
 }

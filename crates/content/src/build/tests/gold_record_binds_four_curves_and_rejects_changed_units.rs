@@ -3,7 +3,7 @@ use crate::simulation::GameActorConfig;
 
 #[test]
 fn gold_record_binds_four_curves_and_rejects_changed_units() {
-    let tables: BTreeMap<String, Value> = weapon_parameter_tables();
+    let tables: BTreeMap<String, Value> = weapon_projection_tables();
     let item = ntesim_data::weapon_definitions::lookup(&tables, "fork_GoldRecord")
         .unwrap()
         .1;
@@ -17,16 +17,7 @@ fn gold_record_binds_four_curves_and_rejects_changed_units() {
         item["ElementData"]["ExclusiveCharacterIDArray"],
         json!(["1072"])
     );
-    let mut actor: GameActorConfig = serde_json::from_value(json!({
-        "slot": 0, "character_id": "character:1072", "character_level": 80, "awakening": [],
-        "purchased_skill_level": 8, "initial_hp": 1, "initial_hp_max": 1, "initial_energy": 0,
-        "energy_capacity": 100, "weapon_id": "weapon:fork_GoldRecord", "weapon_tier": 1,
-        "static_stats": {
-            "base_atk": 1, "atk": "1/1", "hp": 1, "def": 1,
-            "crit_rate": "0/1", "crit_damage_bonus": "0/1"
-        }
-    }))
-    .unwrap();
+    let mut actor: GameActorConfig = projection_wearer("character:1072", "weapon:fork_GoldRecord");
 
     let expected_atk = [(6, 25), (3, 10), (9, 25), (21, 50), (12, 25)];
     let expected_qte = [(33, 50), (33, 40), (99, 100), (231, 200), (33, 25)];
