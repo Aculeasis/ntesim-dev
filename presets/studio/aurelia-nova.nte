@@ -1,0 +1,59 @@
+# Aurelia · Triple Psyche Nova
+# Curated comparison profile: see teams.md for exact stat-line values and assumptions.
+options iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# aurelia: 15 useful lines; recipe=crit; main=cd:.6.
+# C: cr,cd,dmg; III x4: cr,cd; IV: cr,cd; II: cr / cd.
+aurelia char lvl=80/80 awakening=[1,2,3,4,5,6] talent=8,8,8 qte=8;
+aurelia add weapon=fork_whale refine=1 lvl=80/80;
+aurelia add cartridge=devilsbloodcurse count=4;
+aurelia add stats hp=5600 atk=420 cr%=0.28 cd%=1.16 dmg%=0.1 atk%=0.4;
+# daffodil: 15 useful lines; recipe=ci; main=ci:180.
+# C: ci,cr,dmg; III x4: ci,atk; IV: ci,atk; II: ci / atk.
+daffodil char lvl=80/80 awakening=[1] talent=8,8,8 qte=8;
+daffodil add weapon=fork_blackbook refine=1 lvl=80/80;
+daffodil add cartridge=diabolos count=4;
+daffodil add stats hp=5600 atk=420 ci=348 atk%=0.225 cr%=0.1 dmg%=0.1 chaos%=0.4;
+# haniel: 15 useful lines; recipe=support; main=atk%:.375.
+# C: atk,cr,dmg; III x4: atk,cr; IV: atk,cr; II: atk / cr.
+haniel char lvl=80/80 awakening=[1,2,3,4,5,6] talent=8,8,8 qte=8;
+haniel add weapon=fork_bitgame refine=1 lvl=80/80;
+haniel add cartridge=speedyhedgehog count=4;
+haniel add stats hp=5600 atk=420 atk%=1.125 cr%=0.28 dmg%=0.1;
+# fadia: 15 useful lines; recipe=hp-bi; main=bi:180.
+# C: bi,cr,dmg; III x4: bi,hp%; IV: bi,hp%; II: bi / hp%.
+fadia char lvl=80/80 awakening=[1] talent=8,8,8 qte=8;
+fadia add weapon=fork_tuansanlang refine=1 lvl=80/80;
+fadia add cartridge=tinybigadventure count=4;
+fadia add stats hp=5600 atk=420 bi=348 hp%=0.345 cr%=0.1 dmg%=0.1;
+# Common stationary, control-susceptible Boss dummy; no incoming attacks or assumed parries.
+target lvl=80 hp=1000000000 max_hp=1000000000 def=1080 resist%=0.2 boss=true control_immune=false original_atk=1000 break_gauge=30 max_break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+
+active aurelia;
+let next_support = 0;
+let next_nova = 0;
+while 1 {
+  if .time >= next_support && (.haniel.burst.ready || .haniel.skill.ready) {
+    haniel swap;
+    if .haniel.burst.ready { haniel burst; }
+    if .haniel.skill.ready { haniel skill; }
+    aurelia swap;
+    next_support = .time + 12;
+  }
+  if .time >= next_nova && .daffodil.support.ready {
+    # Aurelia's Cycle starts Nova; its delayed hits and both stat drains can settle off field.
+    daffodil swap;
+    next_nova = .time + 6;
+    if .daffodil.burst.ready { daffodil burst; }
+    if .daffodil.skill.ready { daffodil skill; }
+    # Take a short Break pass with Fadia when her Burst is funded.
+    if .fadia.burst.ready {
+      fadia swap;
+      if .fadia.skill.ready { fadia skill; }
+      fadia burst;
+    }
+    aurelia swap;
+  }
+  if .aurelia.skill.ready { aurelia skill; }
+  if .aurelia.burst.ready { aurelia burst; }
+  aurelia attack;
+}

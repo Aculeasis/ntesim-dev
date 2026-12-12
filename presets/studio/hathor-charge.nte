@@ -1,0 +1,71 @@
+# Hathor · Charge
+# Curated comparison profile: see teams.md for exact stat-line values and assumptions.
+options iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# hathor: 15 useful lines; recipe=crit; main=cd:.6.
+# C: cr,cd,dmg; III x4: cr,cd; IV: cr,cd; II: cr / cd.
+hathor char lvl=80/80 awakening=[1] talent=8,8,8 qte=8;
+hathor add weapon=fork_wushoutieyu refine=1 lvl=80/80;
+hathor add cartridge=streetboxer count=4;
+hathor add stats hp=5600 atk=420 cr%=0.28 cd%=1.16 dmg%=0.1 atk%=0.4;
+# mint: 15 useful lines; recipe=ci; main=ci:180.
+# C: ci,cr,dmg; III x4: ci,atk; IV: ci,atk; II: ci / atk.
+mint char lvl=80/80 awakening=[1,2,3,4,5,6] talent=8,8,8 qte=8;
+mint add weapon=fork_motorcandy refine=1 lvl=80/80;
+mint add cartridge=firefliesandtheforest count=4;
+mint add stats hp=5600 atk=420 ci=348 atk%=0.225 cr%=0.40 dmg%=0.1;
+# edgar: 15 useful lines; recipe=hp-bi; main=bi:180.
+# C: bi,cr,dmg; III x4: bi,hp%; IV: bi,hp%; II: bi / hp%.
+edgar char lvl=80/80 awakening=[1,2,3,4,5,6] talent=8,8,8 qte=8;
+edgar add weapon=fork_lingganzhongjiezhe refine=1 lvl=80/80;
+edgar add cartridge=speedyhedgehog count=4;
+edgar add stats hp=5600 atk=420 bi=348 hp%=0.625 cr%=0.1 dmg%=0.1;
+# haniel: 15 useful lines; recipe=support; main=atk%:.375.
+# C: atk,cr,dmg; III x4: atk,cr; IV: atk,cr; II: atk / cr.
+haniel char lvl=80/80 awakening=[1,2,3,4,5,6] talent=8,8,8 qte=8;
+haniel add weapon=fork_bitgame refine=1 lvl=80/80;
+haniel add cartridge=shadowcreed count=4;
+haniel add stats hp=5600 atk=420 atk%=1.125 cr%=0.28 dmg%=0.1;
+# Common stationary, control-susceptible Boss dummy; no incoming attacks or assumed parries.
+target lvl=80 hp=1000000000 max_hp=1000000000 def=1080 resist%=0.2 boss=true control_immune=false original_atk=1000 break_gauge=30 max_break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+
+# Open with the support buffs before spending Hathor's first six Power.
+active edgar;
+edgar burst;
+haniel swap;
+haniel burst;
+haniel skill;
+hathor swap;
+hathor skill[hold=5s];
+hathor burst;
+hathor skill:3;
+while 1 {
+  if .hathor.res.cycle >= 100 {
+    mint swap;
+    while .mint.res.cycle < 100 {
+      if .mint.skill.ready { mint skill; }
+      else { mint attack; }
+    }
+    haniel swap;
+    if .haniel.burst.ready { haniel burst; }
+    if .haniel.skill.ready { haniel skill; }
+    hathor swap;
+    # Spend Energy before the swap chain, even if only part of Cyclone Strike is available.
+    if .hathor.burst.ready {
+      let power = .hathor.res.power;
+      hathor burst;
+      if power >= 6 { hathor skill:3; }
+      else if power >= 3 { hathor skill:2; }
+      else if power >= 1 { hathor skill; }
+    }
+    # Hathor → Edgar applies Remora. Mint saves her Cycle for the return to Edgar.
+    edgar swap;
+    if .edgar.burst.ready { edgar burst; }
+    else if .edgar.skill.ready { edgar skill; }
+    mint swap;
+    edgar swap;
+    # Return before the first Vita Pistil lands so Hathor receives Gentle Edge.
+    hathor swap;
+  }
+  if .hathor.skill.ready && .hathor.res.power < 6 { hathor skill; }
+  hathor attack;
+}

@@ -49,6 +49,9 @@ Energy-source rows group the same native source and event kind, with stacked mea
 
 Playback validates `buff_catalog`, `buff_diff`, sparse `ActorStateDelta` folding, grouped `energy_fanout` grants, and final/idle-gap reconciliation via `validateStateTimeline` and `validateEnergy`, and applies recorded native state frames at microsecond timestamps and equal-time settlement boundaries, with exclusive hit/healing/trace prefixes and reversible event stepping (`StatePanel` resolves `ActiveBuffRef` entries against `buff_catalog` for inspection). Event titles, actors, and tooltips in `Localization.event` and `EventLog` are formatted purely from structured trace refs, payloads, and receipt catalogs without parsing trace prose. State is atomic within each recorded frame; individual trace rows do not establish intermediate callback state. Portrait cues illustrate events, not measured native animations/geometry. Missing observations require engine receipts before display. Recorded deadlines do not imply an inferred cooldown/readiness model. Applicable simplifications/omissions from the [DPS relevance policy](../product-scope/reference.md#dps-relevance-and-modeling-boundary) remain visible in reports and exports.
 
+Playback reconciles target current and maximum HP using both hit receipts and
+recorded structural HP changes. Damage totals come from hit receipts.
+
 ## Persistence, files and quality
 
 Only ntesim_config_v3 stores drafts/presets; no historical key migration. Invalid drafts remain editable; storage failure does not prevent execution. Import script accepts text scripts and JSON containing source, up to 50,000,000 bytes. It loads the source as a local draft and surfaces syntax and semantic errors through editor diagnostics. Import report accepts JSON, `.nter` and PNG carrying a report, up to 100,000,000 bytes for the entire file and independently for decoded UTF-8 JSON. MB means 1,000,000 bytes; exactly each limit is allowed. Reports validate structure and source compilation before atomically replacing the draft and results, without starting a simulation. Exports preserve executed source/request, aggregate/samples, single raw report (`report`), and failure/cancellation context without duplicating a `selected_sample` copy.
@@ -82,9 +85,9 @@ shows the scenario label, four ordered compact slots (including empty slots for
 short rosters), awakening, Arc/refinement and cartridge/count icons, and native
 mean scenario DPS. Keyboard-focusable equipment inspection exposes names and
 equipment levels. Rows have no Details expander or calculation report. The
-selectable collection contains twenty-two complete four-character teams plus the
-unchanged default S5 control. Partial S1/S2/S3/Baicang examples remain outside
-selection. The [curation reference](../../../presets/studio/teams.md) owns dated
+selectable collection follows the [Studio preset manifest](../../../presets/studio/index.json),
+with Nanally Blossom as the default. S5 and the partial research presets are
+historical fixtures outside Team list. The [curation reference](../../../presets/studio/teams.md) owns dated
 sources, the shared 1,000-iteration/120-second profile, exact fifteen-line console
 allocations, investments, rotations and model limits. Required rosters include Nanally/Hotori/Zero/Jiuyuan,
 Zankou/Iroi/Sakiri/Daffodill with Daffodill nodes `[3,4,5]`, and Shinku/Akane Rin/Elyms/Iroi.

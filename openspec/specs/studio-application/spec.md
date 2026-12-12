@@ -301,7 +301,7 @@ Studio report validators, energy and target auditors, and timeline playback SHAL
 
 ### Requirement: Team list entry and scenario selection
 
-Studio SHALL keep Simulator, Results and Sample as left-aligned view tabs and place an independent Team list dialog button at the horizontal center of the navigation. Team list SHALL replace Load configuration and offer the curated complete team collection alongside the S5 control. Selecting a row SHALL load its exact source into Simulator, close the dialog and require an explicit Run to execute.
+Studio SHALL keep Simulator, Results and Sample as left-aligned view tabs and place an independent Team list dialog button at the horizontal center of the navigation. Team list SHALL offer the curated complete team collection. Selecting a row SHALL load its exact source into Simulator, close the dialog and require an explicit Run to execute.
 
 #### Scenario: Separate view tabs from the centered catalog button
 - **WHEN** Studio is viewed on desktop
@@ -315,7 +315,7 @@ Studio SHALL keep Simulator, Results and Sample as left-aligned view tabs and pl
 - **AND** the dialog is available before any simulation has run
 
 #### Scenario: Select a bundled team
-- **GIVEN** Team list contains the curated complete teams and the S5 control, without the old partial research entries
+- **GIVEN** Team list contains the curated complete teams
 - **WHEN** the user activates a row by pointer or keyboard while no simulation or sample execution is running
 - **THEN** Simulator becomes active with the complete source belonging to that row, including builds, targets, options and actions
 - **AND** each character declaration contains `qte=8`
@@ -429,18 +429,18 @@ Team list SHALL occupy a bounded portion of the desktop viewport with a persiste
 
 ### Requirement: Curated complete team collection
 
-Team list SHALL offer twenty-four distinct curated four-character compositions with equipped builds and executable continuing rotations, alongside the S5 control. It SHALL replace the previous selectable partial research entries. Different equipment alone SHALL NOT count as a distinct composition toward the collection target.
+Team list SHALL offer twenty-seven distinct curated four-character compositions with equipped builds and executable continuing rotations. Different equipment alone SHALL NOT count as a distinct composition toward the collection target.
 
 #### Scenario: Replace partial selectable presets
 - **WHEN** the curated collection is delivered
-- **THEN** Team list contains the `24` complete curated teams and S5, and no selectable S1, S2, S3, S4 or old Baicang domain example
-- **AND** non-selectable language and regression fixtures can remain outside the collection
+- **THEN** Team list contains the complete curated teams declared selectable in the Studio preset manifest
+- **AND** the language reference and historical regression fixtures remain outside the collection
 - **AND** every curated entry loads its exact complete script without starting a simulation
 
 #### Scenario: Preserve the control
 - **WHEN** the collection and its ranking are regenerated
-- **THEN** S5 retains its identity, label, historical build profile, target conditions and default-preset role, with explicit `qte=8` and any timing changes required by the corrected Support Skill rules
-- **AND** current-engine recomputation can update its displayed DPS without silently rewriting its source
+- **THEN** S5 remains a non-selectable historical fixture with its identity, label, build profile, target conditions and explicit `qte=8`
+- **AND** Nanally Blossom remains the default Studio preset
 
 ### Requirement: Mandatory and excluded team content
 
@@ -456,11 +456,11 @@ The collection SHALL contain Nanally / Hotori / Zero / Jiuyuan, Zankou / Iroi / 
 #### Scenario: Exclude unavailable content
 - **WHEN** curated builds and Team list validation checks are inspected
 - **THEN** none contains unreleased characters or unresolved placeholders, while released Elyms (`character:1090`), Akane Rin (`character:1057`), `weapon:fork_elyms`, and `weapon:fork_prism` are permitted in curated entries
-- **AND** regenerated `web/src/generated/team-list.json` renders `ready` DPS status across all `24` curated teams plus S5
+- **AND** regenerated `web/src/generated/team-list.json` renders `ready` DPS status across the selectable curated teams
 
 ### Requirement: Comparable curated build assumptions
 
-New teams SHALL use 15 useful substat lines per character, level-80 characters/weapons, purchased Normal, Skill and Burst levels 8/8/8 and the historical awakening profile, with role-specific stat allocation. Every Team list character, including the S5 control, SHALL declare purchased QTE level 8. Builds SHALL avoid redundant non-stacking support effects and duplicate stat grants. Justified deviations in other investments SHALL be disclosed with the affected entry.
+New teams SHALL use 15 useful substat lines per character, level-80 characters/weapons, purchased Normal, Skill and Burst levels 8/8/8 and the historical awakening profile, with role-specific stat allocation. Every Team list character SHALL declare purchased QTE level 8. Builds SHALL avoid redundant non-stacking support effects and duplicate stat grants. Justified deviations in other investments SHALL be disclosed with the affected entry.
 
 #### Scenario: Apply the historical investment profile
 - **WHEN** a new build uses the collection baseline

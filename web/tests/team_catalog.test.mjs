@@ -62,7 +62,7 @@ assert.ok(
   engine.inspectScript(control.source).party.actors.every((a) => a.purchased_qte_level === 8),
 );
 const curated = presets.scripts.filter((s) => s.selectable);
-assert.equal(curated.length, 25);
+assert.equal(curated.length, 27);
 assert.ok(catalog.entries.every((entry) => entry.dps.status === 'ready'));
 assert.ok(catalog.entries.every((entry) => Number.isInteger(entry.dps.mean)));
 const rosters = new Set();
@@ -169,6 +169,8 @@ assert.deepEqual(names('shinku-elyms'), ['akane', 'elyms', 'iroi', 'shinku']);
 assert.deepEqual(names('exe-nova'), ['blackbird', 'exe', 'linko', 'sakiri']);
 assert.deepEqual(names('shinku-standard-charge'), ['hathor', 'jiuyuan', 'shinku', 'zero']);
 assert.deepEqual(names('akane-stain'), ['akane', 'blackbird', 'elyms', 'linko']);
+assert.deepEqual(names('hathor-charge'), ['edgar', 'haniel', 'hathor', 'mint']);
+assert.deepEqual(names('aurelia-nova'), ['aurelia', 'daffodil', 'fadia', 'haniel']);
 const source =
   'options duration=120 iteration=2 seed=42 crit=random; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; wait(0.1);';
 const zero = calculateTeam(engine, { id: 'zero', label: 'Zero activity', source });

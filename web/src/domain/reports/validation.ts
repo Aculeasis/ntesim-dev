@@ -75,7 +75,7 @@ export function validateObservations(
   if (report.hits_settled !== report.hit_receipts.length)
     throw new Error('Report hit count differs from receipts.');
   let receiptDamage = 0n;
-  const targetVitals = createTargetVitalsValidator(request);
+  const targetVitals = createTargetVitalsValidator(request, report);
   for (const [hitIndex, hit] of report.hit_receipts.entries()) {
     if (
       hit.autonomous_event_index !== undefined &&

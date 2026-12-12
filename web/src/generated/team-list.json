@@ -4,9 +4,9 @@
   "relative_duration_us": 120000000,
   "schema_version": 1,
   "engine_version": "0.1.0",
-  "engine_source_sha256": "d43849fb23e4ce698ddf218861b58a57108176244a3b87c3ebdf2d7051d32336",
-  "wasm_sha256": "a827ae5797d1f6b93cb6aa7c293785d29e42fe9168f16c1223e5ac54fc4d787e",
-  "generator_sha256": "bca75f59b0789354774c2976f3bfb889755cd05afd4b436f4682956aef998581",
+  "engine_source_sha256": "4fa8be219437cbbb4fc7caafae5e3f3017c66739f0266f1a97f7016db6c5a619",
+  "wasm_sha256": "83fc9d438cc777173090bf59a39d0f5541cabff0e324585762eec22e0169d7fb",
+  "generator_sha256": "0bfb325cd91baad756083939cfd11daaf19a504d05a8a751e088f07f3d0021d0",
   "entries": [
     {
       "id": "nanally-blossom",
@@ -1960,6 +1960,167 @@
           "level": 80,
           "weapon": { "id": "weapon:fork_bitgame", "level": 80, "max_level": 80, "refinement": 1 },
           "set": { "count": 4, "id": "set:Suit8" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": false,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "hathor-charge",
+      "label": "Hathor · Charge",
+      "dps": { "status": "ready", "mean": 10263 },
+      "quality": "modeled",
+      "source_sha256": "b3a277d3b4de50ddfdff6aa5639c22f8e9dc63a7cdf9ba89a7c5a8964b67cd92",
+      "actors": [
+        {
+          "character_id": "character:1025",
+          "awakening": [1],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_wushoutieyu",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit5" }
+        },
+        {
+          "character_id": "character:1019",
+          "awakening": [1, 2, 3, 4, 5, 6],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_motorcandy",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit2" }
+        },
+        {
+          "character_id": "character:1021",
+          "awakening": [1, 2, 3, 4, 5, 6],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_lingganzhongjiezhe",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit11" }
+        },
+        {
+          "character_id": "character:1020",
+          "awakening": [1, 2, 3, 4, 5, 6],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_bitgame", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit8" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": false,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "aurelia-nova",
+      "label": "Aurelia · Triple Psyche Nova",
+      "dps": { "status": "ready", "mean": 16924 },
+      "quality": "modeled",
+      "source_sha256": "6130097f1b395c1e2fb6b6e4e70ecb8fc21d9369636c60e43c855840af0f989d",
+      "actors": [
+        {
+          "character_id": "character:1070",
+          "awakening": [1, 2, 3, 4, 5, 6],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_whale", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit3" }
+        },
+        {
+          "character_id": "character:1054",
+          "awakening": [1],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_blackbook",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit1" }
+        },
+        {
+          "character_id": "character:1020",
+          "awakening": [1, 2, 3, 4, 5, 6],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_bitgame", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit11" }
+        },
+        {
+          "character_id": "character:1039",
+          "awakening": [1],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_tuansanlang",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit10" }
         }
       ],
       "options": {

@@ -186,6 +186,18 @@
       "label": "Skia · Charge",
       "file": "skia-charge.nte",
       "selectable": true
+    },
+    {
+      "id": "hathor-charge",
+      "label": "Hathor · Charge",
+      "file": "hathor-charge.nte",
+      "selectable": true
+    },
+    {
+      "id": "aurelia-nova",
+      "label": "Aurelia · Triple Psyche Nova",
+      "file": "aurelia-nova.nte",
+      "selectable": true
     }
   ]
 }

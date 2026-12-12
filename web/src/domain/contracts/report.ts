@@ -13,7 +13,7 @@ import type {
   Ratio,
   StochasticCrit,
 } from './scenario';
-import type { ActorDamageReceipt, HpCostReceipt } from './vitals';
+import type { ActorDamageReceipt, HpCostReceipt, StructuralHpChange } from './vitals';
 import type { SwitchOrigin } from './effect-origin';
 export type { SwitchOrigin } from './effect-origin';
 import type {
@@ -192,6 +192,7 @@ export interface ScenarioReport {
   combat_stamina?: CombatStaminaReport;
   hp_cost_receipts?: HpCostReceipt[];
   incoming_damage_receipts?: ActorDamageReceipt[];
+  structural_hp_changes?: StructuralHpChange[];
   player_input_receipts?: PlayerInputReceipt[];
   rejected_action?: RejectedAction;
   talent_projection_receipts?: {

@@ -35,6 +35,7 @@ export function checkReplayMeters(wasm, compileNte, engine) {
   assert.match(markup, /aria-valuemax="100" aria-valuenow="37"/);
   assert.match(markup, /transform:scaleX\(0\.37\)/);
   checkReplayInitialEnergy(engine);
+  checkReplayStructuralHp(engine);
 }
 
 function checkReplayInitialEnergy(engine) {
@@ -67,6 +68,26 @@ function checkReplayInitialEnergy(engine) {
   const activeHotori = hotoriModel.stateAt(stop.start_absolute_us + 1).actors[1];
   assert.equal(activeHotori.energy, 0);
   assert.equal(activeHotori.spent, 120);
+}
+
+function checkReplayStructuralHp(engine) {
+  const { compiled } = engine.compileSource(`options duration=10 crit=fixed;
+    fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+    daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    target hp=1000000 def=1080 resist%=0.9; active fadia; daffodil swap; wait(8);`);
+  const { request, report } = engine.runSourceSample({ compiled, seed: 42 });
+  const change = report.structural_hp_changes.find((entry) => entry.recipient.kind === 'target');
+  assert.ok(change.hp_before > change.hp_after, 'Nova expiry must clamp current target HP');
+  const playback = createReplay(request, report);
+  const before = playback.stateAt(change.time_us - 1);
+  const after = playback.stateAt(change.time_us);
+  assert.equal(after.targets[0].hp, change.hp_after);
+  assert.equal(after.targets[0].max, change.max_hp_after);
+  assert.equal(after.damage, before.damage);
+  assert.throws(
+    () => createReplay(request, { ...report, structural_hp_changes: [] }),
+    /Final target HP does not reconcile/,
+  );
 }
 
 export function checkReplayStateValidation(request, report) {

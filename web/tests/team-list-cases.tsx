@@ -93,15 +93,7 @@ assert.match(
     `aria-label="Mint"[^>]*>(?:(?!<\\/button>).)*?<span class="roster-count" aria-hidden="true">${mintCount}</span>`,
   ),
 );
-const absent = CATALOG.characters.filter((c) => !counts.has(c.id));
-assert.ok(absent.length > 0);
 assert.equal((picker.match(/class="roster-count"/g) ?? []).length, counts.size);
-for (const c of absent) {
-  assert.doesNotMatch(
-    picker,
-    new RegExp(`aria-label="${c.name}"[^>]*>(?:(?!<\\/button>).)*?roster-count`),
-  );
-}
 const filteredCounts = teamCharacterCounts(
   filterTeams(entries, { query: '', include: [id('Mint')], exclude: [] }),
 );
@@ -115,3 +107,9 @@ const filteredPicker = renderToStaticMarkup(
 );
 assert.equal((filteredPicker.match(/class="roster-count"/g) ?? []).length, filteredCounts.size);
 assert.ok(filteredCounts.size < counts.size);
+for (const character of CATALOG.characters.filter((c) => !filteredCounts.has(c.id))) {
+  assert.doesNotMatch(
+    filteredPicker,
+    new RegExp(`aria-label="${character.name}"[^>]*>(?:(?!<\\/button>).)*?roster-count`),
+  );
+}

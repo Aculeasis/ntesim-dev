@@ -62,6 +62,7 @@ these authored additions.
 | `support` | ATK%, CR, general damage | ATK%, CR | ATK%, CR | ATK% / CR | ATK 35%, CR 28%, damage 10% |
 | `ci` | CI, CR, general damage | CI, ATK% | CI, ATK% | CI / ATK% | CI 168, ATK 22.5%, CR 10%, damage 10% |
 | `bi` | BI, CR, general damage | BI, ATK% | BI, ATK% | BI / ATK% | BI 168, ATK 22.5%, CR 10%, damage 10% |
+| `hp-bi` | BI, CR, general damage | BI, HP% | BI, HP% | BI / HP% | BI 168, HP 22.5%, CR 10%, damage 10% |
 
 Every row allocates `3 + 4*2 + 2 + 1 + 1 = 15` lines. A cartridge main is
 additional to those lines: CD 60%, CR 30%, ATK 37.5%, DEF 52.5%, an elemental
@@ -147,6 +148,8 @@ ends the run at 120 relative seconds.
 | [Chiz Charge](chiz-charge.nte): Chiz / Jiuyuan / Zero / Hathor | Alternate Jiuyuan's Blossom and Hathor's Remora outside Grain Market, using Chiz's earned Cycle or Zero's Skill as available. Hathor opens with a held Skill and uses all three Emergency Delivery stages at six Power. Chiz stays on field for Market and chains up to three Skill stages. Zero owns Hedgehog. |
 | [Aurelia Charge](aurelia-charge.nte): Aurelia / Hathor / Jiuyuan / Zero | Hathor earns Cycle for Remora on the switch to Zero. Zero's Skill funds Jiuyuan's Blossom, then Aurelia takes the field during Charge. Jiuyuan keeps personal Fireflies. |
 | [Skia Charge](skia-charge.nte): Skia / Zero / Haniel / Jiuyuan | After Haniel's visit, Skia earns Cycle for Remora on the switch to Zero. Zero's Skill funds Jiuyuan's Blossom, then Skia returns during Charge. Zero carries CI/Hedgehog and Haniel carries Shadow Creed. |
+| [Hathor Charge](hathor-charge.nte) · Hathor / Mint / Edgar / Haniel | Hathor spends her Burst before handing earned Cycle to Edgar for Remora. Mint hands her own Cycle to Edgar for Blossom, then Hathor returns for Edgar's Gentle Edge energy grant. Her first held Skill fills Power for a full Cyclone Strike combo. Later taps build Power for the affordable stages. Edgar opens and refreshes Hedgehog with his healing field. [Edgar team guide](https://www.icy-veins.com/neverness-to-everness/edgar-teams) |
+| [Aurelia Triple Psyche Nova](aurelia-nova.nte) · Aurelia / Daffodill / Haniel / Fadia | Aurelia hands earned Cycle to CI Daffodill for Nova. Natural expiry triggers Aurelia's Harmonics and the stat drains from Fadia and Haniel. Fadia carries The Great Thief for the three Psyche characters and takes short Break passes when her Burst is ready. Haniel owns Hedgehog. [Fadia team guide](https://mobalytics.gg/neverness-to-everness/characters/fadia-build-guide#best-teams), [Fadia Arc guide](https://www.prydwen.gg/neverness-to-everness/characters/fadia#build) |
 
 The mandatory Daffodill A3 selection buys three nodes, not a prefix A5. The
 separate Break variant deliberately buys Zankou A1 node 5 and Daffodill A2
