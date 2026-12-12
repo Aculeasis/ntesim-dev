@@ -72,27 +72,10 @@ The lookup in `characters/packet_semantics.rs` classifies summon tags only.
 Override eligibility if a kit needs a restriction. Check `python tools/cargo.py test -p ntesim-content --locked --offline -- blackbird_cycle`
 for an independent example of exact grants, primary groups and caps.
 
-`python tools/checkpoint.py run` reports possible new duplicates on stderr.
-To reproduce one locally, copy a small function such as `popupLeft` under
-a new name into a second maintained TypeScript file, run the checkpoint,
-then undo just that edit. Follow both reported ranges and check callers
-before choosing an owner. Layout, comments, pure moves and existing
-multiplicity are discounted against HEAD. A third copy is still new.
-The first ten pairs appear in the terminal. For a longer list the checkpoint
-prints the full log path under `cache/checkpoint/`. Warnings are advisory
-and do not change the result of any required check.
-
-[The scanner](../tools/source_matches.py) compares statement windows of 72
-tokens and shorter named definitions of at least 16 tokens in Rust, Python,
-JS/TS and CSS, including tests and new files. It groups by language, replacing
-identifiers consistently and treating literals as placeholders. In Rust it
-keeps names after `.` and `::`, skips lists of modules and constants, and looks
-for control flow, operators or multiple calls in the function body. This
-filters out data accessors and simple forwarding methods, including a
-fallible `super::` call with a simple equality fallback. Inspect matches
-for distinct literals and independent test oracles. Single calls, short
-expressions, syntax inside templates, nested comments, reordered branches
-and cross-language copies need a separate caller search.
+`python tools/checkpoint.py run` flags possible new duplicates. These warnings
+are advisory. Compare both reported ranges and their callers before sharing
+code. The [scanner](../tools/source_matches.py) can miss equivalent logic
+across languages or flag independent test oracles.
 
 ## Evidence and modeling
 

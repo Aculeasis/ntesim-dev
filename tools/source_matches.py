@@ -62,7 +62,9 @@ def match_key(lang, words):
             if not qualified:
                 word = names.setdefault(word, len(names))
         elif word[0].isdigit() or word[0] in "\"'`" or '"' in word:
-            word = "#literal"
+            # A literal selecting a Rust match arm identifies the dispatched case.
+            if not (lang == "rust" and words[i + 1:i + 3] == ("=", ">")):
+                word = "#literal"
         shape.append(word)
     return lang, tuple(shape)
 
@@ -103,6 +105,29 @@ def rust_has_logic(chunk):
     return False
 
 
+def group_end(chunk, start, opening, closing):
+    """Return the index after a balanced group, capped at the window end."""
+    depth = 0
+    for i in range(start, len(chunk)):
+        depth += (chunk[i] == opening) - (chunk[i] == closing)
+        if chunk[i] == closing and not depth:
+            return i + 1
+    return len(chunk)
+
+
+def js_body_start(chunk):
+    """Skip destructured parameters, defaults and inline object types."""
+    start = group_end(chunk, 0, "(", ")")
+    if chunk[start:start + 2] == [":", "{"]:
+        start = group_end(chunk, start + 1, "{", "}")
+    for i in range(start, len(chunk)):
+        if chunk[i] == ";":  # TypeScript overload without a body.
+            return None
+        if chunk[i] == "{":
+            return i
+    return None
+
+
 def spans(path, text):
     """Index overlapping statement windows and smaller function definitions."""
     lang = language(path)
@@ -117,19 +142,19 @@ def spans(path, text):
         definition = word in ("fn", "def", "function")
         if not definition and i and words[i - 1] not in (";", "{", "}") and word not in ("let", "const", "if", "return"):
             continue
+        if lang == "css" and words[i:i + 2] == ["@", "import"]:
+            continue
         chunk = words[i:i + 72]
         if definition:
             if lang == "python":
                 end = ends[stream[i][1]]
                 while stream[i + len(chunk) - 1][1] > end:
                     chunk.pop()
-            elif "{" in chunk:
-                depth = 0
-                for j, following in enumerate(chunk):
-                    depth += (following == "{") - (following == "}")
-                    if following == "}" and not depth:
-                        chunk = chunk[:j + 1]
-                        break
+            else:
+                start = js_body_start(chunk) if lang == "js" else 0
+                if start is None or start + 1 >= len(chunk):
+                    continue
+                chunk = chunk[:group_end(chunk, start, "{", "}")]
         # Do not let coincidental adjacency of imports and signatures create
         # new copies when a helper between them is removed.
         if not definition and lang != "css" and any(

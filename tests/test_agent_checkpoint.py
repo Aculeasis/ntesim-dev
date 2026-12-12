@@ -376,6 +376,40 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual(list(checkpoint.new_matches([("b/secondary.rs", renamed)], [], owner)),
                          [(("b/secondary.rs", 1, 5), ("a/secondary.rs", 1, 5), "same structure after renaming")])
 
+    def test_rust_advisory_keeps_literal_match_selectors(self):
+        for selector, other in [('"melee"', '"burst"'), ("1", "2")]:
+            with self.subTest(selector=selector):
+                source = f'fn apply(input: Input) {{ match input {{ {selector} => commit(input), _ => cancel() }} }}'
+                owner = [("a.rs", source)]
+                renamed = source.replace("input", "action")
+                changed = renamed.replace(selector, other)
+                self.assertEqual(list(checkpoint.new_matches([("b.rs", changed)], [], owner)), [])
+                self.assertEqual(list(checkpoint.new_matches([("b.rs", renamed)], [], owner)),
+                                 [(("b.rs", 1, 1), ("a.rs", 1, 1), "same structure after renaming")])
+
+    def test_js_advisory_compares_bodies_after_destructured_parameters(self):
+        for signature in (
+            "({ a, b, c, d, e, f, })",
+            "({ a, b, c, d, e, f, }: { [key: string]: number }): { result: number }",
+            "({ a, b, c, d, e, f, } = defaults({ a: 1 }))",
+        ):
+            with self.subTest(signature=signature):
+                header = "function total" + signature + " {\n"
+                source = header + "  return { result: a + b };\n}"
+                owner = [("owner.tsx", source)]
+                other = source.replace("total", "difference").replace("+", "-")
+                self.assertEqual(list(checkpoint.new_matches([("other.ts", other)], [], owner)), [])
+                copy = source.replace("total", "sum")
+                self.assertEqual(list(checkpoint.new_matches([("copy.ts", copy)], [], owner)),
+                                 [(("copy.ts", 1, 3), ("owner.tsx", 1, 3), "same structure after renaming")])
+
+    def test_css_advisory_skips_import_lists_but_indexes_following_rules(self):
+        imports = "".join(f'@import "./style-{i}.css";\n' for i in range(24))
+        self.assertEqual(list(checkpoint.new_matches([("index.css", imports)], [], [])), [])
+        rules = ".panel { " + " ".join(f"--size-{i}: {i}px;" for i in range(15)) + " }"
+        matches = checkpoint.new_matches([("index.css", imports + rules)], [], [("owner.css", rules)])
+        self.assertIn((("index.css", 25, 25), ("owner.css", 1, 1), "identical tokens"), list(matches))
+
     def test_new_copy_in_changed_owner_reports_only_added_span(self):
         helper = "fn sum(a: u64, b: u64) -> u64 { a.checked_add(b).unwrap() }\n"
         previous = [("a.rs", helper)]
