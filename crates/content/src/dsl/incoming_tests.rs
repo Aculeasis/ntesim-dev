@@ -3,6 +3,62 @@ use super::compiler::{CompileLimits, compile_scenario};
 const PREFIX: &str = "options duration=5; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0;";
 
 #[test]
+fn incoming_source_binds_numeric_and_named_dummy_indices() {
+    let source = format!(
+        "{PREFIX} target hp=100 def=0 resist%=0;
+        incoming mint at=1 damage=1 source=0;
+        incoming mint at=2 damage=1 source=t0;
+        incoming mint at=3 damage=1 source=2-1;
+        incoming mint at=4 damage=1 source=t1;
+        active mint; wait(5);"
+    );
+    let compiled = compile_scenario(&source, CompileLimits::default()).unwrap();
+    assert_eq!(
+        compiled.request.incoming_dummy_sources,
+        [(0, 0), (1, 0), (2, 1), (3, 1)].into()
+    );
+}
+
+#[test]
+fn incoming_and_dummy_references_report_the_original_index_and_expression_location() {
+    let setup = PREFIX.replace("mint", "hathor");
+    let unknown = "Unknown target 't4294967296'.";
+    for field in [
+        "incoming hathor at=1 damage=1 source=",
+        "dummy proximity at=100ms in_proximity=true target=",
+    ] {
+        for (reference, token, message) in [
+            ("1", "1", "Unknown target 't1'."),
+            ("t1", "t1", "Unknown target 't1'."),
+            ("4294967296", "4294967296", unknown),
+            ("4294967295+1", "+", unknown),
+            ("t4294967296", "t4294967296", unknown),
+            ("t00", "t00", "target requires a dummy identifier tN."),
+            ("1/2", "/", "Expected an integer."),
+            ("-1", "-", "Expected a nonnegative safe integer."),
+        ] {
+            let source = format!("{setup}\n{field}{reference}; active hathor; wait(1);");
+            let errors = compile_scenario(&source, CompileLimits::default()).unwrap_err();
+            let column = field.len() + reference.find(token).unwrap() + 1;
+            assert_eq!(errors.len(), 1, "{source}");
+            let error = &errors[0];
+            assert_eq!(error.code, super::validation::DiagnosticCode::Configuration);
+            assert_eq!(error.message, message, "{source}");
+            assert_eq!(
+                error.loc,
+                super::SourceLocation {
+                    line: 2,
+                    column,
+                    offset: setup.len() + column,
+                    length: token.len(),
+                },
+                "{source}"
+            );
+        }
+    }
+}
+
+#[test]
 fn incoming_source_keeps_exact_constants_stable_event_order_and_locations() {
     let source = format!(
         "{PREFIX}\nconst delay=0.1+0.2;\nincoming mint at=1 damage=0;\nincoming mint at=delay damage=10+20;\nincoming mint at=300ms damage=40;\nactive mint; wait(2);"

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -32,12 +33,49 @@ const cliExecutable = fileURLToPath(
     ? new URL('../../target/debug/ntesim.exe', import.meta.url)
     : new URL('../../target/debug/ntesim', import.meta.url),
 );
-const cli = spawnSync(cliExecutable, ['compile-script', fileURLToPath(path)], { encoding: 'utf8' });
-assert.ifError(cli.error);
-assert.equal(cli.status, 0, cli.stderr);
-const native = parseLosslessJson(cli.stdout);
+function compileNative(filename, expectedStatus = 0) {
+  const cli = spawnSync(cliExecutable, ['compile-script', filename], { encoding: 'utf8' });
+  assert.ifError(cli.error);
+  assert.equal(cli.status, expectedStatus, cli.stderr || cli.stdout);
+  return parseLosslessJson(cli.stdout);
+}
+const native = compileNative(fileURLToPath(path));
 assert.deepEqual(typed.compileSource(source), native);
 assert.deepEqual(native, universal.invoke('compile_source', { source }).data);
+const work = mkdtempSync(new URL('../../cache/dummy-indices-', import.meta.url));
+try {
+  const filename = join(work, 'index.nte');
+  for (const [actor, declaration] of [
+    ['mint', 'incoming mint at=1s damage=1000 source='],
+    ['hathor', 'dummy proximity at=100ms in_proximity=true target='],
+  ]) {
+    for (const reference of ['0', 't0', '4294967296', '4294967295+1', 't4294967296']) {
+      const input = `options duration=5;
+${actor} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+target hp=100000000 def=0 resist%=0; active ${actor};
+${declaration}${reference};
+${actor} attack;
+`;
+      writeFileSync(filename, input);
+      const valid = reference === '0' || reference === 't0';
+      const result = typed.compileSource(input);
+      assert.deepEqual(result, compileNative(filename, valid ? 0 : 2), input);
+      if (valid) {
+        const request = result.compiled.request;
+        const target =
+          actor === 'mint'
+            ? request.incoming_dummy_sources[0]
+            : request.dummy_combat_events[0].target_index;
+        assert.equal(target, 0);
+      } else {
+        assert.equal(result.compiled, null);
+        assert.equal(result.diagnostics[0].message, "Unknown target 't4294967296'.");
+      }
+    }
+  }
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}
 for (const fixture of nativeSourceFixtures) {
   const livePath = new URL(`../../presets/native/${fixture}.nte`, import.meta.url);
   const liveSource = readFileSync(livePath, 'utf8');
@@ -46,12 +84,7 @@ for (const fixture of nativeSourceFixtures) {
     assert.equal(liveCompiled.compiled.request.actors[0].static_stats.cycle_intensity, '348/1');
     assert.equal(liveCompiled.compiled.request.actors[0].static_stats.break_intensity, '337/2');
   }
-  const cliCompiled = spawnSync(cliExecutable, ['compile-script', fileURLToPath(livePath)], {
-    encoding: 'utf8',
-  });
-  assert.ifError(cliCompiled.error);
-  assert.equal(cliCompiled.status, 0, cliCompiled.stderr);
-  assert.deepEqual(liveCompiled, parseLosslessJson(cliCompiled.stdout));
+  assert.deepEqual(liveCompiled, compileNative(fileURLToPath(livePath)));
   assert.deepEqual(universal.invoke('validate_source', { source: liveSource }).data, []);
   const executed = universal.invoke('run_compiled_source', liveCompiled).data;
   assert.equal(executed.execution.report.execution_completed, true);

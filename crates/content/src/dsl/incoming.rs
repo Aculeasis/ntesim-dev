@@ -79,31 +79,12 @@ pub(super) fn compile(
                 }
             }
             "source" => {
-                let target = match &expression.kind {
-                    crate::dsl::ExpressionKind::Identifier(name) => {
-                        super::action_parameters::target_name(name, target_count)
-                            .map_err(|err| failure(err, &expression.loc))?
-                    }
-                    _ => {
-                        let value = evaluator
-                            .evaluate(expression, constants)
-                            .map_err(Diagnostic::from)?;
-                        let number = value
-                            .number()
-                            .map_err(|error| failure(error, &expression.loc))?;
-                        let val = number
-                            .to_safe_integer()
-                            .map_err(|error| failure(error, &expression.loc))?
-                            as usize;
-                        if val >= target_count {
-                            return Err(failure(
-                                format!("Unknown target 't{val}'."),
-                                &expression.loc,
-                            ));
-                        }
-                        val
-                    }
-                };
+                let target = super::action_parameters::declaration_target(
+                    expression,
+                    target_count,
+                    constants,
+                    evaluator,
+                )?;
                 if source_target.replace(target).is_some() {
                     return Err(failure(
                         "Duplicate incoming field 'source'.".into(),

@@ -1,5 +1,10 @@
 //! Shared scalar authoring rules; combat eligibility remains with content.
-use super::evaluate::Value;
+use super::{
+    Expression, ExpressionKind,
+    configuration::failure,
+    evaluate::{Bindings, Evaluator, Value},
+    validation::Diagnostic,
+};
 
 pub(crate) fn window_name(name: &str) -> Result<crate::simulation::SourceActionWindow, String> {
     use crate::simulation::SourceActionWindow;
@@ -26,16 +31,40 @@ pub(crate) fn window(
     window_name(name)
 }
 
+fn target_index(index: u64, target_count: usize) -> Result<usize, String> {
+    if index < target_count as u64
+        && let Ok(target) = usize::try_from(index)
+    {
+        Ok(target)
+    } else {
+        Err(format!("Unknown target 't{index}'."))
+    }
+}
+
 pub(crate) fn target_name(name: &str, target_count: usize) -> Result<usize, String> {
     let index = name
         .strip_prefix('t')
-        .and_then(|digits| digits.parse::<usize>().ok())
+        .and_then(|digits| digits.parse::<u64>().ok())
         .filter(|index| name == format!("t{index}"))
         .ok_or("target requires a dummy identifier tN.")?;
-    if index >= target_count {
-        return Err(format!("Unknown target '{name}'."));
+    target_index(index, target_count)
+}
+
+pub(super) fn declaration_target(
+    expression: &Expression,
+    target_count: usize,
+    constants: &Bindings,
+    evaluator: &mut Evaluator,
+) -> Result<usize, Diagnostic> {
+    match &expression.kind {
+        ExpressionKind::Identifier(name) => target_name(name, target_count),
+        _ => evaluator
+            .evaluate(expression, constants)?
+            .number()
+            .and_then(|number| number.to_safe_integer())
+            .and_then(|index| target_index(index, target_count)),
     }
-    Ok(index)
+    .map_err(|error| failure(error, &expression.loc))
 }
 
 pub(crate) fn target(expression: &super::Expression, count: usize) -> Result<usize, String> {

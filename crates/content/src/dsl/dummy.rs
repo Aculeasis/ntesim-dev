@@ -57,31 +57,12 @@ pub(super) fn compile(
                 }
             }
             "target" => {
-                let target_idx = match &expression.kind {
-                    crate::dsl::ExpressionKind::Identifier(name) => {
-                        super::action_parameters::target_name(name, target_count)
-                            .map_err(|err| failure(err, &expression.loc))?
-                    }
-                    _ => {
-                        let value = evaluator
-                            .evaluate(expression, constants)
-                            .map_err(Diagnostic::from)?;
-                        let number = value
-                            .number()
-                            .map_err(|error| failure(error, &expression.loc))?;
-                        let val = number
-                            .to_safe_integer()
-                            .map_err(|error| failure(error, &expression.loc))?
-                            as usize;
-                        if val >= target_count {
-                            return Err(failure(
-                                format!("Unknown target 't{val}'."),
-                                &expression.loc,
-                            ));
-                        }
-                        val
-                    }
-                };
+                let target_idx = super::action_parameters::declaration_target(
+                    expression,
+                    target_count,
+                    constants,
+                    evaluator,
+                )?;
                 if explicit_target.replace(target_idx).is_some() {
                     return Err(failure(
                         "Duplicate dummy field 'target'.".into(),

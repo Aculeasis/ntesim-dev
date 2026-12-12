@@ -181,6 +181,28 @@ fn hathor_gaze_caps_natural_awards_and_schedules_only_real_boundaries() {
 }
 
 #[test]
+fn hathor_gaze_dummy_declarations_bind_the_first_and_last_target() {
+    let source = "options duration=5;
+        hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100 def=0 resist%=0; target hp=100 def=0 resist%=0;
+        dummy proximity at=100ms in_proximity=true target=0;
+        dummy proximity at=200ms in_proximity=false target=t0;
+        dummy proximity at=300ms in_proximity=true target=2-1;
+        dummy proximity at=400ms in_proximity=false target=t1;
+        active hathor; wait(1);";
+    let compiled = crate::dsl::compiler::compile_scenario(source, Default::default()).unwrap();
+    assert_eq!(
+        compiled.request.dummy_combat_events,
+        [
+            proximity(100_000, 0, true),
+            proximity(200_000, 0, false),
+            proximity(300_000, 1, true),
+            proximity(400_000, 1, false),
+        ]
+    );
+}
+
+#[test]
 fn hathor_gaze_dummy_declarations_reject_invalid_and_unsupported_inputs() {
     let req = request(1, 20_000_000);
     for events in [
