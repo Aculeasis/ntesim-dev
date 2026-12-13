@@ -97,24 +97,43 @@ impl ActorDraft {
         let talents = talents
             .as_ref()
             .ok_or_else(|| fail("char requires three talent levels.".into()))?;
-        let mut purchased = [0; 3];
-        for (index, expression) in [&talents.normal, &talents.skill, &talents.burst]
-            .into_iter()
-            .enumerate()
-        {
-            let value = integer(&evaluate(expression, scope, evaluator)?)
-                .map_err(|message| failure(message, &expression.loc))?;
-            purchased[index] = u32::try_from(value)
-                .map_err(|_| fail("Talent level exceeds its integer range.".into()))?;
-        }
         let qte = qte
             .as_ref()
             .ok_or_else(|| fail("char requires qte=<level>.".into()))?;
-        let qte_level = integer(&evaluate(qte, scope, evaluator)?)
-            .and_then(|value| {
-                u32::try_from(value).map_err(|_| "QTE level exceeds its integer range.".into())
-            })
-            .map_err(|message| failure(message, &qte.loc))?;
+        let character_id = catalog.resolve("character", actor).map_err(fail)?;
+        let breakthrough =
+            ntesim_data::skill_levels::breakthrough(&character_id, level.current, Some(level.cap))
+                .map_err(fail)?;
+        let abilities = crate::simulation::configured_abilities(&character_id).map_err(fail)?;
+        // Validate even unused purchases while their source expressions are available.
+        let mut purchase =
+            |label: &str, ability: &str, expression: &Expression| -> Result<u32, Diagnostic> {
+                let at_value = |message| failure(message, &expression.loc);
+                let value = integer(&evaluate(expression, scope, evaluator)?).map_err(at_value)?;
+                let purchased = u32::try_from(value)
+                    .map_err(|_| at_value(format!("{label} level exceeds its integer range.")))?;
+                crate::build::preview_projection::effective_skill_array_index(
+                    ntesim_data::skill_levels::frozen::tables(),
+                    &character_id,
+                    ability,
+                    purchased,
+                    breakthrough,
+                    &selection,
+                )
+                .map_err(|error| {
+                    at_value(format!(
+                        "{actor}: invalid purchased {label} level {purchased} at {}/{}: {error}",
+                        level.current, level.cap,
+                    ))
+                })?;
+                Ok(purchased)
+            };
+        let purchased = [
+            purchase("Normal", abilities[0], &talents.normal)?,
+            purchase("Skill", abilities[1], &talents.skill)?,
+            purchase("Ultimate", abilities[2], &talents.burst)?,
+        ];
+        let qte_level = purchase("QTE", abilities[3], qte)?;
         let mut draft = Self {
             name: actor.clone(),
             loc: declaration.loc.clone(),
@@ -123,7 +142,7 @@ impl ActorDraft {
             request: studio_projection::Request {
                 slot,
                 content_id: "ntesim-current".into(),
-                character_id: catalog.resolve("character", actor).map_err(fail)?,
+                character_id,
                 level: level.current,
                 max_level: Some(level.cap),
                 awakening: selection,
@@ -430,7 +449,6 @@ impl ActorDraft {
             static_stats: projection.static_stats.clone(),
             gear_procs,
         };
-        crate::simulation::qte_coordinate(&actor).map_err(fail)?;
         Ok(CompiledActor {
             name: self.name,
             loc: self.loc,

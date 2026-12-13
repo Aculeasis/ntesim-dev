@@ -90,11 +90,9 @@
     width: 24px;
     height: 24px;
   }
-  .card-controls {
+  .card-toggle {
     right: 2px;
     top: 3px;
-  }
-  .card-controls button {
     width: 22px;
     height: 22px;
     font-size: 17px;

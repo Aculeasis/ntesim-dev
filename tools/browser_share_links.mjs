@@ -348,6 +348,62 @@ async function checkBuildControls(page) {
   assert.equal(await page.locator("#build-level").inputValue(), "70");
   await page.locator('[aria-label="Weapon level minus 10"]').click();
   assert.equal(await page.locator("#build-weaponLevel").inputValue(), "70");
+  for (const [level, cap] of [
+    ["level", "cap"],
+    ["weaponLevel", "weaponCap"],
+  ]) {
+    const current = page.locator("#build-" + level);
+    const limit = page.locator("#build-" + cap);
+    await limit.press("ArrowDown");
+    await limit.press("ArrowDown");
+    assert.equal(await current.inputValue(), "60");
+    await current.fill("80");
+    assert.equal(await current.inputValue(), "60");
+    await limit.fill("80");
+    assert.equal(await current.inputValue(), "60");
+    await current.fill("80");
+  }
+  const dialog = page.locator("#build-dialog");
+  const stats = dialog.getByRole("button", { name: "Stats", exact: true });
+  const alert = dialog.getByRole("alert");
+  const cap = dialog.locator("#build-cap");
+  const qte = dialog.locator("#build-qte");
+  await qte.fill("4");
+  await cap.fill("50");
+  await stats.click();
+  assert.match(await alert.textContent(), /Normal level 8 at 50\/50/);
+  await dialog
+    .getByRole("button", { name: "Level cap plus 10", exact: true })
+    .click();
+  assert.equal(await alert.count(), 0);
+  await cap.press("ArrowDown");
+  await dialog.locator(".run-button").click();
+  assert.match(await alert.textContent(), /Normal level 8 at 50\/50/);
+  assert.equal(await input.inputValue(), original);
+  await cap.press("ArrowUp");
+  assert.equal(await alert.count(), 0);
+  for (let i = 0; i < 2; i++) await cap.press("ArrowUp");
+  for (let i = 0; i < 3; i++)
+    await dialog.locator("#build-level").press("ArrowUp");
+  await qte.fill("8");
+  const bonus = dialog.locator("[name=crit_damage_bonus]");
+  assert.equal(await bonus.inputValue(), "116");
+  await bonus.fill("126");
+  await dialog.locator("[name=damage_bonus]").fill("");
+  await dialog.locator("[name=chaos_bonus]").fill("12,5");
+  await stats.click();
+  assert.equal(await alert.count(), 0);
+  const stat = (name) =>
+    dialog.locator(".stat-row").filter({ hasText: name }).locator("td").last();
+  assert.match(await stat("CRIT DMG").textContent(), /↑ 176% \(\+3\.76%\)/);
+  assert.match(
+    await stat("Universal DMG Bonus").textContent(),
+    /↓ 0% \(−9\.09%\)/,
+  );
+  assert.equal(await stat("Chaos DMG Bonus").textContent(), "↑ 12.5%");
+  assert.equal(await input.inputValue(), original);
+  await dialog.getByRole("button", { name: "Edit build" }).click();
+  assert.equal(await bonus.inputValue(), "126");
   for (const name of [
     "normal",
     "skill",

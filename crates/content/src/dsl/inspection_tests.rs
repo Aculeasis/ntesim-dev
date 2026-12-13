@@ -240,6 +240,43 @@ fn invalid_qte_reports_the_owning_declaration_without_a_partial_party() {
 }
 
 #[test]
+fn inspection_checks_each_purchase_at_its_value_before_rotation() {
+    for (fields, name) in [
+        ("talent=8,8,8 qte=4", "Normal"),
+        ("talent=4,8,4 qte=4", "Skill"),
+        ("talent=4,4,8 qte=4", "Ultimate"),
+        ("talent=4,4,4 qte=8", "QTE"),
+    ] {
+        let declaration = format!("akane char lvl=50/50 awakening=[] {fields};");
+        let source = CONFIG.replace(
+            "active mint;",
+            &format!("{declaration}\nactive mint; mint attack;"),
+        );
+        let inspected = inspect_response(&InspectionRequest {
+            source: source.clone(),
+        });
+        let compiled = super::source::compile_response(&SourceRequest {
+            source,
+            limits: Default::default(),
+        });
+        assert!(
+            inspected.party.is_none() && compiled.party.is_none() && compiled.compiled.is_none()
+        );
+        for diagnostic in [&inspected.diagnostics[0], &compiled.diagnostics[0]] {
+            let loc = &diagnostic.loc;
+            assert_eq!(
+                (loc.line, loc.column, loc.length),
+                (5, declaration.find('8').unwrap() + 1, 1)
+            );
+            assert!(
+                diagnostic.message.contains(&format!("{name} level 8")),
+                "{diagnostic:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn rotation_compilation_failure_preserves_party_but_invalid_configuration_does_not() {
     let source = format!("{CONFIG}wait(-1);");
     let response = compile_response(&SourceRequest {

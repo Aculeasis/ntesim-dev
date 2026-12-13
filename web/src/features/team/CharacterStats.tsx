@@ -4,14 +4,20 @@ import { statRows } from './stat-rows';
 
 export function CharacterStats({
   actor,
+  baseline,
   mode = 'total',
 }: {
   actor: ActorInspection;
+  baseline?: ActorInspection;
   mode?: string;
 }) {
+  const rows = mode === 'equipment' ? [] : statRows(actor, baseline);
   return (
     <div className="total-stats">
       <strong>{mode === 'equipment' ? 'Build contributions' : 'Stats'}</strong>
+      {rows.some((row) => row.change) && (
+        <span className="stats-comparison">Compared with the script</span>
+      )}
       {mode === 'equipment' ? (
         <table aria-label="Build contributions">
           <thead>
@@ -34,13 +40,26 @@ export function CharacterStats({
       ) : (
         <table aria-label="Character stats and initial resources">
           <tbody>
-            {statRows(actor).map(([icon, label, value, exact]) => (
-              <tr className="stat-row" tabIndex={0} key={label} title={`Exact: ${exact}`}>
+            {rows.map(({ icon, label, value, exact, change }) => (
+              <tr
+                className="stat-row"
+                tabIndex={0}
+                key={label}
+                title={change ? `Exact: ${change.previous} → ${exact}` : `Exact: ${exact}`}
+              >
                 <td>
                   <Icon name={icon} />
                   {label}
                 </td>
-                <td>{value}</td>
+                <td data-change={change?.direction}>
+                  {change && (
+                    <span aria-label={change.direction === 'up' ? 'Increased' : 'Decreased'}>
+                      {change.direction === 'up' ? '↑' : '↓'}{' '}
+                    </span>
+                  )}
+                  {value}
+                  {change?.percent && <small> ({change.percent})</small>}
+                </td>
               </tr>
             ))}
           </tbody>

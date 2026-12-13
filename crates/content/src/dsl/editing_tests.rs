@@ -143,7 +143,7 @@ fn settings_edit_allows_switching_stop_to_victory_with_duration_preserved() {
 #[test]
 fn build_edit_preserves_unrelated_source_and_verifies_gear() {
     let source = "# 😀\r\noptions duration=5;\r\nnanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8 +params=[start_energy=0]; # character note\r\nnanally add stats atk=100;\r\ntarget hp=1000000 def=0 resist%=0; active nanally; while 1 { nanally attack; }";
-    let mut build = json!({"slot":0,"level":80,"max_level":80,"awakening":[1,3],"talent_levels":[7,8,8],"purchased_qte_level":6,"weapon":{"id":"weapon:fork_tigertally","refinement":1,"level":80,"max_level":80},"set":{"id":"set:Suit5","count":2}});
+    let mut build = json!({"slot":0,"additive_stats":{"atk":"100/1"},"level":80,"max_level":80,"awakening":[1,3],"talent_levels":[7,8,8],"purchased_qte_level":6,"weapon":{"id":"weapon:fork_tigertally","refinement":1,"level":80,"max_level":80},"set":{"id":"set:Suit5","count":2}});
     let apply = |s: &str, b: &serde_json::Value| {
         build_edit::edit(s, &serde_json::from_value(b.clone()).unwrap())
     };
@@ -158,6 +158,34 @@ fn build_edit_preserves_unrelated_source_and_verifies_gear() {
     build["weapon"] = json!(null);
     build["set"] = json!(null);
     assert!(!apply(&equipped, &build).unwrap().contains("add weapon"));
+    let repeated = source.replace("atk=100;", "atk=20*3 cd%=0; # first\r\nnanally add stats atk=40; # second\r\nmint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; mint add stats hp=0;");
+    build["additive_stats"] = json!({"atk":"100/1", "crit_damage_bonus":"0/1"});
+    let unchanged = apply(&repeated, &build).unwrap();
+    assert!(unchanged.contains("atk=20*3 cd%=0; # first\r\nnanally add stats atk=40; # second"));
+    build["additive_stats"] = json!({"atk":"1/3", "crit_damage_bonus":"11/10", "hp":"0/1"});
+    let merged = apply(&unchanged, &build).unwrap();
+    assert_eq!(merged.matches("nanally add stats").count(), 1);
+    assert!(merged.contains("nanally add stats atk=1/3 cd%=1.1 hp=0; # first"));
+    assert!(merged.contains("# second"));
+    assert_eq!(apply(&merged, &build).unwrap(), merged);
+    build["additive_stats"] = json!({});
+    let cleared = apply(&merged, &build).unwrap();
+    assert!(!cleared.contains("nanally add stats"));
+    assert!(cleared.contains("mint add stats hp=0;"));
+    let empty = cleared.replace("# first", "nanally add stats; # first");
+    assert_eq!(
+        apply(&empty, &build).unwrap(),
+        cleared.replace("# first", " # first")
+    );
+    build["additive_stats"] = json!({"hp":"0/1"});
+    assert!(
+        apply(&cleared, &build)
+            .unwrap()
+            .contains("nanally add stats hp=0;")
+    );
+    build["additive_stats"] = json!({"bogus":"0/1"});
+    assert!(apply(&merged, &build).is_err());
+    build["additive_stats"] = json!({"atk":"100/1"});
     build["purchased_qte_level"] = json!(100);
     assert!(apply(&equipped, &build).is_err());
 }

@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
+import { AddedStats, readAdditions } from './AddedStats';
+import { LevelFields, NumberInput } from './BuildNumbers';
 import { GearPicker } from './GearPicker';
 import { Artwork } from '../../components/ui/Artwork';
 import { errorMessage } from '../../components/ui/format';
@@ -11,76 +13,11 @@ import { ReferenceLink } from '../../components/ui/ReferenceLink';
 export type BuildField = 'details' | 'level' | 'awakening' | 'talent' | 'weapon' | 'set';
 export type EditCard = (actor: ActorInspection, field: BuildField) => void;
 
-function NumberInput({
-  label,
-  name,
-  value,
-  focus = false,
-  max = 10,
-  cap = false,
-}: {
-  label: string;
-  name: string;
-  value: number;
-  focus?: boolean;
-  max?: number;
-  cap?: boolean;
-}) {
-  const [text, update] = useState(String(value));
-  const min = cap ? 20 : 1;
-  const levels = max === 80;
-  const step = (amount: number) =>
-    update(String(Math.max(min, Math.min(max, Number(text) + amount))));
-  return (
-    <div className="build-number">
-      <label htmlFor={'build-' + name}>{label}</label>
-      <div className={levels ? 'level-stepper' : undefined}>
-        {levels && (
-          <button
-            type="button"
-            aria-label={label + ' minus 10'}
-            disabled={Number(text) <= min}
-            onClick={() => step(-10)}
-          >
-            −
-          </button>
-        )}
-        <input
-          id={'build-' + name}
-          name={name}
-          type="number"
-          step={cap ? 10 : 1}
-          required
-          min={min}
-          max={max}
-          value={text}
-          onChange={(e) => update(e.target.valueAsNumber > max ? String(max) : e.target.value)}
-          onKeyDown={(e) => {
-            if (levels && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-              e.preventDefault();
-              step(e.key === 'ArrowUp' ? 10 : -10);
-            }
-          }}
-          data-focus={focus}
-        />
-        {levels && (
-          <button
-            type="button"
-            aria-label={label + ' plus 10'}
-            disabled={Number(text) >= max}
-            onClick={() => step(10)}
-          >
-            +
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
 export function BuildDialog({
   actor: a,
   field,
   onApply,
+  onPreview,
   weaponChoices,
   onNavigate,
   onClose,
@@ -88,6 +25,7 @@ export function BuildDialog({
   actor: ActorInspection;
   field: BuildField;
   onApply: (build: CharacterBuild) => void;
+  onPreview: (build: CharacterBuild) => ActorInspection;
   weaponChoices: (slot: number) => WeaponChoices;
   onClose: () => void;
   onNavigate: () => void;
@@ -96,21 +34,24 @@ export function BuildDialog({
   const [weapon, setWeapon] = useState(a.weapon?.id ?? '');
   const [set, setSet] = useState(a.set?.id ?? '');
   const [error, setError] = useState('');
-  const [details, showDetails] = useState(field === 'details');
+  const clearError = () => setError('');
+  const [preview, showStats] = useState(field === 'details' ? a : null);
   const [nodes, selectNodes] = useState(a.awakening);
   const cat = weapon === 'weapon:fork_mamen';
   const formRef = useRef<HTMLFormElement>(null);
   useLayoutEffect(() => {
     formRef.current?.querySelector<HTMLElement>('[data-focus="true"]')?.focus();
   }, []);
-  function apply(form: HTMLFormElement) {
+  function submit(form: HTMLFormElement, previewOnly = false) {
+    if (!form.reportValidity()) return;
     const data = new FormData(form);
     const get = (key: string) => Number(data.get(key));
     try {
       if (cat && data.get('fons') && !Number.isSafeInteger(get('fons')))
         throw new Error('Fons must be a safe integer.');
-      onApply({
+      const build: CharacterBuild = {
         slot: a.slot,
+        additive_stats: readAdditions(data),
         level: get('level'),
         max_level: get('cap'),
         awakening: nodes,
@@ -126,67 +67,89 @@ export function BuildDialog({
             }
           : null,
         set: set ? { id: set, count: get('count') } : null,
-      });
-      onClose();
+      };
+      if (previewOnly) {
+        showStats(onPreview(build));
+        clearError();
+        form.closest('dialog')?.scrollTo(0, 0);
+      } else {
+        onApply(build);
+        onClose();
+      }
     } catch (e) {
       setError(errorMessage(e));
     }
   }
   return (
-    <Dialog id="build-dialog" title={character?.name ?? a.character_id} onClose={onClose}>
-      <div className="build-heading">
+    <Dialog
+      id="build-dialog"
+      title={character?.name ?? a.character_id}
+      customHeading
+      onClose={onClose}
+    >
+      <div className="dialog-heading build-heading">
         <Artwork category="characters" id={character?.slug} alt="" />
         <div>
-          <strong>
-            {character?.element} · A{a.awakening.length} · Lvl {a.level}
-          </strong>
-          <p>
-            Added stats stay as written.{' '}
-            <button
-              className="text-button"
-              onClick={() => {
-                onClose();
-                requestAnimationFrame(onNavigate);
-              }}
-            >
-              Go to line {a.loc.line}
-            </button>
-          </p>
+          <h2 id="build-dialog-title">{character?.name ?? a.character_id}</h2>
+          <span>
+            {character?.element} · A{nodes.length}
+            {preview && ` · Lvl ${preview.level}`}
+          </span>
         </div>
+        <button
+          className="text-button"
+          onClick={() => {
+            onClose();
+            requestAnimationFrame(onNavigate);
+          }}
+        >
+          Go to line {a.loc.line}
+        </button>
+        <button onClick={onClose}>Close</button>
       </div>
       <div className="build-tabs">
-        <button aria-pressed={!details} onClick={() => showDetails(false)}>
+        <button
+          aria-pressed={!preview}
+          onClick={() => {
+            showStats(null);
+            formRef.current?.closest('dialog')?.scrollTo(0, 0);
+          }}
+        >
           Edit build
         </button>
-        <button aria-pressed={details} onClick={() => showDetails(true)}>
-          Current stats
+        <button
+          aria-pressed={!!preview}
+          onClick={() => {
+            if (!preview && formRef.current) submit(formRef.current, true);
+          }}
+        >
+          Stats
         </button>
         <ReferenceLink section="characters-and-equipment">Build guide</ReferenceLink>
       </div>
-      {details && (
+      {preview && (
         <div className="build-stats">
-          <CharacterStats actor={a} mode="total" />
-          <CharacterStats actor={a} mode="equipment" />
+          <CharacterStats actor={preview} baseline={a} />
+          <CharacterStats actor={preview} mode="equipment" />
         </div>
       )}
       <form
+        id="build-form"
         ref={formRef}
-        hidden={details}
+        hidden={!!preview}
         onSubmit={(e) => {
           e.preventDefault();
-          apply(e.currentTarget);
+          submit(e.currentTarget);
         }}
-        onChange={() => setError('')}
+        onChange={clearError}
       >
         <div className="build-fields">
-          <NumberInput
-            max={80}
-            name="level"
-            label="Level"
-            value={a.level}
+          <LevelFields
+            onEdit={clearError}
+            level={a.level}
+            cap={a.max_level ?? a.level}
             focus={field === 'level'}
           />
-          <NumberInput max={80} cap name="cap" label="Level cap" value={a.max_level ?? a.level} />
           <fieldset>
             <legend>Awakening · A{nodes.length}</legend>
             {[1, 2, 3, 4, 5, 6].map((n) => (
@@ -213,14 +176,14 @@ export function BuildDialog({
           <NumberInput name="ultimate" label="Ultimate" value={a.talent_levels[2]} />
           <NumberInput name="qte" label="QTE" value={a.purchased_qte_level} />
         </div>
-        <div className="build-fields build-weapon">
+        <div className="build-fields build-gear">
           <GearPicker
             kind="weapons"
             weaponChoices={() => weaponChoices(a.slot)}
             value={weapon}
             onChange={(id) => {
               setWeapon(id);
-              setError('');
+              clearError();
             }}
             focus={field === 'weapon'}
           />
@@ -232,18 +195,11 @@ export function BuildDialog({
                 label="Refinement"
                 value={a.weapon?.refinement ?? 1}
               />
-              <NumberInput
-                max={80}
-                name="weaponLevel"
-                label="Weapon level"
-                value={a.weapon?.level ?? 80}
-              />
-              <NumberInput
-                max={80}
-                cap
-                name="weaponCap"
-                label="Weapon cap"
-                value={a.weapon?.max_level ?? 80}
+              <LevelFields
+                weapon
+                onEdit={clearError}
+                level={a.weapon?.level ?? 80}
+                cap={a.weapon?.max_level ?? 80}
               />
               {cat && (
                 <label className="gear-field">
@@ -261,13 +217,13 @@ export function BuildDialog({
             </>
           )}
         </div>
-        <div className="build-fields">
+        <div className="build-fields build-gear">
           <GearPicker
             kind="sets"
             value={set}
             onChange={(id) => {
               setSet(id);
-              setError('');
+              clearError();
             }}
             focus={field === 'set'}
           />
@@ -290,14 +246,17 @@ export function BuildDialog({
             </label>
           )}
         </div>
-        <div className="build-submit">
-          {error && <p role="alert">{error}</p>}
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="run-button">Apply to script</button>
-        </div>
+        <AddedStats values={a.additive_stats} />
       </form>
+      <div className="build-submit">
+        {error && <p role="alert">{error}</p>}
+        <button type="button" onClick={onClose}>
+          Cancel
+        </button>
+        <button className="run-button" form="build-form">
+          Apply to script
+        </button>
+      </div>
     </Dialog>
   );
 }

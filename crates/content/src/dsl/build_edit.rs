@@ -6,6 +6,8 @@ use super::{
     inspection::{self, ActorInspection, PartyInspection, SetInspection, WeaponInspection},
     validation::Diagnostic,
 };
+use crate::build::studio_projection::{stat_key, stat_label};
+use ntesim_core::formula::Ratio;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -54,6 +56,7 @@ pub struct Build {
     purchased_qte_level: u32,
     weapon: Option<WeaponInspection>,
     set: Option<SetInspection>,
+    additive_stats: BTreeMap<String, Ratio>,
 }
 
 impl From<&ActorInspection> for Build {
@@ -67,8 +70,35 @@ impl From<&ActorInspection> for Build {
             purchased_qte_level: a.purchased_qte_level,
             weapon: a.weapon.clone(),
             set: a.set.clone(),
+            additive_stats: a.additive_stats.clone(),
         }
     }
+}
+
+// Use a decimal when it terminates. Repeating fractions stay exact DSL expressions.
+fn stat_literal(value: Ratio) -> String {
+    let n = u128::from(value.numerator);
+    let d = u128::from(value.denominator);
+    let mut rest = n % d;
+    let mut text = (n / d).to_string();
+    if rest != 0 {
+        let mut factors = d;
+        for prime in [2, 5] {
+            while factors.is_multiple_of(prime) {
+                factors /= prime;
+            }
+        }
+        if factors != 1 {
+            return format!("{n}/{d}");
+        }
+        text.push('.');
+        while rest != 0 {
+            rest *= 10;
+            text.push(char::from(b'0' + (rest / d) as u8));
+            rest %= d;
+        }
+    }
+    text
 }
 
 struct Changes<'a> {
@@ -155,7 +185,11 @@ pub fn edit(source: &str, build: &Build) -> Result<String, Vec<Diagnostic>> {
         .ok_or_else(|| invalid("Unknown party slot.".into()))?;
     let fail = |message| vec![failure(message, &actor.loc)];
     let before = Build::from(&PartyInspection::from_configuration(&config).actors[build.slot]);
-    if before == *build {
+    let rewrite_stats = before.additive_stats != build.additive_stats
+        || (build.additive_stats.is_empty() && script.declarations.iter().any(|d| {
+            matches!(&d.kind, DeclarationKind::Stats { actor: owner, .. } if owner == &actor.name)
+        }));
+    if before == *build && !rewrite_stats {
         return Ok(source.to_owned());
     }
     let catalog = Catalog::new(ntesim_data::stat_projection::frozen_tables()).map_err(fail)?;
@@ -224,10 +258,14 @@ pub fn edit(source: &str, build: &Build) -> Result<String, Vec<Diagnostic>> {
     }
     let mut weapon = None;
     let mut cartridge = None;
+    let mut stats = Vec::new();
     for d in &script.declarations {
         match &d.kind {
             DeclarationKind::Weapon { actor: owner, .. } if owner == &actor.name => {
                 weapon = Some(declaration(d.loc.offset))
+            }
+            DeclarationKind::Stats { actor: owner, .. } if owner == &actor.name => {
+                stats.push(declaration(d.loc.offset))
             }
             DeclarationKind::Cartridge { actor: owner, .. } if owner == &actor.name => {
                 cartridge = Some(declaration(d.loc.offset))
@@ -274,8 +312,34 @@ pub fn edit(source: &str, build: &Build) -> Result<String, Vec<Diagnostic>> {
         }
         _ => {}
     }
-    let end = character.last().unwrap().loc.offset + 1;
-    // Keep an end-of-line note attached to the original character declaration.
+    let mut anchor = character;
+    if rewrite_stats {
+        let mut fields = Vec::new();
+        for (key, &value) in &build.additive_stats {
+            let label = stat_label(key);
+            if stat_key(label) != Some(key.as_str()) {
+                return Err(fail(format!("Unknown additive stat '{key}'.")));
+            }
+            fields.push(format!("{label}={}", stat_literal(value)));
+        }
+        let mut lines = stats.into_iter();
+        if !fields.is_empty() {
+            let text = format!("stats {}", fields.join(" "));
+            if let Some(first) = lines.next() {
+                changes.replace(first, format!("{} add {text};", actor.name));
+            } else {
+                if additions.is_empty() {
+                    anchor = cartridge.or(weapon).unwrap_or(character);
+                }
+                additions.push(text);
+            }
+        }
+        for line in lines {
+            changes.replace(line, String::new());
+        }
+    }
+    let end = anchor.last().unwrap().loc.offset + 1;
+    // Keep an end-of-line note attached to the original declaration.
     let tail = source[end..].lines().next().unwrap_or_default();
     let end = if tail.trim_start().starts_with('#') || tail.trim_start().starts_with("//") {
         end + tail.len()

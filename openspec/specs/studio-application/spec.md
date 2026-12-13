@@ -1157,7 +1157,7 @@ Studio SHALL autosave local scripts by name and support opening, renaming and du
 
 ### Requirement: Interactive builds and diagnostic context
 
-Simulator SHALL allow level, awakening nodes, purchased skills, QTE, weapon, refinement and cartridge edits from cards, expose portrait details and link contextual help to the bundled reference.
+Simulator SHALL allow level, awakening nodes, purchased skills, QTE, weapon, refinement, cartridge and additive stat edits from cards, expose portrait details and link contextual help to the bundled reference.
 
 #### Scenario: Review and change a build
 - **WHEN** the user applies a valid build change
@@ -1176,6 +1176,23 @@ Simulator SHALL allow level, awakening nodes, purchased skills, QTE, weapon, ref
 - **WHEN** a valid weapon change leaves an unsupported arc command in the script
 - **THEN** Studio updates the editable cards and build declaration, preserves the authored rotation and reports the error
 - **AND** Run stays disabled until the script is valid
+
+#### Scenario: Edit levels within caps
+- **WHEN** a player edits a character or weapon level or lowers its cap
+- **THEN** the edited level cannot exceed that cap
+- **AND** loading the build preserves the supplied values and raising a cap leaves the level unchanged
+
+#### Scenario: Edit additions after the cartridge
+- **WHEN** the player opens Edit build
+- **THEN** fields after the cartridge show summed authored additions, retaining zero and leaving absent values blank
+- **AND** clearing a field removes that key on Apply
+
+#### Scenario: Compare a draft
+- **WHEN** a player switches from Edit build to Stats
+- **THEN** Studio inspects the draft without changing the source and compares it with the original build, marking increases in green and decreases in red with directional arrows
+- **AND** signed relative changes in parentheses compare multipliers for bonuses, so 100% to 110% CRIT DMG shows +5%
+- **AND** a gain from zero shows no relative percentage and a drop to zero remains visible
+- **AND** an invalid draft shows an error and stays editable
 
 ### Requirement: Compact Studio navigation
 

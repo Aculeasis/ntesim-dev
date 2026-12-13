@@ -3,6 +3,7 @@ import { useDrafts } from './useDrafts';
 import type { OptionValue } from '../../domain/contracts/display';
 import type { CharacterBuild, SourceCompileResponse } from '../../domain/contracts/script';
 
+import { throwDiagnostics } from '../../infrastructure/wasm/script';
 import { loadEngine } from '../../infrastructure/wasm/load';
 import type { NtesimWasm } from '../../infrastructure/wasm/client';
 
@@ -44,23 +45,25 @@ export function useConfig() {
       return { ...empty, error: error instanceof Error ? error : new Error(String(error)) };
     }
   }, [draft.source, engine, engineError]);
-  const changeOptions = (changes: Record<string, OptionValue>) => {
+  function requireEngine() {
     if (!engine) throw new Error('Loading WebAssembly engine…');
-    setSource(engine.editOptions(draft.source, changes));
-  };
-  const changeBuild = (build: CharacterBuild) => {
-    if (!engine) throw new Error('Loading WebAssembly engine…');
-    setSource(engine.editBuild(draft.source, build));
-  };
+    return engine;
+  }
+  const editedSource = (build: CharacterBuild) => requireEngine().editBuild(draft.source, build);
   return {
     ...drafts,
     ...analysis,
-    changeOptions,
-    weaponChoices: (slot: number) => {
-      if (!engine) throw new Error('Loading WebAssembly engine…');
-      return engine.weaponChoices(draft.source, slot);
+    changeOptions: (changes: Record<string, OptionValue>) =>
+      setSource(requireEngine().editOptions(draft.source, changes)),
+    weaponChoices: (slot: number) => requireEngine().weaponChoices(draft.source, slot),
+    changeBuild: (build: CharacterBuild) => setSource(editedSource(build)),
+    previewBuild: (build: CharacterBuild) => {
+      const result = requireEngine().inspectScript(editedSource(build));
+      throwDiagnostics(result.diagnostics);
+      const actor = result.party?.actors[build.slot];
+      if (!actor) throw new Error('Missing build preview.');
+      return actor;
     },
-    changeBuild,
     wasmBuildTime,
   };
 }

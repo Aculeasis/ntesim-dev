@@ -11,8 +11,7 @@ export function TeamCards({
   initialExpanded?: boolean;
   onEdit?: EditCard;
 }) {
-  const [expanded, setExpanded] = useState(initialExpanded),
-    [mode, setMode] = useState('total');
+  const [expanded, setExpanded] = useState(initialExpanded);
   return (
     <>
       {party.actors.map((actor, index) => (
@@ -22,13 +21,8 @@ export function TeamCards({
           index={index}
           active={actor.slot === party.active_actor_index}
           expanded={expanded}
-          statsMode={mode}
           onToggle={() => setExpanded((v) => !v)}
           onEdit={onEdit}
-          onInspect={() => {
-            setMode((v) => (v === 'total' ? 'equipment' : 'total'));
-            setExpanded(true);
-          }}
         />
       ))}
     </>

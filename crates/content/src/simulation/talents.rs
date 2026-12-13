@@ -5,15 +5,19 @@ use std::collections::BTreeMap;
 
 const MAX_EFFECTIVE_QTE_LEVEL: u32 = 13;
 
-pub(crate) fn qte_ability(character_id: &str) -> Result<&'static str, String> {
+pub(crate) fn configured_abilities(character_id: &str) -> Result<[&'static str; 4], String> {
     let native = character_id
         .strip_prefix("character:")
-        .ok_or("canonical Support character ID required")?;
+        .ok_or("canonical talent character ID required")?;
     ntesim_data::character_actions::CHARACTERS
         .iter()
         .find(|owner| owner.native_id == native)
-        .map(|owner| owner.abilities[3])
-        .ok_or_else(|| format!("{character_id} has no native Support slot"))
+        .map(|owner| owner.abilities)
+        .ok_or_else(|| format!("{character_id} has no configured talents"))
+}
+
+pub(crate) fn qte_ability(character_id: &str) -> Result<&'static str, String> {
+    Ok(configured_abilities(character_id)?[3])
 }
 
 pub(crate) fn qte_coordinate(actor: &GameActorConfig) -> Result<u32, String> {

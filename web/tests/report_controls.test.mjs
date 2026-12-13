@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { compileNte, getPresetSource, editOptions, engine } from './native-compiler.ts';
+import { statRows } from '../src/features/team/stat-rows.ts';
+import { readAdditions } from '../src/features/team/AddedStats.tsx';
 import { horizontalBars, cardStats } from './render-helpers.tsx';
 import { distributionModel } from '../src/components/charts/models.ts';
 import { createElement } from 'react';
@@ -80,10 +82,29 @@ Object.assign(actor.static_stats, {
 });
 actor.charge_efficiency = '3/2';
 const changedStats = cardStats(actor);
-assert.match(changedStats, /General DMG Bonus<\/td><td>-20%/);
+assert.match(changedStats, /Universal DMG Bonus<\/td><td>-20%/);
 assert.match(changedStats, /Anima DMG Bonus<\/td><td>30%/);
 assert.match(changedStats, /Break Efficiency Multiplier<\/td><td>0.9/);
 assert.match(changedStats, /Charge Efficiency Multiplier<\/td><td>1.5/);
+const baseline = structuredClone(actor);
+baseline.static_stats.crit_damage_bonus = '1/1';
+actor.static_stats.crit_damage_bonus = '11/10';
+baseline.charge_efficiency = '5/4';
+baseline.static_stats.elemental_bonuses.COSMOS = '1/4';
+const compared = statRows(actor, baseline);
+const delta = (label) => compared.find((row) => row.label === label).change;
+assert.equal(delta('CRIT DMG').percent, '+5%');
+assert.equal(delta('Charge Efficiency Multiplier').percent, '+20%');
+assert.equal(delta('Cosmos DMG Bonus').percent, '−20%');
+assert.equal(delta('CRIT Rate'), undefined);
+const additions = new FormData();
+additions.set('atk', '1/3');
+additions.set('hp', '0');
+additions.set('def', '');
+additions.set('crit_rate', '3,31');
+assert.deepEqual(readAdditions(additions), { atk: '1/3', hp: '0/1', crit_rate: '331/10000' });
+additions.set('crit_rate', '-1');
+assert.throws(() => readAdditions(additions), /nonnegative/);
 const model = distributionModel([{ dps: 0 }, { dps: 10 }, { dps: 10 }, { dps: 20 }, { dps: 30 }]);
 assert.equal(
   model.bins.reduce((n, b) => n + b.count, 0),

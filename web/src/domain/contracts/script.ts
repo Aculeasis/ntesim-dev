@@ -58,7 +58,14 @@ export interface WeaponChoices {
 }
 export type CharacterBuild = Pick<
   ActorInspection,
-  'slot' | 'level' | 'awakening' | 'talent_levels' | 'purchased_qte_level' | 'weapon' | 'set'
+  | 'slot'
+  | 'level'
+  | 'awakening'
+  | 'talent_levels'
+  | 'purchased_qte_level'
+  | 'weapon'
+  | 'set'
+  | 'additive_stats'
 > & { max_level: number };
 export interface PartyInspection {
   schema_version: number;

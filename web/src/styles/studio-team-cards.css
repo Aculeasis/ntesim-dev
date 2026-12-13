@@ -93,17 +93,11 @@
     0 0 8px #18131d99;
 }
 
-.card-controls {
+.card-toggle {
   position: absolute;
   top: 5px;
   right: 5px;
   z-index: 2;
-  display: flex;
-  gap: 4px;
-  flex-direction: column;
-}
-
-.card-controls button {
   width: 27px;
   height: 27px;
   padding: 0;

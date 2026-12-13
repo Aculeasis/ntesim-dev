@@ -76,12 +76,23 @@
   font: inherit;
 }
 .card-field {
-  border-bottom: 1px dotted #e6c6fe88;
-  border-radius: 0;
+  padding: 0 6px;
+  border-radius: 4px;
+  line-height: 1.55;
+  background: #3b3246cf;
+  box-shadow: inset 0 0 0 1px #e3c9ff1a;
 }
-.card-field:hover {
+.character-level:has(.card-field) {
+  margin-bottom: 3px;
+}
+.character-equipment .card-field {
+  padding: 3px 4px;
+}
+.card-field:hover,
+.card-field:focus-visible {
   color: #f2dfff;
   background: #4b3657;
+  box-shadow: inset 0 0 0 1px #d8b4f880;
 }
 .portrait-details,
 .weapon-edit {
@@ -98,116 +109,6 @@
   position: relative;
   text-align: left;
   width: 100%;
-}
-#build-dialog {
-  width: min(670px, 96vw);
-  padding: 18px;
-}
-#build-dialog .dialog-heading {
-  margin-bottom: 4px;
-}
-.build-heading,
-.build-tabs,
-.build-submit {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.build-heading img {
-  width: 72px;
-  height: 68px;
-  object-fit: contain;
-}
-.build-heading div {
-  flex: 1;
-}
-.build-heading p {
-  margin: 4px 0;
-}
-.build-tabs {
-  margin: 10px 0 16px;
-  font-size: 14px;
-}
-.build-tabs button[aria-pressed='true'] {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-.build-tabs .guide-link {
-  margin-left: auto;
-}
-.build-fields {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px 10px;
-  font-size: 14px;
-}
-.build-fields + .build-fields {
-  margin-top: 14px;
-}
-.build-weapon {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-.build-fields label {
-  min-width: 0;
-  display: grid;
-  gap: 5px;
-}
-.build-fields input,
-.build-fields select {
-  width: 100%;
-  min-width: 0;
-}
-.build-fields fieldset,
-.build-fields .gear-field {
-  grid-column: span 2;
-  min-width: 0;
-}
-.build-fields fieldset {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0;
-  padding: 2px 6px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-}
-.build-fields fieldset label {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 6px 2px;
-  cursor: pointer;
-}
-.build-fields input[type='checkbox'] {
-  width: 15px;
-  height: 15px;
-  margin: 0;
-  accent-color: var(--accent);
-}
-.build-submit {
-  justify-content: flex-end;
-  margin-top: 18px;
-}
-.build-submit p {
-  width: 100%;
-  margin: 0;
-  color: #ffb5b5;
-}
-@media (max-width: 620px) {
-  .build-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .build-tabs {
-    gap: 6px;
-  }
-  .build-tabs button {
-    padding: 8px;
-  }
-  .build-fields input,
-  .build-fields select {
-    font-size: 16px;
-  }
 }
 .stale-note {
   background: #473930;

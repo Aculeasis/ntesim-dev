@@ -13,7 +13,7 @@ Native `ntesim inspect-script SCRIPT.nte` and WASM `invoke("inspect_script", {"s
 `PartyInspection` contains:
 
 - `schema_version` (currently 1), `content_id`, zero-based `active_actor_index`, and ordered `actors` in authored slot order.
-- Each actor's zero-based `slot`, canonical `character_id`, declaration `loc`, `level`, `max_level`, explicit awakening selection, three purchased `talent_levels` in Normal/Skill/Burst order and separate `purchased_qte_level`.
+- Each actor's zero-based `slot`, canonical `character_id`, declaration `loc`, `level`, `max_level`, explicit awakening selection, three purchased `talent_levels` in Normal/Skill/Burst order and separate `purchased_qte_level`. Inspection checks progression for all four purchases, including unused abilities. An invalid purchase points to its level expression on the character declaration.
 - Optional `weapon` (`id`, effective declared/default `level`, `max_level`, `refinement`) and `set` (`id`, `count`); absence is null. The Contemplative Cat weapon includes the authored integer `fons` when set, including zero. No character/equipment names, descriptions, catalogs or asset payloads are embedded.
 - `static_stats`: the same typed `GameActorStaticStats` supplied to native execution, including base/final ATK, HP/DEF, crit, damage/element/healing/shield and intensity fields. Existing serde defaults for omitted zero-valued fields apply. Exact `Ratio { numerator, denominator }` values retain their units; HP/DEF keep engine-owned integer settlement. `charge_efficiency` is the projected full multiplier, not an additive bonus.
 - `build_decomposition`: typed native attribute contributions from character,
@@ -44,10 +44,14 @@ configuration or an invalid slot yields null choices and diagnostics.
 
 WASM `edit_character_build` takes `{source, changes}`. The complete editable
 build in `changes` contains `slot`, `level`, `max_level`, `awakening`,
-`talent_levels`, `purchased_qte_level`, and the inspected `weapon` and `set`
-objects or null to unequip. Rust resolves equipment IDs, patches the selected
-character and equipment declarations, preserves manual additions and unrelated
-source, and verifies the resulting build through configuration inspection.
+`talent_levels`, `purchased_qte_level`, `additive_stats` and the inspected `weapon`
+and `set` objects or null to unequip. Supply the complete additive map with the
+same canonical keys and reduced nonnegative ratios as inspection. An unchanged
+map preserves authored expressions and line grouping. A changed map replaces
+the selected character's additions with one declaration, retaining explicit
+zero. An empty map removes all of that character's stat declarations. Rust
+resolves equipment IDs, preserves comments and unrelated source, and verifies
+the resulting build through configuration inspection.
 Success returns the new source with empty diagnostics. Invalid edits return
 null source and diagnostics. Neither editing operation executes the rotation.
 

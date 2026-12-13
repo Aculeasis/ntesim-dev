@@ -47,6 +47,7 @@ export function EditorPage({
           field={editing[1]}
           weaponChoices={c.weaponChoices}
           onApply={c.changeBuild}
+          onPreview={c.previewBuild}
           onNavigate={() => editorRef.current?.reveal(editing[0].loc)}
           onClose={() => setEditing(null)}
         />

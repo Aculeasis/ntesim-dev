@@ -31,10 +31,6 @@ main {
   margin: 0;
 }
 
-.card-inspect[aria-pressed='true'] {
-  background: #775687;
-}
-
 .distribution-svg {
   width: 100%;
   height: auto;

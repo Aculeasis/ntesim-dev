@@ -53,6 +53,8 @@ assert.match(renderToStaticMarkup(<TeamCards party={independent} />), /Skills 1 
 const cards = renderToStaticMarkup(<TeamCards party={inspection} initialExpanded />);
 assert.equal((cards.match(/class="character-card"/g) || []).length, 4);
 assert.doesNotMatch(cards, /class="weapon-card hint"/);
+assert.equal((cards.match(/class="card-toggle"/g) || []).length, 4);
+assert.doesNotMatch(cards, /card-inspect|data-inspect/);
 for (const name of ['Mint', 'Sakiri', 'Zero', 'Iroi', 'Mind Royale', 'Fireflies and the Forest'])
   assert.ok(cards.includes(name));
 const hostile = structuredClone(inspection);

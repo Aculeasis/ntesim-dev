@@ -12,18 +12,14 @@ export function CharacterCard({
   index,
   active,
   expanded,
-  statsMode,
   onToggle,
-  onInspect,
   onEdit,
 }: {
   actor: ActorInspection;
   index: number;
   active: boolean;
   expanded: boolean;
-  statsMode: string;
   onToggle: () => void;
-  onInspect: () => void;
   onEdit?: EditCard;
 }) {
   const c = CATALOG.characters.find((c) => c.id === a.character_id);
@@ -69,26 +65,15 @@ export function CharacterCard({
             onClick={() => onEdit(a, 'details')}
           />
         )}
-        <div className="card-controls">
-          <button
-            className="card-toggle"
-            data-toggle={index}
-            aria-label="Toggle all character stats"
-            aria-expanded={expanded}
-            onClick={onToggle}
-          >
-            {onEdit ? <Icon name={expanded ? 'collapse' : 'expand'} /> : expanded ? '⌃' : '⌄'}
-          </button>
-          <button
-            className="card-inspect"
-            data-inspect={index}
-            aria-label="Toggle stats and build contributions for all characters"
-            aria-pressed={statsMode === 'equipment'}
-            onClick={onInspect}
-          >
-            {onEdit ? <Icon name="inspect" /> : '⌕'}
-          </button>
-        </div>
+        <button
+          className="card-toggle"
+          data-toggle={index}
+          aria-label="Toggle all character stats"
+          aria-expanded={expanded}
+          onClick={onToggle}
+        >
+          <Icon name={expanded ? 'collapse' : 'expand'} />
+        </button>
         <div
           className="character-title"
           title={`Selected awakenings: ${a.awakening.join(', ') || 'none'}`}
@@ -160,7 +145,7 @@ export function CharacterCard({
         </div>
       </div>
       <div className="card-details" hidden={!expanded}>
-        <CharacterStats actor={a} mode={statsMode} />
+        <CharacterStats actor={a} />
       </div>
     </article>
   );

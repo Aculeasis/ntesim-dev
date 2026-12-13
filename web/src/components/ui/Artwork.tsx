@@ -6,7 +6,6 @@ const symbols: Record<string, string> = {
   stats: 'M4 21V10h3v11ZM11 21V3h3v18ZM18 21v-7h3v7Z',
   expand: 'm5 9 7 7 7-7',
   collapse: 'm5 15 7-7 7 7',
-  inspect: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
   play: 'M6 4v16l13-8Z',
 
   hp: 'M12 3C9 8 5 11 5 16a7 7 0 0 0 14 0c0-5-4-8-7-13Z',

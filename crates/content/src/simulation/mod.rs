@@ -48,7 +48,7 @@ pub use model::{
     GameTimerRef,
 };
 pub(crate) use talents::project as project_talent_inputs;
-pub(crate) use talents::qte_coordinate;
+pub(crate) use talents::{configured_abilities, qte_coordinate};
 pub use trace::GameTrace;
 mod validation;
 pub(crate) mod vitals;

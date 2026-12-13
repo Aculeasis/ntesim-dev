@@ -64,14 +64,14 @@
 }
 #run-btn .stat-icon,
 .name-search .stat-icon,
-.card-controls .stat-icon {
+.card-toggle .stat-icon {
   width: 16px;
   height: 16px;
   vertical-align: middle;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
-#team-cards .card-controls button {
+.card-toggle {
   display: grid;
   place-items: center;
 }
@@ -302,7 +302,8 @@
     padding: 9px;
   }
   #team-cards .card-field {
-    line-height: 1.8;
+    padding: 0 4px;
+    line-height: 1.4;
   }
   .run-message {
     flex-wrap: wrap;
