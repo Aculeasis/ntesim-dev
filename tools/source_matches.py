@@ -160,13 +160,61 @@ def js_body_start(chunk):
     return None
 
 
+def rust_pattern_lists(words):
+    """Yield the bounds of Rust alternative patterns, excluding guards and bodies."""
+    # Only separators at the pattern's own depth count. A comma in a tuple
+    # or struct does not start a new arm.
+    stack = []
+    start = 0
+    last_bar = -1
+    guard = None
+    in_matches = False
+    for i, word in enumerate(words):
+        following = words[i + 1] if i + 1 < len(words) else ""
+        if word in ("(", "[", "{"):
+            stack.append((start, guard, in_matches))
+            in_matches = i >= 2 and words[i - 2:i] == ["matches", "!"]
+            start, guard = i + 1, None
+        elif word == "|":
+            # Include nested alternatives such as Some(A | B), but not ||.
+            if i and words[i - 1] != "|" and following != "|":
+                last_bar = i
+        elif word == "if":
+            # A closure in the guard can contain its own bars.
+            guard = i, last_bar
+        elif word in (",", ";", "let", "=", ")", "]", "}"):
+            closing = word in (")", "]", "}")
+            arrow = word == "=" and following == ">"
+            binding = word == "=" and start > 0 and words[start - 1] == "let"
+            predicate = in_matches and words[start - 1] == "," and (closing or word == ",")
+            end, bar = guard or (i, last_bar)
+            if (arrow or binding or predicate) and start < bar < end - 1:
+                yield start, end
+            if closing and stack:
+                start, guard, in_matches = stack.pop()
+                # Block arms need no trailing comma. Struct patterns can
+                # continue with an alternative, guard or arrow.
+                if word == "}" and following not in ("|", "=", "if"):
+                    start, guard = i + 1, None
+            elif word != "=" or arrow or binding:
+                start, guard = i + 1, None
+
+
 def spans(path, text):
     """Index overlapping statement windows and smaller function definitions."""
     lang = language(path)
     if lang is None:
         return
     stream = list(tokens(lang, text))
-    words = [token[0] for token in stream]
+    original = words = [token[0] for token in stream]
+    offsets = None
+    if lang == "rust" and "|" in words:
+        # Count each list once for window placement. Compare all of its
+        # original tokens so renamed bindings and exact locations survive.
+        inside = {i for start, end in rust_pattern_lists(words) for i in range(start + 1, end)}
+        if inside:
+            offsets = [i for i in range(len(words) + 1) if i not in inside]
+            words = [original[i] for i in offsets[:-1]]
     if lang == "python":
         ends = {node.lineno: node.end_lineno for node in ast.walk(ast.parse(text))
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
@@ -197,11 +245,17 @@ def spans(path, text):
             boundary in chunk for boundary in ("fn", "def", "function", "import", "use")
         ):
             continue
-        if len(chunk) < (16 if definition else WINDOW):
+        if not definition and len(chunk) < WINDOW:
             continue
         if lang == "rust" and not definition and ("mod" in chunk or chunk.count("const") > 1):
             continue
-        location = (path, stream[i][1], stream[i + len(chunk) - 1][2])
+        first, end = i, i + len(chunk)
+        if offsets:
+            first, end = offsets[first], offsets[end]
+            chunk = original[first:end]
+        if definition and len(chunk) < 16:
+            continue
+        location = (path, stream[first][1], stream[end - 1][2])
         yield (lang, tuple(chunk)), location
 
 

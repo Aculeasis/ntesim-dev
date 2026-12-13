@@ -73,6 +73,9 @@ Override eligibility if a kit needs a restriction. Check `python tools/cargo.py 
 for an independent example of exact grants, primary groups and caps.
 
 Duplicate warnings from `python tools/checkpoint.py run` are advisory.
+In Rust, the checker keeps alternatives in a `match` arm, `matches!` predicate
+or `let` pattern together when choosing comparison windows. It compares the
+original tokens, including the patterns, guards and following logic.
 Compare both reported ranges and their callers before sharing code.
 Do not change code to silence false positives.
 

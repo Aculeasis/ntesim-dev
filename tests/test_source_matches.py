@@ -3,10 +3,75 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from source_matches import new_matches
+from source_matches import new_matches, rust_pattern_lists, tokens
 
 
 class SourceMatchTests(unittest.TestCase):
+    def test_rust_alternative_lists_are_not_independent_copies(self):
+        for variant in ["Kind::V{} {{ .. }}", "pkg::Kind::V{}(_)", "Kind::V{}"]:
+            shared = "\n | ".join(variant.format(i) for i in range(24))
+            for expr in [
+                "match input { PATTERN => true, _ => false }",
+                "match input { Some(PATTERN) if rows.any(|r| r.ready()) => true, _ => false }",
+                "matches!(input, PATTERN,)",
+                "if let PATTERN = input { accept() }",
+                "while let PATTERN = input { break; }",
+            ]:
+                with self.subTest(variant=variant, expr=expr):
+                    body = expr.replace("PATTERN", f"Kind::First | {shared} | Kind::Last")
+                    source = "fn check(input: Kind) { " + body + " }"
+                    other = source.replace("Kind::First", "Kind::Before").replace("Kind::Last", "Kind::After")
+                    self.assertEqual(list(new_matches([("b.rs", other)], [], [("a.rs", source)])), [])
+
+    def test_rust_long_selectors_keep_the_guard_and_result_in_view(self):
+        patterns = " | ".join(f"Event::V{i} {{ .. }}" for i in range(20))
+        source = ("fn check(input: Event) { match input { " + patterns +
+                  " if input.ready() => input.commit(), _ => () } }")
+        owner = [("a.rs", source)]
+        renamed = source.replace("input", "event")
+        for old, new in [("ready", "pending"), ("commit", "cancel"), ("V19", "Extra")]:
+            with self.subTest(old=old):
+                changed = renamed.replace(old, new)
+                self.assertEqual(list(new_matches([("b.rs", changed)], [], owner)), [])
+        self.assertTrue(list(new_matches([("b.rs", renamed)], [], owner)))
+
+    def test_rust_pattern_windows_preserve_renamed_bindings_and_adjacent_logic(self):
+        patterns = " | ".join(f"Kind::V{i} {{ value, .. }}" for i in range(16))
+        source = ("fn run(input: Kind) { match input { Kind::Skip => { input.log(); }\n"
+                  + patterns + " => { state.check(value); state.commit(value); } } }")
+        owner = [("a.rs", source)]
+        renamed = source.replace("value", "amount")
+        self.assertIn((("copy.rs", 1, 2), ("a.rs", 1, 2), "same structure after renaming"),
+                      list(new_matches([("copy.rs", renamed)], [], owner)))
+        for operation in ["log", "commit"]:
+            changed = renamed.replace(operation, "cancel")
+            self.assertEqual(list(new_matches([("other.rs", changed)], [], owner)), [])
+
+    def test_rust_logical_or_and_closures_are_not_pattern_lists(self):
+        source = """fn run(input: Kind) {
+    if input.ready() || input.active() { input.commit(); }
+    if input.finished() { call(input, |value| if value > 0 { value } else { 0 }); }
+}"""
+        copy = source.replace("input", "event").replace("value", "amount")
+        self.assertTrue(list(new_matches([("b.rs", copy)], [], [("a.rs", source)])))
+        self.assertEqual(list(rust_pattern_lists([w for w, _, _ in tokens("rust", source)])), [])
+
+    def test_rust_guard_does_not_absorb_the_previous_match(self):
+        source = """match input { A | B => { run(); } C | D if ready => skip(), _ => () }
+if active { finish(); }"""
+        words = [w for w, _, _ in tokens("rust", source)]
+        self.assertEqual([words[a:b] for a, b in rust_pattern_lists(words)],
+                         [["A", "|", "B"], ["C", "|", "D"]])
+
+    def test_rust_bitwise_expressions_and_copied_arm_bodies_are_still_indexed(self):
+        mask = " | ".join(f"Flags::BIT{i}" for i in range(24))
+        work = " ".join(f"state.update({i});" for i in range(16))
+        for source in [f"fn mask() {{ let flags = {mask}; use_flags(flags); }}",
+                       f"fn apply() {{ match x {{ A | B | C => {{ {work} }}, _ => () }} }}"]:
+            with self.subTest(source=source):
+                other = source.replace("A | B | C", "D | E | F").replace("state", "ctx")
+                self.assertTrue(list(new_matches([("b.rs", other)], [], [("a.rs", source)])))
+
     def test_rust_advisory_skips_declarations_data_and_forwarders(self):
         examples = [
             "fn validate(&self, req: &Request, input: Input) -> Result<bool, String> "
