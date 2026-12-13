@@ -315,7 +315,29 @@ async function checkTeamPreviews(page) {
   const input = page.locator("#script-input");
   await input.fill((await input.inputValue()) + "\n# my variant");
   await browse("nanally-blossom");
-  assert.equal((await list()).length, saved.length + 2);
+  const scripts = await list();
+  assert.equal(scripts.length, saved.length + 2);
+  await page.locator("#scripts-btn").click();
+  const remove = page.locator(".script-row").first().getByText("Delete");
+  const confirm = page.getByRole("dialog", { name: `Delete “${scripts[0]}”?` });
+  await remove.click();
+  assert.equal(await confirm.locator("button:focus").textContent(), "Cancel");
+  await page.keyboard.press("Escape");
+  assert.ok(
+    await remove.evaluate((button) => button === document.activeElement),
+  );
+  assert.deepEqual(
+    await page.locator(".script-open").allTextContents(),
+    scripts,
+  );
+  await remove.click();
+  await confirm.getByRole("button", { name: "Delete" }).click();
+  assert.deepEqual(
+    await page.locator(".script-open").allTextContents(),
+    scripts.slice(1),
+  );
+  await page.reload();
+  assert.deepEqual(await list(), scripts.slice(1));
 }
 
 async function checkBuildControls(page) {

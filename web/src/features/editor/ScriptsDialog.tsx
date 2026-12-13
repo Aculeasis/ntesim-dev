@@ -12,7 +12,19 @@ export function ScriptsDialog({
   onSelect: () => void;
 }) {
   const [editing, edit] = useState<number | null>(null);
-  return (
+  const [deleting, setDeleting] = useState<number | null>(null);
+  const cancelDelete = () => setDeleting(null);
+  function confirmDelete(index: number) {
+    edit(null);
+    setDeleting(null);
+    c.remove(index);
+    // The button that opened the confirmation disappears with its row.
+    requestAnimationFrame(() =>
+      document.getElementById('scripts-dialog')?.focus({ preventScroll: true }),
+    );
+  }
+
+  const list = (
     <Dialog id="scripts-dialog" title="My scripts" onClose={onClose}>
       <div className="script-actions">
         <button
@@ -77,14 +89,7 @@ export function ScriptsDialog({
               </button>
               <button onClick={() => edit(i)}>Rename</button>
               {(i > 0 || c.preview) && (
-                <button
-                  onClick={() => {
-                    if (window.confirm('Delete “' + s.name + '” from this browser?')) {
-                      edit(null);
-                      c.remove(i);
-                    }
-                  }}
-                >
+                <button aria-haspopup="dialog" onClick={() => setDeleting(i)}>
                   Delete
                 </button>
               )}
@@ -93,5 +98,29 @@ export function ScriptsDialog({
         </div>
       ))}
     </Dialog>
+  );
+  return (
+    <>
+      {list}
+      {deleting !== null && (
+        <Dialog
+          id="delete-script-dialog"
+          title="Delete script"
+          onClose={cancelDelete}
+          customHeading
+        >
+          <div className="dialog-heading">
+            <h2 id="delete-script-dialog-title">Delete “{c.scripts[deleting].name}”?</h2>
+          </div>
+          <p>This removes the script from this browser and can’t be undone.</p>
+          <div className="delete-script-actions">
+            <button onClick={cancelDelete}>Cancel</button>
+            <button className="delete-script-confirm" onClick={() => confirmDelete(deleting)}>
+              Delete
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </>
   );
 }

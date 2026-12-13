@@ -1,6 +1,32 @@
 #scripts-dialog {
   width: min(690px, 94vw);
 }
+#delete-script-dialog {
+  width: min(400px, 92vw);
+  overflow-wrap: anywhere;
+}
+#delete-script-dialog .dialog-heading {
+  margin-bottom: 10px;
+}
+#delete-script-dialog p {
+  margin: 0 0 20px;
+  font-size: 14px;
+}
+.delete-script-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: 14px;
+}
+.delete-script-confirm {
+  background: #ff9aab;
+  border-color: transparent;
+  color: #381821;
+  font-weight: bold;
+}
+.delete-script-confirm:hover {
+  background: #ffb6c1;
+}
 .script-row,
 .script-actions,
 .script-row form {
