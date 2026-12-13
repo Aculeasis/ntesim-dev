@@ -125,6 +125,7 @@ pub(crate) struct RemoraEnhancement {
 pub(crate) struct NovaEndEffect {
     pub(crate) owner_actor_index: usize,
     pub(crate) pending_damage: ExactFraction,
+    pub(crate) companion_damage: Vec<u64>,
     pub(crate) damage_effect_id: &'static str,
     pub(crate) ability_id: &'static str,
     pub(crate) reapply: bool,

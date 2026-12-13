@@ -27,13 +27,13 @@ impl ActionPolicy for Kit {
     ) -> Result<(), String> {
         super::secondary::validate_hold(ctx)
     }
-    fn select_source_command(
+    fn select_source_ability(
         &self,
         _request: &GameScenarioRequest,
         actor: &ActorRuntime,
-        command: &mut crate::simulation::GameActionCommand,
+        command: &mut crate::runtime_api::SourceAbility<'_>,
     ) -> Result<(), String> {
-        super::skill::select_source_command(actor, command)
+        super::skill::select_source_ability(actor, command)
     }
     fn resource_admission_failure(
         &self,

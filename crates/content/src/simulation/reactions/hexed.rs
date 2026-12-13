@@ -150,6 +150,8 @@ pub(in crate::simulation) fn on_hp_damage(
     let damage_exact = ExactFraction::new(u128::from(applied_hp_loss), 1)?.mul(h_ci)?;
     let rounded = damage_exact.round_u64()?;
     if rounded == 0 {
+        // Another lane could emit a nonzero follow-up here.
+        ctx.hits.group = None;
         return Ok(());
     }
     let target = &ctx.state.targets[target_index];
@@ -170,15 +172,6 @@ pub(in crate::simulation) fn on_hp_damage(
         .ok_or("hit count overflow")?;
     ctx.state.add_rounded_damage(rounded)?;
     let metadata = std::sync::Arc::new(hexed_metadata(packet.element.clone())?);
-    crate::registry::observe_applied_hp(
-        ctx.request,
-        ctx.state,
-        actor_index,
-        target_index,
-        command_index,
-        &metadata,
-        outcome.hp_lost,
-    )?;
     let (report_command_index, autonomous_event_index) =
         ctx.state.origins.identify(ctx.request, command_index)?;
     let zero = ExactFraction::new(0, 1)?;
@@ -203,6 +196,7 @@ pub(in crate::simulation) fn on_hp_damage(
             applied_hp_loss: outcome.hp_lost,
         },
         &metadata,
+        || Some(crate::simulation::hit_history::DamageRoll::Hexed { factor: h_ci }),
         || HitDetails {
             active_actor_index: ctx.state.active_actor_index,
             damage_base_override: None,
@@ -223,6 +217,13 @@ pub(in crate::simulation) fn on_hp_damage(
             crit_sample: None,
         },
     );
+    crate::registry::observe_applied_hp(
+        ctx.request,
+        ctx.state,
+        command_index,
+        &metadata,
+        ctx.hits,
+    )?;
     super::damage::trace_damage(
         ctx,
         ctx.hits.len() - 1,

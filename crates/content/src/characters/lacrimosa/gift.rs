@@ -1,7 +1,7 @@
 use crate::{
     build::PublicAction,
     runtime_api::CastContext,
-    simulation::{ExactFraction, GameActionCommand, state::ActorRuntime, timer_state::future},
+    simulation::{ExactFraction, state::ActorRuntime, timer_state::future},
 };
 use ntesim_core::buffs::dispatch::BuffRecipient;
 use std::collections::BTreeMap;
@@ -101,13 +101,18 @@ impl Technique {
     pub(crate) fn project(self, action: &mut PublicAction) {
         if let Some(profile) = self.profile() {
             let recovery = ACTIVATE_US + profile.montage_us + EXIT_US;
-            set_command(
-                &mut action.command,
-                profile.packet,
-                recovery,
-                ACTIVATE_US + profile.contacts[0].0,
-                super::sleep_in::COOLDOWN_US + COOLDOWN_MARKER_US,
-            );
+            if let Some(mut ability) =
+                crate::runtime_api::SourceAbility::from_command(&action.command)
+            {
+                set_command(
+                    &mut ability,
+                    profile.packet,
+                    recovery,
+                    ACTIVATE_US + profile.contacts[0].0,
+                    super::sleep_in::COOLDOWN_US + COOLDOWN_MARKER_US,
+                );
+                action.command = ability.into_command();
+            }
             action.advance_us = recovery;
         }
     }
@@ -158,43 +163,27 @@ pub(crate) fn is_slam(ability: &str, packet: &str) -> bool {
 }
 
 fn set_command(
-    command: &mut GameActionCommand,
-    packet: &str,
+    command: &mut crate::runtime_api::SourceAbility<'_>,
+    packet: &'static str,
     recovery: u64,
     delay: u64,
     cooldown: u64,
 ) {
-    if let GameActionCommand::InvokeAbility {
-        ability_id,
-        damage_effect_id,
-        recovery_us,
-        hit_delay_us,
-        cooldown_us,
-        ..
-    } = command
-    {
-        *ability_id = SKILL.into();
-        *damage_effect_id = packet.into();
-        *recovery_us = recovery;
-        *hit_delay_us = delay;
-        *cooldown_us = cooldown;
-    }
+    command.ability_id = SKILL;
+    command.damage_effect_id = packet;
+    command.recovery_us = recovery;
+    command.hit_delay_us = delay;
+    command.cooldown_us = cooldown;
 }
 
-pub(crate) fn select_command(actor: &ActorRuntime, command: &mut GameActionCommand) {
+pub(crate) fn select_command(
+    actor: &ActorRuntime,
+    command: &mut crate::runtime_api::SourceAbility<'_>,
+) {
     let Some(state) = state(actor) else { return };
-    let GameActionCommand::InvokeAbility {
-        timestamp_us,
-        ability_id,
-        damage_effect_id,
-        ..
-    } = command
-    else {
-        return;
-    };
-    let now = *timestamp_us;
-    if ability_id == SKILL
-        && Technique::for_packet(damage_effect_id).is_some()
+    let now = command.timestamp_us;
+    if command.ability_id == SKILL
+        && Technique::for_packet(command.damage_effect_id).is_some()
         && state.sleep_in.extra_ready(now)
     {
         set_command(
@@ -204,7 +193,7 @@ pub(crate) fn select_command(actor: &ActorRuntime, command: &mut GameActionComma
             MORNING_TIMING.1,
             super::sleep_in::COOLDOWN_US,
         );
-    } else if ability_id == NORMAL
+    } else if command.ability_id == NORMAL
         && let Some(spin) = &state.gift.rider
         && spin.accepts_press(now)
     {

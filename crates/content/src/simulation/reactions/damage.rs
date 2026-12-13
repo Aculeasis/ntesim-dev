@@ -234,24 +234,46 @@ pub(super) fn trace_damage(
     }
 }
 
+pub(super) enum ReactionRoll {
+    Fixed,
+    Scorch {
+        critical: bool,
+        sample: Option<crate::rng::Sample>,
+    },
+    Pending(Vec<u64>),
+}
+
 /// Exact reaction damage settled once against one living target, with
 /// receipts and the shared death chain; never grants energy, Cycle or Break.
-pub(in crate::simulation) fn settle_damage(
+pub(super) fn settle_damage(
     ctx: &mut EventContext<'_>,
     target_index: usize,
     snapshot: &ReactionSnapshot,
     non_crit_damage: ExactFraction,
     metadata: &std::sync::Arc<ActionPacketMetadata>,
     trace_data: GameEventPayload,
-    critical: bool,
-    crit_sample: Option<crate::rng::Sample>,
-    crit_rate: crate::formula::Ratio,
+    roll: ReactionRoll,
 ) -> Result<(), String> {
     let target = &ctx.state.targets[target_index];
     if target.hp_current == 0 {
         return Ok(());
     }
     let (target_hp_current, target_hp_max) = (target.hp_current, target.hp_max);
+    let (critical, crit_sample, crit_rate, pending) = match roll {
+        ReactionRoll::Fixed => (false, None, crate::formula::Ratio::zero(), None),
+        ReactionRoll::Scorch { critical, sample } => (
+            critical,
+            sample,
+            crate::formula::Ratio {
+                numerator: 1,
+                denominator: 2,
+            },
+            None,
+        ),
+        ReactionRoll::Pending(amounts) => {
+            (false, None, crate::formula::Ratio::zero(), Some(amounts))
+        }
+    };
     let crit_damage = if crit_rate.numerator == 0 {
         non_crit_damage
     } else {
@@ -273,15 +295,6 @@ pub(in crate::simulation) fn settle_damage(
         .damage(rounded)
         .map_err(|error| format!("reaction HP settlement: {error:?}"))?;
     ctx.state.targets[target_index].hp_current = vitals.hp();
-    crate::registry::observe_applied_hp(
-        ctx.request,
-        ctx.state,
-        snapshot.owner_index,
-        target_index,
-        snapshot.command_index,
-        metadata,
-        outcome.hp_lost,
-    )?;
     ctx.state.hits_settled = ctx
         .state
         .hits_settled
@@ -309,6 +322,18 @@ pub(in crate::simulation) fn settle_damage(
             applied_hp_loss: outcome.hp_lost,
         },
         metadata,
+        || {
+            use crate::simulation::hit_history::DamageRoll;
+            Some(if let Some(amounts) = pending {
+                DamageRoll::Pending(amounts)
+            } else if crit_rate.numerator == 0 {
+                DamageRoll::Fixed
+            } else {
+                DamageRoll::Scorch {
+                    damage: DamageRoll::alternatives(non_crit_damage, crit_damage)?,
+                }
+            })
+        },
         || HitDetails {
             active_actor_index: ctx.state.active_actor_index,
             damage_base_override: None,
@@ -327,6 +352,13 @@ pub(in crate::simulation) fn settle_damage(
             crit_sample,
         },
     );
+    crate::registry::observe_applied_hp(
+        ctx.request,
+        ctx.state,
+        snapshot.command_index,
+        metadata,
+        ctx.hits,
+    )?;
     trace_damage(
         ctx,
         parent_hit_index,

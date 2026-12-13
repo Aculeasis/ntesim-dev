@@ -33,59 +33,53 @@ impl ActionPolicy for Kit {
         actor.character.shinku_mut()?.action = None;
         Ok(())
     }
-    fn select_source_command(
+    fn select_source_ability(
         &self,
         request: &GameScenarioRequest,
         actor: &ActorRuntime,
-        command: &mut crate::simulation::GameActionCommand,
+        command: &mut crate::runtime_api::SourceAbility<'_>,
     ) -> Result<(), String> {
-        if let crate::simulation::GameActionCommand::InvokeAbility {
-            ability_id,
-            damage_effect_id,
-            energy_cost,
-            cooldown_us,
-            recovery_us,
-            timestamp_us,
-            ..
-        } = command
-            && let Ok(state) = actor.character.shinku()
-        {
-            let in_rage = state.surging_crimson_until_us > *timestamp_us;
-            if ability_id == "GA_Shinku_Melee" {
-                *recovery_us = super::timing::Montage::normal(state, *timestamp_us).recovery();
-            } else if ability_id == "GA_Shinku_UltraSkill" && !in_rage {
+        if let Ok(state) = actor.character.shinku() {
+            let in_rage = state.surging_crimson_until_us > command.timestamp_us;
+            if command.ability_id == "GA_Shinku_Melee" {
+                command.recovery_us =
+                    super::timing::Montage::normal(state, command.timestamp_us).recovery();
+            } else if command.ability_id == "GA_Shinku_UltraSkill" && !in_rage {
                 let is_boss = request.targets.first().is_some_and(|target| target.is_boss);
-                *recovery_us = if is_boss {
+                command.recovery_us = if is_boss {
                     super::parameters::PARAMETERS.burst_boss_recovery_us
                 } else {
                     super::parameters::PARAMETERS.burst_default_recovery_us
                 };
             } else if in_rage {
-                if ability_id == "GA_Shinku_Skill"
+                if command.ability_id == "GA_Shinku_Skill"
                     && state.has_full_fading_reason()
                     && state.scarlet_descent_casts < 5
-                    && state.skill_rage_ready_us <= *timestamp_us
+                    && state.skill_rage_ready_us <= command.timestamp_us
                 {
-                    *damage_effect_id = "GE_Player_Shinku_Skill1_Rage_Damage".into();
-                    *cooldown_us = 0;
-                    *energy_cost = 0;
-                    *recovery_us = super::parameters::PARAMETERS.skill_rage_recovery_us;
-                } else if ability_id == "GA_Shinku_UltraSkill"
-                    && state.surging_crimson_until_us.saturating_sub(*timestamp_us) <= 4_000_000
+                    command.damage_effect_id = "GE_Player_Shinku_Skill1_Rage_Damage";
+                    command.cooldown_us = 0;
+                    command.energy_cost = 0;
+                    command.recovery_us = super::parameters::PARAMETERS.skill_rage_recovery_us;
+                } else if command.ability_id == "GA_Shinku_UltraSkill"
+                    && state
+                        .surging_crimson_until_us
+                        .saturating_sub(command.timestamp_us)
+                        <= 4_000_000
                 {
                     if state.crimson_judgment_stacks > 0 {
-                        *damage_effect_id = "GE_Player_Shinku_UltraSkillPre_Rage_Damage".into();
-                        *cooldown_us = 0;
-                        *energy_cost = 0;
-                        *recovery_us = super::timing::Montage::Judgment {
+                        command.damage_effect_id = "GE_Player_Shinku_UltraSkillPre_Rage_Damage";
+                        command.cooldown_us = 0;
+                        command.energy_cost = 0;
+                        command.recovery_us = super::timing::Montage::Judgment {
                             combo: state.crimson_judgment_combo,
                         }
                         .recovery();
                     } else {
-                        *damage_effect_id = "GE_Player_Shinku_UltraSkill_Rage_Damage".into();
-                        *cooldown_us = 0;
-                        *energy_cost = 0;
-                        *recovery_us = super::parameters::PARAMETERS.verdict_recovery_us;
+                        command.damage_effect_id = "GE_Player_Shinku_UltraSkill_Rage_Damage";
+                        command.cooldown_us = 0;
+                        command.energy_cost = 0;
+                        command.recovery_us = super::parameters::PARAMETERS.verdict_recovery_us;
                     }
                 }
             }

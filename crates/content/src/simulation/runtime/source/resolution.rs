@@ -119,7 +119,8 @@ impl ActionCache {
                         .as_ref()
                         .expect("required action has initial state")
                         .actors[actor_index],
-                    descriptor.command.clone(),
+                    &descriptor.command,
+                    descriptor.command.timestamp_us(),
                 ) {
                     Ok(cmd) => cmd,
                     Err(_) => continue,

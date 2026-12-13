@@ -160,20 +160,25 @@ pub(crate) fn on_nova_created(
 pub(crate) fn observe_applied_hp(
     request: &GameScenarioRequest,
     state: &mut crate::simulation::state::GameSimulatorState,
-    actor: usize,
-    target: usize,
     command: usize,
     metadata: &crate::simulation::metadata::ActionPacketMetadata,
-    applied_hp: u64,
+    hits: &crate::simulation::hit_history::HitHistory,
 ) -> Result<(), String> {
+    let hit = hits.last().ok_or("missing applied hit")?;
     crate::characters::blackbird::nova::observe(
-        request, state, target, command, metadata, applied_hp,
+        request,
+        state,
+        hit.target_index,
+        command,
+        metadata,
+        hit.applied_hp_loss,
+        hits.companion_damage(),
     )?;
     crate::characters::jiuyuan::pact::observe_damage(
-        &mut state.actors[actor],
-        target,
+        &mut state.actors[hit.actor_index],
+        hit.target_index,
         &metadata.packet.damage_effect_id,
-        applied_hp,
+        hit.applied_hp_loss,
     );
     Ok(())
 }

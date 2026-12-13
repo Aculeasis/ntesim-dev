@@ -62,11 +62,11 @@ pub(crate) trait ActionPolicy {
     fn inputs(&self) -> InputBindings {
         InputBindings::default()
     }
-    fn select_source_command(
+    fn select_source_ability(
         &self,
         _request: &GameScenarioRequest,
         _actor: &ActorRuntime,
-        _command: &mut crate::simulation::GameActionCommand,
+        _command: &mut crate::runtime_api::SourceAbility<'_>,
     ) -> Result<(), String> {
         Ok(())
     }

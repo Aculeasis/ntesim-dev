@@ -93,10 +93,9 @@ export async function executeParallelNte(options: {
 
   const runKey = `source-run-${nextRunKeyId++}`;
   const cachedWorkers = new WeakSet<object>();
-  const computeWorkersStart = workers.length > 1 ? 1 : 0;
-  const computeWorkerCount = workers.length - computeWorkersStart;
-  const capacity = PIPELINE_DEPTH * computeWorkerCount;
+  const capacity = PIPELINE_DEPTH * workers.length;
   let nextDispatchOffset = 0;
+  let tailChunk: number | undefined;
   let uncommitted = 0;
   let failureQueued = false;
   let emaMsPerTrial: number | null = null;
@@ -209,12 +208,13 @@ export async function executeParallelNte(options: {
         continue;
       }
       const offset = nextDispatchOffset;
-      const count = chooseChunkCount(
-        offset,
-        totalTrials - offset,
-        computeWorkerCount,
-        emaMsPerTrial,
-      );
+      const remaining = totalTrials - offset;
+      const count = tailChunk
+        ? Math.min(tailChunk, remaining)
+        : chooseChunkCount(offset, remaining, workers.length, emaMsPerTrial);
+      // Divide the last wave once. Repeating the division on each dispatch
+      // produces a geometric series of tiny chunks and repeated setup work.
+      if (count * workers.length >= remaining) tailChunk = count;
       nextDispatchOffset += count;
       uncommitted++;
       const worker = workers[workerIdx];
@@ -241,7 +241,7 @@ export async function executeParallelNte(options: {
         }
 
         const res = validateChunk(chunk, offset, count, compiled.request.seed);
-        if (offset > 0 && res.samples.length > 0 && !res.failure) {
+        if (offset > 0 && hasCachedProgram && res.samples.length > 0 && !res.failure) {
           const perTrial = (performance.now() - chunkStarted) / res.samples.length;
           emaMsPerTrial = emaMsPerTrial === null ? perTrial : emaMsPerTrial * 0.6 + perTrial * 0.4;
         }
@@ -263,8 +263,9 @@ export async function executeParallelNte(options: {
   };
 
   const workerPromises: Promise<void>[] = [];
-  // Reserve worker 0 for commits/aggregation when the pool has compute workers.
-  for (let i = computeWorkersStart; i < workers.length; i++) {
+  // The primary has already prepared the source. It can compute the first
+  // report immediately and run compact chunks between ordered commits.
+  for (let i = 0; i < workers.length; i++) {
     workerPromises.push(dispatchNext(i));
   }
 

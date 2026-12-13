@@ -1,6 +1,6 @@
 import { inspectDamage } from './inspectDamage';
 import type { DamageInterval } from '../../domain/replay/events';
-import { useState, useImperativeHandle, type Ref } from 'react';
+import { useState, useEffect, useEffectEvent } from 'react';
 import { firstExecution, type TrialResult } from '../../domain/contracts/trials';
 import type { SourceExecution } from '../../domain/contracts/source';
 import type { SimulationController } from '../../infrastructure/worker/controller';
@@ -14,7 +14,7 @@ import { StatePanel } from './StatePanel';
 import { ReportTools } from '../results/ReportTools';
 import type { ExportFile } from '../import-export/ExportDialog';
 export function SamplePage({
-  inspectRef,
+  interval,
   result,
   visible,
   running,
@@ -22,7 +22,7 @@ export function SamplePage({
   onBusy,
   onExport,
 }: {
-  inspectRef?: Ref<(interval: DamageInterval) => void>;
+  interval?: DamageInterval;
   result: TrialResult;
   visible: boolean;
   running: boolean;
@@ -37,7 +37,7 @@ export function SamplePage({
   const { request, report } = execution;
   const playback = usePlayback(request, report, visible);
   const [focus, setFocus] = useState('');
-  useImperativeHandle(inspectRef, () => (interval) => {
+  const inspect = useEffectEvent((interval: DamageInterval) => {
     const point = inspectDamage(playback.model.events, playback.model.horizon, interval);
     playback.setTimeBasis('absolute');
     playback.seek(point.time, point.limit);
@@ -53,6 +53,9 @@ export function SamplePage({
         point.message,
     );
   });
+  useEffect(() => {
+    if (interval) inspect(interval);
+  }, [interval]);
   const load = async () => {
     if (running || busy || !result.samples.some((s) => s.seed === seed)) return;
     setBusy(true);

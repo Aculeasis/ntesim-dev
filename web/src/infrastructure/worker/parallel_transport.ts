@@ -7,6 +7,9 @@ interface PendingRequest {
 }
 
 const workerQueues = new WeakMap<WorkerTransport, Map<number, PendingRequest>>();
+// A successful request means this Worker now owns its WASM instance.
+// In particular, do not structured-clone the whole byte buffer for every chunk.
+const initialized = new WeakSet<WorkerTransport>();
 let nextRequestId = -1;
 
 function ensureWorkerQueue(worker: WorkerTransport): Map<number, PendingRequest> {
@@ -27,6 +30,7 @@ function ensureWorkerQueue(worker: WorkerTransport): Map<number, PendingRequest>
     if (msg.type === 'PROGRESS') return;
     queue.delete(msg.id);
     if (msg.type === 'SUCCESS') {
+      initialized.add(worker);
       pending.resolve(msg.result);
     } else if (msg.type === 'ERROR') {
       pending.reject(
@@ -65,7 +69,7 @@ export function sendWorkerRequest<T>(
       const request = {
         ...command,
         id: taskId,
-        wasmSource,
+        ...(initialized.has(worker) ? {} : { wasmSource }),
       } as WorkerRequest;
       if (transfer && transfer.length > 0) {
         worker.postMessage(request, transfer);

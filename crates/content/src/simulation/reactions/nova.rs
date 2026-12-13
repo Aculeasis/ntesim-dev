@@ -139,9 +139,7 @@ pub(in crate::simulation) fn settle(
             nova_generation: Some(event.generation),
             ..Default::default()
         },
-        false,
-        None,
-        crate::formula::Ratio::zero(),
+        super::damage::ReactionRoll::Fixed,
     )
 }
 
@@ -265,8 +263,6 @@ fn settle_extension(
             fixed: Some(true),
             ..Default::default()
         },
-        false,
-        None,
-        crate::formula::Ratio::zero(),
+        super::damage::ReactionRoll::Pending(effect.companion_damage),
     )
 }

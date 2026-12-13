@@ -365,6 +365,9 @@ fn admit_arc(
             ..Default::default()
         }),
     });
+    if arc.random_selection() {
+        ctx.hits.group = None;
+    }
     arc.activate(
         &mut crate::runtime_api::CallbackContext {
             state: ctx.state,

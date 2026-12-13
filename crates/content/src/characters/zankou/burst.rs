@@ -48,28 +48,19 @@ fn variant(state: &super::state::State, now: u64, energy: u64) -> Variant {
         Variant::Inferno
     }
 }
-pub(crate) fn select(actor: &ActorRuntime, command: &mut GameActionCommand) {
-    if let GameActionCommand::InvokeAbility {
-        ability_id,
-        timestamp_us,
-        recovery_us,
-        cooldown_us,
-        energy_cost,
-        hit_delay_us,
-        ..
-    } = command
-        && ability_id == ABILITY
+pub(crate) fn select(actor: &ActorRuntime, command: &mut crate::runtime_api::SourceAbility<'_>) {
+    if command.ability_id == ABILITY
         && let crate::characters::RuntimeState::Zankou(state) = &actor.character
     {
-        let selected = variant(state, *timestamp_us, actor.energy.current());
-        *recovery_us = selected.recovery();
-        *hit_delay_us = selected.packets()[0].1;
-        *energy_cost = if selected == Variant::FreeInferno {
+        let selected = variant(state, command.timestamp_us, actor.energy.current());
+        command.recovery_us = selected.recovery();
+        command.hit_delay_us = selected.packets()[0].1;
+        command.energy_cost = if selected == Variant::FreeInferno {
             0
         } else {
             120
         };
-        *cooldown_us = if selected == Variant::FreeInferno {
+        command.cooldown_us = if selected == Variant::FreeInferno {
             0
         } else {
             20_000_000

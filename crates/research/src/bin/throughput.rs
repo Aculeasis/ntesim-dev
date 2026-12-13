@@ -122,6 +122,8 @@ fn main() -> Result<(), String> {
         let mut observations = Vec::new();
         let mut first_ns = 0;
         let mut oracles = Vec::new();
+        // The iterator evaluates bounded compact groups lazily inside the execution timer.
+        let mut batches = program.run_batches(artifact.request.seed.saturating_add(1), count - 1);
         for offset in 0..count {
             let seed = artifact
                 .request
@@ -137,7 +139,7 @@ fn main() -> Result<(), String> {
                 let observation = observe(&artifact.request, &detailed.report, offset == 0)?;
                 (Some(detailed), observation, duration)
             } else {
-                let trial = match program.run_batch(seed)? {
+                let trial = match batches.next().ok_or("missing compact trial")?? {
                     SourceTrialOutcome::Completed(trial) => trial,
                     SourceTrialOutcome::Failed(detailed) => {
                         return Err(format!(

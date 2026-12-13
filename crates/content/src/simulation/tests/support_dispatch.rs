@@ -166,6 +166,40 @@ fn implicit_source_switch_admits_qualified_support_before_the_requested_attack()
 }
 
 #[test]
+fn detailed_dispatch_preserves_the_switch_when_support_scheduling_fails() {
+    use crate::simulation::{context::EventContext, state::GameSimulatorState};
+    let mut req = request(&["character:1019", "character:1003"]);
+    req.actors[0].initial_cycle = 100;
+    req.actions = vec![switch(0, 1)];
+    let mut state = GameSimulatorState::new(&req);
+    state.active_actor_index = 1;
+    let entry = crate::registry::entry_action(&req, &state, 0, 1, true)
+        .unwrap()
+        .unwrap();
+    // Fail while scheduling an admitted Support, after taking the recovery lock.
+    let mut sequence = u64::MAX;
+    let mut ctx = EventContext {
+        request: &req,
+        prepared_packets: &[None],
+        state: &mut state,
+        queue: &mut crate::simulation::timer_queue::EventQueue::new(),
+        sequence: &mut sequence,
+        trace: &mut crate::simulation::GameTrace::new(true),
+        rng: &mut None,
+        hits: &mut crate::simulation::hit_history::HitHistory::new(true),
+        action_metadata_ledger: &mut Default::default(),
+    };
+    let error =
+        crate::simulation::support::dispatch_owner_entry(&mut ctx, 0, 1, entry).unwrap_err();
+    assert_eq!(error, "event sequence overflow");
+    assert_eq!(ctx.state.active_actor_index, 1);
+    assert_eq!(ctx.state.actors[1].locked_until_us, 0);
+    assert_eq!(ctx.trace.checkpoint(), 0);
+    assert_eq!(ctx.action_metadata_ledger.len(), 0);
+    assert!(ctx.queue.is_empty());
+}
+
+#[test]
 fn dispatched_support_feeds_team_admission_observers_like_a_manual_cast() {
     let mut req = request(&["character:1019", "character:1054", "character:1003"]);
     req.actors[0].initial_cycle = 100;

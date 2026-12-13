@@ -93,15 +93,35 @@ pub(crate) fn utility_invocation(
     lookup_kit(&config.character_id).and_then(|kit| kit.utility_invocation(actor, ability, now))
 }
 
+pub(crate) fn source_ability<'a>(
+    request: &GameScenarioRequest,
+    config: &GameActorConfig,
+    actor: &ActorRuntime,
+    template: &'a crate::simulation::GameActionCommand,
+    timestamp_us: u64,
+) -> Result<Option<crate::runtime_api::SourceAbility<'a>>, String> {
+    let Some(mut selected) = crate::runtime_api::SourceAbility::from_command(template) else {
+        return Ok(None);
+    };
+    selected.timestamp_us = timestamp_us;
+    if let Some(kit) = lookup_kit(&config.character_id) {
+        kit.select_source_ability(request, actor, &mut selected)?;
+    }
+    Ok(Some(selected))
+}
+
 pub(crate) fn source_command(
     request: &GameScenarioRequest,
     config: &GameActorConfig,
     actor: &ActorRuntime,
-    mut command: crate::simulation::GameActionCommand,
+    template: &crate::simulation::GameActionCommand,
+    timestamp_us: u64,
 ) -> Result<crate::simulation::GameActionCommand, String> {
-    if let Some(kit) = lookup_kit(&config.character_id) {
-        kit.select_source_command(request, actor, &mut command)?;
+    if let Some(selected) = source_ability(request, config, actor, template, timestamp_us)? {
+        return Ok(selected.into_command());
     }
+    let mut command = template.clone();
+    command.set_timestamp_us(timestamp_us);
     Ok(command)
 }
 

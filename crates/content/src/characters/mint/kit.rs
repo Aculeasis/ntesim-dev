@@ -32,11 +32,11 @@ impl ActionPolicy for Kit {
     ) -> Result<(), String> {
         super::clock::held::validate_hold(ctx)
     }
-    fn select_source_command(
+    fn select_source_ability(
         &self,
         _request: &GameScenarioRequest,
         _actor: &ActorRuntime,
-        command: &mut crate::simulation::GameActionCommand,
+        command: &mut crate::runtime_api::SourceAbility<'_>,
     ) -> Result<(), String> {
         super::clock::source::select(command);
         Ok(())

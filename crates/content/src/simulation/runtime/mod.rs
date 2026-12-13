@@ -8,6 +8,7 @@ use serde_json::value::RawValue;
 use std::collections::BTreeMap;
 
 mod batch;
+pub(super) use batch::TrialGroup;
 mod execution;
 mod parry;
 mod program;

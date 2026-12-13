@@ -18,7 +18,7 @@ export function installControlledTrialWorker() {
       this.worker.on('error', (error) => this.onerror?.(error));
     }
     postMessage(message, transfer) {
-      const intercept = delivery.onRequest?.(message);
+      const intercept = delivery.onRequest?.(message, this);
       if (intercept) this.pending.set(message.id, intercept);
       this.worker.postMessage(message, transfer);
     }

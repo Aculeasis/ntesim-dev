@@ -477,6 +477,7 @@ pub(super) fn evaluate(
 
 pub(super) struct RolledHit {
     pub critical: bool,
+    pub sampled: bool,
     pub crit_sample: Option<crate::rng::Sample>,
     pub damage: ExactFraction,
 }
@@ -499,11 +500,13 @@ pub(super) fn roll(
                 .is_some_and(|effects| effects.contains("*") || effects.contains(damage_effect_id))
         });
     let mut crit_sample = None;
+    let mut sampled = false;
     let critical = if !eligible || rate.numerator == 0 {
         false
     } else if rate.numerator >= rate.denominator {
         true
     } else {
+        sampled = true;
         let rng = rng.as_mut().ok_or("research RNG missing")?;
         let stream = &actor_config.character_id;
         let value = if ctx.state.record_detail {
@@ -523,6 +526,7 @@ pub(super) fn roll(
     };
     Ok(RolledHit {
         critical,
+        sampled,
         crit_sample,
         damage: damage_exact,
     })

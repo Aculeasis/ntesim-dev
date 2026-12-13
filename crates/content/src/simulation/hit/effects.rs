@@ -89,6 +89,17 @@ pub(super) fn apply_damage(
             applied_hp_loss,
         },
         metadata,
+        || {
+            use crate::simulation::hit_history::DamageRoll;
+            Some(if rolled.sampled {
+                DamageRoll::Actor {
+                    rate,
+                    damage: DamageRoll::alternatives(non_crit, crit_damage)?,
+                }
+            } else {
+                DamageRoll::Fixed
+            })
+        },
         || HitDetails {
             active_actor_index: state.active_actor_index,
             damage_base_override: calculated.damage_base_override,

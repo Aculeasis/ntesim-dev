@@ -89,11 +89,10 @@ mod stain;
 
 pub(crate) use blossom::{BLOSSOM_PARTY_BUD_CAP, BudGeneration, PistilEvent};
 pub(super) use blossom::{create_blossom, settle_pistil};
-use damage::base_with_intensity;
 pub(crate) use damage::{ReactionSnapshot, element_from_key};
+use damage::{base_with_intensity, settle_damage};
 pub(super) use damage::{
     cached_reaction_metadata, element_resistance, fraction_greater, reaction_metadata,
-    settle_damage,
 };
 pub(super) use hexed::on_hp_damage as hexed_on_hp_damage;
 pub(super) use nova::{apply as apply_nova, end as end_nova, settle as settle_nova};
@@ -329,12 +328,16 @@ impl ReactionRuntime {
         }
     }
 
+    const SCORCH_STREAMS: [&str; 4] = ["scorch:0", "scorch:1", "scorch:2", "scorch:3"];
+
     fn reaction_rng(&mut self) -> Result<&mut crate::rng::Rng, String> {
         if self.rng.is_none() {
             self.rng = Some(crate::rng::Rng::new(
                 self.seed,
-                (0..4)
-                    .map(|slot| (format!("scorch:{slot}"), 54 + slot))
+                Self::SCORCH_STREAMS
+                    .into_iter()
+                    .enumerate()
+                    .map(|(slot, name)| (name.to_owned(), 54 + slot as u64))
                     .chain([(crate::characters::adler::temperance::RNG_STREAM.into(), 58)])
                     .collect(),
             )?);
@@ -342,18 +345,20 @@ impl ReactionRuntime {
         Ok(self.rng.as_mut().expect("reaction RNG initialized"))
     }
 
-    fn sample_scorch(
+    pub(super) fn sample_scorch(
         &mut self,
         owner_index: usize,
         record_detail: bool,
     ) -> Result<(bool, Option<crate::rng::Sample>), String> {
         let rng = self.reaction_rng()?;
-        let stream = format!("scorch:{owner_index}");
+        let stream = *Self::SCORCH_STREAMS
+            .get(owner_index)
+            .ok_or("invalid Scorch owner")?;
         if record_detail {
-            let sample = rng.uniform(&stream, 2)?;
+            let sample = rng.uniform(stream, 2)?;
             Ok((sample.value == 0, Some(sample)))
         } else {
-            Ok((rng.uniform_value(&stream, 2)? == 0, None))
+            Ok((rng.uniform_value(stream, 2)? == 0, None))
         }
     }
 

@@ -35,9 +35,11 @@ Edit [the DSL reference](NTE_DSL.md) to update Studio help. Vite parses it durin
 
 ## Run and resume
 
-The [controller](../web/src/infrastructure/worker/controller.ts) starts a [session](../web/src/infrastructure/worker/runner.ts) or schedules [parallel work](../web/src/infrastructure/worker/parallel.ts). Workers transport contiguous seed ranges. [Rust](ARCHITECTURE.md#research-and-migration) selects the detailed sample by global offset, validates observations and computes the aggregate. Failure reports retain the request and diagnostic outside completed statistics.
+The [controller](../web/src/infrastructure/worker/controller.ts) starts a [session](../web/src/infrastructure/worker/runner.ts) or schedules [parallel work](../web/src/infrastructure/worker/parallel.ts). Workers transport contiguous seed ranges. In a parallel pool the primary handles the detailed first seed and accepts compact work between ordered commits. Each Worker receives the engine source until initialization succeeds. The controller measures warm chunks to choose a size, shares the last partial round across the pool and bounds uncommitted chunks to twice the pool size. [Rust](ARCHITECTURE.md#research-and-migration) selects the detailed sample by global offset, validates observations and computes the aggregate. Failure reports retain the request and diagnostic outside completed statistics.
 
 [Stop and resume](BROWSER_LIFECYCLE.md) preserve delivered results. Stop terminates Workers. Resume reconstructs and verifies the prefix in Rust in a fresh instance. Retry starts a new run. The Worker also transports structured requests and exact search checkpoints through `INVOKE`.
+
+The first detailed report remains available for export from Results. The [workspace](../web/src/app/useWorkspaceView.ts) mounts [Replay](../web/src/features/playback/SamplePage.tsx) on first use, including a direct timeline selection. It keeps the model, selected seed and cursor across tab switches within that run. A new run or imported report has a new identity and starts with a fresh view.
 
 ## Trace a report
 

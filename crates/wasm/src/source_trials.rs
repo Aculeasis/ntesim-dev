@@ -6,7 +6,7 @@ use ntesim_content::{
     },
 };
 use ntesim_research::trials::studio::{
-    Aggregate, Collector, Observation, ObservedTrial, Sample, execute_trial, observe,
+    Aggregate, Collector, Observation, ObservedTrial, Sample, execute_trials, observe,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -246,7 +246,7 @@ fn execute_chunk_from_json(payload: &[u8]) -> Result<ChunkResponse, String> {
     let input: ChunkRequest = serde_json::from_slice(payload).map_err(|e| e.to_string())?;
     let program =
         get_or_prepare_source_scenario(input.compiled.as_ref(), input.program_key.as_deref())?;
-    let total = program.export().trials;
+    let total = program.trials();
     if input.count == 0
         || input.count > 50
         || input
@@ -260,9 +260,8 @@ fn execute_chunk_from_json(payload: &[u8]) -> Result<ChunkResponse, String> {
     let mut failure = None;
     let mut observations = Vec::with_capacity(input.count as usize);
 
-    for i in 0..input.count {
-        let offset = input.start_offset + u64::from(i);
-        let row = match execute_trial(&program, offset)? {
+    for trial in execute_trials(&program, input.start_offset, input.count.into())? {
+        let row = match trial? {
             ObservedTrial::Sample(execution) => {
                 let row = observe(program.request(), &execution.report, true)?;
                 first_execution = Some(execution);

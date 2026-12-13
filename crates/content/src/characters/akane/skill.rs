@@ -136,53 +136,40 @@ pub(crate) fn initialize(
     Ok(())
 }
 
-pub(crate) fn select_source_command(
+pub(crate) fn select_source_ability(
     actor: &ActorRuntime,
-    command: &mut GameActionCommand,
+    command: &mut crate::runtime_api::SourceAbility<'_>,
 ) -> Result<(), String> {
-    let GameActionCommand::InvokeAbility {
-        ability_id,
-        damage_effect_id,
-        energy_cost,
-        cooldown_us,
-        recovery_us,
-        hit_delay_us,
-        timestamp_us,
-        ..
-    } = command
-    else {
-        return Ok(());
-    };
     let Ok(state) = actor.character.akane() else {
         return Ok(());
     };
-    if ability_id == "GA_Akane_Skill"
-        && state.can_redirect_skill(*timestamp_us)
-        && damage_effect_id != "GE_Player_Akane_UpgradeSkill_Damage"
+    if command.ability_id == "GA_Akane_Skill"
+        && state.can_redirect_skill(command.timestamp_us)
+        && command.damage_effect_id != "GE_Player_Akane_UpgradeSkill_Damage"
     {
-        let overtone = state.overtone_active(*timestamp_us);
-        *damage_effect_id = "GE_Player_Akane_UpgradeSkill_Damage".into();
-        *energy_cost = 0;
-        *cooldown_us = 0;
-        *recovery_us = if overtone {
+        let overtone = state.overtone_active(command.timestamp_us);
+        command.damage_effect_id = "GE_Player_Akane_UpgradeSkill_Damage";
+        command.energy_cost = 0;
+        command.cooldown_us = 0;
+        command.recovery_us = if overtone {
             super::clock::profile::PROSKILL_1_RECOVERY
         } else {
             super::clock::profile::PROSKILL_2_RECOVERY
         };
-        *hit_delay_us = if overtone {
+        command.hit_delay_us = if overtone {
             super::clock::profile::PROSKILL_1_HIT
         } else {
             super::clock::profile::PROSKILL_2_HIT
         };
-    } else if ability_id == "GA_Akane_UltraSkill"
-        && state.cadenza_active(*timestamp_us)
-        && damage_effect_id != "GE_Player_Akane_UltraSkill2_Damage"
+    } else if command.ability_id == "GA_Akane_UltraSkill"
+        && state.cadenza_active(command.timestamp_us)
+        && command.damage_effect_id != "GE_Player_Akane_UltraSkill2_Damage"
     {
-        *damage_effect_id = "GE_Player_Akane_UltraSkill2_Damage".into();
-        *energy_cost = 0;
-        *cooldown_us = PARAMETERS.burst_stage2_cooldown_us;
-        *recovery_us = super::clock::profile::BURST2_RECOVERY;
-        *hit_delay_us = super::clock::profile::BURST2_HIT;
+        command.damage_effect_id = "GE_Player_Akane_UltraSkill2_Damage";
+        command.energy_cost = 0;
+        command.cooldown_us = PARAMETERS.burst_stage2_cooldown_us;
+        command.recovery_us = super::clock::profile::BURST2_RECOVERY;
+        command.hit_delay_us = super::clock::profile::BURST2_HIT;
     }
     Ok(())
 }

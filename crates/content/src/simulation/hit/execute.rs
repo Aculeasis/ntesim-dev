@@ -52,6 +52,7 @@ pub(super) fn after_hit(
             applied_hp_loss: remaining,
         },
         &metadata,
+        || None,
         || HitDetails {
             active_actor_index: ctx.state.active_actor_index,
             damage_base_override: None,

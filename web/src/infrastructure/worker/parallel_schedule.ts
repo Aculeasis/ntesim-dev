@@ -59,12 +59,15 @@ export function chooseChunkCount(
   computeWorkerCount: number,
   emaMsPerTrial: number | null,
 ): number {
-  if (offset === 0 || emaMsPerTrial === null) return 1;
+  // Measure compact chunks after each Worker has loaded the program.
+  // Reserve one seed per Worker first, including the detailed sample.
+  if (offset < computeWorkerCount) return 1;
+  if (emaMsPerTrial === null) return Math.min(8, Math.ceil(remaining / computeWorkerCount));
   const byBudget = Math.max(
     1,
     Math.min(MAX_CHUNK_SIZE, Math.round(TARGET_CHUNK_MS / Math.max(emaMsPerTrial, 0.1))),
   );
-  const tailCap = Math.max(1, Math.ceil(remaining / (2 * computeWorkerCount)));
+  const tailCap = Math.max(1, Math.ceil(remaining / computeWorkerCount));
   return Math.min(byBudget, tailCap, remaining);
 }
 

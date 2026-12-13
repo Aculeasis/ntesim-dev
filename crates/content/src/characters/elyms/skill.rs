@@ -415,40 +415,29 @@ pub(crate) fn on_add_e_notify(
     Ok(())
 }
 
-pub(crate) fn select_source_command(
+pub(crate) fn select_source_ability(
     actor: &ActorRuntime,
-    command: &mut GameActionCommand,
+    command: &mut crate::runtime_api::SourceAbility<'_>,
 ) -> Result<(), String> {
-    let GameActionCommand::InvokeAbility {
-        ability_id,
-        damage_effect_id,
-        cooldown_us,
-        recovery_us,
-        hit_delay_us,
-        ..
-    } = command
-    else {
-        return Ok(());
-    };
     let Ok(state) = actor.character.elyms() else {
         return Ok(());
     };
-    if ability_id == "GA_Elyms_Skill"
+    if command.ability_id == "GA_Elyms_Skill"
         && !matches!(
-            damage_effect_id.as_str(),
+            command.damage_effect_id,
             "GE_Player_Elyms_Skill2_Damage" | "GE_Player_Elyms_Skill3_Damage"
         )
     {
         if state.can_skill2() {
-            *damage_effect_id = "GE_Player_Elyms_Skill2_Damage".into();
-            *cooldown_us = 0;
-            *recovery_us = super::clock::profile::SKILL2_RECOVERY;
-            *hit_delay_us = super::clock::profile::SKILL2_HITS[0].1;
+            command.damage_effect_id = "GE_Player_Elyms_Skill2_Damage";
+            command.cooldown_us = 0;
+            command.recovery_us = super::clock::profile::SKILL2_RECOVERY;
+            command.hit_delay_us = super::clock::profile::SKILL2_HITS[0].1;
         } else if state.can_skill3() {
-            *damage_effect_id = "GE_Player_Elyms_Skill3_Damage".into();
-            *cooldown_us = 0;
-            *recovery_us = super::clock::profile::SKILL3_RECOVERY;
-            *hit_delay_us = super::clock::profile::SKILL3_HITS[0].1;
+            command.damage_effect_id = "GE_Player_Elyms_Skill3_Damage";
+            command.cooldown_us = 0;
+            command.recovery_us = super::clock::profile::SKILL3_RECOVERY;
+            command.hit_delay_us = super::clock::profile::SKILL3_HITS[0].1;
         }
     }
     Ok(())

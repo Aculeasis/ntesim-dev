@@ -15,11 +15,11 @@ python tools/throughput.py chunks --output cache/exact-throughput/chunks-4 --wor
 python tools/throughput.py workers --output cache/exact-throughput/pool-4 --workers 4 --count 1000 --repetitions 3
 ```
 
-`chunks` uses one, two or four compute Workers plus a dedicated aggregator,
-identical chunk APIs and explicit per-instance warmup. `workers` uses the actual
-Studio controller and interprets `--workers` as total pool size; its parallel
-path reserves one for aggregation. A two-Worker production pool therefore has
-one compute Worker. The single-Worker production path uses the session API.
+`chunks` uses one, two or four compute Workers plus a dedicated aggregator by
+default, identical chunk APIs and explicit per-instance warmup. `workers` uses
+the Studio controller. Its `--workers` value is the total pool size. In a
+parallel run all Workers compute chunks. The primary also prepares the source
+and commits ordered observations. A single Worker uses the session API.
 Keep these distinct when comparing scaling. All processes/threads share the
 normal four-logical-CPU cap; run only one measurement or validator at a time.
 
@@ -93,6 +93,12 @@ cost separately. The production controller commits observations during execution
 The native benchmark and source Worker share the typed batch outcome and Studio
 collector. Compact execution validates hit parentage, the input-time partition,
 elapsed clock totals and energy reconciliation while aggregating observations.
+Compatible adjacent trials share live control flow in bounded groups, with
+independent per-seed draws and settlement. For a useful comparison include
+both a groupable script and a script with independent combat decisions.
+Report controller wall time through the final result, the first update,
+and the total CPU cost separately. A cold byte-buffer run includes Worker
+startup and transport. Browser URL loading and rendering have different costs.
 The first report and explicit replay sample retain detailed frames. Failed
 batch seeds are executed again for a detailed diagnostic. Compare the compact
 and detailed observations with `--oracle` on the native benchmark and use raw

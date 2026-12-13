@@ -58,10 +58,32 @@ pub(super) struct HitDetails {
     pub crit_sample: Option<Sample>,
 }
 
+/// How a hit varies across simultaneous compact trials. Only the current
+/// event needs this information. Full reports and single trials skip it.
+pub(super) enum DamageRoll {
+    Fixed,
+    Actor { rate: Ratio, damage: [u64; 2] },
+    Scorch { damage: [u64; 2] },
+    Hexed { factor: ExactFraction },
+    Pending(Vec<u64>),
+}
+
+impl DamageRoll {
+    pub(super) fn alternatives(normal: ExactFraction, critical: ExactFraction) -> Option<[u64; 2]> {
+        // Both exact contact and rounded HP loss can drive callbacks.
+        if normal.is_zero() != critical.is_zero() {
+            return None;
+        }
+        let amounts = [normal.round_u64().ok()?, critical.round_u64().ok()?];
+        ((amounts[0] == 0) == (amounts[1] == 0)).then_some(amounts)
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct HitHistory {
     settled: Vec<SettledHit>,
     receipts: Option<Vec<GameHitReceipt>>,
+    pub(super) group: Option<Box<super::runtime::TrialGroup>>,
 }
 
 impl HitHistory {
@@ -69,6 +91,7 @@ impl HitHistory {
         Self {
             settled: Vec::new(),
             receipts: record_detail.then(Vec::new),
+            group: None,
         }
     }
 
@@ -76,12 +99,28 @@ impl HitHistory {
         &mut self,
         hit: SettledHit,
         metadata: &ActionPacketMetadata,
+        roll: impl FnOnce() -> Option<DamageRoll>,
         detail: impl FnOnce() -> HitDetails,
     ) {
         if let Some(receipts) = &mut self.receipts {
             receipts.push(detail().into_receipt(&hit, metadata));
         }
+        if let Some(group) = &mut self.group
+            && roll().and_then(|rule| group.settle(&hit, rule)).is_none()
+        {
+            self.group = None;
+        }
         self.settled.push(hit);
+    }
+
+    pub(super) fn batch_parts(
+        &mut self,
+    ) -> (&[SettledHit], &mut Option<Box<super::runtime::TrialGroup>>) {
+        (&self.settled, &mut self.group)
+    }
+
+    pub(crate) fn companion_damage(&self) -> &[u64] {
+        self.group.as_ref().map_or(&[], |group| group.last_damage())
     }
 
     pub(super) fn receipt_mut(&mut self, index: usize) -> Option<&mut GameHitReceipt> {

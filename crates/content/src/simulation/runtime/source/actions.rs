@@ -260,17 +260,16 @@ impl Trial<'_> {
     ) -> Result<(), String> {
         let ActionContinuation { loc, next_input } = continuation;
         self.command_budget()?;
-        let mut candidate = descriptor.command.clone();
-        candidate.set_timestamp_us(self.execution.state.current_time_us);
+        let now = self.execution.state.current_time_us;
         let mut command = crate::registry::source_command(
             &self.request,
             &self.request.actors[actor],
             &self.execution.state.actors[actor],
-            candidate,
+            &descriptor.command,
+            now,
         )?;
         let same_actor_switch = matches!(&command, GameActionCommand::SwitchActor { .. })
             && actor == self.execution.state.active_actor_index;
-        let now = self.execution.state.current_time_us;
         super::resolution::normalize(&mut command, actor)?;
         if let GameActionCommand::PlayerInput {
             critical_success, ..

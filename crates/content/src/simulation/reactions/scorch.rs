@@ -56,10 +56,9 @@ pub(super) fn apply_scorch_with_application(
         .reactions
         .scorch
         .get(&target_index)
-        .filter(|existing| existing.expires_at_us > now_us)
-        .cloned();
-    let existing_discord_generation = refresh.as_ref().map(|existing| existing.discord_generation);
-    let enhancement = match &refresh {
+        .filter(|existing| existing.expires_at_us > now_us);
+    let existing_discord_generation = refresh.map(|existing| existing.discord_generation);
+    let enhancement = match refresh {
         Some(existing) => existing.enhancement.clone(),
         None => crate::registry::scorch_enhancement(ctx.request, ctx.state)?,
     };
@@ -68,7 +67,7 @@ pub(super) fn apply_scorch_with_application(
     let stacks = if resonance_refresh {
         stack_cap
     } else {
-        refresh.as_ref().map_or(1, |existing| {
+        refresh.map_or(1, |existing| {
             existing.stacks.saturating_add(1).min(stack_cap)
         })
     };
@@ -371,11 +370,6 @@ pub(in crate::simulation) fn settle_scorch_tick(
             critical: Some(critical),
             ..Default::default()
         },
-        critical,
-        sample,
-        crate::formula::Ratio {
-            numerator: 1,
-            denominator: 2,
-        },
+        super::damage::ReactionRoll::Scorch { critical, sample },
     )
 }

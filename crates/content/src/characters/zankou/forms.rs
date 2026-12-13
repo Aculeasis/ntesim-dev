@@ -89,36 +89,21 @@ fn schedule(ctx: &mut CastContext<'_>, delay: u64, event: Event) -> Result<(), S
     });
     Ok(())
 }
-pub(crate) fn select(actor: &ActorRuntime, command: &mut GameActionCommand) {
-    if let GameActionCommand::InvokeAbility {
-        timestamp_us,
-        ability_id,
-        recovery_us,
-        hit_delay_us,
-        ..
-    } = command
-        && ability_id == "GA_Zankou_Melee"
+pub(crate) fn select(actor: &ActorRuntime, command: &mut crate::runtime_api::SourceAbility<'_>) {
+    if command.ability_id == "GA_Zankou_Melee"
         && let crate::characters::RuntimeState::Zankou(state) = &actor.character
     {
-        let kind = super::normal::kind(state, *timestamp_us);
-        *recovery_us = super::profile::recovery(kind);
-        *hit_delay_us = super::profile::hits(kind)[0].1;
+        let kind = super::normal::kind(state, command.timestamp_us);
+        command.recovery_us = super::profile::recovery(kind);
+        command.hit_delay_us = super::profile::hits(kind)[0].1;
     }
-    if let GameActionCommand::InvokeAbility {
-        timestamp_us,
-        ability_id,
-        recovery_us,
-        cooldown_us,
-        hit_delay_us,
-        ..
-    } = command
-        && ability_id == SKILL
+    if command.ability_id == SKILL
         && let crate::characters::RuntimeState::Zankou(state) = &actor.character
     {
-        let variant = state.skill_variant(*timestamp_us);
-        *recovery_us = variant.recovery();
-        *cooldown_us = 5_000_000;
-        *hit_delay_us = variant.packets()[0].1;
+        let variant = state.skill_variant(command.timestamp_us);
+        command.recovery_us = variant.recovery();
+        command.cooldown_us = 5_000_000;
+        command.hit_delay_us = variant.packets()[0].1;
     }
 }
 pub(crate) fn admission(

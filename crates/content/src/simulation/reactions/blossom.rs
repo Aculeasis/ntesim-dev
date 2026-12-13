@@ -221,9 +221,7 @@ pub(in crate::simulation) fn settle_pistil(
             damage,
             &metadata,
             trace_data,
-            false,
-            None,
-            crate::formula::Ratio::zero(),
+            super::damage::ReactionRoll::Fixed,
         )?;
         if ctx.hits[hit_index].applied_hp_loss > 0 {
             crate::registry::on_blossom_pistil_hit(

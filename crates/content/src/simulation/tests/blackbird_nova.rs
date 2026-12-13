@@ -175,16 +175,32 @@ fn blackbird_nova_filters_trigger_cast_and_nova_packets_and_keeps_targets_indepe
         Some(&template.action_metadata[&0]),
     )
     .unwrap();
-    nova::observe(&req, &mut state, 0, 0, &metadata, 3000).unwrap(); // Whole causal QTE cast.
-    nova::observe(&req, &mut state, 0, 1, &metadata, 10000).unwrap();
-    nova::observe(&req, &mut state, 1, 1, &metadata, 2500).unwrap();
+    let observe = |state: &mut GameSimulatorState,
+                   target,
+                   command,
+                   metadata: &crate::simulation::metadata::ActionPacketMetadata,
+                   hp| {
+        nova::observe(
+            &req,
+            state,
+            target,
+            command,
+            metadata,
+            hp,
+            &[hp * 2, hp / 2],
+        )
+        .unwrap();
+    };
+    observe(&mut state, 0, 0, &metadata, 3000); // Whole causal QTE cast.
+    observe(&mut state, 0, 1, &metadata, 10000);
+    observe(&mut state, 1, 1, &metadata, 2500);
     for packet in ["ntesim.reaction.nova", PACKET] {
         metadata.packet_mut().damage_effect_id = packet.into();
-        nova::observe(&req, &mut state, 0, 2, &metadata, 4000).unwrap();
+        observe(&mut state, 0, 2, &metadata, 4000);
     }
     metadata.packet_mut().damage_effect_id = "caller-effect".into();
     state.advance_unpaused_test_clock(5_100_000);
-    nova::observe(&req, &mut state, 0, 3, &metadata, 5000).unwrap(); // Half-open expiry.
+    observe(&mut state, 0, 3, &metadata, 5000); // Half-open expiry.
     for (target, generation, expected) in [(0, 10, 2000), (1, 11, 500)] {
         let effect = nova::end(&req, &mut state, 0, target, generation, true)
             .unwrap()
@@ -192,6 +208,10 @@ fn blackbird_nova_filters_trigger_cast_and_nova_packets_and_keeps_targets_indepe
         assert_eq!(
             effect.pending_damage,
             ExactFraction::new(expected, 1).unwrap()
+        );
+        assert_eq!(
+            effect.companion_damage,
+            [expected as u64 * 2, expected as u64 / 2]
         );
         assert!(
             nova::end(&req, &mut state, 0, target, generation, true)

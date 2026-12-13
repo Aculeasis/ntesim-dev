@@ -11,6 +11,7 @@ pub(crate) struct Accumulator {
     pub(crate) until_us: u64,
     pub(crate) excluded_command: Option<usize>,
     pub(crate) applied_hp: u128,
+    companion_hp: Vec<u128>,
     pub(crate) cap: ExactFraction,
     pub(crate) reapply: bool,
 }
@@ -61,6 +62,7 @@ pub(crate) fn create(
                 until_us,
                 excluded_command: reapply.then_some(command),
                 applied_hp: 0,
+                companion_hp: Vec::new(),
                 cap: ExactFraction::new(u128::from(config.static_stats.base_atk) * 1000, 1)?,
                 reapply,
             },
@@ -76,6 +78,7 @@ pub(crate) fn observe(
     command: usize,
     metadata: &ActionPacketMetadata,
     applied_hp: u64,
+    companion_damage: &[u64],
 ) -> Result<(), String> {
     if applied_hp == 0
         || matches!(
@@ -95,6 +98,16 @@ pub(crate) fn observe(
                 && now < entry.until_us
                 && entry.excluded_command != Some(command)
             {
+                // All admitted lanes share this generation and command filter.
+                // Keep rounded, applied HP separate through the owner's cap.
+                if !companion_damage.is_empty() {
+                    entry.companion_hp.resize(companion_damage.len(), 0);
+                    for (total, &amount) in entry.companion_hp.iter_mut().zip(companion_damage) {
+                        *total = total
+                            .checked_add(u128::from(amount))
+                            .ok_or("Blackbird Nova HP accumulator overflow")?;
+                    }
+                }
                 entry.applied_hp = entry
                     .applied_hp
                     .checked_add(u128::from(applied_hp))
@@ -124,24 +137,33 @@ pub(crate) fn end(
     if !status_ended || !eligible(&request.actors[owner], state.actors[owner].hp)? {
         return Ok(None);
     }
-    // DT_ReactionExtendDataTable1042 supplies.20 and1000*baseATK. The
-    // selected pending getter already includes both; there is no second*.20.
-    let uncapped = ExactFraction::new(entry.applied_hp, 5)?;
-    let threshold = entry
-        .cap
-        .numerator
-        .checked_mul(uncapped.denominator)
-        .ok_or("Blackbird Nova cap comparison overflow")?;
-    let pending_damage = if uncapped.numerator > threshold {
-        entry.cap
-    } else {
-        uncapped
-    };
+    let pending_damage = pending(entry.applied_hp, entry.cap)?;
+    let companion_damage = entry
+        .companion_hp
+        .into_iter()
+        .map(|amount| pending(amount, entry.cap)?.round_u64())
+        .collect::<Result<_, String>>()?;
     Ok(Some(NovaEndEffect {
         owner_actor_index: owner,
         pending_damage,
+        companion_damage,
         damage_effect_id: PACKET,
         ability_id: "GA_BlackBird_Passive_1",
         reapply: entry.reapply,
     }))
+}
+
+// DT_ReactionExtendDataTable1042 applies 20% and a 1000 * base ATK cap
+// once, before fixed settlement. The captured cap is an integer.
+fn pending(applied_hp: u128, cap: ExactFraction) -> Result<ExactFraction, String> {
+    let uncapped = ExactFraction::new(applied_hp, 5)?;
+    let threshold = cap
+        .numerator
+        .checked_mul(uncapped.denominator)
+        .ok_or("Blackbird Nova cap comparison overflow")?;
+    Ok(if uncapped.numerator > threshold {
+        cap
+    } else {
+        uncapped
+    })
 }

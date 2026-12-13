@@ -89,11 +89,18 @@ fn admit_support(
     command: &GameActionCommand,
     metadata: super::metadata::ActionPacketMetadata,
 ) -> Result<Option<super::rejection::AdmissionFailure>, String> {
-    let state = ctx.state.clone();
-    let queue = ctx.queue.clone();
-    let sequence = *ctx.sequence;
-    let trace_len = ctx.trace.checkpoint();
-    let ledger_len = ctx.action_metadata_ledger.len();
+    // A normal skip is read-only. An error after commitment aborts the
+    // compact trial, which is discarded and replayed in detail. Only the
+    // detailed failure report needs a snapshot of the admitted switch.
+    let rollback = ctx.state.record_detail.then(|| {
+        (
+            ctx.state.clone(),
+            ctx.queue.clone(),
+            *ctx.sequence,
+            ctx.trace.checkpoint(),
+            ctx.action_metadata_ledger.len(),
+        )
+    });
     let result = super::admission::admit_ability(
         ctx,
         command_index,
@@ -101,7 +108,9 @@ fn admit_support(
         Some(metadata.into()),
         super::admission::AdmissionOrigin::SupportDispatch,
     );
-    if !matches!(result, Ok(None)) {
+    if result.is_err()
+        && let Some((state, queue, sequence, trace_len, ledger_len)) = rollback
+    {
         *ctx.state = state;
         *ctx.queue = queue;
         *ctx.sequence = sequence;

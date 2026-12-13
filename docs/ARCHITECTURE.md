@@ -73,7 +73,11 @@ The [language reference](NTE_DSL.md) describes authored inputs. The [execution c
 
 ## Research and migration
 
-Research binds a compiled build and its original inputs in `trials::game_batch::run_built`. The CLI reads and writes the artifacts. For prepared Studio runs, [execute_trial](../crates/research/src/trials/studio/observe.rs) selects the detailed sample at offset zero, compact observations at later offsets and detailed reports on failure. WASM manages prepared sessions and chunk transport. A Worker can start at a nonzero offset, so its first local trial need not be the sample.
+Research binds a compiled build and its original inputs in `trials::game_batch::run_built`. The CLI reads and writes the artifacts. For prepared Studio runs, [execute_trials](../crates/research/src/trials/studio/observe.rs) selects the detailed sample at offset zero, compact observations at later offsets and detailed reports on failure. WASM manages prepared sessions and chunk transport. A Worker can start at a nonzero offset, so its first local trial need not be the sample.
+
+[Compact groups](../crates/content/src/simulation/runtime/batch/group.rs) evaluate adjacent trials together while the live interpreter, event order and non-damage state agree. Each seed has fresh RNG streams and its own checked damage ledger. Hits draw in causal order, including Scorch, Hexed from the rounded parent, and Blackbird's pending Nova value. No timeline or prior seed result is replayed. A group never outlives its chunk.
+
+When adding an owner, gear proc, hit type or damage consumer, audit its random inputs and reads of crit, applied loss and target HP. The [actor](../crates/content/src/characters/state.rs) and [gear](../crates/content/src/gear/config.rs) checks are exhaustive. Keep independent execution for unproven cases. A shared event must preserve exact contact and positive HP loss. Every target must stay above half HP for every seed, which excludes defeat, clipping and all admitted low-HP conditions. A live read of target HP, an incompatible roll or a failed check discards speculative rows. The caller continues in seed order with ordinary trials.
 
 Keep source bytes immutable. Bundle the required evidence for portable audits; do not ship client binaries, whole archives, recordings or arbitrary external scripts in the runtime package. Preserve source attribution and upstream license metadata separately from original product code.
 

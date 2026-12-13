@@ -44,11 +44,24 @@ try {
   const sequential = await controller.execute('SIMULATE_NTE', { source });
   controller.setWorkerCount(4);
   const updates = [];
+  const compute = new Set();
+  const sources = new Set();
+  delivery.onRequest = (message, worker) => {
+    if (message.wasmSource !== undefined) {
+      assert.ok(!sources.has(worker), 'Engine bytes should be sent once per Worker');
+      sources.add(worker);
+    }
+    if (message.type === 'RUN_SOURCE_CHUNK') compute.add(worker);
+  };
   const result = await controller.execute(
     'SIMULATE_NTE',
     { source },
     { onUpdate: (r) => updates.push(r) },
   );
+  delivery.onRequest = undefined;
+  assert.equal(compute.size, 4);
+  assert.ok(compute.has(controller.worker));
+  assert.equal(sources.size, 4);
   assert.ok(updates.length >= 2);
   assert.equal(updates[0].aggregate.completed, 1);
   assert.equal(updates[0].partial, true);

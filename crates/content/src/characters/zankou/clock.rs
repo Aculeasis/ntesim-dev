@@ -205,7 +205,9 @@ pub(crate) fn stop(
     if let Some(clock) = &mut actor.character.zankou_mut()?.clock
         && let Some(action) = clock.active.take()
     {
-        queue.retain(|e| !belongs(e, &action));
+        // Ownership depends on sequence and group only. Projecting deadlines
+        // would clone unrelated, paused events on every action transition.
+        queue.retain_raw(|_, e| !belongs(e, &action));
         if matches!(
             action.kind,
             Kind::Burst(super::burst::Variant::Inferno | super::burst::Variant::FreeInferno)

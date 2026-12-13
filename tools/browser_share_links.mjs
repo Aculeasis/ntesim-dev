@@ -438,8 +438,15 @@ async function checkDraftWorkflow(page, root) {
   await page.locator('.editor-actions[data-floating="true"] #run-btn').click();
   await page.locator("#rollup-cards").waitFor();
   assert.equal(await page.evaluate(() => window.scrollY), 0);
+  assert.equal(await page.locator("#sample-seed").count(), 0);
   await page.locator("#damage-timeline .chart-point").nth(40).press("Enter");
   await page.locator(".interval-note").filter({ hasText: "Seed 42" }).waitFor();
+  const seek = page.getByRole("slider", { name: "Sample time" });
+  const cursor = await seek.inputValue();
+  assert.ok(Number(cursor) > 0);
+  await page.locator("#tab-results").click();
+  await page.locator("#tab-sample").click();
+  assert.equal(await seek.inputValue(), cursor);
   const interval = page.getByRole("button", { name: "Select interval" });
   const before = await interval.textContent();
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();

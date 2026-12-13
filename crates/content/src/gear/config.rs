@@ -326,3 +326,75 @@ pub enum GearProcConfig {
         baseline_in_stats: bool,
     },
 }
+
+impl GearProcConfig {
+    /// Independent rolls and effects triggered by a crit need separate combat state.
+    pub(crate) fn shares_hit_control(&self) -> bool {
+        match self {
+            Self::Nakupeda { .. } | Self::KnightCandyCritDamage { .. } => false,
+            // Silent Garden draws only on ARC activation, guarded at admission.
+            Self::JingmotingyuanCrit { .. }
+            | Self::DevilsBloodDamage { .. }
+            | Self::NorosAtk { .. }
+            | Self::GoldWool { .. }
+            | Self::MotorCandyAtk { .. }
+            | Self::ShadowCreedAtk { .. }
+            | Self::QuietManorMental { .. }
+            | Self::OraoraBasicAttackDamage { .. }
+            | Self::BoxingCandyDamage { .. }
+            | Self::ForgottenHpStats { .. }
+            | Self::ApplianceDamage { .. }
+            | Self::ProkaryonDamage { .. }
+            | Self::PaperPlaneDamage { .. }
+            | Self::WorldrainDamage { .. }
+            | Self::ButterflyDamage { .. }
+            | Self::MamenFons { .. }
+            | Self::KiteAtk { .. }
+            | Self::WhaleAtk { .. }
+            | Self::CrowbarBreak { .. }
+            | Self::NestBirdGaze { .. }
+            | Self::JiaojuanBreak { .. }
+            | Self::SnowmanShieldAtk { .. }
+            | Self::YurenHp { .. }
+            | Self::TuansanlangTeam { .. }
+            | Self::YaodaoParry { .. }
+            | Self::ThiefCandyDodge { .. }
+            | Self::DustbinBreak { .. }
+            | Self::PoliceRatBoss { .. }
+            | Self::RoseThorn { .. }
+            | Self::TigerTallyAtk { .. }
+            | Self::BlackBookBreak { .. }
+            | Self::RishiAtk { .. }
+            | Self::BlastCandyAtk { .. }
+            | Self::ChargeEfficiency { .. }
+            | Self::SpeedyHedgehogTeamAtk { .. }
+            | Self::MindRoyaleEnergy { .. }
+            | Self::FirefliesCritDamage { .. }
+            | Self::GoodBoyTeamAtk { .. }
+            | Self::LostRadianceDefIgnore { .. }
+            | Self::Twinbirds { .. }
+            | Self::EternalWaltz { .. }
+            | Self::RagingFlames { .. }
+            | Self::LunarPhase { .. }
+            | Self::DemonBlade { .. }
+            | Self::Moon { .. }
+            | Self::DottedHorizon { .. }
+            | Self::EchoesOnHold { .. }
+            | Self::FarSideMoon { .. }
+            | Self::BopuDamage { .. }
+            | Self::KoinoboriStats { .. }
+            | Self::GoldRecord { .. }
+            | Self::MarchingBeyondTime { .. }
+            | Self::BeHappy { .. }
+            | Self::BitterCake { .. }
+            | Self::CastleHealingBonus { .. }
+            | Self::WrongGate { .. }
+            | Self::SpiderTeamAtk { .. }
+            | Self::BitGame { .. }
+            | Self::HpSuitMaxHp { .. }
+            | Self::CrimsonAtk { .. }
+            | Self::DiabolosChaosIgnore { .. }
+            | Self::StreetBoxerCrit { .. } => true,
+        }
+    }
+}

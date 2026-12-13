@@ -374,7 +374,12 @@ fn batch_observations_preserve_full_trial_metrics_and_failure_inspection() {
 fn failed_admission_keeps_detailed_evidence_at_every_offset() {
     let program = program("", "mint burst;");
     for offset in [0, 1] {
-        let ObservedTrial::Failed(failure) = execute_trial(&program, offset).unwrap() else {
+        let ObservedTrial::Failed(failure) = execute_trials(&program, offset, 2)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+        else {
             panic!("admission failure must remain inspectable");
         };
         assert!(failure.diagnostic.is_some());
@@ -400,15 +405,24 @@ fn streaming_offsets_retain_only_the_first_replay_and_attribute_support_and_arc(
     )
     .unwrap();
     let full = insight.run(insight.seed()).unwrap();
-    let ObservedTrial::Sample(sample) = execute_trial(&insight, 0).unwrap() else {
+    let mut trials = execute_trials(&insight, 0, 3).unwrap();
+    let ObservedTrial::Sample(sample) = trials.next().unwrap().unwrap() else {
         panic!("offset zero must retain the replay");
     };
     assert_eq!(sample.report.seed, insight.seed());
-    let ObservedTrial::Batch(row) = execute_trial(&insight, 1).unwrap() else {
+    let ObservedTrial::Batch(row) = trials.next().unwrap().unwrap() else {
         panic!("subsequent successful trials must be compact");
     };
     assert_eq!(row.sample.seed, insight.seed() + 1);
-    assert!(matches!(execute_trial(&insight, u64::MAX), Err(e) if e == "seed overflow"));
+    let ObservedTrial::Batch(next) = trials.next().unwrap().unwrap() else {
+        panic!("missing compact sibling")
+    };
+    assert_eq!(
+        serde_json::to_value(&next).unwrap(),
+        serde_json::to_value(observe_batch(completed_batch(&insight, insight.seed() + 2))).unwrap()
+    );
+    assert!(trials.next().is_none());
+    assert!(matches!(execute_trials(&insight, u64::MAX, 1), Err(e) if e == "seed overflow"));
     let batch = completed_batch(&insight, insight.seed());
     assert!(full.report.execution_completed && full.report.game_dps_computed);
     assert!(full.diagnostic.is_none());

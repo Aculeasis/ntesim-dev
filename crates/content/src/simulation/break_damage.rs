@@ -181,15 +181,6 @@ pub(super) fn settle(
         .damage(rounded)
         .map_err(|e| format!("Break HP settlement: {e:?}"))?;
     ctx.state.targets[packet.target_index].hp_current = vitals.hp();
-    crate::registry::observe_applied_hp(
-        ctx.request,
-        ctx.state,
-        packet.actor_index,
-        packet.target_index,
-        packet.command_index,
-        &packet.metadata,
-        outcome.hp_lost,
-    )?;
     ctx.state.hits_settled = ctx
         .state
         .hits_settled
@@ -217,6 +208,7 @@ pub(super) fn settle(
             applied_hp_loss: outcome.hp_lost,
         },
         &packet.metadata,
+        || Some(super::hit_history::DamageRoll::Fixed),
         || HitDetails {
             active_actor_index: ctx.state.active_actor_index,
             damage_base_override: None,
@@ -235,6 +227,13 @@ pub(super) fn settle(
             crit_sample: None,
         },
     );
+    crate::registry::observe_applied_hp(
+        ctx.request,
+        ctx.state,
+        packet.command_index,
+        &packet.metadata,
+        ctx.hits,
+    )?;
     ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ReactionOrBreak".into(),

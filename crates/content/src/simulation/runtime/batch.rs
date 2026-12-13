@@ -1,6 +1,9 @@
 //! Successful batch trials retain numeric observations. Detailed runs retain
 //! authored inputs, replay boundaries and the complete public receipt log.
+mod damage;
+mod group;
 use super::execution::PreparedExecution;
+use crate::simulation::hit_history::{HitHistory, SettledHit};
 use crate::simulation::{
     GameActorDamageReceipt, GameEnergySource, GameScenarioRequest, SourceScenarioReport,
     analysis::{
@@ -8,6 +11,8 @@ use crate::simulation::{
     },
     report_actions::{damage_kind, player_action_kind},
 };
+use damage::{DamageTotals, SourceIds};
+pub(in crate::simulation) use group::TrialGroup;
 use ntesim_contracts::{Quality, TimeBasisPair};
 use std::collections::BTreeMap;
 
@@ -18,7 +23,7 @@ pub enum SourceTrialOutcome {
     Failed(Box<SourceScenarioReport>),
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct CompletedSourceTrial {
     pub seed: u64,
     pub quality: Quality,
@@ -48,13 +53,9 @@ pub struct CompletedSourceTrial {
 pub(super) struct BatchReceipts {
     hits_observed: usize,
     input_time_end_us: u64,
-    by_actor: Vec<(u128, u64)>,
-    by_target: Vec<u128>,
     source_by_packet: Vec<Option<usize>>,
-    source_ids: BTreeMap<(String, String, &'static str), usize>,
-    by_source: Vec<Vec<(u128, u64)>>,
-    bucket_us: u64,
-    bins: Vec<u128>,
+    source_ids: SourceIds,
+    damage: DamageTotals,
     actions: Vec<BTreeMap<&'static str, u64>>,
     energy: BTreeMap<(usize, GameEnergySource), BTreeMap<String, (f64, f64, f64)>>,
     healing: [f64; 3],
@@ -80,13 +81,9 @@ impl BatchReceipts {
         Self {
             hits_observed: 0,
             input_time_end_us: 0,
-            by_actor: vec![(0, 0); actors],
-            by_target: vec![0; request.targets.len()],
             source_by_packet: Vec::new(),
             source_ids: BTreeMap::new(),
-            by_source: vec![Vec::new(); actors],
-            bucket_us: FIRST_BUCKET_US,
-            bins: Vec::new(),
+            damage: DamageTotals::new(request),
             actions: vec![BTreeMap::new(); actors],
             energy: BTreeMap::new(),
             healing: [0.; 3],
@@ -101,15 +98,6 @@ impl BatchReceipts {
             );
         }
         self.input_time_end_us = end_us;
-        Ok(())
-    }
-
-    fn fit_bins(&mut self, time_us: u64) -> Result<(), String> {
-        let target = damage_bucket_us(time_us)?;
-        while self.bucket_us < target {
-            merge_damage_bins(&mut self.bins)?;
-            self.bucket_us *= 2;
-        }
         Ok(())
     }
 
@@ -174,13 +162,15 @@ impl BatchReceipts {
     pub(super) fn observe_boundary(
         &mut self,
         state: &mut crate::simulation::state::GameSimulatorState,
-        hits: &[crate::simulation::hit_history::SettledHit],
+        hits: &mut HitHistory,
         trace: &mut crate::simulation::GameTrace,
         admissions: &mut super::super::context::ActionAdmissions,
         incoming: &mut Vec<GameActorDamageReceipt>,
     ) -> Result<(), String> {
         let time_us = state.current_time_us;
-        for index in self.hits_observed..hits.len() {
+        let start = self.hits_observed;
+        let (hits, group) = hits.batch_parts();
+        for index in start..hits.len() {
             let hit = &hits[index];
             if hit.time_us != time_us {
                 return Err("state timeline differs from hit time".into());
@@ -190,33 +180,16 @@ impl BatchReceipts {
                 index,
                 crate::simulation::hit_history::SettledHit::parentage,
             )?;
-            let amount = u128::from(hit.rounded_damage);
-            count_hit(
-                self.by_actor
-                    .get_mut(hit.actor_index)
-                    .ok_or("invalid damage actor")?,
-                amount,
-            )?;
-            add_damage(
-                self.by_target
-                    .get_mut(hit.target_index)
-                    .ok_or("invalid damage target")?,
-                amount,
-            )?;
             let source = self.source_id(state, hit.metadata_id)?;
-            let actor_sources = &mut self.by_source[hit.actor_index];
-            if source >= actor_sources.len() {
-                actor_sources.resize(source + 1, (0, 0));
+            self.damage.record(hit, source, hit.rounded_damage)?;
+            if let Some(group) = group {
+                group.record(hit, index, source)?;
             }
-            count_hit(&mut actor_sources[source], amount)?;
-            self.fit_bins(time_us)?;
-            let bin = (time_us / self.bucket_us) as usize;
-            if bin >= self.bins.len() {
-                self.bins.resize(bin + 1, 0);
-            }
-            add_damage(&mut self.bins[bin], amount)?;
         }
         self.hits_observed = hits.len();
+        if let Some(group) = group {
+            group.finish_event(self.hits_observed);
+        }
         for grant in trace.drain_grants() {
             self.energy_grant(grant);
         }
@@ -247,11 +220,11 @@ impl BatchReceipts {
 
     pub(super) fn finish(
         mut self,
-        execution: &PreparedExecution,
+        execution: &mut PreparedExecution,
         request: &GameScenarioRequest,
         seed: u64,
         quality: Quality,
-    ) -> Result<CompletedSourceTrial, String> {
+    ) -> Result<Vec<CompletedSourceTrial>, String> {
         let absolute_elapsed_us = execution.state.current_time_us;
         let relative_elapsed_us = execution.state.mode_clock.relative_us();
         if self.input_time_end_us != absolute_elapsed_us {
@@ -298,56 +271,24 @@ let (source,kind)=pool.source();
             }
             Ok(actor.energy.current())
         }).collect::<Result<Vec<_>, _>>()?;
-        self.fit_bins(absolute_elapsed_us)?;
-        let count = absolute_elapsed_us.div_ceil(self.bucket_us) as usize;
-        if self.bins.len() > count {
-            let last = self.bins.pop().expect("elapsed boundary bin");
-            add_damage(&mut self.bins[count - 1], last)?;
+        if self.hits_observed != execution.state.hits_settled {
+            return Err("hit count differs from settlement ledger".into());
         }
-        self.bins.resize(count, 0);
-        let total_damage = execution.state.rounded_damage_total;
-        if self
-            .bins
-            .iter()
-            .try_fold(0_u128, |total, &value| total.checked_add(value))
-            != Some(total_damage)
-            || self.hits_observed != execution.state.hits_settled
-        {
-            return Err("damage bins and hit count differ from settlement ledger".into());
-        }
-        let mut damage_by_source = BTreeMap::<_, (u128, u64)>::new();
-        let mut action_damage = vec![BTreeMap::new(); self.by_source.len()];
-        for ((ability, effect, category), source) in self.source_ids {
-            for (actor, sources) in self.by_source.iter().enumerate() {
-                let Some(&(damage, hits)) = sources.get(source) else {
-                    continue;
-                };
-                if hits == 0 {
-                    continue;
-                }
-                add_damage(action_damage[actor].entry(category).or_default(), damage)?;
-                let total = damage_by_source
-                    .entry((actor, ability.clone(), effect.clone()))
-                    .or_default();
-                add_damage(&mut total.0, damage)?;
-                total.1 = total.1.checked_add(hits).ok_or("hit count overflow")?;
-            }
-        }
-        Ok(CompletedSourceTrial {
+        let common = CompletedSourceTrial {
             seed,
             quality,
             relative_elapsed_us,
             absolute_elapsed_us,
-            total_damage,
+            total_damage: 0,
             hits: execution.state.hits_settled,
             events: execution.events_processed,
-            damage_by_actor: self.by_actor,
-            damage_by_source,
-            damage_by_target: self.by_target,
-            bucket_us: self.bucket_us,
-            bins: self.bins,
+            damage_by_actor: Vec::new(),
+            damage_by_source: BTreeMap::new(),
+            damage_by_target: Vec::new(),
+            bucket_us: FIRST_BUCKET_US,
+            bins: Vec::new(),
             actions: self.actions,
-            action_damage,
+            action_damage: Vec::new(),
             energy: self
                 .energy
                 .into_iter()
@@ -363,6 +304,16 @@ let (source,kind)=pool.source();
             available_shield_hp: execution.available_shield_hp(),
             reaction_counts: execution.reaction_counts(),
             field_times,
-        })
+        };
+        let mut results = Vec::new();
+        if let Some(group) = execution.hit_receipts.group.take() {
+            group.finish(&common, &self.source_ids, &self.damage, &mut results)?;
+        }
+        let first = self.damage.finish(&self.source_ids, common)?;
+        if first.total_damage != execution.state.rounded_damage_total {
+            return Err("damage differs from settlement ledger".into());
+        }
+        results.insert(0, first);
+        Ok(results)
     }
 }

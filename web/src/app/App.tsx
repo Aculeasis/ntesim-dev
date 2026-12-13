@@ -1,5 +1,4 @@
 import { Icon } from '../components/ui/Artwork';
-import type { DamageInterval } from '../domain/replay/events';
 import { useRef, useState } from 'react';
 import { useWorkspaceView } from './useWorkspaceView';
 import { useConfig } from '../features/editor/useConfig';
@@ -25,7 +24,6 @@ import { useSharedScenario } from './useSharedScenario';
 export function App() {
   const config = useConfig(),
     run = useSimulation(),
-    inspect = useRef<((interval: DamageInterval) => void) | null>(null),
     editor = useRef<EditorHandle>(null);
   const [teamFilters, setTeamFilters] = useState(emptyTeamFilters);
   const share = useShareCopy();
@@ -36,6 +34,7 @@ export function App() {
     view,
     setView,
     show,
+    replay,
     dialog,
     setDialog,
     toolsPlacement,
@@ -249,14 +248,7 @@ export function App() {
         >
           {run.result && (
             <ResultsPage
-              onInspect={
-                sampling
-                  ? undefined
-                  : (interval) => {
-                      inspect.current?.(interval);
-                      show('sample');
-                    }
-              }
+              onInspect={sampling ? undefined : (interval) => show('sample', interval)}
               run={run}
               onExportFile={exportFile}
               onBusy={setSampling}
@@ -270,9 +262,9 @@ export function App() {
           aria-labelledby="tab-sample"
           hidden={view !== 'sample'}
         >
-          {run.result && (
+          {run.result && replay && (
             <SamplePage
-              inspectRef={inspect}
+              interval={replay.interval}
               key={run.runId}
               result={run.result}
               visible={view === 'sample'}

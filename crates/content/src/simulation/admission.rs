@@ -297,10 +297,8 @@ pub(super) fn admit_ability(
     origin: AdmissionOrigin,
 ) -> Result<Option<super::rejection::AdmissionFailure>, String> {
     let request = ctx.request;
-    let state = &mut *ctx.state;
-    let queue = &mut *ctx.queue;
-    let seq = &mut *ctx.sequence;
-    let trace = &mut *ctx.trace;
+    // Keep every skippable rejection before the first state change.
+    let state = &*ctx.state;
     let mut cmd = unpack_command(command);
 
     if let Some(until_us) = crate::gear::arc::Arc::startup_recovery_deadline(
@@ -435,6 +433,10 @@ pub(super) fn admit_ability(
     let team_hp_len = team_hp_snapshot(state, &mut team_hp_buf)?;
     let team_hp_snapshot = &team_hp_buf[..team_hp_len];
 
+    let state = &mut *ctx.state;
+    let queue = &mut *ctx.queue;
+    let seq = &mut *ctx.sequence;
+    let trace = &mut *ctx.trace;
     let actor = &mut state.actors[cmd.actor_idx];
     let (energy_before, charge_remainder) = apply_actor_admission_lock(
         actor,
@@ -508,7 +510,8 @@ pub(super) fn admit_ability(
         crate::registry::on_cast(&mut cast_ctx)?;
     }
 
-    finish_admission(ctx, command_index, &cmd, metadata, origin)
+    finish_admission(ctx, command_index, &cmd, metadata, origin)?;
+    Ok(None)
 }
 
 fn finish_admission(
@@ -517,7 +520,7 @@ fn finish_admission(
     cmd: &AdmittedInvocation,
     metadata: &super::metadata::SharedPacketMetadata,
     origin: AdmissionOrigin,
-) -> Result<Option<super::rejection::AdmissionFailure>, String> {
+) -> Result<(), String> {
     let request = ctx.request;
     let state = &mut *ctx.state;
     let research_packet = metadata.is_authored_research_packet();
@@ -566,7 +569,7 @@ fn finish_admission(
         ));
     }
     if cmd.utility.is_some() {
-        return Ok(None);
+        return Ok(());
     }
     crate::gear::observe_team_admission(
         request,
@@ -576,7 +579,7 @@ fn finish_admission(
         &metadata.action,
     )?;
     if research_packet {
-        return Ok(None);
+        return Ok(());
     }
     crate::registry::observe_recorded_admission(
         request,
@@ -595,7 +598,7 @@ fn finish_admission(
             metadata,
         },
     )?;
-    Ok(None)
+    Ok(())
 }
 
 fn validate_packet(

@@ -52,11 +52,9 @@ pub(super) fn resume(payload: &[u8]) -> Result<Update, String> {
         }
         let mut session = prepare(input.compiled)?;
         let mut update = Update::default();
-        for offset in 0..input.samples.len() {
-            session.collect(offset as u64, &mut update)?;
-            if update.failure.is_some() {
-                return Err("retained trial is no longer eligible".into());
-            }
+        session.collect(0, input.samples.len() as u64, &mut update)?;
+        if update.failure.is_some() {
+            return Err("retained trial is no longer eligible".into());
         }
         if session.collector.samples_from(0).ne(&input.samples) {
             return Err("retained sample mismatch".into());
@@ -67,14 +65,19 @@ pub(super) fn resume(payload: &[u8]) -> Result<Update, String> {
 }
 
 impl Session {
-    fn collect(&mut self, offset: u64, update: &mut Update) -> Result<(), String> {
-        match execute_trial(&self.program, offset)? {
-            ObservedTrial::Sample(execution) => {
-                self.collector.add(&execution.report)?;
-                update.first_execution = Some(execution);
+    fn collect(&mut self, offset: u64, count: u64, update: &mut Update) -> Result<(), String> {
+        for trial in execute_trials(&self.program, offset, count)? {
+            match trial? {
+                ObservedTrial::Sample(execution) => {
+                    self.collector.add(&execution.report)?;
+                    update.first_execution = Some(execution);
+                }
+                ObservedTrial::Batch(row) => self.collector.add_observation(row)?,
+                ObservedTrial::Failed(execution) => {
+                    update.failure = Some(execution);
+                    break;
+                }
             }
-            ObservedTrial::Batch(row) => self.collector.add_observation(row)?,
-            ObservedTrial::Failed(execution) => update.failure = Some(execution),
         }
         Ok(())
     }
@@ -105,16 +108,11 @@ pub(super) fn step(payload: &[u8]) -> Result<Update, String> {
         }
 
         let mut update = Update::default();
-        for i in 0..step.count {
-            if let Err(error) = session.collect(offset + u64::from(i), &mut update) {
-                session.failed = true;
-                return Err(error);
-            }
-            if update.failure.is_some() {
-                session.failed = true;
-                break;
-            }
+        if let Err(error) = session.collect(offset, step.count.into(), &mut update) {
+            session.failed = true;
+            return Err(error);
         }
+        session.failed = update.failure.is_some();
         update.samples_delta = session
             .collector
             .samples_from(offset as usize)

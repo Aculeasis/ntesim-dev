@@ -47,11 +47,11 @@ impl ActionPolicy for Kit {
         let state = actor.character.lacrimosa().ok()?;
         Some(if state.melee { "melee" } else { "ranged" })
     }
-    fn select_source_command(
+    fn select_source_ability(
         &self,
         _request: &GameScenarioRequest,
         actor: &ActorRuntime,
-        command: &mut crate::simulation::GameActionCommand,
+        command: &mut crate::runtime_api::SourceAbility<'_>,
     ) -> Result<(), String> {
         super::gift::select_command(actor, command);
         Ok(())

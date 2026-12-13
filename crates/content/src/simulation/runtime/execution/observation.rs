@@ -26,7 +26,7 @@ impl PreparedExecution {
             .expect("batch execution")
             .observe_boundary(
                 &mut self.state,
-                &self.hit_receipts,
+                &mut self.hit_receipts,
                 &mut self.trace,
                 &mut self.action_metadata_ledger,
                 &mut self.incoming_damage_receipts,
@@ -73,7 +73,7 @@ impl PreparedExecution {
         mut self,
         request: &GameScenarioRequest,
         seed: u64,
-    ) -> Result<Option<super::super::batch::CompletedSourceTrial>, String> {
+    ) -> Result<Option<Vec<super::super::batch::CompletedSourceTrial>>, String> {
         if let Some(stamina) = &mut self.state.combat_stamina {
             stamina.advance(self.state.current_time_us)?;
         }
@@ -90,7 +90,7 @@ impl PreparedExecution {
         self.batch
             .take()
             .expect("batch execution")
-            .finish(&self, request, seed, quality)
+            .finish(&mut self, request, seed, quality)
             .map(Some)
     }
 

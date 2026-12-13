@@ -21,23 +21,32 @@ pub enum ObservedTrial {
 }
 
 /// Only the first successful offset-zero trial carries a detailed sample.
-pub fn execute_trial(
+pub fn execute_trials(
     program: &PreparedSourceScenario,
     offset: u64,
-) -> Result<ObservedTrial, String> {
+    count: u64,
+) -> Result<impl Iterator<Item = Result<ObservedTrial, String>> + '_, String> {
     let seed = program.seed().checked_add(offset).ok_or("seed overflow")?;
-    if offset == 0 {
+    seed.checked_add(count.saturating_sub(1))
+        .ok_or("seed overflow")?;
+    let detail = u64::from(offset == 0 && count != 0);
+    let sample = (0..detail).map(move |_| {
         let execution = Box::new(program.run_sample(seed)?);
-        return Ok(if crate::trials::source::completed(&execution) {
+        Ok(if crate::trials::source::completed(&execution) {
             ObservedTrial::Sample(execution)
         } else {
             ObservedTrial::Failed(execution)
+        })
+    });
+    let batches = program
+        .run_batches(seed.saturating_add(detail), count - detail)
+        .map(|trial| {
+            Ok(match trial? {
+                SourceTrialOutcome::Completed(trial) => ObservedTrial::Batch(observe_batch(trial)),
+                SourceTrialOutcome::Failed(execution) => ObservedTrial::Failed(execution),
+            })
         });
-    }
-    match program.run_batch(seed)? {
-        SourceTrialOutcome::Completed(trial) => Ok(ObservedTrial::Batch(observe_batch(trial))),
-        SourceTrialOutcome::Failed(execution) => Ok(ObservedTrial::Failed(execution)),
-    }
+    Ok(sample.chain(batches))
 }
 
 // The collector stores presentation metrics. Keep integer damage through

@@ -175,6 +175,10 @@ impl PreparedSourceScenario {
         self.request.seed
     }
 
+    pub fn trials(&self) -> u64 {
+        self.config.options.trials
+    }
+
     pub fn request(&self) -> &GameScenarioRequest {
         &self.request
     }
@@ -280,15 +284,55 @@ impl PreparedSourceScenario {
 
     /// Summarize a successful trial and rerun failed seeds for inspection.
     pub fn run_batch(&self, seed: u64) -> Result<super::SourceTrialOutcome, String> {
-        let (trial, _) = self.execute_trial(seed, None, false, |_| Ok(false))?;
-        if trial.diagnostic.is_none()
-            && let Some(summary) = trial.execution.into_batch(&trial.request, seed)?
-        {
-            return Ok(super::SourceTrialOutcome::Completed(summary));
+        if let Some(mut rows) = self.compact_trials(seed, 1)? {
+            return Ok(super::SourceTrialOutcome::Completed(
+                rows.pop().expect("single trial"),
+            ));
         }
         Ok(super::SourceTrialOutcome::Failed(Box::new(
             self.run_sample(seed)?,
         )))
+    }
+
+    /// Keep a bounded group of compact trials in flight. Failed or divergent
+    /// groups fall back to ordinary execution in seed order, so only a real
+    /// single-seed error or detailed failure can reach the caller.
+    pub fn run_batches(
+        &self,
+        first_seed: u64,
+        count: u64,
+    ) -> impl Iterator<Item = Result<super::SourceTrialOutcome, String>> + '_ {
+        const GROUP_SIZE: usize = 50;
+        (0..count).step_by(GROUP_SIZE).flat_map(move |start| {
+            let len = (count - start).min(GROUP_SIZE as u64);
+            let mut rows = first_seed
+                .checked_add(start)
+                .filter(|_| len > 1)
+                .and_then(|seed| self.compact_trials(seed, len).ok().flatten())
+                .unwrap_or_default()
+                .into_iter();
+            (start..start + len).map(move |offset| {
+                if let Some(row) = rows.next() {
+                    return Ok(super::SourceTrialOutcome::Completed(row));
+                }
+                self.run_batch(first_seed.checked_add(offset).ok_or("seed overflow")?)
+            })
+        })
+    }
+
+    fn compact_trials(
+        &self,
+        seed: u64,
+        count: u64,
+    ) -> Result<Option<Vec<super::CompletedSourceTrial>>, String> {
+        let (mut trial, _) = self.execute_trial(seed, None, false, count, |_| Ok(false))?;
+        if trial.diagnostic.is_some() {
+            return Ok(None);
+        }
+        if trial.read_target_hp.get() {
+            trial.execution.hit_receipts.group = None;
+        }
+        trial.execution.into_batch(&trial.request, seed)
     }
 
     /// Cooperatively stop between complete authored inputs. Resume reconstructs
@@ -299,7 +343,7 @@ impl PreparedSourceScenario {
         resume: Option<&SourceCheckpoint>,
         cancel: impl FnMut(SourceBoundary) -> Result<bool, String>,
     ) -> Result<SourceControlReport, String> {
-        let (mut trial, checkpoint) = self.execute_trial(seed, resume, true, cancel)?;
+        let (mut trial, checkpoint) = self.execute_trial(seed, resume, true, 1, cancel)?;
         let failure_context = trial.failure_context();
         let program_sha256 = self
             .request
@@ -335,6 +379,7 @@ impl PreparedSourceScenario {
         seed: u64,
         resume: Option<&SourceCheckpoint>,
         record_timeline: bool,
+        count: u64,
         mut cancel: impl FnMut(SourceBoundary) -> Result<bool, String>,
     ) -> Result<(Trial<'_>, Option<SourceCheckpoint>), String> {
         if let Some(checkpoint) = resume {
@@ -368,8 +413,13 @@ impl PreparedSourceScenario {
             PreparedExecution::new_with_timeline_option(&request, seed, &[], &[], record_timeline)?;
         execution.state.damage_bonuses = Some(self.damage_bonuses.clone());
         execution.live_source = true;
+        if count > 1 && !self.config.has_stochastic_hurt() {
+            execution.hit_receipts.group =
+                super::TrialGroup::start(&request, &execution.state, count)?;
+        }
         let mut trial = Trial {
             program: self,
+            read_target_hp: Default::default(),
             request,
             execution,
             packets: Vec::new(),
@@ -436,6 +486,7 @@ impl PreparedSourceScenario {
 
 struct Trial<'a> {
     program: &'a PreparedSourceScenario,
+    read_target_hp: std::cell::Cell<bool>,
     request: GameScenarioRequest,
     execution: PreparedExecution,
     packets: Vec<Option<crate::simulation::metadata::SharedPacketMetadata>>,
@@ -472,6 +523,7 @@ impl Trial<'_> {
                 break;
             }
             let host = observation::Observation {
+                read_target_hp: &self.read_target_hp,
                 state: &self.execution.state,
                 request: &self.request,
                 actors: &self.program.config.actors,

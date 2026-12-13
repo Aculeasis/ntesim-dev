@@ -92,6 +92,42 @@ roster! {
 }
 
 impl RuntimeState {
+    /// Review every owner for independent RNG, HP reads and damage feedback.
+    /// The group verifies positive contact and target HP above half throughout.
+    pub(crate) fn shares_hit_control(
+        &self,
+        config: &crate::simulation::GameActorConfig,
+        targets: usize,
+    ) -> bool {
+        match self {
+            Self::Generic | Self::Adler(_) | Self::Chiz(_) | Self::Fadia(_) => false,
+            // The Exe branch targets minimum HP. With one target and the
+            // half-HP guard both targeting and execution are invariant.
+            Self::Exe(_) => targets == 1,
+            Self::Iroi(_) | Self::Jiuyuan(_) => !config.awakening.has_effect(2),
+            Self::Akane(_)
+            | Self::Aurelia(_)
+            | Self::Baicang(_)
+            | Self::Blackbird(_)
+            | Self::Chaos(_)
+            | Self::Daffodil(_)
+            | Self::Edgar(_)
+            | Self::Elyms(_)
+            | Self::Haniel(_)
+            | Self::Hathor(_)
+            | Self::Hotori(_)
+            | Self::Lacrimosa(_)
+            | Self::Linko(_)
+            | Self::Mint(_)
+            | Self::Nanally(_)
+            | Self::Sakiri(_)
+            | Self::Shinku(_)
+            | Self::Skia(_)
+            | Self::Zankou(_)
+            | Self::Zero(_) => true,
+        }
+    }
+
     pub(crate) fn reset_normal_chain(&mut self) {
         if let Some((stage, anchor)) = self.normal_chain_fields() {
             *stage = 0;

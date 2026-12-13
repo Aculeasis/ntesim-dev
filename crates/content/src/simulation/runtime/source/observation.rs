@@ -3,6 +3,7 @@ use crate::dsl::evaluate::ExpressionContext;
 use crate::simulation::state::GameSimulatorState;
 
 pub(super) struct Observation<'a> {
+    pub read_target_hp: &'a std::cell::Cell<bool>,
     pub state: &'a GameSimulatorState,
     pub request: &'a GameScenarioRequest,
     pub actors: &'a [crate::dsl::configuration::CompiledActor],
@@ -35,7 +36,10 @@ impl ExpressionContext for Observation<'_> {
             }
             [name, field] => match (name.as_str(), field.as_str()) {
                 ("actor", "energy") => self.energy(self.state.active_actor_index),
-                ("target", "hp") => Ok(number(self.state.targets[0].hp_current)),
+                ("target", "hp") => {
+                    self.read_target_hp.set(true);
+                    Ok(number(self.state.targets[0].hp_current))
+                }
                 ("team", field @ ("stamina" | "staminamax")) => {
                     let stamina = self.state.combat_stamina.as_ref().ok_or_else(|| {
                         format!("Missing combat stamina profile required by .team.{field}.")
@@ -118,30 +122,21 @@ impl Observation<'_> {
             .public_actions
             .get(action)
             .ok_or_else(|| format!("Unsupported {action} model for {name}."))?;
-        let mut candidate = descriptor.command.clone();
-        candidate.set_timestamp_us(self.state.current_time_us);
-        let command = crate::registry::source_command(
+        let selected = crate::registry::source_ability(
             self.request,
             &self.request.actors[index],
             &self.state.actors[index],
-            candidate,
-        )?;
-        let GameActionCommand::InvokeAbility {
-            ability_id,
-            damage_effect_id,
-            energy_cost,
-            ..
-        } = &command
-        else {
-            return Err(format!("Unsupported {action} ability for {name}."));
-        };
+            &descriptor.command,
+            self.state.current_time_us,
+        )?
+        .ok_or_else(|| format!("Unsupported {action} ability for {name}."))?;
         let availability = crate::simulation::availability::ability(
             self.request,
             self.state,
             index,
-            ability_id,
-            damage_effect_id,
-            *energy_cost,
+            selected.ability_id,
+            selected.damage_effect_id,
+            selected.energy_cost,
         );
         if property == "cd" {
             seconds(availability.cooldown_us)

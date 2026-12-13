@@ -118,6 +118,7 @@ impl Trial<'_> {
                         }
                         Continuation::Authored(rotation) => {
                             let host = Observation {
+                                read_target_hp: &self.read_target_hp,
                                 state: &self.execution.state,
                                 request: &self.request,
                                 actors: &self.program.config.actors,
@@ -264,36 +265,33 @@ impl Trial<'_> {
         if action == "plunge" {
             return Ok(Some(runtime.locked_until_us));
         }
-        let mut candidate = descriptor.command.clone();
-        candidate.set_timestamp_us(self.execution.state.current_time_us);
-        let Ok(command) = crate::registry::source_command(
-            &self.request,
-            &self.request.actors[actor],
-            runtime,
-            candidate,
-        ) else {
-            return Ok(None);
-        };
-        let ability = match &command {
-            GameActionCommand::InvokeAbility { ability_id, .. } => ability_id.as_str(),
+        let (ability, hold) = match &descriptor.command {
+            GameActionCommand::InvokeAbility { .. } => {
+                let Ok(Some(selected)) = crate::registry::source_ability(
+                    &self.request,
+                    &self.request.actors[actor],
+                    runtime,
+                    &descriptor.command,
+                    now,
+                ) else {
+                    return Ok(None);
+                };
+                (selected.ability_id, hold)
+            }
             GameActionCommand::PlayerInput {
                 input: PlayerInput::Jump,
                 ..
-            } => "jump",
+            } => ("jump", None),
             GameActionCommand::PlayerInput {
                 input: PlayerInput::Dash,
                 ..
-            } => "dash",
+            } => ("dash", None),
             GameActionCommand::PlayerInput {
                 input: PlayerInput::Special,
                 ..
-            } => "special",
-            GameActionCommand::SwitchActor { .. } => "switch_actor",
+            } => ("special", None),
+            GameActionCommand::SwitchActor { .. } => ("switch_actor", None),
             _ => return Ok(None),
-        };
-        let hold = match command {
-            GameActionCommand::InvokeAbility { .. } => hold,
-            _ => None,
         };
         let gate = crate::registry::input_recovery(
             &self.request,

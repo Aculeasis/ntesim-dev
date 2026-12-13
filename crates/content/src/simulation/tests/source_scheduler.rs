@@ -619,3 +619,92 @@ fn source_clock_ordinary_defeat_clips_notify_and_completion_cinematics() {
         );
     }
 }
+
+#[test]
+fn compact_groups_preserve_independent_rolls_and_live_settlement() {
+    // Includes non-crit packets, actor draws, Scorch's own stream and
+    // Hexed copies of the rounded parent amount. Compare every numeric bin.
+    for source in [
+        include_str!("../../../../../presets/studio/zankou-insight.nte"),
+        include_str!("../../../../../presets/studio/zankou-hexed.nte"),
+        include_str!("../../../../../presets/studio/akane-stain.nte"),
+        include_str!("../../../../../presets/studio/blackbird-nova.nte"),
+        include_str!("../../../../../presets/studio/exe-nova.nte"),
+        include_str!("../../../../../presets/studio/baicang-linko.nte"),
+        include_str!("../../../../../presets/studio/hotori-blossom.nte"),
+    ] {
+        let program =
+            PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
+        let rows = program.compact_trials(43, 5).unwrap().unwrap();
+        assert_eq!(rows.len(), 5, "{}", source.lines().next().unwrap());
+        assert!(rows.iter().any(|r| r.total_damage != rows[0].total_damage));
+        for (index, row) in rows.iter().enumerate() {
+            let expected = program
+                .compact_trials(43 + index as u64, 1)
+                .unwrap()
+                .unwrap();
+            assert_eq!(row, &expected[0]);
+        }
+    }
+}
+
+#[test]
+fn compact_groups_fall_back_for_damage_dependent_control_and_independent_random_effects() {
+    for source in [
+        include_str!("../../../../../presets/studio/zankou-break.nte"),
+        include_str!("../../../../../presets/studio/chiz-charge.nte"),
+        "options duration=5 crit=random; baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1; baicang add weapon=fork_jingmotingyuan refine=5; target hp=100000000 def=0 resist%=0; active baicang; baicang arc; wait(3);",
+        "options duration=4 crit=random; exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0; active exe; exe attack; wait(1);",
+        "options duration=4 crit=random; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1); if .target.hp > 100 { mint attack; }",
+        "options duration=4 crit=random stop=victory; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1 def=0 resist%=0; active mint; mint attack; wait(1);",
+    ] {
+        let program =
+            PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
+        assert_eq!(program.compact_trials(43, 3).unwrap().unwrap().len(), 1);
+        for (index, row) in program.run_batches(43, 3).enumerate() {
+            let crate::simulation::SourceTrialOutcome::Completed(actual) = row.unwrap() else {
+                panic!("expected successful trial")
+            };
+            let expected = program
+                .compact_trials(43 + index as u64, 1)
+                .unwrap()
+                .unwrap();
+            assert_eq!(actual, expected[0]);
+        }
+    }
+}
+
+#[test]
+fn compact_groups_keep_seed_order_across_groups_and_abandon_an_unsafe_companion() {
+    // When all seeds are grouped, seed 51 is the first crit that crosses
+    // half HP. The first seed alone stays above the threshold.
+    let script = "options duration=10 seed=42 crit=random;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        target hp=640 max_hp=640 def=0 resist%=0;
+        active mint; while .time < 3 { mint attack; wait(1); }";
+    let program =
+        PreparedSourceScenario::new(script, Default::default(), &Default::default()).unwrap();
+    let rows = program.compact_trials(42, 9).unwrap().unwrap();
+    assert_eq!(rows.len(), 9);
+    assert!(rows.iter().all(|row| row.total_damage < 320));
+    assert!(program.compact_trials(51, 1).unwrap().unwrap()[0].total_damage >= 320);
+    assert_eq!(program.compact_trials(42, 10).unwrap().unwrap().len(), 1);
+    let multiple = script.replace(
+        "target hp=640 max_hp=640",
+        "target hp=10000000 def=0 resist%=0; target hp=20000000",
+    );
+    let program =
+        PreparedSourceScenario::new(&multiple, Default::default(), &Default::default()).unwrap();
+    let mut groups = program.run_batches(42, 103);
+    for seed in 42..145 {
+        let crate::simulation::SourceTrialOutcome::Completed(actual) =
+            groups.next().unwrap().unwrap()
+        else {
+            panic!("expected successful trial")
+        };
+        assert_eq!(actual.seed, seed);
+        assert_eq!(actual.damage_by_target.len(), 2);
+        assert_eq!(actual, program.compact_trials(seed, 1).unwrap().unwrap()[0]);
+    }
+    assert!(groups.next().is_none());
+}

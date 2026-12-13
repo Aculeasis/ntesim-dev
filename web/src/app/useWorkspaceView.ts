@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { DamageInterval } from '../domain/replay/events';
 import type { View } from './Tabs';
 import type { StudioDialog } from './StudioDialogs';
 
@@ -10,6 +11,7 @@ export function useWorkspaceView(
 ) {
   const actionsHeader = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>('config'),
+    [replay, setReplay] = useState<{ runId: number; interval?: DamageInterval }>(),
     [dialog, setDialog] = useState<StudioDialog>(null),
     [toolsPlacement, setToolsPlacement] = useState<'bottom' | 'top'>('bottom'),
     [sampling, setSampling] = useState(false),
@@ -19,11 +21,17 @@ export function useWorkspaceView(
     setView('config');
     run();
   }, [canStart, sampling, run]);
-  const show = useCallback((view: View) => {
-    setView(view);
-    setFloatingActions(false);
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
+  const show = useCallback(
+    (view: View, interval?: DamageInterval) => {
+      // Defer building the replay until first use. Keep it mounted for the
+      // rest of this run so tab changes preserve the selected seed and cursor.
+      if (view === 'sample') setReplay({ runId, interval });
+      setView(view);
+      setFloatingActions(false);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    },
+    [runId],
+  );
   useEffect(() => {
     if (available) show('results');
   }, [available, runId, show]);
@@ -63,6 +71,7 @@ export function useWorkspaceView(
     view,
     setView,
     show,
+    replay: replay?.runId === runId ? replay : undefined,
     dialog,
     setDialog,
     toolsPlacement,

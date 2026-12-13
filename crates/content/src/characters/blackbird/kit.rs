@@ -36,11 +36,11 @@ impl ActionPolicy for Kit {
     ) -> Option<crate::simulation::rejection::AdmissionFailure> {
         super::skill::permission_admission_failure(actor, ability, now)
     }
-    fn select_source_command(
+    fn select_source_ability(
         &self,
         _request: &GameScenarioRequest,
         actor: &ActorRuntime,
-        command: &mut crate::simulation::GameActionCommand,
+        command: &mut crate::runtime_api::SourceAbility<'_>,
     ) -> Result<(), String> {
         super::source::select(actor, command)
     }

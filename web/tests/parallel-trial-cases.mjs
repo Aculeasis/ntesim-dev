@@ -183,7 +183,7 @@ export async function checkOrderedFailures(
 
   // Random crits at 51 and 58 trigger an unaffordable burst inside two different chunks.
   const conditional = failOnCrit(source);
-  const barriers = new Map([0, 1, 2, 3, 11].map((offset) => [offset, Promise.withResolvers()]));
+  const barriers = new Map([0, 1, 2, 3, 4, 12].map((offset) => [offset, Promise.withResolvers()]));
   const sent = [];
   const frozen = mock.method(performance, 'now', () => 0);
   delivery.onRequest = ({ type, payload }) => {
@@ -197,17 +197,14 @@ export async function checkOrderedFailures(
     { onUpdate: (r) => failedUpdates.push(r) },
   );
   try {
-    for (const offset of [2, 0, 11, 3, 1]) {
+    for (const offset of [2, 0, 12, 4, 3, 1]) {
       const { reply, deliver } = await Promise.race([barriers.get(offset).promise, failing]);
-      if (offset === 11 || offset === 3) {
-        const failedSeed = offset === 11 ? 58 : 51;
+      if (offset === 12 || offset === 4) {
+        const failedSeed = offset === 12 ? 58 : 51;
         assert.equal(reply.result.failure.request.seed, failedSeed);
         const invalid = structuredClone(reply.result);
         invalid.failure.report.seed++;
-        assert.throws(
-          () => validateChunk(invalid, offset, offset === 11 ? 7 : 8, 42),
-          /invalid trial chunk/,
-        );
+        assert.throws(() => validateChunk(invalid, offset, 8, 42), /invalid trial chunk/);
       }
       deliver();
     }
@@ -217,7 +214,7 @@ export async function checkOrderedFailures(
       assert.equal(error.failure.execution.report.seed, 51);
       return true;
     });
-    assert.deepEqual(sent, [0, 1, 2, 3, 11]);
+    assert.deepEqual(sent, [0, 1, 2, 3, 4, 12]);
     assert.deepEqual(
       failedUpdates.map((r) => r.samples.length),
       [1, 9],
@@ -234,7 +231,7 @@ export async function checkOrderedFailures(
 }
 
 export async function checkBufferedCancellation(controller, delivery, source, sequential) {
-  // Six outstanding chunks fill the three compute Workers' pipeline, even
+  // Eight outstanding chunks fill the four compute Workers' pipeline, even
   // while a hole or an unacknowledged aggregation prevents publication.
   for (const mode of ['held-first', 'cancel', 'transport']) {
     const full = Promise.withResolvers();
@@ -252,7 +249,7 @@ export async function checkBufferedCancellation(controller, delivery, source, se
         return (reply, deliver) => missing.resolve({ reply, deliver });
       return (_, deliver) => {
         deliver();
-        if (++computed === 5) full.resolve();
+        if (++computed === 7) full.resolve();
       };
     };
     const blocked = controller.execute(
@@ -269,7 +266,7 @@ export async function checkBufferedCancellation(controller, delivery, source, se
     const acknowledge =
       mode !== 'held-first' && (await Promise.race([acknowledgement.promise, blocked]));
     await new Promise(setImmediate);
-    assert.equal(dispatched, 6);
+    assert.equal(dispatched, 8);
     assert.ok(callbacks.some((stage) => stage.startsWith('Running ')));
     assert.ok(!callbacks.includes('update'));
     const before = callbacks.slice();
