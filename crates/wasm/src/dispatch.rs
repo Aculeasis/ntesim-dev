@@ -249,6 +249,7 @@ fn dispatch_invoke_with<R>(input: &[u8], sink: &mut impl InvokeSink<R>) -> Resul
     match action {
         "export_source_report"
         | "replay_source_report"
+        | "studio_comparison_context"
         | "compare_source_reports"
         | "search_source_reports" => {
             let value = super::source_reports::dispatch(action, payload_bytes)?;

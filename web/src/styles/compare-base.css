@@ -1,0 +1,332 @@
+.compare-view {
+  --bg: #242124;
+  --panel: #2d2830;
+  --panel2: #403545;
+  --line: #514754;
+  --fg: #faf7fd;
+  --muted: #c2b7cd;
+  --a: #c4a0f4;
+  --b: #73d8cb;
+  --accent: #dab6fa;
+  --r: 5px;
+  --gap: 12px;
+  --pad: 18px;
+  --good: #61dbad;
+  --bad: #fa899c;
+  --rule: color-mix(in srgb, var(--line), transparent 30%);
+  --dim: #9895a9;
+  --sans: Arial, sans-serif;
+  --size: 32px;
+  --unit: var(--a);
+  font: 14px/1.4 var(--sans);
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  padding-top: 6px;
+  * {
+    min-width: 0;
+  }
+  h1,
+  h2,
+  h3,
+  p {
+    margin: 0;
+    padding: 0;
+    line-height: 1.25;
+    color: inherit;
+  }
+  h1,
+  h2 {
+    font-weight: 600;
+  }
+  button {
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: inherit;
+    border: 0;
+    padding: 0;
+  }
+  button:enabled:hover {
+    color: white;
+    background: #ffffff0b;
+  }
+  button:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--side, var(--accent));
+    outline-offset: 1px;
+  }
+  .ic {
+    display: inline-block;
+    vertical-align: middle;
+    flex-shrink: 0;
+  }
+  .heading,
+  .row,
+  .label,
+  .btn,
+  .panel-top,
+  .context,
+  .context span,
+  .picker,
+  .pair-bar,
+  .segment,
+  .faces {
+    display: flex;
+    align-items: center;
+  }
+  .compare-empty {
+    text-align: center;
+    padding: 44px 16px;
+  }
+  .compare-empty p {
+    margin: 12px auto 18px;
+    max-width: 480px;
+    color: var(--muted);
+  }
+  .compare-storage {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .compare-storage button {
+    color: var(--accent);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  #script-changes {
+    width: min(90vw, 1024px);
+  }
+  #script-changes pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.65;
+  }
+  #script-changes pre span {
+    color: var(--side);
+  }
+  #clear-comparisons .row {
+    justify-content: end;
+    margin-top: 20px;
+  }
+  #clear-comparisons .row button {
+    background: var(--surface-2);
+    padding: 10px 16px;
+  }
+  small,
+  .muted {
+    color: var(--muted);
+  }
+  small {
+    display: block;
+    font-size: 13px;
+    font-weight: 420;
+  }
+  .plus {
+    color: var(--good);
+  }
+  .minus {
+    color: var(--bad);
+  }
+  .sideA {
+    --side: var(--a);
+  }
+  .sideB {
+    --side: var(--b);
+  }
+  .heading,
+  .panel-top {
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .heading > div > p {
+    margin-top: 5px;
+    color: var(--muted);
+  }
+  .row,
+  .label {
+    gap: 10px;
+  }
+  .between {
+    justify-content: space-between;
+  }
+  .heading .context {
+    margin-top: 6px;
+  }
+  .context {
+    color: var(--muted);
+    font-size: 13px;
+    flex-wrap: wrap;
+    row-gap: 5px;
+  }
+  .context span {
+    gap: 6px;
+    white-space: nowrap;
+    line-height: 1.25;
+  }
+  .context span + span:before {
+    content: '';
+    height: 3px;
+    width: 3px;
+    border-radius: 50%;
+    background: var(--dim);
+    margin-inline: 11px 5px;
+  }
+  .context .ic {
+    color: var(--good);
+  }
+  .btn {
+    display: inline-flex;
+    gap: 8px;
+    justify-content: center;
+    line-height: 1.2;
+    white-space: nowrap;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: var(--fg);
+    background: var(--panel2);
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 550;
+  }
+  .btn.ghost {
+    background: transparent;
+  }
+  .segment {
+    border-radius: 6px;
+    gap: 2px;
+    background: var(--bg);
+    padding: 3px;
+    box-shadow: 0 0 0 1px var(--rule);
+    width: max-content;
+  }
+  .segment button {
+    display: block;
+    padding: 5px 12px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .segment .on {
+    background: var(--panel2);
+    color: var(--fg);
+    border-radius: 4px;
+    font-weight: 570;
+    box-shadow: 0 1px 3px #0001;
+  }
+  .panel {
+    padding: var(--pad);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+  }
+  .panel-top {
+    margin-bottom: 18px;
+  }
+  .grid {
+    display: grid;
+    gap: var(--gap);
+  }
+  .two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+  }
+  .avatar {
+    position: relative;
+    display: inline-block;
+    vertical-align: middle;
+    border-radius: 50%;
+    overflow: hidden;
+    width: var(--size);
+    height: var(--size);
+    flex: 0 0 var(--size);
+    background: linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--unit), #222 63%),
+      color-mix(in srgb, var(--unit), #333 20%)
+    );
+  }
+  .avatar .art {
+    position: absolute;
+    height: 202%;
+    top: -19%;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .avatar .art.blackbird {
+    height: 190%;
+    top: -16%;
+  }
+  .avatar .art.daffodil {
+    height: 193%;
+    top: -14%;
+  }
+  .avatar .art.sakiri {
+    height: 190%;
+    top: -20%;
+  }
+
+  .faces .avatar + .avatar {
+    margin-left: calc(-0.19 * var(--size));
+  }
+
+  .picker .avatar {
+    border-radius: 6px;
+  }
+  .faces {
+    gap: 10px;
+  }
+  .faces .avatar {
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .faces {
+    flex: none;
+  }
+  .faces .avatar:nth-child(2) {
+    --unit: #76c1f5;
+  }
+  .faces .avatar:nth-child(3) {
+    --unit: #ffc184;
+  }
+  .faces .avatar:nth-child(4) {
+    --unit: #ff91ba;
+  }
+  .avatar .art {
+    max-width: none;
+    width: auto;
+  }
+  .badge {
+    display: inline-grid;
+    place-items: center;
+    vertical-align: middle;
+    flex-shrink: 0;
+    width: 22px;
+    height: 22px;
+    background: color-mix(in srgb, var(--side) 14%, transparent);
+    color: var(--side);
+    border-radius: 5px;
+    font: 650 13px var(--mono);
+  }
+  .heading {
+    margin-bottom: 16px;
+  }
+  h1 {
+    font-size: 21px;
+  }
+  h2 {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 380px) {
+  .compare-view .heading .btn {
+    font-size: 11px;
+    padding-inline: 4px;
+  }
+}

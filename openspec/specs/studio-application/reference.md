@@ -15,7 +15,7 @@ Team cards and editor diagnostics consume the shared [Rust script API](../script
 - Switching from **Edit build** to **Stats** inspects the draft without changing the script. Green up arrows and red down arrows compare with the opening build. The signed percentage is the relative change in the stat or its multiplier. For additive bonuses compare one plus each bonus (100% to 110% CRIT DMG gives +5%). Compare CRIT Rate and full efficiency multipliers directly. Omit the percentage for an increase from zero and keep decreases to zero visible. These comparisons describe individual stats, independent of rotation damage.
 - The compact header shows the current script name. On phones the build identity expands on demand, the script can collapse, wrapping defaults on independently and the report puts summary metrics first.
 - Native elements, names and packet labels are presentation metadata. English fallback labels and readable event templates retain raw identifiers/receipts in exports. Unknown observations are unavailable, not zero.
-- Keyboard/focus/hover card details, editor search, responsive layout and reduced-motion behavior remain usable across Simulator/Results/Replay.
+- Keyboard/focus/hover card details, editor search, responsive layout and reduced-motion behavior remain usable across Simulator/Results/Replay/Compare.
 - The **Language & supported mechanics** dialog bundles the [DSL reference](../../../docs/NTE_DSL.md) for offline use. Section links navigate within the dialog, preserving the current scenario URL. Search matches prose, table entries and code. Enter moves to the next match and Shift+Enter moves back. Team examples open selectable presets as shared drafts in new Studio tabs.
 
 ## Worker and trial lifecycle
@@ -63,9 +63,15 @@ My scripts autosaves the active source, named alternatives and editor preference
 
 There is no historical key migration. Invalid drafts remain editable; storage failure does not prevent execution. Load script accepts text scripts and JSON containing source, up to 50,000,000 bytes. It loads the source as a local draft and surfaces syntax and semantic errors through editor diagnostics. Load report accepts JSON, `.nter` and PNG carrying a report, up to 100,000,000 bytes for the entire file and independently for decoded UTF-8 JSON. MB means 1,000,000 bytes; exactly each limit is allowed. Reports validate structure and source compilation before atomically replacing the draft and results, without starting a simulation. Exports preserve executed source/request, aggregate/samples, single raw report (`report`), and failure/cancellation context without duplicating a `selected_sample` copy.
 
+**Compare** stores completed local simulations with modeled relative DPS. The first run becomes baseline A. Pin another baseline from Results or the A picker. B follows the newest eligible run until manually selected. Swap exchanges the runs and suspends following. Search by script name, number or character. The matching filter checks engine identity, native comparison context and the exact seed range. Temporary shared drafts and imported reports stay out of automatic history.
+
+Differences are B minus A using Studio's native per-seed observations. The histogram pairs equal seeds and separates ties. Percentages use A and are unavailable for a zero baseline. Victory shows mean actual relative time. Source rows align by actor slot and ability, plus effect in Full mode. View changes compares the two executed scripts. This does not edit the draft or replace Results or Replay.
+
+IndexedDB retains a small index and separately compressed snapshots with script text, damage by seed, summary metrics and contributions. The snapshot stores actual relative elapsed microseconds once when shared or per seed when they vary. Studio reconstructs relative DPS from damage and elapsed time only when every result exactly matches the native value. Otherwise it stores the explicit DPS series. Retention stops at 1,000 runs or 32 MiB of compressed payloads. Oldest unselected runs expire first. Clear history removes saved comparisons. If storage is unavailable, changes remain in the session. For exact experiment receipts use the native comparison interface.
+
 Save report opens an adaptive keyboard-operable menu: JSON, Compressed report and PNG with report. Selecting a format downloads a timestamped `YYYY-MM-DD_HH-mm-ss-report.json`, `.nter` or `.png`. JSON remains pretty printed; compressed forms encode the same bundle as compact UTF-8 JSON, preserving exact strings and wide integer digits through the lossless importer. Later draft edits do not change execution identity. PNG requires stable delivered results; active simulation/sample work explains its disabled entry. Preparation errors remain visible and do not download incomplete files.
 
-The PNG captures the current Results region from team cards through **Character Energy at End of Simulation**, inclusive, at the displayed responsive width and one raster pixel per CSS pixel. It retains controls and expansion states and includes off-screen height. Comparison and Run details remain outside. Capture waits for fonts, artwork and stable layout; dimensions must be positive safe integers, each edge at most 32,767 pixels, and area at most 32,000,000 pixels. A changed run or an unsupported/failed canvas aborts capture. The final image plus attachment must satisfy the file limit. Share the original PNG as a file: image editors and sharing services may strip its report metadata.
+The PNG captures the current Results region from team cards through **Character Energy at End of Simulation**, inclusive, at the displayed responsive width and one raster pixel per CSS pixel. It retains controls and expansion states and includes off-screen height. Compare has its own tab. Run details stay outside the capture. Capture waits for fonts, artwork and stable layout; dimensions must be positive safe integers, each edge at most 32,767 pixels, and area at most 32,000,000 pixels. A changed run or an unsupported/failed canvas aborts capture. The final image plus attachment must satisfy the file limit. Share the original PNG as a file: image editors and sharing services may strip its report metadata.
 
 ### Portable report container v1
 
@@ -87,7 +93,7 @@ PNG uses exactly one private ancillary, safe-to-copy **`ntEr`** chunk immediatel
 
 Team list replaces the editor's Load configuration selector and opens from the
 center of the navigation without changing the underlying view. Simulator,
-Results and Replay remain separate view tabs grouped at the left. Each row
+Results, Replay and Compare remain separate view tabs grouped at the left. Each row
 shows the scenario label, four ordered compact slots (including empty slots for
 short rosters), awakening, Arc/refinement and cartridge/count icons, and native
 mean scenario DPS. Keyboard-focusable equipment inspection exposes names and

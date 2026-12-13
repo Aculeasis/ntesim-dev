@@ -308,16 +308,22 @@ export async function workerHeap(cdp, marker = "", excluded = []) {
   }
 }
 
-export async function nativeSearch(page, workerUrl, wasmUrl, request) {
+export async function nativeExperiment(
+  page,
+  workerUrl,
+  wasmUrl,
+  request,
+  action,
+) {
   return page.evaluate(
-    async ({ workerUrl, wasmUrl, request }) => {
+    async ({ workerUrl, wasmUrl, request, action }) => {
       const invoke = (payload) =>
         new Promise((resolve, reject) => {
           const worker = new Worker(workerUrl, { type: "module" });
           window.__searchWorker = worker;
           const timer = setTimeout(() => {
             worker.terminate();
-            reject(Error("Native search timed out"));
+            reject(Error("Native experiment timed out"));
           }, 30000);
           worker.onerror = (event) => {
             clearTimeout(timer);
@@ -337,9 +343,15 @@ export async function nativeSearch(page, workerUrl, wasmUrl, request) {
             id: 1,
             type: "INVOKE",
             wasmSource: wasmUrl,
-            payload: { action: "search_source_reports", payload },
+            payload: { action, payload },
           });
         });
+      if (action === "compare_source_reports") {
+        const comparison = await invoke(request);
+        window.__searchWorker.terminate();
+        delete window.__searchWorker;
+        return comparison.report_json;
+      }
       const prefix = await invoke({ request, max_new_trials: 2 });
       if (prefix.search.complete || prefix.search.checkpoint.runs.length !== 2)
         throw Error("Search prefix was not retained");
@@ -364,7 +376,7 @@ export async function nativeSearch(page, workerUrl, wasmUrl, request) {
         completed: result.search.checkpoint.runs.length,
       };
     },
-    { workerUrl, wasmUrl, request },
+    { workerUrl, wasmUrl, request, action },
   );
 }
 

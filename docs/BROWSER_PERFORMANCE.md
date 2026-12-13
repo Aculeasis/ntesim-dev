@@ -51,8 +51,7 @@ complete current-artifact native/WASM/Worker parity and web regression boundary.
 ## Measurement boundaries and budgets
 
 Ordinary workloads include real UI Run, Worker loading/execution, streamed
-messages and completed rendering. The paired comparison also includes opening
-its exact native JSON export. The bounded native search runs through `INVOKE`
+messages and completed rendering. Studio checks baseline selection, stored pairs, script changes, switching sides and history search. The separate exact comparison workload measures retrieval of the native JSON receipt through the production Worker. The bounded native search runs through `INVOKE`
 in the actual production Worker: two authored refinements, two seeds, a two-trial
 checkpoint and continuation in a fresh Worker. Rust owns eligibility, budgets,
 ranking and checkpoint verification. This transport does not add a search UI.

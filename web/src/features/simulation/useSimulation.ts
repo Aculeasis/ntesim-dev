@@ -23,6 +23,7 @@ export function resumablePrefix(status: RunStatus, result: TrialResult | null) {
 const initialRun = {
   status: 'idle' as RunStatus,
   source: '',
+  runName: null as string | null,
   runId: 0,
   result: null as TrialResult | null,
   progress: 0,
@@ -50,12 +51,18 @@ export function useSimulation() {
   );
   const accept = (next: TrialResult) =>
     setState((old) => ({ ...old, result: mergeResult(old.result, next) }));
-  const run = async (source: string, workers: number, retained?: TrialResult) => {
+  const run = async (
+    source: string,
+    workers: number,
+    name: string | null,
+    retained?: TrialResult,
+  ) => {
     if (busy.current) return;
     busy.current = true;
     setState((old) => ({
       ...initialRun,
       source,
+      runName: name,
       runId: retained ? old.runId : old.runId + 1,
       result: retained ? old.result : null,
       progress: retained ? Math.floor((100 * retained.samples.length) / retained.trials) : 0,
@@ -111,6 +118,7 @@ export function useSimulation() {
     setState((old) => ({
       source,
       result,
+      runName: null,
       failure,
       failedTrial,
       status,
@@ -125,7 +133,7 @@ export function useSimulation() {
     loadReport,
     resume: () => {
       const prefix = resumablePrefix(status, result);
-      if (prefix) return run(source, 0, prefix);
+      if (prefix) return run(source, 0, state.runName, prefix);
     },
     cancel: () => client.current?.cancel(),
     controller,

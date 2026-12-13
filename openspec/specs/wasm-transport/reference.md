@@ -151,6 +151,9 @@ Detailed hit receipts refer to their canonical ability and effect identifiers by
 target and buff summaries and retains its own timer, stamina and receipt-prefix
 observations. CSV exports resolve human-readable packet identifiers from the
 catalog.
+
+`studio_comparison_context(compiled)` verifies the compiled program and returns a SHA-256 identity over the native comparison conditions and engine. Studio matches the complete seed range separately. This operation does not execute trials.
+
 `compare_source_reports({baseline,candidate,request})` uses the native bounded
 source comparison and returns `comparison` plus exact `report_json`. Shared
 seeds, context checks, combined budgets and failed-run exclusion are unchanged;

@@ -313,11 +313,11 @@ Studio report validators, energy and target auditors, and timeline playback SHAL
 
 ### Requirement: Team list entry and scenario selection
 
-Studio SHALL keep Simulator, Results and Replay as left-aligned view tabs and place an independent Team list dialog button at the horizontal center of the navigation. Team list SHALL offer the curated complete team collection. Selecting a row SHALL load its exact source into Simulator, close the dialog and require an explicit Run to execute.
+Studio SHALL keep Simulator, Results, Replay and Compare as left-aligned view tabs and place an independent Team list dialog button at the horizontal center of the navigation. Team list SHALL offer the curated complete team collection. Selecting a row SHALL load its exact source into Simulator, close the dialog and require an explicit Run to execute.
 
 #### Scenario: Separate view tabs from the centered catalog button
 - **WHEN** Studio is viewed on desktop
-- **THEN** Simulator, Results and Replay remain grouped at the left edge as view tabs
+- **THEN** Simulator, Results, Replay and Compare remain grouped at the left edge as view tabs
 - **AND** Team list is centered independently of their width and remains outside the view tablist
 - **AND** narrow screens can place the centered Team list button on a separate row without horizontal overflow
 
@@ -1222,3 +1222,31 @@ Replay SHALL support zoom, interval selection, action labels and filters includi
 - **WHEN** a player opens a numbered marker
 - **THEN** a nonmodal popover next to the marker identifies each action by its legend symbol and selects the exact event
 - **AND** the player can disable grouping to show individual actions on additional rows
+
+### Requirement: Compact run history
+Studio SHALL offer a separate Compare tab with two searchable history selectors. It SHALL retain completed eligible local runs in bounded compressed browser storage, including executed scripts, paired measurements and contribution summaries without full replay details. A baseline can be pinned from Results or Compare. A manual selection of B SHALL suspend following the latest completed run.
+
+#### Scenario: Iterate on an existing baseline
+- **WHEN** another complete run finishes after a baseline was pinned
+- **THEN** A remains pinned and an automatically following B shows the new run
+- **AND** selecting an older run or swapping sides leaves the editor and Replay unchanged
+
+#### Scenario: Review earlier work
+- **WHEN** Studio reloads with persistent storage available
+- **THEN** the user can reopen saved comparisons, inspect executed script differences and remove stored history
+
+#### Scenario: History cannot be saved
+- **WHEN** browser storage is unavailable
+- **THEN** Studio reports the limitation and allows comparison within the session
+
+### Requirement: Paired Studio measurements
+Studio SHALL compare only complete, modeled runs with defined relative DPS, matching engine and scenario context and identical seed sequences. It SHALL present B minus A with signed changes, per-seed distributions, ties, character metrics and filterable full and compact source rows without repeating simulation.
+
+#### Scenario: Comparable runs
+- **WHEN** A and B have identical conditions and seeds and different builds or rotations
+- **THEN** the report shows both measurements, their difference, percentages where defined, and signed contributions by character and source
+- **AND** Victory comparisons show actual relative durations
+
+#### Scenario: Invalid comparison
+- **WHEN** either run is incomplete, unsupported, corrupt or incompatible
+- **THEN** Studio does not report a successful comparison for the pair

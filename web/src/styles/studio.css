@@ -25,3 +25,7 @@
 @import './studio-build.css';
 @import './studio-shell.css';
 @import './studio-choices.css';
+@import './compare-base.css';
+@import './compare-panels.css';
+@import './compare-picker.css';
+@import './compare-responsive.css';

@@ -219,6 +219,11 @@ export async function verifyNavigationAndImport({
   );
   await page.keyboard.press("End");
   assert.equal(
+    await page.locator("#tab-compare").getAttribute("aria-selected"),
+    "true",
+  );
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(
     await page.locator("#tab-sample").getAttribute("aria-selected"),
     "true",
   );
@@ -253,7 +258,7 @@ export async function verifyNavigationAndImport({
     "auto",
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const tab of ["config", "results", "sample"]) {
+  for (const tab of ["config", "results", "sample", "compare"]) {
     await page.locator("#tab-" + tab).click();
     assert.ok(
       await page.evaluate(
@@ -267,7 +272,7 @@ export async function verifyNavigationAndImport({
     });
   }
   receipt.checks.push(
-    "Keyboard tabs, slider, dialog focus/Escape, search, focus tooltips, primary text contrast, reduced motion and 390px Simulator/Results/Replay",
+    "Keyboard tabs, slider, dialog focus/Escape, search, focus tooltips, primary text contrast, reduced motion and 390px Simulator/Results/Replay/Compare",
   );
   await page.locator("#tab-config").click();
   await page.locator("#tools-btn").click();

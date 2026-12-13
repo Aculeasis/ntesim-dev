@@ -14,6 +14,7 @@ import { engine, getPresetSource } from './native-compiler.ts';
 import { createReplay } from '../src/domain/replay/model.ts';
 import { installControlledTrialWorker, trialSource } from './fixtures/controlled_trial_worker.mjs';
 
+import { checkComparison } from './comparison-cases.mjs';
 const source = trialSource(51);
 const compiled = engine.compileSource(source).compiled;
 assert.ok(compiled);
@@ -74,6 +75,7 @@ try {
     assert.deepEqual(update.aggregate, expected.aggregate);
   }
   assert.equal(result.partial, false);
+  await checkComparison(engine, result, updates[0]);
   assert.deepEqual(result.samples, summary.samples);
   assert.deepEqual(result.aggregate.metrics, summary.aggregate.metrics);
   assert.equal(result.samples[0].hps.relative, 0);

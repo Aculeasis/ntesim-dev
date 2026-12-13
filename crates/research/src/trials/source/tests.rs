@@ -134,6 +134,9 @@ fn comparisons_pair_exact_signed_deltas_and_reject_context_changes() {
     let left = source("mint attack;");
     let right = source("mint attack:2;");
     let request = request();
+    let key = |script: &str| comparison_context_sha256(&request.prepare(script).unwrap()).unwrap();
+    assert_eq!(key(&left), key(&right));
+    assert_ne!(key(&left), key(&right.replace("def=0", "def=1")));
     let comparison = compare(&left, &right, &request).unwrap();
     assert!(comparison.complete);
     let positive = comparison.mean_damage_delta.unwrap();

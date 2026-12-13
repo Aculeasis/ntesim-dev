@@ -1,9 +1,10 @@
 import { useRef } from 'react';
-export type View = 'config' | 'results' | 'sample';
+export type View = 'config' | 'results' | 'sample' | 'compare';
 const tabs: [View, string, string][] = [
   ['config', 'Simulator', 'config'],
   ['results', 'Results', 'results'],
   ['sample', 'Replay', 'sample-view'],
+  ['compare', 'Compare', 'compare'],
 ];
 export function Tabs({
   view,
@@ -47,7 +48,7 @@ export function Tabs({
           aria-selected={view === key}
           aria-controls={panel}
           tabIndex={view === key ? 0 : -1}
-          disabled={key !== 'config' && !available}
+          disabled={key !== 'config' && key !== 'compare' && !available}
           onClick={() => onChange(key)}
         >
           {label}

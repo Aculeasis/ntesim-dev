@@ -1,3 +1,5 @@
+import { PinBaseline, ComparePage } from '../features/compare/ComparePage';
+import { useHistory } from '../features/compare/useHistory';
 import { Icon } from '../components/ui/Artwork';
 import { useRef, useState } from 'react';
 import { useWorkspaceView } from './useWorkspaceView';
@@ -27,6 +29,7 @@ export function App() {
     editor = useRef<EditorHandle>(null);
   const [teamFilters, setTeamFilters] = useState(emptyTeamFilters);
   const share = useShareCopy();
+  const history = useHistory(run);
   const available = !!run.result;
   const {
     start,
@@ -46,7 +49,12 @@ export function App() {
     available,
     run.runId,
     !!config.compiled && run.status !== 'running',
-    () => void run.run(config.source, config.options?.workers ?? 0),
+    () =>
+      void run.run(
+        config.source,
+        config.options?.workers ?? 0,
+        config.temporary ? null : config.name,
+      ),
   );
   const busy = run.status === 'running' || sampling;
   const changed = run.status !== 'idle' && config.source !== run.source;
@@ -97,132 +105,145 @@ export function App() {
             Team list
           </button>
         </div>
-        <div className="view-header" ref={actionsHeader}>
-          <div className="view-header-title">
-            <div className="view-heading">
-              <h1 id="view-title">
-                {view === 'config'
-                  ? config.name
-                  : view === 'results'
-                    ? 'Simulation results'
-                    : 'Replay'}
-              </h1>
+        {view !== 'compare' && (
+          <div className="view-header" ref={actionsHeader}>
+            <div className="view-header-title">
+              <div className="view-heading">
+                <h1 id="view-title">
+                  {view === 'config'
+                    ? config.name
+                    : view === 'results'
+                      ? 'Simulation results'
+                      : 'Replay'}
+                </h1>
+              </div>
+              <p className="intro">
+                {view === 'config' && config.compiled && (
+                  <span>
+                    {config.compiled.trials.toLocaleString('en')} iterations ·{' '}
+                    {config.options?.stop === 'time'
+                      ? config.compiled.request.relative_duration_us / 1e6 + 's'
+                      : 'Victory'}{' '}
+                  </span>
+                )}
+                <button
+                  id="language-help"
+                  aria-haspopup="dialog"
+                  className="text-button"
+                  onClick={() => setDialog({ kind: 'language' })}
+                >
+                  Language &amp; supported mechanics
+                </button>
+              </p>
             </div>
-            <p className="intro">
-              {view === 'config' && config.compiled && (
-                <span>
-                  {config.compiled.trials.toLocaleString('en')} iterations ·{' '}
-                  {config.options?.stop === 'time'
-                    ? config.compiled.request.relative_duration_us / 1e6 + 's'
-                    : 'Victory'}{' '}
-                </span>
+            <div className="editor-actions" data-floating={view === 'config' && floatingActions}>
+              {view === 'config' && issue && (
+                <button
+                  className="run-issue"
+                  onClick={() => editor.current?.reveal(issue.loc)}
+                  aria-label={'Go to error on line ' + issue.loc.line}
+                >
+                  Error · L{issue.loc.line}
+                </button>
               )}
               <button
-                id="language-help"
-                aria-haspopup="dialog"
-                className="text-button"
-                onClick={() => setDialog({ kind: 'language' })}
+                id="settings-btn"
+                disabled={!config.options}
+                onClick={() => setDialog({ kind: 'settings' })}
               >
-                Language &amp; supported mechanics
+                Settings
               </button>
-            </p>
-          </div>
-          <div className="editor-actions" data-floating={view === 'config' && floatingActions}>
-            {view === 'config' && issue && (
-              <button
-                className="run-issue"
-                onClick={() => editor.current?.reveal(issue.loc)}
-                aria-label={'Go to error on line ' + issue.loc.line}
-              >
-                Error · L{issue.loc.line}
-              </button>
-            )}
-            <button
-              id="settings-btn"
-              disabled={!config.options}
-              onClick={() => setDialog({ kind: 'settings' })}
-            >
-              Settings
-            </button>
-            <div className="tools-anchor">
-              <button
-                id="tools-btn"
-                aria-haspopup="menu"
-                aria-expanded={dialog?.kind === 'tools'}
-                onClick={() => setDialog((d) => (d?.kind === 'tools' ? null : { kind: 'tools' }))}
-              >
-                Menu{' '}
-                <span className="dropdown-caret" aria-hidden="true">
-                  {toolsPlacement === 'top' && dialog?.kind === 'tools' ? '▴' : '▾'}
-                </span>
-              </button>
-              {dialog?.kind === 'tools' && (
-                <ToolsDropdown
-                  onPlacementChange={setToolsPlacement}
-                  onImportScript={(source) => {
-                    if (!config.canLeave()) return;
-                    sharedScenario.clear();
-                    config.setLocalSource(source);
-                    show('config');
-                    setDialog(null);
-                  }}
-                  onImportReport={(bundle) => {
-                    if (!config.canLeave()) return;
-                    sharedScenario.clear();
-                    config.setLocalSource(bundle.source, 'Imported report');
-                    run.loadReport(bundle);
-                    setView('results');
-                    setDialog(null);
-                  }}
-                  onExport={() => {
-                    const characterIds = config.party?.actors.map((a) => a.character_id) ?? [];
-                    downloadFile(generateConfigFilename(characterIds), config.source, 'text/plain');
-                    setDialog(null);
-                  }}
-                  onCopyScript={() => {
-                    void share.copy(makeScriptLink(window.location.href, config.source));
-                    setDialog(null);
-                  }}
-                  onParameters={() => setDialog({ kind: 'parameters' })}
-                  onError={share.showError}
-                  onClose={() => setDialog(null)}
-                />
+              <div className="tools-anchor">
+                <button
+                  id="tools-btn"
+                  aria-haspopup="menu"
+                  aria-expanded={dialog?.kind === 'tools'}
+                  onClick={() => setDialog((d) => (d?.kind === 'tools' ? null : { kind: 'tools' }))}
+                >
+                  Menu{' '}
+                  <span className="dropdown-caret" aria-hidden="true">
+                    {toolsPlacement === 'top' && dialog?.kind === 'tools' ? '▴' : '▾'}
+                  </span>
+                </button>
+                {dialog?.kind === 'tools' && (
+                  <ToolsDropdown
+                    onPlacementChange={setToolsPlacement}
+                    onImportScript={(source) => {
+                      if (!config.canLeave()) return;
+                      sharedScenario.clear();
+                      config.setLocalSource(source);
+                      show('config');
+                      setDialog(null);
+                    }}
+                    onImportReport={(bundle) => {
+                      if (!config.canLeave()) return;
+                      sharedScenario.clear();
+                      config.setLocalSource(bundle.source, 'Imported report');
+                      run.loadReport(bundle);
+                      setView('results');
+                      setDialog(null);
+                    }}
+                    onExport={() => {
+                      const characterIds = config.party?.actors.map((a) => a.character_id) ?? [];
+                      downloadFile(
+                        generateConfigFilename(characterIds),
+                        config.source,
+                        'text/plain',
+                      );
+                      setDialog(null);
+                    }}
+                    onCopyScript={() => {
+                      void share.copy(makeScriptLink(window.location.href, config.source));
+                      setDialog(null);
+                    }}
+                    onParameters={() => setDialog({ kind: 'parameters' })}
+                    onError={share.showError}
+                    onClose={() => setDialog(null)}
+                  />
+                )}
+              </div>
+              {view === 'results' ? (
+                <>
+                  {run.runName && (
+                    <PinBaseline history={history} busy={busy} onCompare={() => show('compare')} />
+                  )}
+                  <ReportExport
+                    run={run}
+                    busy={busy}
+                    onPreparing={share.showPending}
+                    onError={share.showError}
+                  />
+                </>
+              ) : (
+                <button
+                  id="run-btn"
+                  className="run-button"
+                  disabled={!config.compiled || busy}
+                  onClick={start}
+                >
+                  <Icon name="play" /> Run
+                </button>
+              )}
+              {run.status === 'running' && (
+                <button id="stop-btn" onClick={run.cancel}>
+                  ■ Stop
+                </button>
               )}
             </div>
-            {view === 'results' ? (
-              <ReportExport
-                run={run}
-                busy={busy}
-                onPreparing={share.showPending}
-                onError={share.showError}
-              />
-            ) : (
-              <button
-                id="run-btn"
-                className="run-button"
-                disabled={!config.compiled || busy}
-                onClick={start}
-              >
-                <Icon name="play" /> Run
-              </button>
-            )}
-            {run.status === 'running' && (
-              <button id="stop-btn" onClick={run.cancel}>
-                ■ Stop
-              </button>
-            )}
           </div>
-        </div>
+        )}
         <ShareLinkNotice feedback={share.feedback} onDismiss={share.dismiss} />
-        {changed && (view !== 'config' || config.compiled) && (
+        {view !== 'compare' && changed && (view !== 'config' || config.compiled) && (
           <div className="stale-note" role="status">
             {view === 'config'
               ? 'Draft changed · Run to update results.'
               : 'This run uses a different script. Settings and script actions apply to the draft.'}
           </div>
         )}
-        {!(changed && view === 'config' && run.status === 'completed') && <RunProgress run={run} />}
-        {run.failedTrial && (
+        {view !== 'compare' && !(changed && view === 'config' && run.status === 'completed') && (
+          <RunProgress run={run} />
+        )}
+        {view !== 'compare' && run.failedTrial && (
           <FailureReport
             key={run.runId}
             failure={run.failedTrial}
@@ -255,9 +276,6 @@ export function App() {
             <ResultsPage
               onInspect={sampling ? undefined : (interval) => show('sample', interval)}
               run={run}
-              onExportFile={exportFile}
-              onBusy={setSampling}
-              busy={busy}
             />
           )}
         </section>
@@ -277,6 +295,21 @@ export function App() {
               controller={run.controller}
               onBusy={setSampling}
               onExport={exportFile}
+            />
+          )}
+        </section>
+        <section
+          id="compare"
+          role="tabpanel"
+          aria-labelledby="tab-compare"
+          hidden={view !== 'compare'}
+        >
+          {view === 'compare' && (
+            <ComparePage
+              history={history}
+              status={run.status}
+              imported={!!run.result && !run.runName}
+              onSimulator={() => show('config')}
             />
           )}
         </section>

@@ -1,0 +1,343 @@
+.compare-view {
+  @media (min-width: 1600px) {
+    .impact-line {
+      padding-block: 14px;
+    }
+    .heading h1 {
+      font-size: 23px;
+    }
+    .main-value {
+      font-size: 33px;
+    }
+    .grid-table tbody td,
+    .subtitle,
+    .impact-line > span:last-child {
+      font-size: 15px;
+    }
+  }
+  @media (max-width: 1100px) {
+    .overview-graphs .panel-top {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .overview-graphs .panel-top h2 {
+      font-size: 15px;
+    }
+    .overview-graphs .impact-line {
+      padding-block: 8px;
+    }
+    .overview-graphs .panel {
+      padding: 15px;
+    }
+    .panel .segment button {
+      padding-inline: 8px;
+    }
+    .picker .faces {
+      gap: 7px;
+    }
+    .picker .avatar {
+      width: 30px;
+      height: 30px;
+      flex-basis: 30px;
+      margin-left: -6px;
+    }
+    .picker {
+      padding: 11px 12px;
+    }
+    .overview-stats .panel {
+      padding-inline: 14px;
+    }
+    .subtitle {
+      gap: 5px;
+    }
+    .main-value {
+      font-size: 24px;
+    }
+    .subtitle {
+      font-size: 12px;
+    }
+    .picker .faces {
+      --size: 30px;
+    }
+  }
+  @media (max-width: 900px) {
+    .two {
+      grid-template-columns: 1fr;
+    }
+    .heading {
+      flex-wrap: wrap;
+    }
+    .picker .faces {
+      display: none;
+    }
+    .overview-stats .panel {
+      padding: 10px;
+    }
+    .main-value {
+      font-size: 21px;
+    }
+  }
+  @media (max-width: 760px) {
+    --pad: 12px;
+    --gap: 9px;
+    .panel-top {
+      gap: 9px;
+    }
+    .heading {
+      gap: 12px;
+    }
+    .impact-line {
+      gap: 7px;
+    }
+    .overview-stats {
+      grid-template-columns: 1fr 1fr;
+    }
+    .overview-stats .panel:first-child {
+      grid-column: span 2;
+    }
+    .overview-stats .panel:first-child .main-value {
+      font-size: 30px;
+    }
+    .overview-stats .panel:not(:first-child) .main-value {
+      font-size: 22px;
+    }
+    .overview-stats .panel:not(:first-child) .main-value span {
+      font-size: 14px;
+    }
+    .main-value {
+      margin: 8px 0;
+    }
+    .overview-stats .panel {
+      padding: 12px;
+    }
+    .pair-bar,
+    .picker {
+      gap: 8px;
+    }
+    .picker .badge {
+      height: 26px;
+      width: 26px;
+      font-size: 14px;
+    }
+    .picker strong {
+      font-size: 14px;
+    }
+    .picker small {
+      font-size: 11px;
+    }
+    .picker {
+      padding: 10px;
+    }
+    .grid-table th:first-child {
+      min-width: 170px;
+    }
+    .grid-table th,
+    .grid-table td {
+      padding-inline: 8px;
+    }
+    .grid-table th:first-child {
+      padding-left: 0;
+    }
+    .grid-table .label {
+      display: grid;
+      grid-template-columns: 32px 1fr;
+      grid-template-rows: auto auto;
+      gap: 1px 9px;
+      white-space: normal;
+    }
+    .grid-table .label .avatar {
+      grid-row: span 2;
+    }
+    .grid-table .label .muted {
+      margin: 0;
+      font-size: 12px;
+    }
+    .run-copy strong {
+      max-width: 100%;
+    }
+  }
+  @media (max-width: 540px) {
+    .heading > .row {
+      gap: 7px;
+      width: 100%;
+    }
+    .btn {
+      padding: 9px 7px;
+      font-size: 12px;
+      gap: 5px;
+    }
+    .heading .btn {
+      flex: 1;
+    }
+    .heading .context {
+      font-size: 11px;
+    }
+    .overview-stats {
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .overview-stats .panel:first-child {
+      grid-column: span 1;
+    }
+    .overview-stats .panel:not(:first-child) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .overview-stats .panel:not(:first-child) .main-value {
+      margin: 0;
+      font-size: 19px;
+    }
+    .overview-stats .panel:not(:first-child) .main-value span {
+      font-size: 13px;
+    }
+    .overview-stats .panel:not(:first-child) .ic:not(.subtitle .ic) {
+      display: none;
+    }
+    .overview-stats .panel:not(:first-child) .subtitle {
+      flex-basis: 100%;
+    }
+    .overview-graphs .impact-line {
+      font-size: 13px;
+    }
+    .overview-graphs .impact-line > span:last-child {
+      font-size: 13px;
+    }
+    .overview-graphs .panel-top {
+      margin-bottom: 13px;
+    }
+    .picker {
+      padding: 9px 7px;
+      gap: 6px;
+    }
+    .picker small {
+      font-size: 10px;
+    }
+    .pair-bar {
+      gap: 5px;
+    }
+    .outcomes > div {
+      font-size: 11px;
+      gap: 3px;
+    }
+    .overview-graphs .impact-line {
+      grid-template-columns: 30px 70px 1fr minmax(58px, auto);
+    }
+    .plot text {
+      font-size: 16px;
+    }
+    .plot .signpost {
+      font-size: 17px;
+    }
+    .overview-graphs .panel {
+      padding: 11px;
+    }
+  }
+  .rec-foot span {
+    margin-left: auto;
+    font-family: var(--mono);
+  }
+  @media (max-width: 760px) {
+    .rec-pop {
+      width: 100%;
+    }
+    .run-picker .picker > .ic {
+      display: block;
+      width: 13px;
+    }
+    .run-copy em {
+      display: none;
+    }
+  }
+  @media (max-width: 510px) {
+    .rec-pop {
+      --dx: 62px;
+      --score: 62px;
+    }
+    .rec-row .faces {
+      display: none;
+    }
+    .rec-head,
+    .rec-follow,
+    .rec-foot,
+    .rec-label {
+      padding-inline: 11px;
+    }
+    .rec-row {
+      padding: 9px 11px 9px 7px;
+    }
+    .rec-check {
+      width: 19px;
+    }
+    .rec-name {
+      gap: 5px;
+    }
+
+    .rec-row small {
+      font-size: 10px;
+    }
+    .rec-copy b,
+    .rec-score {
+      font-size: 13px;
+    }
+    .rec-change {
+      font-size: 12px;
+    }
+    .rec-label,
+    .rec-foot {
+      font-size: 11px;
+    }
+    .rec-tag {
+      font-size: 10px;
+    }
+  }
+  @media (max-width: 359px) {
+    .run-picker .picker > .ic {
+      width: 10px;
+    }
+    .run-copy strong {
+      font-size: 13px;
+    }
+    .run-picker .picker .badge {
+      width: 20px;
+      height: 22px;
+      font-size: 12px;
+    }
+    .rec-pop {
+      --score: 52px;
+    }
+    .rec-tag {
+      display: none;
+    }
+    .rec-foot {
+      font-size: 10px;
+    }
+  }
+
+  @media (max-width: 510px) {
+    .rec-rows {
+      max-height: clamp(168px, calc(100dvh - 437px), 399px);
+    }
+
+    .rec-row small {
+      letter-spacing: -0.02em;
+    }
+  }
+  @media (max-width: 359px) {
+    .run-picker .picker {
+      padding-inline: 5px;
+      gap: 4px;
+    }
+    .run-picker .picker small {
+      font-size: 9px;
+    }
+    .rec-row .rec-copy {
+      padding-right: 2px;
+    }
+    .rec-row small {
+      font-size: 9px;
+    }
+  }
+}

@@ -241,6 +241,15 @@ pub fn batch(source: &str, request: &Request) -> Result<Batch, String> {
     Ok(result)
 }
 
+/// Versioned identity for Studio's stored observations. Seed ranges are checked separately.
+pub fn comparison_context_sha256(program: &PreparedSourceScenario) -> Result<String, String> {
+    Ok(identity(&[
+        ENGINE_SOURCE_SHA256.as_bytes(),
+        ENGINE_VERSION.as_bytes(),
+        &encode(&context(program)?)?,
+    ]))
+}
+
 /// Compare common dummy, clock, and incoming damage settings.
 pub(super) fn context(program: &PreparedSourceScenario) -> Result<Value, String> {
     let mut value = serde_json::to_value(program.export().request).map_err(|e| e.to_string())?;

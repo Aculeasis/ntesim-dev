@@ -89,6 +89,11 @@ pub(super) fn dispatch(action: &str, payload: &[u8]) -> Result<Value, String> {
                 serde_json::from_str(&input.report_json).map_err(|e| e.to_string())?;
             serde_json::to_value(export.replay_verification()?).map_err(|e| e.to_string())
         }
+        "studio_comparison_context" => {
+            let compiled = serde_json::from_slice(payload).map_err(|e| e.to_string())?;
+            let program = PreparedSourceScenario::from_export(&compiled, &Default::default())?;
+            Ok(Value::String(source::comparison_context_sha256(&program)?))
+        }
         "compare_source_reports" => {
             let input: CompareRequest =
                 serde_json::from_slice(payload).map_err(|e| e.to_string())?;

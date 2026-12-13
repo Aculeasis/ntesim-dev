@@ -9,20 +9,12 @@ import { Targets } from './Targets';
 import { Summary } from './Summary';
 import { DamagePanels } from './DamagePanels';
 import { EnergyPanels } from './EnergyPanels';
-import { ComparisonPanel } from './ComparisonPanel';
-import type { ExportFile } from '../import-export/ExportDialog';
 export function ResultsPage({
   onInspect,
   run,
-  onExportFile,
-  onBusy,
-  busy,
 }: {
   onInspect?: (interval: DamageInterval) => void;
   run: SimulationState;
-  onExportFile: (file: ExportFile) => void;
-  onBusy: (busy: boolean) => void;
-  busy: boolean;
 }) {
   const [distribution, setDistribution] = useState('dps'),
     [basisByRun, setBasisByRun] = useState<Record<number | string, TimeBasis>>({}),
@@ -87,14 +79,6 @@ export function ResultsPage({
         />
         <EnergyPanels result={result} timeBasis={timeBasis} onTimeBasisChange={setTimeBasis} />
       </div>
-      <ComparisonPanel
-        key={run.runId}
-        baseline={result.compiled.input.source}
-        controller={run.controller}
-        onBusy={onBusy}
-        disabled={busy}
-        onExport={onExportFile}
-      />
     </div>
   );
 }

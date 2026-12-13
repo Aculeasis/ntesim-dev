@@ -17,8 +17,7 @@
   min-width: 0;
 }
 
-.report-tools label,
-.comparison-source-label {
+.report-tools label {
   display: block;
   margin-top: 12px;
 }

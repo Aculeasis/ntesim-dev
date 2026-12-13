@@ -8,7 +8,7 @@ import {
   completed,
   source,
   exported,
-  nativeSearch,
+  nativeExperiment,
   heapUsage,
   workerHeap,
 } from "./browser_support.mjs";
@@ -155,24 +155,62 @@ export async function verifyComparison({
     path.join(root, "examples/mint-native-cycles.nte"),
     "utf8",
   );
-  await measure(
-    "Mint comparison baseline",
-    candidate.replace(/iteration=\d+/, "iteration=2"),
+  const baseline = candidate.replace(/iteration=\d+/, "iteration=2");
+  const alternate = fs.readFileSync(
+    path.join(root, "examples/mint-native-cycles-r1.nte"),
+    "utf8",
   );
-  await page
-    .locator("#comparison-source")
-    .fill(
-      fs.readFileSync(
-        path.join(root, "examples/mint-native-cycles-r1.nte"),
-        "utf8",
-      ),
-    );
-  await page.getByLabel("Comparison seeds", { exact: true }).fill("42,43");
+  await measure("Mint comparison baseline", baseline);
+  await page.locator("#pin-baseline").click();
+  await page.locator("#choose-A").waitFor();
+  const first = await page.locator("#choose-A em").textContent();
+  await measure(
+    "Mint comparison candidate",
+    alternate.replace(/iteration=\d+/, "iteration=2"),
+  );
+  await page.locator("#pin-baseline:enabled").waitFor();
+  await page.locator("#tab-compare").click();
+  await page.locator(".overview-stats").waitFor();
+  assert.match(await page.locator("#compare .context").innerText(), /2 pairs/);
+  assert.equal(await page.locator("#choose-A em").textContent(), first);
+  await page.locator("#compare-changes").click();
+  assert.match(
+    await page.locator("#script-changes pre").innerText(),
+    /refine=1/,
+  );
+  await page.keyboard.press("Escape");
+  await page.locator("#compare .swap").click();
+  await page.waitForFunction(
+    (id) => document.querySelector("#choose-B em")?.textContent === id,
+    first,
+  );
+  await page.locator("#choose-B").click();
+  await page.getByLabel("Find a run").fill(first);
+  await page.locator(".rec-row.selected").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator("#tab-results").click();
+  receipt.checks.push(
+    "Stored comparison, executed changes, swap and history search",
+  );
   const start = performance.now(),
     baselineCPU = await cpu();
-  await page.locator("#compare-sources").click();
-  await page.locator("#export-comparison").waitFor();
-  const comparisonText = await exported(page, "#export-comparison", true);
+  const comparisonText = await nativeExperiment(
+    page,
+    new URL("?comparison-audit", workerURL).href,
+    wasmURL.href,
+    {
+      baseline,
+      candidate: alternate,
+      request: {
+        schema_version: 1,
+        seeds: [42, 43],
+        max_events_per_run: 10000,
+        max_total_events: 100000,
+        max_receipt_bytes: 16777216,
+      },
+    },
+    "compare_source_reports",
+  );
   const search = JSON.parse(comparisonText);
   assert.equal(search.complete, true);
   assert.equal(search.pairs.length, 2);
@@ -213,21 +251,19 @@ export async function verifyComparison({
     candidates: [
       {
         id: "mind-royale-r1",
-        source: fs.readFileSync(
-          path.join(root, "examples/mint-native-cycles-r1.nte"),
-          "utf8",
-        ),
+        source: alternate,
       },
       { id: "mind-royale-r5", source: candidate },
     ],
   };
   const searchCPU = await cpu(),
     searchStarted = performance.now();
-  receipt.search = await nativeSearch(
+  receipt.search = await nativeExperiment(
     page,
     new URL("?source-search-audit", workerURL).href,
     wasmURL.href,
     searchRequest,
+    "search_source_reports",
   );
   receipt.search.wall_ms = performance.now() - searchStarted;
   receipt.search.cpu_seconds = (await cpu()) - searchCPU;
