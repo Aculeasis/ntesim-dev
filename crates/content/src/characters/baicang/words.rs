@@ -220,7 +220,7 @@ fn resolve_burst_array_index(ctx: &CastContext<'_>) -> Result<u32, String> {
         ctx.config.character_level,
         ctx.config.character_max_level,
     )?;
-    let level = crate::build::preview_projection::effective_skill_level(
+    crate::build::preview_projection::effective_skill_array_index(
         ntesim_data::skill_levels::frozen::tables(),
         &ctx.config.character_id,
         "GA_Cang_UltraSkill",
@@ -229,12 +229,7 @@ fn resolve_burst_array_index(ctx: &CastContext<'_>) -> Result<u32, String> {
             .map_or(ctx.config.purchased_skill_level, |l| l[2]),
         breakthrough,
         &ctx.config.awakening,
-    )?;
-    level["array_index"]
-        .as_u64()
-        .ok_or("burst coordinate missing")?
-        .try_into()
-        .map_err(|_| "coordinate exceeds u32".into())
+    )
 }
 
 fn schedule_word_hit(

@@ -77,6 +77,22 @@ fn times_share_seconds_and_reject_fractional_microseconds() {
     );
     assert!(number("0.0000001s").to_microseconds().is_err());
     assert!(number("-1s").to_microseconds().is_err());
+    assert_eq!(
+        number("9007199254740.991ms").to_microseconds().unwrap(),
+        9_007_199_254_740_991
+    );
+    assert!(number("9007199254740992us").to_microseconds().is_err());
+    assert_eq!(
+        number("0.00100000000000000000ms")
+            .to_microseconds()
+            .unwrap(),
+        1
+    );
+    assert!(
+        number("0.00100000000000000001ms")
+            .to_microseconds()
+            .is_err()
+    );
 }
 
 #[test]

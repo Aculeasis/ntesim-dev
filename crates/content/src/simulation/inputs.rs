@@ -471,8 +471,7 @@ pub(crate) fn normal_coordinate(
         .talent_levels
         .map(|levels| levels[0])
         .unwrap_or(config.purchased_skill_level);
-    let (bonus, _) = crate::characters::resonance::bonus(
-        ntesim_data::skill_levels::frozen::tables(),
+    let bonus = crate::characters::resonance::frozen_bonus(
         &config.character_id,
         ability,
         &config.awakening,

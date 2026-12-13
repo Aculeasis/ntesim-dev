@@ -11,7 +11,35 @@ fn shared_energy_and_rng_continuing_rotation_preserves_streams_and_conservation(
         target hp=100000000 def=1080 resist%=0; active mint;
         mint skill; sakiri swap; sakiri burst; zero swap; zero skill;
         wait_until(12); mint swap; mint skill;";
-    let mut request = super::support::live_source_request(source);
+    let program =
+        PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
+    let full = program.run(42).unwrap();
+    assert!(full.report.success && full.report.execution_completed);
+    let SourceTrialOutcome::Completed(batch) = program.run_batch(42).unwrap() else {
+        panic!("shared grants must reconcile in the compact trial");
+    };
+    let mut grants = BTreeMap::new();
+    for event in &full.report.trace {
+        for grant in event.iter_energy_grants() {
+            let key = (
+                grant.recipient_actor_index,
+                grant.source,
+                event.event_kind.clone(),
+            );
+            let (gross, retained, overflow) = grants.entry(key).or_insert((0.0, 0.0, 0.0));
+            *gross += grant.gross as f64;
+            *retained += grant.retained as f64;
+            *overflow += grant.overflow as f64;
+        }
+    }
+    assert_eq!(batch.energy, grants);
+    assert!(
+        batch
+            .energy
+            .iter()
+            .any(|((owner, _, _), (_, _, lost))| *owner == 1 && *lost > 0.0)
+    );
+    let mut request = full.request;
     request.stochastic_crit = Some(ResearchCritPolicy {
         roll_policy: ResearchCritRollPolicy::IndependentPerTargetHitV1,
         eligible_effects: BTreeMap::from([

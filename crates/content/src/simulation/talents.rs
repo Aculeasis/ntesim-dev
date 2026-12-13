@@ -30,22 +30,16 @@ pub(crate) fn qte_coordinate(actor: &GameActorConfig) -> Result<u32, String> {
         actor.character_level,
         actor.character_max_level,
     )?;
-    ntesim_data::skill_levels::compile(
+    crate::build::preview_projection::effective_skill_array_index(
         tables,
         &actor.character_id,
         ability,
         purchased,
         breakthrough,
-        actor.awakening.count(),
-    )
-    .map_err(|error| format!("invalid purchased QTE level: {error}"))?;
-    let (bonus, _) = crate::characters::resonance::bonus(
-        tables,
-        &actor.character_id,
-        ability,
         &actor.awakening,
-    )?;
-    Ok((purchased + bonus).min(MAX_EFFECTIVE_QTE_LEVEL) - 1)
+    )
+    .map(|index| index.min(MAX_EFFECTIVE_QTE_LEVEL - 1))
+    .map_err(|error| format!("invalid purchased QTE level: {error}"))
 }
 
 fn receipts_match_excluding_indices(
@@ -85,8 +79,92 @@ pub(crate) fn push_receipt(
     Ok(())
 }
 
+/// Scoped to descriptor preparation for one immutable party. Alternate
+/// actions and overrides are projected separately for each input.
+#[derive(Default)]
+pub(super) struct PrimaryLevels(BTreeMap<usize, BTreeMap<String, Value>>);
+
+fn compile_primary_levels(
+    request: &GameScenarioRequest,
+    actor: &GameActorConfig,
+    native: &str,
+    talents: [u32; 3],
+) -> Result<BTreeMap<String, Value>, String> {
+    let tables = ntesim_data::skill_levels::frozen::tables();
+    let progression = ntesim_data::skill_levels::progression(
+        &actor.character_id,
+        actor.character_level,
+        actor.character_max_level,
+    )?;
+    let breakthrough = progression["breakthrough"]
+        .as_u64()
+        .ok_or("talent breakthrough missing")? as u32;
+    let (_, configs) = ntesim_data::character_actions::rows(tables)?;
+    let abilities = configs
+        .get(native)
+        .and_then(|row| row.get("CharacterAbilityList"))
+        .and_then(Value::as_array)
+        .ok_or("talent abilities missing")?;
+    let mut slots = Vec::new();
+    for id in abilities.iter().filter_map(|entry| entry["Key"].as_str()) {
+        let ability = ntesim_data::native_action_metadata::resolve_ability(
+            &request.content_id,
+            tables,
+            &actor.character_id,
+            id,
+        )?;
+        let (_, slot, _) = crate::simulation::metadata::native_input_role(&ability)?;
+        slots.push((slot, id));
+    }
+    let mut levels = BTreeMap::<String, Value>::new();
+    for (primary_slot, purchased) in [
+        crate::simulation::metadata::PrimaryActionSlot::Normal,
+        crate::simulation::metadata::PrimaryActionSlot::Skill,
+        crate::simulation::metadata::PrimaryActionSlot::Ultimate,
+    ]
+    .into_iter()
+    .zip(talents)
+    {
+        let mut matching = slots
+            .iter()
+            .filter_map(|(slot, id)| (*slot == Some(primary_slot)).then_some(*id));
+        let (Some(ability), None) = (matching.next(), matching.next()) else {
+            return Err(format!(
+                "talent primary slot {:?} requires exactly one configured ability",
+                primary_slot
+            ));
+        };
+        let purchase = ntesim_data::skill_levels::compile(
+            tables,
+            &actor.character_id,
+            ability,
+            purchased,
+            breakthrough,
+            actor.awakening.count(),
+        )?;
+        let (bonus, resonance) = crate::characters::resonance::bonus(
+            tables,
+            &actor.character_id,
+            ability,
+            &actor.awakening,
+        )?;
+        let effective = purchased
+            .checked_add(bonus)
+            .ok_or("effective talent level overflow")?;
+        levels.insert(ability.into(), json!({"purchase":purchase,"progression":progression,"resonance":resonance,"effective_level":effective,"array_index":effective-1}));
+    }
+    Ok(levels)
+}
+
 pub(crate) fn project(
     request: &GameScenarioRequest,
+) -> Result<Option<(GameScenarioRequest, Vec<Value>)>, String> {
+    project_with_levels(request, &mut PrimaryLevels::default())
+}
+
+pub(super) fn project_with_levels(
+    request: &GameScenarioRequest,
+    primary: &mut PrimaryLevels,
 ) -> Result<Option<(GameScenarioRequest, Vec<Value>)>, String> {
     if request.actors.iter().all(|a| a.talent_levels.is_none()) {
         return Ok(None);
@@ -102,69 +180,19 @@ pub(crate) fn project(
             .character_id
             .strip_prefix("character:")
             .ok_or("canonical talent character ID required")?;
-        let progression = ntesim_data::skill_levels::progression(
-            &actor.character_id,
-            actor.character_level,
-            actor.character_max_level,
-        )?;
-        let breakthrough = progression["breakthrough"]
-            .as_u64()
-            .ok_or("talent breakthrough missing")? as u32;
-        let (_, configs) = ntesim_data::character_actions::rows(tables)?;
-        let abilities = configs
-            .get(native)
-            .and_then(|row| row.get("CharacterAbilityList"))
-            .and_then(Value::as_array)
-            .ok_or("talent abilities missing")?;
-        let mut levels = BTreeMap::<String, Value>::new();
-        for (primary_slot, purchased) in [
-            crate::simulation::metadata::PrimaryActionSlot::Normal,
-            crate::simulation::metadata::PrimaryActionSlot::Skill,
-            crate::simulation::metadata::PrimaryActionSlot::Ultimate,
-        ]
-        .into_iter()
-        .zip(talents)
-        {
-            let mut matching = Vec::new();
-            for id in abilities.iter().filter_map(|entry| entry["Key"].as_str()) {
-                let native = ntesim_data::native_action_metadata::resolve_ability(
-                    &request.content_id,
-                    tables,
-                    &actor.character_id,
-                    id,
-                )?;
-                let (_, resolved_slot, _) =
-                    crate::simulation::metadata::native_input_role(&native)?;
-                if resolved_slot == Some(primary_slot) {
-                    matching.push(id);
-                }
+        // Validate every actor even when a descriptor invokes only one.
+        let levels = match primary.0.entry(actor_index) {
+            std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::btree_map::Entry::Vacant(entry) => {
+                entry.insert(compile_primary_levels(request, actor, native, talents)?)
             }
-            if matching.len() != 1 {
-                return Err(format!(
-                    "talent primary slot {:?} requires exactly one configured ability",
-                    primary_slot
-                ));
-            }
-            let ability = matching[0];
-            let purchase = ntesim_data::skill_levels::compile(
-                tables,
-                &actor.character_id,
-                ability,
-                purchased,
-                breakthrough,
-                actor.awakening.count(),
-            )?;
-            let (bonus, resonance) = crate::characters::resonance::bonus(
-                tables,
-                &actor.character_id,
-                ability,
-                &actor.awakening,
-            )?;
-            let effective = purchased
-                .checked_add(bonus)
-                .ok_or("effective talent level overflow")?;
-            levels.insert(ability.into(), json!({"purchase":purchase,"progression":progression,"resonance":resonance,"effective_level":effective,"array_index":effective-1}));
+        };
+        if !request.actions.iter().any(|command| {
+            matches!(command, GameActionCommand::InvokeAbility { actor_index: owner, .. } if *owner == actor_index)
+        }) {
+            continue;
         }
+        let mut levels = levels.clone();
         // Alternate actions use their configured parent's invested level and
         // retain their own damage rows.
         for command in &request.actions {

@@ -95,14 +95,14 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.enqueue_content(
             ctx.hit_time_us,
             CausalPriority::ProcCallback,
-            crate::callbacks::ContentEvent::JiuyuanPactApply(Application {
+            crate::callbacks::ContentEvent::JiuyuanPactApply(Box::new(Application {
                 actor_index: ctx.actor_index,
                 command_index: ctx.command_index,
                 target_index,
                 seed: seed.clone(),
                 end: end.clone(),
                 bud_boom: bud_boom.clone(),
-            }),
+            })),
         )?;
     }
     Ok(())
@@ -114,7 +114,7 @@ fn normal_coordinate(config: &crate::simulation::GameActorConfig) -> Result<u32,
         config.character_level,
         config.character_max_level,
     )?;
-    let level = crate::build::preview_projection::effective_skill_level(
+    crate::build::preview_projection::effective_skill_array_index(
         ntesim_data::skill_levels::frozen::tables(),
         &config.character_id,
         "GA_Kuhara_Melee",
@@ -123,12 +123,7 @@ fn normal_coordinate(config: &crate::simulation::GameActorConfig) -> Result<u32,
             .map_or(config.purchased_skill_level, |levels| levels[0]),
         breakthrough,
         &config.awakening,
-    )?;
-    level["array_index"]
-        .as_u64()
-        .ok_or("Pact Normal coordinate missing")?
-        .try_into()
-        .map_err(|_| "Pact coordinate exceeds u32".into())
+    )
 }
 
 fn project(

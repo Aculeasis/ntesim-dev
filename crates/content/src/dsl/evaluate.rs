@@ -6,12 +6,12 @@ pub(crate) fn number_literal(
     decimal: &str,
     unit: Option<&TimeUnit>,
 ) -> Result<ExactNumber, String> {
-    let value = ExactNumber::decimal(decimal)?;
-    match unit {
-        None | Some(TimeUnit::Seconds) => Ok(value),
-        Some(TimeUnit::Milliseconds) => value.divide(&ExactNumber::from(1000)),
-        Some(TimeUnit::Microseconds) => value.divide(&ExactNumber::from(1_000_000)),
-    }
+    let divisor = match unit {
+        None | Some(TimeUnit::Seconds) => 1,
+        Some(TimeUnit::Milliseconds) => 1000,
+        Some(TimeUnit::Microseconds) => 1_000_000,
+    };
+    ExactNumber::scaled_decimal(decimal, divisor)
 }
 
 #[derive(Clone, Debug, PartialEq)]

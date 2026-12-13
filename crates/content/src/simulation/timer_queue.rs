@@ -21,15 +21,16 @@ impl PartialOrd for TimedEvent {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 struct DomainQueue {
+    domain: ClockDomain,
     elapsed_us: u64,
     running: bool,
     events: BinaryHeap<TimedEvent>,
 }
 
 impl DomainQueue {
-    fn advance(&mut self, delta: u64, change: Option<(ClockDomain, ClockProgression)>) -> bool {
+    fn advance(&mut self, delta: u64, change: Option<ClockProgression>) -> bool {
         if self.events.is_empty() {
             return false;
         }
@@ -37,8 +38,8 @@ impl DomainQueue {
         if self.running {
             self.elapsed_us += delta;
         }
-        if let Some((domain, policy)) = change {
-            self.running = policy.progresses(domain);
+        if let Some(policy) = change {
+            self.running = policy.progresses(self.domain);
         }
         true
     }
@@ -81,9 +82,12 @@ fn projected_time(now_us: u64, elapsed_us: u64, deadline: u64) -> u64 {
 #[derive(Clone, Debug)]
 pub(crate) struct EventQueue {
     now_us: u64,
-    domains: BTreeMap<ClockDomain, DomainQueue>,
+    // Only the active clock domains participate in each head scan. Keep
+    // them contiguous and sorted for deterministic iteration and draining.
+    domains: Vec<DomainQueue>,
+    spare_events: Vec<BinaryHeap<TimedEvent>>,
     policy: ClockProgression,
-    next_head: Cell<Option<Option<(ClockDomain, EventHead)>>>,
+    next_head: Cell<Option<Option<(usize, EventHead)>>>,
     detached_domains: BTreeMap<u64, ClockDomain>,
     active_stop_actions: std::collections::BTreeSet<ntesim_core::kernel::timing::PauseOwner>,
     mode_contexts: BTreeMap<(usize, u64), ntesim_core::kernel::timing::PauseOwner>,
@@ -96,7 +100,8 @@ impl Default for EventQueue {
     fn default() -> Self {
         Self {
             now_us: 0,
-            domains: BTreeMap::new(),
+            domains: Vec::new(),
+            spare_events: Vec::new(),
             policy: ClockProgression::default(),
             next_head: Cell::new(None),
             detached_domains: BTreeMap::new(),
@@ -126,9 +131,22 @@ impl EventQueue {
             // time or policy next changes.
             return Ok(());
         }
+        let previous_len = self.domains.len();
+        self.domains.retain_mut(|queue| {
+            if queue.advance(delta, changed.then_some(policy)) {
+                return true;
+            }
+            // Several action clocks can finish on the same tick. Recycle a
+            // bounded set of small heaps, never a large scripted queue.
+            if (1..=16).contains(&queue.events.capacity()) && self.spare_events.len() < 4 {
+                self.spare_events.push(std::mem::take(&mut queue.events));
+            }
+            false
+        });
         // Future running heads keep their absolute times under the same policy.
-        // When time catches up, recheck ties with other domains.
+        // Pruning can shift the cached slot. When time catches up, recheck ties.
         if changed
+            || self.domains.len() != previous_len
             || (delta != 0
                 && self
                     .next_head
@@ -138,8 +156,6 @@ impl EventQueue {
         {
             self.next_head.set(None);
         }
-        self.domains
-            .retain(|&domain, queue| queue.advance(delta, changed.then_some((domain, policy))));
         self.now_us = now_us;
         self.policy = policy;
         Ok(())
@@ -180,9 +196,9 @@ impl EventQueue {
         self.event_replay_context
     }
     pub(crate) fn has_replay(&self, context: ntesim_core::kernel::timing::PauseOwner) -> bool {
-        self.domains
-            .get(&ClockDomain::ReplayAction { context })
-            .is_some_and(|queue| !queue.events.is_empty())
+        self.domains.iter().any(|queue| {
+            queue.domain == ClockDomain::ReplayAction { context } && !queue.events.is_empty()
+        })
     }
     pub(crate) fn cancel_action(
         &mut self,
@@ -190,8 +206,8 @@ impl EventQueue {
     ) -> usize {
         self.next_head.set(None);
         let mut cancelled = 0;
-        self.domains.retain(|domain, queue| {
-            if matches!(domain, ClockDomain::Action { context: owner, .. } | ClockDomain::ReplayAction { context: owner } if *owner == context) {
+        self.domains.retain(|queue| {
+            if matches!(queue.domain, ClockDomain::Action { context: owner, .. } | ClockDomain::ReplayAction { context: owner } if owner == context) {
                 cancelled += queue.events.iter().filter(|event| matches!(event.event.data, GameEventData::HitDelivery { .. })).count();
                 false
             } else { true }
@@ -258,11 +274,25 @@ impl EventQueue {
                 advance_during_active_stop: self.active_stop_actions.contains(&context),
             };
         }
-        let queue = self.domains.entry(domain).or_insert_with(|| DomainQueue {
-            running: self.policy.progresses(domain),
-            elapsed_us: self.now_us,
-            ..Default::default()
-        });
+        let index = match self
+            .domains
+            .binary_search_by_key(&domain, |queue| queue.domain)
+        {
+            Ok(index) => index,
+            Err(index) => {
+                self.domains.insert(
+                    index,
+                    DomainQueue {
+                        domain,
+                        running: self.policy.progresses(domain),
+                        elapsed_us: self.now_us,
+                        events: self.spare_events.pop().unwrap_or_default(),
+                    },
+                );
+                index
+            }
+        };
+        let queue = &mut self.domains[index];
         event.time_us = queue
             .elapsed_us
             .checked_add(event.time_us.saturating_sub(self.now_us))
@@ -280,7 +310,8 @@ impl EventQueue {
             context,
             advance_during_active_stop: false,
         };
-        if let Some(queue) = self.domains.remove(&old) {
+        if let Some(index) = self.domains.iter().position(|queue| queue.domain == old) {
+            let queue = self.domains.remove(index);
             self.next_head.set(None);
             for event in queue.events {
                 self.push_on(
@@ -301,25 +332,26 @@ impl EventQueue {
         timed.event
     }
 
-    fn next_head(&self) -> Option<(ClockDomain, EventHead)> {
+    fn next_head(&self) -> Option<(usize, EventHead)> {
         if let Some(cached) = self.next_head.get() {
             return cached;
         }
         let next = self
             .domains
             .iter()
-            .filter_map(|(&domain, queue)| {
+            .enumerate()
+            .filter_map(|(index, queue)| {
                 let event = &queue.events.peek()?.event;
                 (queue.running || event.time_us <= queue.elapsed_us).then(|| {
                     (
-                        domain,
+                        index,
                         projected_time(self.now_us, queue.elapsed_us, event.time_us),
                         event,
                     )
                 })
             })
             .min_by_key(|(_, time, event)| (*time, event.priority, event.seq))
-            .map(|(domain, time, event)| (domain, EventHead::new(time, event)));
+            .map(|(index, time, event)| (index, EventHead::new(time, event)));
         self.next_head.set(Some(next));
         next
     }
@@ -327,13 +359,13 @@ impl EventQueue {
         self.next_head().map(|(_, head)| head)
     }
     pub(crate) fn pop(&mut self) -> Option<ScheduledGameEvent> {
-        let (domain, _) = self.next_head()?;
+        let (index, _) = self.next_head()?;
         self.next_head.set(None);
-        self.event_replay_context = match domain {
+        let queue = &mut self.domains[index];
+        self.event_replay_context = match queue.domain {
             ClockDomain::ReplayAction { context } => Some(context),
             _ => None,
         };
-        let queue = self.domains.get_mut(&domain)?;
         Some(Self::project_owned(
             self.now_us,
             queue.elapsed_us,
@@ -341,20 +373,20 @@ impl EventQueue {
         ))
     }
     pub(crate) fn len(&self) -> usize {
-        self.domains.values().map(|queue| queue.events.len()).sum()
+        self.domains.iter().map(|queue| queue.events.len()).sum()
     }
     #[cfg(test)]
     pub(crate) fn is_empty(&self) -> bool {
         self.len() == 0
     }
     pub(crate) fn hit_delivery_count(&self) -> usize {
-        self.iter()
-            .filter(|e| matches!(e.data, GameEventData::HitDelivery { .. }))
+        self.raw_iter()
+            .filter(|(_, e)| matches!(e.data, GameEventData::HitDelivery { .. }))
             .count()
     }
 
     pub(crate) fn iter(&self) -> impl Iterator<Item = ScheduledGameEvent> + '_ {
-        self.domains.values().flat_map(move |queue| {
+        self.domains.iter().flat_map(move |queue| {
             queue
                 .events
                 .iter()
@@ -363,7 +395,7 @@ impl EventQueue {
     }
     pub(crate) fn raw_iter(&self) -> impl Iterator<Item = (u64, &ScheduledGameEvent)> + '_ {
         let now_us = self.now_us;
-        self.domains.values().flat_map(move |queue| {
+        self.domains.iter().flat_map(move |queue| {
             let elapsed_us = queue.elapsed_us;
             queue.events.iter().map(move |timed| {
                 (
@@ -375,12 +407,12 @@ impl EventQueue {
     }
     pub(crate) fn contains_seq(&self, seq: u64) -> bool {
         self.domains
-            .values()
+            .iter()
             .any(|queue| queue.events.iter().any(|timed| timed.event.seq == seq))
     }
     pub(crate) fn remove_seq(&mut self, seq: u64) {
         self.next_head.set(None);
-        for queue in self.domains.values_mut() {
+        for queue in &mut self.domains {
             queue.events.retain(|timed| timed.event.seq != seq);
         }
     }
@@ -391,7 +423,7 @@ impl EventQueue {
     ) -> Result<bool, String> {
         let now_us = self.now_us;
         let mut f = Some(f);
-        for queue in self.domains.values_mut() {
+        for queue in &mut self.domains {
             if !queue.events.iter().any(|timed| timed.event.seq == seq) {
                 continue;
             }
@@ -427,7 +459,7 @@ impl EventQueue {
         clone_needed: bool,
     ) -> Result<Option<ScheduledGameEvent>, String> {
         let now_us = self.now_us;
-        for queue in self.domains.values_mut() {
+        for queue in &mut self.domains {
             if !queue.events.iter().any(|timed| timed.event.seq == seq) {
                 continue;
             }
@@ -468,7 +500,7 @@ impl EventQueue {
     ) -> Result<(), String> {
         let now_us = self.now_us;
         let mut any_changed = false;
-        for queue in self.domains.values_mut() {
+        for queue in &mut self.domains {
             if !queue.events.iter().any(|timed| matches(&timed.event)) {
                 continue;
             }
@@ -511,7 +543,7 @@ impl EventQueue {
     pub(crate) fn retain_raw(&mut self, mut keep: impl FnMut(u64, &ScheduledGameEvent) -> bool) {
         self.next_head.set(None);
         let now = self.now_us;
-        for queue in self.domains.values_mut() {
+        for queue in &mut self.domains {
             let elapsed = queue.elapsed_us;
             queue.events.retain(|timed| {
                 let time_us = projected_time(now, elapsed, timed.event.time_us);
@@ -522,17 +554,23 @@ impl EventQueue {
     pub(crate) fn drain(&mut self) -> std::vec::IntoIter<ScheduledGameEvent> {
         self.next_head.set(None);
         let mut events = Vec::with_capacity(self.len());
-        for (domain, queue) in std::mem::take(&mut self.domains) {
-            for event in queue.events {
-                self.detached_domains.insert(event.event.seq, domain);
+        // Mode changes typically reinsert the same events. Keep the empty
+        // heaps until sync, with a fresh clock origin for projected deadlines.
+        for queue in &mut self.domains {
+            for event in queue.events.drain() {
+                self.detached_domains.insert(event.event.seq, queue.domain);
                 events.push(Self::project_owned(self.now_us, queue.elapsed_us, event));
             }
+            queue.elapsed_us = self.now_us;
         }
         events.into_iter()
     }
     pub(crate) fn replace(&mut self, events: Vec<ScheduledGameEvent>) {
         self.next_head.set(None);
-        self.domains.clear();
+        for queue in &mut self.domains {
+            queue.events.clear();
+            queue.elapsed_us = self.now_us;
+        }
         self.extend(events);
     }
     #[cfg(test)]
@@ -544,7 +582,7 @@ impl EventQueue {
     pub(crate) fn retain(&mut self, mut keep: impl FnMut(&ScheduledGameEvent) -> bool) {
         self.next_head.set(None);
         let now = self.now_us;
-        for queue in self.domains.values_mut() {
+        for queue in &mut self.domains {
             let elapsed = queue.elapsed_us;
             queue.events.retain(|timed| {
                 if now == elapsed && timed.event.time_us >= now {
@@ -587,6 +625,36 @@ mod tests {
     use crate::callbacks::ContentEvent;
     use ntesim_core::execution::CausalPriority;
     use ntesim_core::kernel::timing::{PauseOwner, RuntimeModeClock};
+
+    #[test]
+    fn pruning_an_empty_domain_preserves_the_next_replay() {
+        let context = PauseOwner {
+            owner: 1,
+            generation: 3,
+        };
+        let mut queue = EventQueue::new();
+        for (domain, seq) in [
+            (ClockDomain::World, 1),
+            (ClockDomain::ReplayAction { context }, 2),
+        ] {
+            queue.push_on(
+                domain,
+                ScheduledGameEvent {
+                    time_us: seq * 10,
+                    priority: CausalPriority::ProcCallback,
+                    seq,
+                    data: GameEventData::ResumeLiveEnergyWait,
+                },
+            );
+        }
+        assert_eq!(queue.pop().unwrap().seq, 1);
+        assert_eq!(queue.peek().unwrap().time_us, 20);
+        let mut clock = RuntimeModeClock::default();
+        clock.advance_to(10).unwrap();
+        queue.sync(&clock).unwrap();
+        assert_eq!(queue.pop().unwrap().time_us, 20);
+        assert_eq!(queue.event_replay(), Some(context));
+    }
 
     #[test]
     fn advancing_past_a_cached_head_rechecks_equal_time_order() {
@@ -662,8 +730,13 @@ mod tests {
             )
             .unwrap();
         queue.sync(&clock).unwrap();
-        // Adler's Action-clock event remains frozen on its Action domain and is not popped during Hotori's stop;
-        // Hotori's mode deadline advances during active stop.
+        // A queue rebuild during an active stop must preserve the remaining
+        // time of the frozen action as well as the running mode deadline.
+        clock.advance_to(1_000_000).unwrap();
+        queue.sync(&clock).unwrap();
+        let pending = queue.drain().collect();
+        queue.replace(pending);
+        assert_eq!(queue.peek().unwrap().time_us, 3_000_000);
         let popped = queue.pop().unwrap();
         assert_eq!(popped.seq, 2);
         assert!(queue.peek().is_none());

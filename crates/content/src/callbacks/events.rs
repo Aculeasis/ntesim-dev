@@ -47,7 +47,7 @@ pub(crate) enum ContentEvent {
         target_index: usize,
         command_index: usize,
     },
-    JiuyuanPactApply(crate::characters::jiuyuan::pact::Application),
+    JiuyuanPactApply(Box<crate::characters::jiuyuan::pact::Application>),
     JiuyuanPactTick {
         actor_index: usize,
         target_index: usize,

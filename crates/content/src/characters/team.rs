@@ -49,6 +49,7 @@ pub(crate) fn observe_admission(
     )
 }
 
+#[inline]
 pub(crate) fn modifiers(
     ctx: &RecipientContext<'_>,
     value: HitModifiers,

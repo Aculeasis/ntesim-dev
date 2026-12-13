@@ -118,7 +118,7 @@ pub(crate) fn handle_staccato_critical_dodge(ctx: &mut CastContext<'_>) -> Resul
             ctx.config.character_level,
             ctx.config.character_max_level,
         )?;
-        let level = crate::build::preview_projection::effective_skill_level(
+        let level = crate::build::preview_projection::effective_skill_array_index(
             ntesim_data::skill_levels::frozen::tables(),
             &ctx.config.character_id,
             "GA_Mitsuki_Melee",
@@ -128,11 +128,7 @@ pub(crate) fn handle_staccato_critical_dodge(ctx: &mut CastContext<'_>) -> Resul
             breakthrough,
             &ctx.config.awakening,
         )?;
-        level["array_index"]
-            .as_u64()
-            .ok_or("normal coordinate missing")?
-            .try_into()
-            .map_err(|_| "coordinate exceeds usize")?
+        usize::try_from(level).map_err(|_| "coordinate exceeds usize")?
     };
 
     for offset_us in [200_000, 400_000, 600_000, 800_000] {

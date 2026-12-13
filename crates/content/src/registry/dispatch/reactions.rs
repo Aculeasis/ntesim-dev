@@ -64,7 +64,7 @@ pub(crate) fn support_charge_actor(
     command: usize,
     packet: &PacketMetadata,
 ) -> Result<Option<usize>, String> {
-    lookup_kit(&config.character_id).map_or(Ok(None), |kit| {
+    actors[actor].character.kit().map_or(Ok(None), |kit| {
         kit.support_charge_actor(config, actors, actor, command, packet)
     })
 }
@@ -238,18 +238,18 @@ pub(crate) fn blossom_bud_policy(
 
 /// Sum live owner-managed carriers without coupling the hit pipeline to kits.
 pub(crate) fn attached_dot_stacks(
-    request: &GameScenarioRequest,
     state: &crate::simulation::state::GameSimulatorState,
     target: usize,
     now: u64,
 ) -> Result<u32, String> {
-    request
+    state
         .actors
         .iter()
-        .zip(&state.actors)
-        .filter(|(_, actor)| actor.hp > 0)
-        .try_fold(0u32, |count, (config, actor)| {
-            let stacks = lookup_kit(&config.character_id)
+        .filter(|actor| actor.hp > 0)
+        .try_fold(0u32, |count, actor| {
+            let stacks = actor
+                .character
+                .kit()
                 .map_or(0, |kit| kit.attached_dot_stacks(actor, target, now));
             count
                 .checked_add(stacks)

@@ -106,6 +106,10 @@ impl ExactNumber {
 
     /// Parse the unsigned decimal grammar emitted by the lexer; signs are unary AST nodes.
     pub fn decimal(text: &str) -> Result<Self, String> {
+        Self::scaled_decimal(text, 1)
+    }
+
+    pub(super) fn scaled_decimal(text: &str, divisor: u64) -> Result<Self, String> {
         let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
         if whole.is_empty()
             || !whole
@@ -119,15 +123,30 @@ impl ExactNumber {
         if whole.len() + fraction.len() > MAX_LITERAL_DIGITS {
             return Err("Numeric literal exceeds its size limit.".into());
         }
-        if fraction.is_empty()
-            && let Ok(integer) = whole.parse::<u64>()
+        // Fold the unit into the denominator before allocating the rational.
+        // Keep the full literal grammar and wide fallback for long decimals.
+        if let Ok(integer) = whole.parse::<u64>()
+            && let Some(scale) = 10u64.checked_pow(fraction.len() as u32)
         {
-            return Ok(Self::from_unsigned(integer));
+            if scale == 1 && divisor == 1 {
+                return Ok(Self::from_unsigned(integer));
+            }
+            let tail = if fraction.is_empty() {
+                0
+            } else {
+                fraction
+                    .parse::<u64>()
+                    .expect("validated digits fit the decimal scale")
+            };
+            return Self::from_fraction(ntesim_core::combat::exact::ExactFraction {
+                numerator: u128::from(integer) * u128::from(scale) + u128::from(tail),
+                denominator: u128::from(scale) * u128::from(divisor),
+            });
         }
         let digits = format!("{whole}{fraction}");
         let numerator =
             BigInt::parse_bytes(digits.as_bytes(), 10).ok_or("Expected a decimal literal.")?;
-        let denominator = BigInt::from(10).pow(fraction.len() as u32);
+        let denominator = BigInt::from(10).pow(fraction.len() as u32) * divisor;
         Self::bounded(BigRational::new(numerator, denominator))
     }
 
@@ -222,6 +241,17 @@ impl ExactNumber {
 
     /// Seconds settle once at the request boundary, without rounding sub-microsecond values.
     pub fn to_microseconds(&self) -> Result<u64, String> {
+        if let (Some(n), Some(d)) = (self.0.numer().to_u64(), self.0.denom().to_u64())
+            && let Some(scaled) = n.checked_mul(1_000_000)
+        {
+            if !scaled.is_multiple_of(d) {
+                return Err("Expected an integer.".into());
+            }
+            let value = scaled / d;
+            return (value <= MAX_SAFE_INTEGER)
+                .then_some(value)
+                .ok_or_else(|| "Expected a nonnegative safe integer.".into());
+        }
         self.multiply(&Self::from(1_000_000))?.to_safe_integer()
     }
 

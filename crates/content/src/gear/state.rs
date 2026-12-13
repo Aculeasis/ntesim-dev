@@ -2,6 +2,7 @@ use super::config::GearProcConfig;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct RuntimeState {
+    pub(super) damage_effects: std::sync::Arc<[super::dispatch::DamageEffect]>,
     arc_projection: std::sync::OnceLock<Result<super::arc::Arc, String>>,
     pub(super) atk_percent_projection: std::sync::OnceLock<super::source_stats::AtkPercent>,
     pub(crate) good_boy: crate::weapons::good_boy::State,
@@ -47,7 +48,10 @@ pub(crate) fn initialize_runtime(
     seed: u64,
     record_detail: bool,
 ) -> Result<RuntimeState, String> {
-    let mut runtime = RuntimeState::default();
+    let mut runtime = RuntimeState {
+        damage_effects: super::dispatch::damage_effects(config),
+        ..Default::default()
+    };
     if config
         .gear_procs
         .iter()

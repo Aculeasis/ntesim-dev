@@ -6,7 +6,7 @@ use crate::runtime_api::CallbackContext;
 fn apply_jiuyuan(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Result<(), String> {
     match event {
         ContentEvent::JiuyuanPactApply(application) => {
-            crate::characters::jiuyuan::pact::apply(ctx, application)
+            crate::characters::jiuyuan::pact::apply(ctx, *application)
         }
         ContentEvent::JiuyuanPactTick {
             actor_index,

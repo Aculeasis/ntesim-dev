@@ -216,11 +216,13 @@ pub(crate) fn apply_unbalance(
 
     // Sample the outgoing multiplier at ReactionOrBreak settlement. The buff
     // service owns stacking, expiry, recipients and living-source eligibility.
-    let modifiers = super::hit::live_buff_stats(state, actor_index, &state.buffs)
-        .map_err(|error| format!("Break efficiency buff query failed: {error}"))?;
-    let break_efficiency = modifiers
-        .iter()
-        .find_map(|(key, value)| (*key == "break_efficiency").then_some(*value))
+    let break_efficiency = super::hit::live_buff_stats(state, actor_index, &state.buffs)
+        .map_err(|error| {
+            format!("Break efficiency buff query failed: buff query failed: {error:?}")
+        })?
+        .view()
+        .get("break_efficiency")
+        .copied()
         .unwrap_or(crate::formula::Ratio::zero());
     let multiplier = ExactFraction::from_ratio(
         request.actors[actor_index]

@@ -57,32 +57,54 @@ impl Recorder {
             .mode_clock
             .elapsed_us(ClockDomain::ObjectLifetime)
             .ok_or("missing object clock")?;
-        let mut timers = Vec::new();
+        let mut refs = Vec::with_capacity(self.previous_timers.len());
+        // Build the owned key only on the first observation of a timer.
+        let mut record = |owner, prefix: &str, key: &str, clock_basis, expires_at_us| {
+            let timer_def_id = self
+                .timer_catalog
+                .iter()
+                .position(|entry| {
+                    entry.owner == owner
+                        && entry.clock_basis == clock_basis
+                        && entry.key.strip_prefix(prefix) == Some(key)
+                })
+                .unwrap_or_else(|| {
+                    let index = self.timer_catalog.len();
+                    self.timer_catalog.push(super::GameTimerDefinition {
+                        owner,
+                        key: format!("{prefix}{key}"),
+                        clock_basis,
+                    });
+                    index
+                });
+            refs.push(super::GameTimerRef {
+                timer_def_id,
+                expires_at_us,
+            });
+        };
         if let Some(stamina) = &state.combat_stamina
             && stamina.recovery_ready_at_us > now
         {
-            timers.push((
-                super::GameTimerDefinition {
-                    owner: None,
-                    key: "stamina_recovery".into(),
-                    clock_basis: ClockDomain::World,
-                },
+            record(
+                None,
+                "",
+                "stamina_recovery",
+                ClockDomain::World,
                 world
                     .checked_add(stamina.recovery_ready_at_us - now)
                     .ok_or("stamina observation overflow")?,
-            ));
+            );
         }
         for (owner, actor) in state.actors.iter().enumerate() {
             for (ability, deadline) in actor.ability_cooldowns.semantic_deadlines() {
                 if deadline > world {
-                    timers.push((
-                        super::GameTimerDefinition {
-                            owner: Some(owner),
-                            key: format!("cooldown:{ability}"),
-                            clock_basis: ClockDomain::World,
-                        },
+                    record(
+                        Some(owner),
+                        "cooldown:",
+                        ability,
+                        ClockDomain::World,
                         deadline,
-                    ));
+                    );
                 }
             }
             let gear = &actor.equipment;
@@ -100,16 +122,15 @@ impl Recorder {
                 ("bit_game.on_field", gear.bit_game.on_field_ready_at_us),
             ] {
                 if ready > now {
-                    timers.push((
-                        super::GameTimerDefinition {
-                            owner: Some(owner),
-                            key: format!("proc:{key}"),
-                            clock_basis: ClockDomain::World,
-                        },
+                    record(
+                        Some(owner),
+                        "proc:",
+                        key,
+                        ClockDomain::World,
                         world
                             .checked_add(ready - now)
                             .ok_or("proc observation overflow")?,
-                    ));
+                    );
                 }
             }
             let deployed = actor
@@ -122,31 +143,8 @@ impl Recorder {
                 let deadline = object
                     .checked_add(end - now)
                     .ok_or("object observation deadline overflow")?;
-                timers.push((
-                    super::GameTimerDefinition {
-                        owner: Some(owner),
-                        key: key.into(),
-                        clock_basis: ClockDomain::ObjectLifetime,
-                    },
-                    deadline,
-                ));
+                record(Some(owner), "", key, ClockDomain::ObjectLifetime, deadline);
             }
-        }
-        let mut refs = Vec::with_capacity(timers.len());
-        for (definition, expires_at_us) in timers {
-            let timer_def_id = self
-                .timer_catalog
-                .iter()
-                .position(|entry| *entry == definition)
-                .unwrap_or_else(|| {
-                    let index = self.timer_catalog.len();
-                    self.timer_catalog.push(definition);
-                    index
-                });
-            refs.push(super::GameTimerRef {
-                timer_def_id,
-                expires_at_us,
-            });
         }
         refs.sort_by_key(|timer| timer.timer_def_id);
         Ok(refs)
@@ -240,14 +238,23 @@ impl Recorder {
                 .get(curr.slot)
                 .ok_or("missing previous actor state in timeline recorder")?;
             if let Some(delta) = GameActorStateDelta::diff(prev, curr)? {
+                // Most frames change a single actor. Avoid retaining four
+                // large delta slots for each such frame.
+                if actor_deltas.is_empty() {
+                    actor_deltas.reserve_exact(1);
+                }
                 actor_deltas.push(delta);
             }
         }
-        let target_deltas = targets
-            .iter()
-            .filter(|t| self.previous_targets.get(t.target_index) != Some(*t))
-            .cloned()
-            .collect::<Vec<_>>();
+        let mut target_deltas = Vec::new();
+        for target in &targets {
+            if self.previous_targets.get(target.target_index) != Some(target) {
+                if target_deltas.is_empty() {
+                    target_deltas.reserve_exact(1);
+                }
+                target_deltas.push(target.clone());
+            }
+        }
         let buff_diff = compute_buff_diff(&self.previous_buffs, &buffs);
         let stamina_delta = (stamina != self.previous_stamina)
             .then(|| stamina.clone())

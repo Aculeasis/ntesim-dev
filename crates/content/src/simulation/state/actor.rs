@@ -26,6 +26,7 @@ pub(crate) struct ActorRuntime {
     pub(crate) field_time_absolute_us: u64,
     pub(crate) field_time_relative_us: u64,
     pub(crate) character: crate::characters::RuntimeState,
+    pub(crate) element: Result<ntesim_data::character::Element, String>,
     pub(crate) equipment: crate::gear::RuntimeState,
     pub(crate) initial_energy: u64,
     pub(crate) granted_energy: u64,
@@ -315,14 +316,23 @@ pub(crate) struct HpMaxModifiers<'a>(&'a [ActiveBuffInstance]);
 
 impl<'a> HpMaxModifiers<'a> {
     pub(crate) fn new(buffs: &'a BuffManager) -> Self {
-        Self(if buffs.may_have_id(crate::sets::hp_suit::BUFF_ID) {
-            buffs.instances()
-        } else {
-            &[]
-        })
+        // A positive index match can be a collision. Check once before
+        // evaluating the entire party and skip unrelated instances.
+        let id = crate::sets::hp_suit::BUFF_ID;
+        if buffs.may_have_id(id) {
+            let instances = buffs.instances();
+            if let Some(first) = instances.iter().position(|buff| buff.id == id) {
+                return Self(&instances[first..]);
+            }
+        }
+        Self(&[])
     }
 
+    #[inline]
     pub(crate) fn for_actor(&self, index: usize, actor: &ActorRuntime) -> Result<u64, String> {
+        if self.0.is_empty() {
+            return Ok(actor.hp_max);
+        }
         self.calculate(
             actor.hp_max_base,
             &actor.hp_max_static_bonus,

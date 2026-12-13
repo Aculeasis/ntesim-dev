@@ -1,5 +1,7 @@
 use super::super::reactions::stain_multiplier;
 use super::*;
+use crate::simulation::metadata::DamageElement;
+use ntesim_core::buffs::dispatch::{BuffManager, CachedActorModifiers, DispatchError};
 
 pub(super) struct CalculatedHit {
     pub damage_base_override: Option<ExactFraction>,
@@ -54,51 +56,51 @@ fn critical_parameters(
     Ok((total_crit_bonus, proposed_cr))
 }
 
-pub(in crate::simulation) fn live_buff_stats<'a>(
-    state: &crate::simulation::state::GameSimulatorState,
-    actor_index: usize,
-    buffs: &'a ntesim_core::buffs::dispatch::BuffManager,
-) -> Result<Vec<(&'a str, crate::formula::Ratio)>, String> {
-    let all_alive = state.actors.iter().all(|source| source.hp > 0);
-    let n_actors = state.actors.len();
-    if all_alive && n_actors <= 4 {
-        static ALL_LIVING_4: std::sync::LazyLock<[std::collections::BTreeSet<usize>; 5]> =
-            std::sync::LazyLock::new(|| {
-                [
-                    std::collections::BTreeSet::new(),
-                    std::collections::BTreeSet::from([0]),
-                    std::collections::BTreeSet::from([0, 1]),
-                    std::collections::BTreeSet::from([0, 1, 2]),
-                    std::collections::BTreeSet::from([0, 1, 2, 3]),
-                ]
-            });
-        buffs
-            .get_stat_modifiers_for_actor_with_living_sources_borrowed(
-                actor_index,
-                state.active_actor_index,
-                state.mode_clock.relative_us(),
-                &ALL_LIVING_4[n_actors],
-            )
-            .map_err(|error| format!("buff query failed: {error:?}"))
-    } else {
-        let living_sources = state
-            .actors
-            .iter()
-            .enumerate()
-            .filter_map(|(index, source)| (source.hp > 0).then_some(index))
-            .collect::<std::collections::BTreeSet<_>>();
-        buffs
-            .get_stat_modifiers_for_actor_with_living_sources_borrowed(
-                actor_index,
-                state.active_actor_index,
-                state.mode_clock.relative_us(),
-                &living_sources,
-            )
-            .map_err(|error| format!("buff query failed: {error:?}"))
+pub(in crate::simulation) enum LiveBuffStats<'a> {
+    Cached(CachedActorModifiers<'a>),
+    Computed(Vec<(&'a str, crate::formula::Ratio)>),
+}
+
+impl LiveBuffStats<'_> {
+    pub(in crate::simulation) fn view(&self) -> crate::runtime_api::BuffStats<'_> {
+        match self {
+            Self::Cached(stats) => crate::runtime_api::BuffStats::Cached(stats.entries()),
+            Self::Computed(stats) => crate::runtime_api::BuffStats::new(stats),
+        }
     }
 }
 
-use crate::simulation::metadata::DamageElement;
+pub(in crate::simulation) fn live_buff_stats<'a>(
+    state: &crate::simulation::state::GameSimulatorState,
+    actor_index: usize,
+    buffs: &'a BuffManager,
+) -> Result<LiveBuffStats<'a>, DispatchError> {
+    if !buffs.has_actor_modifiers() {
+        return Ok(LiveBuffStats::Computed(Vec::new()));
+    }
+    let active = state.active_actor_index;
+    let now = state.mode_clock.relative_us();
+    if state.actors.iter().all(|actor| actor.hp > 0)
+        && let Some(stats) =
+            buffs.cached_party_actor_modifiers(actor_index, active, now, state.actors.len())?
+    {
+        return Ok(LiveBuffStats::Cached(stats));
+    }
+    let living_sources = state
+        .actors
+        .iter()
+        .enumerate()
+        .filter_map(|(index, source)| (source.hp > 0).then_some(index))
+        .collect();
+    buffs
+        .get_stat_modifiers_for_actor_with_living_sources_borrowed(
+            actor_index,
+            active,
+            now,
+            &living_sources,
+        )
+        .map(LiveBuffStats::Computed)
+}
 
 type DamageBonuses = (ExactFraction, ExactFraction, ExactFraction);
 
@@ -283,28 +285,9 @@ pub(super) fn evaluate(
     };
     let target = &state.targets[target_index];
 
-    let has_actor_modifiers = speculative_buffs.has_actor_modifiers();
-    let cached = if has_actor_modifiers && state.actors.iter().all(|actor| actor.hp > 0) {
-        speculative_buffs
-            .cached_party_actor_modifiers(
-                actor_index,
-                state.active_actor_index,
-                state.mode_clock.relative_us(),
-                state.actors.len(),
-            )
-            .map_err(|error| format!("buff query failed: {error:?}"))?
-    } else {
-        None
-    };
-    let uncached;
-    let buff_stats = match cached.as_ref() {
-        Some(stats) => crate::runtime_api::BuffStats::Cached(stats.entries()),
-        None if !has_actor_modifiers => crate::runtime_api::BuffStats::default(),
-        None => {
-            uncached = live_buff_stats(state, actor_index, speculative_buffs)?;
-            crate::runtime_api::BuffStats::new(&uncached)
-        }
-    };
+    let stats = live_buff_stats(state, actor_index, speculative_buffs)
+        .map_err(|error| format!("buff query failed: {error:?}"))?;
+    let buff_stats = stats.view();
     let buff_stat = |key: &str| {
         buff_stats
             .get(key)
@@ -356,7 +339,6 @@ pub(super) fn evaluate(
 
     let damage_ctx = crate::runtime_api::DamageContext {
         foreign_dot_stacks: crate::registry::attached_dot_stacks(
-            request,
             state,
             target_index,
             state.current_time_us,

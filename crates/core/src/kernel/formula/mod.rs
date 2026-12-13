@@ -131,6 +131,10 @@ pub(crate) use ntesim_contracts::gcd;
 /// targets that implement u128 division in software.
 #[inline]
 pub(crate) fn reduce_pair(a: u128, b: u128) -> (u128, u128) {
+    // Cross cancellation often pairs an integer denominator with a ratio.
+    if a == 1 || b == 1 {
+        return (a, b);
+    }
     let g = gcd(a, b);
     if g <= 1 {
         (a, b)

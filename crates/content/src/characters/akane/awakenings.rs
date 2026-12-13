@@ -29,13 +29,11 @@ fn packet_array_index(
         .and_then(|idx| config.talent_levels.map(|levels| levels[idx]))
         .unwrap_or(config.purchased_skill_level);
     let bonus = if slot.is_some() {
-        crate::characters::resonance::bonus(
-            ntesim_data::skill_levels::frozen::tables(),
+        crate::characters::resonance::frozen_bonus(
             &config.character_id,
             ability,
             &config.awakening,
         )?
-        .0
     } else {
         0
     };

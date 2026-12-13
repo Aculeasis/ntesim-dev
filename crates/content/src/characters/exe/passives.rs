@@ -56,6 +56,7 @@ pub(crate) fn damage_bonus(
         .add_damage(ExactFraction::new(state.total_stacks.into(), 40)?)
 }
 
+#[inline]
 pub(crate) fn ally_modifiers(
     ctx: &RecipientContext<'_>,
     value: HitModifiers,

@@ -122,14 +122,9 @@ impl GameSimulatorState {
             ));
         }
 
+        let modifiers = HpMaxModifiers::new(&self.buffs);
         for (i, a) in self.actors.iter().enumerate() {
-            let max_hp = effective_hp_max(
-                &self.buffs,
-                a.hp_max_base,
-                &a.hp_max_static_bonus,
-                i,
-                a.hp_max,
-            )?;
+            let max_hp = modifiers.for_actor(i, a)?;
             if a.hp > max_hp {
                 return Err(format!("actor {i} HP {} exceeds max {max_hp}", a.hp));
             }
@@ -209,6 +204,8 @@ impl GameSimulatorState {
                 field_time_absolute_us: 0,
                 field_time_relative_us: 0,
                 character: crate::characters::RuntimeState::new(&a.character_id),
+                // Report unsupported elements only when a grant needs them.
+                element: ntesim_data::character::definition(&a.character_id).map(|row| row.element),
                 equipment: crate::gear::initialize_runtime(a, actors.len(), seed, record_detail)
                     .expect("validated equipment runtime initialization must succeed"),
                 initial_energy: ordinary_energy,

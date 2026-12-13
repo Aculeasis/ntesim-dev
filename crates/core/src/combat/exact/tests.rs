@@ -255,6 +255,16 @@ fn typed_arithmetic_and_operators_work_without_heap_strings() {
         ExactFraction::try_new(wide * 3, wide * 5),
         ExactFraction::try_new(3, 5)
     );
+    for (n, d, expected) in [
+        (375, 1_000, 125),
+        (70, 1_750, 70),
+        (21, 100, 1),
+        (5u128.pow(27), 5u128.pow(26), 5u128.pow(26)),
+        (u128::from(u64::MAX), 15, 15),
+    ] {
+        assert_eq!(crate::formula::gcd(n, d), expected);
+        assert_eq!(crate::formula::gcd(d, n), expected);
+    }
     assert_eq!(crate::formula::gcd(0, 0), 0);
     assert_eq!(crate::formula::gcd(0, wide), wide);
     assert_eq!(crate::formula::gcd(wide, 0), wide);

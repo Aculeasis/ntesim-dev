@@ -83,16 +83,16 @@ fn attached_nightmare_and_adler_counts_use_the_actual_owners_and_decay() {
         .process_events(&req, &Default::default(), &packets, &[], &[])
         .unwrap();
     assert_eq!(
-        crate::registry::attached_dot_stacks(&req, &execution.state, 0, 4_000_000).unwrap(),
+        crate::registry::attached_dot_stacks(&execution.state, 0, 4_000_000).unwrap(),
         6
     );
     assert_eq!(
-        crate::registry::attached_dot_stacks(&req, &execution.state, 0, 10_000_000).unwrap(),
+        crate::registry::attached_dot_stacks(&execution.state, 0, 10_000_000).unwrap(),
         4
     );
     execution.state.actors[1].hp = 0;
     assert_eq!(
-        crate::registry::attached_dot_stacks(&req, &execution.state, 0, 4_000_000).unwrap(),
+        crate::registry::attached_dot_stacks(&execution.state, 0, 4_000_000).unwrap(),
         1
     );
 }

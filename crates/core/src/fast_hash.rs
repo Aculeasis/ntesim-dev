@@ -15,29 +15,28 @@ impl Hasher for FxHasher {
 
     #[inline]
     fn write(&mut self, bytes: &[u8]) {
-        for &byte in bytes {
-            self.0 = self.0.rotate_left(5) ^ (byte as u64).wrapping_mul(K);
+        // Cache keys are mostly action, packet and stat names. Mix full
+        // words without requiring alignment, including on wasm32.
+        let (words, mut tail) = bytes.as_chunks::<8>();
+        for word in words {
+            self.write_u64(u64::from_le_bytes(*word));
+        }
+        if let Some((word, rest)) = tail.split_first_chunk::<4>() {
+            self.write_u64(u32::from_le_bytes(*word).into());
+            tail = rest;
+        }
+        if let Some((word, rest)) = tail.split_first_chunk::<2>() {
+            self.write_u64(u16::from_le_bytes(*word).into());
+            tail = rest;
+        }
+        if let Some(&byte) = tail.first() {
+            self.write_u64(byte.into());
         }
     }
 
     #[inline]
-    fn write_u8(&mut self, i: u8) {
-        self.0 = self.0.rotate_left(5) ^ (i as u64).wrapping_mul(K);
-    }
-
-    #[inline]
-    fn write_u16(&mut self, i: u16) {
-        self.0 = self.0.rotate_left(5) ^ (i as u64).wrapping_mul(K);
-    }
-
-    #[inline]
-    fn write_u32(&mut self, i: u32) {
-        self.0 = self.0.rotate_left(5) ^ (i as u64).wrapping_mul(K);
-    }
-
-    #[inline]
     fn write_u64(&mut self, i: u64) {
-        self.0 = self.0.rotate_left(5) ^ i.wrapping_mul(K);
+        self.0 = (self.0.rotate_left(5) ^ i).wrapping_mul(K);
     }
 
     #[inline]

@@ -92,6 +92,7 @@ impl ActionCache {
         limits: &ExecutionLimits,
         required_actions: &std::collections::BTreeSet<(usize, &str)>,
         max_actions: usize,
+        mut primary: crate::simulation::talents::PrimaryLevels,
     ) -> Self {
         let mut initial_cache = ntesim_core::fast_hash::FastHashMap::default();
         let mut descriptor_ids = Vec::with_capacity(config.actors.len());
@@ -128,7 +129,7 @@ impl ActionCache {
                 }
                 let params = actions::Parameters::default();
                 let key = ActionCacheKey::new(actor_index, descriptor_id, command, &params);
-                let resolution = compute(request, limits, &key.command, &params);
+                let resolution = compute(request, limits, &key.command, &params, &mut primary);
                 initial_cache.insert(key, resolution.map(std::sync::Arc::new));
             }
             descriptor_ids.push(ids);
@@ -158,8 +159,14 @@ impl ActionCache {
                 return cached.clone();
             }
         }
-        let resolution = compute(&program.request, &program.limits, &key.command, params)
-            .map(std::sync::Arc::new);
+        let resolution = compute(
+            &program.request,
+            &program.limits,
+            &key.command,
+            params,
+            &mut Default::default(),
+        )
+        .map(std::sync::Arc::new);
         let mut cache = self
             .entries
             .write()
@@ -175,6 +182,7 @@ fn compute(
     limits: &ExecutionLimits,
     command: &GameActionCommand,
     params: &actions::Parameters,
+    primary: &mut crate::simulation::talents::PrimaryLevels,
 ) -> Result<ResolvedActionDescriptor, String> {
     #[cfg(feature = "performance-diagnostics")]
     let _span = crate::performance::Span::new("source.compute_descriptor");
@@ -212,7 +220,8 @@ fn compute(
             .parry_events
             .push(crate::simulation::GameActorParryEvent::AfterAction { command_index: 0 });
     }
-    let (prepared, talent_receipts, packets) = super::super::prepare_actions(&selected, limits)?;
+    let (prepared, talent_receipts, packets) =
+        super::super::prepare_actions(&selected, limits, primary)?;
     Ok(ResolvedActionDescriptor {
         projected_command: prepared.actions[0].clone(),
         replay_command: selected.actions[0].clone(),

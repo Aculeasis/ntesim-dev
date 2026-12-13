@@ -2,8 +2,7 @@
 //! authored inputs, replay boundaries and the complete public receipt log.
 use super::execution::PreparedExecution;
 use crate::simulation::{
-    GameActorDamageReceipt, GameEnergySource, GameEventReceipt, GameScenarioRequest,
-    SourceScenarioReport,
+    GameActorDamageReceipt, GameEnergySource, GameScenarioRequest, SourceScenarioReport,
     analysis::{
         FIRST_BUCKET_US, accumulate_shield_absorption, damage_bucket_us, merge_damage_bins,
     },
@@ -125,24 +124,18 @@ impl BatchReceipts {
         Ok(())
     }
 
-    fn energy_grant(&mut self, kind: &str, grant: &crate::simulation::GameEnergyGrantReceipt) {
+    fn energy_grant(&mut self, grant: crate::simulation::trace::BatchGrant) {
         let by_kind = self
             .energy
             .entry((grant.recipient_actor_index, grant.source))
             .or_default();
-        let (gross, retained, overflow) = match by_kind.get_mut(kind) {
+        let (gross, retained, overflow) = match by_kind.get_mut(grant.kind.as_ref()) {
             Some(totals) => totals,
-            None => by_kind.entry(kind.into()).or_default(),
+            None => by_kind.entry(grant.kind.into_owned()).or_default(),
         };
         *gross += grant.gross as f64;
         *retained += grant.retained as f64;
         *overflow += grant.overflow as f64;
-    }
-
-    fn record_trace(&mut self, event: &GameEventReceipt) {
-        for grant in event.iter_energy_grants() {
-            self.energy_grant(&event.event_kind, &grant);
-        }
     }
 
     fn source_id(
@@ -224,8 +217,8 @@ impl BatchReceipts {
             add_damage(&mut self.bins[bin], amount)?;
         }
         self.hits_observed = hits.len();
-        for event in trace.drain() {
-            self.record_trace(&event);
+        for grant in trace.drain_grants() {
+            self.energy_grant(grant);
         }
         for (actor, kind) in admissions.compact.drain(..) {
             self.count_action(actor, kind)?;

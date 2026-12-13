@@ -6,6 +6,7 @@ impl GameSimulatorState {
         request: &GameScenarioRequest,
     ) -> Result<Vec<GameActorStateSummary>, String> {
         let mut actor_summaries = Vec::with_capacity(self.actors.len());
+        let modifiers = HpMaxModifiers::new(&self.buffs);
         for (i, a) in self.actors.iter().enumerate() {
             let fractional_resources =
                 crate::registry::fractional_resource_summaries(a, self.current_time_us)?;
@@ -19,14 +20,7 @@ impl GameSimulatorState {
                 )
                 .into(),
                 hp: a.hp,
-                hp_max: effective_hp_max(
-                    &self.buffs,
-                    a.hp_max_base,
-                    &a.hp_max_static_bonus,
-                    i,
-                    a.hp_max,
-                )
-                .unwrap_or(a.hp_max),
+                hp_max: modifiers.for_actor(i, a).unwrap_or(a.hp_max),
                 energy: energy.current,
                 energy_capacity: a.combat_energy_capacity(),
                 active_shields: a

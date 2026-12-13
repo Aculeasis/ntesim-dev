@@ -311,6 +311,7 @@ impl PartialEq for BuffIndex {
 }
 
 impl BuffIndex {
+    #[inline]
     fn mask(id: &str) -> u64 {
         let hash = crate::fast_hash::FxBuildHasher.hash_one(id);
         (1u64 << (hash & 63)) | (1u64 << ((hash >> 6) & 63))
@@ -333,6 +334,7 @@ impl BuffIndex {
         }
     }
 
+    #[inline]
     fn may_contain(self, id: &str) -> bool {
         let m = Self::mask(id);
         (self.id_bloom & m) == m

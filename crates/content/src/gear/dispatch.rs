@@ -161,12 +161,84 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
+pub(super) type DamageEffect = fn(
+    &crate::runtime_api::DamageContext<'_>,
+    &crate::simulation::metadata::PacketMetadata,
+    crate::runtime_api::HitModifiers,
+) -> Result<crate::runtime_api::HitModifiers, String>;
+
+/// Select handlers once, in settlement order. Each handler still reads live
+/// state and applies its own stacking, eligibility and packet checks.
+pub(super) fn damage_effects(
+    config: &crate::simulation::GameActorConfig,
+) -> std::sync::Arc<[DamageEffect]> {
+    use crate::{sets, weapons};
+    let mut effects: Vec<DamageEffect> = Vec::new();
+    macro_rules! equipped {
+        ($proc:ident, config, $handler:path) => {
+            equipped!($proc, |ctx, packet, value| $handler(
+                ctx.config, packet, value
+            ));
+        };
+        ($proc:ident, context, $handler:path) => {
+            equipped!($proc, |ctx, _, value| $handler(ctx, value));
+        };
+        ($proc:ident, $handler:expr) => {
+            if config
+                .gear_procs
+                .iter()
+                .any(|proc| matches!(proc, GearProcConfig::$proc { .. }))
+            {
+                effects.push($handler);
+            }
+        };
+    }
+
+    // Buff and runtime-state readers remain unconditional, including effects
+    // provided by a different actor.
+    equipped!(PaperPlaneDamage, config, weapons::paper_plane::damage_bonus);
+    equipped!(WorldrainDamage, config, weapons::worldrain::damage_bonus);
+    equipped!(GoldWool, config, weapons::gold_wool::damage_bonus);
+    equipped!(ProkaryonDamage, config, weapons::prokaryon::damage_bonus);
+    equipped!(ApplianceDamage, config, weapons::appliance::damage_bonus);
+    equipped!(Twinbirds, config, weapons::twinbirds::damage_bonus);
+    equipped!(RagingFlames, weapons::raging_flames::damage_bonus);
+    equipped!(FarSideMoon, weapons::far_side_moon::damage_bonus);
+    equipped!(OraoraBasicAttackDamage, weapons::oraora::damage_bonus);
+    equipped!(Moon, config, weapons::moon::damage_bonus);
+    equipped!(
+        BoxingCandyDamage,
+        context,
+        weapons::boxing_candy::damage_bonus
+    );
+    equipped!(ForgottenHpStats, context, weapons::forgotten::hit_modifiers);
+    equipped!(KoinoboriStats, context, weapons::koinobori::hit_modifiers);
+    equipped!(GoldRecord, weapons::gold_record::hit_modifiers);
+    effects.push(weapons::marching_beyond_time::damage_bonus);
+    equipped!(ButterflyDamage, weapons::butterfly::damage_bonus);
+    equipped!(MamenFons, weapons::mamen::damage_bonus);
+    equipped!(KiteAtk, weapons::kite::damage_bonus);
+    equipped!(WhaleAtk, weapons::whale::damage_bonus);
+    equipped!(JiaojuanBreak, weapons::jiaojuan::damage_bonus);
+    equipped!(YaodaoParry, weapons::yaodao::damage_bonus);
+    equipped!(PoliceRatBoss, weapons::police_rat::damage_bonus);
+    equipped!(RoseThorn, weapons::rose::damage_bonus);
+    equipped!(TigerTallyAtk, weapons::tiger_tally::damage_bonus);
+    effects.push(weapons::black_book::damage_bonus);
+    equipped!(DottedHorizon, weapons::dotted_horizon::damage_bonus);
+    effects.push(weapons::echoes_on_hold::damage_bonus);
+    equipped!(DevilsBloodDamage, context, sets::devils_blood::damage_bonus);
+    equipped!(DiabolosChaosIgnore, sets::diabolos::damage_bonus);
+    equipped!(BitGame, weapons::bit_game::damage_bonus);
+    effects.into()
+}
+
 pub(crate) fn damage_bonus(
     ctx: &crate::runtime_api::DamageContext<'_>,
     packet: &crate::simulation::metadata::PacketMetadata,
     modifiers: crate::runtime_api::HitModifiers,
 ) -> Result<crate::runtime_api::HitModifiers, String> {
-    let modifiers = modifiers.add_atk_percent(source_stats::atk_percent(
+    let mut modifiers = modifiers.add_atk_percent(source_stats::atk_percent(
         ctx.config,
         ctx.actor,
         ctx.buffs,
@@ -174,36 +246,10 @@ pub(crate) fn damage_bonus(
         ctx.time_us,
         ctx.team_has_three_elements,
     )?)?;
-    let modifiers = crate::weapons::paper_plane::damage_bonus(ctx.config, packet, modifiers)?;
-    let modifiers = crate::weapons::worldrain::damage_bonus(ctx.config, packet, modifiers)?;
-    let modifiers = crate::weapons::gold_wool::damage_bonus(ctx.config, packet, modifiers)?;
-    let modifiers = crate::weapons::prokaryon::damage_bonus(ctx.config, packet, modifiers)?;
-    let modifiers = crate::weapons::appliance::damage_bonus(ctx.config, packet, modifiers)?;
-    let modifiers = crate::weapons::twinbirds::damage_bonus(ctx.config, packet, modifiers)?;
-    let modifiers = crate::weapons::raging_flames::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::far_side_moon::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::oraora::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::moon::damage_bonus(ctx.config, packet, modifiers)?;
-    let modifiers = crate::weapons::boxing_candy::damage_bonus(ctx, modifiers)?;
-    let modifiers = crate::weapons::forgotten::hit_modifiers(ctx, modifiers)?;
-    let modifiers = crate::weapons::koinobori::hit_modifiers(ctx, modifiers)?;
-    let modifiers = crate::weapons::gold_record::hit_modifiers(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::marching_beyond_time::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::butterfly::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::mamen::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::kite::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::whale::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::jiaojuan::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::yaodao::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::police_rat::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::rose::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::tiger_tally::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::black_book::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::dotted_horizon::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::weapons::echoes_on_hold::damage_bonus(ctx, packet, modifiers)?;
-    let modifiers = crate::sets::devils_blood::damage_bonus(ctx, modifiers)?;
-    let modifiers = crate::sets::diabolos::damage_bonus(ctx, packet, modifiers)?;
-    crate::weapons::bit_game::damage_bonus(ctx, packet, modifiers)
+    for effect in ctx.actor.equipment.damage_effects.iter() {
+        modifiers = effect(ctx, packet, modifiers)?;
+    }
+    Ok(modifiers)
 }
 
 pub(crate) fn observe_team_admission(

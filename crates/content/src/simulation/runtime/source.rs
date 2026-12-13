@@ -124,11 +124,13 @@ impl PreparedSourceScenario {
             crate::simulation::GameActionAdmissionOrder::AfterSettledEvents;
         request.action_timing = crate::simulation::GameActionTiming::Source;
         let required_actions = actions::validate_actions(&config)?;
+        let mut primary = crate::simulation::talents::PrimaryLevels::default();
         {
             #[cfg(feature = "performance-diagnostics")]
             let _span = crate::performance::Span::new("source.talent_projection");
-            if let Some((projected, _)) = crate::simulation::project_talent_inputs(&request)
-                .map_err(|message| failure(message, loc))?
+            if let Some((projected, _)) =
+                crate::simulation::talents::project_with_levels(&request, &mut primary)
+                    .map_err(|message| failure(message, loc))?
             {
                 request = projected;
             }
@@ -145,6 +147,7 @@ impl PreparedSourceScenario {
             limits,
             &required_actions,
             source_limits.max_actions,
+            primary,
         );
         let damage_bonuses = request
             .actors

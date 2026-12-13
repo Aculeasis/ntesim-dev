@@ -88,6 +88,25 @@ pub(crate) fn bonus(
     ))
 }
 
+/// Runtime coordinates use the same immutable rows as the receipt projection.
+/// Caller-supplied tables still go through `bonus` and its overlay validation.
+pub(crate) fn frozen_bonus(
+    character_id: &str,
+    ability: &str,
+    awakening: &ntesim_data::AwakeningSelection,
+) -> Result<u32, String> {
+    let native_id = character_id
+        .strip_prefix("character:")
+        .ok_or("canonical character ID required")?;
+    let row = ntesim_data::resonance_levels::RESONANCES
+        .iter()
+        .find(|row| row.native_id == native_id)
+        .ok_or_else(|| format!("character {native_id} awakening effects missing"))?;
+    Ok(u32::from(
+        awakening.has_resonance_3() && row.skills.contains(&ability),
+    ))
+}
+
 pub(crate) fn skill_coordinate(
     config: &crate::simulation::GameActorConfig,
     ability: &str,
@@ -96,12 +115,7 @@ pub(crate) fn skill_coordinate(
         .talent_levels
         .map(|levels| levels[1])
         .unwrap_or(config.purchased_skill_level);
-    let (bonus, _) = bonus(
-        ntesim_data::skill_levels::frozen::tables(),
-        &config.character_id,
-        ability,
-        &config.awakening,
-    )?;
+    let bonus = frozen_bonus(&config.character_id, ability, &config.awakening)?;
     usize::try_from(
         purchased
             .checked_add(bonus)
@@ -144,6 +158,15 @@ mod tests {
                         &awakening,
                     )
                     .unwrap();
+                    assert_eq!(
+                        frozen_bonus(
+                            &format!("character:{}", owner.native_id),
+                            ability,
+                            &awakening
+                        )
+                        .unwrap(),
+                        actual
+                    );
                     assert_eq!(
                         actual,
                         u32::from(active && eligible),

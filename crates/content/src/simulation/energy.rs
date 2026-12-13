@@ -24,6 +24,7 @@ impl EnergySnapshot {
         }
     }
 
+    #[inline]
     pub(crate) fn receipt(
         self,
         actor: &ActorRuntime,
@@ -88,41 +89,18 @@ pub(crate) fn notify_active_actor_energy_gain(
     Ok(())
 }
 
-// Common teams fit inline. Longer rosters keep the same recipient order.
-struct GrantBuffer {
-    inline: [Option<GameEnergyGrantReceipt>; 4],
-    filled: usize,
-    overflow: Vec<GameEnergyGrantReceipt>,
-}
-
-impl GrantBuffer {
-    fn new(recipients: usize) -> Self {
-        Self {
-            inline: [None, None, None, None],
-            filled: 0,
-            overflow: Vec::with_capacity(recipients.saturating_sub(4)),
-        }
-    }
-
-    fn push(&mut self, grant: GameEnergyGrantReceipt) {
-        if let Some(slot) = self.inline.get_mut(self.filled) {
-            *slot = Some(grant);
-            self.filled += 1;
-        } else {
-            self.overflow.push(grant);
-        }
-    }
-
-    fn len(&self) -> usize {
-        self.filled + self.overflow.len()
-    }
-
-    fn into_grants(self) -> impl Iterator<Item = GameEnergyGrantReceipt> {
-        self.inline
-            .into_iter()
-            .take(self.filled)
-            .flatten()
-            .chain(self.overflow)
+fn fanout_recipient(grant: GameEnergyGrantReceipt) -> GameEnergyFanoutRecipient {
+    GameEnergyFanoutRecipient {
+        recipient_actor_index: grant.recipient_actor_index,
+        distribution: grant.hit_basis.map(|basis| basis.distribution),
+        energy_before: grant.energy_before,
+        gross: grant.gross,
+        retained: grant.retained,
+        overflow: grant.overflow,
+        energy_after: grant.energy_after,
+        charge_remainder_before: grant.charge_remainder_before,
+        charge_remainder_after: grant.charge_remainder_after,
+        charge_basis: grant.charge_basis,
     }
 }
 
@@ -143,7 +121,7 @@ pub(crate) fn ordinary_hit_grants(
     trace: &mut crate::simulation::GameTrace,
     time_us: u64,
 ) -> Result<bool, String> {
-    let Some(kit) = crate::registry::lookup_kit(&actor_configs[actor_index].character_id) else {
+    let Some(kit) = actors[actor_index].character.kit() else {
         return Ok(false);
     };
     let owner = kit.hit_energy();
@@ -213,49 +191,59 @@ pub(crate) fn ordinary_hit_grants(
         base = base.mul(ExactFraction::new(resource_multiplier.into(), 1)?)?;
     }
 
-    let source_element = actor_element(&actor_configs[charge_owner].character_id)?;
+    let source_element = actors[charge_owner].element.clone()?;
     let event_kind = if let Some(policy) = direct_packet_policy {
         policy.event_kind
     } else {
         owner.event_kind
     };
     let mut active_gained = false;
-    let mut grants = GrantBuffer::new(actors.len());
-    for recipient_index in 0..actors.len() {
-        if actors[recipient_index].hp == 0 || !actors[recipient_index].accepts_shared_energy() {
+    let party_size = actors.len();
+    let mut single = None;
+    let mut recipients = Vec::new();
+    for (recipient_index, recipient) in actors.iter_mut().enumerate() {
+        if recipient.hp == 0 || !recipient.accepts_shared_energy() {
             continue;
         }
         let coefficient = if recipient_index == charge_owner {
             relations::DISTRIBUTION.owner
         } else {
-            let recipient_element = actor_element(&actor_configs[recipient_index].character_id)?;
-            relations::peer(source_element, recipient_element)
+            relations::peer(source_element, recipient.element.clone()?)
         };
         let gross = base.mul(coefficient)?;
         if recipient_index == active_actor_index && !gross.is_zero() {
             active_gained = true;
         }
-        let snapshot = EnergySnapshot::capture(&actors[recipient_index]);
-        actors[recipient_index].grant_fractional_energy(gross)?;
+        let snapshot = EnergySnapshot::capture(recipient);
+        recipient.grant_fractional_energy(gross)?;
         let receipt = snapshot.receipt(
-            &actors[recipient_index],
+            recipient,
             owner.source,
             charge_owner,
             recipient_index,
             Some(gross),
         )?;
         if let GameEnergyReceipt::Grant(mut grant) = receipt {
+            if !trace.detailed() {
+                trace.batch_grant(event_kind.into(), &grant);
+                continue;
+            }
             grant.hit_basis = Some(OrdinaryHitEnergyBasis {
                 base,
                 distribution: coefficient,
             });
-            grants.push(grant);
+            // Keep the first grant inline until there is a second recipient.
+            if let Some(first) = single.take() {
+                recipients.reserve_exact(party_size);
+                recipients.push(fanout_recipient(first));
+            } else if recipients.is_empty() {
+                single = Some(grant);
+                continue;
+            }
+            recipients.push(fanout_recipient(grant));
         }
     }
-    let grant_count = grants.len();
-    let mut grants = grants.into_grants();
-    if grant_count == 1 {
-        let grant = grants.next().expect("single grant");
+    if let Some(grant) = single {
         trace.push(GameEventReceipt {
             time_us,
             phase: "HitDelivery".into(),
@@ -268,26 +256,7 @@ pub(crate) fn ordinary_hit_grants(
             energy_fanout: None,
             data: None,
         });
-    } else if grant_count > 1 {
-        let mut recipients = Vec::with_capacity(grant_count);
-        let push_grant = |recipients: &mut Vec<GameEnergyFanoutRecipient>,
-                          grant: GameEnergyGrantReceipt| {
-            recipients.push(GameEnergyFanoutRecipient {
-                recipient_actor_index: grant.recipient_actor_index,
-                distribution: grant.hit_basis.map(|basis| basis.distribution),
-                energy_before: grant.energy_before,
-                gross: grant.gross,
-                retained: grant.retained,
-                overflow: grant.overflow,
-                energy_after: grant.energy_after,
-                charge_remainder_before: grant.charge_remainder_before,
-                charge_remainder_after: grant.charge_remainder_after,
-                charge_basis: grant.charge_basis,
-            });
-        };
-        for grant in grants {
-            push_grant(&mut recipients, grant);
-        }
+    } else if !recipients.is_empty() {
         trace.push(GameEventReceipt {
             time_us,
             phase: "HitDelivery".into(),
@@ -312,8 +281,4 @@ pub(crate) fn ordinary_hit_grants(
             .insert(group.to_owned());
     }
     Ok(active_gained)
-}
-
-fn actor_element(character_id: &str) -> Result<ntesim_data::character::Element, String> {
-    Ok(ntesim_data::character::definition(character_id)?.element)
 }

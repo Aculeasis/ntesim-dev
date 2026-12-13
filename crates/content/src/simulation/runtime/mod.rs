@@ -59,7 +59,8 @@ impl PreparedGameScenario {
         #[cfg(feature = "performance-diagnostics")]
         let _span = crate::performance::Span::new("scenario.prepare");
         let setup_identity = request.combat_setup_identity()?;
-        let (request, talent_receipts, packets) = prepare_actions(request, limits)?;
+        let (request, talent_receipts, packets) =
+            prepare_actions(request, limits, &mut Default::default())?;
         let serialized_talents =
             serde_json::value::to_raw_value(&talent_receipts).map_err(|error| error.to_string())?;
         Ok(Self {
@@ -114,9 +115,12 @@ type PreparedActions = (
 fn prepare_actions(
     request: &GameScenarioRequest,
     limits: &ExecutionLimits,
+    primary: &mut crate::simulation::talents::PrimaryLevels,
 ) -> Result<PreparedActions, String> {
     let packets = crate::simulation::validation::validate_and_resolve(request, limits)?;
-    if let Some((projected, receipts)) = crate::simulation::talents::project(request)? {
+    if let Some((projected, receipts)) =
+        crate::simulation::talents::project_with_levels(request, primary)?
+    {
         let packets = crate::simulation::validation::validate_and_resolve(&projected, limits)?;
         return Ok((projected, receipts, packets));
     }

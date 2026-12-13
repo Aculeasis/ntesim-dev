@@ -105,24 +105,30 @@ pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     bonus: HitModifiers,
 ) -> Result<HitModifiers, String> {
-    match lookup_kit(&ctx.config.character_id) {
+    match ctx.actor.character.kit() {
         Some(kit) => kit.damage_bonus(ctx, bonus),
         None => Ok(bonus),
     }
 }
 
 pub(crate) fn crit_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-    lookup_kit(&ctx.config.character_id)
+    ctx.actor
+        .character
+        .kit()
         .map_or_else(|| ExactFraction::new(0, 1), |kit| kit.crit_bonus(ctx))
 }
 
 pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-    lookup_kit(&ctx.config.character_id)
+    ctx.actor
+        .character
+        .kit()
         .map_or_else(|| ExactFraction::new(0, 1), |kit| kit.crit_rate_bonus(ctx))
 }
 
 pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-    lookup_kit(&ctx.config.character_id)
+    ctx.actor
+        .character
+        .kit()
         .map_or_else(|| ExactFraction::new(0, 1), |kit| kit.defense_ignore(ctx))
 }
 
@@ -132,9 +138,12 @@ pub(crate) fn break_efficiency_bonus(
     command_index: usize,
     ability: &str,
 ) -> Result<ExactFraction, String> {
-    lookup_kit(&config.character_id).map_or(ExactFraction::new(0, 1), |kit| {
-        kit.break_efficiency_bonus(config, actor, command_index, ability)
-    })
+    actor
+        .character
+        .kit()
+        .map_or(ExactFraction::new(0, 1), |kit| {
+            kit.break_efficiency_bonus(config, actor, command_index, ability)
+        })
 }
 
 pub(crate) fn break_modifiers(ctx: &BreakContext<'_>) -> Result<BreakModifiers, String> {
@@ -147,7 +156,7 @@ pub(crate) fn cast_buff_duration(config: &GameActorConfig, ability: &str) -> Opt
 }
 
 pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-    let Some(kit) = lookup_kit(&ctx.config.character_id) else {
+    let Some(kit) = ctx.actor.character.kit() else {
         return Ok(());
     };
     if let Some(profile) = kit.single_packet_support_for(ctx.request)
@@ -208,11 +217,12 @@ pub(crate) fn before_hit_handler(
     lookup_kit(character_id)?.before_hit_handler()
 }
 
+#[inline]
 pub(crate) fn recipient_modifiers(
     ctx: &RecipientContext<'_>,
     value: HitModifiers,
 ) -> Result<HitModifiers, String> {
-    match lookup_kit(&ctx.source_config.character_id) {
+    match ctx.source_actor.character.kit() {
         Some(kit) => kit.recipient_modifiers(ctx, value),
         None => Ok(value),
     }

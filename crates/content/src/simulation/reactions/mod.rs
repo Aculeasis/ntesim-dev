@@ -382,25 +382,11 @@ fn buff_stat(
     actor_index: usize,
     key: &str,
 ) -> Result<ExactFraction, String> {
-    let living_sources: BTreeSet<usize> = ctx
-        .state
-        .actors
-        .iter()
-        .enumerate()
-        .filter_map(|(index, actor)| (actor.hp > 0).then_some(index))
-        .collect();
-    let buffs = ctx
-        .state
-        .buffs
-        .get_stat_modifiers_for_actor_with_living_sources(
-            actor_index,
-            ctx.state.active_actor_index,
-            ctx.state.mode_clock.relative_us(),
-            &living_sources,
-        )
+    let buffs = super::hit::live_buff_stats(ctx.state, actor_index, &ctx.state.buffs)
         .map_err(|error| format!("reaction source modifiers failed: {error:?}"))?;
     ExactFraction::from_ratio(
         buffs
+            .view()
             .get(key)
             .copied()
             .unwrap_or(crate::formula::Ratio::zero()),

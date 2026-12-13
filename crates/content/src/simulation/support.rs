@@ -92,7 +92,7 @@ fn admit_support(
     let state = ctx.state.clone();
     let queue = ctx.queue.clone();
     let sequence = *ctx.sequence;
-    let trace_len = ctx.trace.len();
+    let trace_len = ctx.trace.checkpoint();
     let ledger_len = ctx.action_metadata_ledger.len();
     let result = super::admission::admit_ability(
         ctx,

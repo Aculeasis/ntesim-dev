@@ -47,12 +47,25 @@ pub fn gcd(mut a: u128, mut b: u128) -> u128 {
 fn gcd_binary(mut a: u64, mut b: u64) -> u64 {
     let shared_shift = (a | b).trailing_zeros();
     a >>= a.trailing_zeros();
-    while b != 0 {
-        b >>= b.trailing_zeros();
-        if a > b {
-            std::mem::swap(&mut a, &mut b);
+    b >>= b.trailing_zeros();
+
+    // Finite decimal inputs often leave only factors of five in the
+    // denominator. Remove them before the binary GCD of the odd parts.
+    let mut shared_fives = 1;
+    while b.is_multiple_of(5) {
+        b /= 5;
+        if a.is_multiple_of(5) {
+            a /= 5;
+            shared_fives *= 5;
         }
-        b -= a;
     }
-    a << shared_shift
+    if b == 1 {
+        return shared_fives << shared_shift;
+    }
+    while a != b {
+        let diff = a.abs_diff(b);
+        a = a.min(b);
+        b = diff >> diff.trailing_zeros();
+    }
+    (a * shared_fives) << shared_shift
 }
