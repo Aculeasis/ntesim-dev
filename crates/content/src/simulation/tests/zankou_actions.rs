@@ -576,6 +576,8 @@ fn zankou_r6_scorch_kill_uses_the_damage_owner_and_applies_on_her_dot() {
             .all(|event| event["event_kind"] != "zankou_r6_scorch_kill_enhancement")
     );
 
+    // Keep the first post-Skill attack aimed at t0. Aiming at the survivor
+    // would spread Scorch before its first tick and hide the refresh transition.
     let source = "options duration=40 crit=fixed;
         zankou char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
         zankou add stats atk=100000;
@@ -584,7 +586,7 @@ fn zankou_r6_scorch_kill_uses_the_damage_owner_and_applies_on_her_dot() {
         target hp=100000000 def=0 resist%=0;
         active zankou; lacrimosa swap; wait(1.5); zankou swap;
         wait(1.5); repeat 2 {zankou attack; wait(0);} zankou skill; wait(0);
-        repeat 2 {zankou attack; wait(0);} wait(2);";
+        zankou attack[target=t0]; wait(0); zankou attack; wait(0); wait(2);";
     let result = crate::simulation::PreparedSourceScenario::new(
         source,
         Default::default(),

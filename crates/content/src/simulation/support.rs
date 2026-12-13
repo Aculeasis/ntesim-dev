@@ -17,8 +17,11 @@ pub(super) fn ready(
     if actor_index == old || actor.hp == 0 || actor.locked_until_us > state.current_time_us {
         return Ok(false);
     }
+    let Some(target) = state.first_living_target() else {
+        return Ok(false);
+    };
     let qualified =
-        super::reactions::validate_on_switch(request, state, old, actor_index, 0)?.is_some();
+        super::reactions::validate_on_switch(request, state, old, actor_index, target)?.is_some();
     if !qualified {
         return Ok(false);
     }

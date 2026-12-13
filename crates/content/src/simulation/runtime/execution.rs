@@ -155,7 +155,7 @@ impl PreparedExecution {
     }
 
     pub(crate) fn all_targets_defeated(&self) -> bool {
-        !self.state.targets.is_empty() && self.state.targets.iter().all(|t| t.hp_current == 0)
+        !self.state.targets.is_empty() && self.state.first_living_target().is_none()
     }
 
     pub(crate) fn process_events(

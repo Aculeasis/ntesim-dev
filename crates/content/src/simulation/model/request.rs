@@ -461,8 +461,8 @@ pub struct GameScenarioRequest {
     /// Explicit movement intent for a Dash command; absence preserves front Dodge.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub dash_directions: BTreeMap<usize, GameDashDirection>,
-    /// Authored aim target per combat command. Absence selects dummy zero;
-    /// each owner still controls area recipients, caps and autonomous targeting.
+    /// Resolved aim per combat command. An absent entry encodes index zero.
+    /// Each owner still controls area recipients, caps and autonomous targeting.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub aim_targets: BTreeMap<usize, usize>,
     pub actors: Vec<GameActorConfig>,

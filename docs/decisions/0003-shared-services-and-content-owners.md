@@ -30,19 +30,20 @@ Explicit boundaries impose routing and context plumbing costs. A shared abstract
 
 ## Source form selection (2026-11-02)
 
-Authored aim is a command-indexed native request input, preserved through live
+Resolved aim is a command-indexed native request input, preserved through live
 execution, automatic Support, saved source and direct native replay. Admission
 places the primary on that dummy; content retains packet expansion, caps,
 retargeting and autonomous policies. Primary replacement/cancellation helpers
 match the admitted recipient, and ungrouped energy/Cycle credit follows the
-same aim instead of a hardcoded dummy zero. Source resolves only the typed
-`tN` name and its diagnostic range; it defines no recipient or combat rule.
+same aim. The parser validates explicit `tN` names. For an omitted target, the
+live runner asks combat state for the first living dummy in declaration order
+after input delay and records the selection for replay.
 
 Switch admission passes the same aim to Cycle qualification, Discord preflight
 and owner entry selection. Shared reaction generations/statuses retain that
 recipient, while autonomous Blossom selection stays independent. The advisory
-Support query explicitly inspects the default target context; actual admission
-rechecks the authored switch context without temporarily mutating the request.
+Support query checks the first living dummy. Admission rechecks the resolved
+switch target without temporarily mutating the request.
 
 Live source execution and readiness queries share a registry selection of the
 canonical input template against settled owner state. Blackbird's owner binds

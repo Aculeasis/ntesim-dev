@@ -380,8 +380,8 @@ impl CastContext<'_> {
         Ok(group)
     }
 
-    /// One projectile contact on its selected living recipient, with an identity
-    /// shared by native damage/resource/caster-pause callbacks.
+    /// Keep a locked contact on the action clock even if the designated target
+    /// has fallen. Delivery checks eligibility at the contact time, like the primary.
     pub(crate) fn schedule_native_target_group(
         &mut self,
         effect: &str,
@@ -393,9 +393,7 @@ impl CastContext<'_> {
         }
         increment_sequence(self.sequence)?;
         let group = self.next_packet_group()?;
-        if self.targets[target].hp_current > 0 {
-            self.schedule_native_packet(effect, target, time_us, Some(&group), false)?;
-        }
+        self.schedule_native_packet(effect, target, time_us, Some(&group), false)?;
         Ok(group)
     }
 

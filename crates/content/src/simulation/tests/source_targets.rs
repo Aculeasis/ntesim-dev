@@ -19,6 +19,75 @@ fn run(source: &str) -> SourceScenarioReport {
 }
 
 #[test]
+fn source_aim_follows_living_dummies_between_presses_until_victory() {
+    let result = run("options stop=victory crit=fixed;
+        akane char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        target hp=1 def=0 resist%=0;
+        target hp=1 def=0 resist%=0;
+        target hp=1 def=0 resist%=0; active akane;
+        akane skill, attack:4;");
+    // Skill defeats t0. N1 stays locked to t1 even after its first hit kills it.
+    // N2 aims at t2 and ends combat before any further press.
+    assert_eq!(result.request.actions.len(), 3);
+    assert_eq!(result.request.aim_targets, [(1, 1), (2, 2)].into());
+    let contacts: Vec<_> = result
+        .report
+        .hit_receipts
+        .iter()
+        .map(|hit| (hit.command_index, hit.target_index))
+        .collect();
+    assert_eq!(contacts, [(Some(0), 0), (Some(1), 1), (Some(2), 2)]);
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn source_aim_keeps_single_target_timing_after_the_target_dies() {
+    for (actor, rotation, offsets) in [
+        (
+            "akane",
+            "akane skill, attack[target=t0];",
+            &[133_639, 465_515][..],
+        ),
+        (
+            "elyms",
+            "elyms skill, skill, burst[target=t0];",
+            &[
+                3_126_049, 3_328_750, 3_544_312, 4_628_571, 4_741_408, 4_845_375, 4_987_917,
+                5_166_667,
+            ][..],
+        ),
+    ] {
+        let result = run(&format!(
+            "options duration=15 crit=fixed;
+             {actor} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+             target hp=1 def=0 resist%=0;
+             target hp=100000000 def=0 resist%=0; active {actor};
+             {rotation}"
+        ));
+        let start = result.occurrences.last().unwrap().started_us;
+        let missed: Vec<_> = result
+            .report
+            .trace
+            .iter()
+            .filter(|event| event.time_us >= start && event.event_kind == "hit_target_unavailable")
+            .map(|event| event.time_us - start)
+            .collect();
+        assert_eq!(missed, offsets, "{actor}");
+        for offset in offsets {
+            assert!(
+                result
+                    .report
+                    .hit_receipts
+                    .iter()
+                    .all(|hit| hit.time_us != start + offset),
+                "{actor} redirected a missed hit at {offset} us"
+            );
+        }
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn source_aim_keeps_edgar_held_skill_single_target_and_native_pulse_times() {
     let source = "options duration=80 crit=random;
         mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
@@ -362,15 +431,15 @@ fn source_switch_aim_retains_two_paid_cycle_generations_and_reaction_recipient_p
 }
 
 #[test]
-fn source_targeted_switch_admits_blackbird_support_when_only_aimed_dummy_is_alive() {
+fn source_default_switch_and_support_readiness_follow_the_surviving_dummy() {
     let result = run("options duration=20 crit=random;
         lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
         blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
         target hp=1 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0; active lacrimosa;
         lacrimosa attack;
-        if .blackbird.support.ready {let assertion_failure=1/0;}
-        blackbird swap[target=t1]; wait(12);");
+        if !.blackbird.support.ready {let assertion_failure=1/0;}
+        blackbird swap; wait(12);");
     assert_eq!(result.report.final_target_states[0].hp_current, 0);
     let support = result
         .report

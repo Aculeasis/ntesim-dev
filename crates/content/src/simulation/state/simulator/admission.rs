@@ -1,6 +1,10 @@
 use super::*;
 
 impl GameSimulatorState {
+    pub(in crate::simulation) fn first_living_target(&self) -> Option<usize> {
+        self.targets.iter().position(|target| target.hp_current > 0)
+    }
+
     pub(in crate::simulation) fn prepare_ability_admission(
         &self,
         actor_index: usize,

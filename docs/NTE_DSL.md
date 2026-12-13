@@ -272,7 +272,8 @@ In aim mode each `attack` fires one aimed shot. Another `special`, a successful 
 
 - `active mint;` chooses the starting character without triggering a switch. Requesting an action from an off-field character switches to them first. An ordinary `swap` to the current character does nothing.
 - A qualifying switch automatically triggers a Support Skill. Use `.mint.support.ready` to check for it. An explicit `swap` makes it possible to evaluate the new state before choosing the next input.
-- `target=t1` takes a bare dummy ID. The default is `t0`. The ID must exist even in an unused branch. Area attacks can still hit other eligible targets.
+- `target=t1` takes a bare dummy ID. An explicit ID stays selected and must exist even in an unused branch. Area attacks can still hit other eligible targets.
+- Without `target`, each press aims at the first living dummy in declaration order after input delay. Switches and repeated attacks select again each time. Already locked hits keep their target. When no dummy survives, combat ends.
 - `mint swap[target=t1];` aims the switch, including eligible Support and Cycle effects. `mint attack[target=t1];` aims the attack following any implicit switch. An aim choice does not change the default for later inputs.
 
 ### Action parameters
@@ -431,7 +432,7 @@ Replace `name` with the character ID, for example `.mint.skill.ready`. You can r
 | `.name.energy`, `.name.energymax` | Current balance and capacity. For Shinku these refer to Defiant Spirit. |
 | `.name.skill.ready`, `.name.burst.ready` | Cooldown, resource and mode readiness of the current move. |
 | `.name.skill.cd`, `.name.burst.cd` | Remaining cooldown of the selected variant. |
-| `.name.support.ready` | Support available on the next legal switch against `t0`. A targeted switch checks its own target. |
+| `.name.support.ready` | Support available on the next legal switch against the first living dummy. A targeted switch checks its own target. |
 | `.name.arc.ready` | Readiness of the next weapon activation. Zero if the equipment has no supported Arc. |
 | `.name.normal` | Next Normal input, starting at 1 for a fresh chain. The current form determines the sequence. |
 | `.name.res.cycle` | Whole Esper Cycle. |

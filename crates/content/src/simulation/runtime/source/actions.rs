@@ -170,12 +170,15 @@ impl Trial<'_> {
             let switch = descriptors
                 .get("swap")
                 .ok_or("Switch descriptor is missing.")?;
-            let implicit = Parameters::default();
             self.admit_descriptor(
                 actor_index,
                 "swap",
                 switch,
-                if action == "swap" { &params } else { &implicit },
+                if action == "swap" {
+                    params.clone()
+                } else {
+                    Parameters::default()
+                },
                 ActionContinuation {
                     loc,
                     next_input: if action == "swap" {
@@ -219,7 +222,7 @@ impl Trial<'_> {
                 actor_index,
                 action,
                 descriptor,
-                &Parameters {
+                Parameters {
                     target: params.target,
                     ..Default::default()
                 },
@@ -241,7 +244,7 @@ impl Trial<'_> {
             actor_index,
             action,
             descriptor,
-            &params,
+            params,
             ActionContinuation {
                 loc,
                 next_input: Continuation::Authored(rotation),
@@ -255,11 +258,20 @@ impl Trial<'_> {
         actor: usize,
         name: &str,
         descriptor: &crate::build::PublicAction,
-        params: &Parameters,
+        mut params: Parameters,
         continuation: ActionContinuation<'_, '_>,
     ) -> Result<(), String> {
         let ActionContinuation { loc, next_input } = continuation;
         self.command_budget()?;
+        // Resolve after input delay and before descriptor lookup. Replay already
+        // represents an omitted aim at the first dummy with an absent map entry.
+        if params.target.is_none() {
+            params.target = self
+                .execution
+                .state
+                .first_living_target()
+                .filter(|&i| i != 0);
+        }
         let now = self.execution.state.current_time_us;
         let mut command = crate::registry::source_command(
             &self.request,
@@ -281,7 +293,7 @@ impl Trial<'_> {
         let resolved =
             self.program
                 .action_cache
-                .resolve(self.program, actor, name, command, params)?;
+                .resolve(self.program, actor, name, command, &params)?;
         let index = self.request.actions.len();
         let mut projected_command = resolved.projected_command.clone();
         projected_command.set_timestamp_us(now);
