@@ -21,7 +21,7 @@ export interface ImportedReportBundle {
 }
 
 export async function importFile(file: Pick<File, 'size' | 'name' | 'text'>): Promise<string> {
-  if (file.size > SCRIPT_FILE_LIMIT) throw new Error('Import exceeds 50 MB.');
+  if (file.size > SCRIPT_FILE_LIMIT) throw new Error('Script file exceeds 50 MB.');
   const text = await file.text();
   if (!file.name.toLowerCase().endsWith('.json')) return text;
 
@@ -32,7 +32,7 @@ export async function importFile(file: Pick<File, 'size' | 'name' | 'text'>): Pr
     if (typeof source === 'string') return source;
   }
   throw new Error(
-    'An engine request cannot recover the authored rotation or additive build inputs. Import a .nte script or a JSON export containing source.',
+    'An engine request cannot recover the authored rotation or additive build inputs. Load a .nte script or a JSON file containing source.',
   );
 }
 
@@ -85,7 +85,7 @@ async function importReportJson(text: string, engine?: NtesimWasm): Promise<Impo
 
   if (!value.aggregate || typeof value.aggregate !== 'object') {
     throw new Error(
-      "File does not contain simulation report data. Use 'Import script' to import a script only.",
+      "File does not contain simulation report data. Use 'Load script' to open just the script.",
     );
   }
 

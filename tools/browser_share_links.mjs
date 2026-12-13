@@ -137,7 +137,7 @@ export async function shareLinksAcceptance(browser, base, root) {
     await from.locator("#diagnostics").getByText(expectedDiagnostic).waitFor();
     await from.locator("#tools-btn").click();
     const downloading = from.waitForEvent("download");
-    await from.getByRole("menuitem", { name: "Export script" }).click();
+    await from.getByRole("menuitem", { name: "Save script" }).click();
     const download = await downloading;
     const buffer = fs.readFileSync(await download.path());
     assert.equal(buffer.toString("utf8"), shared);

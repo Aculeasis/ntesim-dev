@@ -9,11 +9,20 @@ import { reportCodec } from '../../infrastructure/storage/report-codec';
 import { attachPngReport } from '../../infrastructure/storage/report-png';
 import { captureResults } from './report-capture';
 
-export function ReportExport({ run, busy }: { run: SimulationState; busy: boolean }) {
+export function ReportExport({
+  run,
+  busy,
+  onPreparing,
+  onError,
+}: {
+  run: SimulationState;
+  busy: boolean;
+  onPreparing: (message: string) => () => void;
+  onError: (message: string) => void;
+}) {
   const [open, setOpen] = useState(false),
     [placement, setPlacement] = useState('bottom');
-  const [preparing, setPreparing] = useState(false),
-    [error, setError] = useState('');
+  const [preparing, setPreparing] = useState(false);
   const anchor = useRef<HTMLDivElement>(null),
     opener = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null),
@@ -61,9 +70,10 @@ export function ReportExport({ run, busy }: { run: SimulationState; busy: boolea
   const exportAs = async (format: 'json' | 'nter' | 'png') => {
     if (pending.current || !run.result || (format === 'png' && busy)) return;
     close();
-    setError('');
     setPreparing(true);
+    const clearPending = onPreparing('Preparing report…');
     const controller = new AbortController();
+    controller.signal.addEventListener('abort', clearPending, { once: true });
     pending.current = controller;
     const identity = current.current;
     const stable = () =>
@@ -90,14 +100,15 @@ export function ReportExport({ run, busy }: { run: SimulationState; busy: boolea
           downloadFile(generateReportFilename(format), container, 'application/octet-stream');
         else {
           const output = attachPngReport(new Uint8Array(await image!.arrayBuffer()), container);
-          if (!stable()) throw new Error('Results changed during export. Try again.');
+          if (!stable()) throw new Error('Results changed while saving the report. Try again.');
           downloadFile(generateReportFilename(format), output, 'image/png');
         }
       }
     } catch (error) {
       if (!controller.signal.aborted)
-        setError(error instanceof Error ? error.message : 'Report preparation failed.');
+        onError(error instanceof Error ? error.message : 'Report preparation failed.');
     } finally {
+      clearPending();
       pending.current = null;
       setPreparing(false);
     }
@@ -108,7 +119,7 @@ export function ReportExport({ run, busy }: { run: SimulationState; busy: boolea
         id="export-report-btn"
         ref={opener}
         disabled={!run.result || preparing}
-        title={!run.result ? 'Run a simulation to deliver results before exporting.' : undefined}
+        title={!run.result ? 'Run a simulation before saving a report.' : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls="report-export-menu"
@@ -120,7 +131,7 @@ export function ReportExport({ run, busy }: { run: SimulationState; busy: boolea
           }
         }}
       >
-        Export report{' '}
+        Save report{' '}
         <span className="dropdown-caret" aria-hidden="true">
           {open && placement === 'top' ? '▴' : '▾'}
         </span>
@@ -171,8 +182,6 @@ export function ReportExport({ run, busy }: { run: SimulationState; busy: boolea
           )}
         </div>
       )}
-      {preparing && <span role="status">Preparing report…</span>}
-      {error && <p role="alert">{error}</p>}
     </div>
   );
 }

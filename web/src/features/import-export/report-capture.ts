@@ -28,7 +28,9 @@ export async function captureResults(region: HTMLElement, stillCurrent: () => bo
   const [width, height] = size();
   await frame();
   if (!stillCurrent() || !region.isConnected || size()[0] !== width || size()[1] !== height)
-    throw new Error('Results changed during export. Try again when the run and layout are stable.');
+    throw new Error(
+      'Results changed while saving the report. Try again when the run and layout are stable.',
+    );
   captureDimensions(width, height);
   const { toSvg } = await import('html-to-image');
   let canvas: HTMLCanvasElement | undefined;
@@ -99,7 +101,7 @@ export async function captureResults(region: HTMLElement, stillCurrent: () => bo
         'image/png',
       ),
     );
-    if (!stillCurrent()) throw new Error('Results changed during export. Try again.');
+    if (!stillCurrent()) throw new Error('Results changed while saving the report. Try again.');
     return blob;
   } finally {
     image.src = '';

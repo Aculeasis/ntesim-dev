@@ -67,6 +67,14 @@ export function useShareCopy() {
     }
   }, []);
 
+  const showPending = useCallback((message: string) => {
+    const current = ++attempt.current;
+    setFeedback({ message, tone: 'pending' });
+    return () => {
+      if (current === attempt.current) setFeedback(null);
+    };
+  }, []);
+
   const showError = useCallback((message: string) => {
     ++attempt.current;
     setFeedback({ message, tone: 'error' });
@@ -77,7 +85,7 @@ export function useShareCopy() {
     setFeedback(null);
   }, []);
 
-  return { feedback, copy, showError, dismiss };
+  return { feedback, copy, showPending, showError, dismiss };
 }
 
 export function ShareLinkNotice({

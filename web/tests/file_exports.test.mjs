@@ -72,10 +72,7 @@ for (const [name, contents] of [
   assert.equal(await importFile(new File([contents], name)), draft);
 }
 await assert.rejects(importFile(new File(['{'], 'malformed.json')));
-await assert.rejects(
-  importFile(new File(['{}'], 'no-source.json')),
-  /JSON export containing source/,
-);
+await assert.rejects(importFile(new File(['{}'], 'no-source.json')), /JSON file containing source/);
 
 await init();
 let loads = 0,

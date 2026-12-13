@@ -86,8 +86,8 @@ Studio SHALL present a clean, compact report with execution metadata, native sta
 
 #### Scenario: Results view export and compact header
 - **WHEN** the Results view is active
-- **THEN** the top action bar displays an Export report dropdown button in place of the Run button
-- **AND** clicking Export report opens its format menu without an intermediate dialog
+- **THEN** the top action bar displays a Save report dropdown button in place of the Run button
+- **AND** clicking Save report opens its format menu without an intermediate dialog
 - **AND** selecting an available format directly downloads the generated report file
 - **AND** the downloaded report file name includes a timestamp in `YYYY-MM-DD_HH-mm-ss` format and a descriptive suffix
 - **AND** the view heading, intro text, and action controls share a compact header row without dead empty space above results
@@ -259,15 +259,15 @@ Studio SHALL provide a non-modal Tools dropdown menu with adaptive viewport plac
 - **AND** selecting an action or clicking outside dismisses the menu without opening a full-page modal
 
 #### Scenario: Large report import
-- **WHEN** a user imports a valid JSON, compressed or PNG simulation report with source up to 100 MB through Import report
+- **WHEN** a user imports a valid JSON, compressed or PNG simulation report with source up to 100 MB through Load report
 - **THEN** the file is accepted subject to the independent decoded-report limit and its source is normalized for execution
 - **AND** files exceeding 100 MB are rejected with an explicit error
-- **AND** Import script retains its 50 MB limit for scripts and JSON exports imported as scripts
+- **AND** Load script retains its 50 MB limit for scripts and JSON exports imported as scripts
 
 #### Scenario: Separate report and script import
-- **WHEN** a user imports a complete simulation report via Import report
+- **WHEN** a user imports a complete simulation report via Load report
 - **THEN** the editor loads the source script, simulation state loads the aggregate and trial results, and the active view switches to Results
-- **AND** Import script updates the editor draft without overwriting or navigating to simulation results
+- **AND** Load script updates the editor draft without overwriting or navigating to simulation results
 
 #### Scenario: Import a draft with script errors
 - **WHEN** the user imports a text script or a supported JSON export containing source with syntax or semantic errors
@@ -602,7 +602,7 @@ The Studio interface SHALL allow immediate file download of the current scenario
 
 #### Scenario: Export configuration from tools dropdown
 - **GIVEN** an authored configuration with configured party characters
-- **WHEN** the user selects Export script from the Tools menu
+- **WHEN** the user selects `Save script` from `Menu`
 - **THEN** the browser immediately prompts or downloads the `.nte` file directly
 - **AND** the file name includes the current timestamp in `YYYY-MM-DD_HH-mm-ss` format and configured human-readable character names
 
@@ -616,11 +616,11 @@ All Studio modal dialogs SHALL close when the user clicks outside the dialog con
 
 ### Requirement: Report export format menu
 
-Export report SHALL offer exactly JSON, Compressed report and PNG with report in a non-modal dropdown with adaptive placement, an expanded-state indicator and keyboard operation. Selecting a format, clicking outside or pressing Escape SHALL dismiss the menu. Exports SHALL require delivered results and expose preparation failures visibly.
+Save report SHALL offer exactly JSON, Compressed report and PNG with report in a non-modal dropdown with adaptive placement, an expanded-state indicator and keyboard operation. Selecting a format, clicking outside or pressing Escape SHALL dismiss the menu. Exports SHALL require delivered results and expose preparation failures visibly.
 
 #### Scenario: Choose a format
 - **GIVEN** stable delivered results are available and no export is being prepared
-- **WHEN** the user opens Export report by pointer or keyboard
+- **WHEN** the user opens Save report by pointer or keyboard
 - **THEN** all three formats are discoverable and selectable without leaving Results
 - **AND** keyboard focus can move between entries, Escape dismisses the menu and focus returns to its opener
 
@@ -630,13 +630,13 @@ Export report SHALL offer exactly JSON, Compressed report and PNG with report in
 
 #### Scenario: Capture only stable results
 - **GIVEN** simulation or sample execution is active
-- **WHEN** the user opens Export report
+- **WHEN** the user opens Save report
 - **THEN** PNG with report remains visible but is unavailable with an explanation until execution stops or finishes
 - **AND** JSON and compressed exports can retain a snapshot of the delivered results
 
 ### Requirement: Portable report restoration
 
-JSON, Zstandard level-9 compressed reports and report-bearing PNGs SHALL carry the same complete executed report bundle. Import report SHALL restore its source, request, aggregates, samples, playback report and failure/cancellation context without simulation, precision loss or duplicate sample execution payloads. Draft edits SHALL NOT change exported execution identity. Import SHALL verify each sample seed in sequence and match any failed trial to the run and its status.
+JSON, Zstandard level-9 compressed reports and report-bearing PNGs SHALL carry the same complete executed report bundle. Load report SHALL restore its source, request, aggregates, samples, playback report and failure/cancellation context without simulation, precision loss or duplicate sample execution payloads. Draft edits SHALL NOT change exported execution identity. Import SHALL verify each sample seed in sequence and match any failed trial to the run and its status.
 
 #### Scenario: Restore each exported format
 - **GIVEN** a completed run with exact values outside JavaScript's safe-integer range
@@ -681,7 +681,7 @@ PNG with report SHALL save the displayed Results content from the character card
 - **AND** exporting does not change the live page's controls or expansion state
 
 #### Scenario: View and restore the same image
-- **WHEN** the exported PNG is opened in an ordinary image viewer or imported through Import report
+- **WHEN** the exported PNG is opened in an ordinary image viewer or imported through Load report
 - **THEN** the viewer displays the report image and Studio restores its embedded complete report, respectively
 - **AND** a failed capture produces a visible error instead of downloading an incomplete image
 
@@ -701,7 +701,7 @@ Report files SHALL be limited to 100,000,000 bytes and their decoded UTF-8 repor
 
 #### Scenario: Reject a decompression bomb or false size
 - **GIVEN** a small compressed file or PNG attachment declares an allowed output size but attempts to expand beyond it or beyond 100 MB
-- **WHEN** Import report decodes it
+- **WHEN** Load report decodes it
 - **THEN** decoding fails within the permitted output capacity without first materializing the oversized report
 - **AND** forged large frame sizes or decoder workspace requests cannot trigger allocations based on unchecked metadata
 
@@ -964,7 +964,7 @@ Each Team List entry SHALL offer an independent, keyboard-accessible copy-link b
 
 ### Requirement: Share the current script
 
-Studio SHALL offer `Copy script link` immediately below `Export script` in Tools. A script link SHALL use `#s/<payload>` and carry a self-contained compressed snapshot of the entire current editor source, with a single URL-safe payload segment.
+Studio SHALL offer `Copy script link` immediately below `Save script` in `Menu`. A script link SHALL use `#s/<payload>` and carry a self-contained compressed snapshot of the entire current editor source, with a single URL-safe payload segment.
 
 #### Scenario: Share edited source
 - **GIVEN** the current editor source is empty or includes changes, comments, Unicode text, or current diagnostics
@@ -974,7 +974,7 @@ Studio SHALL offer `Copy script link` immediately below `Export script` in Tools
 
 #### Scenario: Bound script links
 - **WHEN** a script would produce a link longer than 8,192 characters or its UTF-8 source would exceed 262,144 bytes
-- **THEN** Studio explains that the script is too large to share by link and points to `Export script`
+- **THEN** Studio explains that the script is too large to share by link and points to `Save script`
 - **AND** Studio does not copy an oversized or truncated link
 
 ### Requirement: Copy feedback for share links

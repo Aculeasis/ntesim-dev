@@ -97,13 +97,13 @@ export function ToolsDialog({
       role="menu"
     >
       <button id="import-btn" role="menuitem" onClick={() => scriptInput.current?.click()}>
-        Import script
+        Load script
       </button>
       <button id="import-report-btn" role="menuitem" onClick={() => reportInput.current?.click()}>
-        Import report
+        Load report
       </button>
       <button id="export-script" role="menuitem" onClick={onExport}>
-        Export script
+        Save script
       </button>
       <button id="copy-script-link" role="menuitem" onClick={onCopyScript}>
         Copy script link

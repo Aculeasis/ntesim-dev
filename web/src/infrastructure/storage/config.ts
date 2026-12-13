@@ -82,7 +82,7 @@ export function loadConfig(
         source: getPresetSource(),
         preset: DEFAULT_PRESET_ID,
         storageWarning:
-          'Saved config has no source and was left untouched. Export your script before leaving.',
+          'Saved config has no source and was left untouched. Use Menu → Save script before leaving.',
       };
     }
   } catch {
@@ -90,7 +90,7 @@ export function loadConfig(
       source: getPresetSource(),
       preset: DEFAULT_PRESET_ID,
       storageWarning:
-        'Saved config could not be read and was left untouched. Export your script before leaving.',
+        'Saved config could not be read and was left untouched. Use Menu → Save script before leaving.',
     };
   }
   return { source: getPresetSource(), preset: DEFAULT_PRESET_ID };
@@ -109,15 +109,17 @@ export function saveConfig(
 
 export function saveWorkspace(config: SavedConfig, expected?: string) {
   const storage = browserStorage();
-  if (!storage) return { warning: 'Storage unavailable. Export your script before leaving.' };
+  if (!storage) return { warning: 'Storage unavailable. Use Menu → Save script before leaving.' };
   try {
     const current = storage.getItem(CONFIG_KEY);
     if ((current ? JSON.parse(current).revision : undefined) !== expected)
-      return { warning: 'Scripts changed in another tab. Export your changes before reloading.' };
+      return {
+        warning: 'Scripts changed in another tab. Use Menu → Save script before reloading.',
+      };
     const revision = crypto.getRandomValues(new Uint32Array(4)).join('-');
     if (saveConfig({ ...config, revision }, storage)) return { revision };
   } catch {
     // Preserve malformed or inaccessible storage.
   }
-  return { warning: 'Storage unavailable. Export your script before leaving.' };
+  return { warning: 'Storage unavailable. Use Menu → Save script before leaving.' };
 }

@@ -1,7 +1,7 @@
 import { checksum, decodeCheckedFrame, inspectZstdFrame, type ZstdCodec } from './zstd-frame';
 
 export const SCRIPT_SHARE_BYTES = 262_144;
-export const SCRIPT_TOO_LARGE = 'This script is too large to share by link. Use Export script.';
+export const SCRIPT_TOO_LARGE = 'This script is too large to share by link. Use Save script.';
 const version = 1;
 const headerSize = 33;
 const frameErrors = {

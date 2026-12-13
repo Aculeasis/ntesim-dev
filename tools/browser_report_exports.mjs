@@ -399,18 +399,27 @@ export async function portableReportAcceptance(page, root, output) {
       }),
     });
   });
-  await page.locator("#export-report-btn").click();
+  const exportButton = page.locator("#export-report-btn");
+  const notice = page.locator(".share-link-notice[data-tone]");
+  const alert = notice.getByRole("alert");
+  const beforePreparing = await exportButton.boundingBox();
+  await exportButton.click();
   await page.locator("#export-report-png").click();
+  await notice
+    .getByRole("status")
+    .filter({ hasText: "Preparing report" })
+    .waitFor();
+  assert.deepEqual(await exportButton.boundingBox(), beforePreparing);
+  assert.equal(await exportButton.isDisabled(), true);
   const beforeStale = downloads;
   await importReport(page, compressed);
   await page.evaluate(() => {
     delete document.fonts.ready;
     window.__releaseReportFonts();
   });
-  await page
-    .locator('.tools-anchor [role="alert"]')
-    .filter({ hasText: /Results changed/ })
-    .waitFor();
+  await alert.filter({ hasText: /Results changed/ }).waitFor();
+  await notice.getByRole("button", { name: "Dismiss notification" }).click();
+  await notice.waitFor({ state: "hidden" });
   assert.equal(downloads, beforeStale);
   await page.evaluate(() => {
     window.__originalReportToBlob = HTMLCanvasElement.prototype.toBlob;
@@ -418,17 +427,17 @@ export async function portableReportAcceptance(page, root, output) {
       callback(null);
     };
   });
-  await page.locator("#export-report-btn").click();
+  const beforeFailure = await exportButton.boundingBox();
+  await exportButton.click();
   await page.locator("#export-report-png").click();
-  await page
-    .locator('.tools-anchor [role="alert"]')
-    .filter({ hasText: /could not encode/ })
-    .waitFor();
+  await alert.filter({ hasText: /could not encode/ }).waitFor();
+  assert.deepEqual(await exportButton.boundingBox(), beforeFailure);
   assert.equal(downloads, beforeStale);
   await page.evaluate(() => {
     HTMLCanvasElement.prototype.toBlob = window.__originalReportToBlob;
   });
   await downloadFormat(page, "png");
+  await notice.waitFor({ state: "hidden" });
   page.off("download", count);
   await page.setViewportSize({ width: 1440, height: 1000 });
   return {

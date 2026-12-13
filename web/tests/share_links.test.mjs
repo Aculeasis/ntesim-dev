@@ -89,7 +89,7 @@ test('copying waits for clipboard confirmation and offers manual fallback', asyn
   await assert.rejects(copyShareLink(Promise.reject(new Error('too long')), null), /too long/);
 });
 
-test('Menu places script link copying immediately below script export without Language reference', () => {
+test('Menu offers file actions and places Copy script link immediately below Save script', () => {
   const noop = () => {};
   const tools = renderToStaticMarkup(
     createElement(ToolsDialog, {
@@ -99,9 +99,11 @@ test('Menu places script link copying immediately below script export without La
       onClose: noop,
     }),
   );
+  assert.match(tools, /id="import-btn"[^>]*>Load script<\/button>/);
+  assert.match(tools, /id="import-report-btn"[^>]*>Load report<\/button>/);
   assert.match(
     tools,
-    /id="export-script"[^>]*>Export script<\/button><button id="copy-script-link"[^>]*>Copy script link<\/button>/,
+    /id="export-script"[^>]*>Save script<\/button><button id="copy-script-link"[^>]*>Copy script link<\/button>/,
   );
   assert.doesNotMatch(tools, /language-tool|Language reference/);
   const notice = renderToStaticMarkup(
@@ -127,14 +129,14 @@ test('script links enforce the exact full URL and UTF-8 limits', async () => {
   const source = 'é'.repeat(SCRIPT_SHARE_BYTES / 2);
   const link = await makeScriptLink(base, source, codec);
   assert.equal(await openScriptPayload(readShareLink(link).payload, undefined, codec), source);
-  await assert.rejects(makeScriptLink(base, source + 'x', codec), /Export script/);
+  await assert.rejects(makeScriptLink(base, source + 'x', codec), /Save script/);
 
   const padded = base + 'a'.repeat(SHARE_URL_LIMIT - link.length);
   const atLimit = await makeScriptLink(padded, source, codec);
   assert.equal(atLimit.length, SHARE_URL_LIMIT);
   assert.doesNotThrow(() => readShareLink(atLimit));
   assert.throws(() => readShareLink(atLimit + 'A'), /too long/);
-  await assert.rejects(makeScriptLink(padded + 'a', source, codec), /Export script/);
+  await assert.rejects(makeScriptLink(padded + 'a', source, codec), /Save script/);
 });
 
 test('script links reject invalid encoding, unsupported envelopes and corrupted text', async () => {

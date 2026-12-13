@@ -190,7 +190,12 @@ export function App() {
               )}
             </div>
             {view === 'results' ? (
-              <ReportExport run={run} busy={busy} />
+              <ReportExport
+                run={run}
+                busy={busy}
+                onPreparing={share.showPending}
+                onError={share.showError}
+              />
             ) : (
               <button
                 id="run-btn"
