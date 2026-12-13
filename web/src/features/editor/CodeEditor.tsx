@@ -20,10 +20,11 @@ export const CodeEditor = forwardRef<
   {
     diagnostic?: ScriptDiagnostic;
     source: string;
-    onChange: (source: string) => void;
+    onChange: (source: string, replaced?: boolean) => void;
     editor: DisplayConfig['editor'];
   }
 >(({ source, onChange, editor, diagnostic }, handle) => {
+  const pasteOverAll = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null),
     paint = useRef<HTMLPreElement>(null),
     [cursor, setCursor] = useState({ line: 1, column: 1 });
@@ -137,7 +138,15 @@ export const CodeEditor = forwardRef<
             spellCheck={false}
             wrap={editor.wrap ? 'soft' : 'off'}
             value={source}
-            onChange={(e) => onChange(e.target.value)}
+            onPaste={({ currentTarget: area }) => {
+              pasteOverAll.current =
+                area.selectionStart === 0 && area.selectionEnd === area.value.length;
+            }}
+            onChange={(e) => {
+              const paste = (e.nativeEvent as InputEvent).inputType === 'insertFromPaste';
+              onChange(e.target.value, paste && pasteOverAll.current);
+              pasteOverAll.current = false;
+            }}
             onSelect={updateCursor}
             onKeyDown={(e) => {
               if (e.key === 'Tab') {

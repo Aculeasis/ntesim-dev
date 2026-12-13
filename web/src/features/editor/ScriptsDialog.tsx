@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
+import { RenameForm } from './ScriptTitle';
 import type { ConfigState } from './useConfig';
 
 export function ScriptsDialog({
@@ -50,29 +51,14 @@ export function ScriptsDialog({
       {c.scripts.map((s, i) => (
         <div className="script-row" key={s.name}>
           {editing === i ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const name = String(new FormData(e.currentTarget).get('name')).trim();
-                if (name) {
-                  c.rename(i, name);
-                  edit(null);
-                }
+            <RenameForm
+              name={s.name}
+              onSave={(name) => {
+                c.rename(i, name);
+                edit(null);
               }}
-            >
-              <input
-                name="name"
-                aria-label="Script name"
-                defaultValue={s.name}
-                autoFocus
-                required
-                onFocus={(e) => e.target.select()}
-              />
-              <button>Save</button>
-              <button type="button" onClick={() => edit(null)}>
-                Cancel
-              </button>
-            </form>
+              onCancel={() => edit(null)}
+            />
           ) : (
             <>
               <button

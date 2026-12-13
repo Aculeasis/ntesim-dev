@@ -1,3 +1,10 @@
+import {
+  cleanName,
+  nameTag,
+  renameSource,
+  uniqueName,
+  withoutName,
+} from '../src/domain/script-name';
 import assert from 'node:assert/strict';
 import { loadConfig, saveConfig, CONFIG_KEY } from '../src/infrastructure/storage/config';
 
@@ -31,3 +38,19 @@ export function checkDraftStorage() {
   assert.ok(recovery.storageWarning?.includes('left untouched'));
   assert.equal(preservedMalformedValue, malformedSavedConfig);
 }
+
+const tagged = '  #@name = "Akane Rin · Stain / Linko"  \r\nwait(1);';
+assert.equal(nameTag(tagged)?.name, 'Akane Rin · Stain / Linko');
+const hostile = '<img src=x>\u202e "quoted" \\ $&\nwait(999);\u2028#';
+const renamed = renameSource(tagged, hostile);
+assert.equal(nameTag(renamed)?.name, 'img src=x "quoted" \\ $& wait(999); #');
+assert.equal(renamed.split('\n').length, 2);
+assert.equal(withoutName(renamed), 'wait(1);');
+assert.equal(withoutName(tagged), withoutName(renamed));
+assert.notEqual(withoutName(tagged + 'wait(2);'), withoutName(renamed));
+assert.equal(renameSource('wait(1); #@name="inline"', hostile), 'wait(1); #@name="inline"');
+assert.equal(nameTag('#@name="bad" trailing\n#@name="Привет"\n#@name="second"')?.name, 'Привет');
+assert.equal(nameTag('#@name="\\u0000\\n"'), undefined);
+assert.equal(cleanName('😀'.repeat(150)), '😀'.repeat(120));
+assert.equal(uniqueName('x'.repeat(125), [{ name: 'x'.repeat(120) }]), 'x'.repeat(116) + ' (2)');
+assert.equal(nameTag('let text = "begin\n#@name="inside"\nend";'), undefined);

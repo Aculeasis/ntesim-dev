@@ -86,6 +86,68 @@ async function checkLanguageReference(page, base, root) {
   await page.waitForFunction(() => window.scrollY === 0);
 }
 
+async function checkScriptNames(page) {
+  const title = page.locator("#view-title");
+  const field = page.getByLabel("Script name", { exact: true });
+  const input = page.locator("#script-input");
+  const original = await title.textContent();
+  await title.locator("svg").click();
+  await field.fill("Long title ".repeat(12));
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await field.press("Escape");
+  assert.equal(await title.textContent(), original);
+  await title.click();
+  await page.getByRole("button", { name: "Cancel rename" }).click();
+  assert.equal(await title.textContent(), original);
+  const preset = await input.inputValue();
+  assert.ok(preset.startsWith(`#@name=${JSON.stringify(original)}\n`));
+  await input.fill(preset.slice(preset.indexOf("\n") + 1));
+  await title.click();
+  await field.fill("Local variant");
+  await field.press("Enter");
+  assert.ok(!(await input.inputValue()).includes("#@name"));
+  await input.fill((await input.inputValue()) + "\n# edit");
+  assert.equal(await title.textContent(), "Local variant");
+
+  const script =
+    "options duration=3 iteration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);";
+  await page.evaluate((s) => navigator.clipboard.writeText(s), script);
+  await input.selectText();
+  await input.press("Control+v");
+  await page.locator("#run-btn:enabled").waitFor();
+  assert.equal(await title.textContent(), "Mint");
+  await input.fill('#@name="<svg onload=alert(1)>\\u202e"\n' + script);
+  assert.equal(await title.textContent(), "svg onload=alert(1)");
+  assert.equal(await title.locator("svg").count(), 1);
+  await page.locator("#run-btn").click();
+  await page.locator('#tab-results[aria-selected="true"]').waitFor();
+  await page.locator("#tab-config").click();
+  await title.click();
+  await field.fill('Тест "A"');
+  await page.getByRole("button", { name: "Save name" }).click();
+  assert.equal(await input.inputValue(), '#@name="Тест \\"A\\""\n' + script);
+  const stale = page.getByText("Draft changed · Run to update results.");
+  assert.equal(await stale.count(), 0);
+  await input.fill((await input.inputValue()) + " wait(1);");
+  await stale.waitFor();
+  await page.reload();
+  await page.locator("#run-btn:enabled").waitFor();
+  assert.equal(await title.textContent(), 'Тест "A"');
+  await page.locator("#scripts-btn").click();
+  await page
+    .getByRole("button", { name: "Rename", exact: true })
+    .first()
+    .click();
+  await field.fill("Library edit");
+  await field.press("Enter");
+  await page.keyboard.press("Escape");
+  assert.ok((await input.inputValue()).startsWith('#@name="Library edit"\n'));
+}
+
 export async function shareLinksAcceptance(browser, base, root) {
   const sender = await browser.newContext({
     viewport: { width: 390, height: 844 },
@@ -128,9 +190,10 @@ export async function shareLinksAcceptance(browser, base, root) {
     const teamLink = await from.evaluate(() => navigator.clipboard.readText());
     assert.equal(teamLink, `${base}#t/mint-blossom`);
     await from.locator(".team-list-close").click();
+    await checkScriptNames(from);
     await from.setViewportSize({ width: 1440, height: 1000 });
 
-    const shared = "# shared Ψ 漢字 😀\nset_blalala(1);\n";
+    const shared = '#@name="Shared Ψ 漢字 😀"\nset_blalala(1);\n';
     const expectedDiagnostic = /Unknown built-in 'set_blalala'/;
     const scriptInput = from.locator("#script-input");
     await scriptInput.fill(shared);
@@ -141,7 +204,7 @@ export async function shareLinksAcceptance(browser, base, root) {
     const download = await downloading;
     const buffer = fs.readFileSync(await download.path());
     assert.equal(buffer.toString("utf8"), shared);
-    await scriptInput.fill("# replace before import\n");
+    await scriptInput.fill(shared + "# replace before import\n");
     await from.locator("#tools-btn").click();
     await from.locator("#import-input").setInputFiles({
       name: download.suggestedFilename(),
@@ -150,6 +213,10 @@ export async function shareLinksAcceptance(browser, base, root) {
     });
     await from.locator("#tools-dialog").waitFor({ state: "hidden" });
     assert.equal(await scriptInput.inputValue(), shared);
+    assert.equal(
+      await from.locator("#view-title").textContent(),
+      "Shared Ψ 漢字 😀 (2)",
+    );
     await from.reload();
     await from.locator("#diagnostics").getByText(expectedDiagnostic).waitFor();
     assert.equal(await scriptInput.inputValue(), shared);
@@ -194,6 +261,17 @@ export async function shareLinksAcceptance(browser, base, root) {
     await to.goto(scriptLink);
     await waitForSource(shared);
     await diagnostic.waitFor();
+    assert.equal(
+      await to.locator("#view-title").textContent(),
+      "Shared Ψ 漢字 😀",
+    );
+    await to.locator(".script-title").click();
+    await to.getByLabel("Script name", { exact: true }).fill("Temporary title");
+    await to.getByRole("button", { name: "Save name" }).click();
+    assert.equal(
+      await to.locator("#view-title").textContent(),
+      "Temporary title",
+    );
     assert.equal(await to.locator("#run-btn").isDisabled(), true);
     assert.equal(await savedSource(), localDraft);
     await to.reload();
@@ -502,10 +580,7 @@ async function checkDraftWorkflow(page, root) {
   );
   await input.fill(updated);
   await page.setViewportSize({ width: 390, height: 844 });
-  assert.equal(
-    await page.locator("#wrap-btn").getAttribute("aria-pressed"),
-    "true",
-  );
+  await page.locator('#wrap-btn[aria-pressed="true"]').waitFor();
   await page.locator(".script-fold summary").click();
   assert.equal(await input.isVisible(), false);
   await page.setViewportSize({ width: 1440, height: 900 });

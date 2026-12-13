@@ -1,4 +1,4 @@
-# Chaos · Remora / Stain
+#@name="Chaos · Remora / Stain"
 # Curated comparison profile: see teams.md for exact stat-line values and assumptions.
 options iteration=1000 duration=120 seed=42 swap_delay=200ms;
 # chaos: 15 useful lines; recipe=crit; main=cd:.6.

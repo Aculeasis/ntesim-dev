@@ -1,4 +1,4 @@
-# Zankou · Insight / Daffodill A3 [3,4,5] / Blackbird
+#@name="Zankou · Insight / Daffodill A3 / Blackbird"
 # Curated comparison profile: see teams.md for exact stat-line values and assumptions.
 options iteration=1000 duration=120 seed=42 swap_delay=200ms;
 # zankou: 15 useful lines; recipe=crit; main=cd:.6.

@@ -1,4 +1,4 @@
-# Lacrimosa · Scorch / Zankou
+#@name="Lacrimosa · Scorch / Zankou"
 # Curated comparison profile: see teams.md for exact stat-line values and assumptions.
 options iteration=1000 duration=120 seed=42 swap_delay=200ms;
 # lacrimosa: 15 useful lines; recipe=crit; main=cd:.6.

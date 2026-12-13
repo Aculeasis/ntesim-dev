@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { nameTag, partyName, uniqueName } from '../../domain/script-name';
 import { useDrafts } from './useDrafts';
 import type { OptionValue } from '../../domain/contracts/display';
 import type { CharacterBuild, SourceCompileResponse } from '../../domain/contracts/script';
@@ -45,6 +46,15 @@ export function useConfig() {
       return { ...empty, error: error instanceof Error ? error : new Error(String(error)) };
     }
   }, [draft.source, engine, engineError]);
+  const { scripts, temporary } = drafts;
+  const title = useMemo(() => {
+    if (!draft.automatic) return;
+    const base = nameTag(draft.source)?.name ?? (engine && partyName(analysis.party));
+    if (!base) return;
+    return temporary ? base : uniqueName(base, scripts.slice(1));
+  }, [draft, scripts, temporary, engine, analysis.party]);
+  // Resolve before autosave so the library and header always see the same title.
+  if (title && title !== draft.name) drafts.setAutomaticName(title);
   function requireEngine() {
     if (!engine) throw new Error('Loading WebAssembly engine…');
     return engine;

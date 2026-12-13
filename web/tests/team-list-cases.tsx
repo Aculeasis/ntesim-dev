@@ -10,12 +10,16 @@ import { CATALOG } from '../src/domain/catalog';
 import { TeamListRow } from '../src/features/team/TeamListRow';
 import { RosterPicker } from '../src/features/team/RosterPicker';
 import { SCRIPT_PRESETS } from '../src/domain/presets';
+import { nameTag } from '../src/domain/script-name';
 
 const entries = TEAM_CATALOG.entries;
 assert.deepEqual(
   entries.map((e) => e.id),
   SCRIPT_PRESETS.map((s) => s.id),
 );
+for (const preset of SCRIPT_PRESETS) {
+  assert.equal(nameTag(preset.source)?.name, preset.label, preset.id);
+}
 const id = (name: string) => CATALOG.characters.find((c) => c.name === name)!.id;
 const ids = (include: string[], exclude: string[] = [], query = '') =>
   filterTeams(entries, { include: include.map(id), exclude: exclude.map(id), query }).map(

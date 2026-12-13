@@ -1,4 +1,4 @@
-# Blackbird · Stain / Chaos
+#@name="Blackbird · Stain / Chaos"
 # Curated comparison profile: see teams.md for exact stat-line values and assumptions.
 options iteration=1000 duration=120 seed=42 swap_delay=200ms;
 # blackbird: 15 useful lines; recipe=crit; main=cd:.6.

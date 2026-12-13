@@ -4,6 +4,8 @@ import { Icon } from '../components/ui/Artwork';
 import { useRef, useState } from 'react';
 import { useWorkspaceView } from './useWorkspaceView';
 import { useConfig } from '../features/editor/useConfig';
+import { withoutName } from '../domain/script-name';
+import { ScriptTitle } from '../features/editor/ScriptTitle';
 import { EditorPage } from '../features/editor/EditorPage';
 import type { EditorHandle } from '../features/editor/CodeEditor';
 import { useSimulation } from '../features/simulation/useSimulation';
@@ -57,7 +59,10 @@ export function App() {
       ),
   );
   const busy = run.status === 'running' || sampling;
-  const changed = run.status !== 'idle' && config.source !== run.source;
+  const changed =
+    run.status !== 'idle' &&
+    config.source !== run.source &&
+    withoutName(config.source) !== withoutName(run.source);
   const issue = config.diagnostics[0];
   const sharedScenario = useSharedScenario(
     config,
@@ -109,13 +114,11 @@ export function App() {
           <div className="view-header" ref={actionsHeader}>
             <div className="view-header-title">
               <div className="view-heading">
-                <h1 id="view-title">
-                  {view === 'config'
-                    ? config.name
-                    : view === 'results'
-                      ? 'Simulation results'
-                      : 'Replay'}
-                </h1>
+                {view === 'config' ? (
+                  <ScriptTitle config={config} />
+                ) : (
+                  <h1 id="view-title">{view === 'results' ? 'Simulation results' : 'Replay'}</h1>
+                )}
               </div>
               <p className="intro">
                 {view === 'config' && config.compiled && (
@@ -178,7 +181,7 @@ export function App() {
                     onImportReport={(bundle) => {
                       if (!config.canLeave()) return;
                       sharedScenario.clear();
-                      config.setLocalSource(bundle.source, 'Imported report');
+                      config.setLocalSource(bundle.source);
                       run.loadReport(bundle);
                       setView('results');
                       setDialog(null);

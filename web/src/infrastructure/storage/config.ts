@@ -5,11 +5,13 @@ import type { DisplayConfig } from '../../domain/contracts/display';
 import { throwDiagnostics } from '../wasm/script';
 export interface LocalScript {
   name: string;
+  automatic?: boolean;
   source: string;
   preset: string;
 }
 export interface SavedConfig {
   name?: string;
+  automatic?: boolean;
   others?: LocalScript[];
   preview?: boolean;
   revision?: string;
@@ -63,11 +65,17 @@ export function loadConfig(
                 typeof item.preset !== 'string'
               )
                 throw new Error('Invalid script');
-              return { name: item.name, source: item.source, preset: item.preset };
+              return {
+                name: item.name,
+                automatic: typeof item.automatic === 'boolean' ? item.automatic : undefined,
+                source: item.source,
+                preset: item.preset,
+              };
             })
           : [];
 
         return {
+          automatic: typeof value.automatic === 'boolean' ? value.automatic : undefined,
           name: typeof value.name === 'string' ? value.name : undefined,
           others,
           preview: typeof value.preview === 'boolean' ? value.preview : undefined,

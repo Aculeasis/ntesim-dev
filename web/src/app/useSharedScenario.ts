@@ -25,9 +25,11 @@ export function useSharedScenario(
       pending = new AbortController();
       const { signal } = pending;
       const href = window.location.href;
-      const draft = latest.current.config.draft;
+      const revision = latest.current.config.draftRevision;
       const isCurrent = () =>
-        !signal.aborted && href === window.location.href && draft === latest.current.config.draft;
+        !signal.aborted &&
+        href === window.location.href &&
+        revision === latest.current.config.draftRevision;
       try {
         const share = readShareLink(href);
         if (!share) {

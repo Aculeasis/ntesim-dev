@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { cleanName, nameTag, renameSource, uniqueName } from '../../domain/script-name';
 import { getPresetSource, SCRIPT_PRESETS } from '../../domain/presets';
 import { loadConfig, saveWorkspace, type LocalScript } from '../../infrastructure/storage/config';
 
 function presetName(preset: string) {
   return SCRIPT_PRESETS.find((p) => p.id === preset)?.label ?? 'Local script';
 }
-function named(name: string, scripts: LocalScript[]) {
-  const base = name.trim() || 'Untitled';
-  let next = base;
-  for (let n = 2; scripts.some((s) => s.name === next); n++) next = base + ' (' + n + ')';
-  return next;
+function renamed(script: LocalScript, name: string, others: LocalScript[]) {
+  const title = uniqueName(name, others);
+  const source = renameSource(script.source, title);
+  return { ...script, source, name: title, automatic: !!nameTag(source) };
 }
 function unchangedTeam(script: LocalScript) {
   const team = SCRIPT_PRESETS.find((p) => p.id === script.preset);
@@ -17,17 +17,31 @@ function unchangedTeam(script: LocalScript) {
 }
 function initial() {
   const c = loadConfig();
-  const active = { source: c.source, preset: c.preset, name: c.name ?? presetName(c.preset) };
+  const active: LocalScript = {
+    source: c.source,
+    preset: c.preset,
+    name: c.name ?? presetName(c.preset),
+    automatic: c.automatic,
+  };
   // Only exact, default-named catalog entries are recoverable from Team list.
   // Once a workspace distinguishes previews, even identical explicit saves are kept.
   const preview = c.preview !== false && unchangedTeam(active) ? active : null;
   const others = (c.others ?? []).filter((s) => c.preview !== undefined || !unchangedTeam(s));
+  const scripts: LocalScript[] = [];
+  for (const script of preview ? others : [active, ...others]) {
+    const automatic =
+      script.automatic ??
+      (!!nameTag(script.source) ||
+        (script.name === presetName(script.preset) && !unchangedTeam(script)));
+    scripts.push({ ...script, automatic, name: uniqueName(script.name, scripts) });
+  }
   return {
     preview,
-    scripts: preview ? others : [active, ...others],
+    scripts,
     shared: null as LocalScript | null,
     editor: c.editor ?? { font: 14, theme: 'tomorrow-night', wrap: false },
     phoneWrap: c.phoneWrap ?? true,
+    draftRevision: 0,
     revision: c.revision,
     warning: c.storageWarning,
   };
@@ -38,7 +52,7 @@ function subscribe(listener: () => void) {
   media.addEventListener('change', listener);
   return () => media.removeEventListener('change', listener);
 }
-function useWorkspaceStorage(state: ReturnType<typeof initial>, current: LocalScript) {
+function useWorkspaceStorage(state: Workspace, current: LocalScript) {
   const { scripts, preview, editor, phoneWrap, warning } = state;
   const revision = useRef(state.revision);
   const [storageWarning, report] = useState(warning);
@@ -69,8 +83,22 @@ function useWorkspaceStorage(state: ReturnType<typeof initial>, current: LocalSc
   return storageWarning;
 }
 
+type Workspace = ReturnType<typeof initial>;
+function active(s: Workspace) {
+  return s.shared ?? s.preview ?? s.scripts[0];
+}
+
 export function useDrafts() {
-  const [state, set] = useState(initial);
+  const [state, setState] = useState(initial);
+  // Only user edits or navigation should interrupt a pending share link or rename.
+  function set(update: (previous: Workspace) => Workspace) {
+    setState((previous) => {
+      const next = update(previous);
+      return active(previous) === active(next)
+        ? next
+        : { ...next, draftRevision: previous.draftRevision + 1 };
+    });
+  }
   const { scripts, preview, shared, editor, phoneWrap } = state;
   const mobile = useSyncExternalStore(
     subscribe,
@@ -78,7 +106,7 @@ export function useDrafts() {
     () => false,
   );
   const current = preview ?? scripts[0];
-  const draft = shared ?? current;
+  const draft = active(state);
   const storageWarning = useWorkspaceStorage(state, current);
   useEffect(() => {
     if (!storageWarning && !shared) return;
@@ -92,25 +120,29 @@ export function useDrafts() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [storageWarning, shared]);
   const editedShared = useRef(false);
-  const setSource = (source: string) => {
-    if (source === draft.source) return;
-    if (!shared && preview) {
-      add({ ...preview, source });
-      return;
-    }
-    if (shared) editedShared.current = true;
-    set((s) =>
-      s.shared
-        ? { ...s, shared: { ...s.shared, source } }
-        : { ...s, scripts: [{ ...s.scripts[0], source }, ...s.scripts.slice(1)] },
-    );
+  function updateDraft(next: LocalScript) {
+    if (shared) {
+      editedShared.current = true;
+      set((s) => ({ ...s, shared: next }));
+    } else if (preview) add(next);
+    else set((s) => ({ ...s, scripts: [next, ...s.scripts.slice(1)] }));
+  }
+  const setSource = (source: string, replaced = false) => {
+    if (source === draft.source && !replaced) return;
+    const automatic = replaced || draft.automatic !== false || !!nameTag(source);
+    updateDraft({ ...draft, source, automatic });
   };
+  function setAutomaticName(name: string) {
+    const next = { ...draft, name };
+    if (shared) setState({ ...state, shared: next });
+    else setState({ ...state, scripts: [next, ...scripts.slice(1)] });
+  }
   function add(script: LocalScript) {
     set((s) => ({
       ...s,
       shared: null,
       preview: null,
-      scripts: [{ ...script, name: named(script.name, s.scripts) }, ...s.scripts],
+      scripts: [{ ...script, name: uniqueName(script.name, s.scripts) }, ...s.scripts],
     }));
   }
   function open(index: number) {
@@ -122,20 +154,24 @@ export function useDrafts() {
     }));
   }
   function rename(index: number, name: string) {
+    if (!cleanName(name)) return;
     set((s) => ({
       ...s,
       scripts: s.scripts.map((item, i) =>
         index === i
-          ? {
-              ...item,
-              name: named(
-                name,
-                s.scripts.filter((_, j) => j !== i),
-              ),
-            }
+          ? renamed(
+              item,
+              name,
+              s.scripts.filter((_, j) => j !== i),
+            )
           : item,
       ),
     }));
+  }
+  function renameCurrent(name: string) {
+    if (!cleanName(name) || name === draft.name) return;
+    if (shared || preview) updateDraft(renamed(draft, name, shared ? [] : scripts));
+    else rename(0, name);
   }
   const setPreset = (preset: string) => {
     const source = getPresetSource(preset);
@@ -143,12 +179,13 @@ export function useDrafts() {
   };
   return {
     ...draft,
+    draftRevision: state.draftRevision,
     draft,
     scripts,
     temporary: !!shared,
     preview: !!preview && !shared,
     savePreview: () => {
-      if (preview && !shared) add(preview);
+      if (preview && !shared) add({ ...preview, automatic: true });
     },
     storageWarning,
     mobile,
@@ -163,11 +200,13 @@ export function useDrafts() {
     setPreset,
     open,
     rename,
+    renameCurrent,
+    setAutomaticName,
     remove: (index: number) =>
       set((s) => ({ ...s, scripts: s.scripts.filter((_, i) => i !== index) })),
-    duplicate: () => add({ ...draft, name: draft.name + ' copy' }),
-    setLocalSource: (source: string, name = 'Imported script') =>
-      add({ source, preset: current.preset, name }),
+    duplicate: () => add(renamed(draft, draft.name + ' copy', scripts)),
+    setLocalSource: (source: string) =>
+      add({ source, preset: current.preset, name: 'Untitled', automatic: true }),
     openSharedDraft: (source: string, preset?: string) => {
       editedShared.current = false;
       set((s) => ({
@@ -175,7 +214,8 @@ export function useDrafts() {
         shared: {
           source,
           preset: preset ?? current.preset,
-          name: preset ? presetName(preset) : 'Shared script',
+          name: preset ? presetName(preset) : 'Untitled',
+          automatic: preset ? undefined : true,
         },
       }));
     },

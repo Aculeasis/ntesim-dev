@@ -3,6 +3,8 @@
 Edit the complete public scripts in `*.nte`. `index.json` owns their IDs, labels,
 menu order, visibility and the default preset. Add a script file and a catalog
 entry to expose another preset; no TypeScript changes are required.
+Start each selectable script with `#@name="..."` using its exact catalog label
+so the title travels with copied or exported source.
 
 `node tools/web.mjs dev`, `build`, `check` and `test` automatically serialize the
 catalog and exact source texts into `web/src/generated/script-presets.json`.

@@ -47,6 +47,8 @@ mint char lvl=80/80 awakening=[1,3] talent=8,8,8 qte=8;
 mint add stats atk%=0.2+extra_atk;  # Adds 30% of base ATK
 ```
 
+To share a title with your script, put `#@name="Akane Rin · Stain / Blackbird / Elyms / Linko"` on its own line before the first statement. Studio reads this optional comment and updates it when you rename the script. Click the title or pencil to rename. Without a name comment, a custom title stays in your browser and a newly pasted script takes its name from the team.
+
 ### Names and values
 
 - End declarations, actions, assignments and calls with `;`. Blocks use `{` and `}`. Whitespace and line breaks separate tokens. Both `#` and `//` start line comments.
