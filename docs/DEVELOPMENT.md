@@ -74,6 +74,7 @@ for an independent example of exact grants, primary groups and caps.
 
 Duplicate warnings from `python tools/checkpoint.py run` are advisory.
 Compare both reported ranges and their callers before sharing code.
+Do not change code to silence false positives.
 
 ## Evidence and modeling
 

@@ -25,6 +25,35 @@ class SourceMatchTests(unittest.TestCase):
                 self.assertEqual(list(new_matches(
                     [("a/kit.rs", source), ("b/kit.rs", source)], [], [])), [])
 
+    def test_rust_advisory_skips_forwarded_argument_conversions(self):
+        for body in [
+            "self.write_u64(u64::from(value));",
+            "self.write_u64(value.into(),)",
+            "self.write_u64(value as u64);",
+        ]:
+            with self.subTest(body=body):
+                methods = "\n".join(
+                    f"fn write_{ty}(&mut self, value: {ty}) {{ {body} }}"
+                    for ty in ("u8", "u16", "u32")
+                )
+                source = f"impl Hasher for Example {{\n{methods}\n}}"
+                self.assertEqual(list(new_matches([("hash.rs", source)], [], [])), [])
+
+    def test_rust_conversions_do_not_hide_copied_logic(self):
+        for body in [
+            "self.write(u64::from(parse(value)));",
+            "self.write(u64::from(value) + 1);",
+            "self.write(value.into()); self.commit();",
+            "self.prepare(); self.write(u64::from(value));",
+            "self.total = u64::from(value);",
+            "if value != 0 { self.write(value as u64); }",
+        ]:
+            with self.subTest(body=body):
+                source = f"fn apply(&mut self, value: u8) {{ {body} }}"
+                copy = source.replace("value", "input")
+                self.assertEqual(list(new_matches([("b.rs", copy)], [], [("a.rs", source)])),
+                                 [(("b.rs", 1, 1), ("a.rs", 1, 1), "same structure after renaming")])
+
     def test_rust_advisory_keeps_state_changes_and_composed_calls(self):
         for body in [
             "if super::secondary::validate_input(ctx)? { ctx.ready = true; } Ok(())",

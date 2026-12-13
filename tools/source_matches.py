@@ -96,6 +96,20 @@ def rust_body_start(chunk):
     return None
 
 
+def rust_forwards_conversion(args):
+    """Recognize a single converted argument at the end of a delegate."""
+    match args:
+        case [target, ":", ":", "from", "(", value, ")", *tail] | [value, "as", target, *tail]:
+            simple = value.isidentifier() and target.isidentifier()
+        case [value, ".", "into", "(", ")", *tail]:
+            simple = value.isidentifier()
+        case _:
+            return False
+    if tail[:1] == [","]:
+        tail = tail[1:]
+    return simple and tail in ([")", "}"], [")", ";", "}"])
+
+
 def rust_has_logic(body):
     """Look past the signature for computation, control flow or multiple calls."""
     # A relative delegate can also short-circuit before a simple fallback
@@ -118,6 +132,8 @@ def rust_has_logic(body):
             calls += 1
             if calls >= 2:
                 return True
+            if rust_forwards_conversion(body[i + 1:]):
+                return False
     return False
 
 
