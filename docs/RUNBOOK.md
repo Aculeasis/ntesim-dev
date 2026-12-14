@@ -93,6 +93,20 @@ python tools/checkpoint.py verify
 - `run --extra-checks cache/checkpoint/extra-checks.json` accepts argument arrays such as `[["node","tools/web.mjs","verify-trials","--browser"]]` without shell expansion.
 - Inspect `cache/checkpoint/timings.json` for durations, exits and reuse. Fix failures with [focused checks](DEVELOPMENT.md#choosing-checks), then rerun. Keep reusable successes, receipts and diagnostics through commit.
 
+Checkpoint passes all pending Rust packages to one Cargo test command. After a successful run it saves each package's result if its inputs stayed unchanged. A failed group leaves every pending package due for retry.
+
+### Rust development storage
+
+The development profile keeps incremental compilation and source locations for backtraces. For a debugger session that needs local variables, set `CARGO_PROFILE_DEV_DEBUG=full` for that invocation. This creates a separate build variant.
+
+When checkpoint plans a native CLI build, it compares Cargo manifests, the lockfile, toolchain pin and project Cargo configuration with the baseline in `target/.ntesim-dev.json`. The first run records the baseline. If the configuration differs and the baseline is at least seven days old, checkpoint runs the following command before the Rust checks. You can also run it manually.
+
+```sh
+python tools/cargo.py clean --workspace --profile dev --locked --offline
+```
+
+Cargo removes development artifacts for workspace members, including current variants and the CLI. Release, browser and research outputs remain in place. Checkpoint rebuilds the CLI when validation succeeds. After manual cleanup, use the [native build command](../README.md#native-cli). Automatic cleanup skips linked output directories. A failed cleanup stops checkpoint and leaves the baseline unchanged for retry.
+
 ## Native checks
 
 ```sh

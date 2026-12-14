@@ -19,6 +19,7 @@ from tool_output import run_logged
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = 5
+DEV_CLEAN_INTERVAL = 7 * 24 * 60 * 60
 BUILD_PACKAGES = {"native-build": "ntesim-cli", "wasm-build": "ntesim-wasm"}
 PROXY_ALIASES = {
     "HTTP_PROXY", "HTTPS_PROXY", "FTP_PROXY", "ALL_PROXY", "WS_PROXY", "WSS_PROXY",
@@ -59,13 +60,20 @@ def crate_upstream_closure(edges, package_name):
     return closure
 
 
+def cargo_configuration(name):
+    return (name in {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml"}
+            or name.startswith("crates/") and name.endswith("/Cargo.toml"))
+
+
 def package_test_inputs(root, package_name, files):
     packages, edges = package_graph(root)
     closure = crate_upstream_closure(edges, package_name)
     pkg_dirs = DEFAULT_PACKAGE_OWNERS | {pkg: owner for owner, pkg in packages.items()}
     prefixes = [f"crates/{pkg_dirs[pkg]}/" for pkg in closure if pkg in pkg_dirs]
-    exact = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml", "tools/cargo.py",
-             "tools/cargo_workspace.py", "tools/checkpoint.py", "tools/cpu_limit.py", "tools/tool_output.py"}
+    exact = {"tools/cargo.py", "tools/cargo_workspace.py", "tools/checkpoint.py", "tools/cpu_limit.py",
+             "tools/tool_output.py"}
+    # Cargo unifies dependency features across selected workspace members.
+    exact.update(filter(cargo_configuration, files))
     if "ntesim-data" in closure:
         prefixes.extend(("data/", "presets/research/"))
         exact.update(("examples/build-stats.json", "reviews/s1-mint-a0/build.json"))
@@ -478,7 +486,7 @@ def check_key(root, item, files):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode("utf-8")).hexdigest()
 
 
-def load_successes(path):
+def load_json_object(path):
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
         return value if isinstance(value, dict) else {}
@@ -685,21 +693,52 @@ class CheckRun:
     def record(self, name, before, status):
         self.timings.append({"name": name, "seconds": time.perf_counter() - before, "exit_code": status})
 
+    def maintain_dev_builds(self):
+        target = self.root.resolve() / "target"
+        debug = target / "debug"
+        paths = (target, debug, *(debug / name for name in (".fingerprint", "build", "deps", "examples", "incremental")))
+        if any(path.resolve() != path for path in paths):
+            return 0
+        stamp = target / ".ntesim-dev.json"
+        configuration = {name: item["sha256"] for name, item in self.files.items() if cargo_configuration(name)}
+        if not configuration:
+            return 0
+        signature = hashlib.sha256(json.dumps(configuration, sort_keys=True).encode()).hexdigest()
+        previous = load_json_object(stamp)
+        if previous.get("signature") == signature:
+            return 0
+        if debug.is_dir() and re.fullmatch("[0-9a-f]{64}", str(previous.get("signature"))):
+            if time.time() - stamp.stat().st_mtime < DEV_CLEAN_INTERVAL:
+                return 0
+            # Keep Cargo in charge of locking and identifying workspace outputs.
+            before = time.perf_counter()
+            status = self.execute(
+                [sys.executable, "tools/cargo.py", "clean", "--workspace", "--profile", "dev", "--locked", "--offline"],
+                cwd=self.root, env={**self.environment, "CARGO_BUILD_BUILD_DIR": str(target)}, label="checkpoint-dev-clean")
+            self.record("dev-clean", before, status)
+            if status:
+                return status
+        target.mkdir(exist_ok=True)
+        save_json(stamp, {"signature": signature})
+        return 0
+
     def run_packages(self, name, base, packages, env):
-        dirty = [pkg for pkg in packages if self.successes.get(package_check_key(self.root, pkg, self.files))
-                 != {"package": pkg, "status": "pass"}]
-        if not dirty:
+        pending = {}
+        command = list(base)
+        for pkg in packages:
+            key = package_check_key(self.root, pkg, self.files)
+            success = {"package": pkg, "status": "pass"}
+            if self.successes.get(key) != success:
+                pending[key] = success
+                command.extend(("-p", pkg))
+        if not pending:
             self.reused(name)
             return 0
         before = time.perf_counter()
-        for pkg in dirty:
-            key = package_check_key(self.root, pkg, self.files)
-            self.successes.pop(key, None)
-            status = self.execute([*base, "-p", pkg], cwd=self.root, env=env, label=f"checkpoint-rust-test-{pkg}")
-            if status:
-                break
-            # A later package may fail. Keep successes under their original input hashes.
-            self.completed[key] = self.successes[key] = {"package": pkg, "status": "pass"}
+        status = self.execute(command, cwd=self.root, env=env, label="checkpoint-" + name)
+        if not status:
+            # save_successes rechecks each package against the final input snapshot.
+            self.completed.update(pending)
         self.record(name, before, status)
         return status
 
@@ -736,14 +775,20 @@ def run_checkpoint(root, extra=(), execute=run_logged, *, fresh=False, full=Fals
                 check_plan(root, changed, wasm_smoke=wasm_smoke) if wasm_smoke else
                 check_plan(root, changed)) + list(extra)
     cache_path = receipt.with_name("successes.json")
-    successes = {} if fresh else load_successes(cache_path)
+    successes = {} if fresh else load_json_object(cache_path)
     if fresh:
         save_json(cache_path, successes)
     run = CheckRun(root, files, environment, execute, successes)
     started = time.perf_counter()
     status = 0
+    maintain = any(item["name"] == "native-build" for item in commands)
     try:
         for item in commands:
+            if maintain and item["name"] in ("rust-tests", "native-build"):
+                maintain = False
+                status = run.maintain_dev_builds()
+                if status:
+                    break
             status = run.run(item)
             if status:
                 break

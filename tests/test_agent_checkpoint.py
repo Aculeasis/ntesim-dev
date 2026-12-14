@@ -593,24 +593,38 @@ class CheckpointTests(unittest.TestCase):
             return 0
 
         with patch.object(checkpoint, "check_plan", return_value=[checked]):
-            # First run: both packages execute sequentially
+            # A failed group cannot authorize either package on retry.
+            with patch.object(checkpoint, "run_logged", return_value=2) as failed:
+                self.assertEqual(checkpoint.run_checkpoint(self.root, execute=failed), 2)
+                self.assertEqual(failed.call_args.args[0][1:], checked["command"][1:])
             self.assertEqual(checkpoint.run_checkpoint(self.root, execute=execute), 0)
-            self.assertEqual(len(calls), 2)
-            self.assertIn("-p", calls[0])
-            self.assertIn("ntesim-content", calls[0])
-            self.assertIn("ntesim-research", calls[1])
+            self.assertEqual([cmd[1:] for cmd in calls], [checked["command"][1:]])
 
             # Immediate rerun: fully reused
             self.assertEqual(checkpoint.run_checkpoint(self.root, execute=execute), 0)
-            self.assertEqual(len(calls), 2)
+            self.assertEqual(len(calls), 1)
 
             # Change only research: content is skipped, only research runs
             source_research.write_text("fn research_v2() {}", encoding="utf-8")
             with patch.dict(os.environ, {"CODEX_TOOL_CALL_ID": "another-call"}):
                 self.assertEqual(checkpoint.run_checkpoint(self.root, execute=execute), 0)
-            self.assertEqual(len(calls), 3)
-            self.assertIn("ntesim-research", calls[2])
-            self.assertNotIn("ntesim-content", calls[2])
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(calls[-1][1:], checked["command"][1:5] + ["-p", "ntesim-research"])
+
+            # A peer's dependency features can change the grouped build.
+            (source_research.parents[1] / "Cargo.toml").write_text(
+                '[package]\nname = "ntesim-research"\n', encoding="utf-8")
+            def mutate(command, **kwargs):
+                source_research.write_text("fn changed_during_tests() {}", encoding="utf-8")
+                return execute(command, **kwargs)
+
+            with self.assertRaisesRegex(ValueError, "inputs changed"):
+                checkpoint.run_checkpoint(self.root, execute=mutate)
+            self.assertEqual(calls[-1][1:], checked["command"][1:])
+            source_research.write_text("fn research_v2() {}", encoding="utf-8")
+            self.assertEqual(checkpoint.run_checkpoint(self.root, execute=execute), 0)
+            self.assertEqual(len(calls), 4)
+            self.assertEqual(calls[-1][1:], checked["command"][1:5] + ["-p", "ntesim-research"])
 
     def test_game_script_checks_use_present_gameplay_sources_and_follow_native_build(self):
         content = self.root / "crates/content"
@@ -643,6 +657,66 @@ class CheckpointTests(unittest.TestCase):
             self.assertIn(focused[0], checks)
         self.assertEqual(checkpoint.game_script_checks(self.root, [compiler.replace(".rs", "_tests.rs")],
                                                        full=False), [])
+
+    def test_dev_cleanup_requires_changed_configuration_and_a_planned_rebuild(self):
+        manifest = self.root / "Cargo.toml"
+        manifest.write_text("[workspace]\n", encoding="utf-8")
+        stamp = self.root / "target/.ntesim-dev.json"
+        (stamp.parent / "debug").mkdir(parents=True)
+        tests = checkpoint.check("rust-tests", ["python", "test", "-p", "ntesim-core"])
+        build = checkpoint.check("native-build", ["python", "build"])
+        calls = []
+
+        def run(plan, failure=0):
+            def execute(command, **kwargs):
+                calls.append(command[1:])
+                return failure if "clean" in command else 0
+
+            calls.clear()
+            with patch.object(checkpoint, "check_plan", return_value=plan):
+                return checkpoint.run_checkpoint(self.root, execute=execute, fresh=True)
+
+        self.assertEqual(run([tests, build]), 0)
+        original = stamp.read_bytes()
+        self.assertEqual(calls, [["test", "-p", "ntesim-core"], ["build"]])
+        (self.root / "Cargo.lock").write_text("version = 4\n", encoding="utf-8")
+        self.assertEqual(run([tests, build]), 0)
+        self.assertEqual(stamp.read_bytes(), original)
+        self.assertEqual(len(calls), 2)
+
+        os.utime(stamp, (1, 1))
+        self.assertEqual(run([tests]), 0)
+        self.assertEqual(calls, [["test", "-p", "ntesim-core"]])
+        clean = ["tools/cargo.py", "clean", "--workspace", "--profile", "dev", "--locked", "--offline"]
+        self.assertEqual(run([tests, build], failure=2), 2)
+        self.assertEqual(calls, [clean])
+        self.assertEqual(stamp.read_bytes(), original)
+        self.assertFalse(checkpoint.receipt_path(self.root).exists())
+        self.assertEqual(run([tests, build]), 0)
+        self.assertEqual(calls, [clean, ["test", "-p", "ntesim-core"], ["build"]])
+        self.assertNotEqual(stamp.read_bytes(), original)
+
+        os.utime(stamp, (1, 1))
+        self.change_readme()
+        self.assertEqual(run([build]), 0)
+        self.assertEqual(calls, [["build"]])
+
+    def test_dev_cleanup_skips_linked_output_directories(self):
+        debug = self.root / "target/debug"
+        debug.mkdir(parents=True)
+        elsewhere = self.root / "cache/other"
+        elsewhere.mkdir(parents=True)
+        stamp = debug.parent / ".ntesim-dev.json"
+        checkpoint.save_json(stamp, {"signature": "0" * 64})
+        os.utime(stamp, (1, 1))
+        try:
+            (debug / "incremental").symlink_to(elsewhere, target_is_directory=True)
+        except OSError as error:
+            self.skipTest(str(error))
+        files = {"Cargo.lock": {"sha256": "new"}}
+        run = checkpoint.CheckRun(self.root, files, {}, self.fail, {})
+        self.assertEqual(run.maintain_dev_builds(), 0)
+        self.assertEqual(stamp.stat().st_mtime, 1)
 
     def test_build_cache_tracks_produced_artifacts(self):
         self.change_readme()
