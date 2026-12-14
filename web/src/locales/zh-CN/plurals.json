@@ -1,0 +1,26 @@
+{
+  "iterations": {
+    "other": "次试验"
+  },
+  "pairs": {
+    "other": "对"
+  },
+  "targets": {
+    "other": "个目标"
+  },
+  "runs": {
+    "other": "次模拟"
+  },
+  "teams": {
+    "other": "支队伍"
+  },
+  "hits": {
+    "other": "次命中"
+  },
+  "effects": {
+    "other": "个效果"
+  },
+  "actions": {
+    "other": "个动作"
+  }
+}

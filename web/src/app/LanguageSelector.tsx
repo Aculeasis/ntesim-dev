@@ -3,6 +3,7 @@ import { ChoicePopover } from '../components/ui/ChoicePopover';
 import { locale, tr, type LanguagePack } from '../domain/locale';
 import { activateLanguage } from '../domain/localization';
 import russian from '../locales/ru/locale-ru.ts?locale-url';
+import simplifiedChinese from '../locales/zh-CN/locale-zh-CN.ts?locale-url';
 
 const preference = 'ntesim.language';
 interface Language {
@@ -48,6 +49,22 @@ const languages: Record<string, Language> = {
       </svg>
     ),
     url: russian,
+  },
+  'zh-CN': {
+    name: '简体中文',
+    flag: (
+      <svg viewBox="0 0 30 20" aria-hidden="true">
+        <path fill="#de2910" d="M0 0h30v20H0z" />
+        <g fill="#ffde00">
+          <path d="M5 2l1.76 5.43-4.61-3.36h5.7L3.24 7.43z" />
+          <path d="M10 1l.59 1.81-1.54-1.12h1.9L9.41 2.81z" transform="rotate(23 10 2)" />
+          <path d="M12 3l.59 1.81-1.54-1.12h1.9L11.41 4.81z" transform="rotate(46 12 4)" />
+          <path d="M12 6l.59 1.81-1.54-1.12h1.9L11.41 7.81z" transform="rotate(-2 12 7)" />
+          <path d="M10 8l.59 1.81-1.54-1.12h1.9L9.41 9.81z" transform="rotate(21 10 9)" />
+        </g>
+      </svg>
+    ),
+    url: simplifiedChinese,
   },
 };
 
