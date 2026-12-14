@@ -39,7 +39,7 @@ The [controller](../web/src/infrastructure/worker/controller.ts) starts a [sessi
 
 [Stop and resume](BROWSER_LIFECYCLE.md) preserve delivered results. Stop terminates Workers. Resume reconstructs and verifies the prefix in Rust in a fresh instance. Retry starts a new run. The Worker also transports structured requests and exact search checkpoints through `INVOKE`.
 
-The first detailed report remains available for export from Results. The [workspace](../web/src/app/useWorkspaceView.ts) mounts [Replay](../web/src/features/playback/SamplePage.tsx) on first use, including a direct timeline selection. It keeps the model, selected seed and cursor across tab switches within that run. A new run or imported report has a new identity and starts with a fresh view.
+The first detailed report remains available for export from Results. The [workspace](../web/src/app/useWorkspaceView.ts) mounts [Replay](../web/src/features/playback/SamplePage.tsx) on first use, including a direct timeline selection. It keeps the model, selected seed and cursor across tab switches within that run. A new run or imported report has a new identity and starts with a fresh cursor. Panel visibility is a separate local preference. [ReplayPanel](../web/src/features/playback/ReplayPanel.tsx) unmounts collapsed content. The log, rotation and player read the event cursor directly. The first visible consumer of a detailed snapshot folds the recorded state once for that cursor.
 
 ## Trace a report
 
@@ -47,13 +47,15 @@ For a damage value, identify the [owner rule](mechanics/README.md) and [damage f
 
 1. Follow [trial selection](../crates/research/src/trials/studio/observe.rs) and [observation encoding](../crates/wasm/src/obs_bin.rs). Trace the [WASM wire contract](../openspec/specs/wasm-transport/reference.md#2-typed-bindings-and-binary-transport) through the client to [trial result assembly](../web/src/infrastructure/worker/trial_result.ts).
 2. Compare the [recorded result](../web/src/domain/contracts/report.ts) and its executed source with the selected seed. [Replay](../web/src/domain/replay/model.ts) applies sparse frames and exclusive receipt prefixes, including rewinds and equal-time boundaries. Use absolute event indices, causes and occurrences for [source selection](../web/src/domain/replay/source.ts). A timeline point picks the largest recorded hit in that bucket for the loaded seed. Aggregate points have no unique cause.
-3. For an [exact export](../web/src/features/results/ExactReport.tsx), keep Rust JSON text and named CSV tables intact so wide integers survive. For portable files, follow [report decoding](../web/src/infrastructure/storage/report-codec.ts) and [validation](../web/src/infrastructure/storage/report-validation.ts) against the [container contract](../openspec/specs/studio-application/reference.md#portable-report-container-v1). Restore validated reports without simulating. Keep original PNGs because image processing can strip the attachment.
+3. Download a [failure report](../web/src/features/results/FailureReport.tsx) using the original Rust JSON after matching the execution so wide integers survive. For portable files, follow [report decoding](../web/src/infrastructure/storage/report-codec.ts) and [validation](../web/src/infrastructure/storage/report-validation.ts) against the [container contract](../openspec/specs/studio-application/reference.md#portable-report-container-v1). Restore validated reports without simulating. Keep original PNGs because image processing can strip the attachment.
 
 ## Toolchain and build
 
 Follow the [Local Studio setup](../README.md#local-studio) for the first build and the [Runbook](RUNBOOK.md#browser-and-wasm) for native/WASM rebuilds and web checks.
 
 `install` copies the committed manifest/lock into `cache/web` and runs `npm ci --ignore-scripts`. Integrity hashes and versions come from `web/package-lock.json`. Dependencies and npm/Vite caches stay in `cache/`; the launcher resolves them without another `node_modules` directory. The runtime test configuration resolves React's JavaScript exports; strict checking resolves its declarations. `dev` serves localhost:5173. `test` first makes a fresh production build for the offline manifest regression.
+
+Vite serves development responses with `Cache-Control: no-store`. If a production build previously used the same address, its Service Worker can still intercept the first visit. Open [the development URL with a fresh query](http://127.0.0.1:5173/?dev) to bypass the cached entry. Vite answers the browser's `/sw.js` update check with a script that unregisters itself and removes only Studio offline caches for that scope. Subsequent reloads require the server.
 
 The editor and Worker share the pointer-free client and NTE wire v1 decoder described in the [WASM contract](../openspec/specs/wasm-transport/reference.md#2-typed-bindings-and-binary-transport). Generated glue owns WASM memory; full batch reports preserve exact integers and provenance.
 

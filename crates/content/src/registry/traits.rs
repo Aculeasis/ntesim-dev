@@ -735,10 +735,16 @@ pub(crate) trait CharacterKit: Sync + ActionPolicy + FieldPolicy + EnergyPolicy 
     ) -> Result<HitModifiers, String> {
         Ok(bonus)
     }
-    fn crit_bonus(&self, _ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+    fn crit_bonus(
+        &self,
+        _ctx: &crate::runtime_api::CriticalContext<'_>,
+    ) -> Result<ExactFraction, String> {
         ExactFraction::new(0, 1)
     }
-    fn crit_rate_bonus(&self, _ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+    fn crit_rate_bonus(
+        &self,
+        _ctx: &crate::runtime_api::CriticalContext<'_>,
+    ) -> Result<ExactFraction, String> {
         ExactFraction::new(0, 1)
     }
     fn defense_ignore(&self, _ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {

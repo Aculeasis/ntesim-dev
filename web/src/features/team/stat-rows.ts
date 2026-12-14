@@ -4,12 +4,11 @@ import type { Ratio } from '../../domain/contracts/scenario';
 import { fraction, RATIONAL_PATTERN } from '../../domain/reports/statistics';
 import { format } from '../../components/ui/format';
 
-type Change = { direction: 'up' | 'down'; percent?: string; previous: string };
+type Change = { direction: 'up' | 'down'; percent?: string };
 export type StatRow = {
   icon: string;
   label: string;
   value: string;
-  exact: string;
   change?: Change;
 };
 
@@ -20,7 +19,7 @@ function difference(value: Ratio, before: Ratio, bonus: boolean): Change | undef
   const [old, scale] = before.split('/').map(BigInt);
   const delta = n * scale - old * d;
   if (!delta) return;
-  const change: Change = { direction: delta > 0n ? 'up' : 'down', previous: before };
+  const change: Change = { direction: delta > 0n ? 'up' : 'down' };
   const base = (bonus ? old + scale : old) * d;
   if (old && base) {
     const magnitude = Math.abs(Number(delta) / Number(base)) * 100;
@@ -41,7 +40,6 @@ export function statRows(actor: ActorInspection, baseline = actor): StatRow[] {
         icon,
         label,
         value: format(value) + suffix,
-        exact: String(value) + suffix,
         change: difference(value + '/1', old + '/1', false),
       });
   };
@@ -63,7 +61,6 @@ export function statRows(actor: ActorInspection, baseline = actor): StatRow[] {
       icon,
       label,
       value: percent ? format(fraction(value) * 100, 2) + '%' : format(fraction(value), 3),
-      exact: value,
       change,
     });
   };

@@ -20,6 +20,30 @@ pub(crate) struct State {
     pub(crate) normal_started_us: Option<u64>,
 }
 
+pub(crate) fn general_modifiers(
+    config: &crate::simulation::GameActorConfig,
+    actor: &crate::simulation::state::ActorRuntime,
+    mut value: crate::runtime_api::HitModifiers,
+) -> Result<crate::runtime_api::HitModifiers, String> {
+    // per 1025AwakenEffect.json / DT_HathorEffectFigure.json Buff_Hathor_DmgUpLevel5 = 0.01
+    if config.awakening.has_effect(5)
+        && let crate::characters::RuntimeState::Hathor(state) = &actor.character
+    {
+        let stacks = state
+            .power
+            .as_ref()
+            .map_or(state.express_delivery_power.min(15), |power| {
+                u32::from(power.earned)
+            });
+        let a5_bonus = PARAMETERS
+            .a5_damage_per_power
+            .mul(ExactFraction::new(stacks as u128, 1)?)?;
+        value = value.add_damage(a5_bonus)?;
+    }
+
+    Ok(value)
+}
+
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     mut dmg_bonus: crate::runtime_api::HitModifiers,
@@ -31,11 +55,6 @@ pub(crate) fn damage_bonus(
     }
 
     let is_emergency_delivery = super::burst::active(ctx.actor, ctx.time_us);
-
-    let express_delivery_power = match &ctx.actor.character {
-        crate::characters::RuntimeState::Hathor(state) => state.express_delivery_power,
-        _ => 0,
-    };
 
     // per DT_HathorEffectFigure.json Buff_HathorAngerActive_AtkUp = 0.15
     if matches!(&ctx.actor.character,crate::characters::RuntimeState::Hathor(s) if s.burst.is_some())
@@ -51,28 +70,13 @@ pub(crate) fn damage_bonus(
         dmg_bonus = dmg_bonus.add_damage(PARAMETERS.a3_damage_bonus)?;
     }
 
-    // per 1025AwakenEffect.json / DT_HathorEffectFigure.json Buff_Hathor_DmgUpLevel5 = 0.01
-    if actor_config.awakening.has_effect(5) {
-        let stacks = match &ctx.actor.character {
-            crate::characters::RuntimeState::Hathor(state) => state
-                .power
-                .as_ref()
-                .map_or(express_delivery_power.min(15), |power| {
-                    u32::from(power.earned)
-                }),
-            _ => express_delivery_power.min(15),
-        };
-        let a5_bonus = PARAMETERS
-            .a5_damage_per_power
-            .mul(ExactFraction::new(stacks as u128, 1)?)?;
-        dmg_bonus = dmg_bonus.add_damage(a5_bonus)?;
-    }
-
-    Ok(dmg_bonus)
+    general_modifiers(ctx.config, ctx.actor, dmg_bonus)
 }
 
 /// per 1025AwakenEffect.json / DT_HathorEffectFigure.json Buff_HathorAngerActive_CritDmgUp = 0.30.
-pub(crate) fn crit_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn crit_bonus(
+    ctx: &crate::runtime_api::CriticalContext<'_>,
+) -> Result<ExactFraction, String> {
     if ctx.config.character_id != "character:1025" {
         return ExactFraction::new(0, 1);
     }

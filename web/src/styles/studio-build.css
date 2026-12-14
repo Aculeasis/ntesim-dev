@@ -196,21 +196,8 @@
   padding: 6px 0;
   font-variant-numeric: tabular-nums;
 }
-.build-stats th {
-  color: var(--muted);
-  text-align: left;
-  padding-bottom: 5px;
-}
-.build-stats table[aria-label='Build contributions'] td {
-  padding: 3px 0;
-}
 .build-stats tr + tr {
   border-top: 1px solid #ffffff0f;
-}
-.build-stats summary {
-  margin-top: 10px;
-  color: var(--muted);
-  cursor: pointer;
 }
 .stat-row [data-change='up'] {
   color: #7ce6b6;

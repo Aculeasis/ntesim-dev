@@ -62,7 +62,18 @@ export interface ActorStateDelta {
   fractional_resources?: Record<string, unknown>;
 }
 
+export interface CombatInspection {
+  slot: number;
+  atk: ExactFraction;
+  defense: ExactFraction | null;
+  crit_rate: ExactFraction;
+  crit_damage_bonus: ExactFraction;
+  damage_bonus: ExactFraction;
+  counters?: Record<string, ExactFraction>;
+}
+
 export interface StateFrame {
+  inspection?: CombatInspection[];
   timers?: { timer_def_id: number; expires_at_us: number }[] | null;
   time_us: number;
   boundary: { kind: 'initial' | 'final' } | { kind: 'event'; ordinal: number };

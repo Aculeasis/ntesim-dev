@@ -241,6 +241,10 @@ fn shinku_a6_applies_defense_ignore_and_rage_skill_ratio_bonus() {
     )];
     let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 3);
+    assert_eq!(
+        report["state_timeline"][0]["inspection"][0]["crit_rate"],
+        report["hit_receipts"][0]["crit_rate"]
+    );
     let receipts = report["hit_receipts"].as_array().unwrap();
     for (receipt, (packet_id, rate_milli)) in receipts.iter().zip([
         ("GE_Player_Shinku_Skill1_1_Damage", 320),

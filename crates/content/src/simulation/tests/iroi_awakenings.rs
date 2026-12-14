@@ -93,7 +93,7 @@ fn packet_kit_crit_bonus(req: &GameScenarioRequest, state: &GameSimulatorState) 
         owned_status_counts: &owned_status_counts,
         team_has_three_elements: false,
     };
-    crate::registry::crit_bonus(&ctx).unwrap()
+    crate::registry::crit_bonus(&(&ctx).into()).unwrap()
 }
 
 fn run_skill_heal(

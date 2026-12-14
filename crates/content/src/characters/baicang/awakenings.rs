@@ -119,7 +119,9 @@ pub(crate) fn damage_bonus(
 }
 
 /// Individual node Effect6: per 1023AwakenEffect.json / DT_CangEffectFigure.json Buff_Cang023_Level6_CritAdd = 0.30.
-pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn crit_rate_bonus(
+    ctx: &crate::runtime_api::CriticalContext<'_>,
+) -> Result<ExactFraction, String> {
     if ctx.config.character_id != "character:1023" {
         return ExactFraction::new(0, 1);
     }

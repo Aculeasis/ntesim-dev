@@ -53,6 +53,10 @@ fn dotted_horizon_counts_each_recipient_refreshes_at_cap_and_buffs_only_owner_su
     request.targets.push(second_target);
 
     let limits = ExecutionLimits::default();
+    let report = run_game_scenario(&request, &limits).unwrap();
+    let initial = &report["state_timeline"][0]["inspection"];
+    assert_eq!(initial[0]["crit_damage_bonus"], "39/50");
+    assert_eq!(initial[1]["crit_damage_bonus"], "9/10");
     let prepared = crate::simulation::validation::validate_and_resolve(&request, &limits).unwrap();
     let direct = prepared[0].as_deref().unwrap().clone();
     let mut chaos = direct.clone();

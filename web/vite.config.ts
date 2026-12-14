@@ -77,9 +77,27 @@ function studioPresets(): Plugin {
     },
   };
 }
+function retireOfflineWorker(): Plugin {
+  return {
+    name: 'ntesim-dev-worker',
+    apply: 'serve',
+    configureServer(server) {
+      // Answer update checks from an old release before Vite falls back to index.html.
+      server.middlewares.use((request, response, next) => {
+        if (request.url !== '/sw.js') return next();
+        response.writeHead(200, {
+          'Content-Type': 'text/javascript',
+          'Cache-Control': 'no-store',
+        });
+        response.end(readFileSync(path.join(root, 'web/dev-worker.js')));
+      });
+    },
+  };
+}
 function offline(): Plugin {
   return {
     name: 'ntesim-offline',
+    apply: 'build',
     closeBundle() {
       execFileSync(python, [path.join(root, 'tools/browser_distribution.py'), 'stage', out], {
         cwd: root,
@@ -128,6 +146,7 @@ export default defineConfig({
       exclude: [/[\\/]node_modules[\\/]/, /[\\/]\.?cache[\\/]/],
       babel: { compact: true },
     }),
+    retireOfflineWorker(),
     offline(),
   ],
   resolve: {
@@ -149,5 +168,11 @@ export default defineConfig({
   optimizeDeps: { exclude: ['@bokuweb/zstd-wasm'] },
   build: { outDir: out, emptyOutDir: true },
   worker: { format: 'es' },
-  server: { host: '127.0.0.1', port: 5173, strictPort: true, fs: { allow: [root] } },
+  server: {
+    host: '127.0.0.1',
+    port: 5173,
+    strictPort: true,
+    headers: { 'Cache-Control': 'no-store' },
+    fs: { allow: [root] },
+  },
 });

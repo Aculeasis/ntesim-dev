@@ -103,6 +103,15 @@ fn jiuyuan_fifth_normal_applies_pact_to_living_targets_even_when_damage_is_immun
     ordinary_chain(&mut req);
     req.relative_duration_us = 4_000_000;
     let report = super::support::run_completed(&req);
+    let stats = report["state_timeline"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|frame| frame["inspection"][0].as_object())
+        .next_back()
+        .unwrap();
+    assert_eq!(stats["atk"], "1050/1");
+    assert_eq!(stats["damage_bonus"], "0/1"); // A5 depends on the hit target.
     let fifth = &report["hit_receipts"][10];
     assert_eq!(
         crate::simulation::tests::support::hit_metadata(&report, fifth)["packet"]["damage_effect_id"],

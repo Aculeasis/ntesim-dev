@@ -33,24 +33,33 @@ export function Tooltip({ label, children }: { label: string; children?: ReactNo
   useEffect(() => {
     const host = ref.current?.closest<HTMLElement>('.hint,.stat-row');
     if (!host) return;
+    let anchor: DOMRect | undefined;
     const hide = () => {
+      anchor = undefined;
       setTarget(null);
       setPosition(null);
       host.removeAttribute('aria-describedby');
     };
     const show = () => {
+      anchor = host.getBoundingClientRect();
       setTarget(host);
       host.setAttribute('aria-describedby', id);
     };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') hide();
     };
+    const scroll = () => {
+      // Automatic scrolling can precede focus or affect an unrelated panel.
+      if (!anchor) return;
+      const { left, top } = host.getBoundingClientRect();
+      if (left !== anchor.left || top !== anchor.top) hide();
+    };
     host.addEventListener('pointerenter', show);
     host.addEventListener('pointerleave', hide);
     host.addEventListener('focusin', show);
     host.addEventListener('focusout', hide);
     document.addEventListener('keydown', key);
-    document.addEventListener('scroll', hide, true);
+    document.addEventListener('scroll', scroll, true);
     window.addEventListener('resize', hide);
     return () => {
       host.removeEventListener('pointerenter', show);
@@ -58,7 +67,7 @@ export function Tooltip({ label, children }: { label: string; children?: ReactNo
       host.removeEventListener('focusin', show);
       host.removeEventListener('focusout', hide);
       document.removeEventListener('keydown', key);
-      document.removeEventListener('scroll', hide, true);
+      document.removeEventListener('scroll', scroll, true);
       window.removeEventListener('resize', hide);
       host.removeAttribute('aria-describedby');
     };

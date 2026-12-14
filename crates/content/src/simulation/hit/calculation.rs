@@ -28,7 +28,8 @@ fn critical_parameters(
     };
     let base_crit_bonus = ExactFraction::from_ratio(actor_config.static_stats.crit_damage_bonus)?
         .add(buff_stat("crit_damage_bonus")?)?;
-    let kit_crit_bonus = crate::registry::crit_bonus(ctx)?;
+    let critical = ctx.into();
+    let kit_crit_bonus = crate::registry::crit_bonus(&critical)?;
     let packet_dot_crit_bonus = if packet
         .semantic_tags
         .contains(crate::characters::packet_semantics::DOT_DAMAGE_TAG)
@@ -43,8 +44,8 @@ fn critical_parameters(
         .add(modifiers.crit_damage_bonus)?;
     let base_cr = ExactFraction::from_ratio(actor_config.static_stats.crit_rate)?
         .add(buff_stat("crit_rate_bonus")?)?;
-    let kit_cr = crate::registry::crit_rate_bonus(ctx)?;
-    let gear_cr = crate::gear::crit_rate_bonus(ctx)?;
+    let kit_cr = crate::registry::crit_rate_bonus(&critical)?;
+    let gear_cr = crate::gear::crit_rate_bonus(ctx.config, &ctx.buff_stats)?;
     let proposed_cr = match packet.fixed_crit_rate {
         Some(rate) => rate,
         None => base_cr
@@ -56,13 +57,13 @@ fn critical_parameters(
     Ok((total_crit_bonus, proposed_cr))
 }
 
-pub(in crate::simulation) enum LiveBuffStats<'a> {
+pub(crate) enum LiveBuffStats<'a> {
     Cached(CachedActorModifiers<'a>),
     Computed(Vec<(&'a str, crate::formula::Ratio)>),
 }
 
 impl LiveBuffStats<'_> {
-    pub(in crate::simulation) fn view(&self) -> crate::runtime_api::BuffStats<'_> {
+    pub(crate) fn view(&self) -> crate::runtime_api::BuffStats<'_> {
         match self {
             Self::Cached(stats) => crate::runtime_api::BuffStats::Cached(stats.entries()),
             Self::Computed(stats) => crate::runtime_api::BuffStats::new(stats),
@@ -70,7 +71,7 @@ impl LiveBuffStats<'_> {
     }
 }
 
-pub(in crate::simulation) fn live_buff_stats<'a>(
+pub(crate) fn live_buff_stats<'a>(
     state: &crate::simulation::state::GameSimulatorState,
     actor_index: usize,
     buffs: &'a BuffManager,
@@ -154,33 +155,6 @@ fn static_damage_bonuses(
         .add(element_bonus)?
         .add(mental_bonus)?;
     Ok((total, element_bonus, mental_bonus))
-}
-
-fn team_damage_modifiers(
-    request: &crate::simulation::GameScenarioRequest,
-    state: &crate::simulation::state::GameSimulatorState,
-    target_count: usize,
-    packet: &crate::simulation::metadata::PacketMetadata,
-    mut modifiers: crate::runtime_api::HitModifiers,
-) -> Result<crate::runtime_api::HitModifiers, String> {
-    for (source_index, (source_config, source_actor)) in
-        request.actors.iter().zip(&state.actors).enumerate()
-    {
-        modifiers = crate::characters::team::modifiers(
-            &crate::runtime_api::RecipientContext {
-                source_index,
-                source_config,
-                source_actor,
-                team_actors: &state.actors,
-
-                time_us: state.current_time_us,
-                target_count,
-                packet: Some(packet),
-            },
-            modifiers,
-        )?;
-    }
-    Ok(modifiers)
 }
 
 fn resistance_layers(
@@ -268,7 +242,7 @@ pub(super) fn evaluate(
     let metadata = &delivery.metadata;
     let actor_config = &request.actors[actor_index];
     let actor = &state.actors[actor_index];
-    let target_count = state.targets.iter().filter(|t| t.hp_current > 0).count();
+    let target_count = state.living_target_count();
     let needs_owned_counts = crate::registry::reads_owned_status_counts(&actor_config.character_id);
     let owned_status_counts_storage;
     let owned_status_counts = if needs_owned_counts {
@@ -333,7 +307,13 @@ pub(super) fn evaluate(
         })
         .copied()
         .unwrap_or(target.resistance);
-    modifiers = team_damage_modifiers(request, state, target_count, &metadata.packet, modifiers)?;
+    modifiers = crate::characters::team::combat_modifiers(
+        request,
+        state,
+        target_count,
+        Some(&metadata.packet),
+        modifiers,
+    )?;
 
     let team_has_three_elements = state.team_has_three_elements()?;
 

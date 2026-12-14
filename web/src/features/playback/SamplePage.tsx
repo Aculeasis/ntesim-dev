@@ -5,14 +5,14 @@ import { firstExecution, type TrialResult } from '../../domain/contracts/trials'
 import type { SourceExecution } from '../../domain/contracts/source';
 import type { SimulationController } from '../../infrastructure/worker/controller';
 import { errorMessage } from '../../components/ui/format';
+import { ReplayPanel } from './ReplayPanel';
 import { validateObservations } from '../../domain/reports/validation';
 import { usePlayback } from './usePlayback';
+import { ReplayPlayer } from './ReplayPlayer';
 import { ReplayStage } from './ReplayStage';
+import { RotationLanes } from './RotationLanes';
 import { EventLog } from './EventLog';
-import { SourceView } from '../../components/ui/SourceView';
 import { StatePanel } from './StatePanel';
-import { ReportTools } from '../results/ReportTools';
-import type { ExportFile } from '../import-export/ExportDialog';
 export function SamplePage({
   interval,
   result,
@@ -20,7 +20,6 @@ export function SamplePage({
   running,
   controller,
   onBusy,
-  onExport,
 }: {
   interval?: DamageInterval;
   result: TrialResult;
@@ -28,7 +27,6 @@ export function SamplePage({
   running: boolean;
   controller: () => SimulationController;
   onBusy: (value: boolean) => void;
-  onExport: (file: ExportFile) => void;
 }) {
   const [execution, setExecution] = useState<SourceExecution>(() => firstExecution(result)),
     [seed, setSeed] = useState(result.report.seed),
@@ -36,6 +34,7 @@ export function SamplePage({
     [error, setError] = useState('');
   const { request, report } = execution;
   const playback = usePlayback(request, report, visible);
+  const [compact, setCompact] = useState(true);
   const [focus, setFocus] = useState('');
   const inspect = useEffectEvent((interval: DamageInterval) => {
     const point = inspectDamage(playback.model.events, playback.model.horizon, interval);
@@ -103,58 +102,40 @@ export function SamplePage({
   };
   return (
     <>
-      <section className="panel sample-panel" id="sample">
-        <div className="panel-heading">
-          <h2>Combat playback · Seed {report.seed}</h2>
-          <label>
-            Seed{' '}
-            <select id="sample-seed" value={seed} onChange={(e) => setSeed(Number(e.target.value))}>
-              {result.samples.map((s) => (
-                <option key={s.seed} value={s.seed}>
-                  {s.seed}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="sample-actions">
-            <button type="button" id="load-sample" disabled={running || busy} onClick={load}>
-              Load sample
-            </button>
-            <button
-              type="button"
-              aria-label="Relative combat time"
-              aria-pressed={playback.timeBasis === 'relative'}
-              onClick={() =>
-                playback.setTimeBasis(playback.timeBasis === 'absolute' ? 'relative' : 'absolute')
-              }
-            >
-              {playback.timeLabel} time
-            </button>
-          </div>
-        </div>
-        {error && <p role="alert">{error}</p>}
-        {focus && (
-          <div className="interval-note" role="status">
-            {focus}
-            <button aria-label="Dismiss interval" onClick={() => setFocus('')}>
-              ×
-            </button>
-          </div>
-        )}
-        <ReplayStage playback={playback} />
-      </section>
-      <EventLog key={`event-log-${report.seed}`} playback={playback} />
-      <SourceView execution={execution} event={playback.state.last} />
-      <StatePanel playback={playback} />
-      <ReportTools
-        key={`report-tools-${report.seed}`}
-        compiled={result.compiled}
-        execution={execution}
-        controller={controller}
+      <ReplayPlayer
+        playback={playback}
+        samples={result.samples}
+        seed={seed}
+        onSeed={setSeed}
+        onLoad={load}
         disabled={running || busy}
-        onBusy={onBusy}
-        onExport={onExport}
       />
+      {error && <p role="alert">{error}</p>}
+      {focus && (
+        <div className="interval-note" role="status">
+          {focus}
+          <button aria-label="Dismiss interval" onClick={() => setFocus('')}>
+            ×
+          </button>
+        </div>
+      )}
+      <ReplayPanel id="party">
+        <section
+          className="panel sample-panel"
+          id="sample"
+          aria-label={`Replay for seed ${report.seed}`}
+        >
+          <ReplayStage playback={playback} />
+        </section>
+      </ReplayPanel>
+      <RotationLanes
+        compact={compact}
+        setCompact={setCompact}
+        key={`rotation-${report.seed}`}
+        playback={playback}
+      />
+      <StatePanel key={report.seed} playback={playback} />
+      <EventLog key={`event-log-${report.seed}`} playback={playback} execution={execution} />
     </>
   );
 }

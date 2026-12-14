@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createReplay } from '../src/domain/replay/model.ts';
-import { applyActorDelta } from '../src/domain/reports/timeline-fold.ts';
+import { applyActorDelta, buffAt } from '../src/domain/reports/timeline-fold.ts';
 import { actionMarker } from '../src/features/playback/RotationLanes';
 import { ReplayStage } from '../src/features/playback/ReplayStage.tsx';
+import { StatePanel } from '../src/features/playback/StatePanel.tsx';
 import { usePlayback } from '../src/features/playback/usePlayback.ts';
 
 export function checkReplayMeters(wasm, compileNte, engine) {
@@ -35,6 +36,13 @@ export function checkReplayMeters(wasm, compileNte, engine) {
   assert.equal((markup.match(/role="meter" aria-label="Cycle"/g) ?? []).length, 4);
   assert.match(markup, /aria-valuemax="100" aria-valuenow="37"/);
   assert.match(markup, /transform:scaleX\(0\.37\)/);
+  assert.doesNotMatch(markup, /Initial state/);
+  function BetweenEvents() {
+    const playback = usePlayback(request, report, true);
+    return createElement(StatePanel, { playback: { ...playback, state: model.cursorAt(2534000) } });
+  }
+  const header = renderToStaticMarkup(createElement(BetweenEvents)).replace(/<[^>]*>/g, '');
+  assert.match(header, /Absolute 2\.534s · Team \/ system · State \d+/);
   checkReplayInitialEnergy(engine);
   checkReplayStructuralHp(engine);
 }
@@ -92,10 +100,49 @@ function checkReplayStructuralHp(engine) {
 }
 
 export function checkReplayStateValidation(request, report) {
+  // A report may already include a time-zero hit in its initial receipt prefix.
+  const withInitialHit = structuredClone(report);
+  const hit = withInitialHit.hit_receipts[0];
+  assert.equal(hit.time_us, 0);
+  for (const frame of withInitialHit.state_timeline) {
+    if (frame.hits_end) break;
+    frame.hits_end = 1;
+  }
+  const replay = createReplay(request, withInitialHit);
+  const initial = replay.stateAt(0, 0);
+  assert.equal(initial.damage, hit.rounded_damage);
+  assert.equal(replay.stateAt(replay.horizon).damage, report.total_damage_dealt);
+  assert.deepEqual(replay.stateAt(0, 0), initial);
+
+  const stacked = {
+    stacks: 3,
+    duration: { kind: 'timed', expires_at_us: 1000, duration_us: 1000 },
+  };
+  const decay = { decay_policy: 'one_by_one' };
+  const current = buffAt(stacked, decay, 2100);
+  assert.equal(current.stacks, 1);
+  assert.equal(current.duration.expires_at_us, 3000);
+  assert.equal(buffAt(stacked, decay, 3000), undefined);
+  assert.equal(stacked.stacks, 3);
   assert.ok((report.buff_catalog?.length ?? 0) > 0);
   const badBuffCatalog = structuredClone(report);
   badBuffCatalog.buff_catalog[0].id = '';
   assert.throws(() => createReplay(request, badBuffCatalog), /buff_catalog contains invalid/);
+  const invalid = structuredClone(report);
+  const definition = invalid.buff_catalog[0];
+  definition.stat_modifiers = { damage_bonus: '1/0' };
+  assert.throws(() => createReplay(request, invalid), /fraction/);
+  definition.stat_modifiers = report.buff_catalog[0].stat_modifiers;
+  definition.recipient = { type: 'specific_actor', target: request.actors.length };
+  assert.throws(() => createReplay(request, invalid), /buff_catalog contains invalid/);
+  definition.recipient = report.buff_catalog[0].recipient;
+  const inspection = invalid.state_timeline[0].inspection[0];
+  for (const counters of [['1/1'], { count: '-1/2' }, { count: `1/${1n << 4096n}` }]) {
+    inspection.counters = counters;
+    assert.throws(() => createReplay(request, invalid), /inspection counter/);
+  }
+  inspection.counters = { count: `1/${1n << 4095n}` };
+  assert.doesNotThrow(() => createReplay(request, invalid));
   const snapshotOnEvent = structuredClone(report);
   snapshotOnEvent.state_timeline[1].buffs = [];
   assert.throws(() => createReplay(request, snapshotOnEvent), /buff_diff instead of buffs/);
@@ -136,6 +183,14 @@ export function checkReplayStateValidation(request, report) {
 }
 
 export function checkStudioReplayValidation(presetId, execution) {
+  if (presetId === 'zankou-break') {
+    const invalid = structuredClone(execution.report);
+    const target = invalid.state_timeline[0].targets[0];
+    delete target.break_state.gauge;
+    assert.throws(() => createReplay(execution.request, invalid), /fraction/);
+    target.break_state.gauge = '31/1';
+    assert.throws(() => createReplay(execution.request, invalid), /Break gauge/);
+  }
   if (presetId === 'lacrimosa-quickswap') {
     const nightmare = execution.report.metadata_catalog.findIndex(
       (entry) => entry.packet.damage_effect_id === 'GE_Player_Lacrimosa_Blood_Damage',

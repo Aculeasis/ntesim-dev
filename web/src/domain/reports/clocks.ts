@@ -156,6 +156,11 @@ export class ClockIndex {
         throw new Error('Action timer inspection requires native action-clock observations.');
     }
   }
+  // Shields and Broken record absolute deadlines projected at the last frame.
+  projectedRemaining(domain: ClockDomain, deadlineUs: number, frameUs: number, cursorUs: number) {
+    const elapsed = this.elapsedAt(domain, cursorUs) - this.elapsedAt(domain, frameUs);
+    return deadlineUs - frameUs - elapsed;
+  }
   pausedAt(absoluteUs: number): boolean {
     return this.world.pausedAt(this.cursor(absoluteUs));
   }

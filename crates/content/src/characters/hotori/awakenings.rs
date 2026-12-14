@@ -25,9 +25,35 @@ fn mode_records(actor: &crate::simulation::state::ActorRuntime, now_us: u64) -> 
     }
 }
 
+pub(crate) fn general_modifiers(
+    config: &crate::simulation::GameActorConfig,
+    actor: &crate::simulation::state::ActorRuntime,
+    now: u64,
+    mut value: crate::runtime_api::HitModifiers,
+) -> Result<crate::runtime_api::HitModifiers, String> {
+    let Some(records_n) = mode_records(actor, now) else {
+        return Ok(value);
+    };
+
+    // per 1052AwakenEffect.json / DT_JinEffectFigure.json Jin_lv1_Damup = 0.12
+    if config.awakening.has_effect(1) && records_n > 0 {
+        let a1_bonus = PARAMETERS
+            .a1_damage_per_recorded_skill
+            .mul(ExactFraction::new(records_n as u128, 1)?)?;
+        value = value.add_damage(a1_bonus)?;
+    }
+
+    // per 1052AwakenEffect.json / DT_JinEffectFigure.json Jin_lv2_TimeDamUp = 0.20
+    if config.awakening.has_effect(2) {
+        value = value.add_damage(PARAMETERS.a2_time_stop_damage_bonus)?;
+    }
+
+    Ok(value)
+}
+
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
-    mut dmg_bonus: crate::runtime_api::HitModifiers,
+    dmg_bonus: crate::runtime_api::HitModifiers,
 ) -> Result<crate::runtime_api::HitModifiers, String> {
     let actor_config = ctx.config;
 
@@ -35,24 +61,7 @@ pub(crate) fn damage_bonus(
         return Ok(dmg_bonus);
     }
 
-    let Some(records_n) = mode_records(ctx.actor, ctx.time_us) else {
-        return Ok(dmg_bonus);
-    };
-
-    // per 1052AwakenEffect.json / DT_JinEffectFigure.json Jin_lv1_Damup = 0.12
-    if actor_config.awakening.has_effect(1) && records_n > 0 {
-        let a1_bonus = PARAMETERS
-            .a1_damage_per_recorded_skill
-            .mul(ExactFraction::new(records_n as u128, 1)?)?;
-        dmg_bonus = dmg_bonus.add_damage(a1_bonus)?;
-    }
-
-    // per 1052AwakenEffect.json / DT_JinEffectFigure.json Jin_lv2_TimeDamUp = 0.20
-    if actor_config.awakening.has_effect(2) {
-        dmg_bonus = dmg_bonus.add_damage(PARAMETERS.a2_time_stop_damage_bonus)?;
-    }
-
-    Ok(dmg_bonus)
+    general_modifiers(ctx.config, ctx.actor, ctx.time_us, dmg_bonus)
 }
 
 /// per 1052AwakenEffect.json / DT_JinEffectFigure.json Jin_lv6_TimeDef = 0.30.

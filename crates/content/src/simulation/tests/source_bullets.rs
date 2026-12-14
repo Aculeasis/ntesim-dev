@@ -24,6 +24,18 @@ fn source_bullets_keeps_two_normal_marker_cycles_and_cap_without_rng_draws() {
             ),
         );
         let result = run(&text);
+        let observations = result
+            .report
+            .state_timeline
+            .iter()
+            .flat_map(|frame| &frame.inspection)
+            .map(|entry| entry.counters["bullets"].numerator.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            observations.first().unwrap().parse::<i32>().unwrap(),
+            initial
+        );
+        assert_eq!(observations.last().unwrap().parse::<i32>().unwrap(), second);
         let baseline = run(&source(
             &format!("start_bullets={initial}"),
             "jiuyuan attack:5; jiuyuan attack:5;",

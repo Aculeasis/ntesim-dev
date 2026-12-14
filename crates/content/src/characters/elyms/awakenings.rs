@@ -168,7 +168,9 @@ pub(crate) fn damage_bonus(
     Ok(modifiers)
 }
 
-pub(crate) fn crit_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn crit_bonus(
+    ctx: &crate::runtime_api::CriticalContext<'_>,
+) -> Result<ExactFraction, String> {
     if ctx.config.character_id != "character:1090" {
         return ExactFraction::new(0, 1);
     }

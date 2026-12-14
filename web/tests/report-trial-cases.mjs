@@ -1,5 +1,8 @@
 import { wasmBytes } from './fixtures/wasm.ts';
 import assert from 'node:assert/strict';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { SamplePage } from '../src/features/playback/SamplePage.tsx';
 import { SimulationController, SourceTrialError } from '../src/infrastructure/worker/controller.ts';
 import {
   installControlledTrialWorker,
@@ -93,7 +96,14 @@ export async function checkTrialIdentity(engine) {
   setExecutionSeed(wide, String(start));
   wide.compiled.request.seed = String(start);
   wide.samples.forEach((s, i) => (s.seed = String(start + BigInt(i))));
-  assert.deepEqual((await read(wide)).result.samples, wide.samples);
+  const imported = (await read(wide)).result;
+  assert.deepEqual(imported.samples, wide.samples);
+  const replay = renderToStaticMarkup(
+    createElement(SamplePage, { result: imported, visible: true }),
+  );
+  assert.match(replay, /id="sample-seed"[^>]*disabled/);
+  assert.match(replay, /id="load-sample"[^>]*disabled/);
+  assert.ok(replay.includes(`Replay for seed ${start}`));
   await rejectEdits(wide, [
     (v) => (v.samples[1].seed = v.samples[0].seed),
     (v) => (v.samples[2].seed = '18446744073709551616'),

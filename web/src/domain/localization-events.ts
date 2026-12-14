@@ -2,7 +2,7 @@ import type { ExactFraction } from './contracts/ratio';
 import type { ActorState, HitReceipt, TraceEvent, TraceEventPayload } from './contracts/report';
 import { energySourceDetails } from './reports/energy-sources';
 import { resolveOwnerSlot } from './reports/event-owner';
-import { fraction } from './reports/statistics';
+import { fraction, RATIONAL_PATTERN } from './reports/statistics';
 
 export interface EventLocalizationContext {
   hasMessage(key: string): boolean;
@@ -18,7 +18,7 @@ function formatScalar(value: ExactFraction | undefined) {
   if (!value) return '0';
   const slash = value.indexOf('/');
   if (slash > 0 && value.slice(slash + 1) === '1') return value.slice(0, slash);
-  return value;
+  return formatNumber(fraction(value));
 }
 
 function formatNumber(value: number, maxDecimals = 3) {
@@ -74,6 +74,7 @@ function resolveActionLabel(ctx: EventLocalizationContext, ev: TraceEvent) {
 
 function pushPayloadSummary(
   ctx: EventLocalizationContext,
+  kind: string,
   data: TraceEventPayload,
   states: ActorStates,
   parts: string[],
@@ -86,7 +87,10 @@ function pushPayloadSummary(
   if (data.reaction) parts.push(data.reaction);
   if (data.element) parts.push(data.element);
   if (data.input) parts.push(data.input);
-  if (data.reason) parts.push(data.reason);
+  if (data.reason) {
+    const grant = kind === 'shinku_fading_reason_grant' && RATIONAL_PATTERN.test(data.reason);
+    parts.push(grant ? 'Fading Reason +' + formatScalar(data.reason) : data.reason);
+  }
   if (data.cause) parts.push(data.cause);
   if (data.condition) parts.push(`${data.condition}${data.outcome ? `=${data.outcome}` : ''}`);
   else if (data.outcome) parts.push(data.outcome);
@@ -102,7 +106,7 @@ function pushPayloadSummary(
   if (data.stacks !== undefined) {
     parts.push(
       data.max_stacks !== undefined
-        ? `stacks ${data.stacks}/${data.max_stacks}`
+        ? `stacks ${data.stacks} of ${data.max_stacks}`
         : `stacks ${data.stacks}`,
     );
   }
@@ -112,12 +116,10 @@ function pushPayloadSummary(
   if (data.remaining !== undefined) parts.push(`remaining ${data.remaining}`);
   if (data.duration_us !== undefined) parts.push(`duration ${formatSeconds(data.duration_us)}s`);
   if (data.delay_us !== undefined) parts.push(`delay ${formatSeconds(data.delay_us)}s`);
-  if (data.gross !== undefined || data.applied !== undefined) {
-    const gross = data.gross ?? 0;
-    const applied = data.applied ?? 0;
-    const overflow = data.overflow !== undefined ? `, overflow ${data.overflow}` : '';
-    parts.push(`gross ${gross}, applied ${applied}${overflow}`);
-  } else if (data.amount !== undefined) parts.push(`amount ${data.amount}`);
+  if (data.gross !== undefined) parts.push(`gross ${data.gross}`);
+  if (data.applied !== undefined) parts.push(`applied ${data.applied}`);
+  if (data.overflow !== undefined) parts.push(`overflow ${data.overflow}`);
+  if (data.amount !== undefined) parts.push(`amount ${data.amount}`);
   if (data.delivered_damage !== undefined) parts.push(`damage ${data.delivered_damage}`);
   if (data.absorbed_by_shields !== undefined && Number(data.absorbed_by_shields) > 0) {
     parts.push(`shield absorbed ${data.absorbed_by_shields}`);
@@ -134,7 +136,7 @@ function pushPayloadSummary(
   if (data.damage_bonus) parts.push(`DMG +${formatPercent(data.damage_bonus)}%`);
   if (data.mental_damage_bonus)
     parts.push(`Mental DMG +${formatPercent(data.mental_damage_bonus)}%`);
-  if (data.exact_amount) parts.push(`exact ${formatScalar(data.exact_amount)}`);
+  if (data.exact_amount) parts.push(`amount ${formatScalar(data.exact_amount)}`);
   if (data.exact_delta) parts.push(`delta ${formatScalar(data.exact_delta)}`);
   if (data.recipients?.length) {
     parts.push(`to ${data.recipients.map((slot) => ctx.actor(slot, states)).join(', ')}`);
@@ -165,7 +167,7 @@ function formatFallbackDetail(
       `${ctx.skill(hitAbilityId ?? '')} on target ${hit.target_index + 1} (${hit.rounded_damage})`,
     );
   }
-  if (ev.data) pushPayloadSummary(ctx, ev.data, states, parts);
+  if (ev.data) pushPayloadSummary(ctx, ev.event_kind, ev.data, states, parts);
   if (parts.length > 0) return parts.join(' · ');
   return actionLabel || humanizeKind(ev.event_kind);
 }
@@ -253,7 +255,7 @@ export function formatTraceEvent(
       action: mode,
       recipient: ctx.actor(recipientSlot, states),
       atk: formatScalar(data.exact_raw),
-      ratio: data.atk_ratio ?? '0/1',
+      ratio: formatScalar(data.atk_ratio),
       gross: data.gross ?? 0,
       applied: data.applied ?? 0,
       overflow: data.overflow ?? 0,
@@ -266,19 +268,21 @@ export function formatTraceEvent(
   ) {
     detail = ctx.text('firefliesDetail', {
       actor: ev.to_actor !== undefined ? ctx.actor(ev.to_actor, states) : actor,
-      admitted: String(data.admitted ?? true),
       stacks: data.stacks ?? 0,
     });
   } else if (ev.event_kind === 'fireflies_stack_expired' && data?.stacks !== undefined) {
     detail = ctx.text('firefliesExpiredDetail', { stacks: data.stacks });
   } else if (ev.event_kind === 'actor_shield_expired' && data?.count !== undefined) {
     detail = ctx.text('shieldExpiredDetail', { count: data.count });
-  } else if (ev.event_kind === 'max_hp_stack_expired' && data) {
+  } else if (
+    ev.event_kind === 'max_hp_stack_expired' &&
+    data?.hp_max_before !== undefined &&
+    data.hp_max !== undefined
+  ) {
     detail = ctx.text('maxHpExpiredDetail', {
       actor: ev.to_actor !== undefined ? ctx.actor(ev.to_actor, states) : actor,
-      before: data.hp_before ?? 0,
-      after: data.hp_after ?? 0,
-      hpMax: data.hp_max ?? 0,
+      before: data.hp_max_before,
+      after: data.hp_max,
     });
   } else if (ev.energy_fanout) {
     const fanout = ev.energy_fanout;
@@ -287,17 +291,17 @@ export function formatTraceEvent(
         ctx.text('energyFanoutRecipient', {
           actor: ctx.actor(r.recipient_actor_index, states),
           amount: r.gross,
-          distribution: r.distribution ?? '1/1',
+          distribution: r.distribution ? formatScalar(r.distribution) : '1',
           energy: r.energy_after,
           overflow: r.overflow,
-          carryBefore: r.charge_remainder_before ?? '0/1',
-          carryAfter: r.charge_remainder_after ?? '0/1',
+          carryBefore: formatScalar(r.charge_remainder_before),
+          carryAfter: formatScalar(r.charge_remainder_after),
         }),
       )
       .join('; ');
     detail = ctx.text('energyFanoutDetail', {
       source: energySourceDetails(fanout.source, ev.event_kind).label,
-      base: fanout.base ?? 'flat',
+      base: fanout.base ? formatScalar(fanout.base) : 'flat',
       actor: ctx.actor(fanout.source_actor_index, states),
       recipients,
     });
@@ -308,16 +312,19 @@ export function formatTraceEvent(
       actor: ctx.actor(energy.recipient_actor_index, states),
       energy: energy.energy_after,
       overflow: energy.overflow,
-      basis: energy.charge_basis ?? energy.hit_basis?.base ?? 'flat',
-      carryBefore: energy.charge_remainder_before ?? '0',
-      carryAfter: energy.charge_remainder_after ?? '0',
+      basis:
+        energy.charge_basis || energy.hit_basis
+          ? formatScalar(energy.charge_basis ?? energy.hit_basis?.base)
+          : 'flat',
+      carryBefore: formatScalar(energy.charge_remainder_before),
+      carryAfter: formatScalar(energy.charge_remainder_after),
     });
   } else if (energy?.source === 'ability_cost') {
     detail = ctx.text('energySpendDetail', {
       ability: ctx.skill(energy.ability_id),
       spent: energy.spent,
       energy: energy.energy_after,
-      carry: energy.charge_remainder_after ?? '0',
+      carry: formatScalar(energy.charge_remainder_after),
     });
   } else {
     detail = formatFallbackDetail(ctx, ev, states, hit, hitAbilityId, action);

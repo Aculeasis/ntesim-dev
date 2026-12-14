@@ -1,8 +1,43 @@
 import assert from 'node:assert/strict';
 import { createReplay } from '../src/domain/replay/model.ts';
 import { ClockIndex } from '../src/domain/reports/clocks.ts';
+import { activeTimers, effects } from '../src/features/playback/inspection.ts';
+import { readFileSync } from 'node:fs';
 
 export function checkReplayClocks(engine, report) {
+  function replay(source) {
+    const { compiled } = engine.compileSource(source);
+    const result = engine.runSourceSample({ compiled, seed: 42 });
+    return createReplay(result.request, result.report);
+  }
+  const adler = replay(`options iteration=1 duration=32 crit=fixed;
+    adler char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
+    target hp=100000000 def=0 resist%=0;
+    incoming adler at=20 damage=1000; active adler; adler skill;`);
+  const hp = adler.stateAt(0, 0).native.actors[0].hp;
+  const gap = adler.inspectedState(adler.stateAt(15_000_000));
+  assert.equal(gap.last.kind, 'actor_shield_expired');
+  assert.equal(gap.time, 15_000_000);
+  assert.equal(gap.native.actors[0].hp, hp);
+  assert.equal(adler.stateAt(20_000_000).native.actors[0].hp, hp - 1000);
+  const mint = replay(`options iteration=1 duration=20 crit=fixed;
+    mint char lvl=80/80 awakening=5 talent=1,1,1 qte=1;
+    target hp=100000000 def=0 resist%=0;
+    active mint; mint skill; wait_until(15); mint attack;`);
+  assert.equal(effects(mint, mint.stateAt(2_000_000), 0, false).expired, false);
+  assert.equal(effects(mint, mint.stateAt(8_000_000), 0, false).expired, true);
+  const dash = replay(
+    readFileSync(new URL('../../examples/stamina-dodge-cycles.nte', import.meta.url), 'utf8'),
+  );
+  assert.deepEqual(activeTimers(dash, dash.stateAt(100_000), null), [
+    { key: 'stamina_recovery', remainingUs: 1_900_000 },
+  ]);
+  for (const current of ['-1/1', '41/1']) {
+    const invalid = structuredClone(dash.report);
+    invalid.state_timeline.find((f) => f.boundary.kind === 'event' && f.stamina).stamina.current =
+      current;
+    assert.throws(() => createReplay(dash.request, invalid), /Invalid stamina/);
+  }
   const stoppedClocks = new ClockIndex({
     ...report,
     absolute_elapsed_us: 50_000_000,
@@ -44,6 +79,11 @@ export function checkReplayClocks(engine, report) {
   for (const cursor of [38_000_000, 41_000_000, 38_000_000]) {
     assert.equal(stoppedClocks.relativeAt(cursor), 35_000_000);
     assert.equal(stoppedClocks.objectAt(cursor), cursor);
+    // Broken and shields use the frame's absolute projection while world time is paused.
+    assert.equal(
+      stoppedClocks.projectedRemaining({ kind: 'world' }, 39_000_000, 34_000_000, cursor),
+      4_000_000,
+    );
     assert.equal(
       stoppedClocks.elapsedAt({ kind: 'world' }, cursor) - stoppedClocks.relativeAt(35_000_000),
       0,

@@ -4,6 +4,49 @@ use ntesim_core::kernel::state::wide_fraction;
 use num_rational::BigRational;
 
 impl crate::simulation::state::GameSimulatorState {
+    /// Apply only the owner rules that do not require a packet or a particular target.
+    pub(crate) fn inspection_modifiers(
+        &self,
+        config: &crate::simulation::GameActorConfig,
+        slot: usize,
+        value: crate::runtime_api::HitModifiers,
+    ) -> Result<crate::runtime_api::HitModifiers, String> {
+        let actor = &self.actors[slot];
+        let now = self.current_time_us;
+        match &actor.character {
+            RuntimeState::Daffodil(_) => {
+                super::daffodil::awakenings::general_modifiers(actor, now, value)
+            }
+            RuntimeState::Exe(owner) => {
+                value.add_damage(super::exe::passives::stack_damage(owner)?)
+            }
+            RuntimeState::Hathor(_) => {
+                super::hathor::awakenings::general_modifiers(config, actor, value)
+            }
+            RuntimeState::Hotori(_) => {
+                super::hotori::awakenings::general_modifiers(config, actor, now, value)
+            }
+            RuntimeState::Iroi(_) => {
+                super::iroi::awakenings::general_modifiers(config, actor, value)
+            }
+            RuntimeState::Jiuyuan(_) => {
+                let counts =
+                    crate::simulation::state::owned_status_counts(&self.buffs, &self.targets, slot);
+                super::jiuyuan::awakenings::general_modifiers(config, &counts, value)
+            }
+            RuntimeState::Linko(_) => super::linko::awakenings::general_modifiers(config, value),
+            RuntimeState::Nanally(_) => {
+                super::nanally::awakenings::general_modifiers(config, value)
+            }
+            RuntimeState::Shinku(owner) => super::shinku::awakenings::general_modifiers(
+                config,
+                owner.surging_crimson_until_us > now,
+                value,
+            ),
+            _ => Ok(value),
+        }
+    }
+
     pub(crate) fn live_owner_modifier_us(&self, index: usize, name: &str) -> Result<u64, String> {
         let actor = &self.actors[index];
         if let RuntimeState::Exe(state) = &actor.character
@@ -129,6 +172,27 @@ impl RuntimeState {
             (Self::Sakiri(_), "team_atk") => Some("Sagiri_QDamUp_AtkAdd"),
             (Self::Zero(_), "support_atk") => Some("Buff_Female051_Level5"),
             _ => None,
+        }
+    }
+
+    /// Script-visible balances without a pool ledger in actor summaries.
+    pub(crate) fn inspection_counters(&self) -> &'static [&'static str] {
+        match self {
+            Self::Akane(_) => &["string"],
+            Self::Aurelia(_) => &["crescendo"],
+            Self::Baicang(_) => &["words"],
+            Self::Elyms(_) => &[
+                "connection",
+                "optical_illusion",
+                "consumed_stacks",
+                "on_the_line",
+            ],
+            Self::Exe(_) => &["frames", "rating", "echoes"],
+            Self::Iroi(_) => &["moon"],
+            Self::Jiuyuan(_) => &["bullets"],
+            Self::Shinku(_) => &["crimson_judgment", "menacing_gaze"],
+            Self::Zankou(_) => &["kindling"],
+            _ => &[],
         }
     }
 
@@ -258,12 +322,6 @@ impl RuntimeState {
                 .ok_or("Chiz Loans require the financial model")?
                 .current()
                 .clone()),
-            Self::Linko(_) if name == "modulation" => {
-                wide_fraction(crate::simulation::ExactFraction::new(100, 1)?)
-            }
-            Self::Zankou(state) if name == "kindling" => wide_fraction(
-                crate::simulation::ExactFraction::new(u128::from(state.kindling_stacks), 1)?,
-            ),
             Self::Akane(state) if name == "string" => wide_fraction(
                 crate::simulation::ExactFraction::new(u128::from(state.string_energy), 1)?,
             ),

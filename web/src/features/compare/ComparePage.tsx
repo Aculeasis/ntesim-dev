@@ -183,31 +183,3 @@ export function ComparePage({
     </div>
   );
 }
-
-export function PinBaseline({
-  history,
-  busy,
-  onCompare,
-}: {
-  history: HistoryState;
-  busy: boolean;
-  onCompare: () => void;
-}) {
-  return (
-    <button
-      id="pin-baseline"
-      disabled={!history.current || history.saving || busy}
-      onClick={async () => {
-        if (!history.current) return;
-        await history.pin(history.current.id);
-        onCompare();
-      }}
-    >
-      {history.saving
-        ? 'Saving…'
-        : history.current && history.a?.id === history.current.id
-          ? 'Baseline pinned'
-          : 'Set as baseline'}
-    </button>
-  );
-}

@@ -24,6 +24,18 @@ pub(crate) struct State {
     pub(crate) heavy_resume: Option<usize>,
 }
 
+pub(crate) fn general_modifiers(
+    config: &crate::simulation::GameActorConfig,
+    mut value: crate::runtime_api::HitModifiers,
+) -> Result<crate::runtime_api::HitModifiers, String> {
+    // per 1010AwakenEffect.json / DT_NanallyEffectFigure.json Nanally_LvExtraFarTarget = 0.15
+    if config.awakening.has_resonance_6() {
+        value = value.add_damage(PARAMETERS.resonance_damage_bonus)?;
+    }
+
+    Ok(value)
+}
+
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     mut dmg_bonus: crate::runtime_api::HitModifiers,
@@ -41,16 +53,13 @@ pub(crate) fn damage_bonus(
         dmg_bonus = dmg_bonus.add_damage(PARAMETERS.a4_underboss_damage_bonus)?;
     }
 
-    // per 1010AwakenEffect.json / DT_NanallyEffectFigure.json Nanally_LvExtraFarTarget = 0.15
-    if actor_config.awakening.has_resonance_6() {
-        dmg_bonus = dmg_bonus.add_damage(PARAMETERS.resonance_damage_bonus)?;
-    }
-
-    Ok(dmg_bonus)
+    general_modifiers(ctx.config, dmg_bonus)
 }
 
 /// per DT_NanallyEffectFigure.json Nanally_CritDamageUp = 0.30.
-pub(crate) fn crit_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn crit_bonus(
+    ctx: &crate::runtime_api::CriticalContext<'_>,
+) -> Result<ExactFraction, String> {
     if ctx.config.character_id != "character:1010" {
         return ExactFraction::new(0, 1);
     }

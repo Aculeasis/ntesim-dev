@@ -682,6 +682,10 @@ fn mint_a4_crit_rate_single_vs_multi_target() {
     let hits_single = report_single["hit_receipts"].as_array().unwrap();
     // At static 0 crit rate, with A4 on single target: proposed_cr = 12/100 = 3/25
     assert_eq!(hits_single[0]["crit_rate"], json!("3/25"));
+    assert_eq!(
+        report_single["state_timeline"][0]["inspection"][0]["crit_rate"],
+        "3/25"
+    );
 
     let mut req_multi = req_single.clone();
     let mut target2 = req_multi.targets[0].clone();
@@ -691,6 +695,10 @@ fn mint_a4_crit_rate_single_vs_multi_target() {
     let hits_multi = report_multi["hit_receipts"].as_array().unwrap();
     // With 2 targets, A4 does NOT activate: proposed_cr = 0
     assert_eq!(hits_multi[0]["crit_rate"], json!("0/1"));
+    assert_eq!(
+        report_multi["state_timeline"][0]["inspection"][0]["crit_rate"],
+        "0/1"
+    );
 }
 
 #[test]

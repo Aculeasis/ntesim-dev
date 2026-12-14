@@ -59,7 +59,7 @@ export function usePlayback(
     timeRef.current = Math.max(0, Math.min(model.horizon, time));
     setCursor({ time: timeRef.current, limit });
   };
-  const state = useMemo(() => model.stateAt(cursor.time, cursor.limit), [model, cursor]);
+  const state = useMemo(() => model.cursorAt(cursor.time, cursor.limit), [model, cursor]);
   const step = (direction: number) => {
     const count = Math.max(0, Math.min(model.events.length, state.count + direction));
     seek(count ? model.events[count - 1].time : 0, count);

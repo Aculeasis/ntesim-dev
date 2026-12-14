@@ -212,7 +212,10 @@ impl EnergyPolicy for Kit {
 }
 
 impl CharacterKit for Kit {
-    fn crit_rate_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+    fn crit_rate_bonus(
+        &self,
+        ctx: &crate::runtime_api::CriticalContext<'_>,
+    ) -> Result<ExactFraction, String> {
         super::effects::crit_rate_bonus(ctx)
     }
     fn observes_vitals(&self, _request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {

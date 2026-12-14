@@ -13,7 +13,7 @@ pub mod export;
 mod fraction;
 mod hit;
 pub(crate) mod hit_history;
-pub(crate) use hit::effective_def;
+pub(crate) use hit::{MISSING_BASE_DEF, live_buff_stats, projected_def};
 mod hp_cost;
 mod incoming;
 pub(crate) mod incoming_defense;

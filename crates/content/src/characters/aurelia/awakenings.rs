@@ -63,7 +63,9 @@ pub(crate) fn damage_bonus(
 }
 
 /// per 1070AwakenEffect.json / DT_MitsukiEffectFigure.json Mitsuki_Star1_CritUp = 0.15, Mitsuki_Star5_CritUp = 0.15.
-pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn crit_rate_bonus(
+    ctx: &crate::runtime_api::CriticalContext<'_>,
+) -> Result<ExactFraction, String> {
     if ctx.config.character_id != "character:1070" {
         return ExactFraction::new(0, 1);
     }
@@ -79,10 +81,12 @@ pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, 
         bonus = bonus.add(PARAMETERS.awakening_crit_rate_bonus)?;
     }
 
-    let is_ultra = ctx
-        .action_metadata
-        .categories
-        .contains(&crate::simulation::metadata::ActionCategory::UltraSkill);
+    let is_ultra = ctx.packet.is_some_and(|packet| {
+        packet
+            .action_metadata
+            .categories
+            .contains(&crate::simulation::metadata::ActionCategory::UltraSkill)
+    });
     if ctx.config.awakening.has_effect(5) && is_ultra {
         bonus = bonus.add(PARAMETERS.awakening_crit_rate_bonus)?;
     }

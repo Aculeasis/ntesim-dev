@@ -3,6 +3,8 @@ import { english } from '../../domain/localization';
 import type { ReplayEvent } from '../../domain/replay/events';
 import { palette, format } from '../../components/ui/format';
 import type { Playback } from './usePlayback';
+import { ReplayPanel } from './ReplayPanel';
+import { Panel } from '../../components/ui/Panel';
 import { ReplayWindow } from './ReplayWindow';
 import { ChoicePopover } from '../../components/ui/ChoicePopover';
 import { clipSpan, markerLayout } from './markerLayout';
@@ -24,25 +26,46 @@ export function actionMarker(event: ReplayEvent): Marker {
   return '·';
 }
 
-export function RotationLanes({
-  playback: p,
-  compact,
-  setCompact,
-}: {
+type RotationProps = {
   playback: Playback;
   compact: boolean;
   setCompact: (value: boolean) => void;
-}) {
+};
+
+function useLaneOptions() {
+  const [hidden, setHidden] = useState<Marker[]>([]);
+  const [range, setRange] = useState({ start: 0, length: 30e6 });
+  return { hidden, setHidden, range, setRange };
+}
+
+export function RotationLanes(props: RotationProps) {
+  const options = useLaneOptions();
+  return (
+    <ReplayPanel id="rotation">
+      <Panel>
+        <LaneContents key={props.playback.timeBasis} {...props} {...options} />
+      </Panel>
+    </ReplayPanel>
+  );
+}
+
+function LaneContents({
+  playback: p,
+  compact,
+  setCompact,
+  hidden,
+  setHidden,
+  range,
+  setRange,
+}: RotationProps & ReturnType<typeof useLaneOptions>) {
   const { model: m, state, displayTime, displayHorizon } = p;
   const track = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
-  const [hidden, setHidden] = useState<Marker[]>([]);
   const [picked, pick] = useState<{
     events: ReplayEvent[];
     anchor: HTMLButtonElement;
     color: string;
   } | null>(null);
-  const [range, setRange] = useState({ start: 0, length: 30e6 });
   const span = Math.min(displayHorizon, range.length);
   const from = Math.min(range.start, displayHorizon - span),
     to = from + span;

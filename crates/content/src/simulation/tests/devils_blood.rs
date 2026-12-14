@@ -211,6 +211,14 @@ fn devils_blood_source_build_enables_four_piece_without_multiplying_or_reapplyin
     };
     let two = run(2);
     let four = run(4);
+    assert_eq!(
+        two["state_timeline"][0]["inspection"][0]["damage_bonus"],
+        "1/4"
+    );
+    assert_eq!(
+        four["state_timeline"][0]["inspection"][0]["damage_bonus"],
+        "43/100"
+    );
     let value = |report: &Value| {
         serde_json::from_value::<crate::simulation::ExactFraction>(
             report["hit_receipts"][0]["non_crit_damage"].clone(),

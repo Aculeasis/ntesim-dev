@@ -1,0 +1,169 @@
+import { format } from '../../components/ui/format';
+import { elementLabels } from '../../domain/elements';
+import { buffAt } from '../../domain/reports/timeline-fold';
+import { english } from '../../domain/localization';
+import { resolveAbilityTitle } from '../../domain/reports/source-label';
+import type { ActorShieldState, ActorState } from '../../domain/contracts/report';
+import type { BuffCatalogEntry } from '../../domain/contracts/timeline';
+import { fraction, RATIONAL_PATTERN } from '../../domain/reports/statistics';
+import type { Playback } from './usePlayback';
+
+export function readable(id: string) {
+  const key = id.replace(/^(cooldown|proc):/, '');
+  const name = resolveAbilityTitle(key);
+  if (name !== key) return name;
+  return key
+    .replace(/[_.:]+/g, ' ')
+    .replace(/\b(atk|hp|def|dmg|crit|res)\b/gi, (s) => s.toUpperCase())
+    .replace(/\b[a-z]/g, (s) => s.toUpperCase());
+}
+
+export const percent = (ratio: string) => format(fraction(ratio) * 100, 2) + '%';
+export function seconds(us: number | null) {
+  if (us === null) return 'Permanent';
+  return us > 0 && us < 10000 ? '<0.01s' : format(us / 1e6, 2) + 's';
+}
+
+export function countdownSeconds(us: number | null) {
+  if (us === null) return 'Permanent';
+  return (Math.round(us / 10_000) / 100).toFixed(2) + 's';
+}
+
+type Countdown = { remainingUs: number | null };
+export function byExpiry(a: Countdown, b: Countdown) {
+  if (a.remainingUs === b.remainingUs) return 0;
+  return (a.remainingUs ?? Infinity) - (b.remainingUs ?? Infinity);
+}
+
+// Wide balances can exceed Number's exponent range even at ordinary capacities.
+function balance(value: unknown) {
+  if (typeof value === 'number') return format(value);
+  if (typeof value !== 'string') return;
+  const match = RATIONAL_PATTERN.exec(value);
+  if (!match) return;
+  const n = BigInt(match[1]),
+    d = BigInt(match[2]);
+  const rounded = Number((n * 1000n + d / 2n) / d) / 1000;
+  return n > 0n && rounded === 0 ? '<0.001' : format(rounded, 3);
+}
+
+export function resources(actor: ActorState, counters: Record<string, string> = {}) {
+  const values = new Map<string, string>();
+  for (const [id, pool] of Object.entries({ ...actor.resources, ...actor.fractional_resources })) {
+    if (!pool || typeof pool !== 'object' || !('current' in pool)) continue;
+    const value = balance(pool.current);
+    const key = id.split('.').at(-1)!;
+    const label =
+      key === 'express_delivery_power' ? 'Power' : key === 'a5_earned' ? 'A5' : readable(key);
+    if (value !== undefined) values.set(label, value);
+  }
+  for (const [key, amount] of Object.entries(counters)) {
+    const value = balance(amount);
+    if (value !== undefined) values.set(readable(key), value);
+  }
+  return [...values];
+}
+
+export type Snapshot = Playback['state']['snapshot'];
+function modifierName(key: string) {
+  const match =
+    /^(damage_bonus|resistance_reduction):(?:ECharacterElementType::CHARACTER_ELEMENT_TYPE_)?([A-Z]+)$/.exec(
+      key,
+    );
+  if (!match || !elementLabels[match[2]]) return readable(key);
+  return elementLabels[match[2]] + (match[1] === 'damage_bonus' ? ' DMG Bonus' : ' RES reduction');
+}
+
+export function effects(model: Playback['model'], state: Snapshot, slot: number, target: boolean) {
+  let expired = false;
+  const recorded: (Countdown & {
+    modifiers: BuffCatalogEntry['stat_modifiers'];
+    stacks: number;
+  })[] = [];
+  const active = state.native.buffs.flatMap((ref) => {
+    const def = model.report.buff_catalog![ref.buff_def_id];
+    const r = def.recipient;
+    const applies =
+      r.type === 'specific_target'
+        ? target && String(r.target) === String(slot)
+        : !target &&
+          (r.type === 'team_all' ||
+            (r.type === 'specific_actor'
+              ? r.target
+              : r.type === 'active_actor'
+                ? state.active
+                : def.owner_actor) === slot);
+    if (
+      !applies ||
+      (def.source_lifetime === 'while_alive' && !state.native.actors[def.owner_actor].hp)
+    )
+      return [];
+    const now = model.clocks.elapsedAt(def.clock_basis, state.time);
+    // Stats stay at the recorded boundary even if the cursor crosses an expiry in an idle gap.
+    if (!target)
+      recorded.push({
+        modifiers: def.stat_modifiers,
+        stacks: ref.stacks,
+        remainingUs: ref.duration.kind === 'timed' ? ref.duration.expires_at_us - now : null,
+      });
+    const current = buffAt(ref, def, now);
+    if (current !== ref) expired = true;
+    if (!current) return [];
+    const left = current.duration.kind === 'timed' ? current.duration.expires_at_us - now : null;
+    const actor = english.actor(def.owner_actor, state.native.actors);
+    const name = readable(def.id);
+    const label = name.toLowerCase().startsWith(actor.toLowerCase() + ' ')
+      ? name
+      : actor + ' · ' + name;
+    // Some effects record both the short and fully qualified element key.
+    const bonuses = new Set<string>();
+    for (const [key, ratio] of Object.entries(def.stat_modifiers)) {
+      const flat = /(_add|_flat|_intensity)$/.test(key);
+      const total = fraction(ratio) * current.stacks;
+      const value = flat ? format(total, 2) : format(total * 100, 2) + '%';
+      bonuses.add(modifierName(key) + ' ' + value);
+    }
+    return [
+      {
+        id: ref.instance_id,
+        label: label + (current.stacks > 1 ? ' ×' + current.stacks : ''),
+        bonuses: [...bonuses].join(' · '),
+        remainingUs: left,
+      },
+    ];
+  });
+  recorded.sort(byExpiry);
+  function parts(key: string, scale = 1) {
+    const values: number[] = [];
+    for (const { modifiers, stacks } of recorded) {
+      const ratio = modifiers[key];
+      if (ratio) values.push(fraction(ratio) * stacks * scale);
+    }
+    return values;
+  }
+  return { active, expired, parts };
+}
+
+export function shieldRemaining(
+  shield: ActorShieldState,
+  model: Playback['model'],
+  state: Snapshot,
+) {
+  return model.clocks.projectedRemaining(
+    shield.clock_basis,
+    shield.expires_at_us,
+    state.native.time_us,
+    state.time,
+  );
+}
+
+export function activeTimers(model: Playback['model'], state: Snapshot, owner: number | null) {
+  return state.native.timers
+    .flatMap((timer) => {
+      const def = model.report.timer_catalog![timer.timer_def_id];
+      if (def.owner !== owner) return [];
+      const left = timer.expires_at_us - model.clocks.elapsedAt(def.clock_basis, state.time);
+      return left > 0 ? [{ key: def.key, remainingUs: left }] : [];
+    })
+    .sort(byExpiry);
+}

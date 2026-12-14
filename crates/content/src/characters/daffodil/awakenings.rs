@@ -17,6 +17,20 @@ pub(crate) struct State {
     pub(crate) discord_generation: u64,
 }
 
+pub(crate) fn general_modifiers(
+    actor: &crate::simulation::state::ActorRuntime,
+    now: u64,
+    mut value: crate::runtime_api::HitModifiers,
+) -> Result<crate::runtime_api::HitModifiers, String> {
+    // per DT_DaffodillEffectFigure.json Daffodill_UltraInsightDamUp = 0.1
+    if matches!(&actor.character, crate::characters::RuntimeState::Daffodil(state) if state.insight_until_us > now)
+    {
+        value = value.add_damage(PARAMETERS.insight_damage_bonus)?;
+    }
+
+    Ok(value)
+}
+
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     mut dmg_bonus: crate::runtime_api::HitModifiers,
@@ -46,11 +60,7 @@ pub(crate) fn damage_bonus(
         )?;
     }
 
-    // per DT_DaffodillEffectFigure.json Daffodill_UltraInsightDamUp = 0.1
-    if matches!(&ctx.actor.character, crate::characters::RuntimeState::Daffodil(state) if state.insight_until_us > ctx.time_us)
-    {
-        dmg_bonus = dmg_bonus.add_damage(PARAMETERS.insight_damage_bonus)?;
-    }
+    dmg_bonus = general_modifiers(ctx.actor, ctx.time_us, dmg_bonus)?;
 
     if super::phantom::damage_bonus_applies(ctx) {
         dmg_bonus = dmg_bonus.add_damage(PARAMETERS.phantom_step_damage_bonus)?;

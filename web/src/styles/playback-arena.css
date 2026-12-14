@@ -42,10 +42,3 @@
   margin-left: auto;
   color: #e4cbe9;
 }
-
-.replay-caption {
-  font: 11px var(--mono);
-  color: #dac2ed;
-  padding: 14px 0;
-  min-height: 42px;
-}

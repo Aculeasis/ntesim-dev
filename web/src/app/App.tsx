@@ -1,4 +1,4 @@
-import { PinBaseline, ComparePage } from '../features/compare/ComparePage';
+import { ComparePage } from '../features/compare/ComparePage';
 import { useHistory } from '../features/compare/useHistory';
 import { Icon } from '../components/ui/Artwork';
 import { useRef, useState } from 'react';
@@ -14,7 +14,6 @@ import { ResultsPage } from '../features/results/ResultsPage';
 import { SamplePage } from '../features/playback/SamplePage';
 import { FailureReport } from '../features/results/FailureReport';
 import { downloadFile, generateConfigFilename } from '../infrastructure/storage/files';
-import type { ExportFile } from '../features/import-export/ExportDialog';
 import { Tabs } from './Tabs';
 import { StudioDialogs } from './StudioDialogs';
 import { ToolsDropdown } from '../features/import-export/ToolsDialog';
@@ -79,7 +78,6 @@ export function App() {
     sharedScenario.clear();
     config.saveSharedDraft();
   };
-  const exportFile = (file: ExportFile) => setDialog({ kind: 'export', file });
   return (
     <>
       <a className="skip-link" href="#main-content">
@@ -206,17 +204,12 @@ export function App() {
                 )}
               </div>
               {view === 'results' ? (
-                <>
-                  {run.runName && (
-                    <PinBaseline history={history} busy={busy} onCompare={() => show('compare')} />
-                  )}
-                  <ReportExport
-                    run={run}
-                    busy={busy}
-                    onPreparing={share.showPending}
-                    onError={share.showError}
-                  />
-                </>
+                <ReportExport
+                  run={run}
+                  busy={busy}
+                  onPreparing={share.showPending}
+                  onError={share.showError}
+                />
               ) : (
                 <button
                   id="run-btn"
@@ -253,7 +246,6 @@ export function App() {
             controller={run.controller}
             busy={busy}
             onBusy={setSampling}
-            onExport={exportFile}
           />
         )}
         <section
@@ -297,7 +289,6 @@ export function App() {
               running={busy}
               controller={run.controller}
               onBusy={setSampling}
-              onExport={exportFile}
             />
           )}
         </section>

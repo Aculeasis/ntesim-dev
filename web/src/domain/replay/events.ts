@@ -11,12 +11,13 @@ import type {
   TraceEvent,
 } from '../contracts/report';
 import { resolveOwnerSlot } from '../reports/event-owner';
+import { resolveAbilityTitle } from '../reports/source-label';
 import { english } from '../localization';
 
 function actionLabel(ability: string, role?: InputActionRole | null) {
   if (role === 'critical_riposte') return 'Critical Riposte';
   if (role === 'parry_attack') return 'Parry Attack';
-  return english.skill(ability);
+  return resolveAbilityTitle(ability);
 }
 
 export type DamageInterval = { start: number; end: number; last: boolean };
@@ -115,7 +116,7 @@ export function replayEvents(
             : actionLabel(hitMetadata.action.ability_id, hitMetadata.action.input_role),
         primarySlot: hitMetadata?.action.primary_slot,
         inputRole: hitMetadata?.action.input_role,
-        detail: `${hitMetadata.packet.damage_effect_id} · target ${hit.target_index + 1} · exact ${hit.damage}`,
+        detail: `Target ${hit.target_index + 1} · ${hit.rounded_damage} damage`,
       });
     }
     events.push({

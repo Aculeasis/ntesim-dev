@@ -10,6 +10,9 @@ const symbols: Record<string, string> = {
   expand: 'm5 9 7 7 7-7',
   collapse: 'm5 15 7-7 7 7',
   play: 'M6 4v16l13-8Z',
+  clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2',
+  moveLeft: 'M3 4v16M21 12H7m6-6-6 6 6 6',
+  moveRight: 'M21 4v16M3 12h14m-6-6 6 6-6 6',
 
   hp: 'M12 3C9 8 5 11 5 16a7 7 0 0 0 14 0c0-5-4-8-7-13Z',
   atk: 'm4 20 4-4m-2-2 4 4m-1-7L18 3l3 3-8 9Z',

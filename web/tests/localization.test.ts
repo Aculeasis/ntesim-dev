@@ -48,8 +48,29 @@ assert.equal(burstHeal.actor, english.character('character:1075'));
 assert.equal(burstHeal.action, 'Iroi Burst healing');
 assert.ok(burstHeal.detail.includes(english.character('character:1019')));
 assert.ok(burstHeal.detail.includes('ATK 10000'));
-assert.ok(burstHeal.detail.includes('ratio 1413/1000'));
+assert.ok(burstHeal.detail.includes('ratio 1.413'));
 assert.ok(burstHeal.detail.includes('gross 14130, applied 9000'));
+
+const expired = english.event(
+  {
+    time_us: 150,
+    phase: 'BuffTickOrExpiry',
+    event_kind: 'max_hp_stack_expired',
+    to_actor: 1,
+    active_actor: 0,
+    data: { hp_max_before: 41000, hp_max: 38838, reason: 'hp_clamped' },
+  },
+  teamStates,
+);
+assert.equal(expired.detail, 'Mint · Max HP 41000 → 38838');
+const heal = english.event({
+  time_us: 160,
+  phase: 'ReactionOrBreak',
+  event_kind: 'zero_charge_heal',
+  active_actor: 0,
+  data: { gross: 250 },
+});
+assert.equal(heal.detail, 'gross 250');
 
 const hitWithReceipt = english.event(
   {
@@ -140,7 +161,7 @@ const fanoutEvent = english.event(
 );
 assert.equal(fanoutEvent.actor, english.character('character:1019'));
 assert.equal(fanoutEvent.action, 'Mint ordinary hit');
-assert.ok(fanoutEvent.detail.includes('base 3/2'));
+assert.ok(fanoutEvent.detail.includes('base 1.5'));
 assert.ok(fanoutEvent.detail.includes(english.character('character:1075')));
 assert.ok(fanoutEvent.detail.includes(english.character('character:1019')));
 const formPause = english.event(

@@ -8,25 +8,6 @@
   max-width: 100%;
 }
 
-.source-occurrence {
-  flex-wrap: wrap;
-}
-
-.source-occurrence select {
-  flex: 1 1 200px;
-  min-width: 0;
-}
-
-.report-tools label {
-  display: block;
-  margin-top: 12px;
-}
-
-.report-tools input[type='file'] {
-  display: block;
-  width: 100%;
-}
-
 #resource-ledger {
   display: flex;
   flex-wrap: wrap;

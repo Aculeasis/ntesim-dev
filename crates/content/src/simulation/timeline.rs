@@ -1,4 +1,4 @@
-use super::model::{GameCyclePool, GameTargetStatusSummary};
+use super::model::{GameCombatInspection, GameCyclePool, GameTargetStatusSummary};
 use super::state::GameSimulatorState;
 use super::{
     ActiveBuffRef, BuffTimelineDiff, ExactFraction, GameActorStateDelta, GameActorStateSummary,
@@ -13,6 +13,7 @@ pub(crate) struct Recorder {
     pub(crate) buff_catalog: Vec<GameBuffCatalogEntry>,
     pub(crate) timer_catalog: Vec<super::GameTimerDefinition>,
     previous_timers: Vec<super::GameTimerRef>,
+    previous_inspection: Vec<GameCombatInspection>,
     previous_actors: Vec<GameActorStateSummary>,
     previous_targets: Vec<GameTargetStateSummary>,
     previous_buffs: Vec<ActiveBuffRef>,
@@ -150,6 +151,88 @@ impl Recorder {
         Ok(refs)
     }
 
+    fn inspection_changes(
+        &mut self,
+        state: &GameSimulatorState,
+        request: &GameScenarioRequest,
+    ) -> Result<Vec<GameCombatInspection>, String> {
+        use super::hit;
+        use crate::runtime_api::source_stats;
+        let target_count = state.living_target_count();
+        let team = source_stats::team_stats(request, state, target_count)?;
+        let mut changes = Vec::new();
+        for (slot, actor) in state.actors.iter().enumerate() {
+            let config = &request.actors[slot];
+            let stats = &config.static_stats;
+            let live = hit::live_buff_stats(state, slot, &state.buffs)
+                .map_err(|error| format!("combat inspection failed: {error:?}"))?;
+            let buffs = live.view();
+            let adjusted = |base, key: &str| {
+                let value = ExactFraction::from_ratio(base)?;
+                match buffs.get(key) {
+                    Some(&bonus) => value.add(ExactFraction::from_ratio(bonus)?),
+                    None => Ok(value),
+                }
+            };
+            let mut counters = BTreeMap::new();
+            for &name in actor.character.inspection_counters() {
+                let current = actor.character.live_resource(
+                    name,
+                    state.current_time_us,
+                    state.mode_clock.relative_us(),
+                    config,
+                )?;
+                counters.insert(name.to_owned(), (&current).into());
+            }
+            let critical = crate::runtime_api::CriticalContext {
+                actor,
+                config,
+                time_us: state.current_time_us,
+                target_count,
+                packet: None,
+            };
+            let general = state.inspection_modifiers(config, slot, team.clone())?;
+            let general =
+                crate::gear::source_stats::inspection_modifiers(config, state, slot, general)?;
+            let next = GameCombatInspection {
+                slot,
+                atk: source_stats::live_atk(request, state, slot, &buffs, &general)?,
+                // A research build can lack the base DEF for a live percentage.
+                defense: if stats.base_def.is_none()
+                    && !crate::gear::source_stats::def_percent(
+                        config,
+                        state.team_has_three_elements()?,
+                    )?
+                    .is_zero()
+                {
+                    None
+                } else {
+                    source_stats::live_def(request, state, slot, &buffs)?
+                },
+                crit_rate: adjusted(stats.crit_rate, "crit_rate_bonus")?
+                    .add(crate::registry::crit_rate_bonus(&critical)?)?
+                    .add(crate::gear::crit_rate_bonus(config, &buffs)?)?
+                    .add(general.crit_rate_bonus)?,
+                crit_damage_bonus: adjusted(stats.crit_damage_bonus, "crit_damage_bonus")?
+                    .add(crate::registry::crit_bonus(&critical)?)?
+                    .add(general.crit_damage_bonus)?,
+                damage_bonus: adjusted(stats.damage_bonus, "damage_bonus")?
+                    .add(general.damage_bonus)?,
+                counters,
+            };
+            if let Some(previous) = self.previous_inspection.get_mut(slot) {
+                if *previous == next {
+                    continue;
+                }
+                previous.clone_from(&next);
+            } else {
+                self.previous_inspection.push(next.clone());
+            }
+            changes.push(next);
+        }
+        Ok(changes)
+    }
+
     pub(crate) fn observe(
         &mut self,
         state: &GameSimulatorState,
@@ -166,11 +249,13 @@ impl Recorder {
             recovery_ready_at_us: s.recovery_ready_at_us,
         });
         let timers = self.encode_timers(state)?;
+        let inspection = self.inspection_changes(state, request)?;
         if boundary == GameStateBoundary::Final {
             // The final boundary resolves its state from the report's final summaries.
             self.frames.push(GameStateFrame {
                 time_us: state.current_time_us,
                 boundary,
+                inspection,
                 active_actor_index: state.active_actor_index,
                 actors: Vec::new(),
                 initial_cycle: Vec::new(),
@@ -206,6 +291,7 @@ impl Recorder {
             let frame = GameStateFrame {
                 time_us: state.current_time_us,
                 boundary,
+                inspection,
                 active_actor_index: state.active_actor_index,
                 actors: actors
                     .iter()
@@ -261,7 +347,8 @@ impl Recorder {
             .flatten();
 
         let timer_delta = (self.previous_timers != timers).then(|| timers.clone());
-        if actor_deltas.is_empty()
+        if inspection.is_empty()
+            && actor_deltas.is_empty()
             && target_deltas.is_empty()
             && buff_diff.is_none()
             && stamina_delta.is_none()
@@ -285,6 +372,7 @@ impl Recorder {
         self.frames.push(GameStateFrame {
             time_us: state.current_time_us,
             boundary,
+            inspection,
             active_actor_index: state.active_actor_index,
             actors: actor_deltas,
             initial_cycle: Vec::new(),
@@ -860,6 +948,12 @@ impl super::GameScenarioReport {
                 || frame.active_actor_index >= n_actors
                 || frame.actors.iter().any(|a| a.slot >= n_actors)
                 || frame.targets.iter().any(|t| t.target_index >= n_targets)
+                || frame.inspection.iter().any(|entry| entry.slot >= n_actors)
+                || frame
+                    .inspection
+                    .windows(2)
+                    .any(|pair| pair[0].slot >= pair[1].slot)
+                || (idx == 0 && frame.inspection.len() != n_actors)
                 || (idx != 0 && !frame.initial_cycle.is_empty())
             {
                 return Err("state timeline order/identity/receipt prefix is invalid".into());

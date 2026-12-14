@@ -2,7 +2,7 @@ import type { ActiveBuffRef, BuffCatalogEntry, StateFrame } from '../contracts/t
 import type { ActorState, ScenarioReport } from '../contracts/report';
 import { sameObservation } from './identity';
 import { ClockIndex } from './clocks';
-import { validateNonnegativeObservation as finite } from './validation-support';
+import { exactFraction, validateNonnegativeObservation as finite } from './validation-support';
 import {
   actorDeltaHasChanges,
   actorSummaryFromDelta,
@@ -11,7 +11,11 @@ import {
   applyBuffDiff,
   assertTimelineInt,
   reconstructTargetStatuses,
+  validateBalance,
+  validateBuffCatalog,
   validateBuffRef,
+  validateInspectionCounters,
+  validateTargetStats,
   validateUniqueBuffs,
 } from './timeline-fold';
 
@@ -113,24 +117,7 @@ export function validateStateTimeline(report: ScenarioReport) {
     throw new Error('State timeline requires initial and final boundary frames.');
   const nActors = report.final_actor_states.length,
     nTargets = report.final_target_states.length;
-  if (report.buff_catalog !== undefined && !Array.isArray(report.buff_catalog))
-    throw new Error('Invalid buff_catalog in combat report.');
-  const catalog = report.buff_catalog ?? [];
-  for (const def of catalog) {
-    if (
-      !def ||
-      typeof def.id !== 'string' ||
-      !def.id ||
-      typeof def.source !== 'string' ||
-      !def.source ||
-      !Number.isSafeInteger(def.owner_actor) ||
-      def.owner_actor < 0 ||
-      def.owner_actor >= nActors ||
-      !Number.isSafeInteger(def.max_stacks) ||
-      def.max_stacks <= 0
-    )
-      throw new Error('buff_catalog contains invalid definition.');
-  }
+  const catalog = validateBuffCatalog(report, nActors, nTargets);
   const first = frames[0],
     last = frames[frames.length - 1];
   const clocks = new ClockIndex(report);
@@ -176,8 +163,8 @@ export function validateStateTimeline(report: ScenarioReport) {
       }))
   )
     throw new Error('State timeline contains invalid initial Cycle pools.');
-  validateUniqueBuffs(first.buffs, catalog, nActors);
-  validateUniqueBuffs(report.final_buff_state.instances, catalog, nActors);
+  validateUniqueBuffs(first.buffs, catalog);
+  validateUniqueBuffs(report.final_buff_state.instances, catalog);
 
   const foldedActors = initialActors,
     foldedTargets = structuredClone(first.targets ?? []);
@@ -191,6 +178,24 @@ export function validateStateTimeline(report: ScenarioReport) {
 
   for (let idx = 0; idx < frames.length; idx++) {
     const frame = frames[idx];
+    for (const target of frame.targets ?? []) validateTargetStats(target);
+    if (frame.stamina) {
+      if (!report.combat_stamina) throw new Error('Timeline stamina has no profile.');
+      validateBalance(frame.stamina.current, report.combat_stamina.profile.capacity, 'stamina');
+    }
+    const inspections = frame.inspection ?? [];
+    if (!Array.isArray(inspections) || (idx === 0 && inspections.length !== nActors))
+      throw new Error('Missing combat inspection data.');
+    let lastSlot = -1;
+    for (const entry of inspections) {
+      if (!Number.isSafeInteger(entry.slot) || entry.slot <= lastSlot || entry.slot >= nActors)
+        throw new Error('Invalid combat inspection slot.');
+      lastSlot = entry.slot;
+      for (const value of [entry.atk, entry.crit_rate, entry.crit_damage_bonus, entry.damage_bonus])
+        exactFraction(value);
+      if (entry.counters !== undefined) validateInspectionCounters(entry.counters);
+      if (entry.defense !== null) exactFraction(entry.defense);
+    }
     if (idx !== 0 && frame.initial_cycle !== undefined)
       throw new Error('Initial Cycle pools belong to the initial state frame.');
     if (frame.timers !== undefined && frame.timers !== null) {
@@ -268,7 +273,7 @@ export function validateStateTimeline(report: ScenarioReport) {
         }
         const upsertIds = new Set<number>();
         for (const item of upsert) {
-          const id = validateBuffRef(item, catalog, nActors);
+          const id = validateBuffRef(item, catalog);
           if (upsertIds.has(id)) throw new Error('Duplicate instance_id in buff_diff.upsert.');
           if (removeIds.has(id))
             throw new Error('buff_diff cannot both remove and upsert the same instance_id.');

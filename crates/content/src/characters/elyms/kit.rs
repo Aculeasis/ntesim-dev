@@ -237,7 +237,10 @@ impl CharacterKit for Kit {
     ) -> Result<HitModifiers, String> {
         super::awakenings::damage_bonus(ctx, bonus)
     }
-    fn crit_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+    fn crit_bonus(
+        &self,
+        ctx: &crate::runtime_api::CriticalContext<'_>,
+    ) -> Result<ExactFraction, String> {
         super::awakenings::crit_bonus(ctx)
     }
     fn defense_ignore(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {

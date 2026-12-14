@@ -8,9 +8,9 @@ mod execute;
 mod scaling;
 
 pub(crate) use calculation::PreparedDamageBonuses;
-pub(in crate::simulation) use calculation::live_buff_stats;
+pub(crate) use calculation::live_buff_stats;
 
-pub(crate) use scaling::effective_def;
+pub(crate) use scaling::{MISSING_BASE_DEF, projected_def};
 
 #[derive(Clone, Copy)]
 pub(super) struct HitIdentity {

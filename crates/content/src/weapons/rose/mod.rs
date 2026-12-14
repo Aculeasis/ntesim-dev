@@ -183,6 +183,16 @@ fn grant(ctx: &mut CastContext<'_>, stacks: u32, respect_icd: bool) -> Result<()
     Ok(())
 }
 
+pub(crate) fn thorn_crit_damage(
+    buffs: &BuffManager,
+    actor_index: usize,
+    world_time_us: u64,
+    per_stack: crate::formula::Ratio,
+) -> Result<ExactFraction, String> {
+    let stacks = thorn_stacks(buffs, actor_index, world_time_us);
+    ExactFraction::from_ratio(per_stack)?.mul(ExactFraction::new(stacks.into(), 1)?)
+}
+
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     _packet: &PacketMetadata,
@@ -196,12 +206,12 @@ pub(crate) fn damage_bonus(
         else {
             continue;
         };
-        let stacks = thorn_stacks(ctx.buffs, ctx.actor_index, ctx.world_time_us);
-        if stacks > 0 {
-            let total = ExactFraction::from_ratio(*crit_damage_per_stack)?
-                .mul(ExactFraction::new(stacks.into(), 1)?)?;
-            modifiers = modifiers.add_crit_damage(total)?;
-        }
+        modifiers = modifiers.add_crit_damage(thorn_crit_damage(
+            ctx.buffs,
+            ctx.actor_index,
+            ctx.world_time_us,
+            *crit_damage_per_stack,
+        )?)?;
     }
     Ok(modifiers)
 }

@@ -163,7 +163,6 @@ dialog pre {
   font: 12px/1.65 var(--mono);
 }
 
-#export-content,
 #search-copy-content {
   width: 100%;
   background: #1d1f21;
@@ -174,26 +173,9 @@ dialog pre {
   resize: vertical;
 }
 
-#export-content {
-  height: 50vh;
-}
-
 #search-copy-content {
   height: 5em;
   margin-bottom: 8px;
-}
-
-.export-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.export-actions > span {
-  margin-right: auto;
-  font-size: 12px;
 }
 
 .asset-placeholder {

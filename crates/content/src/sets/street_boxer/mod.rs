@@ -1,5 +1,5 @@
 pub(crate) mod projection;
-use crate::runtime_api::DamageContext;
+use crate::runtime_api::BuffStatsView;
 use crate::simulation::{ExactFraction, GameScenarioRequest, GearProcConfig};
 use ntesim_core::buffs::dispatch::{BuffManager, BuffRecipient, BuffStackingScope};
 use std::borrow::Cow;
@@ -7,14 +7,17 @@ use std::collections::BTreeMap;
 
 const POWERED_MODIFIER: &str = "street_boxer.crit_rate";
 
-pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn crit_rate_bonus(
+    config: &crate::simulation::GameActorConfig,
+    buffs: &impl BuffStatsView,
+) -> Result<ExactFraction, String> {
     let mut total = ExactFraction::from_ratio(
-        ctx.buff_stats
+        buffs
             .get(POWERED_MODIFIER)
             .copied()
             .unwrap_or_else(ntesim_core::formula::Ratio::zero),
     )?;
-    for proc in &ctx.config.gear_procs {
+    for proc in &config.gear_procs {
         if let GearProcConfig::StreetBoxerCrit {
             crit_rate_bonus,
             baseline_in_stats: false,

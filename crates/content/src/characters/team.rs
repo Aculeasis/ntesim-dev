@@ -49,6 +49,32 @@ pub(crate) fn observe_admission(
     )
 }
 
+pub(crate) fn combat_modifiers(
+    request: &GameScenarioRequest,
+    state: &GameSimulatorState,
+    target_count: usize,
+    packet: Option<&crate::simulation::metadata::PacketMetadata>,
+    mut modifiers: HitModifiers,
+) -> Result<HitModifiers, String> {
+    for (source_index, (source_config, source_actor)) in
+        request.actors.iter().zip(&state.actors).enumerate()
+    {
+        modifiers = crate::characters::team::modifiers(
+            &RecipientContext {
+                source_index,
+                source_config,
+                source_actor,
+                team_actors: &state.actors,
+                time_us: state.current_time_us,
+                target_count,
+                packet,
+            },
+            modifiers,
+        )?;
+    }
+    Ok(modifiers)
+}
+
 #[inline]
 pub(crate) fn modifiers(
     ctx: &RecipientContext<'_>,

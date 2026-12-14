@@ -8,11 +8,6 @@
   font-size: 12px;
 }
 
-.total-stats pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 .total-stats > strong {
   font-size: 12px;
   line-height: 1.5;

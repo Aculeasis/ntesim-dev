@@ -414,9 +414,21 @@ impl GameActorStateDelta {
     }
 }
 
-/// Replaces only the listed actor/target slots and changed buff diffs.
-/// `Initial` and `Final` frames contain complete actor/target/buff snapshots;
-/// intermediate `Event` frames emit `buff_diff` and sparse actor deltas.
+/// Actor-wide observations at the current target count, before packet-specific conditions.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameCombatInspection {
+    pub slot: usize,
+    pub atk: ExactFraction,
+    pub defense: Option<ExactFraction>,
+    pub crit_rate: ExactFraction,
+    pub crit_damage_bonus: ExactFraction,
+    pub damage_bonus: ExactFraction,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub counters: BTreeMap<String, ntesim_core::kernel::state::WideFraction>,
+}
+
+/// `Initial` contains a complete actor/target/buff snapshot. `Final` uses the report summaries.
+/// Intermediate `Event` frames emit `buff_diff` and sparse actor deltas.
 /// Equal-time frames retain settlement order; expiry fields retain actual
 /// deadlines even when an idle gap is observed at a later event boundary.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -426,6 +438,9 @@ pub struct GameStateFrame {
     pub active_actor_index: usize,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub actors: Vec<GameActorStateDelta>,
+    /// Complete at the initial boundary, then replace changed slots only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inspection: Vec<GameCombatInspection>,
     /// Per-slot Cycle pools at the initial boundary, including untouched pools.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub initial_cycle: Vec<GameCyclePool>,

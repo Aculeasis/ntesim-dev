@@ -122,6 +122,23 @@ pub(crate) fn is_lamb_ai_skill(effect: &str) -> bool {
     )
 }
 
+pub(crate) fn general_modifiers(
+    config: &crate::simulation::GameActorConfig,
+    actor: &crate::simulation::state::ActorRuntime,
+    mut value: crate::runtime_api::HitModifiers,
+) -> Result<crate::runtime_api::HitModifiers, String> {
+    if config.awakening.has_resonance_6()
+        && let Ok(state) = actor.character.iroi()
+    {
+        let count = state.regressed_allies.len().min(3) as u128;
+        if count > 0 {
+            let r6_bonus = ExactFraction::new(count * 15, 100)?;
+            value = value.add_damage(r6_bonus)?;
+        }
+    }
+    Ok(value)
+}
+
 /// A4 (`Trait: Retaliatory`) increases the ATK ratio of the six Regression lamb AI
 /// Skill1/Skill2 packets by +30% of their base coefficient (`Calc_*AISheep_Skill*_AtkPerUP`).
 pub(crate) fn damage_bonus(
@@ -132,20 +149,14 @@ pub(crate) fn damage_bonus(
         if ctx.config.awakening.has_effect(4) && is_lamb_ai_skill(ctx.damage_effect_id) {
             dmg_bonus = dmg_bonus.modify_ratio(ExactFraction::new(3, 10)?)?;
         }
-        if ctx.config.awakening.has_resonance_6()
-            && let Ok(state) = ctx.actor.character.iroi()
-        {
-            let count = state.regressed_allies.len().min(3) as u128;
-            if count > 0 {
-                let r6_bonus = ExactFraction::new(count * 15, 100)?;
-                dmg_bonus = dmg_bonus.add_damage(r6_bonus)?;
-            }
-        }
+        dmg_bonus = general_modifiers(ctx.config, ctx.actor, dmg_bonus)?;
     }
     Ok(dmg_bonus)
 }
 
-pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn crit_rate_bonus(
+    ctx: &crate::runtime_api::CriticalContext<'_>,
+) -> Result<ExactFraction, String> {
     if ctx.config.character_id == "character:1075"
         && ctx.config.awakening.has_resonance_6()
         && let Ok(state) = ctx.actor.character.iroi()

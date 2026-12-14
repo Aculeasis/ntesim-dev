@@ -199,6 +199,27 @@ impl DamageContext<'_> {
     }
 }
 
+/// Actor-wide critical modifiers can be inspected without fabricating a damage packet.
+pub struct CriticalContext<'a> {
+    pub(crate) actor: &'a ActorRuntime,
+    pub(crate) config: &'a GameActorConfig,
+    pub(crate) time_us: u64,
+    pub(crate) target_count: usize,
+    pub(crate) packet: Option<&'a DamageContext<'a>>,
+}
+
+impl<'a> From<&'a DamageContext<'a>> for CriticalContext<'a> {
+    fn from(ctx: &'a DamageContext<'a>) -> Self {
+        Self {
+            actor: ctx.actor,
+            config: ctx.config,
+            time_us: ctx.time_us,
+            target_count: ctx.target_count,
+            packet: Some(ctx),
+        }
+    }
+}
+
 pub struct RecipientContext<'a> {
     pub source_index: usize,
     pub source_config: &'a GameActorConfig,

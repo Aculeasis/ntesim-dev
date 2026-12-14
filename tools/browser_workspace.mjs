@@ -180,6 +180,129 @@ export async function verifyWorkspace({
   return { build, workerURL, wasmURL };
 }
 
+export async function verifyReplayPlayer(page) {
+  const player = page.getByRole("group", { name: "Playback controls" });
+  const slider = player.getByRole("slider", { name: "Sample time" });
+  const cursor = await slider.inputValue();
+  assert.equal(await player.count(), 1);
+  const left = (await player.getAttribute("data-left")) === "true";
+  for (const next of [!left, left]) {
+    const side = next ? "left" : "right";
+    const move = player.getByRole("button", {
+      name: "Move player to the " + side,
+    });
+    assert.ok(
+      await move.evaluate((el) => el.nextElementSibling.id === "load-sample"),
+    );
+    await move.press("Enter");
+    assert.equal(await player.getAttribute("data-left"), String(next));
+    assert.ok(
+      await player.evaluate((el, side) => {
+        const rect = el.getBoundingClientRect();
+        const right = innerWidth - rect.right;
+        return side === "left" ? rect.left <= right : right <= rect.left;
+      }, side),
+    );
+    assert.equal(await slider.inputValue(), cursor);
+  }
+  const state = page.locator(".combat-state");
+  const pinned = state.locator('button.state-row[aria-pressed="true"]');
+  const actor = state.locator("button.state-row:not(.state-target)").first();
+  const target = state.locator("button.state-target").first();
+  const details = state.locator(".replay-inspector h3").first();
+  const initial = await details.textContent();
+  assert.equal(await pinned.count(), 0);
+  await actor.press("Enter");
+  assert.equal(await actor.getAttribute("aria-pressed"), "true");
+  await actor.press("Enter");
+  assert.equal(await pinned.count(), 0);
+  assert.equal(await details.textContent(), initial);
+  await target.press("Enter");
+  assert.equal(await pinned.count(), 1);
+  assert.equal(await target.getAttribute("aria-pressed"), "true");
+  assert.match(await details.textContent(), /^Target 1/);
+  await target.press("Space");
+  assert.equal(await pinned.count(), 0);
+  assert.equal(await details.textContent(), initial);
+  const stat = state.locator(".state-stats .hint").first();
+  await stat.hover();
+  const tooltip = page.locator(".floating-card-tooltip");
+  await tooltip.waitFor();
+  await page.locator("#combat-timeline").dispatchEvent("scroll");
+  assert.ok(await tooltip.isVisible());
+  await page.keyboard.press("Escape");
+  await tooltip.waitFor({ state: "hidden" });
+  const sections = page.locator("#sample-view .replay-section");
+  assert.equal(await sections.count(), 4);
+  for (const section of await sections.all()) {
+    const toggle = section.locator(".replay-collapse");
+    await toggle.focus();
+    await toggle.press("Enter");
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    assert.equal(await section.locator(".replay-strip").count(), 1);
+  }
+  assert.equal(
+    await page
+      .locator(
+        "#combat-replay, .rotation-lanes, .combat-state, #combat-timeline",
+      )
+      .count(),
+    0,
+  );
+  assert.equal(await player.isVisible(), true);
+  for (const section of await sections.all()) {
+    const toggle = section.locator(".replay-collapse");
+    await toggle.press("Space");
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  }
+  assert.equal(await slider.inputValue(), cursor);
+  assert.equal(
+    await player.getByRole("button", { name: /^(Float|Dock) player$/ }).count(),
+    0,
+  );
+  const time = player.locator(".replay-time");
+  const marker = page.locator(".rotation-legend input").nth(1);
+  const checked = await marker.isChecked();
+  await marker.setChecked(!checked);
+  const relative = (await time.getAttribute("aria-pressed")) === "true";
+  for (const next of [!relative, relative]) {
+    await player
+      .getByRole("button", {
+        name: next ? "Switch to relative time" : "Switch to absolute time",
+      })
+      .click();
+    assert.equal(await time.getAttribute("aria-pressed"), String(next));
+    assert.equal(await marker.isChecked(), !checked);
+    assert.equal(await slider.inputValue(), cursor);
+  }
+  await marker.setChecked(checked);
+  await page.evaluate(() =>
+    window.scrollTo({
+      top: document.body.scrollHeight,
+      behavior: "instant",
+    }),
+  );
+  assert.ok(
+    await player.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return (
+        getComputedStyle(el).position === "fixed" &&
+        rect.left >= 0 &&
+        rect.right <= innerWidth &&
+        rect.bottom <= innerHeight &&
+        el.scrollWidth <= el.clientWidth &&
+        rect.top >=
+          document.querySelector("#combat-timeline").getBoundingClientRect()
+            .bottom
+      );
+    }),
+  );
+  await page.locator("#tab-results").click();
+  assert.equal(await player.isVisible(), false);
+  await page.locator("#tab-sample").click();
+  assert.equal(await slider.inputValue(), cursor);
+}
+
 export async function verifyNavigationAndImport({
   page,
   receipt,
@@ -270,6 +393,7 @@ export async function verifyNavigationAndImport({
       path: path.join(output, `${tab}-390.png`),
       fullPage: true,
     });
+    if (tab === "sample") await verifyReplayPlayer(page);
   }
   receipt.checks.push(
     "Keyboard tabs, slider, dialog focus/Escape, search, focus tooltips, primary text contrast, reduced motion and 390px Simulator/Results/Replay/Compare",

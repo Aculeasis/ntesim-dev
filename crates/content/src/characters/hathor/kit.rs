@@ -305,11 +305,18 @@ impl CharacterKit for Kit {
     ) -> Result<HitModifiers, String> {
         super::awakenings::damage_bonus(ctx, bonus)
     }
-    fn crit_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+    fn crit_bonus(
+        &self,
+        ctx: &crate::runtime_api::CriticalContext<'_>,
+    ) -> Result<ExactFraction, String> {
         super::awakenings::crit_bonus(ctx)
     }
-    fn crit_rate_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        super::cyclone::crit(ctx)
+    fn crit_rate_bonus(
+        &self,
+        ctx: &crate::runtime_api::CriticalContext<'_>,
+    ) -> Result<ExactFraction, String> {
+        ctx.packet
+            .map_or_else(|| ExactFraction::new(0, 1), super::cyclone::crit)
     }
     fn defense_ignore(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
         super::awakenings::defense_ignore(ctx)

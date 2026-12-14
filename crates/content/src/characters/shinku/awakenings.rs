@@ -46,6 +46,19 @@ impl State {
     }
 }
 
+pub(crate) fn general_modifiers(
+    config: &crate::simulation::GameActorConfig,
+    is_surging_crimson: bool,
+    mut value: crate::runtime_api::HitModifiers,
+) -> Result<crate::runtime_api::HitModifiers, String> {
+    // per 1076AwakenEffect.json / DT_ShinkuEffectFigure.json Shinku_Rage_DmgUpEx_L3 = 0.30
+    if config.awakening.has_resonance_3() && is_surging_crimson {
+        value = value.add_damage(PARAMETERS.resonance_rage_damage_bonus)?;
+    }
+
+    Ok(value)
+}
+
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     mut dmg_bonus: crate::runtime_api::HitModifiers,
@@ -77,10 +90,7 @@ pub(crate) fn damage_bonus(
         dmg_bonus = dmg_bonus.add_damage(PARAMETERS.rage_damage_bonus)?;
     }
 
-    // per 1076AwakenEffect.json / DT_ShinkuEffectFigure.json Shinku_Rage_DmgUpEx_L3 = 0.30
-    if actor_config.awakening.has_resonance_3() && is_surging_crimson {
-        dmg_bonus = dmg_bonus.add_damage(PARAMETERS.resonance_rage_damage_bonus)?;
-    }
+    dmg_bonus = general_modifiers(ctx.config, is_surging_crimson, dmg_bonus)?;
 
     // Passive 2 (Wrathscale, Breakthrough >= 4): +50% UltraSkill DMG against non-boss targets.
     let is_ultra_packet = matches!(
@@ -117,7 +127,9 @@ pub(crate) fn damage_bonus(
 }
 
 /// per 1076AwakenEffect.json / DT_ShinkuEffectFigure.json Shinku_CritUp_L6Ex = 0.10.
-pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn crit_rate_bonus(
+    ctx: &crate::runtime_api::CriticalContext<'_>,
+) -> Result<ExactFraction, String> {
     if ctx.config.character_id != "character:1076" {
         return ExactFraction::new(0, 1);
     }

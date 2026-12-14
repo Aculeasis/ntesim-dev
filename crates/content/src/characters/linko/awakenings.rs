@@ -41,6 +41,16 @@ impl State {
     }
 }
 
+pub(crate) fn general_modifiers(
+    config: &crate::simulation::GameActorConfig,
+    mut value: crate::runtime_api::HitModifiers,
+) -> Result<crate::runtime_api::HitModifiers, String> {
+    if config.awakening.has_resonance_3() {
+        value = value.add_atk_percent(PARAMETERS.resonance_atk_percent)?;
+    }
+    Ok(value)
+}
+
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     mut value: HitModifiers,
@@ -63,10 +73,7 @@ pub(crate) fn damage_bonus(
             1000,
         )?)?;
     }
-    if ctx.config.awakening.has_resonance_3() {
-        value = value.add_atk_percent(PARAMETERS.resonance_atk_percent)?;
-    }
-    Ok(value)
+    general_modifiers(ctx.config, value)
 }
 
 pub(crate) fn recipient_modifiers(

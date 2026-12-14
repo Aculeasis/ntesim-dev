@@ -276,6 +276,13 @@ fn rose_redirect_grant_affects_its_hit_and_expires_before_equal_time_damage() {
         append_synthetic_cast(&mut request, time_us, role, 0, None);
     }
     let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
+    let bonuses: Vec<_> = report["state_timeline"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|frame| frame["inspection"][0]["crit_damage_bonus"].as_str())
+        .collect();
+    assert_eq!(bonuses, ["1/1", "8/5", "1/1"]);
     for (hit, expected) in report["hit_receipts"]
         .as_array()
         .unwrap()

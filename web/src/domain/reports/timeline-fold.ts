@@ -145,50 +145,79 @@ export function applyBuffDiff(current: ActiveBuffRef[], diff: BuffTimelineDiff):
   return next;
 }
 
-export function resolveBuffRefs(refs: ActiveBuffRef[], catalog: BuffCatalogEntry[] = []) {
-  return refs.map((ref) => {
-    const def = catalog[ref.buff_def_id];
-    if (!def) return ref;
-    return {
-      instance_id: ref.instance_id,
-      id: def.id,
-      source: def.source,
-      clock_basis: def.clock_basis,
-      owner_actor: def.owner_actor,
-      recipient: def.recipient,
-      duration: ref.duration,
-      stacks: ref.stacks,
-      max_stacks: def.max_stacks,
-      decay_policy: def.decay_policy,
-      refresh_policy: def.refresh_policy,
-      stacking_scope: def.stacking_scope ?? 'per_source',
-      source_lifetime: def.source_lifetime ?? 'snapshot',
-      semantic_tags: def.semantic_tags ?? [],
-      stat_modifiers: def.stat_modifiers,
-    };
-  });
+function isRecord(value: unknown) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-export function validateBuffRef(
-  ref: ActiveBuffRef,
-  catalog: BuffCatalogEntry[],
-  actorCount: number,
-) {
+// Inspection counters use the native WideFraction contract, unlike combat stats.
+const WIDE_COMPONENT_LIMIT = 1n << 4096n;
+export function validateInspectionCounters(counters: Record<string, string>) {
+  if (!isRecord(counters)) throw new Error('Invalid combat inspection counters.');
+  for (const [key, value] of Object.entries(counters)) {
+    const parts =
+      typeof value === 'string' && /^(0|[1-9]\d{0,1233})\/([1-9]\d{0,1233})$/.exec(value);
+    if (
+      !key ||
+      !parts ||
+      BigInt(parts[1]) >= WIDE_COMPONENT_LIMIT ||
+      BigInt(parts[2]) >= WIDE_COMPONENT_LIMIT
+    )
+      throw new Error('Invalid combat inspection counter.');
+  }
+}
+
+function validRecipient(recipient: BuffCatalogEntry['recipient'], actors: number, targets: number) {
+  switch (recipient?.type) {
+    case 'self_actor':
+    case 'active_actor':
+    case 'team_all':
+      return true;
+    case 'specific_actor':
+      return (
+        Number.isSafeInteger(recipient.target) && recipient.target >= 0 && recipient.target < actors
+      );
+    case 'specific_target':
+      return (
+        (typeof recipient.target === 'number' || typeof recipient.target === 'string') &&
+        /^(0|[1-9]\d*)$/.test(String(recipient.target)) &&
+        Number(recipient.target) < targets
+      );
+    default:
+      return false;
+  }
+}
+
+export function validateBuffCatalog(report: ScenarioReport, nActors: number, nTargets: number) {
+  if (report.buff_catalog !== undefined && !Array.isArray(report.buff_catalog))
+    throw new Error('Invalid buff_catalog in combat report.');
+  const catalog = report.buff_catalog ?? [];
+  for (const def of catalog) {
+    if (
+      !def ||
+      typeof def.id !== 'string' ||
+      !def.id ||
+      typeof def.source !== 'string' ||
+      !def.source ||
+      !Number.isSafeInteger(def.owner_actor) ||
+      def.owner_actor < 0 ||
+      def.owner_actor >= nActors ||
+      !Number.isSafeInteger(def.max_stacks) ||
+      def.max_stacks <= 0 ||
+      def.clock_basis?.kind !== 'world' ||
+      !validRecipient(def.recipient, nActors, nTargets) ||
+      !isRecord(def.stat_modifiers)
+    )
+      throw new Error('buff_catalog contains invalid definition.');
+    for (const ratio of Object.values(def.stat_modifiers)) exactFraction(ratio);
+  }
+  return catalog;
+}
+
+export function validateBuffRef(ref: ActiveBuffRef, catalog: BuffCatalogEntry[]) {
   const instanceId = assertTimelineInt(ref.instance_id, 'buff instance_id', 1);
   const defId = assertTimelineInt(ref.buff_def_id, 'buff_def_id');
   const def = catalog[defId];
   if (!def) throw new Error('Buff reference points to unknown buff_catalog entry.');
-  if (
-    def.clock_basis?.kind !== 'world' ||
-    !def.id ||
-    !def.source ||
-    !Number.isSafeInteger(def.owner_actor) ||
-    def.owner_actor < 0 ||
-    def.owner_actor >= actorCount ||
-    !Number.isSafeInteger(def.max_stacks) ||
-    def.max_stacks <= 0
-  )
-    throw new Error('Buff catalog definition violates timeline bounds.');
   const stacks = assertTimelineInt(ref.stacks, 'buff stacks', 1);
   if (stacks > def.max_stacks)
     throw new Error('Buff reference stacks exceed buff_catalog max_stacks.');
@@ -201,46 +230,66 @@ export function validateBuffRef(
   return instanceId;
 }
 
-export function validateUniqueBuffs(
-  buffs: ActiveBuffRef[],
-  catalog: BuffCatalogEntry[],
-  nActors: number,
-) {
+export function validateBalance(current: string, maximum: string, name: string) {
+  const gauge = exactFraction(current);
+  const capacity = exactFraction(maximum);
+  if (
+    capacity.numerator <= 0n ||
+    gauge.numerator < 0n ||
+    gauge.numerator * capacity.denominator > capacity.numerator * gauge.denominator
+  )
+    throw new Error(`Invalid ${name} in state timeline.`);
+}
+
+export function validateTargetStats(target: ScenarioReport['final_target_states'][number]) {
+  if (target.attack !== undefined) exactFraction(target.attack);
+  const state = target.break_state;
+  if (!state) return;
+  validateBalance(state.gauge, state.capacity, 'Break gauge');
+  if (state.broken_until_us != null) assertTimelineInt(state.broken_until_us, 'Break deadline');
+}
+
+export function validateUniqueBuffs(buffs: ActiveBuffRef[], catalog: BuffCatalogEntry[]) {
   const seen = new Set<number>();
   for (const buff of buffs) {
-    const id = validateBuffRef(buff, catalog, nActors);
+    const id = validateBuffRef(buff, catalog);
     if (seen.has(id)) throw new Error('Duplicate buff instance_id in boundary snapshot.');
     seen.add(id);
   }
 }
 
+/** Resolve expiry at the cursor without mutating a recorded frame. */
+export function buffAt(ref: ActiveBuffRef, def: BuffCatalogEntry, nowUs: number) {
+  const duration = ref.duration;
+  if (duration.kind !== 'timed' || nowUs < duration.expires_at_us) return ref;
+  if (def.decay_policy !== 'one_by_one' || !duration.duration_us) return;
+  const expired = 1 + Math.floor((nowUs - duration.expires_at_us) / duration.duration_us);
+  if (expired >= ref.stacks) return;
+  return {
+    ...ref,
+    stacks: ref.stacks - expired,
+    duration: {
+      ...duration,
+      expires_at_us: duration.expires_at_us + duration.duration_us * expired,
+    },
+  };
+}
+
 export function advanceBuffsTo(buffs: ActiveBuffRef[], catalog: BuffCatalogEntry[], nowUs: number) {
   const hpMaxChanged = new Set<number>();
-  let i = 0;
-  while (i < buffs.length) {
-    const def = catalog[buffs[i].buff_def_id];
-    const dur = buffs[i].duration;
-    const isExpired = dur.kind === 'timed' && nowUs >= dur.expires_at_us;
-    if (!isExpired) {
-      i++;
-      continue;
-    }
-    if (def.id === 'hp_suit.max_hp' && Object.hasOwn(def.stat_modifiers, 'max_hp_bonus'))
+  let count = 0;
+  for (const ref of buffs) {
+    const def = catalog[ref.buff_def_id];
+    const current = buffAt(ref, def, nowUs);
+    if (
+      current !== ref &&
+      def.id === 'hp_suit.max_hp' &&
+      Object.hasOwn(def.stat_modifiers, 'max_hp_bonus')
+    )
       hpMaxChanged.add(def.owner_actor);
-    if (def.decay_policy === 'one_by_one' && buffs[i].stacks > 1 && dur.kind === 'timed') {
-      buffs[i] = {
-        ...buffs[i],
-        stacks: buffs[i].stacks - 1,
-        duration: {
-          kind: 'timed',
-          duration_us: dur.duration_us,
-          expires_at_us: dur.expires_at_us + dur.duration_us,
-        },
-      };
-    } else {
-      buffs.splice(i, 1);
-    }
+    if (current) buffs[count++] = current;
   }
+  buffs.length = count;
   return hpMaxChanged;
 }
 

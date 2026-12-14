@@ -28,6 +28,36 @@ pub(crate) fn team_has_three_elements(request: &GameScenarioRequest) -> Result<b
     Ok(three)
 }
 
+/// General damage and critical damage, excluding packet and target conditions.
+pub(crate) fn inspection_modifiers(
+    config: &GameActorConfig,
+    state: &crate::simulation::state::GameSimulatorState,
+    slot: usize,
+    mut value: crate::runtime_api::HitModifiers,
+) -> Result<crate::runtime_api::HitModifiers, String> {
+    for proc in &config.gear_procs {
+        value = match proc {
+            GearProcConfig::DevilsBloodDamage { damage_bonus, .. } => {
+                value.add_damage(ExactFraction::from_ratio(*damage_bonus)?)?
+            }
+            GearProcConfig::DottedHorizon {
+                crit_damage_bonus, ..
+            } => value.add_crit_damage(ExactFraction::from_ratio(*crit_damage_bonus)?)?,
+            GearProcConfig::RoseThorn {
+                crit_damage_per_stack,
+                ..
+            } => value.add_crit_damage(crate::weapons::rose::thorn_crit_damage(
+                &state.buffs,
+                slot,
+                state.mode_clock.relative_us(),
+                *crit_damage_per_stack,
+            )?)?,
+            _ => continue,
+        };
+    }
+    Ok(value)
+}
+
 pub(crate) fn def_percent(
     config: &GameActorConfig,
     three_elements: bool,

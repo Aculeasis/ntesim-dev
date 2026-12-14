@@ -3,7 +3,7 @@ mod context;
 mod control;
 mod modifiers;
 mod owned_action;
-mod source_stats;
+pub(crate) mod source_stats;
 mod target_stats;
 
 pub(crate) use crate::simulation::ExactFraction;

@@ -37,6 +37,10 @@ pub(crate) fn reaction(
     Ok(())
 }
 
+pub(crate) fn stack_damage(state: &State) -> Result<ExactFraction, String> {
+    ExactFraction::new(state.total_stacks.into(), 40)
+}
+
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     mut value: HitModifiers,
@@ -53,7 +57,7 @@ pub(crate) fn damage_bonus(
     }
     value
         .add_atk_percent(atk_percent(ctx.actor, ctx.config, ctx.world_time_us)?)?
-        .add_damage(ExactFraction::new(state.total_stacks.into(), 40)?)
+        .add_damage(stack_damage(state)?)
 }
 
 #[inline]

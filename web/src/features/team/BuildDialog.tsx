@@ -130,7 +130,6 @@ export function BuildDialog({
       {preview && (
         <div className="build-stats">
           <CharacterStats actor={preview} baseline={a} />
-          <CharacterStats actor={preview} mode="equipment" />
         </div>
       )}
       <form

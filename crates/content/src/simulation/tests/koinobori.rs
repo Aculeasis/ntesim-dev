@@ -79,6 +79,11 @@ fn koinobori_stats_apply_when_three_or_more_distinct_elements_present() {
         .unwrap();
     assert_eq!(hit, 1100);
 
+    let mut without_base = req.clone();
+    without_base.actors[0].static_stats.base_def = None;
+    let observed = run_game_scenario(&without_base, &ExecutionLimits::default()).unwrap();
+    assert!(observed["state_timeline"][0]["inspection"][0]["defense"].is_null());
+
     let mut baseline = req.clone();
     baseline.actors[0].gear_procs.clear();
     let base_hit = run_game_scenario(&baseline, &ExecutionLimits::default()).unwrap()["hit_receipts"]
@@ -138,6 +143,10 @@ fn koinobori_def_scaling_applies_when_condition_met() {
         .as_u64()
         .unwrap();
     assert_eq!(hit, 1300);
+    assert_eq!(
+        report["state_timeline"][0]["inspection"][0]["defense"],
+        "1300/1"
+    );
 
     let mut req_fewer = fixture(1, &["COSMOS"]);
     if let GameActionCommand::InvokeAbility { scaling_stat, .. } = &mut req_fewer.actions[0] {
@@ -148,6 +157,10 @@ fn koinobori_def_scaling_applies_when_condition_met() {
         .as_u64()
         .unwrap();
     assert_eq!(hit_fewer, 1200);
+    assert_eq!(
+        report_fewer["state_timeline"][0]["inspection"][0]["defense"],
+        "1200/1"
+    );
 }
 
 #[test]

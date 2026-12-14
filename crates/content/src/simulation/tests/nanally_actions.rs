@@ -46,11 +46,16 @@ fn nanally_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_b
         (8, 1, 507, 2),
         (8, 3, 274, 1),
         (8, 4, 274, 1),
+        (8, 6, 3151, 10),
     ] {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
         let report = run_completed(&req);
+        assert_eq!(
+            report["state_timeline"][0]["inspection"][0]["damage_bonus"],
+            if awakening == 6 { "3/20" } else { "0/1" }
+        );
         super::support::assert_single_basic_hit(&report, expected_num, expected_den);
     }
 

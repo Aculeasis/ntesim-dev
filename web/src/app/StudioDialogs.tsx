@@ -2,7 +2,6 @@ import { ScriptsDialog } from '../features/editor/ScriptsDialog';
 import type { ConfigState } from '../features/editor/useConfig';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { SearchDialog } from '../features/editor/SearchDialog';
-import { ExportDialog, type ExportFile } from '../features/import-export/ExportDialog';
 import { LanguageReference } from '../features/editor/LanguageReference';
 import { Dialog } from '../components/ui/Dialog';
 import { TeamListDialog } from '../features/team/TeamListDialog';
@@ -10,7 +9,6 @@ import type { TeamFilters } from '../domain/team-list';
 export type StudioDialog =
   | { kind: 'scripts' | 'settings' | 'tools' | 'language' | 'parameters' | 'teams' }
   | { kind: 'search'; category: string }
-  | { kind: 'export'; file: ExportFile }
   | null;
 export function StudioDialogs({
   dialog,
@@ -52,8 +50,6 @@ export function StudioDialogs({
       ) : null;
     case 'search':
       return <SearchDialog category={dialog.category} onClose={close} />;
-    case 'export':
-      return <ExportDialog file={dialog.file} onClose={close} />;
     case 'tools':
       return null;
     case 'language':

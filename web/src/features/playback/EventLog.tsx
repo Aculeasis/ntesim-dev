@@ -12,25 +12,75 @@ import { english } from '../../domain/localization';
 import { palette } from '../../components/ui/format';
 import type { ReplayEvent } from '../../domain/replay/events';
 import type { Playback } from './usePlayback';
+import { ReplayPanel } from './ReplayPanel';
 import { Panel } from '../../components/ui/Panel';
 import { EventTooltip } from './EventTooltip';
+import { EventDetails } from './EventDetails';
+import type { SourceExecution } from '../../domain/contracts/source';
 import {
+  currentLogEvent,
   eventLogRows,
+  logCaption,
   logCategories,
   logCategory,
   logRowAt,
+  logSearchText,
+  logSlot,
   logTypeLabel,
   LOG_EVENT_STRIDE,
 } from './eventLogRows';
 
 const OVERSCAN_PX = 600;
 
-export function EventLog({ playback: p }: { playback: Playback }) {
-  const [query, setQuery] = useState(''),
-    [type, setType] = useState('all'),
-    [actor, setActor] = useState('all'),
-    { model: m, state: s } = p;
+function visibleEvent(e: ReplayEvent) {
+  return (
+    e.kind !== 'state_boundary' && !(e.kind === 'hit_damage' && e.trace?.hit_index !== undefined)
+  );
+}
+
+function EventLabel({ event, narrow }: { event: ReplayEvent; narrow: boolean }) {
+  const { title, subtitle } = logCaption(event, narrow);
+  return (
+    <>
+      <span>{title}</span>
+      {(subtitle || event.hit) && (
+        <small>
+          <span>{subtitle}</span>
+          {event.hit && (
+            <b>
+              {event.hit.critical ? 'CRIT · ' : ''}
+              {BigInt(event.hit.rounded_damage).toLocaleString()}
+            </b>
+          )}
+        </small>
+      )}
+    </>
+  );
+}
+
+type LogProps = { playback: Playback; execution: SourceExecution };
+
+export function EventLog(props: LogProps) {
+  const [filters, setFilters] = useState({ query: '', type: 'all', actor: 'all' });
+  return (
+    <ReplayPanel id="log">
+      <LogContents {...props} filters={filters} setFilters={setFilters} />
+    </ReplayPanel>
+  );
+}
+
+type Filters = { query: string; type: string; actor: string };
+
+function LogContents({
+  playback: p,
+  execution,
+  filters,
+  setFilters,
+}: LogProps & { filters: Filters; setFilters: (next: Filters) => void }) {
+  const { query, type, actor } = filters;
+  const { model: m, state: s } = p;
   const [tooltip, setTooltip] = useState<{ event: ReplayEvent; anchor: HTMLElement } | null>(null);
+  const [narrow, setNarrow] = useState(false);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(620);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -39,16 +89,17 @@ export function EventLog({ playback: p }: { playback: Playback }) {
 
   const actors = useMemo(
     () =>
-      m.request.actors.map(({ slot, character_id }) => ({
+      m.request.actors.map(({ slot, character_id }, i) => ({
         slot,
         label: english.character(character_id),
+        color: palette[i % 4],
       })),
     [m.request.actors],
   );
   const types = useMemo(() => {
     const categories = new Map<string, keyof typeof logCategories>();
     for (const e of m.events) {
-      if (!categories.has(e.kind)) categories.set(e.kind, logCategory(e));
+      if (visibleEvent(e) && !categories.has(e.kind)) categories.set(e.kind, logCategory(e));
     }
     return categories;
   }, [m.events]);
@@ -63,35 +114,41 @@ export function EventLog({ playback: p }: { playback: Playback }) {
       })),
     [types],
   );
-  const { rows, height } = useMemo(() => {
+  const searching = Boolean(query.trim());
+  const searchText = useMemo(
+    () =>
+      searching ? m.events.map((e) => (visibleEvent(e) ? logSearchText(e, m.report) : '')) : [],
+    [m, searching],
+  );
+  const { rows, height, offsets, columns, filtered } = useMemo(() => {
     const search = query.trim().toLowerCase();
     const searchedActor = search && actors.find(({ label }) => label.toLowerCase() === search);
     const filtered = m.events.filter((e) => {
-      if (actor !== 'all' && String(e.owner) !== actor) return false;
+      if (!visibleEvent(e)) return false;
+      if (actor !== 'all' && String(logSlot(e)) !== actor) return false;
       if (type !== 'all' && type !== `kind:${e.kind}` && type !== `group:${types.get(e.kind)}`)
         return false;
       if (!search) return true;
       if (searchedActor) return e.owner === searchedActor.slot;
-      return [
-        e.actor,
-        e.action,
-        logTypeLabel(e.kind),
-        e.kind,
-        (e.hit && m.report.metadata_catalog?.[e.hit.metadata_id]?.packet.damage_effect_id) ??
-          e.trace?.data?.damage_effect_id,
-        e.trace?.data?.ability_id,
-        e.trace?.data?.buff_id,
-        e.trace?.data?.utility_id,
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(search);
+      return searchText[e.index].includes(search);
     });
-    return eventLogRows(
+    let columns = [...actors, { slot: null, label: 'Team / system', color: undefined }];
+    if (actor !== 'all' || type !== 'all' || search) {
+      const visible = new Set(filtered.map(logSlot));
+      columns = columns.filter(({ slot }) => visible.has(slot));
+    }
+    if (!columns.length || (narrow && columns.length > 1)) {
+      columns = [{ slot: null, label: 'Event', color: undefined }];
+    }
+    return {
+      columns,
       filtered,
-      actors.map(({ slot }) => slot),
-    );
-  }, [m.events, m.report.metadata_catalog, types, actors, query, actor, type]);
+      ...eventLogRows(
+        filtered,
+        columns.map(({ slot }) => slot),
+      ),
+    };
+  }, [m.events, searchText, types, actors, query, actor, type, narrow]);
 
   useLayoutEffect(() => {
     const el = containerRef.current;
@@ -99,6 +156,7 @@ export function EventLog({ playback: p }: { playback: Playback }) {
     const updateHeight = () => {
       if (el.clientHeight > 0) {
         setViewportHeight(el.clientHeight);
+        setNarrow(el.clientWidth < 690);
       }
     };
     updateHeight();
@@ -125,15 +183,27 @@ export function EventLog({ playback: p }: { playback: Playback }) {
     [hideTooltip],
   );
 
+  const current = currentLogEvent(filtered, s.count);
+  useLayoutEffect(() => {
+    const list = containerRef.current;
+    if (!list) return;
+    const top = current ? offsets.get(current)! : 0;
+    const height =
+      list.clientHeight - (list.querySelector('.sample-log-header')?.clientHeight ?? 0);
+    if (top < list.scrollTop || top + LOG_EVENT_STRIDE > list.scrollTop + height) {
+      list.scrollTop = Math.max(0, top - height / 3);
+      setScrollTop(list.scrollTop);
+    }
+  }, [current, offsets, viewportHeight]);
   const start = logRowAt(rows, Math.max(0, scrollTop - OVERSCAN_PX));
   const end = logRowAt(rows, scrollTop + viewportHeight + OVERSCAN_PX);
   const visibleRows = rows.slice(start, end + 1);
   const topSpacer = visibleRows[0]?.offset ?? 0;
   const bottomSpacer = height - (visibleRows.at(-1)?.end ?? height);
+  const caption = tooltip && logCaption(tooltip.event, true);
 
   return (
     <Panel title="Combat event log">
-      <span className="chart-note">Click an event to seek · hover or focus for details</span>
       <div className="trace-controls">
         <input
           id="trace-search"
@@ -141,13 +211,13 @@ export function EventLog({ playback: p }: { playback: Playback }) {
           aria-label="Search combat events"
           placeholder="Search events…"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => setFilters({ ...filters, query: e.target.value })}
         />
         <select
           id="trace-actor"
           aria-label="Filter by actor"
           value={actor}
-          onChange={(e) => setActor(e.target.value)}
+          onChange={(e) => setFilters({ ...filters, actor: e.target.value })}
         >
           <option value="all">All actors</option>
           {actors.map(({ slot, label }) => (
@@ -161,7 +231,7 @@ export function EventLog({ playback: p }: { playback: Playback }) {
           id="trace-kind"
           aria-label="Filter by event type"
           value={type}
-          onChange={(e) => setType(e.target.value)}
+          onChange={(e) => setFilters({ ...filters, type: e.target.value })}
         >
           <option value="all">All events</option>
           {typeGroups
@@ -178,24 +248,34 @@ export function EventLog({ playback: p }: { playback: Playback }) {
             ))}
         </select>
       </div>
+      {current ? (
+        <EventDetails
+          key={current.index}
+          execution={execution}
+          event={current}
+          onViewScript={p.playing ? p.toggle : undefined}
+          timestamp={p.timeLabel + ' ' + (p.displayTime(current.time) / 1e6).toFixed(3) + 's'}
+        />
+      ) : (
+        <aside className="replay-inspector event-inspector">Select an event to inspect it.</aside>
+      )}
       <div id="combat-timeline" ref={containerRef} onScroll={handleScroll}>
         <div
-          className="sample-log"
+          className={narrow ? 'sample-log narrow-log' : 'sample-log'}
           style={
             {
-              '--columns': actors.length + 1,
+              '--columns': columns.length,
               '--log-event-stride': `${LOG_EVENT_STRIDE}px`,
             } as CSSProperties
           }
         >
           <div className="sample-log-header">
             <span>{p.timeLabel} (s)</span>
-            {actors.map(({ slot, label }, i) => (
-              <strong key={slot} style={{ '--actor': palette[i % 4] } as CSSProperties}>
+            {columns.map(({ slot, label, color }) => (
+              <strong key={slot ?? 'global'} style={{ '--actor': color } as CSSProperties}>
                 {label}
               </strong>
             ))}
-            <strong>Team / system</strong>
           </div>
           {rows.length ? (
             <>
@@ -204,10 +284,10 @@ export function EventLog({ playback: p }: { playback: Playback }) {
                 <div className="sample-log-row" key={time} style={{ height: end - offset }}>
                   <time>{(p.displayTime(time) / 1e6).toFixed(3)}</time>
                   {cells.map((entries, column) => (
-                    <div key={actors[column]?.slot ?? 'global'}>
+                    <div key={columns[column].slot ?? 'global'}>
                       {entries.map((e) => (
                         <button
-                          className={`log-event ${e.hit ? 'log-hit' : ''} ${e.index < s.count ? 'event-past' : ''} ${e.index === s.last?.index ? 'event-current' : ''}`}
+                          className={`log-event ${e.hit ? 'log-hit' : ''} ${e.index < s.count ? 'event-past' : ''} ${e.index === current?.index ? 'event-current' : ''}`}
                           data-log-event={e.index}
                           key={e.index}
                           aria-describedby={tooltip?.event === e ? tooltipId : undefined}
@@ -217,18 +297,13 @@ export function EventLog({ playback: p }: { playback: Playback }) {
                           onPointerLeave={hideTooltip}
                           onFocus={(event) => setTooltip({ event: e, anchor: event.currentTarget })}
                           onBlur={hideTooltip}
-                          onClick={() => p.seek(e.time, e.index + 1)}
+                          aria-pressed={e.index === current?.index}
+                          onClick={() => {
+                            hideTooltip();
+                            p.seek(e.time, e.index + 1);
+                          }}
                         >
-                          <span>{e.action}</span>
-                          <small>
-                            <span>{logTypeLabel(e.kind)}</span>
-                            {e.hit && (
-                              <b>
-                                {e.hit.critical ? 'CRIT · ' : ''}
-                                {BigInt(e.hit.rounded_damage).toLocaleString()}
-                              </b>
-                            )}
-                          </small>
+                          <EventLabel event={e} narrow={narrow} />
                         </button>
                       ))}
                     </div>
@@ -242,12 +317,12 @@ export function EventLog({ playback: p }: { playback: Playback }) {
           )}
         </div>
       </div>
-      {tooltip && (
+      {tooltip && caption && (
         <EventTooltip
           id={tooltipId}
           anchor={tooltip.anchor}
           timestamp={`${p.timeLabel} ${(p.displayTime(tooltip.event.time) / 1e6).toFixed(3)}s`}
-          detail={tooltip.event.detail}
+          detail={[caption.title, caption.subtitle].filter(Boolean).join(' · ')}
           onClose={hideTooltip}
         />
       )}

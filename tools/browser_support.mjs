@@ -162,24 +162,13 @@ export async function instrument(context) {
   });
 }
 
-export async function exported(
-  page,
-  selector = "#export-report-btn",
-  raw = false,
-) {
-  if (selector === "#export-report-btn") {
-    const download = page.waitForEvent("download");
-    await page.locator(selector).click();
-    await page.locator("#export-report-json").click();
-    const file = await download;
-    const text = fs.readFileSync(await file.path(), "utf8");
-    assert.match(file.suggestedFilename(), /-report\.json$/);
-    return raw ? text : JSON.parse(text);
-  }
-  await page.locator(selector).click();
-  const text = await page.locator("#export-content").inputValue();
-  await page.keyboard.press("Escape");
-  await page.locator("dialog[open]").waitFor({ state: "hidden" });
+export async function exported(page, raw = false) {
+  const download = page.waitForEvent("download");
+  await page.locator("#export-report-btn").click();
+  await page.locator("#export-report-json").click();
+  const file = await download;
+  const text = fs.readFileSync(await file.path(), "utf8");
+  assert.match(file.suggestedFilename(), /-report\.json$/);
   return raw ? text : JSON.parse(text);
 }
 

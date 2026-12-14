@@ -264,7 +264,10 @@ impl CharacterKit for Kit {
     ) -> Result<HitModifiers, String> {
         super::awakenings::damage_bonus(ctx, bonus)
     }
-    fn crit_rate_bonus(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+    fn crit_rate_bonus(
+        &self,
+        ctx: &crate::runtime_api::CriticalContext<'_>,
+    ) -> Result<ExactFraction, String> {
         super::awakenings::crit_rate_bonus(ctx)
     }
     fn cast_buff_duration(&self, config: &GameActorConfig, ability: &str) -> Option<u64> {

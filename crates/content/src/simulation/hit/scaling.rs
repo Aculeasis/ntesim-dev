@@ -1,9 +1,11 @@
 use super::*;
 
-pub(crate) fn effective_def(
+pub(crate) const MISSING_BASE_DEF: &str = "DEF percent requires a native base-DEF projection";
+
+pub(crate) fn projected_def(
     actor_config: &crate::simulation::GameActorConfig,
     buff_stats: &impl crate::runtime_api::BuffStatsView,
-) -> Result<ExactFraction, String> {
+) -> Result<Option<ExactFraction>, String> {
     let buff_stat = |key: &str| -> Result<ExactFraction, String> {
         buff_stats
             .get(key)
@@ -16,10 +18,11 @@ pub(crate) fn effective_def(
         Some(base_def) => ExactFraction::new(base_def.into(), 1)?,
         None => {
             if !live_def_percent.is_zero() || actor_config.static_stats.def_percent.numerator != 0 {
-                return Err("DEF percent requires a native base-DEF projection".into());
+                return Ok(None);
             }
             return ExactFraction::new(actor_config.static_stats.def.into(), 1)?
-                .add(buff_stat("def_add")?);
+                .add(buff_stat("def_add")?)
+                .map(Some);
         }
     };
     let static_def_percent = ExactFraction::from_ratio(actor_config.static_stats.def_percent)?;
@@ -30,6 +33,14 @@ pub(crate) fn effective_def(
             actor_config.static_stats.def_flat,
         )?)?
         .add(buff_stat("def_add")?)
+        .map(Some)
+}
+
+fn effective_def(
+    config: &crate::simulation::GameActorConfig,
+    buffs: &impl crate::runtime_api::BuffStatsView,
+) -> Result<ExactFraction, String> {
+    projected_def(config, buffs)?.ok_or_else(|| MISSING_BASE_DEF.into())
 }
 
 fn scaling_stats(
@@ -89,10 +100,7 @@ pub(super) fn packet_stat(
         )?;
     }
     if scaling_stat.uses_def() && !modifiers.def_percent.is_zero() {
-        let base = config
-            .static_stats
-            .base_def
-            .ok_or("DEF percent requires a native base-DEF projection")?;
+        let base = config.static_stats.base_def.ok_or(MISSING_BASE_DEF)?;
         def = def.add(ExactFraction::new(base.into(), 1)?.mul(modifiers.def_percent)?)?;
     }
     let [atk_weight, def_weight, hp_weight] = scaling_stat.weights();

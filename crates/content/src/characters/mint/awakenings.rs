@@ -36,7 +36,9 @@ pub(crate) fn damage_bonus(
 }
 
 /// per 1019AwakenEffect1.json / DT_MintEffectFigure.json Mint_Adcance_4_1 = 0.12.
-pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn crit_rate_bonus(
+    ctx: &crate::runtime_api::CriticalContext<'_>,
+) -> Result<ExactFraction, String> {
     if ctx.config.character_id == "character:1019"
         && ctx.config.awakening.has_effect(4)
         && ctx.target_count <= 1

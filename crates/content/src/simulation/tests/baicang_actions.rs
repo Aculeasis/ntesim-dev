@@ -28,6 +28,20 @@ fn baicang_selected_a6_crit_is_separate_from_resonance_team_atk() {
         )];
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(report["hits_settled"], 1);
+        let frames = report["state_timeline"].as_array().unwrap();
+        assert_eq!(frames[0]["inspection"][0]["atk"], "1200/1");
+        let active = frames
+            .iter()
+            .flat_map(|frame| frame["inspection"].as_array().into_iter().flatten())
+            .rfind(|entry| entry["slot"] == 0)
+            .unwrap();
+        let atk = if req.actors[0].awakening.has_resonance_6() {
+            "1400/1"
+        } else {
+            "1200/1"
+        };
+        assert_eq!(active["atk"], atk);
+        assert_eq!(active["crit_rate"], report["hit_receipts"][0]["crit_rate"]);
         assert_eq!(
             report["hit_receipts"][0]["non_crit_damage"],
             json!(format!("{}/{}", damage, 1))

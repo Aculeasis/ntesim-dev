@@ -13,7 +13,6 @@ import { barScale } from '../src/components/charts/models';
 import { Histogram } from '../src/components/charts/Histogram';
 import type { TrialResult } from '../src/domain/contracts/trials';
 import { Artwork } from '../src/components/ui/Artwork';
-import { ExactReport } from '../src/features/results/ExactReport';
 import { createReplay } from '../src/domain/replay/model';
 import type { ReportBundle } from '../src/domain/contracts/source-report';
 import { sameObservation } from '../src/domain/reports/identity';
@@ -40,10 +39,6 @@ const bundle = (
 assert.ok(sameObservation(bundle.report.execution, { ...execution, report: execution.report }));
 assert.ok(sameObservation({ a: '9007199254740993', b: 1 }, { b: 1, a: '9007199254740993' }));
 assert.ok(!sameObservation({ a: '9007199254740993' }, { a: '9007199254740992' }));
-const exactReport = renderToStaticMarkup(<ExactReport bundle={bundle} onExport={() => {}} />);
-for (const text of ['Exact JSON', 'Exact CSV', 'overkill', 'On'])
-  assert.ok(exactReport.includes(text));
-assert.doesNotMatch(exactReport, /SHA256|raw receipts/);
 assert.ok(bundle.report_json.includes(bundle.report.input_sha256));
 const model = createReplay(execution.request, execution.report);
 checkReplayPanels(model, execution);
@@ -67,7 +62,7 @@ independent.actors[0].initial_resources = {
   loans: '7/3',
 };
 const exactCards = renderToStaticMarkup(<TeamCards party={independent} initialExpanded />);
-assert.match(exactCards, /Exact: 98765\/7/);
+assert.doesNotMatch(exactCards, /98765\/7|Exact build|Build contributions/);
 assert.doesNotMatch(exactCards, /Initial grains/);
 assert.match(exactCards, /Initial loans<\/td><td>2.333/);
 assert.match(exactCards, /data-active="true"/);

@@ -91,9 +91,7 @@ export async function clockWorkloads({
     };
     row.absolute_prefix_mix = mix(120_000_000);
     row.complete_mix = mix(row.absolute_elapsed_us);
-    row.raw_json_bytes = Buffer.byteLength(
-      await exported(page, "#export-report-btn", true),
-    );
+    row.raw_json_bytes = Buffer.byteLength(await exported(page, true));
     row.compact_json_bytes = Buffer.byteLength(JSON.stringify(result));
     const downloading = page.waitForEvent("download");
     await page.locator("#export-report-btn").click();

@@ -111,14 +111,18 @@ pub(crate) fn damage_bonus(
     }
 }
 
-pub(crate) fn crit_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn crit_bonus(
+    ctx: &crate::runtime_api::CriticalContext<'_>,
+) -> Result<ExactFraction, String> {
     ctx.actor
         .character
         .kit()
         .map_or_else(|| ExactFraction::new(0, 1), |kit| kit.crit_bonus(ctx))
 }
 
-pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn crit_rate_bonus(
+    ctx: &crate::runtime_api::CriticalContext<'_>,
+) -> Result<ExactFraction, String> {
     ctx.actor
         .character
         .kit()

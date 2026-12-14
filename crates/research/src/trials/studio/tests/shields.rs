@@ -124,6 +124,7 @@ fn make_frame(
         boundary,
         active_actor_index: active_actor,
         actors,
+        inspection: vec![],
         initial_cycle: vec![],
         targets: vec![],
         buffs: None,

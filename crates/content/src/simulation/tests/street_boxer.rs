@@ -206,6 +206,10 @@ fn street_boxer_window_parameters_require_consumed_ratios_and_real_deadlines() {
 #[test]
 fn street_boxer_four_piece_adds_the_frozen_crit_ratio_to_every_packet() {
     let report = run(&fixture());
+    assert_eq!(
+        report["state_timeline"][0]["inspection"][0]["crit_rate"],
+        "16/25"
+    );
     // Fixture crit rate 1/2 plus the frozen 0.14 bonus joins additively: 16/25.
     for hit in report["hit_receipts"].as_array().unwrap() {
         assert_eq!(hit["crit_rate"], json!("16/25"));

@@ -1,10 +1,19 @@
 import { wasmBytes } from './fixtures/wasm.ts';
+import { effects, readable } from '../src/features/playback/inspection';
 import { inspectDamage } from '../src/features/playback/inspectDamage';
+import {
+  currentLogEvent,
+  eventLogRows,
+  logCaption,
+  logCategory,
+  logSearchText,
+  logSlot,
+} from '../src/features/playback/eventLogRows';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createReplay } from '../src/domain/replay/model.ts';
 import { compileNte, getPresetSource, editOptions, engine } from './native-compiler.ts';
-import { stackedBars } from './render-helpers.tsx';
+import { checkCombatStats, checkPartialCharge, stackedBars } from './render-helpers.tsx';
 import { eventLocation } from '../src/domain/replay/source.ts';
 import { applyActorDelta, applyBuffDiff } from '../src/domain/reports/timeline-fold.ts';
 import { SCRIPT_PRESETS } from '../src/domain/presets';
@@ -19,6 +28,8 @@ import {
 const { NtesimWasm } = createRequire(import.meta.url)('../../crates/wasm/js/ntesim.js');
 const wasm = await NtesimWasm.create(wasmBytes);
 
+assert.equal(readable('cooldown:GA_Oneiroi_UltraSkill'), '3.8-Billion-Year Mirage');
+assert.equal(readable('cooldown:GA_Edgar_UltraSkill'), "Finnegan's Wake");
 checkReplayMeters(wasm, compileNte, engine);
 
 let reports = 0;
@@ -47,6 +58,9 @@ for (const preset of ['s1', 's2', 's3'])
           invalid.evidence_catalog[action.identity_evidence_id].table = table;
           assert.throws(() => createReplay({ ...request, seed }, invalid));
         }
+        const missing = structuredClone(report);
+        delete missing.state_timeline[0].inspection;
+        assert.throws(() => createReplay({ ...request, seed }, missing), /combat inspection/);
         const badMetaId = structuredClone(report);
         badMetaId.hit_receipts[0].metadata_id = badMetaId.metadata_catalog.length;
         assert.throws(() => createReplay({ ...request, seed }, badMetaId), /metadata catalog/);
@@ -86,9 +100,20 @@ for (const preset of ['s1', 's2', 's3'])
       for (const event of replay.events.filter((e) => e.kind === 'state_boundary')) {
         const boundary = replay.stateAt(event.time, event.index + 1);
         assert.equal(boundary.native.frameIndex, event.frameIndex);
+        const entry = replay.events[event.index - 1];
+        if (entry?.frameIndex === event.frameIndex) {
+          const cursor = replay.cursorAt(entry.time, entry.index + 1);
+          assert.equal(cursor.last.index, entry.index);
+          const snapshot = cursor.snapshot;
+          assert.equal(cursor.snapshot, snapshot);
+          assert.equal(replay.inspectedState(snapshot).native.frameIndex, event.frameIndex);
+          assert.equal(snapshot.native.frameIndex, event.frameIndex - 1);
+        }
         const recorded = report.state_timeline[event.frameIndex];
         const beforeBoundary = replay.stateAt(event.time, event.index);
         assert.equal(beforeBoundary.native.frameIndex, event.frameIndex - 1);
+        for (const entry of recorded.inspection ?? [])
+          assert.deepEqual(boundary.native.inspection[entry.slot], entry);
         if (recorded.boundary.kind === 'event') {
           assert.equal(recorded.buffs, undefined);
           for (const actor of recorded.actors ?? []) {
@@ -146,7 +171,14 @@ for (const preset of ['s1', 's2', 's3'])
         assert.equal(state.count, i + 1);
         assert.equal(state.last.index, i);
       }
-      assert.equal(replay.stateAt(-1, 0).count, 0);
+      const start = replay.stateAt(-1, 0);
+      assert.equal(start.count, 0);
+      const initial = structuredClone(start.native);
+      const middle = replay.stateAt(replay.horizon / 2);
+      assert.equal(replay.stateAt(replay.horizon).damage, report.total_damage_dealt);
+      assert.deepEqual(start.native, initial);
+      assert.deepEqual(replay.stateAt(middle.time), middle);
+      assert.equal(replay.eventCountAt(-1), 0);
       assert.equal(replay.stateAt(Infinity).time, report.absolute_elapsed_us);
       assert.equal(JSON.stringify(report), before);
       reports++;
@@ -178,6 +210,73 @@ for (const preset of SCRIPT_PRESETS) {
     );
   }
   const playback = createReplay(execution.request, execution.report);
+  if (preset.id === 'zankou-blackbird') {
+    const scorch = playback.events.find(
+      (e) =>
+        e.hit &&
+        execution.report.metadata_catalog[e.hit.metadata_id].packet.damage_effect_id ===
+          'ntesim.reaction.scorch',
+    );
+    assert.ok(scorch);
+    assert.ok(logSearchText(scorch, execution.report).includes('zankou · scorch (dot)'));
+  }
+  if (preset.id === 'shinku-elyms') {
+    checkCombatStats(playback);
+    const grant = playback.events.find((e) => e.kind === 'shinku_fading_reason_grant');
+    assert.equal(logCategory(grant), 'resources');
+    assert.match(grant.detail, /Fading Reason \+[\d.]+$/);
+    assert.doesNotMatch(grant.detail, /\d+\/\d+/);
+  }
+  if (preset.id === 'akane-stain') {
+    const enhancement = playback.events.find((e) => e.kind === 'elyms_charge_enhancement');
+    assert.equal(logCategory(enhancement), 'effects');
+    const charge = playback.events.find((e) => e.fanout && e.trace.hit_index !== undefined);
+    assert.equal(logCategory(charge), 'resources');
+    checkPartialCharge(playback, execution);
+    const frame = execution.report.state_timeline.find((f) =>
+      f.buff_diff?.upsert?.some(
+        (ref) =>
+          ref.stacks === 4 &&
+          execution.report.buff_catalog[ref.buff_def_id].id.includes('charge_enhancement'),
+      ),
+    );
+    assert.ok(frame);
+    const stacked = effects(playback, playback.stateAt(frame.time_us), 0, false).active.find((e) =>
+      e.label.includes('Charge Enhancement ×4'),
+    );
+    assert.equal(stacked?.bonuses, 'Cosmos DMG Bonus 15%');
+  }
+  if (preset.id === 'chiz-charge') {
+    const transitions = playback.events.filter(
+      (e) => e.kind === 'target_broken' || e.kind === 'target_break_recovered',
+    );
+    const slots = playback.request.actors.map(({ slot }) => slot);
+    const { rows } = eventLogRows(transitions, [...slots, null]);
+    assert.deepEqual(
+      rows.flatMap((row) => row.cells.at(-1)),
+      transitions,
+    );
+    assert.ok(transitions.some((e) => e.kind === 'target_break_recovered'));
+    assert.ok(transitions.some((e) => e.kind === 'target_broken'));
+    assert.equal(currentLogEvent([], playback.events.length), undefined);
+    assert.equal(currentLogEvent(transitions, transitions[0].index), undefined);
+    assert.equal(currentLogEvent(transitions, transitions[1].index), transitions[0]);
+    assert.equal(currentLogEvent(transitions, transitions[1].index + 1), transitions[1]);
+    for (const e of transitions) {
+      assert.equal(logCategory(e), 'impact');
+      assert.equal(logSlot(e), null);
+      const { title, subtitle } = logCaption(e, true);
+      assert.equal(title, e.action);
+      assert.match(subtitle, /Target 1/);
+      if (e.kind === 'target_broken') {
+        assert.equal(e.owner, e.trace.from_actor);
+        assert.ok(subtitle.includes('Broken by ' + e.actor));
+      }
+    }
+    const reduction = playback.events.find((e) => e.kind === 'target_break_gauge_reduced');
+    assert.equal(logSlot(reduction), reduction.owner);
+    assert.equal(logCaption(reduction, false).subtitle, '');
+  }
   if (preset.id === 'baicang-scorch') checkSharedSwitch(execution, playback);
   const hits = playback.events.filter((e) => e.hit);
   if (hits.length) {

@@ -84,6 +84,13 @@ pub(crate) struct GameSimulatorState {
 }
 
 impl GameSimulatorState {
+    pub(crate) fn living_target_count(&self) -> usize {
+        self.targets
+            .iter()
+            .filter(|target| target.hp_current > 0)
+            .count()
+    }
+
     pub(crate) fn team_has_three_elements(&self) -> Result<bool, String> {
         self.team_has_three_elements
             .as_ref()

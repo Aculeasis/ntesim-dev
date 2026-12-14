@@ -161,14 +161,19 @@ export async function verifyComparison({
     "utf8",
   );
   await measure("Mint comparison baseline", baseline);
-  await page.locator("#pin-baseline").click();
-  await page.locator("#choose-A").waitFor();
-  const first = await page.locator("#choose-A em").textContent();
+  assert.equal(await page.locator("#pin-baseline").count(), 0);
+  await page.locator("#tab-compare").click();
+  await page.getByText("Saving run…").waitFor({ state: "hidden" });
+  const first = await page.locator("#choose-B em").textContent();
+  await page.getByRole("button", { name: "Set B as baseline" }).click();
+  await page.waitForFunction(
+    (id) => document.querySelector("#choose-A em")?.textContent === id,
+    first,
+  );
   await measure(
     "Mint comparison candidate",
     alternate.replace(/iteration=\d+/, "iteration=2"),
   );
-  await page.locator("#pin-baseline:enabled").waitFor();
   await page.locator("#tab-compare").click();
   await page.locator(".overview-stats").waitFor();
   assert.match(await page.locator("#compare .context").innerText(), /2 pairs/);

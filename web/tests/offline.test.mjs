@@ -36,6 +36,7 @@ const context = {
       if (!stores.has(name)) stores.set(name, new Map());
       const store = stores.get(name);
       return {
+        keys: async () => [...store.keys()].map((url) => ({ url })),
         addAll: async (files) => {
           for (const file of files)
             store.set(
@@ -43,7 +44,7 @@ const context = {
               readFileSync(path.join(root, file === './' ? 'index.html' : file)),
             );
         },
-        match: async (request) => store.get(request.url),
+        match: async (request) => store.get(typeof request === 'string' ? request : request.url),
       };
     },
   },
@@ -124,6 +125,45 @@ for (const request of [
     },
   });
 assert.equal(intercepted, false);
+
+// Returning to Vite on a release origin must retire the old root worker.
+const devHandlers = {};
+let unregistered = false;
+waiting = false;
+stores.set('ntesim-offline-subdirectory', new Map([[origin + '/studio/', 'other build']]));
+stores.set(
+  'ntesim-offline-shared',
+  new Map([
+    [origin + '/', 'shared build'],
+    [origin + '/studio/', 'shared build'],
+    [origin + '/studio/index.html', 'shared build'],
+  ]),
+);
+vm.runInNewContext(readFileSync(new URL('../dev-worker.js', import.meta.url), 'utf8'), {
+  caches: context.caches,
+  self: {
+    addEventListener: (type, fn) => (devHandlers[type] = fn),
+    skipWaiting: context.self.skipWaiting,
+    registration: {
+      scope: origin + '/',
+      unregister: async () => (unregistered = true),
+    },
+  },
+});
+assert.equal(devHandlers.fetch, undefined);
+devHandlers.install({ waitUntil: (p) => (pending = p) });
+await pending;
+assert.ok(waiting);
+devHandlers.activate({ waitUntil: (p) => (pending = p) });
+await pending;
+assert.ok(unregistered);
+assert.ok(!stores.has(current));
+assert.ok(stores.has('other-app'));
+assert.ok(stores.has('ntesim-offline-subdirectory'));
+assert.equal(
+  stores.get('ntesim-offline-shared').get(origin + '/studio/index.html'),
+  'shared build',
+);
 
 function lifecycle(controlled = true, alreadyWaiting = false, active = controlled) {
   const messages = [],

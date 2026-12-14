@@ -282,11 +282,12 @@ pub(crate) fn on_target_break_damage(
 }
 
 pub(crate) fn crit_rate_bonus(
-    ctx: &crate::runtime_api::DamageContext<'_>,
+    config: &crate::simulation::GameActorConfig,
+    buffs: &impl crate::runtime_api::BuffStatsView,
 ) -> Result<crate::simulation::ExactFraction, String> {
-    crate::weapons::demon_blade::crit_rate_bonus(ctx.config)?
-        .add(crate::weapons::far_side_moon::crit_rate_bonus(ctx.config)?)?
-        .add(crate::sets::street_boxer::crit_rate_bonus(ctx)?)
+    crate::weapons::demon_blade::crit_rate_bonus(config)?
+        .add(crate::weapons::far_side_moon::crit_rate_bonus(config)?)?
+        .add(crate::sets::street_boxer::crit_rate_bonus(config, buffs)?)
 }
 
 pub(crate) fn on_hit(

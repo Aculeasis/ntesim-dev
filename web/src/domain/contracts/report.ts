@@ -296,6 +296,8 @@ export interface ScenarioReport<Seed extends WireInteger = number> {
   final_actor_states: ActorState[];
   final_buff_state: BuffState;
   final_target_states: {
+    attack?: ExactFraction;
+    break_state?: { capacity: ExactFraction; gauge: ExactFraction; broken_until_us?: number };
     control_immune?: boolean;
     base_defense?: number;
     target_index: number;

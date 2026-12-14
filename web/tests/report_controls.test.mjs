@@ -45,9 +45,9 @@ assert.equal(editOptions(changed, { seed: 120 }), changed);
 assert.throws(() => editOptions(base, { crit: 'expected' }), /crit must be fixed or random/);
 assert.throws(() => editOptions(base, { editor_font: 18 }), /Unsupported option/);
 assert.throws(() => editOptions(base, { time_unit: 'frames' }), /Unsupported option/);
-assert.match(
-  cardStats(engine.inspectScript(changed).party.actors[0], 'equipment'),
-  /Build contributions/,
+assert.doesNotMatch(
+  cardStats(engine.inspectScript(changed).party.actors[0]),
+  /Build contributions|Exact build and initial resources|title="Exact:|<pre/,
 );
 const actor = structuredClone(engine.inspectScript(changed).party.actors[0]);
 const zero = '0/1';

@@ -86,6 +86,7 @@ const formatTargets = [
   "reference.ts",
   "*.json",
   "index.html",
+  "dev-worker.js",
   "offline-worker.template.js",
   "../tools/web.mjs",
   "../tools/web_tests.mjs",

@@ -1,4 +1,6 @@
+import type { ScenarioReport } from '../../domain/contracts/report';
 import type { ReplayEvent } from '../../domain/replay/events';
+import { sourceLabel } from '../../domain/reports/source-label';
 
 export const LOG_EVENT_STRIDE = 48;
 // Four pixels on each side of the event stack and the row separator.
@@ -26,40 +28,107 @@ export function logTypeLabel(kind: string) {
   return typeLabels[kind] ?? label.charAt(0).toUpperCase() + label.slice(1);
 }
 
+// Break transitions belong together in the log. Keep the original owner for
+// playback, source navigation and searches by the character who broke the target.
+function isBreakTransition(e: ReplayEvent) {
+  return e.kind === 'target_broken' || e.kind === 'target_break_recovered';
+}
+
+export function logSlot(e: ReplayEvent) {
+  return isBreakTransition(e) ? null : e.owner;
+}
+
+export function breakSummary(e: ReplayEvent) {
+  if (!isBreakTransition(e)) return;
+  const index = e.trace?.data?.target_index;
+  const target = index === undefined ? 'Target' : 'Target ' + (index + 1);
+  if (e.kind === 'target_break_recovered') return target + ' · Gauge restored';
+  return e.owner === null ? target : target + ' · Broken by ' + e.actor;
+}
+
+export function logCaption(e: ReplayEvent, includeActor: boolean) {
+  const summary = breakSummary(e);
+  const type = logTypeLabel(e.kind);
+  const title = includeActor && !summary ? e.actor + ' · ' + e.action : e.action;
+  return { title, subtitle: summary ?? (type === e.action ? '' : type) };
+}
+
+export function eventHeading(e: ReplayEvent, report: ScenarioReport) {
+  if (isBreakTransition(e)) return e.action;
+  const meta = e.hit && report.metadata_catalog![e.hit.metadata_id];
+  const title = meta
+    ? sourceLabel({ ability_id: meta.action.ability_id, effect_id: meta.packet.damage_effect_id })
+    : e.action;
+  return e.actor + ' · ' + title;
+}
+
+export function logSearchText(e: ReplayEvent, report: ScenarioReport) {
+  return [
+    eventHeading(e, report),
+    e.actor,
+    e.action,
+    breakSummary(e),
+    logTypeLabel(e.kind),
+    e.kind,
+    (e.hit && report.metadata_catalog?.[e.hit.metadata_id]?.packet.damage_effect_id) ??
+      e.trace?.data?.damage_effect_id,
+    e.trace?.data?.ability_id,
+    e.trace?.data?.buff_id,
+    e.trace?.data?.utility_id,
+  ]
+    .join(' ')
+    .toLowerCase();
+}
+
 export function logCategory(event: ReplayEvent): keyof typeof logCategories {
   const { kind } = event;
   if (event.admitted || /^(switch_actor|support_dispatch)/.test(kind)) return 'actions';
+  // A hit index links an event to its cause. Grants and effects can have one too.
+  if (event.grant || event.fanout) return 'resources';
   if (
     event.hit ||
-    event.trace?.hit_index !== undefined ||
-    /^(damage_|hit_|healing_|heal_|break_|target_break|target_broken)/.test(kind) ||
-    kind.endsWith('_heal')
+    /^(damage_|hit_damage|break_|target_break|target_broken|actor_damage|reaction_damage)/.test(
+      kind,
+    ) ||
+    /(^|_)heal(ing)?(_|$)/.test(kind)
   )
     return 'impact';
-  if (event.grant || event.fanout || /energy|cycle|stamina|charge/.test(kind)) return 'resources';
+  if (event.trace?.data?.buff_id || event.trace?.data?.shield_id) return 'effects';
+  if (
+    event.trace?.data?.resource_deposits ||
+    /energy|cycle|stamina|charge|_(gain|spend|refill|granted|refund)$/.test(kind) ||
+    kind === 'shinku_fading_reason_grant' ||
+    kind === 'adler_a1_karma_grant'
+  )
+    return 'resources';
   if (event.owner !== null || /buff|shield|status|reaction|timer/.test(kind)) return 'effects';
   return 'system';
 }
 
-export function eventLogRows(events: ReplayEvent[], slots: number[]) {
+export function eventLogRows(events: ReplayEvent[], slots: (number | null)[]) {
   const columns = new Map(slots.map((slot, index) => [slot, index]));
   const groups = new Map<number, ReplayEvent[][]>();
   for (const event of events) {
     let cells = groups.get(event.time);
     if (!cells) {
-      cells = Array.from({ length: slots.length + 1 }, () => []);
+      cells = Array.from({ length: slots.length }, () => []);
       groups.set(event.time, cells);
     }
-    const column = event.owner === null ? slots.length : (columns.get(event.owner) ?? slots.length);
+    // Narrow layouts collapse all actors into a single event column.
+    const column = slots.length === 1 ? 0 : columns.get(logSlot(event))!;
     cells[column].push(event);
   }
+  const offsets = new Map<ReplayEvent, number>();
   let height = 0;
   const rows = [...groups].map(([time, cells]) => {
     const offset = height;
+    for (const cell of cells) {
+      cell.forEach((event, index) => offsets.set(event, offset + index * LOG_EVENT_STRIDE));
+    }
     height += Math.max(...cells.map((cell) => cell.length)) * LOG_EVENT_STRIDE + ROW_PADDING;
     return { time, cells, offset, end: height };
   });
-  return { rows, height };
+  return { rows, height, offsets };
 }
 
 export function logRowAt(rows: ReturnType<typeof eventLogRows>['rows'], offset: number) {
@@ -71,4 +140,17 @@ export function logRowAt(rows: ReturnType<typeof eventLogRows>['rows'], offset: 
     else end = middle;
   }
   return start;
+}
+
+// Filters leave gaps in the original event indices. The cursor is an exclusive
+// upper bound, including when several entries share one timestamp.
+export function currentLogEvent(filtered: ReplayEvent[], count: number): ReplayEvent | undefined {
+  let start = 0;
+  let end = filtered.length;
+  while (start < end) {
+    const mid = (start + end) >>> 1;
+    if (filtered[mid].index < count) start = mid + 1;
+    else end = mid;
+  }
+  return filtered[start - 1];
 }
