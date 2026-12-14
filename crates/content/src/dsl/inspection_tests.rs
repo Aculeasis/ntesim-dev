@@ -7,6 +7,72 @@ target hp=10000000 def=0 resist%=0;\n\
 active mint;\n";
 
 #[test]
+fn puka_projects_one_cumulative_row_per_member_without_changing_authored_stats() {
+    let compile = |option: &str, additions: &str| {
+        let response = compile_response(&SourceRequest {
+            source: format!(
+                "options duration=20 {option};
+                 mint char lvl=80/80 awakening=0 talent=1,2,3 qte=6;
+                 mint add stats atk%=0.3 atk=10.1 hp=150;
+                 adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+                 {additions}
+                 target hp=10000000 def=0 resist%=0;
+                 active mint; mint attack;"
+            ),
+            limits: Default::default(),
+        });
+        assert!(
+            response.diagnostics.is_empty(),
+            "{:?}",
+            response.diagnostics
+        );
+        (response.party.unwrap(), response.compiled.unwrap())
+    };
+    let (baseline, omitted) = compile("", "");
+    assert!(omitted.options.get("puka").is_none());
+    for (level, stats) in [
+        (0, ""),
+        (1, "atk=2 cr%=0.001"),
+        (11, "atk=14 def=16 hp=220 cr%=0.013 cd%=0.024 ci=6 bi=7"),
+        (20, "atk=28 def=30 hp=420 cr%=0.025 cd%=0.05 ci=12 bi=12"),
+    ] {
+        let (party, compiled) = compile(&format!("puka={level}"), "");
+        assert_eq!(compiled.options["puka"], level);
+        let manual = if level == 0 {
+            baseline.clone()
+        } else {
+            compile(
+                "",
+                &format!("mint add stats {stats}; adler add stats {stats};"),
+            )
+            .0
+        };
+        for (i, actor) in party.actors.iter().enumerate() {
+            assert_eq!(actor.additive_stats, baseline.actors[i].additive_stats);
+            assert_eq!(actor.initial_hp, manual.actors[i].initial_hp);
+            assert_eq!(
+                actor
+                    .build_decomposition
+                    .contributions
+                    .iter()
+                    .any(|c| c.source == crate::build::StatSource::Puka),
+                level > 0
+            );
+            for stats in [
+                &actor.static_stats,
+                &compiled.request.actors[i].static_stats,
+            ] {
+                assert_eq!(
+                    serde_json::to_value(stats).unwrap(),
+                    serde_json::to_value(&manual.actors[i].static_stats).unwrap(),
+                    "actor {i} at level {level}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn contemplative_cat_fons_is_exact_and_retained_on_the_weapon() {
     let source = |equipment: &str| {
         format!(

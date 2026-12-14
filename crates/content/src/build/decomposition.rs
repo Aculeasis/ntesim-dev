@@ -10,6 +10,7 @@ pub enum StatSource {
     Character,
     Weapon,
     Set,
+    Puka,
     Authored,
     CharacterPassive,
     WeaponPassive,
@@ -58,6 +59,7 @@ pub(super) fn project(
         ("weapon", StatSource::Weapon),
         ("set", StatSource::Set),
         ("base_override", StatSource::BaseOverride),
+        ("puka", StatSource::Puka),
     ] {
         if let Some(values) = sources.get(key) {
             for (attribute_id, amount) in attributes(values, consumed)? {

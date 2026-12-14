@@ -29,6 +29,8 @@ pub struct Request {
     pub refinement: u32,
     pub set_id: Option<String>,
     pub set_count: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub puka: Option<u8>,
     pub base_overrides: BTreeMap<String, Value>,
     pub additive_attributes: BTreeMap<String, Value>,
 }
@@ -146,6 +148,14 @@ pub fn compile(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Va
         }
         attributes.insert(name.clone(), from_receipt(value)?);
     }
+    if let Some(level @ 1..) = request.puka {
+        let mut bonuses = BTreeMap::new();
+        for (name, value) in crate::puka::modifiers(level)? {
+            accumulate_scalar(&mut attributes, name, value)?;
+            bonuses.insert(name, value.receipt());
+        }
+        stat_sources.insert("puka", json!(bonuses));
+    }
     for (name, value) in &request.additive_attributes {
         accumulate_scalar(&mut attributes, name, from_receipt(value)?)?;
     }
@@ -177,6 +187,7 @@ mod tests {
             set_id: None,
             set_count: 0,
             base_overrides: BTreeMap::new(),
+            puka: None,
             additive_attributes: BTreeMap::new(),
         }
     }

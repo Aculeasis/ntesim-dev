@@ -86,6 +86,7 @@ export interface CompiledOptions {
   crit: 'fixed' | 'random';
   stop: 'time' | 'victory';
   workers?: number;
+  puka?: number;
   combat_stamina?: CombatStaminaProfile;
 }
 export interface CompiledSourceProgram {

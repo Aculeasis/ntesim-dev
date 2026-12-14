@@ -70,6 +70,7 @@ options duration=120 iteration=1000 seed=42 input_delay=20ms swap_delay=60ms;
 | `duration` | Required for `time` | Positive relative combat time. Defeating all targets can end a run earlier. |
 | `iteration` | `1000` | Positive whole number of trials in Studio. The CLI command `run-script` runs one trial with the script's seed. |
 | `seed` | `42` | Nonnegative safe integer. Trials start with this seed and increment it by one. |
+| `puka` | Omitted | Puka Boot Camp level, integer 0–20. Applies to every party member. Leave Settings blank to omit it. Explicit `0` grants no bonuses. |
 | `crit` | `random` | `random` rolls eligible action hits. `fixed` makes those hits noncritical. Scorch still rolls at 50% per tick. |
 | `workers` | Automatic | Studio uses `0` for automatic selection or `1`–`128` workers for a fresh run, including the aggregator. A resumed run uses one worker. |
 | `input_delay` | `0` | Nonnegative delay before each ordinary input after the first press. |

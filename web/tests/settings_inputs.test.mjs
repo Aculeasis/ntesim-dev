@@ -21,6 +21,15 @@ try {
   const source =
     'options duration=3; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist%=0; active mint; mint attack;';
   const defaults = engine.compileSource(source).options;
+  const blank = await optionInput('puka', '');
+  assert.equal(blank, null);
+  assert.equal(engine.editOptions(source, { puka: blank }), source);
+  const untrained = engine.editOptions(source, { puka: await optionInput('puka', '0') });
+  assert.equal(untrained, source.replace('duration=3;', 'duration=3 puka=0;'));
+  const trained = engine.editOptions(untrained, { puka: await optionInput('puka', '20') });
+  assert.equal(trained, untrained.replace('puka=0', 'puka=20'));
+  assert.equal(engine.editOptions(trained, { puka: blank }), trained.replace('puka=20', ''));
+  await assert.rejects(optionInput('puka', '21'), /puka/);
   assert.equal(defaults.input_delay_us, 0);
   assert.equal(defaults.swap_delay_us, 0);
   const changes = {
@@ -55,17 +64,21 @@ try {
     swap_delay: await optionInput('swap_delay', '0'),
   });
   assert.equal(zeroes, source.replace('duration=3;', 'duration=3 input_delay=0ms swap_delay=0ms;'));
-  for (const [options, input, swap] of [
-    [defaults, '', ''],
-    [delayedOptions, '20.125', '60.375'],
-    [engine.compileSource(zeroes).options, '0', '0'],
+  for (const [options, input, swap, puka] of [
+    [defaults, '', '', ''],
+    [delayedOptions, '20.125', '60.375', ''],
+    [engine.compileSource(zeroes).options, '0', '0', ''],
+    [engine.compileSource(untrained).options, '', '', '0'],
+    [engine.compileSource(trained).options, '', '', '20'],
   ]) {
     const markup = renderToStaticMarkup(
       createElement(SettingsDialog, { options, onApply() {}, onClose() {} }),
     );
     assert.doesNotMatch(markup, /Starting party Fons|setting-start_fons/);
     assert.doesNotMatch(markup, /chart-note/);
-    for (const name of ['duration', 'input_delay', 'swap_delay', 'stop']) {
+    assert.match(markup, /Puka Boot Camp/);
+    assert.equal(markup.match(/id="setting-puka"[^>]*value="([^"]*)"/)?.[1], puka);
+    for (const name of ['duration', 'input_delay', 'swap_delay', 'stop', 'puka']) {
       assert.match(
         markup,
         new RegExp(

@@ -10,16 +10,21 @@ use super::{
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-const ALLOWED: [&str; 8] = [
+const ALLOWED: [&str; 9] = [
     "iteration",
     "duration",
     "input_delay",
     "swap_delay",
     "rotation_timing",
     "seed",
+    "puka",
     "crit",
     "stop",
 ];
+
+fn can_clear(name: &str) -> bool {
+    matches!(name, "duration" | "input_delay" | "swap_delay" | "puka")
+}
 
 fn same_value(left: Option<&Value>, right: &Value) -> bool {
     match (left, right) {
@@ -40,7 +45,7 @@ pub fn parse_option_input(name: &str, text: &str) -> Result<Value, String> {
     if is_named_policy(name) {
         return Ok(Value::String(text.into()));
     }
-    if matches!(name, "duration" | "input_delay" | "swap_delay") && text.trim().is_empty() {
+    if can_clear(name) && text.trim().is_empty() {
         return Ok(Value::Null);
     }
     let number = input_decimal(text)?;
@@ -52,6 +57,8 @@ pub fn parse_option_input(name: &str, text: &str) -> Result<Value, String> {
                 .multiply(&ExactNumber::from(1_000))?
                 .to_safe_integer()?
         ))
+    } else if name == "puka" {
+        Ok(json!(ntesim_data::puka::level(number.to_safe_integer()?)?))
     } else {
         Ok(json!(number.to_safe_integer()?))
     }
@@ -126,7 +133,7 @@ pub fn edit_options(
         if !rewrite_authored && same_value(before_values.get(name), value) {
             continue;
         }
-        let replacement = if value.is_null() && (is_delay || name == "duration") {
+        let replacement = if value.is_null() && can_clear(name) {
             None
         } else if is_delay {
             let micros = value
@@ -207,6 +214,7 @@ fn editable_values(options: &super::options::CompiledOptions) -> Value {
         "swap_delay": options.swap_delay_specified.then_some(options.swap_delay_us),
         "rotation_timing": options.rotation_timing,
         "seed": options.seed,
+        "puka": options.puka,
         "crit": options.crit,
         "stop": options.stop,
     })

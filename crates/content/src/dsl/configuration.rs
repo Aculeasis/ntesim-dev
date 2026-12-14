@@ -310,7 +310,10 @@ fn compile(
     let active_actor_index = active_actor_index
         .ok_or_else(|| fail("Declare active <character> before rotation.".into()))?;
 
-    let actors = finish_actors(drafts, tables)?;
+    let actors = drafts
+        .into_iter()
+        .map(|draft| draft.finish(tables, options.puka))
+        .collect::<Result<Vec<_>, _>>()?;
 
     let (incoming_damage, incoming_dummy_sources, incoming_damage_basis) =
         assemble_initial_damage(&hurt_declarations, &authored_incoming, &options, max_events)?;
@@ -335,16 +338,6 @@ fn compile(
         combat_transition_events,
         authored_incoming,
     })
-}
-
-fn finish_actors(
-    drafts: Vec<ActorDraft>,
-    tables: &BTreeMap<String, Value>,
-) -> Result<Vec<CompiledActor>, Diagnostic> {
-    drafts
-        .into_iter()
-        .map(|draft| draft.finish(tables))
-        .collect()
 }
 
 fn assemble_initial_damage(

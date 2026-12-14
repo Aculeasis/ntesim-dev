@@ -375,6 +375,7 @@ impl ActorDraft {
     pub fn finish(
         mut self,
         tables: &BTreeMap<String, serde_json::Value>,
+        puka: Option<u8>,
     ) -> Result<CompiledActor, Diagnostic> {
         let fail = |message| failure(message, &self.loc);
         for (key, value) in &self.totals {
@@ -390,7 +391,7 @@ impl ActorDraft {
         let mut projection = {
             #[cfg(feature = "performance-diagnostics")]
             let _span = crate::performance::Span::new("source.actor_projection");
-            studio_projection::project(tables, &self.request).map_err(fail)?
+            studio_projection::project_with_puka(tables, &self.request, puka).map_err(fail)?
         };
         if let Some(skill) = projection.public_actions.get_mut("skill") {
             self.technique.project(skill);

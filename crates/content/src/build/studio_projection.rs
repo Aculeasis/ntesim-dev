@@ -274,6 +274,7 @@ fn project_attributes(
     tables: &BTreeMap<String, Value>,
     request: &Request,
     additives: BTreeMap<String, Value>,
+    puka: Option<u8>,
 ) -> Result<Value, String> {
     let mut overrides = BTreeMap::new();
     for (name, value) in [
@@ -301,12 +302,21 @@ fn project_attributes(
             set_id: request.set_id.clone(),
             set_count: request.set_count,
             base_overrides: overrides,
+            puka,
             additive_attributes: additives,
         },
     )
 }
 
 pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Response, String> {
+    project_with_puka(tables, request, None)
+}
+
+pub(crate) fn project_with_puka(
+    tables: &BTreeMap<String, Value>,
+    request: &Request,
+    puka: Option<u8>,
+) -> Result<Response, String> {
     crate::registry::validate_awakening_selection(&request.character_id, &request.awakening)?;
     crate::weapons::mamen::validate_fons(
         request.weapon_id.as_deref().unwrap_or_default(),
@@ -381,7 +391,7 @@ pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Re
     }
     let static_hp_weapon = project_static_weapon_hp(tables, request, &mut additives)?;
     let good_boy_charge = project_static_weapon_charge(tables, request, &mut additives)?;
-    let projected = project_attributes(tables, request, additives)?;
+    let projected = project_attributes(tables, request, additives, puka)?;
     let attributes = &projected["attributes"];
     let attribute = |name: &str| receipt(&attributes[name]);
     let optional = |name: &str| match attributes.get(name) {

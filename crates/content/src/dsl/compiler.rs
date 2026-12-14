@@ -174,6 +174,9 @@ fn compile(
     if let Some(workers) = config.options.workers {
         options["workers"] = json!(workers);
     }
+    if let Some(level) = config.options.puka {
+        options["puka"] = json!(level);
+    }
     if let Some(profile) = &config.options.combat_stamina {
         options["combat_stamina"] =
             serde_json::to_value(profile).map_err(|error| failure(error.to_string(), loc))?;

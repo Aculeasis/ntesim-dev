@@ -79,6 +79,7 @@ fn native_request(set_id: &str, set_count: u32) -> ntesim_data::stat_projection:
         set_id: Some(set_id.into()),
         set_count,
         base_overrides: BTreeMap::new(),
+        puka: None,
         additive_attributes: BTreeMap::new(),
     }
 }

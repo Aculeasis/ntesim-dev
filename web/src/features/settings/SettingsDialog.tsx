@@ -20,6 +20,7 @@ const fields = [
   ['input_delay', 'Input delay (ms)'],
   ['swap_delay', 'Swap delay (ms)'],
   ['stop', 'Stop policy'],
+  ['puka', 'Puka Boot Camp'],
 ];
 const help: Record<string, ReactNode> = {
   iteration: 'Number of trials. Each trial starts from the same configuration.',
@@ -29,6 +30,7 @@ const help: Record<string, ReactNode> = {
   input_delay: <>Applies to presses other than switches, after the first press. {delayHelp}</>,
   swap_delay: <>Applies to explicit and implicit switches, after the first press. {delayHelp}</>,
   stop: 'Victory mode uses the actual fight length.',
+  puka: 'Team level from 0 to 20. Zero grants no bonuses. Leave blank to remove the option.',
 };
 const choices: Record<string, [string, string][]> = {
   rotation_timing: [
@@ -65,6 +67,7 @@ export function SettingsDialog({
     input_delay: options.input_delay_specified ? formatDelay(options.input_delay_us) : '',
     swap_delay: options.swap_delay_specified ? formatDelay(options.swap_delay_us) : '',
     stop: options.stop,
+    puka: String(options.puka ?? ''),
   });
   const [error, setError] = useState('');
   const apply = async () => {
@@ -117,7 +120,8 @@ export function SettingsDialog({
                     type="number"
                     id={id}
                     min={k === 'iteration' ? 1 : 0}
-                    step={k === 'iteration' || k === 'seed' ? 1 : 'any'}
+                    max={k === 'puka' ? 20 : undefined}
+                    step={k === 'iteration' || k === 'seed' || k === 'puka' ? 1 : 'any'}
                     value={values[k]}
                     onChange={(e) => setValues({ ...values, [k]: e.target.value })}
                   />

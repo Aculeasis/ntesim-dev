@@ -4,6 +4,14 @@ The public build artifact is the shared NTE script. Enter totals from an existin
 
 `cartridge count=2/4` activates the corresponding set effects, including static stat bonuses. Do not also include those set bonuses in authored additions. Dynamic effects remain owned by their [set mechanic](../sets/README.md).
 
+## Puka Boot Camp
+
+Set the team level once with `options duration=120 puka=20;`. Exclude training from each character's `add stats` totals to avoid counting it twice.
+
+The PC client table `DataAssets/DataAssetSet/Tycoon/DT_PukalandTrainingModifyData` supplies unconditional additive rows `PukalandTraining_1` through `_20`. The [typed rows](../../../crates/data/src/puka.rs) store flat ATK, DEF, HP, Cycle Intensity and Break Intensity in points and the two critical fractions in thousandths. At level 20 a character with 1,000 base ATK and +30% ATK reaches 1,000 × 1.30 + 28 = 1,328 ATK. A 5% critical rate becomes 7.5%.
+
+We treat each row as the total for the deployed party, including off-field members. Repeated values across adjacent levels and the [NTE Optimizer account model](https://github.com/Apen/nte-optimizer/blob/main/docs/optimization.md#statistic-sources) support that interpretation. The table alone does not establish recipient selection or unlock conditions. The script supplies the attained level directly.
+
 ## Static build report
 
 `build-stats REQUEST.json` compiles character and weapon constants, authored console stats and declared set effects. Filesystem loading and package auditing belong to the native CLI; Rust owns stat composition. Its static report does not by itself establish complete passive or gameplay coverage.

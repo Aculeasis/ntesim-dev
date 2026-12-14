@@ -68,6 +68,8 @@ pub struct CompiledOptions {
     pub crit: CriticalPolicy,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub workers: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub puka: Option<u8>,
     pub stop: StopPolicy,
     pub duration_specified: bool,
 }
@@ -94,6 +96,7 @@ pub fn compile_options(script: &Script) -> Result<CompiledOptions, Vec<Diagnosti
         seed: 42,
         crit: CriticalPolicy::Random,
         workers: None,
+        puka: None,
         stop: StopPolicy::Time,
         duration_specified: false,
     };
@@ -223,6 +226,7 @@ fn apply_option(
         "swap_delay",
         "seed",
         "workers",
+        "puka",
     ]
     .contains(&key)
     {
@@ -256,6 +260,7 @@ fn apply_option(
             compiled.swap_delay_specified = true;
         }
         "seed" => compiled.seed = integer,
+        "puka" => compiled.puka = Some(ntesim_data::puka::level(integer).map_err(fail)?),
         "workers" if integer <= 128 => compiled.workers = Some(integer as u8),
         "workers" => return Err(fail("workers must be between 0 and 128.".into())),
         _ => unreachable!("supported numeric option"),

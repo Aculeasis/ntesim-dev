@@ -195,6 +195,7 @@ fn studio_quantizes_completed_hp_and_def_once_after_additions() {
             refinement: 1,
             set_id: None,
             set_count: 0,
+            puka: None,
             base_overrides: BTreeMap::from([
                 ("HPMaxBase".into(), receipt("100", "1")),
                 ("DefBase".into(), receipt("100", "1")),
