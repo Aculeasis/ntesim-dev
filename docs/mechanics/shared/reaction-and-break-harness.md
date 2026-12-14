@@ -1,14 +1,18 @@
-# Reactions, elemental auras, break, and spatial geometry contract
-
-In integrated combat, ordinary Scorch, Nightmare, Heartwrench, Vile Ash and other periodic damage/healing retain phase and lifetime on paused world time through cinematics and active Hotori Time Stop. A quarter-second remaining phase resumes a quarter second after release; a carrier applied inside the pause starts its full phase there. Refresh keeps its owner's existing stack/generation rules, and there is no catch-up. Immediate supported Discord/reapplication callbacks retain causal settlement and are not periodic ticks. The isolated harness below advances its supplied clock; it is not evidence that absolute time advances these carriers through global pauses. See [clock composition and evidence limits](clocks-and-action-timing.md).
-
-
+# Explicit reaction and Break tests
 
 This contract describes the explicit-trigger research harness in `ntesim-core::reaction`, including spatial targets, break state and resource conservation. It does not implement native aura-driven reaction admission or complete the gameplay reaction work tracked in the [OpenSpec changes](../../../openspec/README.md).
 
 The [content simulation](cycles-and-break.md) owns the switch model for Blossom, Hexed, Scorch, Nova, Stain, Remora, Charge and Discord, with separate owner effects documented in the consuming character references. The behavior below belongs to the explicit-trigger research harness.
 
 The [combat formula contract](damage-and-stat-zones.md) owns shared zones, CI/BI scaling and game-formula hypotheses. Fixed bases, stacking, Remora damage and four-actor contributions below are explicit harness behavior, not evidence overriding the game-formula contract.
+
+## Integrated combat timing
+
+In integrated combat, ordinary Scorch, Nightmare, Heartwrench, Vile Ash and other periodic damage/healing retain phase and lifetime on paused world time through cinematics and active Hotori Time Stop. A quarter-second remaining phase resumes a quarter second after release; a carrier applied inside the pause starts its full phase there. Refresh keeps its owner's existing stack/generation rules, and there is no catch-up. Immediate supported Discord/reapplication callbacks retain causal settlement and are not periodic ticks. The isolated harness below advances its supplied clock; it is not evidence that absolute time advances these carriers through global pauses. See [clock composition and evidence limits](clocks-and-action-timing.md).
+
+## Isolated test rules
+
+The following sections use the harness clock and fixture targets. The [stationary dummy model](dummy-targets.md) treats all eligible targets as in range.
 
 ## 1. Spatial target geometry and splash AoE
 
@@ -37,17 +41,17 @@ Combat targets are situated in 3D Euclidean space:
   - `BreakState::Unbroken`: normal state.
   - `BreakState::Broken { broken_at_us, duration_us }`: break state (default duration 5.0 seconds = `5_000_000` $\mu\text{s}$).
 
-### 4-character team break damage
+### Team break damage
 When an enemy's break gauge is fully depleted:
 
 - The enemy transitions to `Broken`.
-- **All four team members simultaneously deal break damage** against the broken target.
-- For each actor $i \in \{0, 1, 2, 3\}$, break damage is computed via:
+- Each configured actor (one to four) contributes once at the same timestamp. The harness rounds each contribution down before adding them.
+- For each actor, the unrounded contribution is
   \[
   \text{BreakDamage} = \text{base\_break} \times \left(1 + \frac{\text{intensity}}{300}\right) \times \left(\frac{\text{break\_cap}}{3}\right) \times \text{def\_factor} \times \text{res\_factor}
   \]
   - Verified against the published Zero+Mint Lv1 break endpoint ($525\text{ damage/actor}$, $2\,100\text{ total team break damage}$).
-- After `duration_us` (5.0s), the target automatically unbreaks and restores its full break gauge.
+- After `duration_us` (5.0 s), the target automatically unbreaks and restores its full break gauge.
 
 ### Separate no-break scenarios
 
@@ -66,7 +70,7 @@ The caller explicitly selects a reaction; the listed fixed damage values are har
   - Duration: $15.0\text{ seconds}$ (`15_000_000` $\mu\text{s}$).
   - Max stacks: $3$.
   - Stacking refreshes duration; ticks occur on schedule without immediate tick on application.
-- `ReactionKind::Nova`: explicit detonation dealing $45\,000$ base damage at the supplied timestamp. The [gameplay simulation](cycles-and-break.md#selected-aurelia-nova-stain-and-discord-dependencies) schedules Nova timers separately.
+- `ReactionKind::Nova`: explicit detonation dealing $45\,000$ base damage at the supplied timestamp. The [gameplay simulation](cycles-and-break.md#nova-stain-and-discord) schedules Nova timers separately.
 - `ReactionKind::Remora`: charging remora bomb dealing $10\,000$ base damage.
 
 Scorch retains the latest applying actor as its owner. Advancing time settles every scheduled tick before expiry, even when the caller jumps across the entire duration; no tick occurs at the expiry boundary. Attack and explicit-reaction calls return the periodic receipts produced while advancing to their timestamp. Polling frequency cannot change damage or attribution.

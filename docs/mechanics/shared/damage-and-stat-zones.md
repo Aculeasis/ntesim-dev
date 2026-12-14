@@ -1,7 +1,8 @@
 # Combat formulas and stat zones
 
+The `global-2026-10-04` model combines contributions within a zone before multiplying zones. Each effect defines its eligibility, recipients, stacking and snapshot time. An arithmetic match alone cannot establish those rules.
 
-Read this before changing stats, gear, buffs or damage. It owns shared arithmetic for the frozen Global `global-2026-10-04` model; effect owners determine eligibility, recipients, stacking and snapshots. A formula does not establish native execution. [The formula review](../../../reviews/combat-formula-audit/review.md) records evidence, disagreements and the pasted-formula audit.
+[Primary stats](#2-primary-stats-and-packet-base) · [Direct damage and crit](#3-direct-damage-crit-def-and-res) · [Resistance](#resistance) · [Cycle](#4-esper-cycle-effects) · [Break, healing and shields](#5-break-healing-and-shields) · [Rounding](quantization.md)
 
 ## Units and owners
 
@@ -38,7 +39,7 @@ In the static active-buff harness, `ReplaceBySource` replaces a repeated ID/stat
 
 `Final Damage` is not a catch-all for an unclassified effect. A coefficient addition changes the base term; an ordinary damage bonus changes `M_bonus`; they must not be substituted for one another.
 
-Example: general20% + matching-element30% + skill40% gives **`M_bonus=1.90`**, not `1.20 × 1.30 × 1.40=2.184`. A separately evidenced final25% zone then multiplies that result by `1.25`.
+Example: general20% + matching-element30% + skill40% gives **`M_bonus=1.90`**, not `1.20 × 1.30 × 1.40=2.184`. A separately evidenced final 25% zone then multiplies that result by `1.25`.
 
 ## 2. Primary stats and packet base
 
@@ -58,7 +59,7 @@ Equipment oracle: `base_atk = 620 + 474 = 1094`, `AtkUp = 0.45 + 0.375 = 0.825`,
 
 Coefficient additions are `k = k_native + sum(delta_k)`; an explicitly relative coefficient boost is `k = k_native × (1 + sum(relative_boosts))`. Require owner evidence for the choice; retain multi-stat and flat terms rather than silently discarding them.
 
-The native runtime can transport exact mixed ATK/DEF/HP weights inside one packet. It reads each used live stat from its own base/flat zones, sums the weighted terms before common damage factors, samples one critical outcome per target packet and quantizes once. Legacy single-stat requests keep their existing representation. Mixed HP terms retain the owner's existing HP eligibility and modifier limits. A coefficient addition without an owner-selected term diagnoses instead of being applied to every term. Independent Rust checks cover `200/3 + 150*2/7`, live stat zones, and the rounding counterexample `1/3 + 1/3 -> 1`.
+The native runtime can transport exact mixed ATK/DEF/HP weights inside one packet. It reads each used live stat from its own base/flat zones, sums the weighted terms before common damage factors, samples one critical outcome per target packet and quantizes once. Legacy single-stat requests keep their existing representation. Mixed HP terms retain the owner's existing HP eligibility and modifier limits. A coefficient addition without an owner-selected term diagnoses instead of being applied to every term. In the [mixed packet example](../../../crates/content/src/simulation/tests/mixed_scaling.rs), Mint's passive raises DEF from 150 to 170. The noncritical result is `(200/3 + 170 × 2/7) × 1.25 = 3025/21`. Summing before rounding also gives `1/3 + 1/3 → 1`.
 
 ## 3. Direct damage, crit, DEF and RES
 
@@ -100,7 +101,7 @@ DEF_effective = target_defense × (1 − shred) × (1 − ignore)
 
 **Sum ignore sources into `ignore`; sum shred sources into `shred`; do not sum ignore and shred together.** This aggregation is the current tested model, not independently established native multi-source stacking/cap behavior. The dynamic-stat harness clamps each aggregate to `[0,1]`; the exact evaluator rejects an out-of-range aggregate. Owners must define cap/replacement behavior before passing a value.
 
-With Lv80 attacking DEF1080: no reductions gives `F_def=1/2`; ignore25% gives `4/7` (14.2857% more damage); shred20% plus ignore25% gives `5/8`, since 60% of DEF remains. Two distinct eligible ignore sources of 25% and 15% give ignore40% and `5/8` under the additive model. Multiplying their remaining fractions would be a different model. Ignore100% gives `F_def=1`; ignore adds no benefit to Mental/True or zero-DEF targets. Ignore is attacker/packet-scoped; shred is target-scoped even where a harness transports it in attacker stats.
+With Lv80 attacking DEF 1080: no reductions gives `F_def=1/2`; ignore25% gives `4/7` (14.2857% more damage); shred20% plus ignore25% gives `5/8`, since 60% of DEF remains. Two distinct eligible ignore sources of 25% and 15% give ignore40% and `5/8` under the additive model. Multiplying their remaining fractions would be a different model. Ignore100% gives `F_def=1`; ignore adds no benefit to Mental/True or zero-DEF targets. Ignore is attacker/packet-scoped; shred is target-scoped even where a harness transports it in attacker stats.
 
 Content target debuffs preserve an optional authored `base_def` separately from total `def`. The shared target-stat reader computes `max(0, total_def - base_def * sum(def_percent_reduction))` before packet DEF-ignore and the shared DEF factor. Omitting `base_def` explicitly assumes total authored DEF is also base. Sakiri Impish Trick supplies 10% on successful Suppress: base 1000 and total 1500 become 1400 rather than 1350. Direct packets, Break, Blossom and Scorch query this same delivery-time stat with world-time expiry. Fractions remain exact and negative results clamp at zero under the declared model. Native negative-DEF rules remain unverified.
 
@@ -127,9 +128,9 @@ M_stain = stain_base_multiplier × E(CI)  when Stain applies; otherwise 1
 D_cycle = B_reaction(level) × Q(CI) × C × F_def × F_res × eligible_reaction_factors
 ```
 
-Stain applies to **Lakshana/Psyche**, not Cosmos/Psyche. Its baseline multiplier is **1.2**; an evidenced enhancement may replace that base (Blackbird's frozen tooltip specifies 30%, hence a candidate base of 1.3). At baseline CI108, `M_stain=1.29`; the 7.5% intensity tooltip is relative to the 1.2 base, not total damage gain. Keep it out of `M_bonus` and do not apply it twice. Its CI owner/capture policy remains a reviewed hypothesis (see the review), not an automatic highest-team-CI rule.
+Stain applies to **Lakshana/Psyche**, not Cosmos/Psyche. Its baseline multiplier is **1.2**; an evidenced enhancement may replace that base (Blackbird's frozen tooltip specifies 30%, hence a candidate base of 1.3). At baseline CI 108, `M_stain=1.29`; the 7.5% intensity tooltip is relative to the 1.2 base, not total damage gain. Keep it out of `M_bonus` and do not apply it twice. Its CI owner/capture policy remains a reviewed hypothesis (see the review), not an automatic highest-team-CI rule.
 
-Baseline reaction rules: Blossom and Nova cannot crit; Scorch uses fixed50 and the owner's CD; Nova is Mental and bypasses DEF. Base damage is reaction- and level-specific, not ordinary ATK scaling. Select element, owner, CI, defense/resistance ignore and other factors under an explicit reaction policy. Do not automatically reuse ordinary DMG/elemental/Mental bonuses: the published reaction guide excludes console Mental bonus from Nova. Enhancement/final/special applicability needs owner evidence.
+Baseline reaction rules: Blossom and Nova cannot crit; Scorch uses fixed 50 and the owner's CD; Nova is Mental and bypasses DEF. Base damage is reaction- and level-specific, not ordinary ATK scaling. Select element, owner, CI, defense/resistance ignore and other factors under an explicit reaction policy. Do not automatically reuse ordinary DMG/elemental/Mental bonuses: the published reaction guide excludes console Mental bonus from Nova. Enhancement/final/special applicability needs owner evidence.
 
 The research helpers expose `hexed_fraction = 1.2 × E(CI) − 1`; treating it as a fraction of the triggering hit is a candidate, not native follow-up execution. Hexed needs its own packet/eligibility/rounding policy. Remora/Charge/Discord are not generic level-scaled damage packets. [Reaction harness](reaction-and-break-harness.md) defaults and caller-selected triggers do not establish these game mechanics.
 
@@ -150,7 +151,7 @@ overheal = quantize(H_raw) − H_applied
 shield_raw = [sum(stat_i × shield_coefficient_i) + shield_flat] × (1 + shield_bonus_sum)
 ```
 
-Break Damage, gauge depletion, BI and Break Efficiency differ. Baseline break has no ordinary damage bonus or crit factor; a broken target has no automatic vulnerability. `original_break_cap` is not remaining gauge. Base break and resistance-channel/aggregation policies require the scenario/owner profile; the generic four-actor harness does not prove native dead-actor eligibility. Existing reference arithmetic: two Lv1 contributions with base91, cap45, DEF654, RES0.20/0.16 sum to about 1076.66 before rounding.
+Break Damage, gauge depletion, BI and Break Efficiency differ. Baseline break has no ordinary damage bonus or crit factor; a broken target has no automatic vulnerability. `original_break_cap` is not remaining gauge. Base break and resistance-channel/aggregation policies require the scenario/owner profile; the generic four-actor harness does not prove native dead-actor eligibility. Existing reference arithmetic: two Lv1 contributions with base 91, cap 45, DEF 654, RES 0.20/0.16 sum to about 1076.66 before rounding.
 
 Healing uses the healer's outgoing and the recipient's incoming bonuses. A healer's received-healing stat cannot affect another recipient. Settlement requires valid current/max HP and does not implicitly revive. Shield stacking/absorption belong to lifecycle/settlement.
 

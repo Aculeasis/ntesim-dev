@@ -1,8 +1,48 @@
-# The Wrong Gate — passive
+# The Wrong Gate
 
 `weapon:fork_Door` is an S-rank Liquid Arc (native group Two). The `DT_ForkItemData`
 row names Iroi (1075) for its exclusive weapon skin. The combat passive applies
 to compatible Liquid wearers.
+
+## Simulator behavior
+
+`weapons.the_wrong_gate_healing_v1` applies the passive ATK ratio to combined
+base ATK. Positive rounded gross healing by a living equipped wearer on a
+living recipient triggers after settlement, including full-HP overheal and
+off-field callbacks. The wearer receives a typed Anima bonus in the additive
+damage zone. Every other living configured team member receives the additive
+general damage bonus. Each trigger resets the shared window for 20 world
+seconds. Switching preserves it, and the window excludes its deadline.
+
+Iroi's connected Skill and one-time Burst heals use live source ATK, including
+The Wrong Gate's ATK bonus. Both healing recipients can refresh the same
+window during one team heal. [Iroi's healing model](../../characters/iroi/action-damage.md)
+
+## Open questions
+
+Gross-heal eligibility, callback timing, latest-source replacement across
+wearers and persistence after source defeat remain model assumptions. The
+exports show the separate combat buffs and finish removal entries on the
+equipped buff. They leave the full treatment dispatch and defeat behavior
+unresolved.
+
+## Refinement scaling
+
+Reverie Gate increases the wearer's ATK. Healing grants the wearer Anima DMG
+and other team members general DMG for 20 seconds. Repeat triggers refresh the
+duration. Same-name effects share one stack.
+
+Each `DT_ForkUpgradeStarDataTable` rank points to its `Buff_Fork_Door_LvN` asset.
+The calculators `Cau_Fork_Door`, `Cau_Fork_Door_Self` and `Cau_Fork_Door_Other`
+select the corresponding rank in `CT_ForkBuff`.
+
+| Rank | ATK (`buff_Door_Atk`) | Wearer Anima DMG (`buff_Door_Up`) | Other allies' DMG (`buff_Door_OtherUp`) | Duration (`buff_Door_CD`) |
+| --- | ---: | ---: | ---: | ---: |
+| T1 | 16% | 30% | 15% | 20 s |
+| T2 | 20% | 37.5% | 18.75% | 20 s |
+| T3 | 24% | 45% | 22.5% | 20 s |
+| T4 | 28% | 52.5% | 26.25% | 20 s |
+| T5 | 32% | 60% | 30% | 20 s |
 
 ## Base stats and scaling
 
@@ -11,7 +51,7 @@ adds base ATK. `DT_ForkBreakthroughData` pack `Breakthrough_pack_fork_Door`
 selects the cap and stage modifier. `DT_ForkModifyData` supplies both amounts.
 
 | Stage | Level cap | Level ATK at cap | Stage ATK | Total base ATK at cap | ATK secondary |
-|---|---:|---:|---:|---:|---:|
+| --- | ---: | ---: | ---: | ---: | ---: |
 | 0 | 20 | 128 | 0 | 128 | 12% |
 | 1 | 30 | 176 | 26 | 202 | 15% |
 | 2 | 40 | 224 | 51 | 275 | 18% |
@@ -25,25 +65,7 @@ stage 6, it contributes 570 base ATK and 30% ATK. A wearer with 600 character
 base ATK therefore has 1,170 combined base ATK. At T1, the secondary and
 passive add 46 percentage points to the wearer's ATK% pool.
 
-## Refinement scaling
-
-Reverie Gate increases the wearer's ATK. Healing grants the wearer Anima DMG
-and other team members general DMG for 20 seconds. Repeat triggers refresh the
-duration. Same-name effects share one stack.
-
-Each `DT_ForkUpgradeStarDataTable` rank points to its `Buff_Fork_Door_LvN` asset.
-The calculators `Cau_Fork_Door`, `Cau_Fork_Door_Self` and `Cau_Fork_Door_Other`
-select the corresponding rank in `CT_ForkBuff`.
-
-| Rank | ATK (`buff_Door_Atk`) | Wearer Anima DMG (`buff_Door_Up`) | Other allies' DMG (`buff_Door_OtherUp`) | Duration (`buff_Door_CD`) |
-|---|---:|---:|---:|---:|
-| T1 | 16% | 30% | 15% | 20 s |
-| T2 | 20% | 37.5% | 18.75% | 20 s |
-| T3 | 24% | 45% | 22.5% | 20 s |
-| T4 | 28% | 52.5% | 26.25% | 20 s |
-| T5 | 32% | 60% | 30% | 20 s |
-
-## Activation and trigger mechanics
+## Client evidence
 
 The client `Buff_Fork_Door_LvN` assets bind an additive `AtkUp` modifier and a
 wearer-side treatment event. `Buff_Fork_Door_Effect_Self` and
@@ -53,25 +75,7 @@ wearer-side treatment event. `Buff_Fork_Door_Effect_Self` and
 0.2-second gameplay cue effect, and periodic display logic has its own effect.
 The combat duration comes from the Self and Other effects.
 
-`weapons.the_wrong_gate_healing_v1` applies the passive ATK ratio to combined
-base ATK. Positive rounded gross healing by a living equipped wearer on a
-living recipient triggers after settlement, including full-HP overheal and
-off-field callbacks. The wearer receives a typed Anima bonus in the additive
-damage zone. Every other living configured team member receives the additive
-general damage bonus. Each trigger resets the shared window for 20 world
-seconds. Switching preserves it, and the window excludes its deadline.
-
-Gross-heal eligibility, callback timing, latest-source replacement across
-wearers and persistence after source defeat remain model assumptions. The
-exports show the separate combat buffs and finish removal entries on the
-equipped buff. They leave the full treatment dispatch and defeat behavior
-unresolved.
-
-## Executable coverage
-
-Iroi's connected Skill and one-time Burst heals use live source ATK, including
-The Wrong Gate's ATK bonus. Both healing recipients can refresh the same
-window during one team heal. [Iroi's healing model](../../characters/iroi/action-damage.md)
+## Checks and calculations
 
 The continuing Iroi/Mint fixture checks all five refinements across two
 healing windows and expiry, using 1,000 combined base ATK and 1,000 ATK before

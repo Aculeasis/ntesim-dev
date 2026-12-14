@@ -1,8 +1,10 @@
-# Native weapon constant binding v1
+# Weapon level and breakthrough stats
+
+`weapon-stats REQUEST.json` resolves base stats, progression and refinement identity from current typed constants. Explicit in-memory research overlays validate their own schema. Passive execution belongs to the [weapon owners](../weapons/README.md).
 
 The [combat formula contract](damage-and-stat-zones.md) owns stat units and zone composition. Weapon base ATK joins character base ATK; additive secondary stats join their corresponding stat sums. Refinement parameters do not become unconditional or independent multipliers.
 
-`weapon-stats REQUEST.json` resolves base stats, progression and refinement identity from current typed constants. Explicit in-memory research overlays validate their own schema. Passive execution belongs to the [weapon owners](../weapons/README.md).
+For passive effects see the [weapon index](../weapons/README.md) and [refinement parameters](weapon-refinement-values.md).
 
 ## Input and interpretation
 

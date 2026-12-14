@@ -1,13 +1,19 @@
-# Explicit stochastic critical-hit policy
+# Critical rolls in the simulator
 
-The explicit policy enables seed-sensitive experiments without inventing an unverified game RNG/crit binding. Source scripts opt into it via `crit=random`, while structured requests use `GameScenarioRequest.stochastic_crit`.
+For ordinary action packets, [scripts](../../NTE_DSL.md#options) default to random critical rolls and [structured requests](../../../openspec/specs/combat-execution/reference.md#request-boundary) require an explicit `stochastic_crit` policy. [Scorch](cycles-and-break.md#selected-adler-scorch-dependency) rolls independently of this policy.
 
-`GameScenarioRequest.stochastic_crit` is optional. Its fields are per-character `eligible_effects` (including `*` for owner packets), matching `actor_sequences`, and `roll_policy: independent_per_target_hit_v1`. Unknown policies or fields, missing actors, empty effect lists, reused or invalid sequence selectors and invalid rates are rejected. Raw rates above one retain their provenance and clamp to one for sampling. Crit-rate denominators must be in `1..=2^32`.
+## Admission and eligibility
 
-Each eligible delivered hit samples uniformly from `[0, denominator)` using the named actor's versioned PCG32 stream with rejection sampling, then compares against the numerator. Separate actors cannot shift each other's stream. Endpoints 0%/100% consume no words; unlisted effects do not roll. This policy declares independent draws per delivered target/hit; it does not assert that NTE uses those rules.
+`independent_per_target_hit_v1` pairs each actor's nonempty `eligible_effects` (`*` for all eligible owner packets) with its own `actor_sequences` selector. Reject unknown policies or fields, missing actors, reused or invalid selectors and static rates outside [0,1] or with denominators outside `1..=2^32`. Combat bonuses can push the live rate above one.
 
-Hit receipts retain actor/target/effect/time, raw `crit_rate`, non-critical and critical exact fractions, selected branch, all accepted/rejected raw RNG words, rounded damage and actual HP loss. `crit_rate` retains the summed stat or fixed-rate replacement; sampling uses its effective probability clamped to `[0,1]`, so a raw rate above one is guaranteed critical without consuming RNG words. Settlement rounds to nearest integer with ties upward using integer arithmetic. This is an explicit preview rounding policy; game quantization still needs evidence. Total exact damage, seed, horizon, policy and final RNG snapshot travel with the report. RNG snapshots are not a restoration API.
+## Draw order and endpoints
 
-Admission failures consume no crit draw. Events strictly beyond the horizon remain pending, are not settled and consume no draw; a hit exactly on the horizon is included. Pending execution cannot establish a complete trial.
+For each eligible delivered hit with a rate strictly between zero and one, use the actor's PCG32 stream to draw uniformly from `[0, denominator)` by rejection sampling. A value below the numerator selects critical damage. Separate actors have independent streams. Zero and guaranteed critical rates consume no words. Neither do unlisted effects, rejected actions or hits pending beyond the [settled endpoint](../../../openspec/specs/script-execution/spec.md#requirement-flexible-stop-policy).
 
-Rust unit and source checks (`crates/content/src/simulation/hit/calculation.rs` and `crates/content/src/simulation/tests/`) verify PCG golden words, probability endpoints, distinct seed replay, rejected policies/streams, admission failures, unhit targets, horizon boundaries and large exact-rounding endpoints. These tests verify implementation, not underlying game evidence.
+## Hit receipts and rounding
+
+Detailed hits retain identity, time, raw rate, exact damage branches, selected outcome, sampled words including rejections, rounded damage and actual HP loss. An eligible live rate at or above one guarantees a critical hit without a draw. See [packet rounding](damage-and-stat-zones.md#6-implementation-and-verification-boundaries), [open questions about native settlement](quantization.md#open-questions) and [stream replay](seeded-randomness.md).
+
+## Native evidence and limits
+
+Owner `FixedCritRate` fields, descriptions and graphs support specific overrides. Damage kind and curve names alone cannot determine eligibility, stat capture time or whether a roll is shared across hits or targets. A multi-hit, multi-target observation can distinguish shared from independent rolls. Preserve the model ID and conflicting evidence when comparing distributions. Reproducible PCG draws establish simulator behavior only.

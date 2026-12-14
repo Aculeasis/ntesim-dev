@@ -1,10 +1,12 @@
-# Native damage values
+# Native damage coefficients
 
 `damage-values REQUEST.json` binds
 explicitly selected native damage rows and an explicit array coordinate to
 audited evidence. It does not schedule hits or compute game damage/DPS.
 This supplies scalar evidence for the [S1 review](../characters/mint/build-candidate-context.md) and Q1;
 all gameplay execution claims remain INCOMPLETE.
+
+For the way these values enter research actions see [packet selection](native-action-projection.md#packet-selection-and-coefficients). Each [character](../characters/README.md) defines the sequence of delivered hits.
 
 ## Request and source binding
 

@@ -2,15 +2,13 @@
 
 ## Purpose
 
-Defines comparable synthetic contexts, exact seed pairing and uncertainty over complete candidate-minus-baseline differences.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Measure [candidate minus baseline differences](reference.md) over matched synthetic seeds.
 
 ## Requirements
 
 ### Requirement: Comparable context
 
-Paired comparisons SHALL validate shared duration, clock, target and stream context and the combined work budget before either variant executes.
+Before either variant executes, paired comparisons SHALL match duration, mode clock, clock rates, initial targets, shield order and RNG streams and enforce the combined event budget.
 
 #### Scenario: Different target health
 - **GIVEN** the variants declare different initial health for the same target

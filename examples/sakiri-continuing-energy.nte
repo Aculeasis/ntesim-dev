@@ -7,7 +7,7 @@ hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
 target hp=100000000 def=1080 resist%=0;
 active sakiri;
 
-repeat 4 { sakiri attack:5; }
+repeat 5 { sakiri attack:5; }
 sakiri skill;
 wait(14.8);
 sakiri skill;

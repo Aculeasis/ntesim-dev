@@ -1,7 +1,37 @@
-# Oraora! — passive
+# Oraora!
 
 `weapon:fork_oulaquantao` is a Purple group-three Arc. The retired
 `DT_ForkItemData` row supplies the English identity and pack bindings.
+
+## Simulator behavior
+
+`weapons.oraora_v1` uses each connected native category-A packet per target
+as the stack trigger proxy. The wearer keeps stacks across swaps, including
+stacks earned through off-field delivery. Equal-time deliveries already
+queued use the stack count before their callbacks, exact expiry precedes
+damage, and further triggers at cap leave the ten deadlines intact.
+
+## Open questions
+
+Live packet multiplicity, cap behavior, and field-state rules remain unverified.
+
+The compiled effects leave the native stack-admission hook unresolved.
+
+## Refinement scaling
+
+**Ora Puncher**
+
+> Increases the wearer's Basic Attack DMG by `{1}` for `{0}`s after each Basic Attack, up to 1 stacks. Each stack lasts independently.
+
+Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+
+| Rank | buff_wujinjieti_CD | buff_wujinjieti_Up |
+| --- | --- | --- |
+| T1 | 10.00 | 2.00% |
+| T2 | 10.00 | 2.40% |
+| T3 | 10.00 | 2.80% |
+| T4 | 10.00 | 3.20% |
+| T5 | 10.00 | 3.60% |
 
 ## Base stats and scaling
 
@@ -11,7 +41,7 @@
 ATK and 15% ATK.
 
 | Breakthrough | Level cap | Curve ATK at cap | Breakthrough ATK | Base ATK at cap | ATK bonus |
-|---|---:|---:|---:|---:|---:|
+| --- | ---: | ---: | ---: | ---: | ---: |
 | 0 | 20 | 88 | 0 | 88 | 15% |
 | 1 | 30 | 121 | 18 | 139 | 18.75% |
 | 2 | 40 | 154 | 36 | 190 | 22.5% |
@@ -23,23 +53,7 @@ ATK and 15% ATK.
 At level 80, a character with 600 base ATK reaches 995 combined base ATK.
 The 37.5% secondary stat joins the regular `AtkUp` sum applied to that base.
 
-## Refinement scaling
-
-**Passive Name**: Ora Puncher
-
-> Increases the wearer's Basic Attack DMG by <lv>{1}</> for <lv>{0}</>s after each Basic Attack, up to <lv>10</> stacks. Each stack lasts independently.
-
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
-
-| Rank | buff_wujinjieti_CD | buff_wujinjieti_Up |
-|---|---|---|
-| T1 | 10.00 | 2.00% |
-| T2 | 10.00 | 2.40% |
-| T3 | 10.00 | 2.80% |
-| T4 | 10.00 | 3.20% |
-| T5 | 10.00 | 3.60% |
-
-## Native effects and modeled trigger
+## Client evidence
 
 The PC 1.4.0 client exports bind each refinement to the wearer-only
 `Buff_Fork_JieTi_<tier>_1`. Its finish event removes one stack of
@@ -48,8 +62,7 @@ The PC 1.4.0 client exports bind each refinement to the wearer-only
 `buff_bogetedeliwu_CD`. The shared modifier has a ten-second duration from
 `buff_wujinjieti_CD`, a per-source cap of ten, a `SingleTimeGEComponent`, and
 the expiration policy `RemoveSingleStackAndRefreshDuration`. The tooltip
-specifies independent ten-second stack lifetimes. The compiled effects leave
-the native stack-admission hook unresolved. `Buff_Fork_JieTi_CD` specifies 0.3
+specifies independent ten-second stack lifetimes. `Buff_Fork_JieTi_CD` specifies 0.3
 seconds and is checked by `Con_Fork_JieTi_1` in the separate
 `Buff_Fork_yaodao_Effect` export. The five Oraora! effects provide no binding
 to that cooldown.
@@ -60,14 +73,7 @@ effects and reads the matching `buff_wujinjieti_Up` ratio. Oraora! and Us. share
 the [packet eligibility rules](../fork_prokaryon/passive.md#native-buff-and-packet-eligibility)
 for this modifier. Each stack adds one tier ratio to the regular damage bonus.
 
-`weapons.oraora_v1` uses each connected native category-A packet per target
-as the stack trigger proxy. The wearer keeps stacks across swaps, including
-stacks earned through off-field delivery. Equal-time deliveries already
-queued use the stack count before their callbacks, exact expiry precedes
-damage, and further triggers at cap leave the ten deadlines intact. Live
-packet multiplicity, cap behavior, and field-state rules remain unverified.
-
-## Verification
+## Checks and calculations
 
 The [continuing Nanally script](../../../../examples/oraora-puncher-cycles.nte)
 checks every refinement at 1000 ATK through three wearer chains starting at

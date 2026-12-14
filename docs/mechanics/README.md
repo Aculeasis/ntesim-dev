@@ -1,25 +1,28 @@
-# Mechanics dossiers
+# Combat mechanics
 
-Use the [scope policy](../../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary) to decide what matters and the [rolling data policy](../../openspec/specs/product-scope/reference.md#rolling-data-policy) to interpret version labels. A card's cutoff and source hashes identify its evidence. Preserve material conflicts and links when replacing a model.
+Start with the mechanic that triggered the event. A character card describes the action, a weapon or set card describes its extra effect, and a shared rule explains how the simulator settles the result.
 
-| Owner | Mechanics dossier |
+| Look up | Start here |
 | --- | --- |
-| Released characters | [Characters](characters/README.md) |
-| Weapon candidates | [Weapons](weapons/README.md) |
-| Set candidates | [Sets](sets/README.md) |
-| Shared combat and builds | [Shared rules](shared/README.md) |
+| Attacks, follow-up inputs, resources, passives and awakenings | [Characters](characters/README.md) |
+| Arc effects, refinement tiers and level scaling | [Weapons](weapons/README.md) |
+| Two-piece stats and four-piece triggers | [Equipment sets](sets/README.md) |
+| Formulas, clocks, targets, gauges and build rules | [Shared mechanics](shared/README.md) |
+
+## Following a rule
+
+- To check whether a hit buffs itself, compare [Quiet Manor](sets/quiet-manor/passive.md) with the [callback order](shared/action-timing.md#time-domain-rules-and-hit-cadence).
+- To check when an action can be replaced, find the outgoing action, next input and owner state in the character card. [Follow-up inputs](shared/action-timing.md#follow-up-inputs) explains delays and the completion fallback. [Clocks](shared/clocks-and-action-timing.md) explains pauses.
+- To reproduce damage, start with the owner's packet and talent level, then apply [stat zones](shared/damage-and-stat-zones.md) and [rounding](shared/quantization.md). Check [target assumptions](shared/dummy-targets.md) before comparing totals.
 
 ## Responsibility and authority
 
-For applicability across versions or sources, see [evidence applicability](shared/evidence-applicability.md). The [Waifus-Grace NTE_Assets repository](https://github.com/Waifus-Grace/NTE_Assets) is a source lead for native tables. Check the revision and version claim against the evidence cited by the owner card. The [Drive Calculator reference](../DRIVE_CALCULATOR_RESEARCH.md) records replay and measurement limits. Read game assets and third-party material as evidence without executing their code.
+Record what a reader cannot recover from Rust alone. Cite the source, version, fields and units. Explain conflicting observations, the chosen interpretation, uncertain fallbacks and what would change them. Preserve independent calculations and source measurements needed to check the model. See [Call of the Twisted City](weapons/castle/passive.md).
 
-Keep one account of each rule, including source facts, tested hypotheses, open questions and evidence that would change the model. Split a card when owners or independently resolvable questions differ. Link to it from contracts and implementation guides. When moving a rule, update inbound links and delete empty pages.
+Keep executable values in Rust. Link to the relevant rule, script or test when it helps reproduce a result. Skip transcriptions of code, test lists and pass counts. A correction that implements an already documented rule needs no card edit.
 
-Frozen source bytes and saved `reviews/` receipts remain historical evidence. Their claims apply to their recorded inputs/tree, not automatically to current code. Link them from cards with this boundary; do not modify receipts to simulate a new validation or retain them as a separately updated current specification. If a card and an old receipt differ, document the reason and applicable evidence.
+## Reading the evidence
 
-## Research and implementation
+Use the [scope policy](../../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary) for relevance, the [rolling data policy](../../openspec/specs/product-scope/reference.md#rolling-data-policy) for version labels and [evidence applicability](shared/evidence-applicability.md) for source limits. A cutoff and source hashes identify the reviewed inputs. Check the revision and version of leads such as [NTE_Assets](https://github.com/Waifus-Grace/NTE_Assets) against the owner card. The [Drive Calculator reference](../DRIVE_CALCULATOR_RESEARCH.md) explains replay and measurement limits.
 
-Start with the relevant capability and mechanics owner. Record source fields, units, triggers, recipients, timing, stacking and off-field behavior at the boundary the model consumes. Preserve material conflicts and identify what evidence could resolve them. Keep original exports and generated receipts in `cache/` and link to [retained inputs](../../openspec/specs/data-packages/reference.md) for executable data boundaries.
-
-
-Follow [Adding a mechanic](../DEVELOPMENT.md#adding-a-mechanic) from the card to code and an independent test. For a follow-up gate, record the outgoing action, next input, owner state and fallback in the [timing model](shared/action-timing.md#follow-up-inputs), then check [input admission](../ARCHITECTURE.md#content-ownership).
+Frozen source bytes and saved `reviews/` receipts describe their recorded inputs and tree. Keep them intact and explain any difference from the current model in the card. Read assets and third-party material without executing their code. Original exports and generated receipts stay in `cache/`. See [retained inputs](../../openspec/specs/data-packages/reference.md) and [Adding a mechanic](../DEVELOPMENT.md#adding-a-mechanic) for the path from evidence to implementation and independent tests.

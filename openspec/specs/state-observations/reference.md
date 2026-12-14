@@ -1,6 +1,6 @@
 # Causal state observations
 
-Detailed interface and model reference for this [capability](spec.md). Requirements and scenarios live in that spec; this reference retains formats, bounds and technical rationale.
+Use [observations](spec.md) to inspect a synthetic rotation at a specific point in causal order.
 
 Synthetic `observe_state` effects with an explicit `label` capture current
 state at their effect execution. Labels must be nonblank and at most 128 UTF-8
@@ -43,26 +43,15 @@ interface: pending task contents and delivered/canceled ID sets are not embedded
 They do not alone certify periodic execution or infinite sustainability. The
 engine also does not reset HP, resources, cooldowns or RNG at observations.
 
-## Continuous-cycle example and verification
+## Continuous-cycle example
 
-`synthetic-cycles.json` / `synthetic-cycles.nte` observes local boundaries
-0, 10, 20 and 30, with actor actions at 1, 11 and 21 and delayed hits two local
-microseconds later. The 20-event trace shows HP 200,175,150,140; energy 3,2,1,0;
-and RNG raw counts 0,1,2,3. Skill ready deadlines after actions are 11,21,31.
-The target, pool, cooldown and random stream remain continuous across repeats.
-A fourth invocation fails its explicit cost instead of obtaining a fresh pool.
-These values are synthetic technical checks, not observed game measurements.
+The [fixture](../../../examples/synthetic-cycles.json) and [rotation](../../../examples/synthetic-cycles.nte) observe local times 0, 10, 20 and 30 µs. Actions at 1, 11 and 21 µs schedule hits two local microseconds later.
 
-Two scheduler tests cover fractional readings, rate changes, pauses, repeat
-reads and overflow. Four runner tests cover complete boundary state, parity
-with an unobserved run, fractional/paused clocks, label validation/RNG omission
-and actor origin/current-state ordering. One CLI test joins repeated observations
-to source iterations. Native process checks verify byte-identical
-replay, boundary states, a failed fourth cycle, and the 500,001-ppm fractional
-clock oracle; results are saved locally at
-`target/validation/observations/verification.json`.
+| Local time (µs) | Target HP | Energy | RNG draws | Skill ready (µs) |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 200 | 3 | 0 | — |
+| 10 | 175 | 2 | 1 | 11 |
+| 20 | 150 | 1 | 2 | 21 |
+| 30 | 140 | 0 | 3 | 31 |
 
-The [finite-cycle checker](../cycle-evaluation/reference.md) now uses these observations for
-explicit resource floors/relations, clock intervals/tolerances and counts. Full
-sustainability proofs, game clock/action bindings and strict gameplay coverage
-remain pending; finite examples do not establish strict gameplay readiness.
+A fourth invocation fails for lack of energy. The [cycle checker](../cycle-evaluation/reference.md) evaluates resource floors, relations, intervals and counts at these boundaries.

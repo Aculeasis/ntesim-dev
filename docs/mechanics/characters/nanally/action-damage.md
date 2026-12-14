@@ -1,6 +1,10 @@
-# Nanally combat mechanics
+# Nanally
 
-Native owner `character:1010`, Anima. [Execution rules](../../../../openspec/specs/characters/nanally/reference.md) define the dummy model.
+`character:1010` · Anima · Underboss and follow-up hits
+
+[Damage](#damage-energy-esper-cycle-and-break) · [Timing and limits](#timing-and-limits) · [Effects](#skill-and-underboss)
+
+[Held attacks and Dash](#held-attacks-and-dash) · [Follow-up accounting](#follow-up-accounting) · [Live queries](#live-queries)
 
 ## Damage, energy, Esper Cycle and Break
 
@@ -20,15 +24,32 @@ Native owner `character:1010`, Anima. [Execution rules](../../../../openspec/spe
 | Support | 1 | 7 | 0 | 2.5 |
 | Underboss, Fair Duel, A3 | Per attack | 0 | 0 | 0 |
 
-A held opener also contributes any direct Normal or Riposte hits it completes. Plunge height scales only the direct landing damage. A packet with positive settled HP loss grants Ultimate Charge once across recipients. The owner gets the full raw amount and each living ally gets 0.6×, before their own Charge Efficiency. Cycle fills only the source owner's 100-point meter, using separate Cycle Gain Efficiency. Break applies to each hit dummy with an authored gauge. A1 is a separate self-only energy grant.
+A held opener also contributes any direct Normal or Riposte hits it completes. Plunge height scales only the direct landing damage. A packet with positive settled HP loss grants Ultimate Charge once across recipients. The owner gets the full raw amount and each eligible ally gets 0.6×, before their own Charge Efficiency. Cycle fills only the source owner's 100-point meter, using separate Cycle Gain Efficiency. Break applies to each hit dummy with an authored gauge. A1 is a separate self-only energy grant.
 
 The frozen dispatch maps bind direct Skill, Burst and Support to spheres with `MaxCount=10`. Normal, heavy, plunge and Riposte use ranges that inherit `MaxCount=10` from `BP_PlayerType_DamageBoxBase`. The simulator treats all living dummies as in range and uses declaration order with the designated player target first.
 
+Direct area attacks select living recipients at admission and skip any defeated by delivery. Aim captures only the designated target. A fatal hit still qualifies for resource settlement. Each connected group applies its contact pause once. Fractional Cycle carry and overflow accounting survive spending and switching. A standard reaction switch needs a living designated target and spends 100 outgoing Cycle. See the [Cycle checks](../../../../crates/content/src/simulation/tests/nanally_cycle.rs).
+
+## Held attacks and Dash
+
+One held input owns its opener and all reached sections. Release exactly at a branch threshold prevents that transition. An admitted section completes unless cancelled. Cancellation drops unissued packets and notifications while preserving settled results and eligible independent effects.
+
+| Held section | Progress must exceed | Next section |
+| --- | ---: | --- |
+| Normal 1, 2, 3 or 5 | 0.3, 0.35, 0.6 or 0.3 s respectively | Heavy 1 |
+| Normal 4 | 0.9 s | Normal 5 |
+| Critical Riposte | 0.9 s | Heavy 1 |
+| Heavy 1 or 2 | 0.6 or 0.98 s respectively | Heavy 2 or 3 |
+
+An admitted Dash preserves a fresh continuation and resets its two-second idle window at commitment. A new hold spends 200 ms before resuming Heavy 2 or 3. Taps and shorter holds take the Normal route. Jump, aim toggle, another ability, field exit, defeat and interruption clear continuation. Critical Dodge consumes stamina and gives one Riposte priority over the preserved section. See the [held input checks](../../../../crates/content/src/simulation/tests/nanally_held.rs).
+
+[Plunge](../../../../crates/content/src/simulation/tests/nanally_plunge.rs) requires positive flight time and a height bonus in [0, 1]. AirAttack1 hits 50,170 µs after touchdown. Only the direct landing coefficient scales by one plus the bonus. Contact adds 60 ms at 0.01 actor rate. Landing recovery therefore takes 255,141 µs without contact or 314,541 µs with contact.
+
 ## Skill and Underboss
 
-Skill deals five hits and grants Authority (+30 percentage points CRIT DMG) after the first hit. Authority lasts 12 seconds at A0 and ends on switching out. A live Authority can be ended via the Skill input after a separate two-second lock. This input selects the montage-free `GA_Nanally_RemoveSkill` utility. The ordinary 16-second cooldown starts at its montage marker and keeps running after removal.
+Skill starts its 16-second World cooldown at 425,571 µs of montage progress. Its five hits begin at 429,637 µs. Authority adds 30 percentage points of CRIT DMG at 429,917 µs. It lasts 12 World seconds at A0 and ends on field exit, defeat, expiry or removal. A6 samples combat state only at application. A live Authority can be ended via the Skill input after a separate two-second lock. This input selects the montage-free `GA_Nanally_RemoveSkill` utility. Removal preserves the ordinary cooldown, A5 stacks and Underboss.
 
-Burst spends 100 energy, starts a 15-second cooldown and deals seven direct hits before summoning Underboss. The summon lasts six seconds, or nine with A2. Its follow-ups use the Burst talent captured at summoning, while ATK and damage modifiers are sampled at impact.
+Burst spends 100 energy, starts a 15-second cooldown and deals seven direct hits before summoning Underboss. At 3,415,870 µs of progress the summon replaces any previous generation. Its ObjectLifetime runs for six seconds, or nine with A2. Its follow-ups use the Burst talent captured at summoning, while ATK and damage modifiers are sampled at impact.
 
 | Coordinating input | Underboss damage packets |
 | --- | --- |
@@ -39,11 +60,19 @@ Burst spends 100 energy, starts a 15-second cooldown and deals seven direct hits
 
 Each row refers to a later qualifying input. The direct Burst and summon creation issue no Cat hit. Coordinated Skill has its own ten-target sphere. The simulator uses a ten-target cap for the other Cat area attacks and one living recipient for Cat Support. Aim creates no Cat attack. Underboss costs no separate resource.
 
+At the first parent impact marker, the model selects living Cat recipients and samples live stats. Cat Support takes the first living dummy. Owner defeat, expiry at the exact deadline or replacement cancels an outstanding request. Field exit preserves the summon and eligible dispatched children. See the [Underboss checks](../../../../crates/content/src/simulation/tests/nanally_underboss.rs).
+
+## Follow-up accounting
+
+Each performed Cat group with a living recipient counts once for A1 and A5 even when integer rounding leaves zero HP loss. Connected Fair Duel, A3 and Nanally-owned Hexed follow-ups also request those callbacks. Off-field and out-of-combat follow-ups cannot rebuild A5.
+
+[Fair Duel](../../../../crates/content/src/simulation/tests/nanally_fair_duel.rs) keeps the triggering damage receipt and Authority command as causal parents. It takes the triggering recipient if living, otherwise the first living dummy. Nanally's own Cycle damage and a connected Fair Duel can trigger A3. A3 cannot trigger itself.
+
 ## Passives and awakenings
 
 | Unlock | Combat effect |
 | --- | --- |
-| Breakthrough 2 · More Than Passionate | New party Blossom Buds capture ten Vita Pistil emissions at 1-second intervals, starting one second after birth. The reaction retains its own level and Cycle Intensity. |
+| Breakthrough 2 · More Than Passionate | New party Blossom Buds capture ten Vita Pistil emissions at 1-second intervals, starting one second after birth. Each Bud retains its reaction owner’s level and Cycle Intensity. Additional Buds use the same schedule. The shared cap and oldest-first replacement still apply. |
 | Breakthrough 4 · Fair Duel | While Nanally is active with Authority, settled party Esper Cycle damage can trigger a single-target follow-up every 2 seconds. It scales with Normal talent (60% ATK at level 1). |
 | A1 | A qualifying follow-up grants 2.5 raw Ultimate Charge to Nanally, subject to Charge Efficiency and a shared 1-second cooldown. |
 | A2 | Underboss lasts 3 seconds longer. |
@@ -56,6 +85,10 @@ Each row refers to a later qualifying input. The direct Burst and summon creatio
 
 The passive and awakening bindings come from `DT_CharacterAbilityEffectConfig`, `DT_ReactionExtendDataTable`, `1010AwakenEffect` and `DT_NanallyEffectFigure`. B4 binds `Buff_Nanally010_Level1` and A1 binds `Buff_Nanally010_Passive2`. A5 uses the duration policy and stack limit of `Buff_Nanally010_Lv5_AtkUp`. The model counts one performed Cat group for A1/A5. The native shared `Con_Nanally_Lv5` receives damage events, so the counting unit for multi-hit and multi-target follow-ups remains unverified.
 
+## Live queries
+
+`.nanally.authority.active` and `.nanally.underboss.active` become false at their deadlines. `.nanally.mods.authority` and `.nanally.mods.underboss` return zero seconds when inactive. `.nanally.aiming.active` reads current aim state.
+
 ## Timing and limits
 
 - The [action clock](../../../../crates/content/src/characters/nanally/clock/profile.rs) projects montage offsets at rate 1 through actor-local contact pauses. The saved October client and `nanally-current` ability bindings reach separate grounded montages for each stage. The `BP_JumpSection` windows for Normal 1, 3 and 4 open their next grounded Normal at 242827, 633521 and 981498 µs in this model. Normal 2's Melee3 notify requires `Buff_Lacrimosa_GiveMeleeModA` on the montage owner, so Nanally uses her existing 870241 µs completion gate for stage 3. Normal 5 also uses completion to restart. Existing hold checks still apply to buffered or held inputs.
@@ -63,7 +96,7 @@ The passive and awakening bindings come from `DT_CharacterAbilityEffectConfig`, 
 - The held branches use source hold predicates and the authored real release. Heavy 2 and Riposte open Skill at progress zero, and Riposte also opens Jump at zero. The Riposte protection effects and voluntary input windows use separate asset bindings. Heavy 3's restart and Riposte's Melee3 request carry a native trigger delay, so an earlier tap transition remains unverified. Plunge landing starts a separate action clock at authored touchdown.
 - QTE and Burst retain their direct `BP_CantChangePlayerNS` locks through 1083416 and 3583025 µs of montage progress. Burst input also waits for cinematic release. Shared switch cooldown and incoming QTE readiness still apply. Direct switch after a grounded Normal, held branch, Aim, Dodge, Riposte, Skill, Plunge or plain entry lacks a confirmed exact opening marker. Current completion or input-lock fallbacks remain model policy. Skill's Jump and completion both resolve at 1164219 µs in the reached profile, so the Jump-based switch assumption supplies no earlier opening. `AnySkill` binds ability recovery and the Move marker is used by the existing movement fallback.
 - Aim settles at `Fire_LoopAim`’s projectile request. Flight and native Aim entry/exit remain unresolved, as do the separate `Appear`, `AppearMelee` and parry-entry selectors.
-- Cat montages carry independent hit markers. `NanallyCatSkill` starts its first hit at 48.290ms of Cat montage progress, while the simulator settles all five Cat hits at the player's first Skill impact. The mapping from Cat montage progress to combat time, cancellation and some Cat recipient rules still need runtime evidence.
+- Cat montages carry independent hit markers. `NanallyCatSkill` starts its first hit at 48.290 ms of Cat montage progress, while the simulator settles all five Cat hits at the player's first Skill impact. The mapping from Cat montage progress to combat time, cancellation and some Cat recipient rules still need runtime evidence.
 - Settled hits and committed costs survive legal cancellation. Pending owner montage deliveries and unlaunched modeled Cat groups cancel with their action. Underboss itself keeps its clock, generation and Nanally attribution through field exit. Authority and A5 clear on exit. The saved notify data leaves the fate of an independently playing Cat montage after its owner exits unresolved.
 - New Buds currently require a living Nanally. Her passive's native global carrier has `CheckSourceDeath=false`, so eligibility for new Buds after her defeat remains uncertain.
 - `Buff_Nanally_ExtraAtkTimes` and `GE_Nanally_CallElement` exist in the assets. The inspected combat montages and awakening bindings do not establish an active caller for their counter or projectile routes. The model omits both.

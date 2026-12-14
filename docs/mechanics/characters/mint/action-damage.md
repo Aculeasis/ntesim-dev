@@ -1,5 +1,11 @@
 # Mint
 
+`character:1019` · Anima · Wind, stamina and held attacks
+
+[Damage](#damage-energy-and-break) · [Timing](#action-timing) · [Passives](#passives) · [Awakenings](#awakenings-and-resonances) · [Limits](#limits)
+
+[Mint reviewed A0 build](build-candidate-context.md)
+
 Mint (`character:1019`) deals ATK-based Anima damage. The [Rust packet table](../../../../crates/data/src/native_damage/mint019.rs) contains the 22 used rows from the Global client's `DT_SkillDamageData` and their full talent curves. `1019AwakenEffect1`, `DT_MintEffectFigure` and the reached ability/effect maps supply the owner effects. The [reviewed A0 build](build-candidate-context.md) records a separate static configuration.
 
 ## Damage, energy and Break
@@ -23,29 +29,9 @@ Values are per packet, before efficiency, recipient sharing and caps. The multip
 
 - Each packet hits eligible living dummies once. The shared [Ultimate Charge ledger](../../shared/energy-accounting.md) and Cycle ledger count a connected attack group once across dummies. Ultimate Charge uses the owner's and each eligible teammate's own efficiency/carry, with the Anima team-share coefficient .6. Cycle uses Mint's own pool. Break applies to each hit dummy with a [declared Break profile](../../shared/dummy-targets.md#break-and-incoming-damage).
 - An uninterrupted five-stage Normal chain supplies 11.499 Charge and 19.200 Cycle, with 2.301 Break per target at unit efficiency. The full hold section supplies 26.599 / 44.301 / 5.301. Skill supplies 4.900 / 8.200 / 1.000. Burst spends 100 Ultimate Charge on admission and contributes 1.499 Break per target.
-- Support performs one packet on an engine-qualified switch, using the outgoing participant's shared Cycle payment. Normal stages loop through 1–5. Entry and approach replace stage 1 and advance the chain. An input-start gap over 2s, another ability or field exit resets it.
-- Hold spends from the account stamina pool. Its four opener hits have no separate debit. Wind suppresses stamina recovery from montage progress 1.416667s. Each of the 30 spin opportunities costs 2 stamina scaled by use efficiency, including misses. Release or inability to pay enters End before further damage. Natural End starts at progress 5.410s and adds .616639s of recovery. The named tenacity cue can pause the hold-end timer independently of other timers.
-- Plunge requires Jump and a declared landing. Its single landing hit scales by `1 + fall_damage_bonus` with bonus in [0, 1]. Critical Dodge arms one Riposte for the next Basic. An explicit successful parry during paid Dodge selects the Back section after 20ms. Back and Front have no damage packet of their own.
-
-## Awakenings and resonances
-
-| Selection | Effect in the simulator |
-| --- | --- |
-| A1 Task Force Operation | A connected Critical Riposte clears a running Skill cooldown. The first successful reset starts a nonrefreshing 3s guard. |
-| A2 Re-examination | Both Redirect Skill hits get +40 percentage points in the general damage bonus zone. |
-| A3 Attendance Bonus | Allied Blossom or Hexed activation gives living Mint +15% ATK for 15s, including off field. Reapplication refreshes one instance. |
-| A4 Lunch Break | Mint gets +12 percentage points of CRIT Rate while there is at most one living eligible dummy. Re-evaluated for each packet. |
-| A5 First Instinct | Redirect Skill's `Display.1` grants +25 percentage points of CRIT DMG for 6s. A new application refreshes the buff. It persists on field exit. |
-| A6 Elite Member | Mint's damage gets +15 percentage points in the damage bonus zone against a target at or below 40% HP immediately before the packet. |
-| R3 Minty Bubble Tea | Three selected nodes give +1 effective level to Normal, Skill and Burst. Support uses its own level. |
-| R6 | Six selected nodes make Redirect Skill's `Display.1` add 2 flat Esper Cycle to Mint once. The effect requires reaching the event and works on a miss. `Cau_Mint019Advance6_AddCharge` calls owner `AddHeterochromeValue(2)`. |
-
-Attendance Bonus uses the selected A3 node independently of the R3 talent milestone. Living Mint receives one 15-second refresh when any teammate triggers Blossom or Hexed through a modeled reaction path, including autonomous owner paths. The asset parent declares `BUFF_EVENT_QTE_BEGIN_ALL_PLAYER`; the native dispatcher remains unverified. [Published kit](https://www.icy-veins.com/neverness-to-everness/mint-profile-skills) A4 models `LockRange_MintPas2` under the all-in-range dummy convention. The native query has radius 500 and a result cap of 10. A6 uses the explicit `LessEqual` asset predicate at 40%, while the description says “below”.
-
-## Passives
-
-- **Blossom Enhancement (breakthrough 2).** `DT_ReactionExtendDataTable/1019` adds 400 units to Vita Pistil damage radius. All eligible dummies are already in range, so the simulator gives it no numeric effect. The source supplies no replacement damage row.
-- **Field DEF (breakthrough 4).** Mint gains +20% DEF on initial field assignment and later entries, and loses the buff on exit or defeat. Authored attacks with `basis=before_defense` read the live value. The companion 30% interruption resistance is unmodeled because interruption is an explicit scenario outcome and the game's armor calculation is unverified.
+- Support performs one packet on an engine-qualified switch, using the outgoing participant's shared Cycle payment. Normal stages loop through 1–5. Entry and approach replace stage 1 and advance the chain. An input-start gap over 2 s, another ability or field exit resets it.
+- Hold spends from the account stamina pool. Its four opener hits have no separate debit. Wind suppresses stamina recovery from montage progress 1.416667 s. Each of the 30 spin opportunities costs 2 stamina scaled by use efficiency, including misses. Release or inability to pay enters End before further damage. Natural End starts at progress 5.410 s and adds .616639 s of recovery. The named tenacity cue can pause the hold-end timer independently of other timers.
+- Plunge requires Jump and a declared landing. Its single landing hit scales by `1 + fall_damage_bonus` with bonus in [0, 1]. Critical Dodge arms one Riposte for the next Basic. An explicit successful parry during paid Dodge selects the Back section after 20 ms. Back and Front have no damage packet of their own.
 
 ## Action timing
 
@@ -59,7 +45,7 @@ The [native clock](../../../../crates/content/src/characters/mint/clock.rs) proj
 | Riposte | .227216 | .443505 |
 | Plunge | .064514 after landing | .333451 after landing |
 
-Skill starts its 6s world cooldown at its notify. An explicit interruption before that notify starts a 3s cancel cooldown. Interrupting before `Display.1` cancels its pending effects. Each connected Skill hit adds .0495s of lost montage progress, so a connected two-hit cast recovers at .967323s. The scheduled packet-only adapter applies the cast effects on admission because that adapter has no montage phase.
+Skill starts its 6 s world cooldown at its notify. An explicit interruption before that notify starts a 3 s cancel cooldown. Interrupting before `Display.1` cancels its pending effects. Each connected Skill hit adds .0495 s of lost montage progress, so a connected two-hit cast recovers at .967323 s. The scheduled packet-only adapter applies the cast effects on admission because that adapter has no montage phase.
 
 ### Follow-up inputs
 
@@ -71,14 +57,34 @@ Skill starts its 6s world cooldown at its notify. An explicit interruption befor
 
 ### Direct switch and pending effects
 
-Burst starts its 15s cooldown on admission. Its `BP_CantChangePlayerNS` interval ends at montage progress 3792167 µs. The reached `GA_Mint019_UltraSkill` pause component releases separately on `Mint_UltraSkill/Common.EndAbilitySkill` at 3903489 µs. The runtime checks both deadlines. Support inherits `GA_QTEBase`'s start switch lock and uses the `Mint_QTE` switch notify end at 1333238 µs, projected through the reached Support contact pause. The common switch cooldown and incoming Support checks remain independent.
+Burst starts its 15 s cooldown on admission. Its `BP_CantChangePlayerNS` interval ends at montage progress 3792167 µs. The reached `GA_Mint019_UltraSkill` pause component releases separately on `Mint_UltraSkill/Common.EndAbilitySkill` at 3903489 µs. The runtime checks both deadlines. Support inherits `GA_QTEBase`'s start switch lock and uses the `Mint_QTE` switch notify end at 1333238 µs, projected through the reached Support contact pause. The common switch cooldown and incoming Support checks remain independent.
 
 Direct switch uses ordinary completion for Normals, entry and approach attacks, Dodge, Riposte and Plunge. Source timing provisionally uses Redirect's Jump opening at 783683 µs on the reached Skill clock. Hold waits for its timer and End even though Skill can interrupt it earlier. The Wind effect listens to role exit and montage finish. Held spin hits come from their montage events.
 
 Ordinary field exit and forced interruption remove the active action's remaining queued hit requests and release its stamina suppression. An early switch admitted through the provisional Redirect gate keeps that cast's original clock. Delivered contacts and their attributed effects persist. Burst cancellation or defeat clips the remaining cinematic pause. The separate `GA_MintActorWind_Skill` effect has a periodic actor-passive caller whose entry and lifetime are outside the modeled Wind spin train.
 
+## Passives
+
+- **Blossom Enhancement (breakthrough 2).** `DT_ReactionExtendDataTable/1019` adds 400 units to Vita Pistil damage radius. All eligible dummies are already in range, so the simulator gives it no numeric effect. The source supplies no replacement damage row.
+- **Field DEF (breakthrough 4).** Mint gains +20% DEF on initial field assignment and later entries, and loses the buff on exit or defeat. Authored attacks with `basis=before_defense` read the live value. The companion 30% interruption resistance is unmodeled because interruption is an explicit scenario outcome and the game's armor calculation is unverified.
+
+## Awakenings and resonances
+
+| Selection | Effect in the simulator |
+| --- | --- |
+| A1 Task Force Operation | A connected Critical Riposte clears a running Skill cooldown. The first successful reset starts a nonrefreshing 3 s guard. |
+| A2 Re-examination | Both Redirect Skill hits get +40 percentage points in the general damage bonus zone. |
+| A3 Attendance Bonus | Allied Blossom or Hexed activation gives living Mint +15% ATK for 15 s, including off field. Reapplication refreshes one instance. |
+| A4 Lunch Break | Mint gets +12 percentage points of CRIT Rate while there is at most one living eligible dummy. Re-evaluated for each packet. |
+| A5 First Instinct | Redirect Skill's `Display.1` grants +25 percentage points of CRIT DMG for 6 s. A new application refreshes the buff. It persists on field exit. |
+| A6 Elite Member | Mint's damage gets +15 percentage points in the damage bonus zone against a target at or below 40% HP immediately before the packet. |
+| R3 Minty Bubble Tea | Three selected nodes give +1 effective level to Normal, Skill and Burst. Support uses its own level. |
+| R6 | Six selected nodes make Redirect Skill's `Display.1` add 2 flat Esper Cycle to Mint once. The effect requires reaching the event and works on a miss. `Cau_Mint019Advance6_AddCharge` calls owner `AddHeterochromeValue(2)`. |
+
+Attendance Bonus uses the selected A3 node independently of the R3 talent milestone. Living Mint receives one 15-second refresh when any teammate triggers Blossom or Hexed through a modeled reaction path, including autonomous owner paths. The asset parent declares `BUFF_EVENT_QTE_BEGIN_ALL_PLAYER`; the native dispatcher remains unverified. [Published kit](https://www.icy-veins.com/neverness-to-everness/mint-profile-skills) A4 models `LockRange_MintPas2` under the all-in-range dummy convention. The native query has radius 500 and a result cap of 10. A6 uses the explicit `LessEqual` asset predicate at 40%, while the description says “below”.
+
 ## Limits
 
-- Native stamina settlement is unmeasured. The hold model uses the reached −2 cost calculator for each spin opportunity. The client also has display values of 38 stamina per second and 6s, which do not establish the per-event debit. Account capacity and recovery are scenario inputs.
+- Native stamina settlement is unmeasured. The hold model uses the reached −2 cost calculator for each spin opportunity. The client also has display values of 38 stamina per second and 6 s, which do not establish the per-event debit. Account capacity and recovery are scenario inputs.
 - The hold-to-Skill cancel is modeled. Native weapon clash recognition and the shared parry carriers' Cycle grants depend on unresolved trigger, target-class and recipient rules. They are outside Mint's explicit Dodge, parry and Riposte outcomes.
 - The model uses each damage row's Cycle basis, including 8.2 per Redirect Skill. Its client tooltip curve is 8. Native multi-target grant eligibility and settlement still lack direct meter observations.

@@ -1,5 +1,7 @@
 # Chiz Grain, loans and market
 
+[Combat reference](action-damage.md) · [Limits](#outside-the-model)
+
 Chiz uses exact own Grain, outstanding loan principal and a temporary invested balance. The client stores their parameters in `ChiiChanLogicObj`, `DT_GlobalCommonData` and `DT_ChiichanEffectFigure`. [Actions and awakenings](action-damage.md)
 
 ## Grain and loans

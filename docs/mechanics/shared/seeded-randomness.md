@@ -6,6 +6,8 @@ damage to this service; fixtures without streams retain the unused-seed report.
 Game distributions, shared/independent crit or proc rolls, draw timing and
 native RNG semantics remain unknown and cannot become strict game defaults.
 
+See [critical rolls](research-critical-hits.md) for the hit policy and [Scorch](cycles-and-break.md#selected-adler-scorch-dependency) for independent reaction streams.
+
 ## Algorithm and provenance
 
 PCG32 uses an unsigned 64-bit state and the XSH-RR 32-bit output permutation.
@@ -62,15 +64,7 @@ attempt exhaustion return an error and preserve the entire stream, including
 tentative rejections. No partial receipt/result is promoted on failure.
 Changing this policy or the algorithm requires a new RNG version.
 
-## Verification and remaining work
-
-Six tests cover the published word sequence, isolated stream advancement,
-cloned continuation/audit serialization, selector/bound validation, a known
-rejection sequence, and atomic errors. A small exhaustive arithmetic oracle
-checks equal residue multiplicity for all bounds 1..256 over an 8-bit domain;
-44,800 generated samples check ranges, rejection receipts and draw accounting
-across 64 seeds and seven bounds. These checks establish reproducibility and
-mapping invariants, not NTE RNG rules or cryptographic security.
+An independent check for uniform bounded draws enumerates every 8-bit input for each bound from 1 through 256. After rejection, each residue must occur equally often. This establishes a property of the mapping, independent of the game's RNG.
 
 ## Synthetic effect binding
 
@@ -103,9 +97,6 @@ the first three golden words, select amounts 25, 25 and 10, and end at HP 140
 with 12 causal events. This primitive schedules one target per random effect;
 no multi-target or game shared-roll policy is supplied.
 
-Five further core tests and one CLI test cover seeded causal settlement,
-invalid dependencies/weights, scheduling/admission failures, pending hits,
-unrelated-stream isolation and backwards-compatible deterministic reports.
 The [synthetic seed ensemble service](../../../openspec/specs/synthetic-batches/reference.md) now reports explicit
 seed lists, failures/pending events, exact totals and approximate uncertainty.
 Real game RNG dependencies and game Monte Carlo remain subject to the strict

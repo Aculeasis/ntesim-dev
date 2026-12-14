@@ -1,18 +1,20 @@
-# Equipment set mechanics
+# Equipment sets
 
-Canonical set IDs are stable even when dossier folder names follow a review alias. “Known” records source-bound thresholds and the current scoped implementation; tested hypotheses remain labeled as models in each card.
+The two-piece bonus contributes to the build. The four-piece column identifies when to check the additional effect. Open a card for its recipients, duration and stacking rules. The quoted bonuses use the client wording.
 
-| Canonical ID | Set | Card | Evidence state |
-|---|---|---|---|
-| `set:Suit1` | Diabolos | [effects](diabolos/passive.md) | 2pc static verified; 4pc baseline and Nova/Scorch participation window modeled |
-| `set:Suit2` | Fireflies and the Forest | [effects](fireflies/passive.md) | 2pc static verified; 4pc team Anima hit trigger executable |
-| `set:Suit3` | Devil's Blood: Curse | [effects](devils-blood/passive.md) | 2pc static verified; 4pc base/live Nova/Stain target-tag bonus executable; native getter capture open |
-| `set:Suit4` | Twin Butterflies (Crimson) | [effects](crimson/passive.md) | 2pc static verified; 4pc team Incantation hit trigger executable |
-| `set:Suit5` | Street Boxer | [effects](street-boxer/passive.md) | 2pc static verified; 4pc grants 14 CRIT Rate points plus another 14 during the team Remora/Stain window |
-| `set:Suit6` | Lost Radiance | [effects](lost-radiance/passive.md) | 4pc modeled and executed |
-| `set:Suit7` | Kingdom's Guard | [effects](kingdoms-guard/passive.md) | Static 2pc/4pc verified; shield consumer modeled |
-| `set:Suit8` | Shadow Creed | [effects](shadow-creed/passive.md) | 2pc static verified; 4pc uses Skill finish on supported timing profiles |
-| `set:Suit9` | Thea's Tavern (Thea's Night Tavern) | [effects](theas-tavern/passive.md) | Static HP and healing modifiers verified |
-| `set:Suit10` | Tiny Big Adventure (HP Suit) | [effects](hp-suit/passive.md) | 2pc static; 4pc modeled and executed |
-| `set:Suit11` | Speedy Hedgehog | [effects](speedy-hedgehog/passive.md) | 2pc static; 4pc cast-buff model |
-| `set:Suit12` | Quiet Manor | [effects](quiet-manor/passive.md) | 2pc static verified; 4pc grants after a qualifying Basic Attack hit |
+[Equipment builds](../shared/equipment-builds.md) covers declared set counts. [Buffs and callbacks](../shared/buffs-and-callbacks.md) explains how the simulator handles reapplication and expiry.
+
+| Native ID | Set | Two pieces | Four-piece trigger |
+| --- | --- | --- | --- |
+| `set:Suit1` | [Diabolos](diabolos/passive.md) | Chaos DMG +10% | Nova or Scorch participation |
+| `set:Suit2` | [Fireflies and the Forest](fireflies/passive.md) | Anima DMG +10% | Team Anima hit |
+| `set:Suit3` | [Devil's Blood: Curse](devils-blood/passive.md) | Psyche DMG +10% | Nova or Stain on target |
+| `set:Suit4` | [Twin Butterflies (Crimson)](crimson/passive.md) | Incantation DMG +10% | Team Incantation hit |
+| `set:Suit5` | [Street Boxer](street-boxer/passive.md) | Lakshana DMG +10% | Team Remora or Stain |
+| `set:Suit6` | [Lost Radiance](lost-radiance/passive.md) | Cosmos DMG +10% | Ultimate admission |
+| `set:Suit7` | [Kingdom's Guard](kingdoms-guard/passive.md) | DEF +15% | Static |
+| `set:Suit8` | [Shadow Creed](shadow-creed/passive.md) | ATK +10% | Skill finish or admission |
+| `set:Suit9` | [Thea's Tavern (Thea's Night Tavern)](theas-tavern/passive.md) | HP +10% | Static |
+| `set:Suit10` | [Tiny Big Adventure (HP Suit)](hp-suit/passive.md) | HP +10% | HP loss or Ultimate |
+| `set:Suit11` | [Speedy Hedgehog](speedy-hedgehog/passive.md) | Charge Efficiency +12% | Ultimate admission |
+| `set:Suit12` | [Quiet Manor](quiet-manor/passive.md) | Mental DMG +10% | First qualifying Normal hit |

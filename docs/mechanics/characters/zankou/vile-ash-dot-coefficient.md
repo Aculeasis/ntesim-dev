@@ -1,6 +1,8 @@
 # Zankou Vile Ash DoT coefficient
 
-**Responsibility:** Vile Ash DoT class identity and Zankou's decoded stack-coefficient calculation. Current research follows the [rolling data policy](../../../../openspec/specs/product-scope/reference.md#rolling-data-policy); historical package identities below are source references.
+[Combat reference](action-damage.md) · [Limits](#unknown-execution-policies)
+
+Vile Ash damage depends on the native damage class and the number of stacks. The sources follow the [rolling data policy](../../../../openspec/specs/product-scope/reference.md#rolling-data-policy). Historical package identities identify the inspected data.
 
 ## DoT coefficient and spread
 
@@ -10,9 +12,14 @@ The selected bounded composition is `native_coefficient * (1 + clamp((stacks-1)*
 
 Both carrier exports declare AggregateBySource, cap ten, thirty-second duration, one-second period, no immediate tick and NeverReset phase. The current selected model preserves phase on live refresh, uses half-open expiry and invalidates stale generations. Heartwrench and Vile Ash remain independent; Bloodfeast's configured five-stack Vile Ash producer is not copied onto ordinary Inferno. See the [current producer and grant contract](action-damage.md#current-grants-modifiers-and-dot-composition).
 
-The executable adapter now follows that composition. Five native level-one Vile Ash stacks at ATK1000/DEF0 give75 per tick and2175 across29 half-open ticks. A second paid Bloodfeast at20.5s applies at24.716667s: the first phase stays5.216667s+n seconds, with20 ticks at75 followed by30 at150. Expired stacks reset before a new application. Source defeat removes pending deliveries and opaque stack carriers; field exit preserves them. Target defeat removes only that target's trains.
+The executable adapter now follows that composition. Five native level-one Vile Ash stacks at ATK 1000/DEF 0 give 75 per tick and 2175 across 29 half-open ticks. A second paid Bloodfeast at 20.5 s applies at 24.716667 s: the first phase stays5.216667 s+n seconds, with 20 ticks at 75 followed by 30 at 150. Expired stacks reset before a new application. Source defeat removes pending deliveries and opaque stack carriers; field exit preserves them. Target defeat removes only that target's trains.
 
 Actual montage spread notifications copy up to four captured attached carriers to all eligible living dummies, including the donor. Heartwrench, Vile Ash, Nightmare, Scorch and Adler's attached Skill DoT keep their original owner, native coefficients, caps and existing phase/refresh policy. The finite selection order is Heartwrench/Vile Ash, Nightmare, Scorch, then Adler if a slot remains; this discloses the bounded choice when more than four classes coexist. Recipients are applied from pre-copy snapshots, so one recipient cannot feed another during the same spread. World area attacks are not attached carriers. Adler's one-stack carrier refreshes its ten-second deadline and keeps its queued native phase. DoT delivery itself never emits a spread notification. Source/native checks exercise four simultaneous carriers, Adler refresh beyond its original end, separate ten-stack Zankou trains, zero-HP contacts, living recipients at impact, off-field equipment callbacks and actual source/target defeat.
+
+## Unknown execution policies
+
+- The additive `CoefModify` destination and selected bounded composition are located above. Existing owner checks cover the producer, expansion bypass, carrier copying and delivery without applying the stack factor twice.
+- The native executor body and dynamically expanded copies beyond the declared model remain unverified; do not label model checks as measured native execution.
 
 ## Current evidence
 
@@ -42,11 +49,6 @@ The helper (`#/2`) first checks whether the instigator has an active `ZanKouLogi
 Initial `Buff_Zankou_MagicDotDamCritUp#/2/Properties/Executions` names **MaxHPRecoverHPExecution** with a Source/snapshot additive SkillCoefficientMult custom magnitude from `Calc_ZanKouLv3Treat`. The warning-free helper (`#/2`) requires OwnerActor and HitActor to cast to players, a `ZanKouLogicObj` on **HitActor**, a living **OwnerActor**, and OwnerActor ASC holding **both Buff_Zankou_Level3 and Buff_Zankou_MagicDotDamCritUp**. It then returns `ZankouRecoverMultLv3=0.04` at coordinate 0. The carrier's period scalar is 1 and duration policy Infinite; its serialized 120 magnitude does not establish expiry after 120 seconds.
 
 This locates a conditional four-percent magnitude and distinguishes the source tested for liveness/markers from the hit actor checked for the logic object. The native executor still decides MaxHP source/recipient, healing modifiers/clamp and delivered period/clock. Do not infer a team-wide heal or multiply by arbitrary target MaxHP solely from the global critical-damage carrier name.
-
-## Unknown execution policies
-
-- The additive `CoefModify` destination and selected bounded composition are located above. Existing owner checks cover the producer, expansion bypass, carrier copying and delivery without applying the stack factor twice.
-- The native executor body and dynamically expanded copies beyond the declared model remain unverified; do not label model checks as measured native execution.
 
 ## Source references
 

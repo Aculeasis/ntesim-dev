@@ -2,9 +2,7 @@
 
 ## Purpose
 
-Defines Rust-owned ordered party inspection, exact compiled stats and editor-compatible typed source diagnostics.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Inspect and edit builds through the [Rust script API](reference.md) with exact stats and editor coordinates.
 
 ## Requirements
 
@@ -25,7 +23,7 @@ Inspection SHALL return the complete ordered canonical party and exact compiled 
 #### Scenario: Inspect explicit zero on Contemplative Cat
 - **GIVEN** a party equips Contemplative Cat with `fons=0`
 - **WHEN** its source is inspected or compiled
-- **THEN** the party exposes `fons: 0` on that actor's weapon and omits the former party-level and compiled option fields
+- **THEN** the party exposes `fons: 0` on that actor's weapon and omits `start_fons` from party and scenario options
 - **AND** if the declaration omits `fons`, the inspected weapon omits `fons`
 
 ### Requirement: Atomic invalid configuration

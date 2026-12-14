@@ -39,17 +39,13 @@ Native and Studio build projection consume typed static HP contributions from th
 
 `simulation/hit/` separates delivery eligibility, speculative statuses, exact calculation, RNG and committed effects. Character-specific target restrictions dispatch through registry hooks. Metadata separates public types, native resolution, owner binding and research declarations; request, energy and report models have separate modules. A pre-hit status contributes speculatively and commits only when damage connects; target defeat and resource callbacks retain their delivery order.
 
-Split shared services by responsibility, with adjacent tests and narrow facade exports. File size alone is not a reason to invent a new abstraction. New content must have an obvious owner without adding character-specific branches to core. `tests/test_architecture.py` protects Cargo dependency direction, portable core capabilities and source-neutral identifiers. Behavior-preserving migrations must verify full deterministic reports, event order, resource conservation and RNG, plus native/WASM parity when the browser artifact is rebuilt.
-
-Keep ability provenance, packet legality and gear effects in their content owners. Shared hit settlement calls the gear interface even when a single item currently handles an event.
+[Architecture tests](../tests/test_architecture.py) protect dependency direction and content-independent core services. For refactors compare complete reports, event order, resource conservation and RNG. Check native/WASM parity when rebuilding the browser artifact.
 
 ## Determinism and time
 
-Integer simulation time, stable event ordering and explicit clock domains. Asset coordinates are a distinct unit and cannot enter runtime schedules without a binding. Event priorities express tested settlement policies, not guessed game defaults. Use a pinned portable seeded RNG; each iteration has its own seed/state, and aggregation is ordered by iteration. Native and WASM must share gameplay code.
+Use integer timestamps, stable causal order and independent seeded RNG per iteration. Aggregate in iteration order. Bind asset coordinates explicitly before scheduling. [Advance](../openspec/specs/script-execution/reference.md#event-driven-time-advancement) to the next event, transition, wait endpoint or stop boundary without polling.
 
-Execution is event-driven: advance directly to the next queued event, readiness/transition deadline, wait endpoint or horizon. Timestamp precision does not imply per-frame/per-microsecond iteration, and authored resource/state waits must not introduce fixed-rate polling. Preserve real periodic mechanics as events; [the execution contract](../openspec/specs/script-execution/reference.md#event-driven-time-advancement) owns the detailed wake-up and sparse-gap checks.
-
-The live source integration exposes one real elapsed combat-time axis for DSL waits/horizons, scenario timestamps, reports and DPS, distinct from host execution time. Content owns Hotori Time Stop and other mode-specific process progress/pause policies, remaining lifetimes and resource/combo transitions. Core's independently tested local-clock services remain internal tools, not additional public clocks.
+[Execution](../crates/content/src/simulation/runtime/execution.rs) orders events on absolute combat time. The requested duration and canonical DPS use relative combat time. The independent absolute limit bounds execution. Reports retain both elapsed values. Host time measures performance.
 
 The executor determines which clocks paused. Each kit projects its cached timer deadlines and phase anchors, and typed callbacks supply their own domain and mode-generation identity. The queue retains causal priority, pause overlap, replay remapping and generation binding.
 
@@ -79,9 +75,7 @@ Research binds a compiled build and its original inputs in `trials::game_batch::
 
 When adding an owner, gear proc, hit type or damage consumer, audit its random inputs and reads of crit, applied loss and target HP. The [actor](../crates/content/src/characters/state.rs) and [gear](../crates/content/src/gear/config.rs) checks are exhaustive. Keep independent execution for unproven cases. A shared event must preserve exact contact and positive HP loss. Every target must stay above half HP for every seed, which excludes defeat, clipping and all admitted low-HP conditions. A live read of target HP, an incompatible roll or a failed check discards speculative rows. The caller continues in seed order with ordinary trials.
 
-Keep source bytes immutable. Bundle the required evidence for portable audits; do not ship client binaries, whole archives, recordings or arbitrary external scripts in the runtime package. Preserve source attribution and upstream license metadata separately from original product code.
-
-Research follows the [rolling data policy](../openspec/specs/product-scope/reference.md#rolling-data-policy); source hashes, frozen packages and exact patch certification are not research gates. Current native/WASM adapters consume typed content and maintained CSV presets directly; historical raw-package inspection/import commands are retired. Actual release availability is separate from datamined presence. Catalog presence never authorizes execution.
+Follow the [rolling data policy](../openspec/specs/product-scope/reference.md#rolling-data-policy). Preserve source bytes and attribution. Keep client binaries, archives, recordings and acquisition scripts out of runtime packages. Catalog presence alone establishes neither release nor execution support.
 
 For a new Studio statistic, follow the observation into [Collector](../crates/research/src/trials/studio/mod.rs). Validate the whole seed sequence and its rows before `commit_chunk` changes the time bins or accumulated totals. [Snapshot projections](../crates/research/src/trials/studio/snapshot.rs) read those totals. Exercise invalid rows after a valid prefix and reconcile both time bases with `python tools/cargo.py test -p ntesim-research --locked --offline -- trials::studio`. For ranked experiments, the [acceptance pipeline](../crates/research/src/acceptance/runner/pipeline.rs) restores a verified prefix, screens pending candidates and then evaluates finalists.
 
@@ -89,4 +83,4 @@ For a new Studio statistic, follow the observation into [Collector](../crates/re
 
 [Studio](WEB_ARCHITECTURE.md) invokes the Rust source frontend for compilation, diagnostics and source-preserving option edits. Follow a returned report through [Worker transport and replay](WEB_ARCHITECTURE.md#trace-a-report).
 
-When adding a grant source to `GameEnergySource`, update the binary tags in [obs_bin.rs](../crates/wasm/src/obs_bin.rs) as well as the Studio labels. For the compact collector, Worker transfer and focused tests, see [extending energy attribution](../openspec/specs/wasm-transport/reference.md#extending-energy-attribution).
+When extending [energy attribution](../openspec/specs/wasm-transport/reference.md#energy-attribution), update the [Rust source](../crates/content/src/simulation/model/energy.rs), binary tags, [Studio contract](../web/src/domain/contracts/trace.ts) and [display labels](../web/src/domain/reports/energy-sources.ts) together.

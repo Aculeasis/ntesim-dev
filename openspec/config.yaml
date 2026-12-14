@@ -1,26 +1,12 @@
 schema: spec-driven
 
 context: |
-  Write source, specs and change artifacts in English.
-  ntesim is a Rust combat simulator with a native CLI and React/TypeScript Studio
-  using the same engine through WASM and a Worker. Rust owns domain behavior and
-  mechanics tests; TypeScript owns presentation and transport.
-  Read AGENTS.md and relevant openspec/specs capabilities. Detailed capability
-  references define API formats and limits; docs/mechanics retains source facts,
-  models, uncertainty and independent calculations. Specs state requirements,
-  not blanket claims of implementation completeness or game accuracy.
-  Targets are anonymous script-authored stationary dummies, all in range with
-  owner-specific caps and recipients. No enemy catalogs or geometry. Console
-  stats are authored through add stats; declared set effects apply automatically.
-  Keep consumed runtime constants typed in Rust and raw evidence in cache/.
-  Preserve exact arithmetic, deterministic real-time causality, continuing state,
-  explicit waits/admission and visible unsupported dependencies.
-  No backward compatibility: update current consumers and tests together.
-  Build with tools/cargo.py and tools/web.mjs; tools/openspec.py pins this CLI.
-  Local tools share at most four logical CPUs; run one validator at a time.
-  Only the GitHub Pages build opts into available runner CPUs with both
-  GITHUB_ACTIONS=true and NTESIM_BUILD_CPUS=all, preserving smaller caller limits.
-  Follow docs/DEVELOPMENT.md for checks.
+  Follow AGENTS.md for product boundaries, documentation and checks. Write
+  change artifacts in English. Use python tools/openspec.py for CLI commands.
+  Read only the relevant active requirements. Link to the owning format,
+  user guide or mechanics evidence. Leave accurate documents untouched.
+  Rust owns simulation behavior across CLI and WASM. TypeScript owns
+  presentation and transport. Update affected consumers and tests together.
 
 rules:
   proposal:

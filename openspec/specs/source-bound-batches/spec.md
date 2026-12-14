@@ -2,9 +2,7 @@
 
 ## Purpose
 
-Defines source-bound build compilation feeding research trials without hidden pilot execution or lost input provenance.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Compile a [build request](reference.md) once for a research batch and retain its original identity.
 
 ## Requirements
 
@@ -24,4 +22,4 @@ Source-bound research batches SHALL retain incomplete model quality and withhold
 #### Scenario: Complete research experiment
 - **GIVEN** all requested research trials finish
 - **WHEN** the result is exported
-- **THEN** experiment completeness is reported without upgrading strict game or DPS acceptance flags
+- **THEN** the report sets `complete=true` while retaining `status=INCOMPLETE`, `game_dps_computed=false` and `acceptance_ready=false`

@@ -1,5 +1,7 @@
 # Anonymous stationary dummy targets
 
+All eligible dummies are stationary and in range. The action determines which dummies qualify and how many receive a hit. For owner-specific targeting see the [character index](../characters/README.md).
+
 ## Explicit target inputs
 
 Targets are anonymous stationary dummies. Authors set HP, maximum HP, DEF, common/elemental resistance and any needed level/Boss assumptions in the same shareable simulation script. For example:

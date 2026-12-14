@@ -1,4 +1,8 @@
-# Jiuyuan action and damage model
+# Jiuyuan
+
+`character:1055` · Anima · Rose Pact and follow-up damage
+
+[Damage](#actions-and-resources) · [Timing](#relative-combat-timer-binding) · [Effects](#rose-pact) · [Limits](#limits)
 
 The public combat model for Jiuyuan (`character:1055`) uses
 [native packet rows](../../../../crates/data/src/native_damage/kuhara.rs) for
@@ -30,11 +34,66 @@ between Normal inputs resets the chain. Aim uses a separate packet.
 **Rose Pact Bullets** are an integer stock of 0–6 per Jiuyuan. They start at
 zero unless set by `start_bullets`, persist through swaps and clear on defeat.
 Normal stages three and five each grant one at their montage markers
-(0.816364s and 0.349995s from the stage start). Skill grants four at 1.383303s.
+(0.816364 s and 0.349995 s from the stage start). Skill grants four at 1.383303 s.
 A qualified QTE grants two once on its first positive hit.
 The low-level powered branch requires a nonempty stock and spends it at
-admission, then delivers one shot per bullet at 0.25s intervals against the
+admission, then delivers one shot per bullet at 0.25 s intervals against the
 selected target.
+
+## Relative combat timer binding
+
+The installed Global PC exports in `jiuyuan-current` agree with the retained
+October 18 records on the consumed timing markers. The exact installed hotfix
+is unknown. `GA_Kuhara_Melee` selects `Kuhara_Melee_Pre` for the
+distance-based opening and `Kuhara_Melee_001..005` for the grounded
+chain. The public source path uses separate montage offsets for all eleven
+hits and both bullet awards. The corresponding `BP_JumpSection` windows
+and their frame delays project the next Normal at 0.299995, 0.533335,
+0.866669 and 0.899952 s for the first four stages. Stage five restarts at
+its 0.666935 s general input gate. These coordinates exclude hitstop.
+Positive hits on the last two packets of stage four and on stage five add
+33.333, 33.333 and 66.666 ms respectively to markers after their pause onset.
+A fully connected chain reaches the stage-five hit at 2.999979 s and can start the
+next chain at 3.400218 s. Skill and Burst use the stage's `AnySkill` gate.
+The modeled Normal-to-Dash transition uses the movement gate. Voluntary
+cancellation and forced interruption remove unissued Normal packets and
+bullet grants. Delivered damage, ammo and established Pacts persist.
+The montage data leave direct swap after each Normal on its existing
+completion fallback. Explicitly timed research requests retain caller-supplied
+timing.
+
+`GA_Kuhara_Skill` plays `Kuhara_Skill`. Its opener lands at 0.166614 s
+and its World cooldown deadline is 16.149968 s from admission, including the
+cooldown notify delay. The `AnySkill` gate opens at montage progress
+1.4499224 s. The zero-flight dummy projection adds 16.666 ms per connected
+projectile emission timestamp and 154.166 ms for a connected slam. Simultaneous
+projectiles and multiple victims share one pause at each timestamp. Only later
+montage requests and recovery move. The general recovery gate is 1.449923 s
+with no connected pause and 1.654087 s with all four pause causes reached.
+The Jump and Move windows open at 1.466143 s and 1.800006 s of montage
+progress. The Skill section sets `StartLimitChangePlayer` without a confirmed
+matching release interval. Direct switch retains its 1.654087 s simulator
+fallback with all four pauses. Jump opens after ordinary recovery on the same
+clock, so it supplies no earlier switch deadline. The modeled projectile train
+has already been issued at that boundary and attached Pacts continue on their own clocks.
+
+Burst starts a 15 s cooldown at admission and lands its first hit at 2.5 s.
+`GA_Kuhara_UltraSkill` plays `Kuhara_UltraSkill`. Its
+`Common.EndAbilitySkill` event releases the cinematic at 5.599441 s and
+`BP_CantChangePlayerNS` releases the separate direct switch restriction at
+5.599719 s. General input recovery opens at 5.600104 s. The final slam
+and its scheduled Pact settlement can both settle before the direct swap
+gate. The shared World switch cooldown and incoming Support qualification
+also apply.
+
+`GA_Kuhara_QTE` inherits the start switch restriction from `GA_QTEBase`.
+`Kuhara_QTE` ends that restriction at 1.032863 s, before its 1.083514 s
+general gate. The existing model projects both through the single
+240 ms connected pause. The contact and its two-bullet grant have already
+settled if that pause occurs. A plain Appear, a parry Appear and a falling
+entry have distinct montage paths. Ordinary entry has no Jiuyuan action
+carrier in the simulation. See the
+[shared clock rules](../../shared/clocks-and-action-timing.md).
 
 ## Rose Pact
 
@@ -47,10 +106,10 @@ receive a Pact from a valid Normal or Skill contact.
   tick once per world second, starting one second after planting and including
   the phase endpoints. A complete natural Pact deals 30 ticks and then one
   `BudEnd` settlement.
-- **Burst settlement.** At 0.999811s Burst converts existing Seeds to Buds and
-  restarts their periodic cadence. Its final hit at 5.283316s consumes each
+- **Burst settlement.** At 0.999811 s Burst converts existing Seeds to Buds and
+  restarts their periodic cadence. Its final hit at 5.283316 s consumes each
   surviving target's own Bud. Each consumed Pact grants Jiuyuan 40 raw Ultimate
-  energy through her Charge Efficiency and queues one `BudBoom` at 0.1s with
+  energy through her Charge Efficiency and queues one `BudBoom` at 0.1 s with
   four times the Normal-talent settlement coefficient.
 - **Powered settlement.** A connected low-level powered shot advances its
   target's Seed maturation deadline by two seconds or consumes an existing Bud.
@@ -58,7 +117,7 @@ receive a Pact from a valid Normal or Skill contact.
   modifiers.
 - **Lifetime.** Pacts persist while Jiuyuan is off field. Source or target
   defeat ends that Pact without a settlement. A settling Pact keeps its
-  attachment for a 0.2s closing interval. A new Pact can replace it while
+  attachment for a 0.2 s closing interval. A new Pact can replace it while
   closing, and the old cleanup leaves the new generation intact.
 
 Ticks and settlements use Jiuyuan's live ATK and Normal talent with
@@ -84,65 +143,10 @@ uses that classification.
 Awakening effects use the selected effect IDs. Resonance uses the number of
 selected awakenings.
 
-## Relative combat timer binding
-
-The installed Global PC exports in `jiuyuan-current` agree with the retained
-October 18 records on the consumed timing markers. The exact installed hotfix
-is unknown. `GA_Kuhara_Melee` selects `Kuhara_Melee_Pre` for the
-distance-based opening and `Kuhara_Melee_001..005` for the grounded
-chain. The public source path uses separate montage offsets for all eleven
-hits and both bullet awards. The corresponding `BP_JumpSection` windows
-and their frame delays project the next Normal at 0.299995, 0.533335,
-0.866669 and 0.899952s for the first four stages. Stage five restarts at
-its 0.666935s general input gate. These coordinates exclude hitstop.
-Positive hits on the last two packets of stage four and on stage five add
-33.333, 33.333 and 66.666ms respectively to markers after their pause onset.
-A fully connected chain reaches the stage-five hit at 2.999979s and can start the
-next chain at 3.400218s. Skill and Burst use the stage's `AnySkill` gate.
-The modeled Normal-to-Dash transition uses the movement gate. Voluntary
-cancellation and forced interruption remove unissued Normal packets and
-bullet grants. Delivered damage, ammo and established Pacts persist.
-The montage data leave direct swap after each Normal on its existing
-completion fallback. Explicitly timed research requests retain caller-supplied
-timing.
-
-`GA_Kuhara_Skill` plays `Kuhara_Skill`. Its opener lands at 0.166614s
-and its World cooldown deadline is 16.149968s from admission, including the
-cooldown notify delay. The `AnySkill` gate opens at montage progress
-1.4499224s. The zero-flight dummy projection adds 16.666ms per connected
-projectile emission timestamp and 154.166ms for a connected slam. Simultaneous
-projectiles and multiple victims share one pause at each timestamp. Only later
-montage requests and recovery move. The general recovery gate is 1.449923s
-with no connected pause and 1.654087s with all four pause causes reached.
-The Jump and Move windows open at 1.466143s and 1.800006s of montage
-progress. The Skill section sets `StartLimitChangePlayer` without a confirmed
-matching release interval. Direct switch retains its 1.654087s simulator
-fallback with all four pauses. Jump opens after ordinary recovery on the same
-clock, so it supplies no earlier switch deadline. The modeled projectile train
-has already been issued at that boundary and attached Pacts continue on their own clocks.
-
-Burst starts a 15s cooldown at admission and lands its first hit at 2.5s.
-`GA_Kuhara_UltraSkill` plays `Kuhara_UltraSkill`. Its
-`Common.EndAbilitySkill` event releases the cinematic at 5.599441s and
-`BP_CantChangePlayerNS` releases the separate direct switch restriction at
-5.599719s. General input recovery opens at 5.600104s. The final slam
-and its scheduled Pact settlement can both settle before the direct swap
-gate. The shared World switch cooldown and incoming Support qualification
-also apply.
-
-`GA_Kuhara_QTE` inherits the start switch restriction from `GA_QTEBase`.
-`Kuhara_QTE` ends that restriction at 1.032863s, before its 1.083514s
-general gate. The existing model projects both through the single
-240ms connected pause. The contact and its two-bullet grant have already
-settled if that pause occurs. A plain Appear, a parry Appear and a falling
-entry have distinct montage paths. Ordinary entry has no Jiuyuan action
-carrier in the simulation. See the
-[shared clock rules](../../shared/clocks-and-action-timing.md).
-
 ## Limits
 
 - Aim entry, firing and exit expose separate assets. The aimed packet uses
-  the `Fire_LoopAim` path and its 0.199702s `AnySkill` marker. The generic
+  the `Fire_LoopAim` path and its 0.199702 s `AnySkill` marker. The generic
   DSL Aim transition, repeated fire, projectile travel and direct switch
   retain their existing timing. The ordinary directional Evade montages
   select different queued `MeleePre` positions and skill windows. Generic

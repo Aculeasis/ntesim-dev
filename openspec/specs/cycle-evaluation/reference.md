@@ -1,13 +1,6 @@
 # Explicit finite cycle checks
 
-Detailed interface and model reference for this [capability](spec.md). Requirements and scenarios live in that spec; this reference retains formats, bounds and technical rationale.
-
-`check-cycles-synthetic FIXTURE.json ROTATION.nte CHECKS.json` runs a synthetic
-rotation and checks caller-declared conditions at labeled
-[state observations](../state-observations/reference.md). Version:
-`synthetic-finite-cycle-check-v1`. It retains the entire underlying rotation
-report, including partial execution and source origins. It does not reset or
-repair state, and passing finite checks is not a proof of infinite sustainability.
+`check-cycles-synthetic FIXTURE.json ROTATION.nte CHECKS.json` evaluates [finite conditions](spec.md) at labeled [state observations](../state-observations/reference.md). The `synthetic-finite-cycle-check-v1` report embeds the rotation report with source origins and any partial execution.
 
 ## Explicit request
 
@@ -68,23 +61,6 @@ source and checks bytes, each with an unsigned 64-bit big-endian length prefix.
 original fixture/source/input identity. Changing a tolerance changes audit
 identity without changing the underlying simulation.
 
-The example asks for four ten-microsecond boundaries and nondecreasing energy.
-Its simulation succeeds, but energy 3,2,1,0 produces three relation failures,
-so the checker intentionally exits 2. Explicitly adding one energy grant per
-actor action satisfies these finite resource conditions. That passing variant
-still does not establish behavior beyond the observed execution. A 500,001-ppm
-clock has a 20-millionth error per boundary interval in the example; tolerance
-0 fails, 20 passes the time condition and 19 fails.
+The [example checks](../../../examples/synthetic-cycle-checks.json) require four boundaries ten local microseconds apart and nondecreasing energy. Energy values 3, 2, 1, 0 yield three relation failures and exit 2 despite successful execution. With a 500,001-ppm clock, an interval error of 20 millionths of a microsecond passes a tolerance of 20 and fails at 19.
 
-Current tests cover resource debt versus execution success,
-explicit replenishment, fractional tolerance, floor/equality/count requirements,
-failed/pending execution, validation and independent audit/rotation identities.
-Native process verification checks exit codes 0/1/2, exact boundary
-deltas/interval arithmetic, byte-identical replay, passing replenishment and
-the independent three-input hash oracle. Local verification is saved in
-`target/validation/cycles/verification.json`.
-
-These checks concern only the declared conditions at a finite set of boundaries.
-They do not prove conditions between observations, a recurring scheduler state,
-infinite resource sustain, game clock bindings or validated game DPS. Full strict
-adapters and game acceptance remain pending; the existing browser retains incomplete quality.
+Passing establishes only the requested conditions at those boundaries. It does not prove intervening invariants, a recurring scheduler state, infinite sustainability or game DPS.

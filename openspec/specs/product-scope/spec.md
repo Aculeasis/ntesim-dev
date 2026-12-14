@@ -2,15 +2,13 @@
 
 ## Purpose
 
-Defines reproducible team DPS modeling, explicit combat assumptions and the supported product boundary.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Compare team DPS under [declared combat assumptions and modeling limits](reference.md).
 
 ## Requirements
 
 ### Requirement: Declared dummy scenarios
 
-The simulator SHALL evaluate anonymous stationary dummies with explicit stats and combat assumptions, preserving owner-specific recipient caps and distribution.
+The simulator SHALL treat all eligible anonymous stationary dummies as in range. Declared stats, combat assumptions and owner-specific selection, caps and distribution SHALL determine each hit without enemy catalogs, AI or geometry.
 
 #### Scenario: Uncapped and capped attacks
 - **GIVEN** three eligible dummies are declared and all are in range

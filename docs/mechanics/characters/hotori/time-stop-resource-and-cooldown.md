@@ -1,11 +1,17 @@
 # Hotori Energy and replay
 
+[Combat reference](action-damage.md) · [Limits](#evidence-and-limits)
+
+## Energy and recording
+
 Hotori's Energy starts at its 120 cap and recovers 6 per world second, including off field. Rewind, Burst setup and Time Stop suspend recovery. Normal and allied damage, Charge Efficiency and ordinary skill or gear energy grants do not fill it. Use `start_energy` to set an exact starting balance and `.hotori.energy` to read it. Playback rounds down to the whole energy available. The native name is Non-Closed Timepiece.
 
 | Action | Energy and timing |
 | --- | --- |
 | Present Replay | Requires >60 and spends 60 at input. Clears old records. Recording begins at +0.167475 s and closes at +5.167475 s. Passive recovery resumes at that deadline. A forced interruption before recording opens keeps the cost and rewind, cancels remaining hits, and prevents recording and A3. |
 | World's Tide | Requires 120 and spends 120 at input. Enters Time Stop at +2.183333 s. Replay dispatches at +4.216431 s. The mode ends at the finisher hit, defeat, forced cancellation or the +14.183333 s deadline. It locks party switching through the mode and its modeled recovery. |
+
+Passive recovery, recording, Skill rewind settlement and the A3 refund and cooldown use paused World time. A four-second allied cinematic leaves three remaining recording seconds unchanged. During Time Stop the reserved drain continues through local hitlag and stops at finisher delivery. A Charge reaction during the stop grants no energy immediately or on release. See the [clock rules](../../../../openspec/specs/combat-execution/spec.md#requirement-resource-clocks-during-time-stop).
 
 Recording accepts committed Support and Redirect actions from up to three distinct living teammates, including when Hotori is off field. The closing timestamp is excluded. World's Tide consumes the list once in recorded order. Each living recorded ally executes its stored action using its live stats and source effects. Playback bypasses the real ally's original cost, cooldown and switch payment. The original owner receives the resulting eligible packet resources. Replays cannot record themselves.
 

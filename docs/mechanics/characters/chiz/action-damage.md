@@ -1,6 +1,10 @@
-# Chiz combat model
+# Chiz
 
-In PC_140, `char_rabbit_skill_melee1..4_Montage` advances the chain at 366611, 433878, 683210 and 616006 µs plus reached hit pause. Terminal restart uses completion. Tap and hold retain their stock checks. Barren checks its tap limiter separately. The installed hotfix and archive precedence are unverified.
+`character:1073` · Cosmos · Grain, loans and the market
+
+[Damage](#packets-and-gauges) · [Timing](#actions-and-timing) · [Effects](#passives-and-awakening) · [Limits](#verification-limits)
+
+[Chiz Grain, loans and market](grain-and-market-source-findings.md)
 
 Chiz is Cosmos character `1073` (`Chiichan073`). This card describes the stationary-dummy model. See [Grain, loans and the market](grain-and-market-source-findings.md) for the financial state and its verification limits.
 
@@ -28,11 +32,13 @@ Each row gives the level-8 ATK ratio and raw Ultimate Energy, Esper Cycle and ta
 | Burst actor 2 | 1 | .766 | 0 | 0 | .134 |
 | Burst actor 3 | 1 | 4.749 | 0 | 0 | .831 |
 
-Energy accrues once per connected request with positive HP loss. The source gets the raw amount, and living teammates each get 60%. Each receiver applies their live Charge Efficiency, fraction carry and cap. Cycle accrues by causal request and uses its own ledger. Break is per eligible target. A full Normal chain yields 16.300 raw Energy, 27.098 Cycle and 3.301 Break. Coins grant zero in all three channels. [Energy](../../shared/energy-and-gauges.md), [Cycle and Break](../../shared/cycles-and-break.md)
+Energy accrues once per connected request with positive HP loss. The source gets the raw amount, and eligible teammates each get 60%. Each receiver applies their live Charge Efficiency, fraction carry and cap. Cycle accrues by causal request and uses its own ledger. Break is per eligible target. A full Normal chain yields 16.300 raw Energy, 27.098 Cycle and 3.301 Break. Coins grant zero in all three channels. [Energy](../../shared/energy-and-gauges.md), [Cycle and Break](../../shared/cycles-and-break.md)
 
 Barren's first phase has one locked-target request and another that excludes that lock. The exclusion survives the first target's defeat. The final request is AoE. Two dummies can produce three nonempty requests while each still takes two hits. The client also contains a `Branch_Damage` row (.775 ATK at talent 1, 3.9 Energy, 6.45 Cycle, .8 Break). Neither admitted route uses it because the decoded Melee effect containers bind `Branch2` and `Branch2_1`.
 
 ## Actions and timing
+
+In PC_140, `char_rabbit_skill_melee1..4_Montage` advances the chain at 366611, 433878, 683210 and 616006 µs plus reached hit pause. Terminal restart uses completion. Tap and hold retain their stock checks. Barren checks its tap limiter separately. The installed hotfix and archive precedence are unverified.
 
 Times are montage progress in seconds unless noted. Connected hits apply owner hit pause once per causal request, with onset at hit +.0167 s. Lost progress per qualifying hit is .0594 s for Normal 1/3, .099 for Normal 5, .1485 for plunge, .184 for Riposte 2, .180 for each No Grain hit and .080 for each of the three Full Grain follow-ups. Support loses .160558 s at gates after the native .3 s Hermite curve. Released actor pulses run independently of owner montage hit pause. [Ordinary clock](../../../../crates/content/src/characters/chiz/clock/profile.rs), [Skill clock](../../../../crates/content/src/characters/chiz/pressed/profile.rs)
 
@@ -58,6 +64,12 @@ Times are montage progress in seconds unless noted. Connected hits apply owner h
 - Pressed No and Half Grain admit the next Skill at progress .632043 and .669036. Each replacement keeps live owner hit pause and cancels unreached montage hits, including Half Grain's second hit if the input arrives at its earliest gate.
 - Burst costs 100 Energy and starts a 15 World-second cooldown. Its market marker is at progress 3.420264.
 
+## Relative combat timer binding
+
+`char_rabbit_ultraskill_1_Montage` opens its general Skill and Jump window at 3.754213 s, ends its explicit switch restriction at 4.250000 s and fires `Common.EndAbilitySkill` at 4.250937 s. The latter releases the global cinematic pause and gates further player inputs. Market time begins at its own marker and advances on the World clock, including after a switch. [Shared clocks](../../shared/clocks-and-action-timing.md)
+
+`GA_Chiichan073_QTE` inherits `StartLimitChangePlayer` for `QTE`. Its montage's explicit switch restriction runs through 1.650798 s and the simulator projects it through the same contact pause as other Support deadlines. After that restriction, direct swap still uses the general recovery fallback of 1.736720 s with applicable pause and the shared switch cooldown. Normal, Barren, Plunge, Dodge and Riposte keep their completion fallbacks. The three pressed tap Skills use provisional swap coordinates of 714457, 659934 and 1164855 µs for No Grain, Half Grain and Full Grain on the caster clock before applicable pause. Each value was initialized from that section's Jump marker. Positive holds and the separate tap that buffers Full Grain from held Half Grain keep their existing avatar gate and continuing producer clocks. The held Half and Loop Jump notifies belong to the played continuation, whose restrictions on the controllable avatar and cancellation effects are unresolved.
+
 ## Passives and Awakening
 
 Breakthrough unlocks B2/B4. Awakening effects A1–A6 follow the selected identities. R3/R6 unlock at three/six selected effects. [Awakening levels](../../../../crates/content/src/characters/resonance.rs)
@@ -76,12 +88,6 @@ Breakthrough unlocks B2/B4. Awakening effects A1–A6 follow the selected identi
 | R6 Homecoming | Applies Cosmos RES −.10 to the target before the triggering Chiz hit calculates damage. The single stack per source and target lasts .05 s. Another hit during that window uses its remaining time. Other Cosmos damage can use the live reduction. |
 
 B2 is bound by `DT_ReactionExtendDataTable[1073]` (`AddChargeValue=4`) and `Buff_Chiichan073_Passive1` (`CheckSourceDeath=false`). B4 uses `Chiichan_Pas2` and only Chiz's field state. `1073AwakenEffect` maps the eight awakening/resonance effects. R6's `Buff_Chiichan073_LevelExtra2` runs on `SKILL_HIT_BEFORE_CALC` and applies `LevelExtra2_1` with `AggregateBySource`, cap 1 and `NeverRefresh`. A6 uses the two coin tags through `Calc_ChiiChan_SkillDamUp`.
-
-## Relative combat timer binding
-
-`char_rabbit_ultraskill_1_Montage` opens its general Skill and Jump window at 3.754213 s, ends its explicit switch restriction at 4.250000 s and fires `Common.EndAbilitySkill` at 4.250937 s. The latter releases the global cinematic pause and gates further player inputs. Market time begins at its own marker and advances on the World clock, including after a switch. [Shared clocks](../../shared/clocks-and-action-timing.md)
-
-`GA_Chiichan073_QTE` inherits `StartLimitChangePlayer` for `QTE`. Its montage's explicit switch restriction runs through 1.650798 s and the simulator projects it through the same contact pause as other Support deadlines. After that restriction, direct swap still uses the general recovery fallback of 1.736720 s with applicable pause and the shared switch cooldown. Normal, Barren, Plunge, Dodge and Riposte keep their completion fallbacks. The three pressed tap Skills use provisional swap coordinates of 714457, 659934 and 1164855 µs for No Grain, Half Grain and Full Grain on the caster clock before applicable pause. Each value was initialized from that section's Jump marker. Positive holds and the separate tap that buffers Full Grain from held Half Grain keep their existing avatar gate and continuing producer clocks. The held Half and Loop Jump notifies belong to the played continuation, whose restrictions on the controllable avatar and cancellation effects are unresolved.
 
 ## Verification limits
 

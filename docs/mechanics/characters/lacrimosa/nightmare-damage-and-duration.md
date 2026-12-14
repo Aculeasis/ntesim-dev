@@ -1,12 +1,18 @@
 # Lacrimosa Nightmare
 
+[Combat reference](action-damage.md) · [Limits](#unknown-execution-policies)
+
 ## Multi-target execution extension
 
 Nightmare persists off field. The source model attaches it to living recipients of eligible hits. Morning Tomato and the ranged Burst slam apply five stacks per recipient. The five melee Burst flurries apply one stack each. Normals, Flavor Variation, the melee projectile explosion, Critical Riposte and plunge apply one stack per eligible connected damage packet. Support has no Blood producer entry.
 
-Each Lacrimosa–target pair has a ten-stack cap, a one-second tick grid and a refreshable deadline. The first tick is one second after application. While stacks remain, reapplication keeps the grid and refreshes the deadline to 3s (6s with A4). Expiry removes one stack and advances the deadline by the same duration before evaluating a coincident tick. A tick's coefficient is live stack count times the effective Normal-talent Blood coefficient. At Normal 8, five stacks use 51.5% ATK at A0 and 68.5% ATK with A1. Blood packets have a fixed 50% crit chance and carry zero Energy, Cycle and Break.
+Each Lacrimosa–target pair has a ten-stack cap, a one-second tick grid and a refreshable deadline. The first tick is one second after application. While stacks remain, reapplication keeps the grid and refreshes the deadline to 3 s (6 s with A4). Expiry removes one stack and advances the deadline by the same duration before evaluating a coincident tick. A tick's coefficient is live stack count times the effective Normal-talent Blood coefficient. At Normal 8, five stacks use 51.5% ATK at A0 and 68.5% ATK with A1. Blood packets have a fixed 50% crit chance and carry zero Energy, Cycle and Break.
 
 The admitted raw schedule-only research option keeps its cast-coordinate and target-zero application. The source path uses effective Normal talent and recipient contact. Both use the same cap, tick train and A1 row.
+
+## Unknown execution policies
+
+The native tick clock and hybrid-server variant selection remain unresolved. The simulator stops before an A3 fifth-stage hit or A5 Nightmare tick reaches an unsupported settlement on a living target with Nightmare stacks. [Shared World clocks](../../shared/clocks-and-action-timing.md)
 
 ## Source and unresolved execution
 
@@ -17,8 +23,4 @@ The admitted raw schedule-only research option keeps its cast-coordinate and tar
 
 ## A5 MaxHP reduction and healing source chain
 
-The client describes temporary MaxHP reduction at 200% of each Nightmare hit, self-healing every 3s at 1.5% of the window's Nightmare damage and retention of stacks when targets receive healing. `Buff_Lacrimosa004_Level5` binds the max-HP modifier to source-owned Blood. The healing execution rounds up after the damage getter and rate multiplication. The damage basis, temporary MaxHP restoration, healing window/reset and final HP settlement remain unverified. Target healing-driven stack removal is unmodeled at all awakenings.
-
-## Unknown execution policies
-
-The native tick clock and hybrid-server variant selection remain unresolved. The simulator stops before an A3 fifth-stage hit or A5 Nightmare tick reaches an unsupported settlement on a living target with Nightmare stacks. [Shared World clocks](../../shared/clocks-and-action-timing.md)
+The client describes temporary MaxHP reduction at 200% of each Nightmare hit, self-healing every 3 s at 1.5% of the window's Nightmare damage and retention of stacks when targets receive healing. `Buff_Lacrimosa004_Level5` binds the max-HP modifier to source-owned Blood. The healing execution rounds up after the damage getter and rate multiplication. The damage basis, temporary MaxHP restoration, healing window/reset and final HP settlement remain unverified. Target healing-driven stack removal is unmodeled at all awakenings.

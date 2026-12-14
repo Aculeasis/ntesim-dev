@@ -1,8 +1,8 @@
-# Haniel action and damage model
+# Haniel
 
-The October player `Haniel_melee_001..004` and `Haniel_Appear_Melee` sections connect the next Normal at 305512, 601404, 416374 and 613063 µs or 416667 µs after entry. Apply reached pause. Terminal restart uses completion, and the earlier Normal gates affect caster admission only. Cannon and autonomous Hootie deliveries retain their existing lifetimes. This evidence leaves the native timing of externally interrupted cannon charge unresolved.
+`character:1020` · Psyche · Hootie and Paranormal Ace
 
-The model uses the same section window for the live `.haniel.normal` query and the actual press. The exported `EndLink.LinkValue` closes the four windows at 894491, 620063, 1116806 and 699438 µs, and the entry window at 894491 µs. The model treats that end as exclusive. For Normal2 a delayed press can still select Normal3 at 620062 µs. At 620063 µs admission rejects the press on recovery grounds. The next opportunity is the ordinary 722267 µs boundary. These coordinates assume rate-one playback.
+[Damage](#damage-and-resources) · [Timing](#action-timing-and-targeting) · [Effects](#hootie-and-paranormal-ace) · [Limits](#model-limits)
 
 Native character `1020`. The simulator models Haniel's ordinary action clock,
 charged Cannon, secondary actions and both passive effects.
@@ -36,11 +36,15 @@ Break applies separately to each connected target with a Break gauge.
 | Enhanced Hootie | 1 Ultimate per consumed token | 0.514 | 0 | 0 | 0 |
 
 Ultimate capacity and Burst cost are both 120. Esper Cycle is a separate
-0–100 pool. Energy uses the shared full source grant and 60% living-ally
-grant, with recipient efficiency and fractional carry. Cycle accrues to the
+0–100 pool. Energy uses the shared full source grant and 60% grant to each
+eligible ally, with recipient efficiency and fractional carry. Cycle accrues to the
 source. See [energy and gauges](../../shared/energy-and-gauges.md).
 
 ## Action timing and targeting
+
+The October player `Haniel_melee_001..004` and `Haniel_Appear_Melee` sections connect the next Normal at 305512, 601404, 416374 and 613063 µs or 416667 µs after entry. Apply reached pause. Terminal restart uses completion, and the earlier Normal gates affect caster admission only. Cannon and autonomous Hootie deliveries retain their existing lifetimes. This evidence leaves the native timing of externally interrupted cannon charge unresolved.
+
+The model uses the same section window for the live `.haniel.normal` query and the actual press. The exported `EndLink.LinkValue` closes the four windows at 894491, 620063, 1116806 and 699438 µs, and the entry window at 894491 µs. The model treats that end as exclusive. For Normal2 a delayed press can still select Normal3 at 620062 µs. At 620063 µs admission rejects the press on recovery grounds. The next opportunity is the ordinary 722267 µs boundary. These coordinates assume rate-one playback.
 
 Times are seconds from action input, except Plunge, which starts from the
 authored landing. The recovery columns exclude connected-hit pauses. Most
@@ -56,14 +60,14 @@ packets reach all living dummies. Ace Sweep hits one target, QTE hits up to
 | Normal 5 | 0.608633 | 0.950032 | Jump 0.831093 |
 | Entry Normal 1 | 0.179633 | 0.896381 | Jump 0.208125 |
 | Skill | 0.345126, 0.719512 | 1.309354 | Jump 1.229058 |
-| Burst | Ace at 2.869166, damage at 3.843514 | 4.240809 | |
-| Plunge | 0.065670 after landing | 0.175616 after landing | |
+| Burst | Ace at 2.869166, damage at 3.843514 | 4.240809 |  |
+| Plunge | 0.065670 after landing | 0.175616 after landing |  |
 | Ace Sweep | 0.400000 | 0.957007 | Skill or Jump from montage start |
-| QTE | 0.708202 | 1.177904 | |
-| Front Dodge | | 0.836769 fallback | |
-| Back Dodge | | 1.005710 fallback | |
-| Front Critical Dodge | | 0.836769 | Skill 0.333611, Jump 0.094234, Riposte 0.250000 |
-| Back Critical Dodge | | 1.005710 | Skill 0.494283, Jump from montage start, Riposte 0.500000 |
+| QTE | 0.708202 | 1.177904 |  |
+| Front Dodge |  | 0.836769 fallback |  |
+| Back Dodge |  | 1.005710 fallback |  |
+| Front Critical Dodge |  | 0.836769 | Skill 0.333611, Jump 0.094234, Riposte 0.250000 |
+| Back Critical Dodge |  | 1.005710 | Skill 0.494283, Jump from montage start, Riposte 0.500000 |
 
 A connected Ace Sweep, QTE or Cannon leg adds 0.297 s, 0.210 s or 0.020 s
 respectively to finite action progress, once per packet.
@@ -143,6 +147,13 @@ as its ricochet limit and keeps all stacks. Each ricochet takes the first
 living dummy other than the previous anchor, then deals one area hit. It
 stops when no eligible anchor remains.
 
+## Relative combat timer binding
+
+Burst commitment opens a cinematic pause. The model releases it at
+4.237614 montage seconds on `Common.EndAbilitySkill` in
+`char_Haniel_skill_ultraskill_Montage`. Cancellation or defeat clips the
+pause. Hootie and Ace follow their own lifetimes. See [shared clock rules](../../shared/clocks-and-action-timing.md).
+
 ## Hootie and Paranormal Ace
 
 - Skill creates one Hootie after the second startup hit, with a fallback
@@ -201,13 +212,6 @@ expires. Scripts may preload it with `start_plot`. Live counters are
 
 A1–A6 follow the selected effect IDs. R3 and R6 depend on the count of
 selected effects.
-
-## Relative combat timer binding
-
-Burst commitment opens a cinematic pause. The model releases it at
-4.237614 montage seconds on `Common.EndAbilitySkill` in
-`char_Haniel_skill_ultraskill_Montage`. Cancellation or defeat clips the
-pause. Hootie and Ace follow their own lifetimes. See [shared clock rules](../../shared/clocks-and-action-timing.md).
 
 ## Model limits
 

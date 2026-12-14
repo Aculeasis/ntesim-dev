@@ -1,9 +1,37 @@
-# Fluff of Fleetness — passive
+# Fluff of Fleetness
 
-- Native identity: `weapon:fork_MotorCandy`.
-- Responsibility: this card owns the item's combat passive behavior in the frozen Global package.
-- Weapon Quality: `EItemQuality::ITEM_QUALITY_ORANGE`; Group: `ECharacterGroupType::CHARACTER_GROUP_TYPE_TWO`.
+`weapon:fork_MotorCandy` · `EItemQuality::ITEM_QUALITY_ORANGE` · `ECharacterGroupType::CHARACTER_GROUP_TYPE_TWO`
 - Global Version 1.4 Circle Bounty offered Fluff of Fleetness in Arc-light Trove II from September 30 after the update through November 10, 2026 at 23:59 (UTC+8). [Official Version 1.4 patch notes](https://nte.perfectworld.com/en/article/news/gamenews/20260929/264409.html)
+
+## Simulator behavior
+
+`weapons.motor_candy_v1` starts a world-time clock at initial active
+placement and each successful entry. Every full second adds one wearer-only
+stack until the cap. Departure clears the stacks and invalidates the pending
+tick. Same-actor and rejected switches preserve the clock. Each stack adds
+its refinement ratio against base ATK alongside existing ATK%. Idle time
+advances the clock. Initial activation, defeat cleanup, equal-time ordering,
+and delivery-time stack reads are simulator rules.
+
+## Open questions
+
+The export omits the duration policy, so the parent buff's native expiry remains unresolved.
+
+## Refinement scaling
+
+**Motor Candy**
+
+> Increases `{1}` ATK every `{0}`s while the wearer is the active character, up to 1 stacks. Resets when the wearer leaves the field.
+
+Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+
+| Rank | buff_MotorCandy_CD | buff_MotorCandy_AtkUp |
+| --- | --- | --- |
+| T1 | 1.00 | 5.00% |
+| T2 | 1.00 | 6.00% |
+| T3 | 1.00 | 7.00% |
+| T4 | 1.00 | 8.00% |
+| T5 | 1.00 | 9.00% |
 
 ## Base stats and scaling
 
@@ -12,7 +40,7 @@ and `DT_ForkBreakthroughData` each point to additive modifiers in
 `DT_ForkModifyData`. The table shows the stats at each stage's level cap.
 
 | Stage | Level cap | Level ATK | Breakthrough ATK | Weapon base ATK | Crit DMG |
-|---|---:|---:|---:|---:|---:|
+| --- | ---: | ---: | ---: | ---: | ---: |
 | 0 | 20 | 116 | +0 | 116 | +17.60% |
 | 1 | 30 | 160 | +21 | 181 | +22.00% |
 | 2 | 40 | 203 | +43 | 246 | +26.40% |
@@ -21,23 +49,7 @@ and `DT_ForkBreakthroughData` each point to additive modifiers in
 | 5 | 70 | 334 | +112 | 446 | +39.60% |
 | 6 | 80 | 377 | +135 | 512 | +44.00% |
 
-## Refinement scaling
-
-**Passive Name**: Motor Candy
-
-> Increases <lv>{1}</> ATK every <lv>{0}</>s while the wearer is the active character, up to <lv>5</> stacks. Resets when the wearer leaves the field.
-
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
-
-| Rank | buff_MotorCandy_CD | buff_MotorCandy_AtkUp |
-|---|---|---|
-| T1 | 1.00 | 5.00% |
-| T2 | 1.00 | 6.00% |
-| T3 | 1.00 | 7.00% |
-| T4 | 1.00 | 8.00% |
-| T5 | 1.00 | 9.00% |
-
-## Activation and trigger mechanics
+## Client evidence
 
 The frozen client assigns `Buff_Fork_MotorCandy_Lv1` through `Lv5` by
 refinement. The rank buff adds `Buff_Fork_MotorCandy_periodic` on field entry
@@ -47,16 +59,9 @@ the wearer each period. The effect caps additive `AtkUp` at five stacks per
 source. `Cau_Fork_MotorCandy` selects `buff_MotorCandy_AtkUp` by the wearer's
 rank buff class. These client assets are recorded in the PC 1.4 build 566459
 export bundle. The rank asset also references the 10-second
-`buff_bogetedeliwu_CD` curve in its duration magnitude. The export omits the
-duration policy, so the parent buff's native expiry remains unresolved.
+`buff_bogetedeliwu_CD` curve in its duration magnitude.
 
-`weapons.motor_candy_v1` starts a world-time clock at initial active
-placement and each successful entry. Every full second adds one wearer-only
-stack until the cap. Departure clears the stacks and invalidates the pending
-tick. Same-actor and rejected switches preserve the clock. Each stack adds
-its refinement ratio against base ATK alongside existing ATK%. Idle time
-advances the clock. Initial activation, defeat cleanup, equal-time ordering,
-and delivery-time stack reads are simulator rules.
+## Checks and calculations
 
 The [continuing source](../../../../examples/motor-candy-field-cycles.nte)
 uses legal A0 Mint/Adler builds and two field periods. Rust fixes base ATK at

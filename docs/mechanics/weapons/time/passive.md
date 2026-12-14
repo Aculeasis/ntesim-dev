@@ -1,7 +1,38 @@
-# Marching Beyond Time — passive
+# Marching Beyond Time
 
 `weapon:fork_Time` is an orange Group ONE Arc. `DT_ForkItemData` limits
 Hotori's exclusivity to a weapon skin change.
+
+## Simulator behavior
+
+The simulator uses admitted casts for the wearer and allied Redirect
+events, Support begin and the Ultimate conversion, with the 70-second
+effects on the World clock. Category Q proxies for the Ultimate tag when
+the packet metadata does not expose it directly, with an explicit match
+for Hotori's tagged plunge. Modifiers affect only the wearer, survive
+switching, and clear at the next wearer Redirect or at expiry. Base and
+per-stack Crit DMG apply to eligible damage during the window. DEF Ignore
+requires a three-stack conversion and applies to the same eligible damage.
+
+## Open questions
+
+The native cue's conversion order and clock behavior remain unverified.
+
+## Refinement scaling
+
+**Time Beyond Time**
+
+> Increases ATK by `{0}`. Enters Wastelab and clears current Wastetime when the wearer casts a Redirect Skill. While in Wastelab, allies gain 1 stack of Wastetime each time they use a Redirect or Support Skill, up to 1 stacks. When the wearer uses their Ultimate in Wastelab, they exit Wastelab and consume all Wastetime, increasing Ultimate Crit DMG by `{1}`, plus an additional `{2}` per Wastetime consumed. Consuming 1 Wastetime stacks at once grants an extra `{3}` DEF Ignore for `{4}`s.
+
+Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+
+| Rank | buff_Time_AtkUp | buff_Time_stateCritDamageUp | buff_Time_CritDamageUp | buff_Time_DefIgnore | buff_Time_DefIgnore_Dur (s) |
+| --- | --- | --- | --- | --- | --- |
+| T1 | 16.00% | 24.00% | 8.00% | 12.00% | 70.00 |
+| T2 | 20.00% | 30.00% | 10.00% | 15.00% | 70.00 |
+| T3 | 24.00% | 36.00% | 12.00% | 18.00% | 70.00 |
+| T4 | 28.00% | 42.00% | 14.00% | 21.00% | 70.00 |
+| T5 | 32.00% | 48.00% | 16.00% | 24.00% | 70.00 |
 
 ## Base stats and scaling
 
@@ -10,7 +41,7 @@ Hotori's exclusivity to a weapon skin change.
 `DT_ForkBreakthroughData` selects the `fork_Time_rank5_stage*` modifiers.
 
 | Stage | Level cap | Upgrade ATK at cap | Breakthrough ATK | Base ATK at cap | CRIT Rate (`CritBase`) |
-|---|---:|---:|---:|---:|---:|
+| --- | ---: | ---: | ---: | ---: | ---: |
 | 0 | 20 | 128 | 0 | 128 | 9.60% |
 | 1 | 30 | 176 | 26 | 202 | 12.00% |
 | 2 | 40 | 224 | 51 | 275 | 14.40% |
@@ -19,23 +50,7 @@ Hotori's exclusivity to a weapon skin change.
 | 5 | 70 | 368 | 128 | 496 | 21.60% |
 | 6 | 80 | 416 | 154 | 570 | 24.00% |
 
-## Refinement scaling
-
-**Passive Name**: Time Beyond Time
-
-> Increases ATK by <lv>{0}</>. Enters Wastelab and clears current Wastetime when the wearer casts a Redirect Skill. While in Wastelab, allies gain <lv>1</>stack of Wastetime each time they use a Redirect or Support Skill, up to <lv>3</> stacks. When the wearer uses their Ultimate in Wastelab, they exit Wastelab and consume all Wastetime, increasing Ultimate Crit DMG by <lv>{1}</>, plus an additional <lv>{2}</> per Wastetime consumed. Consuming <lv>3</> Wastetime stacks at once grants an extra <lv>{3}</> DEF Ignore for <lv>{4}</>s.
-
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
-
-| Rank | buff_Time_AtkUp | buff_Time_stateCritDamageUp | buff_Time_CritDamageUp | buff_Time_DefIgnore | buff_Time_DefIgnore_Dur (s) |
-|---|---|---|---|---|---|
-| T1 | 16.00% | 24.00% | 8.00% | 12.00% | 70.00 |
-| T2 | 20.00% | 30.00% | 10.00% | 15.00% | 70.00 |
-| T3 | 24.00% | 36.00% | 12.00% | 18.00% | 70.00 |
-| T4 | 28.00% | 42.00% | 14.00% | 21.00% | 70.00 |
-| T5 | 32.00% | 48.00% | 16.00% | 24.00% | 70.00 |
-
-## Native effects and simulation boundaries
+## Client evidence
 
 The five `Buff_Fork_Time_Lv*` assets add `AtkUp` and open Wastelab on
 the wearer's `SKILL_REALFINISH`. That event clears stored Wastetime and all
@@ -56,27 +71,15 @@ shows that Hotori's Katana and Time Stop plunge packets carry the Ultimate
 tag. The plunge uses damage category A, while the initial Burst and Katana
 packets use category Q.
 
-The simulator uses admitted casts for the wearer and allied Redirect
-events, Support begin and the Ultimate conversion, with the 70-second
-effects on the World clock. The native cue's conversion order and clock
-behavior remain unverified. Category Q proxies for the Ultimate tag when
-the packet metadata does not expose it directly, with an explicit match
-for Hotori's tagged plunge. Modifiers affect only the wearer, survive
-switching, and clear at the next wearer Redirect or at expiry. Base and
-per-stack Crit DMG apply to eligible damage during the window. DEF Ignore
-requires a three-stack conversion and applies to the same eligible damage.
-
-## Continuing native Support cycles
+## Checks and calculations
 
 The [shared script](../../../../examples/marching-beyond-time-cycles.nte)
 uses A0 Hotori, two public Support admissions and Hathor's Redirect to
 consume three stacks in the first Burst. Hotori's next Redirect clears the
 prior modifiers. Zero's second Support grants one stack for the next Burst.
 
-The Rust cycle test covers each of the ten packets per Burst at every
-refinement. With 1000 combined base ATK and 0.50 baseline CRIT DMG, T1 uses
+With 1000 combined base ATK and 0.50 baseline CRIT DMG, T1 uses
 1160 live ATK and critical multipliers of 1.98 and 1.82 for the two Bursts.
 T5 uses 1320 ATK and multipliers of 2.46 and 2.14. Against DEF 1080 at level
 80, the first Burst's factor is `1 / (2 - ignore)`. The second Burst and
-ordinary packets use `1 / 2`. The Rust mechanics tests also cover owner
-isolation, off-field observation and the exact expiry boundary.
+ordinary packets use `1 / 2`.

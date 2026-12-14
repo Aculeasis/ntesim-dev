@@ -1,10 +1,12 @@
 # Authored console stats and equipped set effects
 
-`build-stats REQUEST.json` compiles character and weapon constants, authored console stats and declared set effects. Filesystem loading and package auditing belong to the native CLI; Rust owns stat composition. Its static report does not by itself establish complete passive or gameplay coverage.
-
-The public build artifact is the shared NTE script. Authors enter console stats with `add stats`. Console layouts, packing, module mains/substats and specialization are outside the model; do not infer or add them automatically. See the [runtime content reference](../../../openspec/specs/runtime-content/reference.md#schema-and-omissions).
+The public build artifact is the shared NTE script. Enter totals from an existing layout with [`add stats`](../../NTE_DSL.md#additional-stats). Console layouts, packing, module mains/substats and specialization are outside the model; do not infer or add them automatically. See the [authored build requirements](../../../openspec/specs/runtime-content/spec.md#requirement-authored-console-stats).
 
 `cartridge count=2/4` activates the corresponding set effects, including static stat bonuses. Do not also include those set bonuses in authored additions. Dynamic effects remain owned by their [set mechanic](../sets/README.md).
+
+## Static build report
+
+`build-stats REQUEST.json` compiles character and weapon constants, authored console stats and declared set effects. Filesystem loading and package auditing belong to the native CLI; Rust owns stat composition. Its static report does not by itself establish complete passive or gameplay coverage.
 
 ## Internal static-build transport
 
@@ -41,7 +43,3 @@ each owner interprets ratios, stack counts and seconds and enforces its unit
 bounds. Explicit overlays do not fill their missing rows from the baseline.
 
 Unknown stats, retired layout/allocation fields, invalid identities/progression and set counts above four diagnose. Authored console additions cannot replace character/weapon base stats. Additive set packs must explicitly have empty conditions and supported operations. A four-piece proc below count four is rejected; an unequipped four-piece effect is not installed.
-
-## Checks and evidence
-
-Rust tests check explicit additions, empty additions, exact arithmetic, thresholds 0..4, unsupported inputs and continuing owner effects. CLI/WASM/Worker checks cover shared results, replay and aggregation. Input hashes and typed/source evidence describe the values consumed; no console geometry or allocation legality is claimed.

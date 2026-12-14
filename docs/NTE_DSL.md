@@ -70,7 +70,7 @@ options duration=120 iteration=1000 seed=42 input_delay=20ms swap_delay=60ms;
 | `duration` | Required for `time` | Positive relative combat time. Defeating all targets can end a run earlier. |
 | `iteration` | `1000` | Positive whole number of trials in Studio. The CLI command `run-script` runs one trial with the script's seed. |
 | `seed` | `42` | Nonnegative safe integer. Trials start with this seed and increment it by one. |
-| `crit` | `random` | Roll eligible critical hits. `fixed` disables those rolls. |
+| `crit` | `random` | `random` rolls eligible action hits. `fixed` makes those hits noncritical. Scorch still rolls at 50% per tick. |
 | `workers` | Automatic | Studio uses `0` for automatic selection or `1`–`128` workers for a fresh run, including the aggregator. A resumed run uses one worker. |
 | `input_delay` | `0` | Nonnegative delay before each ordinary input after the first press. |
 | `swap_delay` | `0` | Nonnegative delay before each explicit or implicit switch after the first press. |
@@ -93,9 +93,9 @@ options duration=10 iteration=1
 | `stamina_capacity` | Positive maximum. |
 | `initial_stamina` | Starting amount from zero through capacity. |
 | `stamina_use_efficiency%` | Positive cost multiplier. At `1` a dash costs 15 stamina. |
-| `stamina_recovery_rate` | Units restored per real second. Zero disables recovery. |
+| `stamina_recovery_rate` | Units restored per second of advancing World time. Zero disables recovery. |
 
-Each spend pauses recovery for two seconds. Recovery continues across switches up to capacity. A paid dodge has a 0.9-second character cooldown. Character effects can change recovery. A rejected input spends nothing and leaves the recovery timer unchanged. Without a profile, only actions that can run without stamina accounting are available.
+Each spend pauses recovery for two World seconds. Recovery continues across switches up to capacity. A paid dodge has a 0.9-second character cooldown. Character effects can change recovery. A rejected input spends nothing and leaves the recovery timer unchanged. Without a profile, only actions that can run without stamina accounting are available.
 
 ## Characters and equipment
 
@@ -244,7 +244,7 @@ All four require `at`. The dummy defaults to `t0`. Write the ID after `dummy` or
 
 ## Rotation
 
-Write the character once per action list. Commas sequence inputs for that character from left to right. Append `:N` to repeat just the preceding input. `N` must be a positive integer literal. Use [loops](#loops) for computed counts.
+Write the character once per action list. Commas sequence inputs for that character from left to right. Append `:N` to repeat just the preceding input. Use [loops](#loops) for computed counts.
 
 ```nte
 mint attack:3, skill;

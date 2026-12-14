@@ -2,28 +2,26 @@
 
 ## Purpose
 
-Defines consumed package identity, validation, portability and explicit supplemental implementation parameters.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Validate [typed content and research datasets](reference.md) and report the inputs each operation used.
 
 ## Requirements
 
 ### Requirement: Package integrity
 
-Retained data consumers SHALL validate required identities, schemas and integrity before accepting source-bound inputs. Ordinary simulation SHALL NOT require the retired historical raw-package directory. Required current inputs SHALL remain explicit; their absence SHALL NOT silently select fabricated data.
+Consumers SHALL validate the identity, schema and integrity of every required input. Source compilation and ordinary simulation SHALL use embedded typed content without requiring raw exports.
 
 #### Scenario: Mismatched package identity
 - **GIVEN** a request names an identity that does not match its package
 - **WHEN** the source-bound request is loaded
 - **THEN** validation rejects it rather than substituting another package
 
-#### Scenario: Missing external raw package directory
-- **GIVEN** the retired historical raw package directory is absent and required current inputs are available
+#### Scenario: Checkout without acquisition files
+- **GIVEN** a checkout contains the required typed content but no acquisition cache
 - **WHEN** simulation execution or source compilation is performed
-- **THEN** execution proceeds without requiring the historical directory
+- **THEN** both operations can use the embedded content
 
 #### Scenario: Missing current input
-- **GIVEN** a retained operation requires a dataset that is absent or invalid
+- **GIVEN** a required dataset is absent or invalid
 - **WHEN** the operation loads its inputs
 - **THEN** it reports the input error instead of substituting an empty dataset, reduced sample or invented inventory
 
@@ -44,9 +42,8 @@ Reports and manifests for the same operation SHALL derive dataset and execution 
 - **GIVEN** a valid custom dataset contains one variant and one archetype
 - **WHEN** deliverables and their manifest are generated for that dataset
 - **THEN** both report one variant and one archetype
-- **AND** neither reports historical default inventory counts
 
 #### Scenario: Mixed execution outcomes
-- **GIVEN** a retained comparison evaluates a dataset with both completed and failed or unsupported variants
+- **GIVEN** a comparison evaluates a dataset with both completed and failed or unsupported variants
 - **WHEN** the comparison report is generated
 - **THEN** it preserves those outcomes and the required incomplete status without substituting an all-success sample

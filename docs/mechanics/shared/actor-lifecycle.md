@@ -1,4 +1,6 @@
-# Actor lifecycle, action state machines, and field ownership contract
+# Field ownership and action lifecycle
+
+[Switching](#combat-switching-mechanics) · [Admission and snapshots](#runtime-admission-and-snapshots) · [Input timing](action-timing.md) · [Costs](action-admission.md)
 
 This contract defines field ownership, action phase state machines, cancel windows, interruption, death, refund policies, forms, and recast windows in `ntesim_core::actors::lifecycle`. These checked harness services support work in the [OpenSpec changes](../../../openspec/README.md); their tests do not certify complete gameplay integration.
 
@@ -100,19 +102,6 @@ Skills with follow-up / recast windows (e.g. Skill Stage 2 / multi-cast abilitie
 - Attempting to cast with an expired window returns `LifecycleError::RecastExpired`.
 - Attempting a non-matching action returns `LifecycleError::RecastActionMismatch`.
 
-## 6. CLI execution and independent verification
-
-See the [runbook examples](../../RUNBOOK.md#structured-research-examples) for native invocation.
-Evaluating a scenario produces an auditable JSON receipt with initial state, step execution receipts, final actor states, and remaining resource pools.
-
-## 7. Quality boundaries
-
-The lifecycle module adheres to explicit quality boundaries:
-
-- `lifecycle_model_complete: true`
-- `combat_adapter_complete: false`
-- `game_dps_computed: false`
-
 ## Runtime admission and snapshots
 
 Team runtime state exposes immutable views, so roster length, actor identity and clock ownership cannot bypass admission through public field mutation. Team commands are atomic. Forms/recasts require living actors; death clears action, form and recast state in this harness (no revival model). This rule does not cancel independent content buff snapshots.
@@ -129,4 +118,17 @@ The Rust action and field services execute switches and Support Skills through t
 - **Incoming Support Skill:** the engine checks the incoming owner's qualifying readiness, resources and other conditions at the admitted switch and automatically dispatches the eligible Support Skill once. Not every switch qualifies. Same-character swaps are no-ops and cannot retrigger Support; Critical Riposte is a separate owner transition. Explicit and implicit switches must use this same combat path without duplicate Support packets or costs.
   - Support is admitted from the reaction qualification captured for that switch and has no independent cooldown. Each owner uses its purchased QTE level with applicable Resonance 3 bonuses. Explicit and implicit switches route through the same engine admission. Owner recovery still gates subsequent inputs, and reached model errors remain visible in the result.
 
-These requirements add no DSL command or continuation/automatic-Support flag. The language executor only submits ordinary inputs, exposes read-only queries such as `.support.ready`, and verifies that engine-owned results, continuing effects and receipts survive source execution unchanged. Mechanics checks belong to B3/Q2; Q4 checks integration/parity against those already implemented rules.
+The DSL submits ordinary inputs and exposes read-only queries such as `.support.ready`. Support admission belongs to the engine.
+
+## 6. CLI execution and independent verification
+
+See the [runbook examples](../../RUNBOOK.md#structured-research-examples) for native invocation.
+Evaluating a scenario produces an auditable JSON receipt with initial state, step execution receipts, final actor states, and remaining resource pools.
+
+## 7. Quality boundaries
+
+The lifecycle module adheres to explicit quality boundaries:
+
+- `lifecycle_model_complete: true`
+- `combat_adapter_complete: false`
+- `game_dps_computed: false`

@@ -1,5 +1,9 @@
 # Baicang
 
+`character:1023` · Incantation · Power Words and domain
+
+[Damage](#damage-and-gauges) · [Timing](#actions-and-timing) · [Effects](#power-words-and-domain) · [Limits](#verification-limits)
+
 Native owner `character:1023`, Incantation. Values come from the installed client's `DT_SkillDamageData`, `DT_CangEffectFigure`, `1023AwakenEffect`, cost and cooldown tables, and the bound ability, montage and actor assets. [Consumed damage rows](../../../../crates/data/src/native_damage/cang.rs)
 
 ## Damage and gauges
@@ -30,7 +34,7 @@ Coefficients multiply live ATK and are shown at talent level 1. Normal talent co
 | Skia assist | 3 | .675 | 2.3 | 3.8 | .500 |
 | Fadia assist | 1 | .930 | 3.1 | 5.2 | .600 |
 
-A complete Normal chain gives **17.600 Energy, 29.400 Cycle and 3.500 Break**. Silenced Thought gives **3.348 Energy, 5.600 Cycle and .700 Break**. A packet grants Energy and Cycle once on positive HP loss across any eligible recipients. The owner gets the raw Energy amount and each living teammate gets 60%, scaled by each recipient's own Charge Efficiency. Cycle belongs to the owner. Break applies per eligible dummy. [Energy](../../shared/energy-and-gauges.md), [Cycle and Break](../../shared/cycles-and-break.md)
+A complete Normal chain gives **17.600 Energy, 29.400 Cycle and 3.500 Break**. Silenced Thought gives **3.348 Energy, 5.600 Cycle and .700 Break**. A packet grants Energy and Cycle once on positive HP loss across any eligible recipients. The owner gets the raw Energy amount and each eligible teammate gets 60%, scaled by each recipient's own Charge Efficiency. Cycle belongs to the owner. Break applies per eligible dummy. [Energy](../../shared/energy-and-gauges.md), [Cycle and Break](../../shared/cycles-and-break.md)
 
 Normal, hold, plunge, Riposte, Support and Skia/Fadia attack queries cap at 12 targets. Default Skill, Such Crime and Burst expansion cap at 20. The simulator gives a living aim target priority, then fills by declaration order. Silenced Thought and Silence/Bless damage stay with their locked or marked target. Objurgate is ground-bound AoE and survives its original target's defeat. The periodic domain and Objurgate use all eligible dummies. The packet table labels plunge and Riposte `X` and `Z` and binds Such Crime's damage row to `GA_Cang_SkillA`. Such Crime still runs the SkillB section of the shared Skill.
 
@@ -85,6 +89,10 @@ An early Normal4 Jump removes only its later unreleased melee hit requests. The 
 
 `GA_Cang_UltraSkill` ends its `Default` switch limit at 2.866837 s, between cinematic release and the 2.871112 s general input gate. `GA_Cang_QTE` inherits the QTE switch lock and releases it at 1.189169 s, or 1.399169 s with a connected hit. Shared switch cooldown, incoming Support eligibility and ability readiness apply separately. Domain and Word timers continue after the switch. Skill, SkillA and SkillB provisionally use the Jump openings listed above on their reached clocks. Their original requests continue after a switch. Other direct switches use ordinary completion.
 
+## Relative combat timer binding
+
+`Cang_UltralSkill` fires `Common.EndAbilitySkill` at 2.854959 montage seconds. The simulator uses that marker as the global cinematic release. Active effects and their own clocks continue. [Shared clocks](../../shared/clocks-and-action-timing.md)
+
 ## Power Words and domain
 
 - Every third connected Normal or hold input creates one Bless. Multi-hit or multi-target delivery counts once per input. Critical Riposte creates one Bless on its authored aim target. Connected Silenced Thought, Support and the two damaging ETD-4 assists create Silence. Such Crime creates Objurgate. [Word implementation](../../../../crates/content/src/characters/baicang/words.rs)
@@ -112,10 +120,6 @@ Breakthrough controls B2 and B4. A1–A6 follow the selected effects. R3 and R6 
 | R6 | The living party gains 20% of base ATK and execute permission inside the domain. The stationary model places the party within the field. |
 
 Skia's live state 38 enables a three-pulse entry with an independent 30 s cooldown. A living active Fadia at or below 20% Max HP enables an off-field attack and one heal of `2.7 × Baicang's live ATK` after the Word settles, on a separate 30 s cooldown. Lacrimosa's ordinary Evade exit can leave a 1.5 s entry tag. A qualifying Baicang switch then grants a .2 s jump effect with 1.2 movement multiplier. A later plunge uses its own authored landing profile.
-
-## Relative combat timer binding
-
-`Cang_UltralSkill` fires `Common.EndAbilitySkill` at 2.854959 montage seconds. The simulator uses that marker as the global cinematic release. Active effects and their own clocks continue. [Shared clocks](../../shared/clocks-and-action-timing.md)
 
 ## Verification limits
 

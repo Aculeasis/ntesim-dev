@@ -1,68 +1,19 @@
 # Paired synthetic comparison
 
-Detailed interface and model reference for this [capability](spec.md). Requirements and scenarios live in that spec; this reference retains formats, bounds and technical rationale.
-
-`compare-rotation-synthetic BASE.json BASE.nte CANDIDATE.json CANDIDATE.nte SEEDS.json`
-compares two synthetic variants on the same explicit distinct seed list. It uses
-the [batch service](../synthetic-batches/reference.md), preserves both complete batch reports
-and adds signed per-seed differences. Version: `synthetic-paired-compare-v1`.
-All output remains synthetic, regardless of the fixture names or damage values.
+`compare-rotation-synthetic BASE.json BASE.nte CANDIDATE.json CANDIDATE.nte SEEDS.json` retains both [batch reports](../synthetic-batches/reference.md) and adds signed per-seed deltas.
 
 ## Comparable context and preflight
 
-The variants must have equal requested duration, mode clock, initial clock ID/rate
-map, target IDs/initial HP/max HP/shield order and stream-name/sequence map.
-Clock declaration order is normalized into a sorted map. The fixture's original
-seed can differ because the common request explicitly overrides it. Actors,
-action rules, effect values, resources and rotation plans may differ: they are
-variant inputs. This is a fixed synthetic comparison context, not a declaration
-of legal game builds or a universal comparison of arbitrary scenarios.
-
-Both variants are preflighted before either is simulated. Their combined upper
-bound on causal events must fit the same 1,000,000-event budget, rather than
-allowing each side to spend that budget separately. Invalid seed lists, context
-differences, compilation errors and work limits produce exit 1 without a result.
-The ordinary batch input and execution checks still apply.
+Require equal duration, mode clock, clock ID/rate map, target IDs and initial/max HP, shield order and stream-name/sequence map. Actors, actions, resources and plans may differ. The common seeds override both fixture seeds. Preflight both sides against one combined 1,000,000-event budget before running either. Invalid context, seeds, compilation or work estimates exit 1.
 
 ## Pairing, completeness and direction
 
-Rows pair in request order by the exact seed. Each independent variant starts
-from its own declared initial state for each seed. A pair is complete only when
-both runs succeed and have zero pending events. Complete pairs retain decimal
-signed differences for the batch target metrics, always **candidate minus
-baseline**. Failed or pending pairs have null differences; each side's partial
-state metrics, diagnostics and replay hashes remain visible in its batch rows.
+Pair in request order by exact seed. Each complete pair yields checked i128 **candidate minus baseline** deltas as decimal strings. Overflow rejects aggregation. A failed or pending side leaves null deltas and retains partial metrics, diagnostics and hashes. Count `eligible_pairs` but withhold `paired_statistics` unless every pair completes. Exit 2 for incomplete results, 0 otherwise.
 
-`eligible_pairs` counts complete pairs, but aggregate `paired_statistics` is
-null unless every requested pair completes. The comparison does not silently
-drop failed seeds. CLI exit 0 requires completeness; failed/pending ensembles
-produce the full comparison report with exit 2. Execution `success` and full
-`complete` are separate fields as in batches.
+Use [batch statistics](../synthetic-batches/reference.md#metrics-and-uncertainty) on per-seed differences. Standard error assumes independent pairs. Matching streams need not align draws after a changed call order. Positive deltas mean larger candidate values.
 
-All signed totals use checked i128 arithmetic; overflow rejects aggregation.
-Exact count/min/max/sum/mean numerator/denominator accompany explicitly approximate
-mean/sample variance/standard error. Variance is computed over the **per-seed
-differences**, not by adding side variances or treating the sides as unpaired.
-Centered integer arithmetic preserves small differences at large magnitudes
-before floating conversion. At one pair, variance/standard error are null.
-The standard error assumes independent seed pairs; matching stream selectors
-alone does not certify game independence or aligned rolls after a changed call
-order. No confidence interval, automatic winner, significance claim, sustainable
-cycle claim or validated game DPS is emitted. Final HP and damage have different
-interpretations; a positive sign is simply a larger candidate metric.
+## Identity and example
 
-## Audit and example
+SHA-256 covers ASCII `synthetic-paired-compare-v1` followed by baseline fixture and source, candidate fixture and source, then seed request. Prefix each input with its big-endian u64 byte length. Swapping sides changes identity and reverses deltas.
 
-The comparison identity hashes the ASCII version tag followed by five exact
-inputs in order: baseline fixture/source, candidate fixture/source, seed request.
-Each uses an unsigned 64-bit big-endian byte-length prefix. Both nested batch
-reports retain their own input hashes, per-seed canonical full-report hashes and
-replay metadata. Swapping sides changes comparison identity and reverses deltas.
-
-The example uses `synthetic-random.json` on both sides, with the three-action
-`synthetic-random.nte` baseline and the two-action `synthetic-candidate.nte` plan.
-They share the same 30-microsecond horizon and initial context. Every candidate
-has one fewer settled hit, so per-seed damage differences are -10 or -25 health
-quanta. This illustrates paired accounting, not a recommended rotation.
-
-The [Rust tests](../../../crates/research/src/trials/compare/tests.rs) cover preflight, complete and incomplete execution, result identity and reporting.
+With [this fixture](../../../examples/synthetic-random.json), the [candidate](../../../examples/synthetic-candidate.nte) settles one fewer hit than the [baseline](../../../examples/synthetic-random.nte). Its offered damage delta is −10 or −25 health units.

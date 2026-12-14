@@ -6,15 +6,15 @@ ntesim is an open-source combat and team DPS simulator for **Neverness to Everne
 
 ## What you can simulate
 
-- Write a shareable `.nte` script that defines a team, equipment, target stats, simulation options, and combat actions. Start with a preset from Studio's [Team list](presets/studio/README.md) or write your own using the [script reference](docs/NTE_DSL.md).
-- Run a team in Studio, inspect DPS and damage by source, and replay an individual trial in Sample. You can export reports and share editable scripts by link.
+- Write a shareable `.nte` script that defines a team, equipment, target stats, simulation options, and combat actions. Start with a preset from Studio's [Team list](presets/studio/README.md) or use the [script reference](docs/NTE_DSL.md).
+- In Studio, break down damage by source, step through a trial in Replay, and compare runs. Export reports or share editable scripts by link.
 - Run a single authored trial from the CLI, or use the [Runbook](docs/RUNBOOK.md) for seed batches, paired comparisons, and report export and replay.
 
 The engine advances an event-driven combat clock and keeps state across actions. Targets are stationary training dummies with script-authored stats and encounter conditions. DPS estimates apply to the modeled scenario and its assumptions. The [mechanics references](docs/mechanics/README.md) document evidence and limits for individual mechanics.
 
 ## Getting started
 
-Run the commands below from the repository root. Native development requires Python 3.11+ and rustup on PATH. On Linux and WSL, install a C linker and libc development files (`build-essential` on Ubuntu). The Rust version is pinned in [rust-toolchain.toml](rust-toolchain.toml). For local Studio development, use Node.js 24 and npm. The simulator runs without an installed game client.
+Run commands from the repository root. Native development requires Python 3.11+ and rustup on PATH. On Linux and WSL, install a C linker and libc development files (`build-essential` on Ubuntu). The Rust version is pinned in [rust-toolchain.toml](rust-toolchain.toml). For local Studio development, use Node.js 24 and npm. The simulator runs without an installed game client.
 
 ### Native CLI
 
@@ -46,31 +46,11 @@ node tools/web.mjs dev
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Build outputs are under `target/` and reusable dependencies and caches are under `cache/`. The [Runbook](docs/RUNBOOK.md#browser-and-wasm) covers WASM rebuilds, browser checks, and production builds.
 
-## Repository layout
-
-| Path | Responsibility |
-| --- | --- |
-| `crates/contracts` | Shared types and schemas |
-| `crates/core` | Combat timeline, damage, stats, and reactions |
-| `crates/content` | Character kits, Arcs, and console set effects |
-| `crates/data` | Typed constants, equipment legality and stat projection |
-| `crates/research` | Batch execution, comparisons, and research workflows |
-| `crates/cli` and `crates/wasm` | Native and browser entry points |
-| `web/` | React/TypeScript Studio and Worker integration |
-| `examples/` and `presets/` | Example inputs and maintained scripts |
-| `tools/` | Build and verification wrappers |
-| `openspec/` and `docs/` | Requirements, changes, and documentation |
-
 ## Development
 
-Use the [documentation map](docs/README.md) to find the relevant [accepted requirements](openspec/README.md), implementation and tests. Follow the [direct workflow](docs/DEVELOPMENT.md#direct-workflow) for maintenance or the [OpenSpec workflow](docs/DEVELOPMENT.md#openspec-workflow) for tracked changes. [Choose a focused check](docs/DEVELOPMENT.md#choosing-checks), then check the complete change before committing.
-
-```sh
-python tools/checkpoint.py run
-```
-
-- [Product scope and modeling policy](openspec/specs/product-scope/reference.md)
-- [Rust architecture](docs/ARCHITECTURE.md) and [web architecture](docs/WEB_ARCHITECTURE.md)
+- [Development guide](docs/DEVELOPMENT.md) · [Commands and checks](docs/RUNBOOK.md) · [Agent instructions](AGENTS.md)
+- [Requirements](openspec/README.md) · [Rust architecture](docs/ARCHITECTURE.md) · [Studio architecture](docs/WEB_ARCHITECTURE.md) · [Design decisions](docs/decisions/README.md)
+- [Performance](docs/THROUGHPUT.md) · [Native ZIP](docs/NATIVE_DISTRIBUTION.md) · [Studio ZIP and Pages](docs/BROWSER_DISTRIBUTION.md)
 
 ## License
 

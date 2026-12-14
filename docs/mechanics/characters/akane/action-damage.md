@@ -1,6 +1,10 @@
-# Akane Rin (`character:1057` / `057_Akane`) mechanics and source data
+# Akane Rin
 
-Collected from live game client assets (no game binaries executed), localized English/Chinese skill tables (`DT_GameplayAbilityTipsData`, `Akane_SkillDes`), `DT_SkillDamageData`, `DT_AkaneEffectFigure`, `1057AwakenEffect`, `CoolDwonCurveTable`, `DT_GameplayAbilityCostData`, `DT_PlayerPackData`, `DT_PlayerModifyPackData`, `AnimMontage` notifies, and Blueprint bytecode/NameMaps under `Ability_057_Akane/`. Raw acquisition exports remain in `cache/acquisition/akane-current/` (gitignored).
+`character:1057` · Lakshana · Rhythm Wave and the two stages of Sonic Boom
+
+[Damage](#2-damage-packet-inventory-dt_skilldamagedata) · [Timing](#4-montage-timing-projectile-delivery-hitpause-and-cancelswitch-gates) · [Effects](#5-mechanics-state-machine-and-confirmed-behavioral-choices) · [Costs and resources](#3-cooldowns-costs-and-dt_akaneeffectfigure)
+
+Akane Rin uses a Liquid Arc. Her Ultimate grants a second activation.
 
 ## 1. Identity, base stats, and progression
 
@@ -24,8 +28,6 @@ Matches standard `ntesim` level (`+8%` HP/DEF, `+5%` ATK per level above Lv1) an
 | Stage Growth (`Akane_stage_1`) | +1056 | +40 | +61 | — | — | — |
 | Stage Growth (`Akane_stage_6`) | +6336 | +240 | +365 | — | — | — |
 | **Lv80 S6 Total** | **15998** | **636** | **921** | **100** | **0.05** | **0.50** |
-
----
 
 ## 2. Damage packet inventory (`DT_SkillDamageData`)
 
@@ -87,15 +89,13 @@ All 16 rows deal **Lakshana** damage (`DAMAGE_TYPE_LAKSHANA`), `FixedCritRate = 
 | `Altered Chord` (`GA_Akane_QTE` x1) | `2.000 / 3.428 / 3.702 / 3.998` | `6.500` | `0.000` | `2.500` | `+4` |
 | `Featherblade Reverb` (`GA_Akane_PerfectEvade` x1 base) | `1.375 / 2.357 / 2.545 / 2.749` | `2.500` | `4.200` | `2.500` | `+2` |
 
----
-
 ## 3. Cooldowns, costs, and `DT_AkaneEffectFigure`
 
 - **Cooldowns (`CoolDwonCurveTable`):**
-  - `GA_Akane_Skill`: **16.0s** (shared by Press `Overtone` and Hold `Reverb Field`).
-  - `GA_Akane_UltraSkill`: **20.0s**.
-  - `GA_Akane_UltraSkill_End`: **0.1s** (unlocked during `Solo Cadenza` from `t >= 4.0s` until `t < 20.0s`).
-  - `GA_Akane_Skill_instead` (**Synced Resonance**): **0.0s** independent cooldown; does not affect `Rhythm Wave`'s 16.0s cooldown.
+  - `GA_Akane_Skill`: **16.0 s** (shared by Press `Overtone` and Hold `Reverb Field`).
+  - `GA_Akane_UltraSkill`: **20.0 s**.
+  - `GA_Akane_UltraSkill_End`: **0.1 s** (unlocked during `Solo Cadenza` from `t >= 4.0s` until `t < 20.0s`).
+  - `GA_Akane_Skill_instead` (**Synced Resonance**): **0.0 s** independent cooldown; does not affect `Rhythm Wave`'s 16.0 s cooldown.
 - **Costs (`DT_GameplayAbilityCostData`):**
   - `GA_Akane_UltraSkill`: `GACost = 100.0` Ultimate Energy (`ChargeMax = 100.0`). Note `DT_GameplayAbilityCostData` also lists `100.0` on `GA_Akane_UltraSkill_End`, whereas the active gameplay ability `GA_Akane_UltraSkill_End` omits `HTAbilityChargeCost` and `Solo Cadenza` allows free manual Stage 2 casting with zero extra energy cost.
   - `GA_Akane_Evade`: `GAStrengthCost = 15.0` stamina.
@@ -136,8 +136,6 @@ All 16 rows deal **Lakshana** damage (`DAMAGE_TYPE_LAKSHANA`), `FixedCritRate = 
 
 - **String Energy Values in `DT_AkaneEffectFigure`:** `Melee1_Damage = 1.0`, `Melee2_Damage = 1.0`, `Melee3_Damage = 2.0`, `Melee3_1_Damage = 0.0`, `Melee4_Damage = 6.0`, `Airattack_Damage = 1.0`, `PerfectEvadeAttack_Damage = 2.0`, `QTE_Damage = 4.0`, `Skill_Damage = 6.0`, `Skill2_Damage = 6.0`, `UltraSkill1 = 0.0`, `UltraSkill2 = 0.0`, `UpgradeSkill = 0.0`.
 - **UI Cycle Sum Constants (`*_Heterochrome_Show`):** `Melee_Heterochrome_Show = 24.0` (`1.78*2 + 2.748*2 + 1.14*3 + 1.419*4 + 5.847 = 23.999`), `Skill_Heterochrome_Show = 6.0`, `Skill2_Heterochrome_Show = 8.0` (`4.1 * 2 = 8.2`, rounded to `8` in display table; packet emits exact `4.1` per hit).
-
----
 
 ## 4. Montage timing, projectile delivery, HitPause, and cancel/switch gates
 
@@ -202,8 +200,6 @@ All 6 rows configure `DelayTriggerTime = 0.03s` (`30_000 us`), `TriggerOnSpawn =
   - Direct AoE actions under all-in-range contract: `UltraSkill` Stage 1 (`UltraSkill1_Damage`, up to 20 targets), `UltraSkill` Stage 2 (`UltraSkill2_Damage`), `Rhythm Wave` Hold (`Skill2_Damage` x2), `Synced Resonance` under `Reverb Field` (`UpgradeSkill_Damage`), `Stage Dive` (`Airattack_Damage`), and `QTE` (`QTE_Damage`) hit all living scenario dummies in ascending `target_index` order at each scheduled hit timestamp.
   - `Overtone` vs `Reverb Field` relay on `Stringblade` (`N1..N4`) and `Featherblade Reverb`: under `Reverb Field`, every relayed `Stringblade` / `Featherblade Reverb` stage hits **all** living dummies inside the field exactly **once per hit** (no duplicate self-hit on dummy `0`) with `+60%` / A5 `+90%` `DamageUpGeneralBase`. Under `Overtone`, `DamageRange_Akane_LogicObjTarget` routes to the marked target; `ntesim` must explicitly declare whether single-target basics hit only the marked target (with `+40%` / A5 `+64%` `CoefAdd`) or whether AoE melee geometry (`Melee2` / `Melee3` / `Melee4`) also hits nearby unmarked dummies without receiving `Overtone` `CoefAdd`.
 
----
-
 ## 5. Mechanics, state machine, and confirmed behavioral choices
 
 1. **String Energy (`0..30`, confirmed behavior), `MingYinLogicObj`, & Basic Chain Preservation:**
@@ -216,27 +212,26 @@ All 6 rows configure `DelayTriggerTime = 0.03s` (`30_000 us`), `TriggerOnSpawn =
    - **Dodge / Riposte chain preservation (`ComboSectionMap`):** Dodging (`EvadeForward` / `EvadeBack`) transitions via `BP_JumpSection_C` into `MeleePre` (which chains to `Melee2`), and `PerfectEvade Atk` (`perfectattack_Montage`) preserves the current Basic Attack chain via `ComboSectionMap` (`Melee1->Melee2->Melee3->Melee4->Melee1`, `MeleePre/AppearMelee->Melee2`).
 
 2. **`Rhythm Wave` Forms (`Overtone` vs `Reverb Field`) & Relay (confirmed behavior):**
+   - A press shorter than 0.2 s selects Overtone. A hold of at least 0.2 s selects Reverb Field. When Synced Resonance is ready, that hold is rejected.
    - Both forms last `25.0s` (`SoundMarkDuration` / `SoundFieldDuration`) and are mutually exclusive (`AkaneMode_RemoveOpposite`); establishing a new form replaces the old one. Both share the `16.0s` cooldown.
    - **Relay does NOT add extra hits/ticks:**
      - **Overtone (`Buff_Akane057_Skill_short` + target mark):** Single-target focus on the marked dummy; adds `GE_Player_Akane_*_CoefAdd` (`+40%` of base ratio, or `_CoefAdd_level5` `+64%` with A5) to relayed `Stringblade` (`N1..N4`) and `Featherblade Reverb` hits on that target. (`Stage Dive` receives no CoefAdd.)
      - **Reverb Field (`Buff_Akane057_Skill_Long` + field zone):** Relays all `Stringblade` (`N1..N4`) and `Featherblade Reverb` hits in full AoE across all eligible targets in the field with `+60%` (`Skill_Long_DamageUp`) or `+90%` (`Skill_Long_AtkDamageUp_Level5` with A5) additive `DamageUpGeneralBase`.
 
 3. **`Synced Resonance` (`GA_Akane_Skill_instead`, Press-only):**
-   - Available only when `String Energy == 30` AND an active `Overtone` or `Reverb Field` is present. Zero cooldown; does not start or alter `Rhythm Wave`'s 16s cooldown.
+   - Available only when `String Energy == 30` AND an active `Overtone` or `Reverb Field` is present. Zero cooldown; does not start or alter `Rhythm Wave`'s 16 s cooldown.
    - Under `Overtone`: deals single-target `UpgradeSkill_Damage + Upskill_Short_CoefAdd` (`1125.0%` Lv1 / `2248.89%` Lv10).
    - Under `Reverb Field`: deals AoE `UpgradeSkill_Damage` (`1012.5%` Lv1 / `2024.0%` Lv10) to all enemies in the field.
-   - Consumes `30` String Energy **on hit** (0 if missed); preserves the existing `Overtone` or `Reverb Field` without refreshing its remaining 25s timer.
+   - Consumes `30` String Energy **on hit** (0 if missed); preserves the existing `Overtone` or `Reverb Field` without refreshing its remaining 25 s timer.
    - **R6 settlement order (critical):** On montage (`Proskill_1`: `Skill.1` at `0.423777s` before `Skill.1_1` at `0.429237s`; `Proskill_2`: `Skill.1` at `0.938194s` before `Display.2` at `1.004348s`), `Skill.1` fires before impact. With `R6`, the `10` String Energy refund **must** be settled after `30` energy is spent on a successful hit (`30 -> 0 -> 10`, not capped as `min(30 + 10, 30) - 30 = 0`), and must not grant `+10` if `Synced Resonance` misses; `R6` also grants `+64%` Crit DMG (`CritDamageBase`) for `25.0s`.
 
 4. **`Sonic Boom` Two-Stage Ultimate, Passives, and Out-of-Combat Energy Regen:**
    - **Stage 1 (`GA_Akane_UltraSkill`):** Costs `100` Ultimate Energy, starts `20.0s` cooldown, delivers 10x `UltraSkill1_Damage`, enters **`Solo Cadenza`** (`20.0s`, `+75%` interruption resistance, independent of `Overtone`/`Reverb Field`), and triggers **`Starlit Anthem`** (`+20%` `AtkUp` for `20.0s`, non-stacking refresh). None of the `Solo Cadenza` buffs (`Buff_Akane_Skill_UltraSkill_Begin`, `Buff_Akane_Skill_UltraSkill_Enhanced`, `Buff_Akane_Show_UltraSkillUI`, `Buff_Akane_Auto_UseEnhancedUltraSkill`) apply `State.Property.ForbidSelfCharge` / `ForbidOthersCharge`, so Akane continues gaining Ultimate Energy from ordinary hits/skills/team energy during `Solo Cadenza` before Stage 2 is cast.
    - **Stage 2 (`GA_Akane_UltraSkill_End`):** Manually castable anytime after `Solo Cadenza` has been active for `>= 4.0s` and before `20.0s` expiration (`0.1s` CD, `0` extra Ultimate Energy). Ends `Solo Cadenza` early, deals 1x `UltraSkill2_Damage`, and triggers/refreshes `Starlit Anthem` (`+20%` `AtkUp` for `20.0s`). **Never auto-casts on expiry:** both the client tooltip (`GA_Akane_UltraSkill_des` / `GA_Akane_UltraSkill_End_des` / `AkaneCadenza_des`) and gameplay guides explicitly state that if Stage 2 is not pressed manually before `Solo Cadenza` ends at `20.0s`, the second strike is lost.
    - **Out-of-combat passive Ultimate Energy regen (no simulator implementation required; combat-only sim):** Stated only in full `GA_Akane_UltraSkill_des`. Innate character buff `Buff_Akane057_Passive3` (referenced directly by `Player_057_Akane`) adds `Buff_Akane057_BattleState` on initialization (`BUFF_EVENT_BEGIN`) and on leaving combat (`BUFF_LEAVE_BATTLE`), and **removes** `Buff_Akane057_BattleState` on entering combat (`BUFF_ENTER_BATTLE`). While `Buff_Akane057_BattleState` is active (out of combat only), its `1.0s` `BUFF_EVENT_PERIODIC` ticks apply `Buff_UltraSBuff_Akane057_AddEnergy` (`ChargeExecution`, `PParameter1 = 3.0`, `BySelf = true`) -> **+3.0 Ultimate Energy/sec to Akane herself (self-only, does not distribute to teammates, and turns off once combat starts)**. Retained here for completeness only — **does not require implementation** in `ntesim`'s combat-only simulation. In combat, Akane receives team Ultimate Energy from allies normally (`0.6 × ChargeAdd × own ChargeEfficiency` via standard `DT_SkillTeamChargeRelationData`).
-   - **Passive 1 — `Perfect Pitch` (`GA_Akane_Passive_1`):** After the team triggers `Remora` (`Cosmos + Lakshana`) once in combat, Akane permanently gains Remora Enhancement until battle end: every `3.0s`, `Overtone` applies `Remora` to its marked target and `Reverb Field` applies `Remora` to all targets inside. Whenever any team member reapplies `Remora` to an enemy already carrying active `Remora`, Akane deals `GE_Reaction_3_new_1057_Damage` (`150%` ATK base, Skill DMG, Lakshana), scaled via native `GetXiangGuangReactionEightDamageRatio` up to `+160%` (`0.20` per remaining second) using independent per-target remaining Remora duration and a `1.0s` per-target ICD. Four explicit implementation boundaries must be declared in `remora.rs` / `akane/`:
-     - *Remaining-time formula:* choose discrete `floor(remaining_seconds) * 0.20` (matching tooltip `"for each 1s ... remaining"`) vs continuous `min(0.20 * remaining_seconds, 1.60)` — capped at `+160%` (`remaining >= 8.0s`, relevant when paired with Hathor's `12s` Remora extension).
-     - *Periodic `3.0s` phase & off-field ticking:* schedule at `t + 3.0s` after enabling condition (vs `t + 0`) and keep active while Akane is off-field as long as she is alive and `Overtone`/`Reverb Field` remains active.
-     - *Self-reapply trigger:* specify whether `Overtone` / `Reverb Field`'s own `3.0s` Remora tick onto an enemy that already carries active `Remora` counts as team reapplication triggering `GE_Reaction_3_new_1057_Damage` (subject to the `1.0s` per-target ICD).
-     - *Damage binding (`GAName = None`, Category `E`, tags `State.Damage.Skill`):* bind under `GA_Akane_Skill` (per `"counts as Redirect Skill DMG"`) or `GA_Akane_Passive_1` in `action_packet_bindings.rs` so `weapon:fork_prism` (which buffs Lakshana and reacts to native `E` packets) resolves consistently.
+   - **Perfect Pitch.** The first team Remora (Cosmos + Lakshana) unlocks the passive for the battle. With a live mode, the first tick occurs three seconds after both conditions hold. Ticks continue every three seconds off field while Akane lives and the mode lasts. Overtone selects the marked living target. Reverb Field selects all living dummies.
+   - **Reapplication.** A first application deals no Perfect Pitch damage. A team refresh, including Akane's own tick, can trigger one `GE_Reaction_3_new_1057_Damage` per target per second. The native row has `GAName = None`, category `E` and tag `State.Damage.Skill`. The simulator binds the packet to `GA_Akane_Skill`. It deals 150% ATK as Lakshana Redirect Skill damage and qualifies for [Far Side of the Moon](../../weapons/far-side-moon/passive.md).
+   - **Remaining time.** The [simulator](../../../../crates/content/src/characters/akane/passive.rs) samples the old Remora deadline before refresh. The model interprets `GetXiangGuangReactionEightDamageRatio` in whole seconds and adds `min(8, floor(remaining_seconds)) / 5` to the final damage bonus. At 4.6 s the bonus is 80%. With Hathor extending Remora to 12 s, an 8.7 s remainder gives the capped 160%. With 636 ATK and neutral mitigation the latter gives `636 × 1.5 × 2.6 = 2480.4`.
 
 5. **Off-field persistence & switch policy (`on_field_entry` / `on_field_exit`):**
    - Persists and continues ticking on World time when Akane switches out: `Overtone` (`25s` target mark), `Reverb Field` (`25s` zone + A2 `-12%` Lakshana RES), `Perfect Pitch` permanent battle enablement (and its `3.0s` Remora ticks while she stays alive), `String Energy` (`0..30`), `Starlit Anthem` (`+20% ATK`, `20s`, + A6 `16%` DEF Ignore), `A1` DEF/Poise (`15s`), `A4` (`+30%` Crit DMG, `15s`), `R6` (`+64%` Crit DMG, `25s`), and `Solo Cadenza`'s `20s` World timer (though Stage 2 can only be pressed when Akane is active on field before expiry).
@@ -250,4 +245,14 @@ All 6 rows configure `DelayTriggerTime = 0.03s` (`30_000 us`), `TriggerOnSpawn =
    - **A5 (*Rehearsal Click*):** Increases `Overtone` relay CoefAdd from `40%` to `64%` (`*_CoefAdd_level5`) and `Reverb Field` relay DMG bonus from `60%` to `90%`.
    - **A6 (*Front-Row Supernova*):** `Starlit Anthem` (`20.0s`, triggered on Stage 1 and Stage 2) additionally grants `16%` DEF Ignore (`Player_Akane_Level6_DefIgnore = 0.16`, asset `Buff_Akane057_Level6_GlableDamageUP`).
    - **R3 (*Diatonic*, `count >= 3`):** `+1` level to `GA_Akane_Melee`, `GA_Akane_Skill`, `GA_Akane_UltraSkill`; fills `30` String Energy on battle entry; adds `+800%` fixed ratio (`Player_Akane_Level3EX_UpSkill_CoefAdd = 8.0`) to `Synced Resonance`; adds `+1000%` fixed ratio (`Player_Akane_Level3EX_Ultra2_CoefAdd = 10.0`) to `Sonic Boom` Stage 2. (`Buff_Akane057_Level3_extra`'s `Player_Akane_Level3EX_DamageUP = 0.0` adds zero `AtkUp`.)
-   - **R6 (*Polyphony*, `count >= 6`):** Casting `Synced Resonance` refunds `10` String Energy (after `30` energy is spent on hit) and grants `+64%` Crit DMG for `25.0s` (coexists independently with A4's 15s `+30%` Crit DMG buff).
+   - **R6 (*Polyphony*, `count >= 6`):** Casting `Synced Resonance` refunds `10` String Energy (after `30` energy is spent on hit) and grants `+64%` Crit DMG for `25.0s` (coexists independently with A4's 15 s `+30%` Crit DMG buff).
+
+## Live rotation checks
+
+[Source rotations](../../../../crates/content/src/simulation/tests/akane_actions.rs) read `.akane.res.string`, `.akane.overtone.active`, `.akane.reverb.active` and `.akane.skill.cd` around Synced Resonance. The optional `start_string_energy` accepts integers from 0 to 30 and defaults to zero before battle-entry effects. A connected redirect spends String Energy while the mode and ordinary cooldown continue. `UpgradeSkill_DisplayGE` contributes no damage. The out-of-combat recovery described above applies to Ultimate Energy.
+
+After Sonic Boom, inspect `.akane.cadenza.active`, `.akane.anthem.active` and `.akane.burst.ready` separately. The second stage requires another input. `.akane.perfect_pitch.active` tracks the unlock across later mode changes. The [Far Side of the Moon check](../../../../crates/content/src/simulation/tests/far_side_moon.rs) exercises the interaction between Redirect and Perfect Pitch.
+
+## Client evidence
+
+Collected from live game client assets (no game binaries executed), localized English/Chinese skill tables (`DT_GameplayAbilityTipsData`, `Akane_SkillDes`), `DT_SkillDamageData`, `DT_AkaneEffectFigure`, `1057AwakenEffect`, `CoolDwonCurveTable`, `DT_GameplayAbilityCostData`, `DT_PlayerPackData`, `DT_PlayerModifyPackData`, `AnimMontage` notifies, and Blueprint bytecode/NameMaps under `Ability_057_Akane/`. Raw acquisition exports remain in `cache/acquisition/akane-current/` (gitignored).

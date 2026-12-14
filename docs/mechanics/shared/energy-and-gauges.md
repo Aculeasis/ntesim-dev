@@ -1,135 +1,67 @@
-# Native energy and gauges
+# Energy, Cycle and stamina
 
+Use [energy accounting](energy-accounting.md) for delivery, carry and overflow. This page covers which events generate resources and separates the applied model from client evidence.
 
-## Declared-build resource model for the collection handoff
+## Energy recipients and packet eligibility
 
-The consumed six-by-six `DT_SkillTeamChargeRelationData` matrix is typed in [`energy/relations.rs`](../../../crates/content/src/simulation/energy/relations.rs): every eligible peer receives exactly 3/5, including a peer of the same element. Owner identity receives 1 independently of that matrix. The export is cache-only; an exhaustive six-element Rust check and the continuing resource/recipient tests preserve coefficients, carry and overflow. Eligibility is defined by the packet and owner.
+Only living actors that accept shared hit energy participate. The eligible owner gets the full raw `ChargeAdd`. The [`DT_SkillTeamChargeRelationData` matrix](../../../crates/content/src/simulation/energy/relations.rs) gives each eligible teammate 3/5, even for the same element. [Hotori](../characters/hotori/time-stop-resource-and-cooldown.md#energy-and-recording) and [Shinku](../characters/shinku/action-damage.md#ordinary-hit-ultimate-energy) can supply these teammate grants, but their own gauges use separate rules and receive no share from their own or allied hits.
 
-Mint uses a positive-HP-loss per-packet grant for eligible ordinary and alternate packets. One packet grants once across its recipients. The [energy ledger](energy-accounting.md) owns charge scaling, fractional carry, caps, overflow and report semantics. Source evidence includes `DT_SkillDamageData` and `DT_SkillTeamChargeRelationData`.
+For [Mint](../characters/mint/action-damage.md), an eligible packet must cause positive HP loss and pays once across recipients. [Iroi's tap Skill](../characters/iroi/actions.md#tap-skill) uses effect application instead. Its 10 Charge survives a hit of 0.05 exact damage at 1,000 ATK and half defense that rounds to zero HP loss. This is a modeling inference. No delivery means no grant, and positive HP loss cannot pay twice.
 
-Iroi's native action clock selects `EffectApplication` for the tiny tap-Skill
-carrier. Its source10Charge
-must survive integer HP rounding (`.05` exact damage at1000ATK/halfDEF becomes0
-integer loss); this is an explicit source/rounding inference. It grants once
-per delivered causal group to eligible living targets through the same native
-row/team/efficiency/carry/overflow service, with the actual hit basis retained.
-No delivery means no grant; positive integer loss does not add a second grant.
-All other current policies explicitly retain `AppliedHpLoss`. See the
-[Iroi native tap checks](../characters/iroi/action-damage.md#executable-native-tap-skill-prerequisite).
+The [published calculation](https://www.reddit.com/r/NevernessToEverness/comments/1tlwa1w/translated_info_from_china_on_damage_formulas/) and source ASC getters and mutations support a separate Cycle pool per owner, capped at 100. Only Ultimate Energy uses the team matrix. For ten dummies, Mint's two Skill packets supply 4.9 raw Ultimate and 8.2 raw Cycle. [Mint R6](../characters/mint/action-damage.md#awakenings-and-resonances) adds 2 Cycle once, giving 10.2. Running a mutating calculator for both prediction and application would double that grant.
 
-Cycle/Heterochrome is a **separate per-owner** pool, nominal maximum100 from the [public mechanics calculation](https://www.reddit.com/r/NevernessToEverness/comments/1tlwa1w/translated_info_from_china_on_damage_formulas/) and source ASC ownership. Successful selected damage grants its HeterochromeAdd once per packet to that owner, with declared Cycle gain efficiency, cap100 and exact fractional carry; it does not use the Ultimate team's .6 matrix. Source-mutating calculators such as Mint R6 add only their explicit owner's amount once at their bound event; do not run them once for prediction and again for application. This scope is inferred because the source getters/mutations name owner ASC while the Ultimate matrix belongs to another channel. Example: ten dummies hit by Mint's two Skill packets give **4.9** raw Ultimate and **8.2** raw Cycle, not49/82; R6 adds2 Cycle once, giving10.2 Cycle, not Ultimate.
+### Support switches
 
-**Qualified Support switch (inferred from the [cycle guide](https://neverness.app)):** require a living outgoing actor with Cycle>=100, a distinct living incoming actor, a living locked target, legal switch timing, and a compatible adjacent element pair. Spend outgoing100 atomically on admission, retain incoming pool, invoke the incoming Support once and create the pair's reaction on the locked target. Same-element/nonadjacent switches are ordinary switches and do not spend/trigger Support. A failed switch spends nothing; a committed Support miss does not refund. A later third-element switch must satisfy the same live admission and the already active pair-state prerequisite; it is not a free fabricated third reaction. No separate numeric Support cost is inferred from an omitted `AbilityHeterochromeCost` scalar. Countercheck: outgoing100/incoming37 becomes0/37, not outgoing100/incoming0 and not both0. A same-element switch preserves100/37.
+**Qualified Support switch (inferred from the [cycle guide](https://neverness.app)):** require a living outgoing actor with Cycle>=100, a distinct living incoming actor, a living locked target, legal switch timing, and a compatible adjacent element pair. Spend outgoing 100 atomically on admission, retain incoming pool, invoke the incoming Support once and create the pair's reaction on the locked target. Same-element/nonadjacent switches are ordinary switches and do not spend/trigger Support. A failed switch spends nothing; a committed Support miss does not refund. A later third-element switch must satisfy the same live admission and the already active pair-state prerequisite; it is not a free fabricated third reaction. No separate numeric Support cost is inferred from an omitted `AbilityHeterochromeCost` scalar. Countercheck: outgoing 100/incoming 37 becomes 0/37, not outgoing 100/incoming 0 and not both 0. A same-element switch preserves 100/37.
 
-**Account stamina is scenario data, not a Mint talent constant.** The [combat-stamina guide](https://gamewith.net/nte/75694) distinguishes the white combat bar from Pixels/City Stamina and says its cap changes through VitalMax/account progression. Therefore an action using it requires declared `stamina_capacity`, `initial_stamina`, `stamina_use_efficiency%` and `stamina_recovery_rate` (units/real second). None has a fabricated universal account default. Validate finite nonnegative initial/cap/rate, positive capacity, initial<=cap and positive use efficiency; record the chosen account/profile assumptions in results. Natural recovery is `min(cap, previous + rate*eligible_elapsed)` after the source recovery-pause model below; do not silently substitute rate0 or reset at cycle boundaries. A profile without rate may still execute a rotation that provably never reads/changes stamina, but must reject a later stamina-dependent action before execution.
+### Account stamina
 
-**Inferred recovery gate:** spending stamina pushes `recovery_ready_at` to now+**2s**, using the located recovery-pause carrier's explicit duration; spending again refreshes that deadline. Recover only after that deadline and while no consuming action/StrengthGetEfficiency=0 carrier is active. Mint's hold overrides the recovery efficiency to0 from spin entry until exit; exit restores the preceding value, not an unconditional1. Off-field recovery uses the same account pool and gate. This preserves natural recovery as a modeled process while keeping its account-rate input explicit. The native generic carrier's universal application/clock is not proven; this is the selected source-based recovery model.
+The [combat-stamina guide](https://gamewith.net/nte/75694) distinguishes the white combat bar from Pixels/City Stamina and describes a cap that varies with account progression. The simulator therefore uses a [complete declared profile](../../NTE_DSL.md#shared-stamina) or none. Partial profiles fail at compilation even if no action would spend stamina.
 
-**Why a required profile is not a guessed gameplay number:** cap changes with account progress and furniture can affect consumption; a single hardcoded200 or an arbitrary refill speed would falsely certify a build. Complete conditional formulas plus mandatory scenario values make the branch implementable without assuming one account state. For capS, startingS and recoveryr>=0, two Mint full spins costing60 each leave at leastS-120 before recovery, so any S>=120 admits both; exact remaining stamina is obtained from the recovery equation. A concrete audit fixture may declare S=200,r=20, but20 is a **fixture choice**, never a discovered game rate or a general default. At spend t0 leaving198, with no further drain, it stays198 through t2, then reaches200 at t2.1 for that fixture; adding a spend at t1 moves the ready deadline to3. This counterexample distinguishes delay refresh from instant refill and preserves state across cycles.
+Each spend starts or refreshes a two-second recovery delay on the World clock. After the delay, balance becomes `min(cap, previous + rate × eligible elapsed time)`. Switching preserves the shared account. Mint's hold suppresses recovery from spin entry until exit without removing other suppressions. The generic carrier below supports the duration. Its application and refresh behavior are model assumptions. The [default dash recovery](../../../crates/content/src/simulation/inputs.rs) of 0.5 s is a fallback where the owner supplies no override. It is separate from the paid dodge cooldown and has no measured native cancel time.
+
+At unit cost, two full [Mint holds](../characters/mint/action-damage.md) consume `2 × 30 × 2 = 120` stamina. For an illustrative cap of 200, balance 198 and recovery 20 per second after a spend at zero, the balance stays 198 through second 2 and reaches 200 at 2.1. Another spend at second 1 postpones recovery until second 3.
 
 ## Native packet Cycle ledger
 
-`combat.packet_cycle_accrual_v1` binds Baicang's consumed native rows when
-his Word model is selected, and Blackbird's reached ordinary primary rows. The shared engine applies positive-HP and packet-group
-eligibility, exact `cycle_gain_efficiency` (native request actor field, default
-one), carry, cap and overflow. This multiplier is separate from Charge Efficiency;
-there is no team distribution. The existing qualified switch spends the same
-pool and records the spend without resetting carry. Other owners still require
-their own concrete row bindings; metadata presence alone grants no resource.
+[Packet accrual](../../../crates/content/src/simulation/cycle.rs) requires a living owner, positive HP loss and an eligible bound `HeterochromeAdd`. Count a grouped packet once across recipients. Ungrouped packets require the aimed target. Apply `cycle_gain_efficiency` (default one) separately from Charge Efficiency. Keep exact carry through cap, overflow and spending. Missing rows and explicit zero remain distinct. An activation fill such as [Blackbird's ordinary Skill](../characters/blackbird/action-damage.md#cycle-gain-and-skill-fill) has its own admission rule.
 
-Nanally now binds its consumed Normal/heavy/Aim/plunge/Riposte/Skill rows to
-this same ledger. Its native zero Burst/Support/Cat/A3/Fair Duel channels do
-not fabricate grants. Independent checks retain27.701 per full Normal chain,
-110.804 across four continuing chains, qualified100 spend and a subsequent1.9
-grant: final2, granted112, spent100, overflow10, carry88/125. The source fixture
-also reaches two legitimate enhanced Bud generations after the actual handoffs;
-Nanally starts with zero Cycle. Ultimate charge/efficiency/distribution stay
-separate. The [owner contract](../../../openspec/specs/characters/nanally/reference.md#native-cycle-generation)
-owns packet amounts and model limits.
+These independent calculations assume unit efficiency and no starting carry.
 
-Zankou's ordinary Normal and Heartwrench direct packets now bind the same
-ledger using their frozen `HeterochromeAdd`, separately from Ultimate charge.
-The five Normal inputs grant2.405/1.958/6.193/9.905/14.339 Cycle, totaling34.8;
-two continuing chains grant69 whole units with carry3/5. Heartwrench grants
-.833+10.491=11.324 once across AoE recipients; its periodic packets grant zero.
-The combat-entry passive establishes the actual initial100 in both pool and
-ledger before any spend. Source checks then spend that pool on qualified
-switches, replenish it through actual hits and create/consume Kindling across
-two continuing paid Burst cycles. No elapsed wait refills Cycle.
+- [Nanally](../characters/nanally/action-damage.md#damage-energy-esper-cycle-and-break) starts at zero. Four Normal chains give `4 × 27.701 = 110.804`. Spend 100 and add 1.9. The ledger shows 112 whole granted, 10 overflow, 2 remaining and carry `88/125`.
+- [Zankou](../characters/zankou/action-damage.md) starts at 100 from the entry passive. After spending it, two Normal chains give `2 × (2.405 + 1.958 + 6.193 + 9.905 + 14.339) = 69.6`. Heartwrench adds `0.833 + 10.491 = 11.324` once across targets. Its periodic packets grant zero.
+- [Baicang](../characters/baicang/action-damage.md) gains `4 × 29.4 = 117.6` from four chains starting at zero. Before spending, the pool holds 100 with 17 overflow and 0.6 carry.
 
-Actors using an accrual binding expose `final_actor_states[].cycle` with initial,
-current/capacity, whole granted/spent/overflow, exact carry and conservation.
-Baicang's seven-packet Normal chain grants 29.4 raw Cycle. Four chains give
-117.6, leaving 100 in the pool, 17 overflow and .6 carry before a qualified
-spend. AoE shares one gain opportunity across eligible recipients. Explicit damage overlays retain missing-versus-zero
-`HeterochromeAdd`; only concretely bound owner rows carry that stored field.
+## Client evidence and open questions
 
-Blackbird's ordinary Skill also binds `blackbird.skill_cycle_fill_v1` at
-successful admission: fill the integer Cycle pool to100 once, independently
-of positive HP application and gain efficiency, without changing fractional
-carry or Ultimate Energy. Record only the missing whole amount as granted;
-connected Skill packets continue their separate accrual and overflow. Failed
-admission and evolved Skill do not execute this ordinary activation binding.
+### Account pool and recovery evidence from October 18
 
-## Located stamina-recovery carrier, October 18
+The read-only fields `.team.stamina` and `.team.staminamax` require a profile and preserve exact fractional values.
 
-### Executable declared account pool
-
-`combat.stamina_v1` now consumes a complete optional profile from the shared
-script options or typed request. `simulation/stamina.rs` owns exact account
-balance, capacity, actual recovered/spent totals and per-command spend receipts.
-Configured `dash` spends15 times the declared use-efficiency multiplier,
-starts a .9s per-actor cooldown and refreshes the2s recovery pause. Recovery
-advances analytically between actual events and at the final report time,
-including off-field time, with no scheduled polling ticks. The .5s dash recovery
-is still the disclosed public input model, not a native cancel measurement.
-Missing profile fields, nonpositive capacity/efficiency, initial above cap and
-invalid ratios diagnose; explicit zero recovery is preserved.
-
-Native source `.team.stamina` and `.team.staminamax` read this same settled
-account and exact capacity. Missing profile diagnoses when a query is reached;
-explicit zero and fractional values are preserved. Queries add no recovery,
-spend, events or RNG draws. `simulation/tests/source_queries.rs` independently
-checks spends at0/.9/6s, zero at2.9s, .5 at3s, 15.5 before6s spending, .5 at8s,
-1 at8.1s and20.5 at12s, including a field change and whole native replay. A
-600s zero-rate fixture retains exact0/.125 balances with no recovery events.
-
-The [continuing fixture](../../../examples/stamina-dodge-cycles.nte) declares
-cap40, initial30, efficiency1 and recovery5 as scenario inputs. Spends at0,
-.9 and6s total45. The refreshed pause ends2.9s, so the6s balance before
-spending is15.5. At12s actual recovery totals35.5 and final stamina is20.5:
-`30+35.5=45+20.5`. A600s horizon reaches cap40 with the same event count.
-Rust checks exact fractional costs, cooldown/shortage atomicity, pause endpoint,
-capacity and conservation; native/WASM/actual Worker compare full reports,
-aggregation and replay. Unconfigured historical dash inputs and unbound
-hold/channel/airborne consumers retain their separate limits.
+The [continuing example](../../../examples/stamina-dodge-cycles.nte) starts at 30 of 40 with recovery 5/s and spends 15 at 0, 0.9 and 6 s. The second spend postpones recovery until 2.9 s. The balance just before the third spend is 15.5. At 12 s the balance is 20.5. At the 15 s endpoint recovery totals `(6 − 2.9 + 15 − 8) × 5 = 50.5`, leaving `30 + 50.5 − 45 = 35.5`.
 
 The expansion bundle's `Buff_Player_StrengthDelayRecover#/1/Properties` declares HasDuration with explicit duration scalar **2.0** and owned tag `State.Property.ZeroPauseRecoverStrength`; `/2` grants that same tag. No Blueprint body or resource modifier establishes the tag consumer, application caller, refresh rule or resulting recovery amount. This is a located recovery-pause carrier, not proof that every attack pauses stamina recovery for two real seconds. Mint's hold-specific `StrengthGetEfficiency=0` carrier is a separate path in her owner card. Native stamina settlement/recovery still requires the reached consumer or an attributable independent ledger.
 
-## Support activation metadata
+### Support activation metadata
 
 The initial `GA_QTEBase#/9` activation component has **ActivationCondition=20**. Native enum metadata now establishes the activation-condition labels/ordinals, including LockedTarget=2 and QTE=4, but 20 is not an ordinal. A bit-position mask is a candidate interpretation only. The named `GAComponent_CheckActivateCondition` native consumer must establish decoding, AND/OR policy, target availability and QTE readiness. Empty `AbilityHeterochromeCost` Properties in base/Mint QTE still do not supply effective cost, threshold, deduction or refund. The metadata probe resolves labels, not the still-open Support legality/ledger.
 
-## Resource calculators with mutation, October 18
+### Resource calculators with mutation, October 18
 
 The initial bundle's warning-free `Cau_ParryAddCharge` and `_boss`, both `CustomCalculateBaseMagnitude#/2`, cast **OwnerActor** to a player and directly call that owner's ASC **AddHeterochromeValue(50)** and **(100)** respectively, then explicitly return **0**. `Buff_Parry_CommonPlayerProperty` and `_boss`, both `#/2/Properties/Executions`, select these helpers as Source/snapshot PParameter1 magnitudes for **HeterochromeExecution**. Zero returned magnitude therefore does not mean zero resource request, and calling the calculator twice to predict a result would issue two mutation requests. Native boss/ordinary carrier selection, caller frequency, efficiency/clamp, deduplication and delivery are still unknown; these are not universal rewards for every dodge or an Ultimate Energy grant.
 
 `Cau_Female051SkillAddCharge#/2` reads `DT_Female051EffectFigure:Female051_SkillEnergy` at coordinate 0 (**100**), calls AddHeterochromeValue and returns zero. The initialized local value 50 is unused. Both `Buff_Female051_AddEnergy#/2` and `Buff_BlackBird_AddEnergy#/2` reference the calculator in HeterochromeExecution. Callback multiplicity, effective context and settlement remain open. [Blackbird's carrier](../characters/blackbird/malice-and-coordinated-damage.md#reached-hybrid-server-activation-and-execution-fields), [Mint R6](../characters/mint/action-damage.md#awakenings-and-resonances), [Fadia's curve](../characters/fadia/action-damage.md#damage-and-resources).
 
-Responsibility: native resource source, recipients, capture/consumption and timing for still-unbound forms, summons, reactions and special owner branches.
+### Unresolved resource triggers
 
 Open questions include missing source delivery events, per-cast versus per-connected-hit versus per-recipient scope, miss/death/switch behavior, native duplicate suppression, source-specific efficiency/carry/fill policy, gauge clamping and read-before/after-consumption order. A saved `ChargeAdd`/`HeterochromeAdd` scalar or missing cost row does not supply these policies.
 
-Exact direct-packet energy policies are now modeled as separate tested hypotheses for the inputs listed in the [direct-packet owner receipt](../../../reviews/q10-energy-ledger/direct-packet-energy-owners.json). Native eligibility and natural Branch, Entry, AirAttack, plunge, EvadeBranch or Chaos QTE dispatch remain unresolved; do not generalize the direct-input policies to those actions.
-
-Consequence: energy/gauge decisions alter continuing rotations and affordability. Self grants cannot become generic team generation; a missing cost is not a free action. Known ordinary branches and exact per-owner native values are in character resource cards and their energy receipts; final integer ledger interfaces remain in [runner](../../../openspec/specs/combat-execution/reference.md#execution-and-checked-arithmetic).
-
-Checked leads: `DT_SkillTeamChargeRelationData`, native damage/cost/figure tables, owner graphs, [native damage-value binding](native-damage-values.md), [owning Rust checks](../../../crates/content/src/simulation/tests/energy_observations.rs). Current typed grant/conservation services establish implemented arithmetic, not missing game dispatch.
+See [energy settlement](energy-accounting.md) for carry and recipients. Treat each owner's direct-packet evidence separately from its dispatch conditions. A missing cost row cannot establish a free action.
 
 The permanent owner tables resolve base-cost and configured-component availability. In particular, [Hotori's native cost/pause consumers](../characters/hotori/time-stop-resource-and-cooldown.md#reached-native-cost-and-pause-boundary) are identified despite omitted cost-subobject Properties; [Blackbird's hybrid-server activation and HeterochromeExecution declaration](../characters/blackbird/malice-and-coordinated-damage.md#reached-hybrid-server-activation-and-execution-fields) are available. Resume at those native consumers, not by searching again for the already-saved cost/gauge scalar rows. A known activation reference is not proof of final resource mutation.
 
-Return on a compatible reached producer/consumer graph or a reviewed explicit source policy. Verify an empty-energy continuing rotation, independent recipient efficiency/fractional carry, overflow, delayed off-field hits and later Ultimate spending. Fractional timeline/report expansion for already-known rules is implementation work, not research evidence.
+Revisit this rule when evidence includes a compatible reached producer/consumer graph or a reviewed explicit source policy. Verify an empty-energy continuing rotation, independent recipient efficiency/fractional carry, overflow, delayed off-field hits and later Ultimate spending. Fractional timeline/report expansion for already-known rules is implementation work, not research evidence.
 
-## Custom charge mutation parameter boundary
+### Custom charge mutation parameter boundary
 
 Linko's `ModifyLogicCustomChargeValue(0, Clean)` call belongs to the separate Modulation meter. Its native mutation logic is unresolved. The [Linko model](../characters/linko/action-damage.md#resources-and-progression) spends stored points on Full-Frequency Pulse.

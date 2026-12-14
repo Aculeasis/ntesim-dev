@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines exact ranking over an explicitly declared finite candidate set and common seeds. The [detailed reference](reference.md) owns formats, bounds and identities.
+Rank a [finite list of synthetic candidates](reference.md) over common seeds using exact objective sums.
 
 ## Requirements
 
@@ -17,7 +17,7 @@ Synthetic search SHALL evaluate only the declared finite candidate list and comm
 
 ### Requirement: Complete exact ranking
 
-Ranking SHALL compare exact objective sums with stable tie order and SHALL be withheld if any requested candidate or seed is incomplete.
+Ranking SHALL compare exact objective sums, preserve request order for ties and return all tied best IDs. Any incomplete seed or candidate SHALL suppress ranking.
 
 #### Scenario: One pending candidate
 - **GIVEN** one candidate finishes with a delayed hit still pending

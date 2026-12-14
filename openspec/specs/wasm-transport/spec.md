@@ -2,9 +2,7 @@
 
 ## Purpose
 
-Defines typed native/WASM interfaces, exact wire values and Worker agreement without duplicating Rust domain logic in JavaScript.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Preserve native results, diagnostics and exact values across the [WASM and Worker interfaces](reference.md).
 
 ## Requirements
 
@@ -30,53 +28,47 @@ Native, WASM and Worker consumers SHALL preserve equivalent inputs, engine resul
 
 ### Requirement: Exact wide integers
 
-Transport and exact JSON or CSV export SHALL preserve integers outside JavaScript safe-integer range without lossy numeric serialization.
+Transport and JSON or CSV export SHALL preserve integers beyond JavaScript's safe range.
 
 #### Scenario: Wide damage total
-- **GIVEN** a report contains an exact integer larger than 2^53
-- **WHEN** it crosses the WASM boundary and is exported
-- **THEN** its decimal digits remain unchanged
+- **WHEN** an exact total larger than 2^53 crosses WASM and is exported
+- **THEN** retain every decimal digit
 
 ### Requirement: Stale Worker isolation
 
-Messages from replaced Workers or obsolete tasks SHALL NOT mutate the active task result.
+Only the current Worker and task SHALL update the active result.
 
-#### Scenario: Late old Worker message
-- **GIVEN** a fresh Worker owns the active task
-- **WHEN** the replaced Worker emits a delayed result
-- **THEN** that result is ignored and active task state is preserved
+#### Scenario: Late reply
+- **WHEN** a replaced Worker sends a delayed result or error
+- **THEN** ignore it without changing active state
 
 ### Requirement: Compact exact rational wire encoding
 
-The WASM binary transport and JSON report endpoints SHALL represent exact rationals as canonical `"<numerator>/<denominator>"` decimal strings interned by `NTE wire v1` without safe-integer precision loss.
+JSON and WASM SHALL encode `Ratio`, `ExactFraction` and `WideFraction` as canonical decimal `numerator/denominator` strings. NTE wire v1 interns them.
 
-#### Scenario: Crossing the WASM boundary with compact rationals
-- **GIVEN** a combat scenario produces exact damage and carry rationals including numerators or denominators larger than 2^53 - 1
-- **WHEN** the report is encoded via `NTE wire v1` or serialized by `export_source_report` and verified by `replay_source_report`
-- **THEN** each rational arrives as an exact `"<numerator>/<denominator>"` decimal string retaining full integer precision
+#### Scenario: Wide numerator or denominator
+- **WHEN** damage or carry terms exceed 2^53−1
+- **THEN** preserve every digit through binary transport, `export_source_report` and `replay_source_report`
 
 ### Requirement: Normalized compact report parity
 
-Native CLI, WASM endpoints, and Worker transport SHALL produce identical compact normalized reports, structured trace events, and delta timeline frames with zero schema drift or backward-compatibility shims.
+CLI, WASM and Workers SHALL agree exactly on normalized reports.
 
-#### Scenario: Paired native and WASM parity comparison
-- **WHEN** identical scenario inputs execute on both native CLI and WASM Workers under parity checks
-- **THEN** decoded catalogs, delta timelines, grouped energy fanouts, and structured trace events match with zero epsilon differences
+#### Scenario: Same request
+- **WHEN** native and WASM Workers execute identical inputs
+- **THEN** decoded catalogs, delta timelines, grouped energy grants and structured events match exactly
 
-#### Scenario: Resolving a detailed observation
-- **GIVEN** multiple hits refer to one packet identity and replay reaches the final boundary
-- **WHEN** a CLI or Studio consumer reads the report
-- **THEN** it resolves hit ability and effect from the catalog and reconstructs the final timeline state from the reported observations
-- **AND** reported actor, target and buff state remains available without repeated hit identifiers or repeated final target and buff snapshots
+#### Scenario: Shared packet
+- **WHEN** multiple hits reference one packet and replay reaches the final frame
+- **THEN** resolve ability and effect from the catalog and reconstruct final actor, target and buff state without duplicate identifiers or snapshots
 
 ### Requirement: Single sample per compact chunk observation
 
-A compact chunk response SHALL carry one sample per completed seed, in the same order as its aggregation observations.
+Compact chunks SHALL carry one sample per completed seed in aggregation order.
 
-#### Scenario: Publishing and aggregating a completed prefix
-- **WHEN** Studio accepts and aggregates a compact chunk
-- **THEN** its displayed samples and aggregation use the same per-seed values, including both clock bases and the exact seed
-- **AND** a failure still provides the detailed report for the failed seed and preserves the completed prefix
+#### Scenario: Failed seed
+- **WHEN** a chunk ends in failure
+- **THEN** display and aggregate the same completed prefix with exact seeds and both clock bases, retaining the detailed failure separately
 
 ### Requirement: Dual-clock execution agreement
 
@@ -99,10 +91,10 @@ Native CLI, WASM and Worker execution SHALL agree on relative limits, absolute t
 - **AND** both summary bases, including relative SHP, participate in retained-prefix verification
 
 #### Scenario: Current clock contract is required
-- **WHEN** source artifacts, requests or reports use an obsolete single-clock contract or internally inconsistent dual-clock data
+- **WHEN** source artifacts, requests or reports omit a required clock or contain inconsistent clock data
 - **THEN** the affected import or replay boundary rejects them with a readable unsupported-contract or invalid-data diagnostic
-- **AND** no compatibility shim guesses a relative duration or reconstructs missing native pauses from UI action names
-- **AND** current portable result contracts require both summary bases rather than adapting obsolete single-basis summary fields
+- **AND** the consumer never infers duration or pauses from action names
+- **AND** portable reports require both summary bases
 
 #### Scenario: Exact interval and elapsed validation
 - **WHEN** clock data crosses native JSON, binary WASM transport or Worker report restoration
@@ -118,18 +110,12 @@ Native CLI, WASM and Worker execution SHALL agree on relative limits, absolute t
 
 ### Requirement: Structured trial reports retain their combat setup identity
 
-Detailed combat reports SHALL identify the initial actors, equipment, stats, targets, active slot, stamina profile, critical-roll policy, and declared incoming damage. Structured trial aggregation SHALL reject reports from a different setup than the declared request.
+Detailed reports SHALL identify initial actors, equipment, stats, targets, active slot, stamina profile, critical policy and incoming damage. Aggregation SHALL validate this setup before admitting a report.
 
-#### Scenario: Another loadout has the same seed interval
-- **GIVEN** reports use the same engine, character slots, clock, and seed interval
-- **WHEN** a report from another loadout enters structured trial aggregation
-- **THEN** aggregation rejects the setup mismatch before adding that report to statistics
+#### Scenario: Mismatched setup
+- **WHEN** a report has matching engine, slots, clock and seeds but different gear or incoming damage policy
+- **THEN** reject it before updating statistics
 
-#### Scenario: Another incoming damage policy has the same loadout and seed interval
-- **GIVEN** reports use the same engine, party, clock, and seed interval
-- **WHEN** a report with a different incoming damage schedule or stochastic hurt policy enters structured trial aggregation
-- **THEN** aggregation rejects the setup mismatch before adding that report to statistics
-
-#### Scenario: A setup executes across multiple seeds
-- **WHEN** a setup runs across multiple seeds, including different events sampled from the same hurt policy, or a detailed source report is replayed natively
-- **THEN** its setup identity remains stable across those executions
+#### Scenario: Same policy
+- **WHEN** multiple seeds sample one hurt policy or a detailed source report is replayed
+- **THEN** retain the original setup identity

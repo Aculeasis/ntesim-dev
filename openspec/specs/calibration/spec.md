@@ -2,15 +2,13 @@
 
 ## Purpose
 
-Defines independently attributed arithmetic comparisons, caller tolerances and honest limits on what calibration establishes.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Compare raw formula results with independent references using [caller-defined tolerances](reference.md).
 
 ## Requirements
 
 ### Requirement: Declared tolerance
 
-Tabular checks SHALL compare the documented raw formula values against explicit references and tolerances; a documented discrepancy SHALL remain distinct from a passed check.
+Tabular checks SHALL compare raw damage before rounding with explicit references and tolerances. Only exact and within-tolerance cases SHALL pass.
 
 #### Scenario: Documented discrepancy exceeds tolerance
 - **GIVEN** a case exceeds its tolerance and includes a discrepancy note
@@ -19,7 +17,7 @@ Tabular checks SHALL compare the documented raw formula values against explicit 
 
 ### Requirement: Zero-reference semantics
 
-A zero reference SHALL match only zero computed damage; percentage tolerance SHALL NOT conceal a nonzero result against a zero reference.
+A zero reference SHALL match only zero computed damage.
 
 #### Scenario: Nonzero damage against zero
 - **GIVEN** a case has reference damage zero

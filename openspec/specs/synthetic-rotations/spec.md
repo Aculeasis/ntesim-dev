@@ -2,15 +2,13 @@
 
 ## Purpose
 
-Defines bounded synthetic timeline source compilation, continuous repeated actions and source-linked request identity.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Compile [synthetic timelines](reference.md) with bounded expansion, continuing state and traceable commands.
 
 ## Requirements
 
 ### Requirement: Explicit synthetic timeline
 
-Synthetic timeline compilation SHALL retain authored ordering, declared action timing and source identity without claiming legal game rotations.
+Compilation SHALL retain source identity and schedule each effect at its authored local clock cursor. Source order SHALL break ties at the same real time.
 
 #### Scenario: Repeat an authored timeline
 - **GIVEN** a synthetic rotation repeats an action sequence

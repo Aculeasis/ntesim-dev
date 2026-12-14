@@ -1,4 +1,8 @@
-# Aurelia combat model
+# Aurelia
+
+`character:1070` · Psyche · Legato, Cadenza Aria and Dissonance
+
+[Damage](#packet-values) · [Timing](#public-timing) · [Effects](#passives-and-progression) · [Limits](#research-inputs-and-limits)
 
 Aurelia (`character:1070`, Mitsuki in client assets) deals Psyche damage. The public source runner models Legato, Cadenza Aria, Canon Chorus, qualified Dissonance, authored plunges and Critical Riposte. Staccato is a finite research input.
 
@@ -22,7 +26,7 @@ Each row gives values per packet from `DT_SkillDamageData`. ATK coefficients bel
 | Canon Chorus, final | 1 | .552 | 0 | 0 | .276 |
 | Harmonics | 3 | .500 | 0 | 0 | 0 |
 
-One full Legato chain contributes 14.2 Ultimate, 23.701 Cycle and 2.799 Break against a single eligible target at unit efficiency. Canon Chorus costs 120 Ultimate, the capacity of Aurelia's pool, and contributes 2.501 Break per eligible target. Ultimate grants require positive HP loss and distribute 100% of the row to Aurelia and 60% to each other living ally, before each recipient's efficiency. Only Aurelia gains Cycle from her packets, scaled by Cycle gain efficiency. A packet with several recipients grants each resource once. Break settles separately for each eligible recipient with a declared gauge. [Energy accounting](../../shared/energy-accounting.md) · [Break](../../shared/content-break-model.md)
+One full Legato chain contributes 14.2 Ultimate, 23.701 Cycle and 2.799 Break against a single eligible target at unit efficiency. Canon Chorus costs 120 Ultimate, the capacity of Aurelia's pool, and contributes 2.501 Break per eligible target. Ultimate grants require positive HP loss and distribute 100% of the row to Aurelia and 60% to each eligible ally, before each recipient's efficiency. Only Aurelia gains Cycle from her packets, scaled by Cycle gain efficiency. A packet with several recipients grants each resource once. Break settles separately for each eligible recipient with a declared gauge. [Energy accounting](../../shared/energy-accounting.md) · [Break](../../shared/content-break-model.md)
 
 ## Public timing
 
@@ -54,6 +58,12 @@ Cadenza Aria grants Cadenza at .828678 and becomes ready 15 seconds after its .8
 
 The modeled early grounded transitions occur after the outgoing damage requests and preserve the scheduled packets and their owner. Staccato field exit stops pending ride blasts. Separately scheduled Critical Dodge bullets and Harmonics keep their existing owner attribution. Native projectile travel and cleanup across earlier unresolved cancels remain unmeasured.
 
+## Relative combat timer binding
+
+Canon Chorus uses action completion for cinematic release. Its native release marker is unresolved. [Shared clocks](../../shared/clocks-and-action-timing.md)
+
+Source inputs include `DT_PlayerPackData`, `DT_MitsukiEffectFigure`, `1070AwakenEffect`, and the `Mitsuki_Melee1/2/3/4`, `Mitsuki_Skill_001`, `Mitsuki_UltraSkill`, `Mitsuki_QTE`, `Mitsuki_EvadeBranch`, `Mitsuki_PerfectEvadeAtk` and `Mitsuki_AirAttackEnd` montages. [Rust checks](../../../../crates/content/src/simulation/tests/aurelia_actions.rs)
+
 ## Passives and progression
 
 | Effect | Implemented behavior |
@@ -72,18 +82,12 @@ The modeled early grounded transitions occur after the outgoing damage requests 
 
 `.aurelia.res.crescendo` exposes the live stack count. `.aurelia.mods.cadenza` and `.aurelia.mods.crescendo` expose remaining World time.
 
+## Recovered Nova extension source
+
+`DT_ReactionExtendDataTable` row `1070` binds `Buff_Mitsuki070_Passive1` to an infinite Nova attachment. The end listener requests the finite damage carrier with a one-second duration and .3-second period. The current Global damage export labels the Psyche packet Category A. The simulation treats the passive as separate reaction follow-up damage. Native interaction with Normal-only modifiers remains uncertain.
+
 ## Research inputs and limits
 
 - Staccato currently schedules four blasts in a fixed two-second ride. A scripted Critical Dodge during the ride can schedule four extra bullets at +.2, +.4, +.6 and +.8 seconds. Field exit or a different cast stops pending ride blasts. The finite ride selects its ordinary or powered blasts from the Cadenza deadline captured at entry. The public held-movement entry, sustained loop, stamina drain and release recovery are absent. The native montage has eight blasts per 2.066667-second loop after .958333 seconds of entry. The 38/s display value and the .6866 executor coefficient still need a native unit conversion.
 - The fixed public profile does not model pre-contact Skill cancellation and its short cooldown, native projectile travel, or contact-dependent hitstop. The two-second Legato reset rule, buff refresh policy and projectile recipient selection are modeling choices.
 - The client data gives the packet values. Live native eligibility for resource grants, the ordinary-to-powered projectile arbitration, and Crescendo's omitted expiration defaults remain unmeasured.
-
-## Recovered Nova extension source
-
-`DT_ReactionExtendDataTable` row `1070` binds `Buff_Mitsuki070_Passive1` to an infinite Nova attachment. The end listener requests the finite damage carrier with a one-second duration and .3-second period. The current Global damage export labels the Psyche packet Category A. The simulation treats the passive as separate reaction follow-up damage. Native interaction with Normal-only modifiers remains uncertain.
-
-## Relative combat timer binding
-
-Canon Chorus uses action completion for cinematic release. Its native release marker is unresolved. [Shared clocks](../../shared/clocks-and-action-timing.md)
-
-Source inputs include `DT_PlayerPackData`, `DT_MitsukiEffectFigure`, `1070AwakenEffect`, and the `Mitsuki_Melee1/2/3/4`, `Mitsuki_Skill_001`, `Mitsuki_UltraSkill`, `Mitsuki_QTE`, `Mitsuki_EvadeBranch`, `Mitsuki_PerfectEvadeAtk` and `Mitsuki_AirAttackEnd` montages. [Rust checks](../../../../crates/content/src/simulation/tests/aurelia_actions.rs)

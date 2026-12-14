@@ -1,105 +1,83 @@
-# Distribution requirements
+# Distribution
 
 ## Purpose
 
-Defines reproducible native and browser distribution, artifact-specific attribution and explicit publication authorization.
+Build reproducible [native](../../../docs/NATIVE_DISTRIBUTION.md) and [Studio](../../../docs/BROWSER_DISTRIBUTION.md) artifacts and control release and publication.
 
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+## Release criteria
+
+Apply the [baseline and rolling data policy](../product-scope/reference.md#first-usable-baseline) to the supported roster and scenarios. Check continuing builds, equipped effects, omissions, independent damage and event calculations, failed comparisons, replay and [native/WASM parity](../wasm-transport/spec.md). Exercise editing, import, export, cancellation, limits, accessibility, mobile layout and offline failures in [Chrome](../../../docs/BROWSER_PERFORMANCE.md). Review dependencies, evidence and artwork for each package. Exclude unresolved material. MIT covers original code only.
 
 ## Requirements
 
 ### Requirement: Reproducible artifacts
 
-Distributable artifacts SHALL retain executable reproduction instructions, current engine and input identities, required notices and supported target limits. Reproduction on a supported machine SHALL use checkout-relative paths and documented prerequisites without depending on the author's private configuration or filesystem layout.
+Artifacts SHALL include reproduction steps, current engine and input identities, notices and target limits. Commands SHALL use portable paths and pinned prerequisites.
 
-#### Scenario: Fresh portable checkout
-- **GIVEN** a supported target has the documented pinned tools and product inputs
-- **WHEN** the documented artifact workflow runs in a fresh checkout
-- **THEN** it can reproduce the artifact and its required identities and notices
-
-#### Scenario: Relocated checkout without author configuration
-- **GIVEN** a fresh checkout is placed in a different directory containing spaces and has no local supplements or private environment file
-- **WHEN** the documented setup and focused tooling checks run with their prerequisites available
-- **THEN** paths resolve within that checkout and no original installation directory, proxy endpoint or credential literal is required
+#### Scenario: Relocated checkout
+- **WHEN** a fresh supported checkout in a path containing spaces has no private settings
+- **THEN** build and verification resolve inputs and notices without machine-specific paths, proxies or credentials
 
 ### Requirement: Explicit publication
 
-Publication, deployment and release tagging SHALL require explicit user authorization beyond local build and validation.
+Release tags, publication and deployment SHALL require explicit user authorization.
 
-#### Scenario: Locally validated artifact
-- **GIVEN** an artifact passes local checks but publication has not been authorized
-- **WHEN** local work completes
-- **THEN** the artifact remains available for review without being published
+#### Scenario: Local validation
+- **WHEN** an artifact passes without publication authorization
+- **THEN** keep it local
 
 ### Requirement: Main-history Pages deployment selection
 
-Studio Pages deployment SHALL run automatically on tag pushes and support manual dispatch from main with an optional exact tag name. A selected tag MUST resolve to a commit reachable from fetched main. Dispatch without a tag SHALL build the latest fetched main commit. Invalid selections SHALL stop before publication. Ordinary branch pushes SHALL NOT trigger deployment.
+The [Pages workflow](../../../.github/workflows/deploy-pages.yml) SHALL deploy on tag pushes and manual dispatch from main. A supplied tag SHALL resolve by exact name to a commit reachable from fetched main. Invalid selections SHALL fail before publication without fallback.
 
-#### Scenario: Push a main-history tag
-- **GIVEN** a lightweight or annotated tag resolves to a commit in main's history
-- **WHEN** that tag is pushed
-- **THEN** the deployment builds exactly its resolved commit and supplies the tag as Studio's identifier
-- **AND** the commit need not be the current main tip
+#### Scenario: Tagged build
+- **WHEN** a pushed or manually selected lightweight or annotated tag points to any commit in main history
+- **THEN** build that commit and display the tag
 
-#### Scenario: Dispatch a tagged version
-- **GIVEN** manual dispatch selects main and names an existing tag whose commit belongs to main's history
-- **WHEN** deployment resolves its source
-- **THEN** it builds that tag's exact commit and supplies that tag as Studio's identifier
-- **AND** the input is resolved as a tag rather than as an arbitrary branch or revision expression
+#### Scenario: Blank manual tag
+- **WHEN** a main dispatch omits the tag
+- **THEN** build fetched main and display its short hash even if tagged
 
-#### Scenario: Dispatch the latest main
-- **GIVEN** manual dispatch selects main and leaves the tag input blank
-- **WHEN** deployment fetches and resolves main
-- **THEN** it builds that fetched tip and displays its short commit hash without a branch prefix
-- **AND** a tag already attached to the commit does not replace the hash
+#### Scenario: Invalid selection
+- **WHEN** dispatch uses another branch or a tag is missing, invalid, non-commit or outside main history
+- **THEN** reject the selection
 
-#### Scenario: Reject an ineligible selection
-- **WHEN** a pushed or requested tag is missing, does not resolve to a commit, or points outside main's history, or manual dispatch selects a branch other than main
-- **THEN** the run reports the ineligible selection and does not publish a Pages artifact
-- **AND** it does not fall back silently to main or another version
-
-#### Scenario: Push an ordinary branch commit
-- **WHEN** main or another branch receives an ordinary commit push without a tag push
-- **THEN** this deployment workflow is not triggered automatically
+#### Scenario: Branch push
+- **WHEN** an ordinary commit is pushed without a tag
+- **THEN** do not trigger deployment
 
 ### Requirement: Single-job Studio Pages delivery
 
-The Pages workflow SHALL build and deploy Studio in one job without running test suites, checkpoint or team DPS recalculation. Publication SHALL retain current WASM, committed Team list outcomes with their recorded calculation identities, required notices and offline assets. Delivered URLs SHALL work beneath `/ntesim-dev/`. A build failure SHALL prevent deployment of replacement contents.
+One job SHALL install pinned prerequisites, build Studio, upload and deploy the site without tests, checkpoint or DPS recalculation.
 
-#### Scenario: Prepare and publish a version
-- **WHEN** a valid tag or manual deployment runs
-- **THEN** one job installs documented pinned build prerequisites, builds the browser site, uploads its contents and deploys them to GitHub Pages
-- **AND** it does not invoke native, frontend, transport or browser test suites
-- **AND** it reuses committed Team list outcomes without recalculating DPS
-- **AND** saved failed, incomplete or unsupported outcomes remain unavailable according to the existing Studio requirements
+#### Scenario: Project subpath
+- **WHEN** Studio loads or reloads under `/ntesim-dev/`
+- **THEN** resolve assets, both WASM modules, Workers, notices and offline updates under that path
 
-#### Scenario: Serve the project subpath
-- **GIVEN** the generated site is hosted at `https://aculeasis.github.io/ntesim-dev/`
-- **WHEN** a viewer loads or reloads Studio
-- **THEN** application assets, engine WASM, codec WASM, Worker and offline update resources resolve beneath that site path
+#### Scenario: Saved outcomes
+- **WHEN** the job builds current WASM
+- **THEN** retain committed Team list outcomes, unavailable states and calculation identities
 
-#### Scenario: Build fails before deployment
-- **WHEN** source resolution or a required build/preparation/upload step fails
-- **THEN** no deployment step publishes incomplete replacement site contents
+#### Scenario: Build failure
+- **WHEN** resolution, preparation, build or upload fails
+- **THEN** skip deployment
 
 ### Requirement: GitHub deployment build CPU policy
 
-GitHub-hosted Studio deployment builds SHALL be able to use all CPUs available to their runner without the local four-CPU cap. Ordinary local tools and validation SHALL retain the shared four-CPU limit. The deployment exception SHALL NOT become the default for local invocations.
+Only GitHub Pages builds SHALL opt into runner CPU availability. All invocations SHALL preserve smaller caller limits.
 
-#### Scenario: Build on GitHub runner
-- **GIVEN** a GitHub-hosted deployment runner exposes more than four CPUs
-- **WHEN** the deployment job compiles WASM and prepares the site and Team list
-- **THEN** build tools and children can use the available CPUs without project-imposed four-CPU affinity or default worker caps
+#### Scenario: Runner
+- **WHEN** both `GITHUB_ACTIONS=true` and `NTESIM_BUILD_CPUS=all` are set for deployment
+- **THEN** leave runner affinity and pool defaults unrestricted by the project
 
-#### Scenario: Build and validate locally
-- **WHEN** ordinary build tools or validators run locally
-- **THEN** the existing shared four-CPU cap and any smaller caller-provided limits remain enforced
+#### Scenario: Local checks
+- **WHEN** either condition is absent
+- **THEN** share at most four logical CPUs with child processes
 
 ### Requirement: Studio hosting documentation
 
-README SHALL link to `https://aculeasis.github.io/ntesim-dev/`. Deployment documentation SHALL describe main/tag selection, manual inputs and required Pages settings.
+README SHALL link to [Studio](https://aculeasis.github.io/ntesim-dev/). Deployment instructions SHALL cover manual inputs and version selection.
 
-#### Scenario: Configure Pages deployment
-- **WHEN** a maintainer follows the deployment documentation
-- **THEN** it identifies GitHub Actions as the Pages source and explains main/tag selection
-- **AND** it describes environment rules admitting main dispatches and intended tag events
+#### Scenario: Configure Pages
+- **WHEN** a maintainer follows the guide
+- **THEN** it specifies GitHub Actions as source and environment rules for main and intended tag refs

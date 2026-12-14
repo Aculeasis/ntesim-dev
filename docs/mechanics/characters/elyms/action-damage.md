@@ -1,10 +1,12 @@
-# Elyms (`character:1090`, `090_elyms` / `曳尔沐`) Action, Mechanics, and Damage Dossier
+# Elyms
 
-The installed `elyms-current` exports bind the ordinary and Crosstalk chains, redirect Skills, both Ultimates, and their secondary actions to the montages below. The saved export manifest identifies the assets but leaves the exact installed hotfix unresolved.
+`character:1090` · Cosmos · Crosstalk and Connection Strength
+
+[Damage](#2-damage-packets-dt_skilldamagedata-and-action-totals) · [Timing](#4-montage-timing-timer-pauses-htgacomponent_abilitygamepaused-hitpause-and-ranges) · [Effects](#5-core-state-machine-buffs-passives-and-awakenings) · [Costs and resources](#3-cooldowns-costs-and-dt_elymseffectfigure)
+
+Elyms appears as `090_elyms` / `曳尔沐` in the client. The installed `elyms-current` exports bind the ordinary and Crosstalk chains, redirect Skills, both Ultimates, and their secondary actions to the montages in the timing table. The saved export manifest identifies the assets but leaves the exact installed hotfix unresolved.
 
 Signature weapon: [Echoes on Hold (`weapon:fork_elyms`)](../../weapons/echoes-on-hold/passive.md).
-
----
 
 ## 1. Identity, Base Stats, and Ability Progression
 
@@ -19,8 +21,6 @@ Signature weapon: [Echoes on Hold (`weapon:fork_elyms`)](../../weapons/echoes-on
   - Proactive (`AbilityIndex 1..4`): `GA_Elyms_Melee` (Normal Attack / Crosstalk / Branch / Aim / Plunge; tag `Ability.Melee`), `GA_Elyms_Skill` (Counting Electric Sheep: *The Ones Who Left*, *Intermittent Existence*, *Goodbye to You*; tag `Ability.Skill`), `GA_Elyms_UltraSkill` (+ `GA_Elyms_UltraSkillB` ST override; *Do You Get Deja Vu*; tag `Ability.UltraSkill`), `GA_Elyms_QTE` (*I'm Here*, Support Skill).
   - Passive: `GA_Elyms_Passive1` -> `Buff_Elyms_Passive1` (*Relay Node* / `中继节点`), `GA_Elyms_Passive2` -> `Buff_Elyms_Passive2` (*Pity System* / `保底机制`, unlocked at `RequireTupoLevel = 4`).
   - Non-combat Peculiarity: `GA_Elyms_Passive3` (*You There?* / `在吗在吗`).
-
----
 
 ## 2. Damage Packets (`DT_SkillDamageData`) and Action Totals
 
@@ -88,12 +88,10 @@ All Elyms damage GEs set legacy `DamageElementType = None` in `DT_SkillDamageDat
 | `Remembrance` AoE 1 proc (x4 hits) / 6 procs | 108.0% / 648.0% (Strong: 1296.0%) | 216.0% / 1296.0% (Strong: 2592.0%) | 233.2% / 1399.2% (Strong: 2798.4%) | 1.700 / 10.200 | 2.800 / 16.800 | 0.300 / 1.800 |
 | `Remembrance` ST 1 proc (x4 hits) / 6 procs | 120.0% / 720.0% (Strong: 1440.0%) | 240.0% / 1440.0% (Strong: 2880.0%) | 259.2% / 1555.2% (Strong: 3110.4%) | 1.700 / 10.200 | 2.800 / 16.800 | 0.300 / 1.800 |
 
----
-
 ## 3. Cooldowns, Costs, and `DT_ElymsEffectFigure`
 
 - **Cooldowns (`CoolDwonCurveTable`):**
-  - `GA_Elyms_Skill = 16.0s` (Lv1..7). Only base `Skill1` (*The Ones Who Left*) pays this cooldown (`CoolDown.Player.Skill.ShortPress`). Both `Buff_Elyms_PowerE1Dur` and `Buff_Elyms_PowerE2Dur` set `bIgnoreCoolDown = true` on `GA_Elyms_Skill` via `HTAssignAbilityExtraInfoGEComponent`, so `Skill2` (*Intermittent Existence*) and `Skill3` (*Goodbye to You*) ignore and do not wait on the 16s cooldown.
+  - `GA_Elyms_Skill = 16.0s` (Lv1..7). Only base `Skill1` (*The Ones Who Left*) pays this cooldown (`CoolDown.Player.Skill.ShortPress`). Both `Buff_Elyms_PowerE1Dur` and `Buff_Elyms_PowerE2Dur` set `bIgnoreCoolDown = true` on `GA_Elyms_Skill` via `HTAssignAbilityExtraInfoGEComponent`, so `Skill2` (*Intermittent Existence*) and `Skill3` (*Goodbye to You*) ignore and do not wait on the 16 s cooldown.
   - `GA_Elyms_UltraSkill = 20.0s`, `GA_Elyms_UltraSkillB = 20.0s`.
 - **Costs (`DT_GameplayAbilityCostData`):**
   - `GA_Elyms_Evade`: `GAStrengthCost = 15.0` stamina.
@@ -110,8 +108,6 @@ All Elyms damage GEs set legacy `DamageElementType = None` in `DT_SkillDamageDat
   - `ElymsPas2Def = 0.1` (`Buff_Elyms_Passive2` -> `+10% CritDamageBase`).
   - Passive 1 (`Relay Node`): `Reaction_GuangLingXiang5_DamageUpCosmosBase_1090 = 0.0375` / `Time = 30.0s` and Remora `7.5s` / `7.0s` ICD are confirmed from localized descriptions (`Elyms_SkillDes`) and `Buff_Elyms_Passive1` / native `ElymsLogicObj`; note `DT_ReactionEffectFigure` / `DT_ReactionExtendDataTable` row `1090` is **not yet extracted** into `tables_extracted.json`.
   - Awakenings (with `.uexp` attribute-name traps verified): `ElymsLv1DamUp = 0.1` (`ElymsLv1Dur = 20.0s`), `ElymsLv2CritDamageUp = 0.05` (actually modifies **`DefIgnore`** on `Buff_Elyms_PowerE2DamUp`, gated by `Con_Elyms_Lv2`), `ElymsLv3ExtraQCoefModify = 0.3`, `ElymsLv4Def = 0.2` (`ElymsLv4DefDur = 20.0s`, actually modifies **`CritDamageBase`** on `Buff_Elyms_Level4_1`), `ElymsLv5ECoefModify = 1.0`, `Elyms_Lv5CD = 30.0s`, `ElymsLv6XieTongDamUp = 0.25` (`ElymsLv6XieTongDamUpDur = 20.0s`), `ElymsLv6ExtraXiShu = 1.0`, `ElymsLvExtraPenetrateGeneral = 0.12` (`DamagePenetrate*`). (Unused/zero rows: `ElymsLv1Mag = 0.0`, `ElymsLv3Reaction1/6 = 0.0`, `ElymsLv6ExtraXieTongCoefModify = 0.0`.)
-
----
 
 ## 4. Montage Timing, Timer Pauses (`HTGAComponent_AbilityGamePaused`), HitPause, and Ranges
 
@@ -145,11 +141,11 @@ Unlike standard characters that only attach `HTGAComponent_AbilityGamePaused` to
 | `Elyms_Melee2` | `10.0s` | `0.163746`, `0.261461` (`Melee.2` x2) | `JumpSection` `Melee3` at `0.083026` (`nFrame=25`); Jump `0.282946`, Skill `0.459984`, Move `0.779794`, EndAbility `0.788579`, AnySkill `1.084427` |
 | `Elyms_Melee3` | `4.1666665s` | `0.337874`, `0.624525` (`Melee.3` x2), `0.835709` (`Melee.3_1`) | `JumpSection` `Melee4` at `0.084604` (`nFrame=65`); Jump `1.079452`, Skill `1.274223`, AnySkill `1.598623`, Move `1.598705`, EndAbility `2.018442` |
 | `Elyms_Melee4` | `7.8333335s` | `0.086976`, `0.307586`, `0.516182` (`Melee.4` x3); `0.194800`, `0.411490` (`Melee.4_1` x2) | `JumpSection` `Melee5` at `0.081980` (`nFrame=28`); Jump `0.178466`, AnySkill `0.812723`, Skill `0.955727`, Move `1.966649`, EndAbility `2.104604` |
-| `Elyms_Melee5` | `4.3333335s` | `0.605117` (`Melee.5` + HitPause), **`0.632180` (`Melee.Elyms.AddE` -> grants `PowerE1Dur` 12s)** | Jump `0.769057`, AnySkill `1.038993`, Move `1.295037`, EndAbility `1.305152` |
+| `Elyms_Melee5` | `4.3333335s` | `0.605117` (`Melee.5` + HitPause), **`0.632180` (`Melee.Elyms.AddE` -> grants `PowerE1Dur` 12 s)** | Jump `0.769057`, AnySkill `1.038993`, Move `1.295037`, EndAbility `1.305152` |
 | `Elyms_Branch1` | `4.1666665s` | `0.070101` (`Branch.1`), `0.180677` (`Branch.2`), `0.314019` (`Branch.1`), `0.533002` (`Branch.3` + HitPause) | Jump `0.549787`, EndAbility `0.649976`, AnySkill/Move `0.650035` |
 | `Elyms_MeleeB1` / `MeleeBPre` / `AppearMeleeB` | `3.0s` | `0.164788` (`Melee.1`), `0.355115` (`Melee.1_1`) | `JumpSection` `MeleeB2` at `0.084604` (`nFrame=22`); Skill `0.452851`, AnySkill `0.570405`, Move `0.984953`, Jump and EndAbility `1.001050` |
 | `Elyms_MeleeB2` | `3.0s` | `0.165958`, `0.301134` (`Melee.2` x2); `0.232924`, `0.365986` (`Melee.2_1` x2) | `JumpSection` `MeleeB3` at `0.081980` (`nFrame=18`); Skill `0.383873`, AnySkill `0.549281`, Jump `0.561142`, EndAbility `1.060205`, Move `1.067342` |
-| `Elyms_MeleeB3` | `4.116667s` | `0.148066`, `0.247854`, `0.380905` (`Melee.3` x3), **`0.617396` (`Melee.Elyms.AddE` -> grants `PowerE2Dur` 6s)**, `0.665314` (`Melee.3_1`) | AnySkill/Jump `0.933511`, Skill `0.943447`, Move `1.415258`, EndAbility `1.508954` |
+| `Elyms_MeleeB3` | `4.116667s` | `0.148066`, `0.247854`, `0.380905` (`Melee.3` x3), **`0.617396` (`Melee.Elyms.AddE` -> grants `PowerE2Dur` 6 s)**, `0.665314` (`Melee.3_1`) | AnySkill/Jump `0.933511`, Skill `0.943447`, Move `1.415258`, EndAbility `1.508954` |
 | `Elyms_AimFire` | `0.75s` | `0.048313` (`Branch.7` projectile) | Jump/AnySkill `0.146353` |
 | `Elyms_AirAttackEnd` | `4.4s` | `0.050169` (`AirAttack.1`) | Jump `0.123557`, AnySkill `0.255141`, Move `0.749160`, EndAbility `0.766767` |
 | `Elyms_PerfectEvadeAtk` | `4.95s` | `0.182751` (`Melee.1`), `0.651798` (`EndAbilitySkill` buffer cleanup) | Jump/Skill `0.0`, AnySkill `0.387993`, EndAbility `0.651818`, Move `0.652065` |
@@ -179,8 +175,6 @@ Unlike standard characters that only attach `HTGAComponent_AbilityGamePaused` to
   - `XieTongA`: Sphere `r=1000`, `MaxCount=10`; `XieTongB`: Sphere `r=1000`, `MaxCount=1`.
   - `SearchRange_Elyms_XieTong`: Sphere `r=1500`, `MaxCount=1`.
 
----
-
 ## 5. Core State Machine, Buffs, Passives, and Awakenings
 
 ### 5.1 Connection Strength (`Buff_Elyms_Authority`), Optical Illusion, and Skill Redirect Flow
@@ -192,7 +186,7 @@ Unlike standard characters that only attach `HTGAComponent_AbilityGamePaused` to
 2. **`GA_Elyms_Skill` Redirect Logic:**
    - **At Weak without `PowerE1Dur`:** Casts **`The Ones Who Left` (`Skill1`)** -> puts `GA_Elyms_Skill` on `16.0s` CD -> `Buff_Elyms_QRecoverEnergy` adds **`+100` Cycle Energy** (instant Cycle readiness), `AddE` (`0.818769s`) grants `Buff_Elyms_PowerE1Dur` (`12.0s`, `bIgnoreCoolDown=true`).
    - **With `PowerE1Dur` (`12s`, only valid while NOT having `Authority`):** Casts **`Intermittent Existence` (`Skill2`)** -> removes `PowerE1Dur`, triggers `AbilityGamePaused` (`1.719655s`), `0.605117s` applies `Authority` (`Weak -> Medium`, or `-> Strong` at R3) and calls `RefreshUltraSkill`.
-   - **At Medium or Strong without `PowerE2Dur`:** Can still cast **`The Ones Who Left` (`Skill1`)** if off its 16s CD to refill `100` Cycle Energy (however `PowerE1Dur` cannot apply while `Authority` is active, per `Con_Elyms_NotHaveAuthorityBuff`), which explains why C0 rotation is `QTE (Weak->Med) -> E (Skill1, +100 Cycle) -> Crosstalk B1-B3 -> E (Skill3, Med->Strong) -> Q`!
+   - **At Medium or Strong without `PowerE2Dur`:** Can still cast **`The Ones Who Left` (`Skill1`)** if off its 16 s CD to refill `100` Cycle Energy (however `PowerE1Dur` cannot apply while `Authority` is active, per `Con_Elyms_NotHaveAuthorityBuff`), which explains why C0 rotation is `QTE (Weak->Med) -> E (Skill1, +100 Cycle) -> Crosstalk B1-B3 -> E (Skill3, Med->Strong) -> Q`!
    - **With `PowerE2Dur` (`6s`, requires `Authority`):** Casts **`Goodbye to You` (`Skill3`)** -> removes `PowerE2Dur`, triggers `AbilityGamePaused` (`1.719655s`), consumes all `Optical Illusion` stacks (`+100%` `CoefModify` per stack), adds consumed count to `TotalPowerE2ConsumedStack` (`max 4`), advances `Medium -> Strong`, and calls `RefreshUltraSkill`.
 3. **Ultimate (`Do You Get Deja Vu`) & Coordinated Attack (`On the Line` / `Remembrance`):**
    - Skill2, Skill3, and QTE invoke `RefreshUltraSkill`, which checks `RefreshUltraSkillRange` at that action. A scan of one living target selects single-target `GA_Elyms_UltraSkillB`; any other count selects AoE `GA_Elyms_UltraSkill`. The Ultimate uses the last scan and always uses AoE at Weak Connection.
@@ -222,6 +216,10 @@ Unlike standard characters that only attach `HTGAComponent_AbilityGamePaused` to
   - `GA_Elyms_PerfectEvade` and `GA_Elyms_XieTongSkillB` contain dormant cloned `Zankou` (`Buff_Zankou_Level1_C` / `SpreadDotDamage`) checks in `OnReceiveEvent`; they never trigger on Elyms and fall through cleanly to `GA_MontageBase_C::OnReceiveEvent`.
   - Several community web guides misnumber or swap awakenings (e.g., `neverness.gg` places `R3`'s Weak -> Strong jump in `A2`, while some guides mix up `R3` and `R6`). Always follow `1090AwakenEffect` + `elyms_locres_en.json`. *(Also note `A1` / `A6` stack tracking and `R3` Weak -> Strong without `A3` follow canonical individual awakening rules: `R3` without `A3` triggers Weak -> Med `+1` Optical Illusion and Med -> Strong `+0`, remaining capped at `1`.)*
   - `Elyms_Appear` (`1.45s`) transitions to `AppearMelee` / `AppearMeleeB` at `0.049422s` (`nFrame=12`); `Elyms_PerfectEvadeFront` (`1.6333s`) / `Back` (`3.4833s`) jump to `PerfectEvadeAtk` (`4.95s`, `fDelayTriggerTime=0.033s`). `Buff_Elyms_BackendManagement` also carries a `BUFF_EVENT_APPLY_REACTION` / `BUFF_LEAVE_BATTLE` self-remove entry in JSON alongside its 6-trigger limit.
+
+## Live rotation checks
+
+Read `.elyms.res.connection`, `.elyms.res.optical_illusion` and `.elyms.res.consumed_stacks` separately. Consuming Optical Illusion stores the count for the next eligible Ultimate. `.elyms.power_e1.active` and `.elyms.power_e2.active` report the two redirect permissions. `.elyms.res.on_the_line` counts remaining triggers. The [two-cycle rotation](../../../../crates/content/src/simulation/tests/elyms_actions.rs) checks these values alongside Skill and Burst readiness.
 
 ## Implementation references
 

@@ -2,9 +2,7 @@
 
 ## Purpose
 
-Defines bounded execution, checked arithmetic, causal ordering and auditable partial failure without fabricated success.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Bound simulation work and preserve the cause and committed state of [partial executions](reference.md).
 
 ## Requirements
 
@@ -17,7 +15,7 @@ Execution SHALL enforce declared work, event and absolute elapsed-time limits in
 - **WHEN** advancement is requested
 - **THEN** the limit is reported without settling an extra event
 
-#### Scenario: Execution within extended limits
+#### Scenario: Default limit boundaries
 - **GIVEN** a scenario with relative duration up to 3,600 seconds and up to 100,000 events
 - **WHEN** execution runs without overriding default safety limits
 - **THEN** preflight checks and execution accept the scenario without rejecting the declared duration or event count
@@ -56,7 +54,7 @@ A rejected operation SHALL preserve the state covered by its transaction and ret
 
 ### Requirement: Readable execution limit diagnostics
 
-Script operation, event and absolute time-limit diagnostics SHALL identify the exhausted resource and numeric limit in readable units. Diagnostics SHALL distinguish absolute safety limits from relative completion and script work. Early rotation exhaustion SHALL NOT claim a time limit was reached. Typed causes, source locations and incomplete status SHALL survive native and WASM transport.
+Script operation, event and absolute time-limit diagnostics SHALL identify the exhausted resource and numeric limit in readable units. Diagnostics SHALL distinguish absolute safety limits from relative completion and script work. Scheduled victory runs that exhaust their queue without a source endpoint SHALL distinguish exhaustion from an elapsed limit. Typed causes, source locations and incomplete status SHALL survive native and WASM transport.
 
 #### Scenario: Script operation budget is exhausted
 - **GIVEN** a trial consumes its configured script operation budget
@@ -73,10 +71,11 @@ Script operation, event and absolute time-limit diagnostics SHALL identify the e
 - **WHEN** further advancement is required
 - **THEN** its diagnostic identifies the absolute combat-time limit in seconds and explains that victory was not reached
 
-#### Scenario: Rotation ends before victory
-- **GIVEN** a victory rotation and its pending effects end before the combat-time limit with living targets
+#### Scenario: Scheduled work ends before victory
+- **GIVEN** a scheduled victory request without `source_exhausted` runs out of actions and effects before the safety limit with living targets
 - **WHEN** the run is finalized
-- **THEN** its diagnostic explains that the rotation ended without victory rather than claiming that the time limit elapsed
+- **THEN** it reports `VICTORY_NOT_REACHED` due to exhausted work and remains incomplete
+- **AND** a [live script](../script-execution/spec.md) reaching its declared rotation endpoint can complete with surviving targets
 
 #### Scenario: Absolute cap precedes relative completion
 - **GIVEN** `stop=time` has not reached its relative duration when the absolute safety cap is exhausted

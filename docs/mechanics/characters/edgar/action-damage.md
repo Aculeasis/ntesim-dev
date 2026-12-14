@@ -1,5 +1,9 @@
 # Edgar
 
+`character:1021` · Cosmos · Keys and Wake healing
+
+[Damage](#damage-energy-esper-cycle-and-break) · [Timing](#action-timing) · [Effects](#healing-passives-and-upgrades) · [Limits](#modeling-limits)
+
 Edgar (`character:1021`) deals Cosmos damage. The build-backed combat model uses `edgar.full_kit_v1`.
 
 ## Damage, energy, Esper Cycle and Break
@@ -50,6 +54,10 @@ The October and installed Global PC exports bind `GA_Edgar_Melee` to `Edgar_Mele
 
 `GA_Edgar_QTE` inherits the start switch restriction from `GA_QTEBase`, and `Edgar_QTE` supplies a `BP_CantChangePlayerNS` end at 1.336149 s. The owner action clock projects that boundary through the .210 s connected pause. The explicit notify supplies a lower bound. The direct switch keeps the 1.393653 s completion fallback, projected on the same clock, while the inherited restriction's full release rule remains unresolved. Grounded or entry Normal, landing, Dodge and Riposte keep their individual completion fallbacks. Source timing provisionally uses the tap Jump opening at 928624 µs or the selected hold's Jump deadline at its release. The hold and release use Edgar's original cast clock. The Loop has no verified native switch opening. The World switch cooldown and incoming Support qualification are checked separately.
 
+## Relative combat timer binding
+
+The Burst cinematic releases at `Edgar_UltraSkill` Common.EndAbilitySkill, 3.402224 montage seconds. Use the [shared cinematic clock](../../shared/clocks-and-action-timing.md) for cancellation and overlap.
+
 ## Healing, passives and upgrades
 
 Skill rescans living injured party members per heal request and selects lowest current HP, with party order breaking ties. Burst's field heals the active living actor. Both use `flat(talent) + ratio(talent) × Edgar's live Max HP`, followed by healing modifiers and HP clamping. At talent 1 the Skill uses `300 + .014 × Max HP` and the field uses `350 + .011 × Max HP`. Actual healing, attempted healing and overheal are available to equipment callbacks.
@@ -77,7 +85,3 @@ The field persists through ordinary switches. Healing ticks start after 1 World 
 - Native range, movement and the precise plunge height curve are outside the stationary-dummy model. Target positioning and field radius cannot remove specific actors from healing or A6 coverage.
 
 Client references are `DT_SkillDamageData`, `DT_EdgarEffectFigure`, `1021AwakenEffect`, `GA_Edgar_*`, the `Edgar_*` montages, `Buff_CommonEvade_Property`, `Buff_ExtremeEvade_Property`, `Buff_ExtremeEvade_EnergyAdd`, `BP_EdgarUltraSkillField`, `Calc_Edgar_Passive1` and `Calc_Edgar_Level6Extra_Charge`. [Consumed damage rows](../../../../crates/data/src/native_damage/edgar.rs) · [Action timing](../../../../crates/content/src/characters/edgar/clock/profile.rs)
-
-## Relative combat timer binding
-
-The Burst cinematic releases at `Edgar_UltraSkill` Common.EndAbilitySkill, 3.402224 montage seconds. Use the [shared cinematic clock](../../shared/clocks-and-action-timing.md) for cancellation and overlap.

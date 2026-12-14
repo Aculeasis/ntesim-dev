@@ -1,282 +1,207 @@
-# development-workflow Specification
+# Development workflow
 
 ## Purpose
-Defines how the project delivers tracked OpenSpec changes and direct fixes without a parallel queue or readiness ledger.
+
+Define when to use [direct maintenance or a tracked change](../../../docs/DEVELOPMENT.md) and how to verify delivery.
 
 ## Requirements
 
 ### Requirement: Selected resumable change
 
-New capabilities, simulation mechanics changes, and material changes to behavior, public contracts, architecture, or tooling SHALL keep their scope, design, behavioral deltas and verifiable tasks in one selected OpenSpec change. Continuation SHALL resume the selected change. When direct maintenance discovers work that needs this workflow, the selected change SHALL cover that concrete work. Independent maintenance MAY proceed directly.
+New capabilities or mechanics, unresolved modeling choices and material changes to behavior, contracts, architecture or tooling SHALL use one selected OpenSpec change with scope, design, applicable deltas and verifiable tasks in `tasks.md`.
 
-#### Scenario: Continue after interruption
-- **GIVEN** a selected change has unfinished tracked tasks
-- **WHEN** work resumes after an interruption
-- **THEN** the agent reads the saved artifacts and continues those tasks
+#### Scenario: Resume work
+- **WHEN** an interrupted change resumes
+- **THEN** use `python tools/openspec.py view` for progress and resume unfinished tasks from the saved checklist
 
-#### Scenario: Discover a material change during a direct audit
-- **GIVEN** a requested audit began without a tracked change
-- **WHEN** a finding requires changing a public contract or simulation mechanic
-- **THEN** the resulting implementation work follows the tracked workflow for that finding
-- **AND** independent cleanup can continue directly
+#### Scenario: Audit finding
+- **WHEN** an audit reveals a material change
+- **THEN** track that finding separately and continue unrelated maintenance directly
 
 ### Requirement: Direct local fixes
 
-Requested audits, documentation maintenance, behavior-preserving refactors and local corrections MAY proceed directly across components as findings emerge. Direct edits SHALL receive applicable verification and diff review. When the intended contract is established, corrections to accepted requirements or references SHALL update the owning documents directly.
+Audits, documentation, behavior-preserving refactors and local corrections within an established contract MAY proceed directly. Maintainers SHALL verify changes and review the diff.
 
-#### Scenario: Sort an existing editor list
-- **WHEN** a local Studio fix changes the display order of an existing picker
-- **THEN** the fix can be delivered with a focused check and a direct spec update as needed, without opening or archiving a tracked change
-
-#### Scenario: Audit and consolidate across components
-- **WHEN** the user requests a review and cleanup whose exact findings are unknown upfront
-- **THEN** the review and confirmed behavior-preserving edits can proceed without a proposal or task list
-- **AND** confirmed specification and reference corrections can be made in place
+#### Scenario: Known mechanic
+- **WHEN** a local calculation disagrees with an unambiguous accepted rule
+- **THEN** correct the calculation and verify the regression directly, leaving accurate documentation intact
 
 ### Requirement: Single requirement ownership
 
-Accepted behavioral requirements SHALL live under openspec/specs, with linked detailed references and mechanics evidence; obsolete duplicate contracts and workflow ledgers SHALL be removed with their consumers updated.
+Each accepted requirement SHALL have one owner in `openspec/specs/`. Link to specialized formats, evidence and user guidance where needed.
 
 #### Scenario: Move a contract
-- **GIVEN** a current contract is migrated into a capability
-- **WHEN** the migration is delivered
-- **THEN** its current consumers resolve to that capability and the obsolete document is absent
+- **WHEN** a capability takes ownership
+- **THEN** update consumers and remove the obsolete contract and duplicate ledgers
 
 ### Requirement: Verification before completion
 
-Delivery SHALL run the applicable existing native, transport or browser checks and checkpoint, including strict OpenSpec validation; document validity SHALL remain distinct from simulator correctness.
+Delivery SHALL include affected checks and checkpoint, with strict validation for OpenSpec changes.
 
-#### Scenario: Tooling-only change
-- **GIVEN** a change modifies workflow documents and Python tooling without engine or web changes
-- **WHEN** checkpoint selects its checks
-- **THEN** document, OpenSpec and Python checks run without treating them as mechanics or browser acceptance
+#### Scenario: Tooling and specs only
+- **WHEN** checkpoint selects checks for Python tooling and OpenSpec edits
+- **THEN** run static, Python and OpenSpec checks without claiming simulator or browser acceptance
 
 ### Requirement: Complete archive
 
-A completed OpenSpec change SHALL synchronize its behavioral deltas into accepted specs and retain completed tracked tasks in its OpenSpec archive.
+Completed changes SHALL synchronize deltas and retain completed tasks in the archive.
 
-#### Scenario: Finish a behavioral change
-- **GIVEN** all tracked work and applicable checks have passed
-- **WHEN** the change is archived
-- **THEN** its accepted deltas are in the main specs and its archived task list has no unfinished checkboxes
+#### Scenario: Finish a change
+- **WHEN** all tasks and applicable checks pass and the change is archived
+- **THEN** accepted specs include its deltas and the archived checklist has no open tasks
 
 ### Requirement: Optional private development configuration
 
-Shared instructions SHALL identify one optional ignored location for machine-specific supplements without replacing or duplicating shared instructions. Private paths, permission grants, proxy endpoints and credentials SHALL remain outside versioned project inputs. Ordinary development checks SHALL work without private configuration.
+Shared setup and checks SHALL work without private settings. Local instructions and grants SHALL stay outside tracked inputs.
 
-#### Scenario: Checkout without local supplements
-- **GIVEN** a supported machine has the documented prerequisites and no private configuration
-- **WHEN** a developer follows shared instructions
-- **THEN** ordinary setup and checks do not require the author's directories, credentials or permission grants
+#### Scenario: Optional supplement
+- **WHEN** `.local/AGENTS.md` exists
+- **THEN** read it alongside the shared guide
 
-#### Scenario: Local instructions supplement shared rules
-- **GIVEN** optional local instructions exist in the documented ignored location
-- **WHEN** an agent starts work in this checkout
-- **THEN** it reads those supplements alongside the shared guide without requiring an override copy of that guide
+#### Scenario: Clean checkout
+- **WHEN** no local supplement exists
+- **THEN** ordinary checks need only documented prerequisites
 
 ### Requirement: Explicit external acquisition inputs
 
-Tools requiring a local client installation SHALL resolve its binary directory from an explicit environment setting and SHALL fail with an actionable configuration error before reading client files when that setting is missing or invalid. Explicitly selected environment files SHALL be parsed as data without shell execution or implicit variable expansion; inherited environment values SHALL take precedence.
+Client readers SHALL require an explicit valid binary directory. Environment files SHALL be opt-in literal data and inherited values SHALL win.
 
-#### Scenario: Missing client location
-- **WHEN** native acquisition is requested without a configured binary directory
-- **THEN** the tool names the required setting and does not probe an assumed installation
+#### Scenario: Missing or invalid directory
+- **WHEN** a reader lacks a valid setting
+- **THEN** name it and fail before reading client files or probing guessed paths
 
-#### Scenario: Environment file contains shell syntax
-- **GIVEN** an explicitly selected environment file contains a value with shell metacharacters
-- **WHEN** the command runner loads that file
-- **THEN** the value is passed literally to the child and no shell expression is executed
+#### Scenario: Shell syntax
+- **WHEN** a selected file contains shell metacharacters
+- **THEN** pass them literally without evaluation or substitution
 
 ### Requirement: Repository portability and privacy validation
 
-Checkpoint SHALL reject commit-eligible private configuration, machine-specific absolute paths and recognizable credential literals, reporting file, line and category without echoing the private value. Synthetic path-rejection fixtures and public attribution SHALL remain valid. Evidence metadata SHALL retain source identity without recording the developer's filesystem layout.
+Checkpoint SHALL reject commit-eligible private configuration, proxy literals, machine paths and recognizable credentials. Preserve source attribution, public notices and synthetic rejection fixtures.
 
-#### Scenario: Forced addition of ignored private configuration
-- **GIVEN** a local environment or permission file is forcibly added to Git
-- **WHEN** checkpoint validates repository inputs
-- **THEN** validation fails even though the file normally matches an ignore rule
+#### Scenario: Forced addition
+- **WHEN** an ignored local file is staged
+- **THEN** reject it even if normally ignored
 
-#### Scenario: Machine path in evidence metadata
-- **WHEN** source metadata contains a developer's absolute filesystem path
-- **THEN** checkpoint rejects it without printing that path's value
+#### Scenario: Evidence metadata
+- **WHEN** metadata includes a developer's absolute path
+- **THEN** report file, line and category without echoing the value
 
 ### Requirement: Justified capability retirement
 
-Cleanup SHALL establish the purpose, requirements and consumers of affected capabilities before removing them. Retained workflows SHALL migrate with their inputs, validation, tests and documentation. Material uncertainty about removal of a public capability SHALL be resolved with the user.
+Before retirement, maintainers SHALL identify purpose, requirements and consumers, migrate retained inputs, validation, tests and docs, and resolve material uncertainty about public removal with the user.
 
-#### Scenario: Command without internal callers
-- **GIVEN** a public command has no internal caller but serves a documented current user workflow
-- **WHEN** historical package dependencies are retired
-- **THEN** the workflow remains supported through current inputs
-- **AND** absence of internal callers alone does not justify deleting it
+#### Scenario: No internal callers
+- **WHEN** a documented public workflow has no internal caller
+- **THEN** preserve that workflow
 
-#### Scenario: Retired package-only interface
-- **GIVEN** review establishes that an interface serves only the retired package and no retained requirement or workflow needs it
-- **WHEN** that interface is removed
-- **THEN** its entry points, adapters, unused inputs and obsolete active documentation are removed together
+#### Scenario: Obsolete interface
+- **WHEN** only a retired package needs an interface
+- **THEN** remove its entry points, adapters, unused inputs and active docs together
 
 ### Requirement: Maintained tabular inputs
 
-Retained tabular presets and shared tabular test datasets SHALL be maintained as CSV files with concrete consumers, documented schemas and applicable provenance. Source files SHALL NOT contain handwritten copies of those datasets. Consumed combat constants SHALL remain typed Rust content.
+Shared tabular fixtures and presets SHALL use one CSV per dataset with documented schema, consumers and applicable provenance. Combat constants remain typed Rust.
 
-#### Scenario: Shared team dataset
-- **GIVEN** native, WASM or test consumers need the same team dataset
-- **WHEN** the maintained CSV changes
-- **THEN** those consumers read or bundle that file through their normal loading or build boundary
-- **AND** no duplicate dataset literal must be edited in implementation or test source
+#### Scenario: Shared dataset
+- **WHEN** a CSV changes
+- **THEN** all consumers load or bundle it without handwritten copies
 
-#### Scenario: Parser-specific literal
-- **GIVEN** a parser test checks a delimiter, malformed header or another isolated text-format case
-- **WHEN** its minimal input is authored
-- **THEN** a local literal is permitted without creating a shared preset catalog
+#### Scenario: Parser literal
+- **WHEN** a test isolates a malformed header or delimiter
+- **THEN** a minimal literal is sufficient
 
 ### Requirement: Bounded test execution and verifier boundaries
 
-Cleanup SHALL reduce redundant tests and target sixty seconds for core checks under the shared four-CPU limit, with measurement scope and prerequisites stated. Distinct retained guarantees SHALL remain checked at their owning boundary. Verifiers SHALL run without obsolete package directories or prior unversioned review receipts. Routine development SHALL NOT require DPS refresh.
+Core checks SHALL target 60 seconds under the shared four-CPU cap. Verifiers SHALL use maintained inputs without private acquisition files or saved verification results. Routine checks SHALL NOT refresh DPS.
 
-#### Scenario: Focused core check execution time
-- **GIVEN** a supported checkout with documented cache and build prerequisites
-- **WHEN** the selected core suites are profiled under the CPU limit
-- **THEN** measured execution time and suite scope are reported against the sixty-second target
-- **AND** distinct behavioral coverage is preserved even if the target remains unmet
+#### Scenario: Profile core checks
+- **WHEN** measuring the target
+- **THEN** report suite scope, prerequisites and elapsed time even if over budget
 
-#### Scenario: Verifier independence from ephemeral artifacts
-- **GIVEN** a clean checkout without previous cache review outputs
-- **WHEN** verification scripts in tools/ execute
-- **THEN** verifiers validate current code and maintained inputs without failing on missing legacy review receipts
+#### Scenario: Consolidate checks
+- **WHEN** a slow or duplicate verifier is removed
+- **THEN** preserve every distinct success, failure and incomplete case at its owning boundary
 
-#### Scenario: Independence from external site presets
-- **GIVEN** a checkout with required current inputs and no historical scrape directory
-- **WHEN** a retained workflow runs
-- **THEN** it uses maintained inputs without requiring the obsolete scrape layout
-- **AND** any retained data keeps its applicable source attribution
+#### Scenario: Clean checkout
+- **WHEN** verification starts in a fresh checkout
+- **THEN** maintained inputs and their attribution suffice
 
-#### Scenario: Consolidate redundant checks
-- **GIVEN** multiple tests or verifier scripts repeat the same behavior at overlapping boundaries
-- **WHEN** cleanup reduces the suite
-- **THEN** redundant cases are removed or combined into an existing owning boundary
-- **AND** each distinct required guarantee remains checked without one-for-one replacement of deleted tests
-
-#### Scenario: Preserve a distinct regression case
-- **GIVEN** a slow test or obsolete verifier checks a distinct failure or incomplete-result case for a retained capability
-- **WHEN** cleanup optimizes or retires that check
-- **THEN** the behavior remains verified at an appropriate existing boundary
-- **AND** lowering expected counts on a smaller success-only sample does not count as preserving that case
-
-#### Scenario: Local Studio source edit
-- **GIVEN** a structurally valid Studio catalog whose recorded engine or WASM source hash differs after a local edit
-- **WHEN** the development server, ordinary build or routine checks run
-- **THEN** source-hash disagreement alone neither blocks the operation nor triggers DPS recalculation
-- **AND** required structural validation remains active
+#### Scenario: Local Studio edit
+- **WHEN** only a saved result's source or engine hash is out of date
+- **THEN** keep structural checks active without blocking development or recalculating DPS
 
 ### Requirement: Focused checks follow maintained inputs
 
-Checkpoint SHALL select the affected existing validation and build boundaries when maintained data files change, including dependency fingerprints used for reusable checks. Checkpoint SHALL cache successful test results at the package boundary using upstream dependency closures, skipping passing packages whose sources and transitive dependencies are unchanged. Deleted obsolete configuration inputs SHALL NOT fail classification. New unsupported input categories SHALL remain rejected.
+Checkpoint SHALL select builds and validation by changed inputs. Rust success reuse SHALL depend on package sources, fixtures and transitive dependencies. New unsupported input categories SHALL fail.
 
-#### Scenario: Test fixture changes without Rust edits
-- **GIVEN** only a maintained crate-local CSV test fixture changes
-- **WHEN** checkpoint selects checks
-- **THEN** the owning test boundary is selected and its cached success depends on that CSV
-- **AND** unrelated browser and full regression suites are not selected solely for that fixture
+#### Scenario: Test fixture
+- **WHEN** a crate-local CSV fixture alone changes
+- **THEN** invalidate and run dependent tests without unrelated browser or full regression checks
 
-#### Scenario: Bundled CSV changes
-- **GIVEN** a maintained CSV is bundled into native or WASM artifacts
-- **WHEN** that CSV changes without an implementation source edit
-- **THEN** checkpoint selects the affected artifact rebuild and minimal applicable validation boundary
+#### Scenario: Bundled input
+- **WHEN** a bundled CSV changes
+- **THEN** rebuild affected artifacts and run their focused checks
 
-#### Scenario: Obsolete configuration deletion
-- **GIVEN** tracked files under the retired configuration directory are deleted
-- **WHEN** checkpoint classifies the deletion diff
-- **THEN** it selects applicable tooling validation without rejecting the deleted paths as new unknown inputs
-- **AND** introducing new files into that unsupported directory remains rejected
+#### Scenario: Deleted configuration
+- **WHEN** obsolete configuration is deleted
+- **THEN** allow deletion with applicable tooling checks and still reject new unsupported files there
 
-#### Scenario: Downstream Rust crate edit reuses passing upstream crate tests
-- **GIVEN** a previous checkpoint successfully validated all packages in a worktree
-- **WHEN** only a downstream crate changes without modifying its upstream dependency crates
-- **THEN** checkpoint reuses the successful test results of unchanged upstream packages
-- **AND** executes tests only for packages whose upstream dependency closures are affected
+#### Scenario: Downstream edit
+- **WHEN** only a downstream crate changes
+- **THEN** reuse valid upstream successes and test affected packages
 
 ### Requirement: Single maintained Studio preset source
 
-Studio preset definitions SHALL be maintained in `presets/studio/index.json` and its referenced `.nte` files. The derived browser bundle `web/src/generated/script-presets.json` SHALL be ignored by Git and absent from tracked repository inputs. Generating that bundle SHALL NOT require editing another copy of a preset.
+`presets/studio/index.json` and its `.nte` files SHALL be the sole maintained preset sources. Git SHALL ignore `web/src/generated/script-presets.json`.
 
-#### Scenario: Track a preset edit
-- **GIVEN** a developer changes a maintained Studio `.nte` file or its manifest metadata
-- **WHEN** the browser preset bundle is regenerated
-- **THEN** its entries contain the current manifest metadata and exact script text
-- **AND** the generated JSON does not appear among untracked or modified Git files
-
-#### Scenario: Fresh checkout contains maintained sources only
-- **WHEN** the repository is checked out without local generated artifacts
-- **THEN** the Studio preset manifest and referenced `.nte` files are present
-- **AND** no tracked copy of `web/src/generated/script-presets.json` is required
+#### Scenario: Regenerate on a fresh checkout
+- **WHEN** the launcher prepares presets
+- **THEN** the bundle contains exact script text, IDs, labels, order, selectability and default without a tracked copy
 
 ### Requirement: Automatic browser preset preparation
 
-Supported Studio build, development and web validation commands SHALL prepare the browser preset bundle from maintained sources before any consumer reads it. A missing bundle SHALL require no manual preparation. Preparation SHALL preserve preset identity, ordering, labels, selectability, default selection and exact script text, without triggering DPS recalculation.
+Build, dev, type and format checks, tests and Team list validation SHALL prepare presets before use without recalculating DPS.
 
-#### Scenario: Build without a preexisting bundle
-- **GIVEN** a checkout has documented build prerequisites and no generated browser preset bundle
-- **WHEN** the ordinary Studio build runs
-- **THEN** it generates the bundle before compiling its consumers
-- **AND** the built site loads the exact maintained source of each selected preset without access to the repository filesystem
+#### Scenario: Missing bundle
+- **WHEN** a command starts without generated JSON
+- **THEN** generate it and make bundled scripts usable without repository access at runtime
 
-#### Scenario: Validate without a preexisting bundle
-- **GIVEN** a checkout has documented validation prerequisites and no generated browser preset bundle
-- **WHEN** a supported web type check, format check, test or Team list validation command runs
-- **THEN** the command prepares the bundle before a consumer needs it
-- **AND** it does not fail solely because that generated file was initially absent
-- **AND** it does not recalculate saved Team list DPS
+#### Scenario: Live edit
+- **WHEN** a preset changes during development
+- **THEN** serve the new source
 
-#### Scenario: Develop and edit a preset
-- **GIVEN** a checkout has documented development prerequisites and no generated browser preset bundle
-- **WHEN** the Studio development server starts and a maintained preset is subsequently edited
-- **THEN** initial loading succeeds and the served preset source updates to the edited text
-- **AND** neither operation requires committing generated JSON or recalculating DPS
-
-#### Scenario: Invalid maintained input
-- **GIVEN** the preset manifest is invalid or a referenced script is missing or empty
-- **WHEN** browser preset preparation runs
-- **THEN** the command or development server reports the input error
-- **AND** it does not silently serve an old generated bundle as the current preset collection
+#### Scenario: Invalid preset
+- **WHEN** the manifest is invalid or a script is missing or empty
+- **THEN** surface the error instead of serving stale data
 
 ### Requirement: Rust architecture validation follows source edits
 
-Checkpoint SHALL run the existing architecture guard when Rust source or its build configuration changes. A successful full Python suite SHALL cover this guard when that suite is already selected.
+Rust source or build configuration changes SHALL select the architecture guard once.
 
-#### Scenario: Rust-only architecture regression
-- **GIVEN** a change modifies Rust alone and introduces a direct dependency from shared hit calculation on a character kit
-- **WHEN** the ordinary checkpoint selects and runs its checks
-- **THEN** the architecture guard detects the dependency and checkpoint cannot issue a successful receipt
+#### Scenario: Guard failure
+- **WHEN** shared hit calculation depends directly on a kit
+- **THEN** checkpoint fails even on a Rust-only edit
 
-#### Scenario: Architecture check also covered by the full Python suite
-- **GIVEN** a change selects both Rust validation and the full Python suite
-- **WHEN** checkpoint selects its checks
-- **THEN** the architecture guard runs through the full Python suite without a duplicate focused invocation
+#### Scenario: Full Python suite
+- **WHEN** all Python tests are selected
+- **THEN** run the guard there without a second invocation
 
 ### Requirement: Checkpoint validates maintained gameplay scripts
 
-Checkpoint SHALL validate added and edited gameplay scripts under `examples/` and `presets/` with the current native source validator. Full checkpoints and changes to the gameplay DSL compiler SHALL validate all present, commit-eligible gameplay scripts in those directories. This validation SHALL report the failing file and its diagnostics, reject a failed validation and require no simulation or Team list refresh.
+Checkpoint SHALL run native `validate-script` after building the CLI for added or edited gameplay scripts under `examples/` and `presets/`, without simulation or DPS refresh.
 
-#### Scenario: Edit a rotation
-- **WHEN** a checkpoint covers a changed preset and another unchanged preset
-- **THEN** the changed script is validated after the native build and the unchanged script is outside the focused selection
-- **AND** a source diagnostic prevents a successful checkpoint
+#### Scenario: Invalid edit
+- **WHEN** a changed script fails
+- **THEN** report its path and diagnostics and fail checkpoint
 
-#### Scenario: Validate the maintained script set
-- **WHEN** a full checkpoint runs or the gameplay DSL compiler changes
-- **THEN** the validator checks the maintained gameplay scripts including newly added ones
-- **AND** deleted files, ignored files and synthetic rotation language fixtures are excluded
+#### Scenario: Full selection
+- **WHEN** the gameplay compiler changes or `--full` runs
+- **THEN** validate all present commit-eligible gameplay scripts, excluding synthetic fixtures
 
 ### Requirement: Verifier execution requires a nonempty selection
 
-A verifier execution request SHALL return a nonzero exit status and explain the empty selection if no applicable verifier exists. Listing available checks SHALL remain possible when none match.
+Verifier execution SHALL explain an empty selection and exit nonzero. Listing MAY return zero matches successfully.
 
-#### Scenario: An empty kit or weapon suite
-- **GIVEN** no matching verification scripts
-- **WHEN** a caller requests execution of the kit or weapon suite using a direct or nested command
-- **THEN** the command reports that no checks ran and directs the caller to the maintained owner tests
-
-#### Scenario: Empty discovery
-- **WHEN** a caller lists an empty suite
-- **THEN** the command reports zero available entries successfully without running any verifier
+#### Scenario: Empty kit or weapon suite
+- **WHEN** a direct or nested execution selects nothing
+- **THEN** report that no checks ran and point to the Rust owner tests

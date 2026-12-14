@@ -2,9 +2,7 @@
 
 ## Purpose
 
-Defines causally placed observations of actual simulation state and their limits as audit records rather than restoration checkpoints.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Capture [synthetic state](reference.md) at a delivered event for inspection and finite cycle checks.
 
 ## Requirements
 
@@ -19,7 +17,7 @@ An observation SHALL capture the state at its delivered effect boundary without 
 
 ### Requirement: Observation limits
 
-Observation records SHALL remain distinct from complete scheduler checkpoints and SHALL NOT reset state or imply that pending task contents can be restored from them.
+Observations SHALL report the pending event count after delivery. They SHALL neither serialize pending tasks for restoration nor reset state.
 
 #### Scenario: Repeated observation label
 - **GIVEN** two observations share a cycle label

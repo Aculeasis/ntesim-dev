@@ -2,15 +2,13 @@
 
 ## Purpose
 
-Defines explicit finite observation-boundary checks without resetting combat or claiming infinite sustainable behavior.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Check [finite cycle conditions](reference.md) at labeled observations of one continuing simulation.
 
 ## Requirements
 
 ### Requirement: Declared finite conditions
 
-Cycle evaluation SHALL check the exact declared observation count, interval tolerance and resource floors and relations against delivered snapshots.
+Cycle evaluation SHALL check the declared observation count, exact phase intervals within tolerance and resource floors and relations. Passing SHALL require successful execution with no pending events and no violations.
 
 #### Scenario: Missing cycle boundary
 - **GIVEN** three observations are required but only two matching labels are delivered

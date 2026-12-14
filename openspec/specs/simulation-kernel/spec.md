@@ -2,15 +2,13 @@
 
 ## Purpose
 
-Defines deterministic event delivery, exact clock advancement and conservative resource and health settlement.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Schedule [events on local clocks](reference.md) and account for resources and health.
 
 ## Requirements
 
 ### Requirement: Deterministic event order
 
-Events SHALL use exact integer time and stable identity ordering for equal real timestamps, including immediate causal children.
+The clock scheduler SHALL order events by real microsecond and then global event ID, including ties across clocks and immediate causal children.
 
 #### Scenario: Equal-time child delivery
 - **GIVEN** an event is delivered with another event already queued at the same timestamp

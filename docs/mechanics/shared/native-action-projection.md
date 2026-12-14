@@ -1,6 +1,8 @@
-# Native damage-coordinate projection into research execution
+# Action projection for research runs
 
 The optional `action_projection` in `examples/native-built-game-research.json` extends [research build-to-run binding](native-build-projection.md). The policy `native_atk_coordinate_v1` binds consumed damage and action tables. Omitting the projection preserves caller action coefficients. `run-game-built` binds the combined request and engine identity.
+
+## Packet selection and coefficients
 
 For every ability invocation, the existing native damage-values compiler checks character configured-action membership, effect GAName ownership and the explicit zero-based array coordinate. The projection replaces the manual ATK rate with the exact selected `AtkRateBaseArray` receipt, without display-float conversion. Ability/effect IDs become canonical. Per-command receipts preserve the old rate, new rate and full source-bound damage report. Switch/wait commands retain their caller data. At least one invocation is required when the projection is enabled. Scenario action count is checked against the execution budget before compiling builds.
 
@@ -8,13 +10,7 @@ The shared projector preserves native ATK/DEF scaling and the explicitly support
 
 Mixed weights survive preview profiling, action-list compilation, scenario export and native replay. Source-overlay counterexamples at coordinates 0/7/12 produce bases 380/780/1080. The fixture has 1000 ATK and 500 base DEF, and Mint's 20% entry bonus brings live DEF to 600. The selected DEF weight is 0.3 at each coordinate.
 
-Native CLI integration tests reconcile two continuing mixed inputs across two
-dummy recipients: four target packets consume four continuing critical draws,
-with exact total `8625/14` for the checked seed. Seed-batch input/report hashes
-replay against the exported weighted request. Failed admission and malformed
-weights cannot enter successful statistics. This acceptance covers coefficient
-transport and shared packet arithmetic, while each kit still owns its dispatch,
-captures, resource rules and executable branches.
+## Multiple targets and validation
 
 Shared primary-AoE expansion copies the admitted packet's exact weights,
 metadata, time and parent to every living eligible recipient. Only the target
@@ -22,11 +18,11 @@ and causal sequence differ; all copies share one energy opportunity. It does
 not recompile secondary recipients from baseline coefficients after an explicit
 source projection selected different weights.
 
-Rust projection tests independently check literal-zero versus empty coordinates, zero ATK alongside DEF/HP, and two continuing zero-damage invocations: no target HP loss or hit-energy award. Explicit research overlays supply these counterexamples without adding speculative runtime constants.
-
 Action-list projection is transactional. A late packet, skill selection or strict-policy failure leaves every original coefficient, coordinate and action identity intact. Retrying after correcting the input produces the same compiled scenario, receipts and seeded native report as a fresh compile.
 
 This binds serialized coefficients, not gameplay reachability. Purchased skill level to array coordinate, passive/awakening modifications, dispatch/geometry/hit count, percentage/unit interpretation, costs/resource recipients and timings remain unresolved. Unconsumed source cost observations are omitted; caller energy costs remain explicit and are never inferred from absence. ChargeAdd, UnbalValue and FixedCritRate remain exact; executable application belongs to their owner policies. HeterochromeAdd is retained only for reached owner Cycle consumers and their explicit overlay checks; unbound values and StroyBlanceGERate stay cache-only. The all-hit element hypothesis and research crit/proc hypotheses remain separate explicit choices. This scalar projection does not establish gameplay completion; pending A/B/C/R/E work is scenario-specific.
+
+## Talents, timing and action tags
 
 Native build and runtime talent projection use the same typed coordinate and
 resonance rules. Native ability identity stays separate
@@ -56,6 +52,18 @@ Evidence names
 relive flags remain cache-only. Explicit tag overlays replace the default rather
 than filling their missing/empty rows; other package identities require an
 explicit overlay and receive no baseline fallback.
+
+## Projection checks
+
+Native CLI integration tests reconcile two continuing mixed inputs across two
+dummy recipients: four target packets consume four continuing critical draws,
+with exact total `8625/14` for the checked seed. Seed-batch input/report hashes
+replay against the exported weighted request. Failed admission and malformed
+weights cannot enter successful statistics. This acceptance covers coefficient
+transport and shared packet arithmetic, while each kit still owns its dispatch,
+captures, resource rules and executable branches.
+
+Rust projection tests independently check literal-zero versus empty coordinates, zero ATK alongside DEF/HP, and two continuing zero-damage invocations: no target HP loss or hit-energy award. Explicit research overlays supply these counterexamples without adding speculative runtime constants.
 
 ## Authored held Normal inputs
 
@@ -108,8 +116,6 @@ The [skill-level model](../../../reviews/q10-game-action-binding/skill-level-mod
 Only coefficient/progression selection is implemented here. Mint's full kit, automatically reached awakening/passive behavior, action packet counts, costs and timing remain partial; full-combat and strict flags remain false.
 
 The output retains incomplete status and false strict/DPS/acceptance flags. Native compiler reports continue to show null hit count/reachability and their unresolved gaps inside each command receipt. CLI exit 0 indicates report generation, with execution success/completion inspected separately.
-
-Rust tests cover exact replacement, canonical identities, rejected source bindings and reached packet arithmetic. Packet trains follow their owner contracts.
 
 ## Reviewed owner packet identities
 

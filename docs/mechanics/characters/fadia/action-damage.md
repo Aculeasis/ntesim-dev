@@ -1,6 +1,8 @@
-# Fadia combat model
+# Fadia
 
-October montage gates advance Basic at 590396, 849392, 982877 and 756600 µs, and Lilith at 275209, 528804, 715339 and 1031741 µs, plus reached contact pause. Form expiry and terminal stages use completion. The native Lilith prefix delay remains unresolved.
+`character:1039` · Psyche · Lilith and damage sharing
+
+[Damage](#damage-and-resources) · [Timing](#action-timing) · [Effects](#destructive-threshold-and-lilith) · [Limits](#model-limits)
 
 The native build binds `fadia.full_kit_v1` for `character:1039`, including off-field party effects. Packet coefficients and resource values come from the installed client's `DT_SkillDamageData`. The two breakthrough passives, awakening nodes and resonance bonuses are separate from the innate All Eyes on Me mechanic.
 
@@ -22,6 +24,34 @@ These are totals for a full connected sequence at talent level 8, before bonuses
 Ultimate costs 120 Energy and starts a 20 s cooldown at commitment. Existence starts a 16 s cooldown at its montage notify (0.198376 s). An explicit interruption before that notify starts a 3 s cooldown. Support uses the shared qualifying switch at 100 Esper Cycle. Skill's `Cau_Fadia039SkillAddCharge` reads `FadiaESkillAddEnergy = 0` for its separate Cycle callback.
 
 Mental Ultimate and Lilith hits use live MaxHP, Mental RES, ordinary critical hits and eligible damage bonuses. They bypass DEF. Plunge takes one explicit landing and a height bonus in [0, 1].
+
+## Action timing
+
+October montage gates advance Basic at 590396, 849392, 982877 and 756600 µs, and Lilith at 275209, 528804, 715339 and 1031741 µs, plus reached contact pause. Form expiry and terminal stages use completion. The native Lilith prefix delay remains unresolved.
+
+Times are montage seconds before hitpause. Ordinary Basic resumes its chain within the modeled 2 s idle window after recovery. Contact hitpause delays the owner's pending notifies and input windows. A later pause leaves already delivered events intact.
+
+| Action | Damage coordinates | Ordinary recovery |
+| --- | --- | ---: |
+| Basic 1–5 | 0.316667 / (0.350, 0.750) / 0.583333 / (0.266667, 0.566667) / (0.313870, 0.916135) | 1.084427 / 1.672247 / 1.452898 / 1.533110 / 1.616355 |
+| Existence | 0.215663, 0.728626, 0.906368; mark at 0.908426 | 1.246059 |
+| Ultimate | 2.707353, 3.101401, 3.226261, 3.352828, 3.483887, 3.893480 | 4.415921 |
+| Lilith 1–5 | First impacts at 0.166271 / 0.099251 / 0.199372 / 0.367187 / 0.329640 | 1.082411 / 0.616251 / 1.316099 / 1.342477 / 0.675917 |
+| Plunge landing | 0.032851 | 0.195920 |
+| Critical Riposte | 0.200709 | 0.874201 |
+| Support | 0.685983 | 1.476672 |
+
+The grounded Basic and Lilith sections supply their own Jump and Skill gates through `BP_CanBreakSkill`. Existence allows Jump after its final strike and mark notify. Plunge landing uses separate Jump and ordinary ability gates, both measured from landing. Voluntary input cancels remove pending montage requests. Existence's committed cooldown and applied World-clock marks survive field exit.
+
+Ordinary front/back Dodge opens the next-ability window at 0.333716 / 0.383060 s, Jump at 0.082544 / 0.164091 s and Skill immediately. Critical Dodge opens these windows at 1.006571 / 1.007017 s, 0.082544 / 0 s and 0.333754 / 0.494283 s, respectively. Critical Dodge arms one Riposte. Skill or Jump can cancel Riposte from the start of `Fadia_PerfectEvadeAtk`, before its 0.200709 s damage request. The directional Dodge sections offer dedicated Normal and Riposte transitions, and Riposte can queue `Melee1`. These section changes serialize both a frame predicate and a trigger delay. Their exact interaction remains open, so the model uses ordinary recovery for those transitions. [Consumed action and hitpause profile](../../../../crates/content/src/characters/fadia/clock/profile.rs).
+
+`GA_Fadia_QTE` selects `Fadia_QTE` and inherits `StartLimitChangePlayer` for `QTE` from `GA_QTEBase`. The retained October and installed Global PC exports put `BP_CantChangePlayerNS` release at 1.433797 s, after the 1.396777 s `Common.EndAbilitySkill` event and before the 1.476672 s ordinary input gate. Direct swap uses the switch release projected through the Action clock. A connected Support adds one 0.250 s pause regardless of recipient count, giving a 1.683797 s switch deadline before any shared switch restrictions. The Support packet has already settled by that boundary. The installed export's exact hotfix is unknown.
+
+Direct switches from Basic, Lilith, Dodge, Riposte and Plunge use ordinary recovery as a fallback. Source timing provisionally allows the Existence switch at its Jump opening, 1125966 µs on the reached Skill clock. Native direct swap admission remains unresolved.
+
+### Relative combat timer binding
+
+`Fadia_UltraSkill` Common.EndAbilitySkill at 4.417366 montage seconds is the selected [cinematic release](../../shared/clocks-and-action-timing.md). Its switch-specific `BP_CantChangePlayerNS` interval ends at 4.400132 s. The later cinematic release governs live and source replay inputs. Native wall-clock pause and form duration require live measurement.
 
 ## Destructive Threshold and Lilith
 
@@ -61,32 +91,6 @@ Some guides repeat the English client's +10% ATK translation error for R6. The C
 When the [last Nova expires naturally](../../shared/cycles-and-break.md) on a living enemy, the model grants each party member flat MaxHP of 10% of Fadia's combat base MaxHP, including A3. Each accepted grant `a` lowers the target's MaxHP by `20 × a` once. Each party member's cumulative gain from this Fadia is capped at 50% of her combat base MaxHP. The target's 1 MaxHP floor can reduce the grant proportionally.
 
 This changes stat caps and may clamp the target's current HP. It creates no ordinary damage or healing packet. The modeled ledger survives Fadia's defeat and rolls back on combat exit. The ratio and cap interpretation uses the client extraction curves and the end-trigger description. Native cap aggregation, target limits and extraction behavior on refresh or dispel remain unmeasured.
-
-## Action timing
-
-Times are montage seconds before hitpause. Ordinary Basic resumes its chain within the modeled 2 s idle window after recovery. Contact hitpause delays the owner's pending notifies and input windows. A later pause leaves already delivered events intact.
-
-| Action | Damage coordinates | Ordinary recovery |
-| --- | --- | ---: |
-| Basic 1–5 | 0.316667 / (0.350, 0.750) / 0.583333 / (0.266667, 0.566667) / (0.313870, 0.916135) | 1.084427 / 1.672247 / 1.452898 / 1.533110 / 1.616355 |
-| Existence | 0.215663, 0.728626, 0.906368; mark at 0.908426 | 1.246059 |
-| Ultimate | 2.707353, 3.101401, 3.226261, 3.352828, 3.483887, 3.893480 | 4.415921 |
-| Lilith 1–5 | First impacts at 0.166271 / 0.099251 / 0.199372 / 0.367187 / 0.329640 | 1.082411 / 0.616251 / 1.316099 / 1.342477 / 0.675917 |
-| Plunge landing | 0.032851 | 0.195920 |
-| Critical Riposte | 0.200709 | 0.874201 |
-| Support | 0.685983 | 1.476672 |
-
-The grounded Basic and Lilith sections supply their own Jump and Skill gates through `BP_CanBreakSkill`. Existence allows Jump after its final strike and mark notify. Plunge landing uses separate Jump and ordinary ability gates, both measured from landing. Voluntary input cancels remove pending montage requests. Existence's committed cooldown and applied World-clock marks survive field exit.
-
-Ordinary front/back Dodge opens the next-ability window at 0.333716 / 0.383060 s, Jump at 0.082544 / 0.164091 s and Skill immediately. Critical Dodge opens these windows at 1.006571 / 1.007017 s, 0.082544 / 0 s and 0.333754 / 0.494283 s, respectively. Critical Dodge arms one Riposte. Skill or Jump can cancel Riposte from the start of `Fadia_PerfectEvadeAtk`, before its 0.200709 s damage request. The directional Dodge sections offer dedicated Normal and Riposte transitions, and Riposte can queue `Melee1`. These section changes serialize both a frame predicate and a trigger delay. Their exact interaction remains open, so the model uses ordinary recovery for those transitions. [Consumed action and hitpause profile](../../../../crates/content/src/characters/fadia/clock/profile.rs).
-
-`GA_Fadia_QTE` selects `Fadia_QTE` and inherits `StartLimitChangePlayer` for `QTE` from `GA_QTEBase`. The retained October and installed Global PC exports put `BP_CantChangePlayerNS` release at 1.433797 s, after the 1.396777 s `Common.EndAbilitySkill` event and before the 1.476672 s ordinary input gate. Direct swap uses the switch release projected through the Action clock. A connected Support adds one 0.250 s pause regardless of recipient count, giving a 1.683797 s switch deadline before any shared switch restrictions. The Support packet has already settled by that boundary. The installed export's exact hotfix is unknown.
-
-Direct switches from Basic, Lilith, Dodge, Riposte and Plunge use ordinary recovery as a fallback. Source timing provisionally allows the Existence switch at its Jump opening, 1125966 µs on the reached Skill clock. Native direct swap admission remains unresolved.
-
-### Relative combat timer binding
-
-`Fadia_UltraSkill` Common.EndAbilitySkill at 4.417366 montage seconds is the selected [cinematic release](../../shared/clocks-and-action-timing.md). Its switch-specific `BP_CantChangePlayerNS` interval ends at 4.400132 s. The later cinematic release governs live and source replay inputs. Native wall-clock pause and form duration require live measurement.
 
 ## Model limits
 

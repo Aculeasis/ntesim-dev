@@ -2,9 +2,7 @@
 
 ## Purpose
 
-Defines explicit synthetic seed ensembles, exact aggregate identities and all-or-none completeness of reported statistics.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Run one synthetic rotation across [explicit seeds](reference.md) and summarize complete batches.
 
 ## Requirements
 
@@ -19,7 +17,7 @@ A synthetic batch SHALL execute each distinct explicit seed from the original in
 
 ### Requirement: All-or-none statistics
 
-Aggregate synthetic batch statistics SHALL be withheld if any requested run fails or has pending events.
+The batch SHALL retain every seed’s result and withhold `target_statistics` if any run fails or has pending events.
 
 #### Scenario: One incomplete seed
 - **GIVEN** one of the requested seeds ends with a pending hit

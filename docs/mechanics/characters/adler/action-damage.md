@@ -1,4 +1,8 @@
-# Adler combat model
+# Adler
+
+`character:1033` · Incantation · Blessing shields and Scorch
+
+[Damage](#damage-and-resources) · [Timing](#timing) · [Effects](#effects-and-passives-specification) · [Limits](#limits)
 
 Adler is `character:1033`. Packet coefficients and resource inputs come from the installed client's `DT_SkillDamageData`. Timing and routing use `GA_Adler_*`, their montages, `DamageTriggerActorDataTable`, and `BulletActor_AdlerUltraSkill`. Progression effects use `1033AwakenEffect`, `DT_AdlerEffectFigure`, `DT_CharacterAbilityEffectConfig`, and the corresponding carriers.
 
@@ -28,6 +32,8 @@ All packets deal Incantation damage. The coefficients below are level 1; runtime
 A full Normal chain gives **24.515 Ultimate Energy, 40.939 Esper Cycle, and 4.854 Break** before multipliers on a single surviving dummy. The client's displayed 33 Cycle agrees approximately with omitting the third Normal 4 packet. Its montage event, damage row, and coefficient are present, so the model uses that row's resource fields. Normals 1, 2 and 4 use the 12-target melee cap. Normals 3 and 5 and Aim use the designated recipient. Skill selects up to 20 living dummies, aimed target first.
 
 Karma is an integral pool from 0 to 20, initially zero unless authored. Each connected Normal or Plunge packet grants one stack. Aim grants two. The pool persists across switches and waits. Evil's Bane consumes it once and applies +2% final Skill damage per consumed stack (+3% with A2). The native `AdlerSkill_DamUp` calculator adds the A2 curve's 1 percentage point to the normal 2%. Each cast carries its own snapshot. The DoT uses live DEF, Critical DMG and target modifiers with fixed 50% Crit Rate. A new periodic carrier replaces the previous train. Installed ticks keep Adler as their source after switching and stop on his defeat or their target's defeat.
+
+Normal contacts select up to 12 living targets and Evil's Bane up to 20. Both prioritize the eligible aimed dummy and fill remaining slots in declaration order. The [target caps](../../../../crates/content/src/characters/adler/timing.rs) apply per packet. The [area checks](../../../../crates/content/src/simulation/tests/adler_actions.rs) verify resource settlement across two dummies.
 
 ## Timing
 
@@ -59,11 +65,15 @@ The December exports bind `GA_Adler_Melee` to `Adler_Melee_001..005`. At rate on
 
 The Aim-shot loop has no earlier bound transition. The Aim-exit shot and ordinary dodge sides need distinct montage dispatch from their current public approximations. The Plunge gate is measured from the selected landing, without converting a grounded Normal transition into a plunge input. `Adler_Skill` has a Jump label before its second direct request, Blessing and the delayed actor's creation. Native Jump admission, Skill cancellation cooldown and the fate of a spawn already requested at that transition remain open. Source timing provisionally admits a switch from Adler's Skill at its Jump marker of 108602 µs on the caster clock. It keeps the original requests for the second hit, Blessing and the delayed actor. The other actions retain their completion fallbacks. Installed Blessing and Skill ticks keep Adler's ownership after a legal swap, with ticks on the World clock.
 
+## Relative combat timer binding
+
+`Adler_UltralSkill` releases the simulator's cinematic pause at `Common.EndAbilitySkill` (3.025935 montage seconds). See [shared clock composition](../../shared/clocks-and-action-timing.md).
+
 ## Effects and passives specification
 
 | Progression | Executable rule |
 | --- | --- |
-| B2 Temperance | Each successful Scorch application or refresh rolls one target debuff independently. Each lasts 15 World seconds and refreshes only itself. Outcomes are −20% original ATK, −10 percentage points of Physical/Esper/Mental resistance, or +10 percentage points of incoming Break efficiency. Only a living Adler starts new rolls. Authored incoming damage is independent of dummy ATK. |
+| B2 Temperance | Each successful Scorch application or refresh rolls one target debuff independently. Each lasts 15 World seconds and refreshes only itself. Outcomes are −20% original ATK, −10 percentage points of Physical/Esper/Mental resistance, or +10 percentage points of incoming Break efficiency. Only a living Adler starts new rolls. Ticks do not reroll. Applied debuffs survive his switch or defeat until their own expiry or target defeat. Authored incoming damage is independent of dummy ATK. |
 | B4 Righteous Heart | +20% of Adler's base DEF, including off field. |
 | A1 Form | Tranquility grants 20 Karma, capped at 20. |
 | A2 Sensation | Consumed Karma contributes 3% final Skill damage per stack. |
@@ -83,7 +93,3 @@ Blessing snapshots Adler's live DEF at the shield marker. Its capacity is the ro
 - Temperance uses uniform seeded outcomes. The client lists three candidates without weights. Native odds and cleanup on Scorch expiry need observation.
 - Skill keeps the selected three initial damage requests. The short description describes one area attack, while the montage and actor routes distinguish the two Skill3 requests and the Skill2 arrival. The exact delivery and contact order are unverified in-game.
 - Adler uses continuous combat across repeated rotations. The native Karma carrier's removal on explicit combat exit is outside his authored action set.
-
-## Relative combat timer binding
-
-`Adler_UltralSkill` releases the simulator's cinematic pause at `Common.EndAbilitySkill` (3.025935 montage seconds). See [shared clock composition](../../shared/clocks-and-action-timing.md).

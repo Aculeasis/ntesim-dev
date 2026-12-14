@@ -1,4 +1,8 @@
-# Native action and process timing
+# Action timing and follow-up inputs
+
+Use this page for the order of inputs and events. Look up a specific transition in the [character cards](../characters/README.md). [Clocks and pauses](clocks-and-action-timing.md) determines how long it takes to reach the selected window.
+
+[Follow-up inputs](#follow-up-inputs) · [Redirect switches](#redirect-skill-swaps) · [Event order](#time-domain-rules-and-hit-cadence) · [Interruptions](#boundary-conditions-and-interruptions) · [Evidence](#timing-evidence-and-limits)
 
 ## Follow-up inputs
 
@@ -18,21 +22,31 @@ An admitted early switch ends the outgoing character's field time while its orig
 
 Chiz held Skills and their buffered Full Grain tap, Iroi's held Transform, Linko's Redirects and Skia's under-roof E keep their prior rules. Lacrimosa's five Devilish Gift selections retain their switch binding to the extracted 250 ms transformation marker. Morning Tomato uses the provisional Jump-derived rule.
 
-Responsibility: native admission-to-hit/recovery/cancel timing and progress/pause policy for reached processes.
+## Action timing specification
 
-Questions: how do asset montage/notify offsets map to delivered packet timestamps and ordinary recovery/earliest switch? Which clocks govern each cooldown, buff, resource, summon/DoT lifetime and ICD? What progress pauses during Hotori Time Stop, and how is remaining lifetime restored? Which owner casts continue after switching or input cancellation?
+- **Single real combat-time axis**: Time in the simulation advances monotonically along a continuous timeline `[0, T]` (expressed in milliseconds or seconds). Discrete frame approximations are converted to exact decimal timestamps.
+- **Action progression stages**: CastStart checks admission and reserves resources; HitDelivery settles each discrete packet and its callbacks; EarliestCancel opens the selected input gate; RecoveryEnd returns the finite action to idle. These timestamps stay absolute while the selected action context determines progression.
+- **Switch lock and cooldown**: The public switch has a 250000 µs World cooldown. Owner montage switch gates are separate finite action deadlines. Persistent constructs and periodic carriers use their declared World/activity/ObjectLifetime clocks under the shared pause policy.
 
-Consequence: timing changes legal actions, delayed/off-field modifiers/resources and the relative combat-time DPS denominator. Coincident modeled packets must not be promoted to verified native spacing.
+## Time-domain rules and hit cadence
 
-The accepted product uses one public real simulated combat-time axis; this is a requirement in [DSL execution](../../../openspec/specs/script-execution/reference.md), not another research question. Internal explicit research clocks/deadline arithmetic live in [clocks and action timing](clocks-and-action-timing.md). The live executor uses the shared native event queue.
+- **Event-driven advancement**: The simulation engine advances directly between causal events (hit delivery, buff expiration, resource tick, cooldown reset) rather than busy-polling.
+- **Equal-timestamp causal ordering**: mode transitions; scheduled action admission; resource costs; buff ticks/expiry; hit delivery; reactions/Break; proc callbacks; settlement/death and endpoint teardown; observation. Source replay uses AfterSettledEvents admission so reached same-time causal work finishes before the next authored input. Sequence resolves remaining ties.
+- **Hitstop modeling**: consume the reached owner's explicit source duration, dilation rate and overlap rule. Local hitstop changes finite action progress while World timers continue whenever no global timer pause is active. There is no universal added delay for every heavy hit.
 
-Checked leads: local asset findings, [calculator montage-inference limits](../../DRIVE_CALCULATOR_RESEARCH.md), public trace applicability, owner packet receipts. Asset sequence length, overlays and cinematic duration do not independently prove native playback or cancel rules. Different recovery and earliest-switch constraints remain distinct.
+## Boundary conditions and interruptions
 
-The selected action/notify/parent-class chains and additional table/curve dependencies provide timing parameters. Its notify index preserves coordinates, cancellation labels and field pointers, with conditions retained in the original exports; native enum verification confirms cancellation labels. Notify wrappers such as `BP_CanBreakSkill`, `BP_CantChangePlayerNS` and `BP_NanallyCatFuncNS` inherit native classes, so their serialized presence does not supply the omitted implementation. Continue from the saved reached consumers rather than repeating broad extraction.
+- **Pre-hit interruption** cancels unissued finite work under the owner's actual cancellation policy and retains committed costs. At equal timestamps, a delivery preceding settlement/interrupt priority remains delivered.
+- **Hotori Time Stop** freezes ordinary World timers and autonomous activity. Only permitted finite Hotori/replay contexts and the living B2 Vita Bud attack exception progress; another cinematic dominates those exemptions. Deployed-object lifetime follows its separate declared policy.
+- **Multi-target simultaneous hits** preserve deterministic dummy-index order and source-specific recipient caps.
 
-The [permanent tables](../../../openspec/specs/runtime-content/reference.md) supply 45 configured cooldown-curve bindings, 43 of them linked to a seconds tooltip, plus cancel curves. These numbers are available implementation inputs; countdown start/progress/modifiers and special owner overrides remain the research questions.
+## Timing evidence and limits
 
-Return on source-bound playback/dispatch/rate/cancel/process policy, or a reviewed bounded timing model with a discriminating legal-rotation check. Do not ask for gameplay measurements, repeat exhausted acquisition, or replace unanswered intervals with invisible zero time.
+A montage offset alone cannot establish native playback speed, the time of a hit or the earliest legal switch. Coincident simulated hits may reflect missing timing data. The [Drive Calculator](../../DRIVE_CALCULATOR_RESEARCH.md) documents the limits of montage inference. Compare the owner’s packet receipts and source fields when choosing a fallback.
+
+The notify index records coordinates, cancellation labels and field pointers. Native enums confirm the labels. Conditions remain in the original exports. Wrappers such as `BP_CanBreakSkill`, `BP_CantChangePlayerNS` and `BP_NanallyCatFuncNS` inherit native classes, leaving their implementation unresolved.
+
+Cooldown and cancel curves establish configured values only. Countdown start, progress, modifiers and owner overrides need separate evidence. A legal rotation that distinguishes competing windows can test a proposed model. Preserve unresolved intervals explicitly. A missing duration cannot justify a zero-time transition.
 
 ## Reached shared montage caller
 
@@ -68,7 +82,7 @@ Function **parameter declarations** establish input signatures independently of 
 | --- | --- | --- |
 | AbilitySystemBlueprintLibrary.RefreshActiveGameplayEffectDuration | TargetASC, GameplayEffectClass, **AddStackCount**, OptionalInstigator, NewInstigator, NewEffectCauser, NewSourceObject; separate ReturnValue | Zankou passes an integer stack-add request, rather than a seconds input. OptionalInstigator and replacement attribution slots are distinct. |
 | AbilityCharacter.K2_SetGameplayEffectTimerPauseOrNot | GameplayEffect, bPause, **PausedType**; separate UnderlyingType descriptor | Mint/Blackbird pass pause type 2; no extra fourth runtime argument or recovered universal pause follows. |
-| Four-input SetCustomTimeDilation overload | **NewDilation, DilationType, bReplicate, bUsedParticle** | The common player-tenacity cue requests 0.01/1 with type5, false replication input and true particle input. The separate one-input overload declares only Dilation. |
+| Four-input SetCustomTimeDilation overload | **NewDilation, DilationType, bReplicate, bUsedParticle** | The common player-tenacity cue requests 0.01/1 with type 5, false replication input and true particle input. The separate one-input overload declares only Dilation. |
 | AbilitySystemComponent.K2_ModifyActiveEffectStartTime | GameplayEffect, **StartTimeDiff, SourceAbilityComponent, LimitFinalDuration, bLimitToEffectDuration** | Linko's 0, Aurelia's 2 and shared Stain's 8 are start-time-difference inputs. The -1/false arguments belong to duration limiting, rather than stack count or source replacement. |
 
 The four-input dilation overload's DilationType enum corresponds to **Character.TemporaryCustomDilationMap_Key**; its type is **ECustomTimeDilationType**, binding **5=TimeDilationArmorBroken** (and 3=TimeDilationBuffEffect). The pause function's PausedType uses **EPausedGEType** (0=None, 2=Func, 4=SkiaUltraSkillActor); retain the call's numeric type 2 rather than asserting an unverified enum linkage.
@@ -89,38 +103,11 @@ Warning-free shared cue/carrier joins resolve four additional clock consumers. T
 
 | Carrier → cue | Reached request and cleanup | Distinct serialized timing inputs |
 | --- | --- | --- |
-| Buff_ExtremeAtk_TimeDilation#/2 → GC_CommonDisplay_ExtremeTime | OnWhile independently casts **MyTarget and EffectContext.EffectCauser** to ability characters and requests **0.1, type3** on each; OnRemove requests **1,type3** on each. The execution-flow continuation attempts EffectCauser even when MyTarget's cast fails. | Carrier HasDuration **0.27**. A separate Boss07 carrier shares this cue; that does not make its scene-specific admission ordinary-kit evidence. |
-| buff_reaction_display6#/1 → GC_CommonDisplay_Reaction6 | OnWhile casts **MyTarget** and requests **0.12,type3**; OnRemove requests **1,type3**. BeginPlay adds no mutation. | Carrier HasDuration **0.36**. The legacy Six suffix alone does not identify a current reaction's causal producer. |
-| Buff_Parry_Common_MonsterTimeDilation#/1 and _NoneDis#/1 → GC_Parry_MonsterTimeDilation | OnWhile casts MyTarget, waits **Kismet Delay 0.3**, then starts a timeline. Its Update requests **curve output,type5**; Finished returns without a separate reset. OnRemove requests **1,type5** after its own MyTarget cast. | Ordinary carrier HasDuration **0.8**, NoneDis **0.25**; timeline length **0.5**, cubic keys **(0,0.05),(0.5,1)**. These are not a flat .05 multiplier for .8 real seconds. |
-| Buff_Parry_Common_PlayerTimeDilation#/1 and _NoneDis#/1 → GC_Parry_PlayerTimeDilation | OnWhile casts MyTarget and starts a timeline; Update requests **curve output,type5**. Finished and a successful OnRemove cast both reach the reset **1,type5** using the saved OnRemove-cast variable. | Ordinary carrier HasDuration **0.5**, NoneDis **0.25**; timeline length **0.65**, one serialized cubic key **(0,0.01)**. Do not invent the missing terminal curve key or infer a .65 real-second player freeze. |
+| Buff_ExtremeAtk_TimeDilation#/2 → GC_CommonDisplay_ExtremeTime | OnWhile independently casts **MyTarget and EffectContext.EffectCauser** to ability characters and requests **0.1, type 3** on each; OnRemove requests **1,type 3** on each. The execution-flow continuation attempts EffectCauser even when MyTarget's cast fails. | Carrier HasDuration **0.27**. A separate Boss07 carrier shares this cue; that does not make its scene-specific admission ordinary-kit evidence. |
+| buff_reaction_display6#/1 → GC_CommonDisplay_Reaction6 | OnWhile casts **MyTarget** and requests **0.12,type 3**; OnRemove requests **1,type 3**. BeginPlay adds no mutation. | Carrier HasDuration **0.36**. The legacy Six suffix alone does not identify a current reaction's causal producer. |
+| Buff_Parry_Common_MonsterTimeDilation#/1 and _NoneDis#/1 → GC_Parry_MonsterTimeDilation | OnWhile casts MyTarget, waits **Kismet Delay 0.3**, then starts a timeline. Its Update requests **curve output,type 5**; Finished returns without a separate reset. OnRemove requests **1,type 5** after its own MyTarget cast. | Ordinary carrier HasDuration **0.8**, NoneDis **0.25**; timeline length **0.5**, cubic keys **(0,0.05),(0.5,1)**. These are not a flat .05 multiplier for .8 real seconds. |
+| Buff_Parry_Common_PlayerTimeDilation#/1 and _NoneDis#/1 → GC_Parry_PlayerTimeDilation | OnWhile casts MyTarget and starts a timeline; Update requests **curve output,type 5**. Finished and a successful OnRemove cast both reach the reset **1,type 5** using the saved OnRemove-cast variable. | Ordinary carrier HasDuration **0.5**, NoneDis **0.25**; timeline length **0.65**, one serialized cubic key **(0,0.01)**. Do not invent the missing terminal curve key or infer a .65 real-second player freeze. |
 
-Type 3 is **TimeDilationBuffEffect**, type5 **TimeDilationArmorBroken**, under the native enum/type join above. The Player Finished path reaches the saved **K2Node_DynamicCast_AsAbility_Character_1** assigned on removal, rather than the OnWhile player variable; its successful receiver before OnRemove is not established by that callback alone. Neither parry OnRemove body explicitly stops the timeline or cancels the monster's latent Delay. The NoneDis monster carrier's .25 input is less than the .3 delay input, and the ordinary player carrier's .5 is less than its .65 timeline length: native duration domains, cue destruction/reuse and latent/tick cancellation must decide whether a pending slow request survives removal. Adding .3+.5 or rescaling a carrier by its dilation input does not recover that settlement. These exact differences matter to the real combat-time denominator and later legal input/cooldown/resource progression.
+Type 3 is **TimeDilationBuffEffect**, type 5 **TimeDilationArmorBroken**, under the native enum/type join above. The Player Finished path reaches the saved **K2Node_DynamicCast_AsAbility_Character_1** assigned on removal, rather than the OnWhile player variable; its successful receiver before OnRemove is not established by that callback alone. Neither parry OnRemove body explicitly stops the timeline or cancels the monster's latent Delay. The NoneDis monster carrier's .25 input is less than the .3 delay input, and the ordinary player carrier's .5 is less than its .65 timeline length: native duration domains, cue destruction/reuse and latent/tick cancellation must decide whether a pending slow request survives removal. Adding .3+.5 or rescaling a carrier by its dilation input does not recover that settlement. These exact differences matter to the real combat-time denominator and later legal input/cooldown/resource progression.
 
 The eight actual carrier→cue edges in this selected six-cue pass include [Reaction3](cycle-source-findings.md#reaction3-removal-tail-and-unbound-scorch-start-candidate-checked-october-18) and the scene-specific Boss07 edge; **GC_Reaction_ZhouAn_Start has no saved carrier edge**. No global “all buffs pause” rule, parry reward or Hotori Time Stop timing is established by these requests.
-
-## Action timing specification
-
-- **Single real combat-time axis**: Time in the simulation advances monotonically along a continuous timeline  \in [0, T]$ (expressed in milliseconds or seconds). Discrete frame approximations are converted to exact decimal timestamps.
-- **Action progression stages**: CastStart checks admission and reserves resources; HitDelivery settles each discrete packet and its callbacks; EarliestCancel opens the selected input gate; RecoveryEnd returns the finite action to idle. These timestamps stay absolute while the selected action context determines progression.
-- **Switch lock and cooldown**: The public switch has a250000us World cooldown. Owner montage switch gates are separate finite action deadlines. Persistent constructs and periodic carriers use their declared World/activity/ObjectLifetime clocks under the shared pause policy.
-
-## Time-domain rules and hit cadence
-
-- **Event-driven advancement**: The simulation engine advances directly between causal events (hit delivery, buff expiration, resource tick, cooldown reset) rather than busy-polling.
-- **Equal-timestamp causal ordering**: mode transitions; scheduled action admission; resource costs; buff ticks/expiry; hit delivery; reactions/Break; proc callbacks; settlement/death and endpoint teardown; observation. Source replay uses AfterSettledEvents admission so reached same-time causal work finishes before the next authored input. Sequence resolves remaining ties.
-- **Hitstop modeling**: consume the reached owner's explicit source duration, dilation rate and overlap rule. Local hitstop changes finite action progress while World timers continue whenever no global timer pause is active. There is no universal added delay for every heavy hit.
-
-## Boundary conditions and interruptions
-
-- **Pre-hit interruption** cancels unissued finite work under the owner's actual cancellation policy and retains committed costs. At equal timestamps, a delivery preceding settlement/interrupt priority remains delivered.
-- **Hotori Time Stop** freezes ordinary World timers and autonomous activity. Only permitted finite Hotori/replay contexts and the living B2 Vita Bud attack exception progress; another cinematic dominates those exemptions. Deployed-object lifetime follows its separate declared policy.
-- **Multi-target simultaneous hits** preserve deterministic dummy-index order and source-specific recipient caps.
-
-## Complete action timing handoff
-
-The [core causal priorities](../../../crates/core/src/execution/limits.rs),
-[content execution loop](../../../crates/content/src/simulation/runtime/execution.rs)
-and [timer policy](../../../crates/content/src/simulation/timer_policy.rs) consume
-these rules. Existing owner tests verify cancellation before a later contact,
-retention of already settled packets and separate switch gates. Shared clock
-tests independently verify pause union and relative/absolute conservation.

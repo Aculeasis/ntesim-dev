@@ -4,13 +4,30 @@
 exclusive wearer. `DT_ForkItemData` binds it to
 `upgrade_pack_Fork_rank4_3` and `Breakthrough_pack_fork_Castle`.
 
+## Simulator behavior
+
+The simulator grants the wearer Healing Bonus for **50 seconds** when it accepts a Redirect Skill. The tooltip says **10 seconds**. The [client evidence](#client-evidence) explains the choice.
+
+Recasting during the window leaves the original deadline unchanged. A new cast at expiry can grant a fresh instance before same-time callbacks. Switching preserves the deadline. Edgar's Wake reads Edgar's outgoing bonus on each tick, including ticks that heal an active ally.
+
+## Open questions
+
+The listener uses Skill finish. The simulator uses admission in `weapons.call_of_the_twisted_city_v1` because the finish event lacks a verified binding across eligible wearers, including Edgar and Mint.
+
+## Refinement scaling
+
+Cardboard Castle's tooltip grants 12/14/16/18/20% Healing Bonus at T1–T5
+for 10 seconds after the wearer casts a Redirect Skill and specifies that it
+does not stack. `DT_ForkUpgradeStarDataTable` binds the description to the ratio
+`buff_Castle_HealUp` and duration `buff_Castle_CD`. [NTE DB tooltip](https://nte-db.pages.dev/en/forks/fork_Castle/)
+
 ## Base stats and scaling
 
 Level 1 starts at 25 Base ATK and 15% HP. The table shows each
 breakthrough at its level cap.
 
 | Breakthrough | Level cap | Level ATK | Breakthrough ATK | Total Base ATK | HP |
-|---|---:|---:|---:|---:|---:|
+| --- | ---: | ---: | ---: | ---: | ---: |
 | 0 | 20 | 88 | 0 | 88 | 15% |
 | 1 | 30 | 121 | 18 | 139 | 18.75% |
 | 2 | 40 | 154 | 36 | 190 | 22.5% |
@@ -23,14 +40,7 @@ breakthrough at its level cap.
 `DT_ForkModifyData` rows. The Arc's final Base ATK adds to the wearer's Base
 ATK, and `HPMaxUp` adds to the wearer's HP percentage.
 
-## Refinement scaling
-
-Cardboard Castle's tooltip grants 12/14/16/18/20% Healing Bonus at T1–T5
-for 10 seconds after the wearer casts a Redirect Skill and specifies that it
-does not stack. `DT_ForkUpgradeStarDataTable` binds the description to the ratio
-`buff_Castle_HealUp` and duration `buff_Castle_CD`. [NTE DB tooltip](https://nte-db.pages.dev/en/forks/fork_Castle/)
-
-## Activation and trigger mechanics
+## Client evidence
 
 The October PC 1.4 refinement listeners `Buff_Fork_Castle_Lv1` through
 `Buff_Fork_Castle_Lv5` inherit infinite duration from `Buff_Fork_Base`.
@@ -47,16 +57,7 @@ tier. The tooltip curve is 10 seconds. The December 2 client tables retain
 both values and the same refinement listener references. The December
 acquisition lacks the effect asset, and live timing is unverified.
 
-## Executable integration boundary
-
-`weapons.call_of_the_twisted_city_v1` applies the 50-second buff at successful
-Redirect Skill admission. The existing skill-finish gear callbacks cover
-selected character clocks. Castle lacks a verified completion boundary
-for Edgar, Mint, and the other eligible wearers. Recasts while active preserve
-the original deadline. A new admission at expiry can grant a fresh instance
-before same-time callbacks. Switching preserves the deadline. Edgar's Wake
-reads the outgoing bonus from Edgar on each tick, including ticks that heal
-an active ally.
+## Checks and calculations
 
 The [A0 continuing source](../../../../examples/castle-healing-cycles.nte) uses
 two natural Skill/Burst cycles, refilling the second Burst with thirty-five ordinary

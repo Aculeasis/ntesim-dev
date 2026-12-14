@@ -1,12 +1,14 @@
-# Timing, clocks, pause/dilation, and Hotori contract
-
-This reference separates the interval-based timing research service from live execution. Both use the checked primitives in `ntesim-core::kernel::timing`; `RuntimeModeClock` adds incremental, generation-owned pause lifecycles. The selected gameplay policy is `paused-world-v1`, under the `relative-combat-v1` clock contract. These identities describe a bounded model, not verified native countdown execution.
+# Clocks, pauses and action deadlines
 
 Live execution retains one absolute causal scheduler. [DSL](../../NTE_DSL.md) `duration`, `.duration` under `stop=time`, `.time` and whole-run DPS use relative combat time. Wait seconds, authored scenario timestamps, receipts and playback positions use absolute time. Both are simulated elapsed time, independent of measured host execution time. Reports retain `relative_duration_us`, `absolute_limit_us`, `relative_elapsed_us` and `absolute_elapsed_us`. See [execution integration](../../../openspec/specs/script-execution/reference.md#live-inputs-and-scenario-integration).
 
 For absolute elapsed time A and the union of executed timer pauses P, R = A - P: **relative + union pause = absolute**. The engine observes actual commitment, release, cancellation and defeat; it does not add a speculative full Ultimate duration to the horizon. Twenty paused seconds in a completed 120-relative-second run yield 140 absolute seconds. A pause clipped by failure or defeat contributes only its executed prefix. Caller work/event limits and the absolute ceiling remain independent.
 
-Every supported Ultimate has a content-owned cinematic binding. A retrieved `Common.EndAbilitySkill` marker is preferred; an unavailable release, including Zero's unserialized component, uses the consumed owner action-completion fallback. Hotori hands setup to active Time Stop without a timer gap and releases at the actual finisher, expiry or defeat. Bindings retain provenance separately from the shared policy assumption.
+## Clock model
+
+This reference separates the interval-based timing research service from live execution. Both use the checked primitives in `ntesim-core::kernel::timing`; `RuntimeModeClock` adds incremental, generation-owned pause lifecycles. The selected gameplay policy is `paused-world-v1`, under the `relative-combat-v1` clock contract. These identities describe a bounded model, not verified native countdown execution.
+
+Use [input timing](action-timing.md) to choose the next transition and [cinematic release bindings](#consumed-ultimate-and-non-ultimate-cinematic-release-bindings) to find the corresponding owner rule.
 
 ## 1. Multi-clock hierarchy
 
@@ -28,7 +30,7 @@ Combat simulation maintains distinct, causal clock domains to avoid conflating e
 - **Action clocks**: only the current cinematic generation and permitted finite Hotori Katana/direct-replay contexts progress through their applicable pause. This is not permanent same-owner immunity. Source removal, defeat and replacement remain immediate.
 - **Incoming dummy schedules** preserve their remaining delay through applicable pauses. Targets are stationary script-authored dummies; this declares no enemy AI or geometry.
 
-World pause, object existence and finite action exemptions are selected policies. Conflicting Scorch reports motivate the conservative no-periodic-ticks/no-catch-up rule; valid immediate reactions remain separate. Continuing object lifetime during active Time Stop is a lower-confidence assumption. Charge grants no energy or delayed credit during active Time Stop; unrelated supported instantaneous grants retain their own rules.
+World pause, object existence and finite action exemptions are selected policies. Conflicting Scorch reports motivate the conservative no-periodic-ticks/no-catch-up rule; valid immediate reactions remain separate. Continuing object lifetime during active Time Stop is a lower-confidence assumption. See [energy settlement during Time Stop](energy-accounting.md#pauses-and-time-stop) for the distinction between Charge reactions and hit energy.
 
 Summary rates (DPS, EPS, granted EPS, HPS) and available shield HP (SHP) pair relative and absolute bases calculated per trial from settled totals over that trial's actual positive duration $T_b$:
 - $\text{Rate}_b = \text{Total} / T_b$
@@ -42,7 +44,7 @@ Relative SHP strictly distinguishes clock weighting from denominator scaling: du
 When supported pause owners overlap, their intervals must not be added cumulatively:
 
 - The engine computes the **disjoint union** of overlapping intervals $[[S_1, E_1], [S_2, E_2], \dots]$ via `merge_intervals`.
-- For example, a pause from $[1.0\text{s}, 4.0\text{s}]$ and an overlapping pause from $[2.0\text{s}, 5.0\text{s}]$ merge into a single continuous paused interval $[1.0\text{s}, 5.0\text{s}]$ (total 4.0s paused, not 6.0s).
+- For example, a pause from $[1.0\text{s}, 4.0\text{s}]$ and an overlapping pause from $[2.0\text{s}, 5.0\text{s}]$ merge into a single continuous paused interval $[1.0\text{s}, 5.0\text{s}]$ (total 4.0 s paused, not 6.0 s).
 - Total paused time $P(t)$ up to real time $t$ is the sum of overlaps with the merged intervals.
 - The game mode time $M(t)$ is strictly:
   \[
@@ -50,7 +52,7 @@ When supported pause owners overlap, their intervals must not be added cumulativ
   \]
 - `mode_to_real_time(M)` provides the earliest inverse for a known research interval set. The live clock projects a future relative deadline only while running; during an open pause it returns no finite projection and the scheduler advances to actual release work or the independent absolute ceiling.
 
-Independent arithmetic at absolute 7s: `[1,4)` contributes 3s, `[2,5)` contributes 3s and their intersection contributes 2s. The union is 3 + 3 - 2 = 4s, so relative time is 7 - 4 = 3s. Ending one owner at 4s cannot resume the clock while the other remains active until 5s. Duplicate or stale release is idempotent; observation clips open pauses without naturally ending them.
+Independent arithmetic at absolute 7 s: `[1,4)` contributes 3 s, `[2,5)` contributes 3 s and their intersection contributes 2 s. The union is 3 + 3 - 2 = 4 s, so relative time is 7 - 4 = 3 s. Ending one owner at 4 s cannot resume the clock while the other remains active until 5 s. Duplicate or stale release is idempotent; observation clips open pauses without naturally ending them.
 
 ## 3. Hitlag and time dilation
 
@@ -74,31 +76,39 @@ plans the effective linear pieces once and solves the reached piece with bounded
 integer bisection; it schedules no polling or per-microsecond events. Existing
 constant-window clocks retain their original path.
 
-Independent checks include a clipped four-knot window with1637.5us progress over
-130000us (128362.5us lost), two crossing ramps with2.5us total progress over10us,
+Independent checks include a clipped four-knot window with 1637.5 µs progress over
+130000 µs (128362.5 µs lost), two crossing ramps with 2.5 µs total progress over 10 µs,
 noninteger crossing12/7, constant-freeze composition, fractional carry, actor
 isolation, insertion-order independence and checked `u64` boundary deadlines.
 Fadia's ordinary clock consumes these curves and tests interruption within an
 unfinished ramp; replacing the curve by one flat freeze gives a different next
 hit and is not the selected model.
 
-An action starting at $t_0$ specifies:
-
-- `startup_us`: time to hit delivery.
-- `hit_offsets_us`: hit connection offsets.
-- `recovery_us`: endlag duration after the active phase.
-- `earliest_switch_offset_us`: earliest point where character switch is permitted.
-- `total_duration_us`: $t_{\text{startup}} + t_{\text{recovery}}$.
+In [`ActionTimingSpec`](../../../crates/core/src/kernel/timing/deadlines.rs), each `hit_offsets_us` entry and `earliest_switch_offset_us` measure actor-local time from action start. A hit at offset 300,000 is due after 300,000 local microseconds, regardless of `startup_us`. Recovery ends at `startup_us + recovery_us`. There is no separate active-phase duration in this calculation.
 
 `resolve_action_deadlines` converts actor local offsets into real-time timestamps by integrating through active hitlag windows:
 
 - Hits occurring before hitlag deliver at their base offset.
-- Recovery and switch windows occurring after hitlag are delayed in real time by the freeze duration.
-- Maps all resolved deadlines to both real time and game mode time.
+- A full freeze delays later deadlines by its duration. Partial slowdown delays them by the local progress lost.
+- The result records both real time and game mode time for each deadline.
 
 ## 4. Hotori clock and cooldown branch model
 
-The owner-specific resource scalars, cooldown branch and Time Stop evidence are in [Hotori's card](../characters/hotori/time-stop-resource-and-cooldown.md); unanswered progress/pause rules remain in its matching unknown card and [shared action timing](action-timing.md). This timing service evaluates the explicitly configured branch; it does not establish full native Time Stop execution.
+[Hotori's card](../characters/hotori/time-stop-resource-and-cooldown.md) covers resource values, cooldown branches and Time Stop evidence. The timing service evaluates the configured branch under the [shared timing assumptions](action-timing.md). Native Time Stop execution remains partly unresolved.
+
+## Consumed Ultimate and non-Ultimate cinematic release bindings
+
+Each admitted cinematic opens a pause owned by that cast. A rejected input opens none. Cancellation or defeat clips the interval. Each supported Ultimate has an owner-specific release. A retrieved `Common.EndAbilitySkill` marker is preferred; an unavailable release, including Zero's unserialized component, uses the consumed owner action-completion fallback. Hotori hands setup to active Time Stop without a timer gap and releases at the actual finisher, expiry or defeat. Bindings retain provenance separately from the shared policy assumption.
+
+The links lead to the selected notify offsets or completion fallbacks. Each offset describes montage progress. The simulator applies local delays before releasing the pause. A continuing buff, field or summon has its own lifetime.
+
+[Adler](../characters/adler/action-damage.md#relative-combat-timer-binding) · [Akane Rin](../characters/akane/action-damage.md#4-montage-timing-projectile-delivery-hitpause-and-cancelswitch-gates) · [Aurelia](../characters/aurelia/action-damage.md#relative-combat-timer-binding) · [Baicang](../characters/baicang/action-damage.md#relative-combat-timer-binding) · [Blackbird](../characters/blackbird/action-damage.md#relative-combat-timer-binding) · [Chaos](../characters/chaos/action-damage.md#relative-combat-timer-binding) · [Chiz](../characters/chiz/action-damage.md#relative-combat-timer-binding)
+
+[Daffodil](../characters/daffodil/action-damage.md#relative-combat-timer-binding) · [Edgar](../characters/edgar/action-damage.md#relative-combat-timer-binding) · [Elyms](../characters/elyms/action-damage.md#41-timer-pause-architecture-htgacomponent_abilitygamepaused) · [Exe](../characters/exe/action-damage.md#montage-and-trigger-actor-evidence) · [Fadia](../characters/fadia/action-damage.md#relative-combat-timer-binding) · [Haniel](../characters/haniel/action-damage.md#relative-combat-timer-binding) · [Hathor](../characters/hathor/action-damage.md#relative-combat-timer-binding) · [Hotori](../characters/hotori/action-damage.md#relative-combat-timer-binding)
+
+[Iroi](../characters/iroi/action-damage.md#relative-combat-timer-binding) · [Jiuyuan](../characters/jiuyuan/action-damage.md#relative-combat-timer-binding) · [Lacrimosa](../characters/lacrimosa/action-damage.md#relative-combat-timer-binding) · [Linko](../characters/linko/action-damage.md#relative-combat-timer-binding) · [Mint](../characters/mint/action-damage.md#action-timing) · [Nanally](../characters/nanally/action-damage.md#relative-combat-timer-binding) · [Sakiri](../characters/sakiri/action-damage.md#relative-combat-timer-binding)
+
+[Shinku](../characters/shinku/action-damage.md#relative-combat-timer-binding) · [Skia](../characters/skia/action-damage.md#relative-combat-timer-binding) · [Zankou](../characters/zankou/action-damage.md#relative-combat-timer-binding) · [Zero](../characters/zero/action-damage.md#relative-combat-timer-binding)
 
 ## 5. Separate real-time and game-timer receipts
 
@@ -118,35 +128,3 @@ Sample reports intern native `timer_catalog` definitions (owner or shared accoun
 
 See the [runbook examples](../../RUNBOOK.md#structured-research-examples) for native invocation.
 Produces a structured JSON receipt with real horizon, mode horizon, merged pause intervals, actor local clocks, resolved action hit/switch/recovery deadlines, and Hotori cooldown probe results.
-
-## Consumed Ultimate and non-Ultimate cinematic release bindings
-
-The table records the recovered ability pause components used by the selected timing model, including non-Ultimate cinematics. The table separates concrete notify offsets from consumed owner-completion fallbacks. Offsets describe montage progress; the runtime composes finite action progression and local delay before releasing an actual pause. Continuing effect lifetime never supplies a cinematic endpoint.
-
-| Owner | Selected endpoint |
-| --- | --- |
-| [Adler](../characters/adler/action-damage.md#relative-combat-timer-binding) | `Adler_UltralSkill` Common.EndAbilitySkill at 3.025935 montage seconds |
-| [Akane Rin](../characters/akane/action-damage.md#4-montage-timing-projectile-delivery-hitpause-and-cancelswitch-gates) | `Common.EndAbilitySkill` at 4.012833 montage seconds for `char_Akane_skill_ultraskill_Montage` and 1.547001 montage seconds for `char_Akane_skill_End_ultraskill_Montage` |
-| [Aurelia](../characters/aurelia/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
-| [Baicang](../characters/baicang/action-damage.md#relative-combat-timer-binding) | `Cang_UltralSkill` Common.EndAbilitySkill at 2.854959 montage seconds |
-| [Blackbird](../characters/blackbird/action-damage.md#relative-combat-timer-binding) | Transformation: `Blackbird_Evolve_UltraSkill` Common.EndAbilitySkill at 5.021767 montage seconds. Finisher: `Blackbird_UltraSkill` Common.EndAbilitySkill at 4.050000 montage seconds. |
-| [Chaos](../characters/chaos/action-damage.md#relative-combat-timer-binding) | `char_Chaos_skill_ultraskill_Montage` Common.EndAbilitySkill at 4.802493 montage seconds |
-| [Chiz](../characters/chiz/action-damage.md#relative-combat-timer-binding) | `char_rabbit_ultraskill_1_Montage` Common.EndAbilitySkill at 4.250937 montage seconds |
-| [Daffodil](../characters/daffodil/action-damage.md#relative-combat-timer-binding) | `Daffodill_UltraSkill` Common.EndAbilitySkill at 5.099006 montage seconds |
-| [Edgar](../characters/edgar/action-damage.md#relative-combat-timer-binding) | `Edgar_UltraSkill` Common.EndAbilitySkill at 3.402224 montage seconds |
-| [Elyms](../characters/elyms/action-damage.md#41-timer-pause-architecture-htgacomponent_abilitygamepaused) | `Elyms_UltraSkill` / `Elyms_UltraSkill2` Common.EndAbilitySkill at 5.499266 montage seconds; non-Ultimate `Elyms_Skill2` / `Elyms_Skill3` at 1.719655 montage seconds |
-| [Fadia](../characters/fadia/action-damage.md#relative-combat-timer-binding) | `Fadia_UltraSkill` Common.EndAbilitySkill at 4.417366 montage seconds |
-| [Haniel](../characters/haniel/action-damage.md#relative-combat-timer-binding) | `char_Haniel_skill_ultraskill_Montage` Common.EndAbilitySkill at 4.237614 montage seconds |
-| [Hathor](../characters/hathor/action-damage.md#relative-combat-timer-binding) | `Hathor_UltraSkill` Common.EndAbilitySkill at 4.518597 montage seconds |
-| [Hotori](../characters/hotori/action-damage.md#relative-combat-timer-binding) | World's Tide commitment through setup, EnterTimeStop and actual finisher, expiry or defeat |
-| [Iroi](../characters/iroi/action-damage.md#relative-combat-timer-binding) | `Oneiroi_UltraSkill` Common.EndAbilitySkill at 4.004747 montage seconds |
-| [Jiuyuan](../characters/jiuyuan/action-damage.md#relative-combat-timer-binding) | `Kuhara_UltraSkill` Common.EndAbilitySkill at 5.599441 montage seconds |
-| [Lacrimosa](../characters/lacrimosa/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
-| [Linko](../characters/linko/action-damage.md#relative-combat-timer-binding) | Native final-montage pause release after the Oversync opening and scripted selections |
-| [Mint](../characters/mint/action-damage.md#action-timing) | `Mint_UltraSkill` Common.EndAbilitySkill at 3.903489 montage seconds |
-| [Nanally](../characters/nanally/action-damage.md#relative-combat-timer-binding) | `Nanally_UltralSkill` Common.EndAbilitySkill at 3.584608 montage seconds |
-| [Sakiri](../characters/sakiri/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
-| [Shinku](../characters/shinku/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
-| [Skia](../characters/skia/action-damage.md#relative-combat-timer-binding) | `Skia_UltraSkill` release notify at 4.162118s |
-| [Zankou](../characters/zankou/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |
-| [Zero](../characters/zero/action-damage.md#relative-combat-timer-binding) | Consumed owner Ultimate action-completion boundary |

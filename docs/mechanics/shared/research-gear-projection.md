@@ -1,6 +1,8 @@
-# Explicit research equipped parameter projection
+# Equipment projection for research runs
 
-Responsibility: optional `gear_projection` compilation in `run-game-built`/`batch-game-built`, preserving caller and native source receipts. The [build projector](native-build-projection.md) validates static loadouts; the [refinement reader](weapon-refinement-values.md) resolves native parameters.
+The optional `gear_projection` step compiles equipment parameters in `run-game-built`/`batch-game-built`, preserving caller and native source receipts. The [build projector](native-build-projection.md) validates static loadouts; the [refinement reader](weapon-refinement-values.md) resolves native parameters.
+
+## Supported effects
 
 The supported owner, scope, values, triggers, units and lifetimes for `native_mind_royale_curve_v1` and `native_mind_royale_fireflies_solo_v1` are documented in [Mind Royale](../weapons/mind-royale/passive.md) and [Fireflies](../sets/fireflies/passive.md). These policies run in built research scenarios. Strict execution rejects research gear projections.
 

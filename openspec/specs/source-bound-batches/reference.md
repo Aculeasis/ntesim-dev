@@ -1,13 +1,12 @@
 # Source-bound research batches
 
-Detailed interface and model reference for this [capability](spec.md). Requirements and scenarios live in that spec; this reference retains formats, bounds and technical rationale.
+`batch-game-built BUILD_REQUEST.json BATCH.json` accepts up to 4 MiB of [build input](../../../docs/mechanics/shared/native-build-projection.md) with optional [action coordinates](../../../docs/mechanics/shared/native-action-projection.md) and 1 MiB of [batch input](../research-batches/reference.md). Compilation and preflight errors produce no report. Compile once without a pilot or extra RNG draws.
 
-This command connects [build binding](../../../docs/mechanics/shared/native-build-projection.md) and optional [native action-coordinate binding](../../../docs/mechanics/shared/native-action-projection.md) directly to [budgeted research batches](../research-batches/reference.md).
+[`run_built`](../../../crates/research/src/trials/game_batch/mod.rs) returns the full `build_binding` and nested `batch`. The batch's receipt budget excludes compilation and shared provenance. Apply the same exit codes, statistics and [quality rules](spec.md) as ordinary research batches.
 
-`batch-game-built BUILD_REQUEST.json BATCH.json` compiles the combined build request once, without running a pilot scenario, then passes the compiled scenario to the existing seeded/timing batch runner. The build request is limited to 4 MiB and batch request to 1 MiB. Existing batch seed, timing, event, retention and all-or-none statistics rules apply unchanged. Compile/action-count failures and invalid batch preflight fail without a report. Failed or truncated experiments return the preserved binding and partial batch receipts with statistics withheld.
-
-The top-level receipt retains the complete `build_binding`, including each actor and action source receipt, and the nested `batch`. It binds original build bytes (`request_sha256` and `build_request_sha256`), original batch bytes (`batch_request_sha256`) and engine identity. `input_sha256` is SHA-256 over UTF-8 `ntesim-built-game-batch-v1` followed by each original input's 8-byte big-endian length and exact bytes, build first then batch. This distinguishes different source requests even when their replaced manual stats compile to identical scenarios.
-
-`compiled_scenario_sha256` binds the UTF-8 compact JSON of `build_binding.compiled_scenario`, with object keys in lexical order, no extra whitespace and unescaped Unicode. The nested batch's `scenario_sha256` matches it. The existing per-run seeded identities and batch identity remain intact. No hidden preview run consumes RNG, events or trial budget. Build compilation/audit and shared provenance metadata are outside the batch's retained per-run byte budget; that budget is not a peak-memory or total-output bound.
-
-`complete` means every requested partial experiment trial completed. Status/quality remain `INCOMPLETE`/`incomplete`, with false strict/DPS/acceptance flags. Exit 0 means the requested experiment completed; exit 2 means an incomplete experiment report is available; exit 1 means compilation/preflight failed. No strict game, finalist, sustainable-cycle or performance acceptance gate is advanced.
+| SHA-256 field | Bytes |
+| --- | --- |
+| `build_request_sha256` and CLI-only `request_sha256` | Original build request |
+| `batch_request_sha256` | Original batch request |
+| `input_sha256` | ASCII `ntesim-built-game-batch-v1` then build and batch bytes, each prefixed by its big-endian u64 length |
+| `compiled_scenario_sha256` and `batch.scenario_sha256` | Compact UTF-8 JSON of `build_binding.compiled_scenario` with lexical object keys |

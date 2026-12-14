@@ -1,14 +1,11 @@
-# OpenSpec capability index
+# OpenSpec capabilities
 
-Accepted requirements live in `specs/<capability>/spec.md`. Detailed interface references stay with their capability; mechanics evidence remains under [docs/mechanics](../docs/mechanics/README.md). Requirements are not a declaration that every scenario currently passes.
+Use [Direct or OpenSpec](../docs/DEVELOPMENT.md#direct-workflow) according to the change. Start at the affected requirement below.
 
-Tracked changes keep their proposal, design, specification deltas and verifiable tasks in `changes/<name>/`. Completed tracked changes go to `changes/archive/`. The [direct workflow](../docs/DEVELOPMENT.md#direct-workflow) covers audits, maintenance, behavior-preserving refactors, and local corrections.
-
-## Working with changes
-
-Use `python tools/openspec.py view` for current tasks. Follow the [development workflow](../docs/DEVELOPMENT.md#openspec-workflow) for setup, selection, validation and archiving.
-
-## Capabilities
+- `spec.md` owns observable guarantees and representative scenarios. Keep implementation details and lists of tests in code.
+- Add a `reference.md` only for material with a separate use, such as a wire format, numerical method or API. Link to it from the requirement. User syntax belongs in the [DSL guide](../docs/NTE_DSL.md).
+- [Mechanics cards](../docs/mechanics/README.md) explain sources, modeling decisions and uncertainty. Rust owns executable values.
+- Use `changes/archive/` for historical investigation. Current requirements stand on their own.
 
 | Capability | Requirement owner |
 | --- | --- |
@@ -31,19 +28,7 @@ Use `python tools/openspec.py view` for current tasks. Follow the [development w
 | Runtime content and authored builds | [runtime-content](specs/runtime-content/spec.md) |
 | Distribution requirements | [distribution](specs/distribution/spec.md) |
 | Independent calibration and arithmetic checks | [calibration](specs/calibration/spec.md) |
-| Akane behavior | [characters/akane](specs/characters/akane/spec.md) |
-| Blackbird behavior | [characters/blackbird](specs/characters/blackbird/spec.md) |
-| Elyms behavior | [characters/elyms](specs/characters/elyms/spec.md) |
-| Exe behavior | [characters/exe](specs/characters/exe/spec.md) |
-| Lacrimosa behavior | [characters/lacrimosa](specs/characters/lacrimosa/spec.md) |
-| Linko behavior | [characters/linko](specs/characters/linko/spec.md) |
-| Nanally behavior | [characters/nanally](specs/characters/nanally/spec.md) |
-| Shinku behavior | [characters/shinku](specs/characters/shinku/spec.md) |
-| Skia behavior | [characters/skia](specs/characters/skia/spec.md) |
-| Zankou behavior | [characters/zankou](specs/characters/zankou/spec.md) |
 | Bounded synthetic search | [synthetic-search](specs/synthetic-search/spec.md) |
 | Repository workflow | [development-workflow](specs/development-workflow/spec.md) |
-
-This inventory migrates existing contracts and character specifications. Other content owners remain in their existing mechanics references and Rust tests; introduce or refine their capability specs when a real change touches them. Do not fabricate completed change archives or a new roster coverage registry.
 
 Generated workflow instructions retain [OpenSpec attribution](THIRD_PARTY_NOTICES.md).

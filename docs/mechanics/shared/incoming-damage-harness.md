@@ -1,10 +1,14 @@
-# Explicit incoming-damage assumptions
+# Declared incoming damage, dodge and parry
 
 The DPS simulator accepts explicit incoming-damage, Critical Dodge and parry assumptions to reach character/gear mechanics. Targets remain anonymous stationary dummies. There are no enemy catalogs, native monster stats, attack lists, movement scripts, boss phases or encounter simulation.
 
+## Timing and ownership
+
 Incoming events share the real combat timeline and preserve declared recipient selection, mitigation, shield/HP order, healing/shield callbacks, survival state and action-window costs. Ordinary source inputs must diagnose unsupported or invalid assumptions. A failed or incomplete run cannot enter a successful comparison.
 
-The content runner owns incoming settlement and its typed receipts. Use [action admission](action-admission.md), [actor lifecycle](actor-lifecycle.md), [formula zones](damage-and-stat-zones.md) and each reached character/gear owner for exact windows, defenses, resources and callbacks. Native/WASM/actual Worker reports, aggregation and replay must agree. Independent numeric and causal checks belong to those shared and owner paths.
+## Native evidence and limits
+
+[Scripted damage](../../NTE_DSL.md#scenario-damage-fixed-incoming-and-periodic-hurt-every) can exercise [shield and HP settlement](damage-and-stat-zones.md#5-break-healing-and-shields). Enemy skill tables alone cannot establish which mitigation channels apply or when a Critical Dodge, Riposte or cancellation succeeds. Check owner evidence for triggers on absorption, overheal, exact depletion and death. Distinguish those cases with independent HP, shield, expiry and callback calculations before generalizing a rule.
 
 ## Fixed incoming source declarations
 
@@ -19,15 +23,9 @@ A stable timestamp sort preserves declaration order at equal times; sorted
 Report `incoming_damage_receipts[].event_index` and replay retain that identity.
 Supplied damage is externally mitigated by default. The optional [incoming DEF stage](#explicit-incoming-def-stage) applies when the author selects it.
 
-The [two-cycle shield script](../../../examples/incoming-shield-cycles.nte)
-checks native Adler shield renewal and fixed off-field recipients. Independent
-Rust numbers set DEF1000: a level1 grant supplies1800, then equal-time incoming
-1000/5000 absorbs1000/800 and loses4200 HP; a later native grant absorbs1000
-again on active Mint, following Adler's party shield. A separate named off-field
-Adler hit loses1000 HP without using Mint's shield; a zero-damage peer event
-remains visible. Native/WASM/actual
-Worker compare source compilation, complete reports, aggregation and replay.
-The source language also supports periodic `hurt every` with delivery-time active selection. Fixed declarations consume no RNG. See [scenario damage](../../NTE_DSL.md#scenario-damage-fixed-incoming-and-periodic-hurt-every) for authoring.
+In the [two-cycle shield script](../../../examples/incoming-shield-cycles.nte), Righteous Heart raises Adler's DEF from 994 to 1,192.8. Level 1 Blessing grants `round(1,000 + 0.8 × 1,192.8) = 1,954` shield HP. Mint's equal-time hits of 1,000 and 5,000 consume 1,000 and 954 shield HP, leaving 4,046 HP loss. The renewed party shield absorbs 1,000 on Mint. A named off-field hit costs Adler 1,000 HP without touching Mint's shield. Zero damage remains visible.
+
+[Periodic damage](../../NTE_DSL.md#scenario-damage-fixed-incoming-and-periodic-hurt-every) selects the active recipient at delivery. Fixed declarations consume no RNG.
 
 ## Captured nonrecursive incoming shares
 
@@ -91,10 +89,7 @@ the declared externally mitigated incoming amount.
 
 ## Explicit incoming DEF stage
 
-The optional incoming DEF stage is selected by the structured request's
-`incoming_damage_basis` maps incoming-event indices to `before_defense`
-or `externally_mitigated`; omission preserves the existing externally mitigated
-meaning. For `before_defense`, the event's declared amount is after all externally
+In structured requests, `incoming_damage_basis` maps event indices to `before_defense` or the default `externally_mitigated`. For `before_defense`, the event's declared amount is after all externally
 chosen modifiers except DEF. An explicit `incoming_dummy_sources` binding supplies
 the anonymous dummy's authored positive level. No attack/skill catalog, autonomous
 attack, elemental/RES/crit assumption or extra source ATK is inferred.
@@ -113,19 +108,6 @@ The root's optional `defense_mitigation` receipt retains `damage_before_defense`
 This records the chosen assumptions and actual live sample without treating the
 fixture formula as measured native incoming behavior for every attack kind.
 
-Independent Rust checks use baseDEF1000, static+.5 and flat100: DEF1600 gives
-`1000*1080/2680 ->403`. A live+100% adds base1000, giving DEF2600 and293 damage;
-a200 shield then loses93 HP. Exact expiry restores403 without readiness polling.
-A one-HP packet at factor.5 rounds upward; another declared source level changes
-the factor. Fadia sharing receives the mitigated500 pool once, without another
-pass through the child's much higher DEF. Invalid source bindings, levels and event indices are rejected.
+With base DEF 1,000, a 50% bonus and 100 flat DEF, the total is 1,600. Against a level 80 source, `1,000 × 1,080 / 2,680` rounds to 403. A live +100% adds another 1,000 DEF, reducing the damage to 293. After a 200 shield, HP loss is 93. Exact expiry restores 403. A one-HP packet at factor 0.5 rounds upward. Fadia shares the mitigated pool once, even if the child has higher DEF.
 
-Two continuing native Adler shield periods use declared DEF1000/HP10000 and the
-existing source example: raw1000/5000/1000 become519/2596/519 at dummy level80.
-The first shield absorbs519+1281, loses1315 HP, and the renewed shield absorbs519;
-active Mint final HP8685. A named off-field Adler1000 hit is mitigated to519
-and bypasses the party shield on Mint, leaving Adler9481. Native aggregation,
-seeded replay and JSON/binary adapter checks
-preserve pre-DEF provenance, exact sampled stats and the unchanged external peer
-zero event. This shared numeric fixture is a dependency for Hathor's Cyclone DEF
-carrier, not full-kit acceptance. Public source lowering remains native workflow.
+Add `source=t0 basis=before_defense` to each `incoming` declaration in the shield example. Against the level 80 dummy, Mint's 872.4 DEF reduces the first two hits to 553 and 2,766. The shield absorbs `553 + 1,401`, leaving 1,365 HP loss. The renewed shield absorbs 553. Adler's own 1,192.8 DEF reduces the off-field hit to 475.

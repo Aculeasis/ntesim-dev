@@ -1,4 +1,8 @@
-# Linko combat model
+# Linko
+
+`character:1072` · Anima · Synced Strikes and Oversync
+
+[Actions and timing](#inputs-and-timing) · [Effects](#resources-and-progression) · [Limits](#modeling-limits)
 
 Linko owns Synced Strike damage, including attacks performed by allies during
 Full-Frequency Pulse and Oversync. These attacks use her live stats and
@@ -41,7 +45,13 @@ uses Anima. All Synced Strikes count as follow-up damage.
   Xiaozhen hits one living dummy and places a 10-second mark. A Redirect Skill
   hit consumes the mark and calls Linko's Anima Synced Strike. Linko consumes
   her own marks through Xiaozhen. Re-entry stops the cadence. Defeat clears the
-  mark, cadence and Resonance Field state.
+  mark, cadence and Linko's Oversync permission. The [six-selection team damage bonus](../../../../crates/content/src/characters/linko/skill.rs) keeps its original expiry even after `.linko.oversync.active` becomes false on defeat.
+
+### State across switches
+
+The Resonance Field lasts 8 World seconds, or 13 at six awakenings. [Field duration parameters](../../../../crates/content/src/characters/linko/parameters.rs) determine both `.linko.mods.oversync` and `.linko.oversync.active`. The latter becomes false at expiry. Switching out starts the independent Spectral Rush cadence observed by `.linko.xiaozhen.active`. Choosing Xiaozhen for Skill does not start this cadence.
+
+In the [two-cycle check](../../../../crates/content/src/simulation/tests/source_queries.rs), Linko with A1 and A3 selects Mint for Skill and Burst, then switches to Mint. After six seconds Mint can consume the mark with Skill. Linko has 34 Modulation on return and spends it on her next Skill. The resource belongs to Linko. Xiaozhen has no separate energy pool.
 
 ### Relative combat timer binding
 

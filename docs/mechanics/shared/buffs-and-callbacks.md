@@ -1,7 +1,8 @@
-# Buff durations, ICD, and callback dispatch contract
+# Buffs, stacking and callbacks
 
 Ordinary buff/shield/debuff lifetimes, stack decay and proc ICDs use the shared paused-world clock. Both cinematic and active-stop pauses preserve exact remaining duration, even for effects applied inside a pause. Admission, live queries and expiry delivery use that same basis. Explicit source removal is immediate; no frozen interval farms an ICD or queues catch-up applications. Absolute receipt timestamps still identify actual causality. See [clock composition](clocks-and-action-timing.md).
 
+## Scope
 
 This contract defines the reusable buff and callback services in `ntesim_core::buffs::dispatch`. Their harness checks do not establish complete gameplay integration tracked in the [OpenSpec changes](../../../openspec/README.md).
 
@@ -57,7 +58,7 @@ To prevent multi-hit abilities from triggering secondary effects on every damage
 - `IcdRule::None`: no cooldown restriction; triggers on every valid matching event.
 - `IcdRule::TimerOnly { window_us }`: enforces a minimum time interval between triggers (`now_us >= last_trigger_us + window_us`).
 - `IcdRule::Standard3Hit2_5s`: standard action RPG ICD:
-  - First hit triggers and initializes a 2.5s window (`window_start_us = now_us`).
+  - First hit triggers and initializes a 2.5 s window (`window_start_us = now_us`).
   - Subsequent hits within the window are suppressed until either:
     1. Hit count reaches 3 (`hits_since_trigger >= 3`), or
     2. Elapsed time reaches 2.5s (`now_us >= window_start_us + 2_500_000`).
@@ -121,7 +122,7 @@ Secondary child events can trigger downstream callbacks (e.g. Bonus Damage trigg
 See the [runbook examples](../../RUNBOOK.md#structured-research-examples) for native invocation.
 Evaluating a dispatch scenario produces an auditable JSON receipt containing initial state, step receipts, final actor states, active buffs, rational stat modifiers, and resource pools.
 
-## Native task parameter declarations recovered, October 18
+## Client evidence from October 18
 
 These are research findings about the client's native factories, separate from the executable harness policies above. The read-only function-reflection method in [action timing](action-timing.md#time-function-parameter-metadata) recovers eleven exact factory signatures. Joining those declarations to the repaired cue supplements yields **33 exact call sites**, all in assets without object-read warnings. This selected join is not complete native event coverage; it includes an Iroi Dark Weapon candidate whose factory identity does not admit that mode into the ordinary kit. The projection retains every ordered argument, object ordinal and statement in the metadata projection.
 

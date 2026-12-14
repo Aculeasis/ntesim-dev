@@ -1,4 +1,12 @@
-# Hotori action and damage model
+# Hotori
+
+`character:1052` · Cosmos · Present Replay and Time Stop
+
+[Damage](#damage-and-resources) · [Timing](#action-timing-and-targeting) · [Cinematic pause](#relative-combat-timer-binding) · [Limits](#unmodeled-actions)
+
+[Hotori Energy and replay](time-stop-resource-and-cooldown.md)
+
+## Damage and resources
 
 Hotori's own attacks deal Cosmos damage and scale with live ATK. The table gives level 8 coefficient totals against one eligible target. Cycle and packet energy are credited once per connected damage packet. Break settles on each eligible target's gauge. [Energy, replay and progression](time-stop-resource-and-cooldown.md)
 

@@ -1,8 +1,42 @@
-# Us. — passive
+# Us.
 
 `weapon:fork_Prokaryon` is a Blue group-three Arc. The retired
 `DT_ForkItemData` row supplies the English identity and pack bindings. The
 PC 1.4.0 client export did not decode that item table's rows.
+
+## Simulator behavior
+
+`weapons.prokaryon_v1` adds the tier ratio to the wearer's additive damage
+bonus on eligible delivered packets, including off-field hits. The simulator
+uses the native source category for packets without a specific tag override.
+Native category X carries `State.Damage.Melee` on Nanally, Hathor, Aurelia and
+Exe's plunges. Aurelia's two category-Z perfect-dodge bullets carry the same
+tag. Linko's charged branch carries `State.Damage.Skill`, and Exe's
+Echo attack and explosion carry `State.Damage.Summon`. All three have category A
+and lack `State.Damage.Melee`. Unknown or missing categories stop
+passive evaluation. Duplicate configured passives fail validation.
+
+## Open questions
+
+The category fallback remains an assumption for packets with no confirmed damage tag.
+
+## Refinement scaling
+
+**Protocore**
+
+> Increases the wearer's Basic Attack damage by `{0}`.
+
+Each `DT_ForkUpgradeStarDataTable` tier binds the wearer-only
+`Buff_Fork_Prokaryon_<tier>_1` and marks `CT_ForkBuff:buff_Prokaryon_Up` as a
+percentage.
+
+| Rank | buff_Prokaryon_Up |
+| --- | --- |
+| T1 | 12.00% |
+| T2 | 13.00% |
+| T3 | 14.00% |
+| T4 | 15.00% |
+| T5 | 16.00% |
 
 ## Base stats and scaling
 
@@ -11,7 +45,7 @@ PC 1.4.0 client export did not decode that item table's rows.
 `fork_Prokaryon_rank3` modifiers. Level 1 starts at 24 base ATK and 8% ATK.
 
 | Breakthrough | Level cap | Curve ATK at cap | Breakthrough ATK | Base ATK at cap | ATK bonus |
-|---|---:|---:|---:|---:|---:|
+| --- | ---: | ---: | ---: | ---: | ---: |
 | 0 | 20 | 84 | 0 | 84 | 8% |
 | 1 | 30 | 116 | 17 | 133 | 10% |
 | 2 | 40 | 147 | 35 | 182 | 12% |
@@ -23,25 +57,9 @@ PC 1.4.0 client export did not decode that item table's rows.
 At level 80, a character with 600 base ATK reaches 980 combined base ATK.
 The 20% secondary stat joins the regular `AtkUp` sum applied to that base.
 
-## Refinement scaling
+## Client evidence
 
-**Protocore**
-
-> Increases the wearer's Basic Attack damage by <lv>{0}</>.
-
-Each `DT_ForkUpgradeStarDataTable` tier binds the wearer-only
-`Buff_Fork_Prokaryon_<tier>_1` and marks `CT_ForkBuff:buff_Prokaryon_Up` as a
-percentage.
-
-| Rank | buff_Prokaryon_Up |
-|---|---|
-| T1 | 12.00% |
-| T2 | 13.00% |
-| T3 | 14.00% |
-| T4 | 15.00% |
-| T5 | 16.00% |
-
-## Native buff and packet eligibility
+### Native buff and packet eligibility
 
 The five `Buff_Fork_Prokaryon_<tier>_1` assets add to `DamageUpGeneralBase` and
 require source tag `State.Damage.Melee`. `Cau_Fork_Prokaryon_1` checks the
@@ -50,18 +68,7 @@ wearer's installed buff classes from T5 down to T1 and reads the matching
 limit from `Buff_Fork_Base`. The serialized `buff_bogetedeliwu_CD` duration
 magnitude is inactive under that duration policy.
 
-`weapons.prokaryon_v1` adds the tier ratio to the wearer's additive damage
-bonus on eligible delivered packets, including off-field hits. The simulator
-uses the native source category for packets without a specific tag override.
-Native category X carries `State.Damage.Melee` on Nanally, Hathor, Aurelia and
-Exe's plunges. Aurelia's two category-Z perfect-dodge bullets carry the same
-tag. Linko's charged branch carries `State.Damage.Skill`, and Exe's
-Echo attack and explosion carry `State.Damage.Summon`. All three have category A
-and lack `State.Damage.Melee`. The category fallback remains an assumption for
-packets with no confirmed damage tag. Unknown or missing categories stop
-passive evaluation. Duplicate configured passives fail validation.
-
-## Verification
+## Checks and calculations
 
 The [continuing Nanally script](../../../../examples/prokaryon-normal-cycles.nte)
 uses two five-stage chains separated by a teammate's chain and an automatic

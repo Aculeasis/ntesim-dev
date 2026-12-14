@@ -1,10 +1,12 @@
-# Native team loadout and scenario contract v1
+# Static team loadouts and scenarios
 
 `team-stats REQUEST.json` validates explicit dummy targets and compiles static actor loadouts against current typed content. The report describes the loadout and does not execute combat.
 
-The example uses Watch Your Heads! (`fork_Kite`) T1 for Skia under native group compatibility; it is not a complete recommended combat build. Independent raw-export checks verify actor base-ATK sums and incompatible-group rejection.
-
 Each actor report retains the checked native group, selected refinement row and typed evidence pointers. `unresolved.weapon_passive_execution` identifies the static projection boundary.
+
+## Example loadout
+
+The example uses Watch Your Heads! (`fork_Kite`) T1 for Skia under native group compatibility; it is not a complete recommended combat build. Independent raw-export checks verify actor base-ATK sums and incompatible-group rejection.
 
 ## Request and interpretation
 
@@ -18,17 +20,17 @@ The [example request](../../../examples/team-loadout.json) specifies a complete 
   - `duration_us`: simulation horizon in microseconds (positive integer).
   - `active_actor_slot`: integer (0..`actors.len() - 1`), designating the initial on-field character (defaults to 0).
 - Actor loadout specification:
-  - `slot`: integer (0..3). Each actor on the team must occupy a unique slot.
+  - `slot`: unique zero-based index below the team size.
   - `build`: static build request as specified in [the equipment contract](equipment-builds.md) (`character_id`, `weapon_id`, `weapon_tier`, `set_id`, `set_count`, and optional explicit `additive_attributes`).
-  - `awakening`: integer (0..6), specifying the awakening tier/choice.
+  - `awakening`: integer from 0 to 6, defaulting to 0.
   - `initial_energy`: optional finite nonnegative float representing starting energy; capacity and execution remain unresolved in this static report.
   - `initial_hp_fraction`: optional float in range `[0.0, 1.0]` (defaults to 1.0).
 - Target profile specification:
-  - `id`: unique string identifier (e.g., `"target_boss"`).
+  - `id`: unique, nonblank string identifier (e.g., `"target_boss"`).
   - `level`: target level (1..120).
   - `base_hp`: base hit points (> 0).
   - `base_def`: base defense value.
-  - `resistances`: dictionary mapping elemental identifiers (`"INCANTATION"`, `"CHAOS"`, etc.) to decimal resistance scalars.
+  - `resistances`: optional map from element names to finite values in `[-1, 2]`. Defaults to `{}`.
   - `weakness`: optional elemental weakness identifier.
   - `break_gauge`: optional break gauge capacity.
 
@@ -43,12 +45,11 @@ The [example request](../../../examples/team-loadout.json) specifies a complete 
 
 ## Output and provenance
 
-Reports use `kind: static-team-scenario-v1` and provide:
-
 The JSON request uses native character, weapon and set IDs. NTE source uses
 [case-sensitive script identifiers](../../NTE_DSL.md#characters-and-equipment).
-Unknown fields, invalid native element enums and missing element metadata raise
-diagnostics. Explicit zero starting energy and HP fractions are retained.
+Unknown fields are rejected. The compiler resolves each actor's element from the native character definition. Target resistance keys and `weakness` are strings and need no enum lookup. Explicit zero starting energy and HP fractions are retained.
+
+The `static-team-scenario-v1` report includes the following fields.
 
 - `team_size`: number of actors on the team.
 - `team_elements`: array of elemental affiliations represented across the team.
@@ -57,9 +58,9 @@ diagnostics. Explicit zero starting energy and HP fractions are retained.
 - `total_target_hp`: string decimal representation of combined enemy HP.
 - `actors`: array of compiled actor reports, each containing:
   - Slot, character ID, level, breakthrough, element, awakening tier.
-  - Weapon ID, level, refinement tier, set ID and declared set count.
-  - Release status and typed character-definition evidence.
-  - Base attack fraction, derived stats (`hp`, `atk`, `def`, `charge_efficiency`, `crit_rate`, `crit_damage`), and known attributes.
+  - Weapon ID, level, refinement tier, group and refinement bindings, and set ID.
+  - Release status and, for released characters, typed character-definition evidence.
+  - Base attack fraction, derived stats (`hp`, `atk`, `def`, `charge_efficiency`, `crit_rate`, `crit_damage`, `break_intensity`), and known attributes.
   - Unresolved set buffs and passive execution flags.
 - `targets`: echoing the validated target profiles.
 - Identity fields record the original request SHA-256, engine version and engine source fingerprint.

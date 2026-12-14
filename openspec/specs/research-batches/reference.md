@@ -1,21 +1,17 @@
-# Budgeted research seed batches and timing sensitivity
+# Research seed batches
 
-Detailed interface and model reference for this [capability](spec.md). Requirements and scenarios live in that spec; this reference retains formats, bounds and technical rationale.
+`batch-game SCENARIO.json BATCH.json` runs research critical-hit scenarios. For live script means and comparisons see the [CLI guide](../../../docs/RUNBOOK.md#batches-and-comparisons) and [requirements](spec.md).
 
-`batch-game SCENARIO.json BATCH.json` executes explicit research crit scenarios over 1..=1000 distinct caller-supplied seeds and 1..=3 distinct timing conditions. This is partial-model experimentation; reports and rows remain incomplete and never establish game DPS or acceptance.
+## Limits
 
-The `scale_recovery_and_hit_delay_v1` policy multiplies declared recovery and hit-delay durations, using exact rational ceiling to integer microseconds. Multipliers must be >=1. Equivalent duplicate fractions fail. Planned command timestamps, cooldowns, switches, buff durations and horizon remain fixed. A timing collision produces a failed trial. The example declares 1.0, 1.1 and 1.2 to measure sensitivity to the authored timing.
+The [runner](../../../crates/research/src/trials/game_batch/mod.rs) accepts schema 1 with 1–1,000 distinct seeds and 1–3 distinct timing multipliers. Keep seed order within each condition. `scale_recovery_and_hit_delay_v1` requires factors ≥1 and rounds scaled recovery and hit delays up to whole microseconds. Equivalent fractions are duplicates. Command times, cooldowns, switches, buffs and horizon stay fixed. Retain collisions as failed trials.
 
-Caller budgets bound per-run events (1..=10000), total worst-case events (<=1000000) and sum of retained compact run-receipt bytes (<=64 MiB). Seed count times timing count times event cap must fit before execution starts. Event-cap exhaustion preserves the pending event without processing an extra event. Receipt-cap exhaustion retains the completed prefix and withholds statistics. The receipt byte cap is an output-retention bound, not an operating-system peak-RAM limit.
+- `max_events_per_run` ranges from 1 to the [core default](../../../crates/core/src/execution/limits.rs) of 100,000. A smaller caller limit still applies.
+- Seeds × conditions × requested event cap must fit `max_total_events` (at most 1,000,000). Exhaustion leaves the next event pending.
+- `max_run_receipt_bytes` limits retained compact receipts to 64 MiB total. Preserve the retained prefix on exhaustion.
 
-Each row binds canonical transformed/seeded input and canonical full runner report hashes. Failed/pending trials retain partial runner traces. Engine errors without a report retain a diagnostic and null damage/event metrics; the batch marks event counts incomplete rather than inventing zero. All timing statistics are withheld if any requested trial fails, remains pending, errors or cannot be retained. Complete experiments supply exact minimum, maximum, sum and rational mean, with explicitly approximate sample variance and standard error. These describe variation under the supplied RNG hypothesis; missing/unbounded game-model and timing evidence is separate.
+## Results
 
-Original scenario bytes, batch bytes, length-prefixed combined input and engine identity bind the CLI report. Seed order is preserved within each timing condition. Full successful reports replay from transformed inputs and hashes. This batch has no worker scheduling, checkpoint restoration or continuous-state cycle proof.
+Hash the version `research-game-seed-batch-v1` followed by original scenario bytes, batch bytes and serialized effective limits, each prefixed by its big-endian u64 length. Rows bind transformed seeded inputs and full report hashes. Preserve partial traces. Errors without a report have a diagnostic and null damage/event metrics.
 
-Timing and seed transformations preserve the selected mechanics. Sampling statistics measure variation under the configured timing and RNG policies.
-
-Exit 0 means the complete declared experiment was produced; exit 2 preserves an incomplete experiment; exit 1 rejects invalid domains/input/integrity. Even exit 0 retains `status: INCOMPLETE` and `acceptance_ready: false`.
-
-See the [runbook example](../../../docs/RUNBOOK.md#structured-research-examples) for native invocation.
-
-The [Rust tests](../../../crates/research/src/trials/game_batch/tests.rs) cover trial limits, timing transforms, retained receipts and incomplete statistics.
+Only complete retained experiments report exact min, max, sum and mean, approximate sample variance and standard error under the declared RNG policy. Variance and standard error are null for one seed. Exit 0 means the experiment completed, 2 preserves incomplete results and 1 rejects invalid inputs. Model status remains `INCOMPLETE` and `acceptance_ready` stays false. See [examples](../../../docs/RUNBOOK.md#structured-research-examples) and [tests](../../../crates/research/src/trials/game_batch/tests.rs).

@@ -4,7 +4,37 @@ Native identity `weapon:fork_Crowbar`. The frozen Global item row is Purple
 (A-rank), Group ONE (Solid), with no character exclusivity. The Arc Shop has
 offered Time Bandit through Arc Exchange. [Global gameplay report](https://www.icy-veins.com/neverness-to-everness/news/this-neverness-to-everness-arc-can-open-every-safe-in-a-heist-at-once/)
 
-## Base stats
+## Simulator behavior
+
+`weapons.crowbar_v1` grants the wearer Break Intensity at Redirect Skill admission.
+A recast during the active window keeps the original deadline, and a cast
+at or after expiry starts a fresh window. Switching off field preserves the
+bonus. Admission timing, recast refresh, and off-field persistence are
+simulator assumptions. The lock-opening Arc is outside
+the combat model.
+
+## Open questions
+
+The native finish callback and the effect's behavior on recast remain unverified in live combat.
+
+Live combat duration remains unverified.
+
+## Refinement scaling
+
+The Global description says a wearer Redirect Skill grants Break Intensity
+and that the effect cannot stack. Arc: Picky summons Picky to unlock nearby
+lockable objects. `DT_ForkUpgradeStarDataTable` binds
+`Buff_Fork_Crowbar_Lv1` through `Lv5` and two absolute values in `CT_ForkBuff`.
+
+| Rank | `buff_Crowbar_Unbal` (points) | `buff_Crowbar_CD` (seconds) |
+| --- | ---: | ---: |
+| T1 | 90 | 50 |
+| T2 | 108 | 50 |
+| T3 | 126 | 50 |
+| T4 | 144 | 50 |
+| T5 | 162 | 50 |
+
+## Base stats and scaling
 
 `DT_ForkUpgradeData` binds levels to `Fork_rank4_1`, and
 `DT_ForkBreakthroughData` binds stages to `fork_Crowbar_rank4` modifiers in
@@ -12,7 +42,7 @@ offered Time Bandit through Arc Exchange. [Global gameplay report](https://www.i
 stage at its level cap.
 
 | Stage | Cap | Level ATK | Stage ATK | Total base ATK | HP% |
-|---:|---:|---:|---:|---:|---:|
+| ---: | ---: | ---: | ---: | ---: | ---: |
 | 0 | 20 | 108 | 0 | 108 | 10.00% |
 | 1 | 30 | 149 | 21 | 170 | 12.50% |
 | 2 | 40 | 189 | 41 | 230 | 15.00% |
@@ -25,20 +55,7 @@ The weapon adds its base ATK to the character's base ATK and its `HPMaxUp` to
 the character's HP% pool. A character with 600 base ATK has 1,075 combined base
 ATK when using the maxed Arc.
 
-## Refinement and combat behavior
-
-The Global description says a wearer Redirect Skill grants Break Intensity
-and that the effect cannot stack. Arc: Picky summons Picky to unlock nearby
-lockable objects. `DT_ForkUpgradeStarDataTable` binds
-`Buff_Fork_Crowbar_Lv1` through `Lv5` and two absolute values in `CT_ForkBuff`.
-
-| Rank | `buff_Crowbar_Unbal` (points) | `buff_Crowbar_CD` (seconds) |
-|---|---:|---:|
-| T1 | 90 | 50 |
-| T2 | 108 | 50 |
-| T3 | 126 | 50 |
-| T4 | 144 | 50 |
-| T5 | 162 | 50 |
+## Client evidence
 
 In the PC_140 / logic 566459 assets, the rank effect applies
 `Buff_Fork_Crowbar_Effect` to the wearer on `BUFF_EVENT_SKILL_REALFINISH` and
@@ -51,16 +68,9 @@ binds its cooldown to that curve. The rank effect references the separate
 
 The December 2 client tables retain the same five rank values and 50-second
 curve. Public listings differ on the combat duration. The simulator uses the
-50-second value from the timed child. Live combat duration remains unverified.
-[50-second listing](https://nte-db.pages.dev/en/forks/fork_Crowbar/) · [10-second listing](https://www.ntebuild.com/arcs/time-bandit)
+50-second value from the timed child. [50-second listing](https://nte-db.pages.dev/en/forks/fork_Crowbar/) · [10-second listing](https://www.ntebuild.com/arcs/time-bandit)
 
-`weapons.crowbar_v1` grants the wearer the bonus at Redirect Skill admission.
-A recast during the active window keeps the original deadline, and a cast
-at or after expiry starts a fresh window. Switching off field preserves the
-bonus. Admission timing, recast refresh, and off-field persistence are
-simulator assumptions. The native finish callback and the effect's behavior
-on recast remain unverified in live combat. The lock-opening Arc is outside
-the combat model.
+## Checks and calculations
 
 The [continuing script](../../../../examples/time-bandit-break-cycles.nte)
 uses A0 Haniel and Mint with an anonymous target, an original Break gauge of

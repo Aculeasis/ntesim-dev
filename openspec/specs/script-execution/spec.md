@@ -2,9 +2,7 @@
 
 ## Purpose
 
-Defines live per-trial script interpretation, exact expressions, event-driven waits and source-bound execution diagnostics.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Evaluate [live scripts](reference.md) per trial with exact expressions, event-driven waits and source-linked diagnostics.
 
 ## Requirements
 
@@ -42,7 +40,8 @@ Execution, export and replay SHALL retain the authored script and source-bound i
 - **THEN** the diagnostic identifies that occurrence and its actual input rather than an earlier repetition
 
 ### Requirement: Default critical policy and scenario options
-The script compiler SHALL default the critical strike evaluation policy to stochastic RNG (`crit=random`). Scenarios requiring deterministic, non-random calculations SHALL declare `crit=fixed`. Scenario options SHALL NOT accept a `mode` parameter.
+
+The compiler SHALL default to `crit=random`. The `crit=fixed` option SHALL settle ordinary action packets as noncritical. [Scorch](../../../docs/mechanics/shared/cycles-and-break.md#selected-adler-scorch-dependency) SHALL use its independent critical stream under either option. Scenario options SHALL reject `mode`.
 
 #### Scenario: Script omits crit option
 - **GIVEN** a scenario script without an explicit `crit=` option
@@ -50,15 +49,11 @@ The script compiler SHALL default the critical strike evaluation policy to stoch
 - **THEN** `crit` evaluates to `random` critical policy
 - **AND** stochastic crit projections are populated for configured actors
 
-#### Scenario: Deterministic test declares fixed crit
-- **GIVEN** a test script declares `crit=fixed`
-- **WHEN** the script is executed
-- **THEN** attacks evaluate without random critical strike rolls
-
-#### Scenario: Legacy mode option is omitted
-- **GIVEN** a scenario script omits a `mode` option
-- **WHEN** the script options are compiled
-- **THEN** compilation succeeds without requiring mode configuration
+#### Scenario: Fixed ordinary hits and independent Scorch rolls
+- **GIVEN** a script declares `crit=fixed`
+- **WHEN** an ordinary attack hits and Scorch ticks
+- **THEN** the attack deals noncritical damage without a draw
+- **AND** each Scorch tick rolls independently with a 50% critical chance
 
 #### Scenario: Mode option is rejected
 - **GIVEN** a scenario script contains an explicit `mode` option
@@ -140,7 +135,7 @@ Live `.time` SHALL return exact relative mode-timer seconds; authored `.duration
 
 ### Requirement: Explicit purchased Support Skill level
 
-Every script character declaration SHALL require one explicit `qte=<integer>` purchased Support Skill level within the legal per-character progression range. The existing `talent` tuple SHALL continue to declare Normal, Skill and Burst. Compilation SHALL reject missing, duplicate or invalid QTE values with a source diagnostic.
+Every script character declaration SHALL require one explicit `qte=<integer>` purchased Support Skill level within the legal per-character progression range. The `talent` tuple SHALL declare Normal, Skill and Burst. Compilation SHALL reject missing, duplicate or invalid QTE values with a source diagnostic.
 
 #### Scenario: Author a distinct QTE level
 - **GIVEN** a character declaration has legal `talent=8,8,8 qte=6`
@@ -212,9 +207,9 @@ In normal rotation timing, adjacent player inputs and immediate inputs chosen by
 
 ### Requirement: Skill windows in authored scripts
 
-Source validation SHALL reject the retired `window=skill` value with a located diagnostic. Adjacent supported Skill and Ultimate transitions SHALL be expressible as ordinary actions.
+Source validation SHALL reject `window=skill` with a located diagnostic. Adjacent supported Skill and Ultimate transitions SHALL be expressible as ordinary actions.
 
-#### Scenario: A script contains the retired window
+#### Scenario: Unsupported Skill window
 - **WHEN** a user validates a script containing `skill[window=skill]`
 - **THEN** the diagnostic identifies the unsupported value and directs the author to write the intended next action
 
@@ -325,11 +320,11 @@ Script configuration SHALL accept `fons=<expression>` only on an `add weapon` de
 
 Scenario options SHALL reject `start_fons`. Script expression evaluation SHALL reject `.team.fons` when reached.
 
-#### Scenario: Retired scenario option
+#### Scenario: Unsupported scenario option
 - **WHEN** a script declares `options start_fons=250000`
 - **THEN** configuration reports a located unsupported option diagnostic
 
-#### Scenario: Retired query is reached
+#### Scenario: Unsupported team query
 - **WHEN** an executed expression evaluates `.team.fons`
 - **THEN** it reports a located unsupported field diagnostic
 
@@ -350,20 +345,17 @@ Native script execution SHALL honor the same stop, cancellation and continuation
 When a live combat command omits its target, the simulator SHALL select the first living dummy in declaration order at admission, after any input delay. Support readiness SHALL use the same selection at query time. Explicit aim and already locked contacts SHALL retain their designated target subject to the owner's targeting rules. Replay SHALL preserve each selection.
 
 #### Scenario: An earlier target dies during a sequence
-
 - **GIVEN** three anonymous dummies and a repeated action with no target parameter
 - **WHEN** the first two dummies are defeated before the next press
 - **THEN** the next press aims at the third dummy
 - **AND** an earlier locked contact on a defeated dummy misses at its own scheduled time
 
 #### Scenario: A switch follows a defeat
-
 - **GIVEN** the first dummy is defeated and the second qualifies for a switch reaction
 - **WHEN** the script checks Support readiness and switches without an explicit target in the same state
 - **THEN** both operations evaluate the second dummy and the replay preserves the switch aim
 
 #### Scenario: Explicit aim stays bound
-
 - **WHEN** a command explicitly targets a defeated dummy while another survives
 - **THEN** automatic aim does not replace the authored selection
 - **AND** eligible area recipients still follow the owner's rules

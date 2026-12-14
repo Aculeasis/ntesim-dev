@@ -5,6 +5,44 @@
 `Breakthrough_pack_fork_Rose`. The Lacrimosa (`1004`) exclusive entry
 changes the weapon skin. Combat equip legality follows the weapon group.
 
+## Simulator behavior
+
+`weapons.rose_v1` adds the passive ATK ratio to the wearer's base-ATK-scaled
+ATK sum and Chaos Thorn to the additive CRIT DMG zone. The model grants ten
+stacks at successful Redirect admission, including the Sleep In recast.
+Ordinary admission approximates the native finish event. Connected positive
+wearer DoT grants one stack after settlement, so the triggering hit uses the
+prior stacks. The wearer shares one 300 ms World-clock cooldown across
+recipients. Each eligible grant refreshes the 3-second World-clock window.
+Switching preserves stacks, clocks and pending Nightmare packets.
+
+`weapons.rose_break_extension_v1` adds 3 s to an already Broken living dummy's
+recovery once per Break generation. Its status deadline moves together with
+the recovery event; the previous recovery becomes stale. A fresh generation
+can extend again. The explicit dummy Break profile owns capacity and recovery;
+no enemy catalog, geometry or automatic target stats are involved.
+
+## Open questions
+
+Native dispatch for DoT and Broken, the scope of the pause exception, and the Broken generation and recovery rules remain unverified.
+
+## Refinement scaling
+
+The Bohemian Rose tooltip grants permanent ATK and one Chaos Thorn stack on
+wearer DoT, at most once per 0.3 seconds. Each stack adds CRIT DMG. New grants
+refresh the shared duration, capped at ten stacks. The tooltip also grants
+ten stacks immediately on Redirect Skill and extends Broken on damage from the
+wearer, once per Break Effect. The five `upgradestar_pack_fork_Rose` rows in
+`DT_ForkUpgradeStarDataTable` bind these `CT_ForkBuff` parameters.
+
+| Rank | ATK (`buff_Rose_AtkUp`) | CRIT DMG per stack (`buff_Rose_CritDamageUp`) | Thorn duration (`buff_Rose_CD`) | Broken extension (`buff_Rose_UnbalTime`) |
+| --- | ---: | ---: | ---: | ---: |
+| T1 | 14% | 6% | 3 s | 3 s |
+| T2 | 17.5% | 7.5% | 3 s | 3 s |
+| T3 | 21% | 9% | 3 s | 3 s |
+| T4 | 24.5% | 10.5% | 3 s | 3 s |
+| T5 | 28% | 12% | 3 s | 3 s |
+
 ## Base stats and scaling
 
 `DT_ForkUpgradeData` and `DT_ForkBreakthroughData` each select one
@@ -12,7 +50,7 @@ changes the weapon skin. Combat equip legality follows the weapon group.
 The table gives the stats at each breakthrough cap.
 
 | Stage | Level cap | Level ATK | Breakthrough ATK | Total base ATK | CRIT Rate (`CritBase`) |
-|---|---:|---:|---:|---:|---:|
+| --- | ---: | ---: | ---: | ---: | ---: |
 | 0 | 20 | 128 | 0 | 128 | 9.60% |
 | 1 | 30 | 176 | 26 | 202 | 12.00% |
 | 2 | 40 | 224 | 51 | 275 | 14.40% |
@@ -25,24 +63,7 @@ The Arc adds its base ATK to the wearer's base ATK and `CritBase` to the
 wearer's CRIT Rate. A wearer with 600 character base ATK reaches 1,170
 combined base ATK with the maxed Arc. [NTE DB item and tooltip](https://nte-db.pages.dev/en/forks/fork_Rose/)
 
-## Refinement scaling
-
-The Bohemian Rose tooltip grants permanent ATK and one Chaos Thorn stack on
-wearer DoT, at most once per 0.3 seconds. Each stack adds CRIT DMG. New grants
-refresh the shared duration, capped at ten stacks. The tooltip also grants
-ten stacks immediately on Redirect Skill and extends Broken on damage from the
-wearer, once per Break Effect. The five `upgradestar_pack_fork_Rose` rows in
-`DT_ForkUpgradeStarDataTable` bind these `CT_ForkBuff` parameters.
-
-| Rank | ATK (`buff_Rose_AtkUp`) | CRIT DMG per stack (`buff_Rose_CritDamageUp`) | Thorn duration (`buff_Rose_CD`) | Broken extension (`buff_Rose_UnbalTime`) |
-|---|---:|---:|---:|---:|
-| T1 | 14% | 6% | 3 s | 3 s |
-| T2 | 17.5% | 7.5% | 3 s | 3 s |
-| T3 | 21% | 9% | 3 s | 3 s |
-| T4 | 24.5% | 10.5% | 3 s | 3 s |
-| T5 | 28% | 12% | 3 s | 3 s |
-
-## Activation and trigger mechanics
+## Client evidence
 
 In the October PC 1.4 export, `Buff_Fork_Rose_Lv1` through `Lv5` inherit
 infinite duration from `Buff_Fork_Base` and add `AtkUp`. The ATK and CRIT DMG
@@ -61,25 +82,8 @@ The October expansion export contains the single-stack 0.3-second
 `Buff_Fork_Rose_Unbal` grants `State.Property.PauseUnbal` for 3 seconds
 with one stack per source and no duration refresh. `Buff_Fork_Rose_CantUnbal`
 is another single-stack source-aggregated effect on the same 3-second curve.
-Native dispatch for DoT and Broken, the scope of the pause exception, and
-the Broken generation and recovery rules remain unverified.
 
-## Executable integration boundary
-
-`weapons.rose_v1` adds the passive ATK ratio to the wearer's base-ATK-scaled
-ATK sum and Chaos Thorn to the additive CRIT DMG zone. The model grants ten
-stacks at successful Redirect admission, including the Sleep In recast.
-Ordinary admission approximates the native finish event. Connected positive
-wearer DoT grants one stack after settlement, so the triggering hit uses the
-prior stacks. The wearer shares one 300 ms World-clock cooldown across
-recipients. Each eligible grant refreshes the 3-second World-clock window.
-Switching preserves stacks, clocks and pending Nightmare packets.
-
-`weapons.rose_break_extension_v1` adds 3s to an already Broken living dummy's
-recovery once per Break generation. Its status deadline moves together with
-the recovery event; the previous recovery becomes stale. A fresh generation
-can extend again. The explicit dummy Break profile owns capacity and recovery;
-no enemy catalog, geometry or automatic target stats are involved.
+## Checks and calculations
 
 The [continuing script](../../../../examples/bohemian-rose-break-cycles.nte)
 uses legal A0 Lacrimosa and Mint, two native Skill applications and two
@@ -94,7 +98,4 @@ stacks at Normal talent 1 give `0.06 × 5 × ATK` or
 **60/75/90/105/120** percentage points of CRIT DMG.
 The complete decay train checks counts `5,5,4,4,4,3,3,3,2,2,2,1,1,1`
 separately for both targets and both applications, then final Thorn expiry.
-Other owner checks cover first-hit grant order, shared ICD, caps, failed
-admission and strict hypotheses. CLI, WASM and Worker checks compare all
-refinements through complete reports, aggregation and replay. The Nightmare
-and Break clocks use the documented simulator hypotheses.
+The Nightmare and Break clocks use the documented simulator hypotheses.

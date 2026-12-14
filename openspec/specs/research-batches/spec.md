@@ -2,9 +2,7 @@
 
 ## Purpose
 
-Defines explicit research seeds, timing perturbations and bounded retained experiments with visible model limitations.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Evaluate [timing experiments](reference.md) and live script batches with explicit seeds, budgets and completion criteria.
 
 ## Requirements
 
@@ -19,7 +17,7 @@ Research timing experiments SHALL apply only their declared recovery and hit-del
 
 ### Requirement: Bounded retained results
 
-Research batches SHALL enforce event and retained-receipt budgets and withhold all timing statistics if any requested trial cannot complete or be retained.
+Research batches SHALL enforce event and receipt budgets. Timing statistics SHALL require every requested trial to complete, pass invariants, conserve energy and fit the retention budget.
 
 #### Scenario: Retention budget reached
 - **GIVEN** the next completed receipt exceeds the declared retention budget

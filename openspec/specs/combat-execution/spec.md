@@ -2,9 +2,7 @@
 
 ## Purpose
 
-Defines native combat requests, legal action admission, explicit waiting, causal reports and incomplete execution boundaries.
-
-The [detailed reference](reference.md) retains interface formats, limits and supporting technical detail.
+Define [combat requests and reports](reference.md), action admission, effect timing and settlement.
 
 ## Requirements
 
@@ -24,7 +22,7 @@ Combat reports SHALL retain exact relative and absolute elapsed combat time, the
 #### Scenario: Delayed hit beyond horizon
 - **GIVEN** an admitted attack schedules a hit after the declared relative horizon's absolute completion instant
 - **WHEN** the horizon is reached
-- **THEN** the hit remains pending and contributes no settled damage
+- **THEN** the time run completes with the hit still pending and its damage excluded
 
 #### Scenario: Defeat or failure during an active pause
 - **GIVEN** execution ends before a currently active mode-timer pause would naturally finish
@@ -53,13 +51,13 @@ Combat reports SHALL store unique evidence items, packet metadata templates, and
 
 ### Requirement: Delta state timeline frames
 
-Recorded `state_timeline` observation frames SHALL retain complete `Initial` and `Final` boundary snapshots and emit incremental actor field deltas and buff diff operations on intermediate `Event` boundaries.
+The `state_timeline` SHALL start with a complete `Initial` snapshot, record sparse actor and buff changes at `Event` boundaries and resolve `Final` from the report’s actor, target and buff summaries.
 
 #### Scenario: Reconstructing timeline state across event boundaries
 - **GIVEN** an intermediate event updates actor energy carry and adds or refreshes a buff stack
 - **WHEN** the resulting `state_timeline` is validated and replayed sequentially from `Initial` to `Final`
 - **THEN** intermediate `Event` frames record only changed actor fields and buff `upsert`/`remove` operations referencing `buff_catalog`
-- **AND** the reconstructed final actor and buff states exactly match the `Final` snapshot and final ledgers
+- **AND** `Final` uses the final ledgers without duplicating actor, target or buff snapshots and retains its own receipt boundaries
 
 ### Requirement: Data-only structured trace events
 
@@ -73,20 +71,20 @@ Trace entries SHALL record language-neutral structured event kinds, references, 
 
 ### Requirement: Canonical exact rational strings
 
-Exact rational values in combat requests, reports, and wire payloads SHALL serialize and deserialize canonically as `"<numerator>/<denominator>"` decimal strings without object wrappers or loss of arbitrary integer precision.
+Combat `Ratio`, `ExactFraction` and `WideFraction` values SHALL serialize and deserialize canonically as `"<numerator>/<denominator>"` decimal strings without object wrappers or loss of arbitrary integer precision.
 
 #### Scenario: Serializing and parsing exact damage and rates
 - **GIVEN** a scenario contains fractional multipliers and exact damage exceeding JavaScript safe-integer bounds
 - **WHEN** the request is parsed and the report is serialized to JSON
 - **THEN** exact rationals use canonical `"<numerator>/<denominator>"` strings retaining all numerator and denominator digits
-- **AND** `ExactFraction`, `Ratio`, and `WideFraction` values reject legacy `{numerator, denominator}` object shapes
+- **AND** `ExactFraction`, `Ratio`, and `WideFraction` values reject `{numerator, denominator}` objects
 
 ### Requirement: Bounded aggregate defense ignore
 
 Supported packet, equipment and team DEF-ignore contributions SHALL combine additively with an effective maximum of 100% before native direct or Break damage evaluation. This bounded model SHALL preserve exact arithmetic, source applicability and existing unsupported-dependency diagnostics; it SHALL NOT relax individual formula-request validation.
 
-#### Scenario: Zero execution with Lost Radiance and Iroi support
-- **GIVEN** Zero's execution packet supplies 75% DEF ignore, Lost Radiance supplies 25% and an applicable Iroi team buff supplies another 5%
+#### Scenario: Multiple sources exceed the bound
+- **GIVEN** a packet supplies 75% DEF ignore, equipment supplies 25% and a team buff supplies another 5%
 - **WHEN** the packet is evaluated against an authored dummy
 - **THEN** effective DEF ignore is exactly 100% and the supported composition completes without an out-of-range arithmetic failure
 - **AND** the packet does not gain a defense multiplier greater than one
@@ -104,6 +102,11 @@ Supported packet, equipment and team DEF-ignore contributions SHALL combine addi
 
 All supported Ultimates SHALL pause the mode timer during their cinematic phase, using explicit content-owned start and release transitions with retained provenance. Relative time SHALL equal absolute time minus the union of elapsed timer-pause intervals. Pausing enemies or a local actor SHALL NOT by itself declare a mode-timer pause.
 
+#### Scenario: A non-Ultimate action has a cinematic variant
+- **WHEN** an admitted variant has an explicit cinematic pause
+- **THEN** its own start and release markers contribute to the same union of intervals
+- **AND** other variants of the action acquire no pause from it
+
 #### Scenario: Overlapping timer pauses
 - **GIVEN** timer pauses occupy absolute intervals `[1s,4s)` and `[2s,5s)`
 - **WHEN** combat is observed at absolute 7 seconds
@@ -112,7 +115,7 @@ All supported Ultimates SHALL pause the mode timer during their cinematic phase,
 
 #### Scenario: Ordinary Ultimate cinematics pause the timer
 - **GIVEN** a supported character other than Hotori legally commits an Ultimate
-- **WHEN** its modeled cinematic pause begins and reaches the actual configured release transition
+- **WHEN** its modeled cinematic pause begins and reaches the configured release transition
 - **THEN** relative mode-timer time stays fixed during that interval while absolute time advances
 - **AND** the pause is bound for every supported Ultimate, not only Hotori
 - **AND** subsequent buff or summon lifetime does not prolong the cinematic pause without a separate explicit timer-pause rule
@@ -157,7 +160,7 @@ Ordinary cooldowns, proc internal cooldowns, stack decay, independent timed buff
 #### Scenario: Source removal is immediate
 - **GIVEN** an effect's duration is paused but its declared source or recipient is defeated, replaced or dispelled
 - **WHEN** the removal condition settles
-- **THEN** its actual removal occurs immediately and release does not restore it
+- **THEN** it is removed immediately and release does not restore it
 
 ### Requirement: Paused periodic phases
 
@@ -200,7 +203,7 @@ Deployed field/summon lifetimes and autonomous attack/heal phases SHALL pause du
 #### Scenario: B2 bud uses its normal remaining budget
 - **GIVEN** a Vita Bud has a finite remaining lifetime and volley count and living Hotori has B2
 - **WHEN** active Time Stop begins
-- **THEN** eligible emissions continue, actual emitted volleys consume their normal count and the lifetime advances
+- **THEN** eligible emissions continue, emitted volleys consume their normal count and the lifetime advances
 - **AND** Time Stop supplies neither extra volleys nor free lifetime
 
 #### Scenario: Bud without B2 can expire without firing
@@ -214,24 +217,23 @@ Deployed field/summon lifetimes and autonomous attack/heal phases SHALL pause du
 - **THEN** both its lifetime and emission phase pause until cinematic release
 - **AND** B2 alone cannot bypass that separate cinematic pause
 
-### Requirement: Hotori resource and Charge clock policy
+### Requirement: Resource clocks during Time Stop
 
-Hotori's passive Timepiece recovery, recording, Skill rewind settlement and A3 refund/ICD SHALL use paused world time. Her active reserved-stop drain SHALL progress independently of local hitlag and end with the actual mode. Charge reactions during active Time Stop SHALL grant no energy or deferred energy, while unrelated supported instantaneous packet grants SHALL keep their own rules.
+World-based recovery, recording and refund timers SHALL retain their remainders through cinematic pauses. A reserved [Time Stop](../../../docs/mechanics/characters/hotori/time-stop-resource-and-cooldown.md) budget SHALL drain independently of local hitlag until the actual mode exit. During that mode, Charge reactions SHALL grant no immediate or deferred energy. Unrelated instantaneous grants SHALL retain their own eligibility.
 
 #### Scenario: Ally cinematic extends the recording opportunity
-- **GIVEN** Hotori has three seconds remaining in her recording window and two seconds remaining in a rewind/refund interval
+- **GIVEN** a recording window has three seconds remaining and a refund interval has two
 - **WHEN** an ally's four-second cinematic executes
-- **THEN** both timer remainders are unchanged and passive Timepiece recovery gains nothing from those four seconds
-- **AND** qualifying ally inputs after release can still use the actual retained recording window
+- **THEN** both remainders are unchanged and World-based recovery gains nothing from those four seconds
 
 #### Scenario: Charge during the bud exception
-- **WHEN** a permitted bud hit qualifies for Charge during active Hotori Time Stop
-- **THEN** its reaction may be observed but Charge grants zero energy and accumulates no grant for release
-- **AND** no grant-dependent guard starts merely from that suppressed grant
+- **WHEN** a permitted bud hit qualifies for Charge during active Time Stop
+- **THEN** the reaction may be observed but grants zero energy and accumulates no grant for release
+- **AND** no grant-dependent guard starts from that suppressed grant
 
 #### Scenario: Finisher closes the active drain
 - **WHEN** a legal finisher ends Time Stop before the reserved budget expires
-- **THEN** its drain ends at actual finisher delivery, the remaining reservation follows the existing discard rule and paused world timers resume with retained remainders
+- **THEN** the drain ends at finisher delivery, unused reservation is discarded and paused World timers resume with retained remainders
 
 ### Requirement: Disclosed deterministic timer assumptions
 
@@ -267,7 +269,7 @@ Canonical team, actor, source and target DPS SHALL use each run's actual relativ
 
 ### Requirement: Compact dual-clock observations
 
-Detailed reports SHALL retain one absolute event stream and compact actual timer-pause intervals from which relative event times can be reconstructed. Batch observations SHALL retain both elapsed totals and native summary values for both bases without detailed timelines for every seed. Additional summary data SHALL NOT duplicate detailed reports, event streams, timeline series or static contribution identities. Timer recording SHALL remain event-driven.
+Detailed reports SHALL retain one absolute event stream and recorded timer-pause intervals from which relative event times can be reconstructed. Batch observations SHALL retain both elapsed totals and native summary values for both bases without detailed timelines for every seed. Additional summary data SHALL NOT duplicate detailed reports, event streams, timeline series or static contribution identities. Timer recording SHALL remain event-driven.
 
 #### Scenario: Many trials with one inspectable sample
 - **WHEN** a multi-seed run includes repeated timer pauses
@@ -329,29 +331,19 @@ An admitted real switch that triggers a qualifying reaction SHALL automatically 
 - **THEN** readiness reflects the same qualification and incoming action guards used for the corresponding switch
 - **AND** inspection changes no Cycle, target state, pending effects or RNG
 
-### Requirement: Lacrimosa A6 reaction entry
+### Requirement: Reaction payment overrides
 
-The selected Lacrimosa A6 source rule SHALL arm a five-World-second reaction entry after Morning Tomato if its internal cooldown is ready. A switch into Lacrimosa within that window that can trigger Nova or Scorch SHALL trigger the reaction, including eligible Discord, and admit her QTE without spending outgoing Cycle. This entry SHALL consume the window and have its own five-World-second internal cooldown.
+A qualified [free entry](../../../docs/mechanics/characters/lacrimosa/action-damage.md#free-support-entry) SHALL take priority over ordinary Cycle payment. It SHALL consume its permission once and preserve normal reaction, overlap and Support rules. Its cooldown SHALL govern only the free entry.
 
-#### Scenario: Armed Lacrimosa entry with an empty outgoing pool
-- **GIVEN** Lacrimosa has selected A6, Morning Tomato has armed the reaction window and the outgoing actor has zero Cycle
-- **WHEN** a legal switch into Lacrimosa during the window qualifies for Nova or Scorch on its living target
-- **THEN** the reaction and incoming QTE each occur once and the outgoing Cycle stays at zero
-- **AND** an overlap that qualifies for Discord settles through the standard reaction rules
+#### Scenario: Both payment paths qualify
+- **GIVEN** the incoming actor has a live free entry and the outgoing actor has full Cycle
+- **WHEN** a qualifying switch is admitted
+- **THEN** the reaction and Support each occur once, the outgoing pool stays full and any eligible Discord resolves
 
-#### Scenario: Armed Lacrimosa entry with a full outgoing pool
-- **WHEN** the same A6 entry qualifies and the outgoing actor has full Cycle
-- **THEN** A6 takes priority, the reaction and Support Skill each occur once and the full outgoing pool is preserved
-
-#### Scenario: Unarmed or expired Lacrimosa entry
-- **GIVEN** Lacrimosa has no live A6 window
-- **WHEN** an outgoing actor with insufficient Cycle switches to her
-- **THEN** it is an ordinary switch with no reaction or Support Skill
-
-#### Scenario: Standard reaction during the A6 internal cooldown
-- **GIVEN** Lacrimosa has used her free entry in the last five seconds and the outgoing actor has sufficient Cycle
-- **WHEN** the outgoing actor performs a qualifying standard reaction switch into Lacrimosa
-- **THEN** the standard reaction spends Cycle and Lacrimosa casts her QTE
+#### Scenario: Permission has expired or is on cooldown
+- **WHEN** the same switch occurs without a live permission
+- **THEN** a funded standard reaction spends the normal cost
+- **AND** insufficient Cycle permits only ordinary entry without the reaction or Support
 
 ### Requirement: Complete owner Support Skill effects
 
@@ -370,23 +362,17 @@ Every supported character SHALL resolve its Support Skill at the effective QTE l
 
 ### Requirement: Ordered automatic field-entry actions
 
-Field entry SHALL start no ordinary attack on its own. Earned character-specific entry actions SHALL retain their own prerequisites and timing. When both Support and the regular Phantom Step are available on Daffodil's entry, Support SHALL play its full animation and Phantom Step SHALL start automatically at its end.
+Field entry SHALL start no ordinary attack on its own. Earned entry actions SHALL retain their own prerequisites, timing and costs. An automatic action queued after Support, such as [Phantom Step](../../../docs/mechanics/characters/daffodil/action-damage.md), SHALL wait for its full animation.
 
-#### Scenario: Plain switch into Haniel, Hathor or Edgar
+#### Scenario: Plain switch
 - **GIVEN** the incoming character has no qualified Support or other earned entry action
 - **WHEN** the switch is admitted and the player issues no attack input
-- **THEN** the character enters the field with no automatic ordinary attack, ordinary attack effects or ordinary attack recovery
+- **THEN** the character enters with no automatic ordinary attack, attack effects or recovery
 
-#### Scenario: Daffodil has both QTE and Phantom Step
-- **GIVEN** a qualifying reaction switch into Daffodil with an available regular Phantom Step
-- **WHEN** the switch is admitted
-- **THEN** Daffodil begins QTE and its full animation runs before Phantom Step starts
-- **AND** Phantom Step starts at that transition without another input or switch
-- **AND** both actions retain their own packets and timing, and Phantom Step spends its entry charge once
-
-#### Scenario: Only one Daffodil action is available
-- **WHEN** Daffodil enters with only qualified Support or only an available Phantom Step
-- **THEN** the available action executes automatically with its own timing and costs
+#### Scenario: Two automatic actions qualify
+- **WHEN** a reaction switch qualifies for Support and an earned follow-up entry action
+- **THEN** the second action starts automatically at Support completion and consumes its entry charge once
+- **AND** if only one action qualifies, that action runs alone
 
 ### Requirement: Player inputs respect cinematic release
 
@@ -414,7 +400,7 @@ Player inputs that cancel a live animation SHALL wait for their applicable actio
 
 ### Requirement: Modeled switch windows for Redirect Skills
 
-Each eligible Redirect Skill variant SHALL configure its switch coordinate independently of Jump. Identified earlier Jump windows SHALL seed provisional coordinates. Admission SHALL honor applicable switch locks and cinematic release. Resolved direct windows SHALL take precedence, and variants without an eligible opening SHALL retain their existing policy. Owner records SHALL identify provisional timings and their evidence.
+Each eligible [Redirect Skill variant](../../../docs/mechanics/shared/action-timing.md#redirect-skill-swaps) SHALL configure its switch coordinate independently of Jump. Identified earlier Jump windows SHALL seed provisional coordinates. Admission SHALL honor applicable switch locks and cinematic release. Resolved direct windows SHALL take precedence, and variants without an eligible opening SHALL retain their existing policy. Owner records SHALL identify provisional timings and their evidence.
 
 #### Scenario: A Jump window supplies a provisional switch opening
 - **GIVEN** the admitted Redirect variant has an identified Jump window with no resolved direct switch opening, and the variant participates in the model
@@ -428,20 +414,11 @@ Each eligible Redirect Skill variant SHALL configure its switch coordinate indep
 - **WHEN** a switch is attempted at the earlier opening
 - **THEN** admission remains blocked until the applicable restriction clears and ordinary checks permit the switch
 
-#### Scenario: Zero uses the 500 ms override
-- **GIVEN** Zero commits his armed Redirect Skill with no other applicable pause or restriction
-- **WHEN** an input attempts a direct switch to an eligible ally
-- **THEN** the opening for that cast is exactly 500,000 µs after Skill admission
-- **AND** a press at 499,999 µs fails with the normal recovery diagnostic
-
-#### Scenario: Exceptions retain their existing policy
-- **WHEN** the outgoing cast is Chiz's held Skill or the separate buffered Full Grain tap from held Half Grain, Iroi's held Transform, any Linko Redirect variant, or Skia's under-roof Shadow Hound Chase
-- **THEN** its existing switch timing and continuation behavior apply
-
-#### Scenario: Lacrimosa's selected technique resolves its own opening
-- **WHEN** Lacrimosa uses an ordinary or earned Morning Tomato with a following switch
-- **THEN** its own Jump window supplies the provisional opening
-- **AND** every Devilish Gift technique retains its existing 250,000 µs opening tied to the extracted transformation marker and its existing effect delivery
+#### Scenario: Explicit timing for one variant
+- **GIVEN** one variant has a direct switch override and another uses an inferred Jump opening
+- **WHEN** the first variant is admitted without a longer restriction
+- **THEN** a switch one microsecond before its override fails with the recovery diagnostic
+- **AND** the switch at the override is eligible regardless of the other variant's opening
 
 ### Requirement: Redirect Skill continuation after an early switch
 
@@ -469,70 +446,71 @@ An admitted early switch under the Redirect Skill model SHALL transfer field con
 For switch-admitted Blossom, Scorch and Nova, the simulator SHALL compare the participants' reaction base at their configured level multiplied by `1 + CI/600` using each actor's live Cycle Intensity at admission. The higher result SHALL determine the damage owner, with exact ties going to the incoming actor. The reaction SHALL capture the selected actor's own stats and retain both switch participants for provenance and participation effects.
 
 #### Scenario: Level changes the winner
-
 - **GIVEN** a level-80 outgoing actor with 162 Cycle Intensity and a level-70 incoming actor with 360 Cycle Intensity can trigger Blossom
 - **WHEN** the switch is admitted
 - **THEN** the outgoing actor owns the Blossom with an unmitigated score of 11,430 versus 11,200 for the incoming actor
 
 #### Scenario: The switch entrants tie
-
 - **GIVEN** both participants have exactly the same pre-mitigation reaction score
 - **WHEN** their qualified Blossom, Scorch or Nova switch is admitted
 - **THEN** the incoming actor owns the reaction and the outgoing actor pays the applicable Cycle cost
 
 ### Requirement: Element and resistance for Blossom and Scorch
 
-Blossom pistils SHALL deal the captured owner's element and use that element's resistance channel. Chaos Scorch SHALL apply the damage owner's live Diabolos Chaos RES ignore through the shared resistance zone.
+Blossom pistils SHALL deal the captured owner's element and use that element's resistance channel. Chaos Scorch SHALL apply the damage owner's eligible live Chaos RES ignore through the shared resistance zone.
 
 #### Scenario: Blossom hits a Hexed dummy
-
 - **GIVEN** a dummy with distinct Cosmos and Anima resistances is affected by Hexed
 - **WHEN** a Cosmos-owned or Anima-owned Blossom pistil damages the dummy
 - **THEN** the hit uses the captured element and its resistance
 - **AND** neither pistil creates a Hexed follow-up
 
-#### Scenario: A Diabolos wearer owns Chaos Scorch
-
-- **GIVEN** a level-80 Chaos owner at zero Cycle Intensity has powered Diabolos and the dummy has DEF 1080 and 20% Chaos RES
-- **WHEN** one ordinary Scorch stack ticks
-- **THEN** 24 percentage points of Chaos RES ignore produce `18225/13` noncritical damage
-
-### Requirement: Blade Draw eligibility on Discord
-
-Discord SHALL apply Daffodil's Blade Draw cap reduction only when a living deployed Daffodil has unlocked the passive at breakthrough two.
-
-#### Scenario: An eligible Discord with Blade Draw still locked
-
-- **GIVEN** a living deployed Daffodil below breakthrough two and a dummy with an explicit Break profile
-- **WHEN** a qualifying Scorch and Nova overlap triggers Discord
-- **THEN** the ordinary gauge deduction settles using the target profile and the target's Break capacity stays the same
+#### Scenario: Resistance ignore from equipment
+- **GIVEN** the owner of a Chaos Scorch has an active Chaos RES ignore bonus
+- **WHEN** Scorch ticks while another actor is on field
+- **THEN** the resistance calculation uses the damage owner's bonus
 
 ### Requirement: Unavailable Hexed inputs
 
 The simulator SHALL surface a failed Hexed status or live Cycle Intensity query as an execution error when that query is reached.
 
 #### Scenario: The damage actor has an invalid live stat result
-
 - **GIVEN** eligible HP damage to a Hexed target
 - **WHEN** the runtime cannot resolve the damage actor's live stats for the follow-up
 - **THEN** execution surfaces the query error without substituting a zero Cycle Intensity bonus
 
-### Requirement: Attendance Bonus on allied reactions
+### Requirement: Team reaction observers
 
-A living Mint with awakening three selected SHALL receive 15% ATK for 15 World seconds when her team triggers Blossom or Hexed. Each qualifying reaction SHALL refresh her existing bonus.
+A team reaction SHALL notify eligible passives even when their owner is off field and neither switch participant. A locked passive SHALL leave the underlying reaction intact.
 
-#### Scenario: Mint watches from off field
+#### Scenario: An off-field observer qualifies
+- **WHEN** two allies trigger a qualifying reaction while a living observer has its team passive unlocked
+- **THEN** the observer receives the specified effect once under its own refresh rules
 
-- **GIVEN** Mint has selected awakening three and two teammates can trigger Blossom or Hexed
-- **WHEN** those teammates trigger an eligible reaction without Mint participating
-- **THEN** Mint gains Attendance Bonus
+#### Scenario: An observer is below its required breakthrough
+- **GIVEN** an eligible Discord overlap and a target with a Break profile
+- **WHEN** [Blade Draw](../../../docs/mechanics/characters/daffodil/action-damage.md) is still locked
+- **THEN** Discord settles its ordinary gauge deduction without that capacity reduction
+
+### Requirement: Remora reapplication
+
+Direct and periodic Remora applications SHALL preserve their source, apply live team enhancements and report the active duration remaining immediately before refresh. Passive reapplications SHALL remain distinct from paid Esper Cycle switches.
+
+#### Scenario: Delayed application refreshes a live target
+- **WHEN** a delayed Remora application reaches a target with an active Remora
+- **THEN** eligible listeners receive the previous remainder before the new deadline takes effect
+- **AND** a source excluded from retriggering its own enhancement schedules no recursive application
+- **AND** the application adds no paid switch to the reaction counters
+
+#### Scenario: Initial application
+- **WHEN** the previous status is absent or has expired
+- **THEN** listeners receive no active remainder
 
 ### Requirement: Hexed follow-up eligibility
 
 While Hexed is active, only applied Anima or Incantation HP damage from outside the reaction damage category SHALL be eligible to create a Hexed follow-up on a surviving target.
 
 #### Scenario: An ordinary hit lands on a Hexed dummy
-
 - **GIVEN** a surviving Hexed dummy and a damage actor with zero Cycle Intensity and the base Hexed coefficient
 - **WHEN** an ordinary Anima or Incantation hit removes 1000 HP
 - **THEN** the hit creates one Hexed follow-up for 200 damage
@@ -542,43 +520,73 @@ While Hexed is active, only applied Anima or Incantation HP damage from outside 
 On each living dummy, the simulator SHALL keep one independent Nova per damage owner. Each application SHALL schedule Mental damage at five world seconds and expiry at 5.1 world seconds. Reapplication by the same damage owner SHALL immediately settle that owner's pending Mental damage once and replace the timer.
 
 #### Scenario: An owner reapplies before the first packet
-
-- **GIVEN** a Nova is applied at zero and the same damage owner reapplies it at two world seconds
+- **GIVEN** a damage owner applies Nova at time zero to a dummy that survives both packets
+- **WHEN** the same owner reapplies Nova at two world seconds
 - **THEN** the two Mental packets are delivered at two and seven world seconds
 
 #### Scenario: Another owner applies Nova
-
-- **GIVEN** a Nova is applied at zero and another damage owner applies Nova to the same dummy at two world seconds
-- **THEN** each Mental packet uses its own damage owner and is delivered at five and seven world seconds respectively
+- **GIVEN** a damage owner applies Nova at time zero to a dummy that survives both packets
+- **WHEN** another damage owner applies Nova to the same dummy at two world seconds
+- **THEN** the first owner's Mental packet lands at five world seconds and the second owner's at seven
 
 ### Requirement: Nova status end
 
 The dummy SHALL remain afflicted while any owner's Nova is active. Only natural expiry of the last Nova on a living dummy SHALL trigger effects that require the target's Nova status to end.
 
 #### Scenario: An earlier Nova ends and the target remains afflicted
-
 - **GIVEN** two Novas are applied at zero and two world seconds on a dummy that survives both
 - **WHEN** the earlier Nova either detonates early on same-owner replacement or expires with another Nova active
 - **THEN** the target retains the Nova status
 - **AND** eligible status-end effects run only at 7.1 world seconds if the target receives no further Nova
 
-### Requirement: Supported combat uses the implemented model
+### Requirement: Packet recipients and resource settlement
 
-Combat execution SHALL use the implemented mechanics for supported inputs. Current scenario contracts and reports SHALL omit hypothesis declarations and acceptance fields. A reached unsupported damage dependency SHALL prevent a successful result.
+A delivered packet SHALL respect its [owner's](../../../docs/mechanics/characters/README.md) target scope, selection time and cap. Ordinary connected-hit Charge and Cycle SHALL settle once per qualifying group with positive HP loss. Break SHALL settle independently on each eligible target. Separate scripted grants SHALL retain their own trigger and recipient rules.
 
-#### Scenario: An action executes supported mechanics
+#### Scenario: Area packet with a capped recipient list
+- **GIVEN** an area packet prioritizes the designated living target and fills remaining slots in declaration order
+- **WHEN** more living dummies qualify than the packet allows
+- **THEN** delivery respects the cap and skips defeated recipients
+- **AND** multiple positive contacts grant resources once with each recipient's efficiency, carry and capacity
+- **AND** each affected dummy with a Break profile receives its own gauge contribution
 
-- **GIVEN** a scenario with a legal supported action, build, and targets
-- **WHEN** the action executes
-- **THEN** the engine applies its implemented mechanics and returns combat results without hypothesis metadata
+#### Scenario: Admission fills an existing pool
+- **WHEN** an admitted effect fills Cycle to capacity
+- **THEN** it credits only the missing amount once, including on replay
+- **AND** a failed admission grants nothing and a full pool gains no duplicate credit
+
+#### Scenario: An active actor gains Ultimate Energy
+- **WHEN** an eligible combat grant reaches the active recipient
+- **THEN** applicable grant observers receive that grant with its source and recipient
+- **AND** observing the grant does not repeat the underlying payment or hit
+
+### Requirement: Cast markers and continuing effects
+
+A cast-bound effect SHALL resolve at its own marker with the original owner and trigger predicate. Interruption SHALL cancel uncommitted work. Independent effects SHALL follow their own clocks and removal rules across switches and continuing cycles.
+
+#### Scenario: Cast marker before first damage
+- **WHEN** a cast reaches a once-per-cast marker and later misses all targets
+- **THEN** the cast effect is applied once and hit-dependent effects receive no positive contact
+- **AND** interruption before the marker prevents the cast effect
+
+#### Scenario: A summon is replaced
+- **WHEN** a summon with pending generation-bound work is replaced
+- **THEN** stale requests cannot execute under the new generation
+- **AND** independent deliveries retain their own source, captured inputs and live stat sampling points
+
+### Requirement: Supported combat and incomplete runs
+
+Combat execution SHALL use the supported [mechanics](../../../docs/mechanics/README.md) for reached inputs. Scenario contracts and reports SHALL omit hypothesis declarations and acceptance fields. A reached unsupported damage dependency SHALL prevent a successful result.
+
+#### Scenario: Supported execution
+- **WHEN** a legal action resolves against supported targets with a supported build
+- **THEN** the report contains the settled combat results without hypothesis metadata
 
 #### Scenario: A reached dependency lacks a supported implementation
-
 - **WHEN** an executed action reaches an unsupported damage dependency
 - **THEN** the engine reports the unsupported dependency and the run is ineligible for a successful comparison
 
 #### Scenario: Effective resistance is negative
-
 - **GIVEN** applicable resistance reduction leaves effective resistance `R < 0`
 - **WHEN** direct damage, reaction damage, Break damage or a formula check evaluates that resistance
 - **THEN** the resistance factor is `1 − R / (1 − R)`

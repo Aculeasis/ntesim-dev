@@ -3,6 +3,34 @@
 The frozen Global `DT_ForkItemData` row `fork_yuren` is Purple, Group FIVE,
 with no character exclusivity.
 
+## Simulator behavior
+
+`weapons.yuren_v1` adds the passive ratio in the compiled HP-percent zone.
+At a self shield grant, a living wearer strictly above half of live effective
+Max HP adds the refinement ratio to the outgoing ShieldEfficiency sum.
+The granted capacity keeps its value through later HP changes and switching.
+Grant-time sampling is a simulator assumption, and grants to other actors
+by a Rainman wearer are unsupported.
+
+## Open questions
+
+The exports leave the cue handler, the shield buff's application timing, and native shield consumers unresolved.
+
+## Refinement scaling
+
+> Increases HP by `{0}`. Strengthens shields by `{1}` while the wearer's HP is above 50%.
+
+`DT_ForkUpgradeStarDataTable` lists the two `CT_ForkBuff` curves as shield,
+then HP. The text displays HP first. Rust binds both by curve name.
+
+| Rank | buff_bowenchanggui_shield | buff_bowenchanggui_HP |
+| --- | --- | --- |
+| T1 | 10.00% | 10.00% |
+| T2 | 12.00% | 12.00% |
+| T3 | 14.00% | 14.00% |
+| T4 | 16.00% | 16.00% |
+| T5 | 18.00% | 18.00% |
+
 ## Base stats and scaling
 
 `DT_ForkUpgradeData` binds `upgrade_pack_Fork_rank4_3` to level ATK modifiers.
@@ -11,7 +39,7 @@ Lv 1 starts at 25 base ATK. `DT_ForkBreakthroughData` binds
 The table shows each stage at its level cap.
 
 | Stage | Level cap | Level ATK | Stage ATK | Total base ATK | DEF |
-|---:|---:|---:|---:|---:|---:|
+| ---: | ---: | ---: | ---: | ---: | ---: |
 | 0 | 20 | 88 | 0 | 88 | 21.00% |
 | 1 | 30 | 121 | 18 | 139 | 26.25% |
 | 2 | 40 | 154 | 36 | 190 | 31.50% |
@@ -22,22 +50,7 @@ The table shows each stage at its level cap.
 
 A character with 600 base ATK and a maxed Umbrella has 995 combined base ATK.
 
-## Refinement scaling
-
-> Increases HP by <lv>{0}</>. Strengthens shields by <lv>{1}</> while the wearer's HP is above 50%.
-
-`DT_ForkUpgradeStarDataTable` lists the two `CT_ForkBuff` curves as shield,
-then HP. The text displays HP first. Rust binds both by curve name.
-
-| Rank | buff_bowenchanggui_shield | buff_bowenchanggui_HP |
-|---|---|---|
-| T1 | 10.00% | 10.00% |
-| T2 | 12.00% | 12.00% |
-| T3 | 14.00% | 14.00% |
-| T4 | 16.00% | 16.00% |
-| T5 | 18.00% | 18.00% |
-
-## Activation and trigger mechanics
+## Client evidence
 
 In the PC_140 / logic 566459 assets, `Buff_Fork_Bowen_1_1` through `1_5`
 add `HPMaxUp` via `Cau_Fork_Bowen_1` and emit `GameplayCue.Common.Fork.Bowen`.
@@ -45,15 +58,9 @@ Finishing a rank buff removes `Buff_Fork_Bowen_2_1`, which adds
 `ShieldEfficiency` via `Cau_Fork_Bowen_2` and allows one stack per source.
 Each calculation selects its `CT_ForkBuff` curve value using the rank buff
 present on the owner. Both effects inherit infinite duration from their
-respective fork buff base classes. The exports leave the cue handler, the
-shield buff's application timing, and native shield consumers unresolved.
+respective fork buff base classes.
 
-`weapons.yuren_v1` adds the passive ratio in the compiled HP-percent zone.
-At a self shield grant, a living wearer strictly above half of live effective
-Max HP adds the refinement ratio to the outgoing ShieldEfficiency sum.
-The granted capacity keeps its value through later HP changes and switching.
-Grant-time sampling is a simulator assumption, and grants to other actors
-by a Rainman wearer are unsupported.
+## Checks and calculations
 
 The [continuing script](../../../../examples/rainman-shield-cycles.nte)
 uses A0 Adler with Umbrella and Iroi. The Rust test checks compiled HP as

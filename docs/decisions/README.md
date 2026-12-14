@@ -1,15 +1,20 @@
-# Architectural decision records
+# Architecture decisions
 
-Decisions explain trade-offs and when to reconsider them. Check the [accepted requirements](../../openspec/README.md), [Rust architecture](../ARCHITECTURE.md) and [Studio architecture](../WEB_ARCHITECTURE.md) for current behavior and ownership.
+Use these records to understand earlier trade-offs. [Active requirements](../../openspec/README.md) govern current behavior. Record a new decision here only when its rationale will matter beyond the change and has no existing owner. Link back to a superseded decision without rewriting its history.
 
-## Find the relevant decision
+## Platform
 
-Read the applicable row before changing its boundary or technology. Follow only the owner links needed for the task; ordinary kit bindings do not require loading this directory.
+Recorded retrospectively on 2026-10-16 as accepted (original dates unknown).
+
+- **0001**. [One Rust engine](../ARCHITECTURE.md#one-engine) prevents CLI and browser semantics from drifting. The cost is maintaining both native and WASM builds. Revisit if target support or measured performance blocks a required workflow. Preserve [parity](../../openspec/specs/wasm-transport/spec.md) and independent model checks.
+- **0002**. [React and TypeScript](../WEB_ARCHITECTURE.md) compose editors and reports. Local Workers keep computation off the UI thread and allow offline use without a simulation service. Revisit framework accessibility or device limits using [browser measurements](../BROWSER_PERFORMANCE.md). Server persistence would change product scope.
+
+The project reviewed [gcsim's service boundaries](https://github.com/genshinsim/gcsim/tree/a3b24946babe26eb5b9e9101d0e0a55c20a2ea59/pkg) and [browser workflow](https://github.com/genshinsim/gcsim/tree/caf738dc807a646e2eee7e7b572f225dd6deb510/ui) for architecture only. See [NOTICE](../../NOTICE).
+
+## Engine and replay
 
 | Record | Read when changing | Summary rationale |
 | --- | --- | --- |
-| [0001: Rust and one engine](0001-rust-product-engine.md) | Engine language, duplicated simulation, native/WASM composition | Single codebase ensures consistent combat semantics between CLI and web without maintaining duplicate logic |
-| [0002: React and static browser](0002-react-static-browser.md) | UI framework, browser/server responsibilities, hosting | Static browser execution with Web Workers avoids backend server complexity and operational overhead |
 | [0003: Shared services and content owners](0003-shared-services-and-content-owners.md) | Crate dependencies, per-kit state, shared abstractions | Decouples individual kit semantics into content modules while sharing common math and runtime services in core |
 | [0004: Event-driven simulation](0004-event-driven-simulation.md) | Scheduling, readiness, polling, clock and RNG behavior | Event/deadline advancement avoids tick-polling overhead and supports deterministic causality with stable ordering and RNG |
 | [0005: DPS modeling boundary](0005-dps-modeling-boundary.md) | Fidelity, scenario scope, omissions and unsupported dependencies | Models direct and indirect causal paths to team DPS while bounding costly unrelated game systems |
@@ -23,21 +28,10 @@ Read the applicable row before changing its boundary or technology. Follow only 
 | [0017: Sequential admission replay](0017-sequential-admission-replay.md) | Source exports, same-time native replay and owner generation identities | Retain settled source input boundaries without changing scheduled native admission or real timestamps |
 | [0018: Authored input windows](0018-authored-input-windows.md) | Source action completion, early controls and cancellation-oriented authoring | Explicitly yield at native owner gates while keeping actual admission, costs and pending effects in the engine |
 | [0019: Causal state observations](0019-causal-state-observations.md) | Native report timelines, field ownership and settlement observations | Sparse event-boundary state and exact settlement receipts without inferred combat inputs or resumable-state claims |
-| [0020: Source replay checkpoints](0020-source-replay-checkpoints.md) | Native cancellation, checkpoint boundaries and continuation | Verified deterministic prefix reconstruction preserves the complete scheduler without serializing observation frames as combat state |
-| [0021: Browser trial prefix reconstruction](0021-browser-trial-prefix-resume.md) | Browser Stop/resume and retained trial batches | Reproduce delivered seeds in Rust before continuing in a fresh Worker; retain executed-source identity |
 
-## Use and revise
+## Continuation
 
-Separate durable requirements from the chosen mechanism and any temporary limitations. For example, native and browser combat must agree. Sharing one Rust engine is the architectural decision. Check the current compiler path in the Studio guide before relying on older implementation notes.
+Accepted 2026-11-06. Observation frames omit pending work, RNG and interpreter state. Replaying a verified prefix avoids serializing the scheduler or collector. Reconsider serialization if measured latency or reconstruction cost blocks a workflow.
 
-For a proposed architectural change, state the relevant decision and original reason, the assumption that changed (or new evidence that outweighs it), alternatives and the new trade-off. A reconsideration condition starts analysis; it neither authorizes an unrelated scope change nor automatically requires asking the user. Follow the current human instructions and normal task authorization.
-
-Use the [template](TEMPLATE.md) for choices that materially affect boundaries, dependencies, public interfaces, execution or product-wide quality. Do not create records for ordinary bindings, routine fixes, every commit or implementation progress. Keep each record about a coherent choice, normally one page; link detailed rules and checks to their owners instead of copying them.
-
-Record status as `proposed`, `accepted`, `superseded` or `deprecated`. A proposal is not an active rule. When changing an accepted choice, create the next unused numbered record, link the old and new records, mark the old one superseded and update the current owners in the same change. Keep historical reasoning; do not silently rewrite it to make the replacement look inevitable. Link/factual corrections and newly confirmed recollections may be added as dated clarifications without replacing the original account. Keep the router current, with superseded entries clearly marked and pointing to replacements.
-
-## Verification
-
-Check that an architectural change preserves the required behavior using the relevant owner checks; a Markdown check verifies links, not architectural correctness. Keep verification expectations in the record and actual run results in their existing receipts. Do not add a second test or coverage registry.
-
-The lightweight format adapts [Nygard's ADR proposal](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions), [Fowler's guidance on rationale and reconsideration](https://martinfowler.com/bliki/ArchitectureDecisionRecord.html) and [MADR](https://adr.github.io/adr-templates/). These references explain the format, not project-specific choices.
+- **0020**. [CLI](../RUNBOOK.md#cancellation-and-resume) stops between complete source inputs and reconstructs the same trial. Check relocated tokens, corrupt prefixes and equality with uninterrupted execution.
+- **0021**. [Studio](../WEB_ARCHITECTURE.md#run-and-resume) terminates the Worker immediately. A fresh Worker rebuilds statistics from completed seeds. Check chunk independence, discarded work, mismatched identities and stale Worker events.

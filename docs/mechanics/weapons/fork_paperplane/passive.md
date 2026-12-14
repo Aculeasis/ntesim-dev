@@ -2,13 +2,43 @@
 
 `weapon:fork_PaperPlane` is a Purple, Group Two Arc in the frozen Global tables.
 
+## Simulator behavior
+
+`weapons.paper_plane_v1` uses each delivered packet's Anima (`NATURE`) element
+and E/Q damage source category as the eligibility check. The exported E/Q
+packets for Mint and Iroi carry the corresponding damage tags. Their category-H
+Support packets carry `State.Damage.QTE`. Category is a proxy for the native tags.
+Linko's category-A Branch carries `State.Damage.Skill`, and his Group Three
+loadout is incompatible with Clear Skies. The bonus adds to the wearer's
+damage-bonus zone at delivery, including delayed packets after a switch.
+Category-A Normal packets, category-H Support packets, other elements and
+allied packets are excluded.
+
+## Open questions
+
+Release availability and live-client effect application remain unverified.
+
+## Refinement scaling
+
+Paper Squadron increases the wearer's Anima Redirect Skill and Ultimate DMG.
+`DT_ForkUpgradeStarDataTable` binds each tier to a wearer-local
+`Buff_Fork_PaperPlane_LvN` and the `CT_ForkBuff` curve `buff_PaperPlane_Up`.
+
+| Rank | buff_PaperPlane_Up |
+| --- | --- |
+| T1 | 20.00% |
+| T2 | 23.75% |
+| T3 | 27.50% |
+| T4 | 31.25% |
+| T5 | 35.00% |
+
 ## Base stats and scaling
 
 Level 1 starts at 31 Base ATK and 10% ATK. The table shows each breakthrough
 at its level cap.
 
 | Breakthrough | Level cap | Level ATK | Breakthrough ATK | Total Base ATK | ATK bonus |
-|---:|---:|---:|---:|---:|---:|
+| ---: | ---: | ---: | ---: | ---: | ---: |
 | 0 | 20 | 108 | 0 | 108 | 10% |
 | 1 | 30 | 149 | 21 | 170 | 12.5% |
 | 2 | 40 | 189 | 41 | 230 | 15% |
@@ -23,21 +53,7 @@ at its level cap.
 `AtkBase`/`AtkUp` modifiers in `DT_ForkModifyData`. A wearer with 600 native
 Base ATK reaches 1,075 Base ATK and gains 25 percentage points of ATK at level 80.
 
-## Refinement scaling
-
-Paper Squadron increases the wearer's Anima Redirect Skill and Ultimate DMG.
-`DT_ForkUpgradeStarDataTable` binds each tier to a wearer-local
-`Buff_Fork_PaperPlane_LvN` and the `CT_ForkBuff` curve `buff_PaperPlane_Up`.
-
-| Rank | buff_PaperPlane_Up |
-|---|---|
-| T1 | 20.00% |
-| T2 | 23.75% |
-| T3 | 27.50% |
-| T4 | 31.25% |
-| T5 | 35.00% |
-
-## Native evidence and simulation
+## Client evidence
 
 The October PC 1.4 buff assets add `DamageUpNatureBase` through separate
 source-tag requirements for `State.Damage.Skill` and `State.Damage.UltraSkill`.
@@ -47,15 +63,7 @@ owner and reads `buff_PaperPlane_Up` at that tier. The five buffs inherit
 The serialized `buff_bogetedeliwu_CD` duration magnitude is inactive under
 that policy.
 
-`weapons.paper_plane_v1` uses each delivered packet's Anima (`NATURE`) element
-and E/Q damage source category as the eligibility check. The exported E/Q
-packets for Mint and Iroi carry the corresponding damage tags. Their category-H
-Support packets carry `State.Damage.QTE`. Category is a proxy for the native tags.
-Linko's category-A Branch carries `State.Damage.Skill`, and his Group Three
-loadout is incompatible with Clear Skies. The bonus adds to the wearer's
-damage-bonus zone at delivery, including delayed packets after a switch.
-Category-A Normal packets, category-H Support packets, other elements and
-allied packets are excluded.
+## Checks and calculations
 
 The [shared Mint script](../../../../examples/clear-skies-mint-cycles.nte)
 retains legal A0 builds, two paid Bursts, forty intervening Normal inputs and
@@ -66,5 +74,4 @@ damage bonus: the relative factors are 1.16/1.19/1.22/1.25/1.28, with every
 Normal and allied packet unchanged. Earlier tests retain wrong-element,
 unknown-category and off-field delivery boundaries. Native/WASM/actual Worker
 compare source compilation, reports, aggregation and replay at every rank.
-The Mint timing model remains scoped to its documented branches. Release
-availability and live-client effect application remain unverified.
+The Mint timing model remains scoped to its documented branches.

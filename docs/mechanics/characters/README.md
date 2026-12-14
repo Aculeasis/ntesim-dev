@@ -1,36 +1,36 @@
 # Character mechanics
 
-The Global baseline is the 2026-10-04 source snapshot. Character references identify later client evidence, implemented mechanics and unresolved behavior.
+Use the character name for the complete kit. The timing links lead to input windows, cancel rules or delivery times. The element comes from the [character registry](../../../crates/data/src/constants/character/definitions.rs). Individual packets can use a different element, as in Linko's Synced Strikes.
 
-Individual awakening effects use the selected identities. Resonance uses the selection count. An integer DSL awakening selects the first N awakenings in native order. [Character progression](../shared/character-progression.md)
-
-Chaos is `character:1071` (`GA_Chaos071_*`). Baicang is `character:1023` (`GA_Cang_*`).
+[Character progression](../shared/character-progression.md) explains how selected awakenings and their count affect the build. The Global baseline is the 2026-10-04 source snapshot. Each card identifies later evidence. Chaos uses `GA_Chaos071_*` and Baicang uses `GA_Cang_*`.
 
 ## Released owners
 
-- [Adler](adler/action-damage.md)
-- [Akane Rin](akane/action-damage.md)
-- [Aurelia](aurelia/action-damage.md)
-- [Baicang](baicang/action-damage.md)
-- [Blackbird](blackbird/action-damage.md) — also see [Malice and coordinated damage](blackbird/malice-and-coordinated-damage.md)
-- [Chaos](chaos/action-damage.md)
-- [Chiz](chiz/action-damage.md) — [Grain, loans and market](chiz/grain-and-market-source-findings.md)
-- [Daffodil](daffodil/action-damage.md)
-- [Edgar](edgar/action-damage.md)
-- [Elyms](elyms/action-damage.md)
-- [Exe](exe/action-damage.md)
-- [Fadia](fadia/action-damage.md)
-- [Haniel](haniel/action-damage.md)
-- [Hathor](hathor/action-damage.md)
-- [Hotori](hotori/action-damage.md) — also see [Time Stop resources and cooldown](hotori/time-stop-resource-and-cooldown.md)
-- [Iroi](iroi/action-damage.md)
-- [Jiuyuan](jiuyuan/action-damage.md)
-- [Lacrimosa](lacrimosa/action-damage.md) — also see [Nightmare damage and duration](lacrimosa/nightmare-damage-and-duration.md)
-- [Linko](linko/action-damage.md)
-- [Mint](mint/action-damage.md) — also see [reviewed A0 build context](mint/build-candidate-context.md)
-- [Nanally](nanally/action-damage.md)
-- [Sakiri](sakiri/action-damage.md)
-- [Shinku](shinku/action-damage.md)
-- [Skia](skia/action-damage.md)
-- [Zankou](zankou/action-damage.md) — also see [Vile Ash DoT coefficient](zankou/vile-ash-dot-coefficient.md)
-- [Zero](zero/action-damage.md)
+| Character | ID | Element | Mechanics | Inputs |
+| --- | --- | --- | --- | --- |
+| [Adler](adler/action-damage.md) | 1033 | Incantation | [Blessing shields and Scorch](adler/action-damage.md#effects-and-passives-specification) | [Timing](adler/action-damage.md#timing) |
+| [Akane Rin](akane/action-damage.md) | 1057 | Lakshana | [Rhythm Wave and the two stages of Sonic Boom](akane/action-damage.md#5-mechanics-state-machine-and-confirmed-behavioral-choices) | [Timing](akane/action-damage.md#4-montage-timing-projectile-delivery-hitpause-and-cancelswitch-gates) |
+| [Aurelia](aurelia/action-damage.md) | 1070 | Psyche | [Legato, Cadenza Aria and Dissonance](aurelia/action-damage.md#passives-and-progression) | [Timing](aurelia/action-damage.md#public-timing) |
+| [Baicang](baicang/action-damage.md) | 1023 | Incantation | [Power Words and domain](baicang/action-damage.md#power-words-and-domain) | [Timing](baicang/action-damage.md#actions-and-timing) |
+| [Blackbird](blackbird/action-damage.md) | 1042 | Psyche | [Transformation, Malice and B2 reactions](blackbird/action-damage.md#alternate-actions-and-forms) | [Timing](blackbird/action-damage.md#native-source-input-windows) |
+| [Chaos](chaos/action-damage.md) | 1071 | Lakshana | [Crime, Dread Echo and Final Verdict](chaos/action-damage.md#crime-dread-echo-and-final-verdict) | [Timing](chaos/action-damage.md#action-timings) |
+| [Chiz](chiz/action-damage.md) | 1073 | Cosmos | [Grain, loans and the market](chiz/grain-and-market-source-findings.md) | [Timing](chiz/action-damage.md#actions-and-timing) |
+| [Daffodil](daffodil/action-damage.md) | 1054 | Chaos | [Phantom Step, Insight and Break](daffodil/effects.md) | [Timing](daffodil/action-damage.md#action-timing) |
+| [Edgar](edgar/action-damage.md) | 1021 | Cosmos | [Keys and Wake healing](edgar/action-damage.md#healing-passives-and-upgrades) | [Timing](edgar/action-damage.md#action-timing) |
+| [Elyms](elyms/action-damage.md) | 1090 | Cosmos | [Crosstalk and Connection Strength](elyms/action-damage.md#5-core-state-machine-buffs-passives-and-awakenings) | [Timing](elyms/action-damage.md#4-montage-timing-timer-pauses-htgacomponent_abilitygamepaused-hitpause-and-ranges) |
+| [Exe](exe/action-damage.md) | 1074 | Chaos | [Frames, Echoes and Rating](exe/action-damage.md#selected-combat-model) | [Timing](exe/action-damage.md#montage-and-trigger-actor-evidence) |
+| [Fadia](fadia/action-damage.md) | 1039 | Psyche | [Lilith and damage sharing](fadia/action-damage.md#destructive-threshold-and-lilith) | [Timing](fadia/action-damage.md#action-timing) |
+| [Haniel](haniel/action-damage.md) | 1020 | Psyche | [Hootie and Paranormal Ace](haniel/action-damage.md#hootie-and-paranormal-ace) | [Timing](haniel/action-damage.md#action-timing-and-targeting) |
+| [Hathor](hathor/action-damage.md) | 1025 | Lakshana | [Gaze, Power and Cyclone](hathor/action-damage.md#combat-effects) | [Timing](hathor/action-damage.md#action-timing) |
+| [Hotori](hotori/action-damage.md) | 1052 | Cosmos | [Present Replay and Time Stop](hotori/time-stop-resource-and-cooldown.md) | [Timing](hotori/action-damage.md#action-timing-and-targeting) |
+| [Iroi](iroi/action-damage.md) | 1075 | Anima | [Summons, healing and assists](iroi/action-damage.md#combat-state-and-effects) | [Timing](iroi/action-damage.md#action-timing) |
+| [Jiuyuan](jiuyuan/action-damage.md) | 1055 | Anima | [Rose Pact and follow-up damage](jiuyuan/action-damage.md#rose-pact) | [Timing](jiuyuan/action-damage.md#relative-combat-timer-binding) |
+| [Lacrimosa](lacrimosa/action-damage.md) | 1004 | Chaos | [Devilish Gift and Nightmare](lacrimosa/action-damage.md#devilish-gift) | [Timing](lacrimosa/action-damage.md#actions) |
+| [Linko](linko/action-damage.md) | 1072 | Anima | [Synced Strikes and Oversync](linko/action-damage.md#resources-and-progression) | [Timing](linko/action-damage.md#inputs-and-timing) |
+| [Mint](mint/action-damage.md) | 1019 | Anima | [Wind, stamina and held attacks](mint/action-damage.md#damage-energy-and-break) | [Timing](mint/action-damage.md#action-timing) |
+| [Nanally](nanally/action-damage.md) | 1010 | Anima | [Underboss and follow-up hits](nanally/action-damage.md#skill-and-underboss) | [Timing](nanally/action-damage.md#timing-and-limits) |
+| [Sakiri](sakiri/action-damage.md) | 1003 | Incantation | [Impish Trick and automatic Support](sakiri/action-damage.md#ultimate-control-and-impish-trick-executable-model) | [Timing](sakiri/action-damage.md#action-timing) |
+| [Shinku](shinku/action-damage.md) | 1076 | Cosmos | [Rage and Surging Crimson](shinku/action-damage.md#combat-state-and-effects) | [Timing](shinku/action-damage.md#action-timing) |
+| [Skia](skia/action-damage.md) | 1008 | Lakshana | [Fang Thrust, Tailed and Gnaw](skia/action-damage.md#actions-and-clocks) | [Timing](skia/action-damage.md#actions-and-clocks) |
+| [Zankou](zankou/action-damage.md) | 1036 | Incantation | [Vile Ash and Delusion](zankou/action-damage.md#managed-hunt-delusion-and-self-ci) | [Timing](zankou/action-damage.md#current-action-timing-contract) |
+| [Zero](zero/action-damage.md) | 1046 | Cosmos | [Extra hits and automatic Support](zero/action-damage.md#energy-esper-cycle-and-break) | [Timing](zero/action-damage.md#action-delivery) |

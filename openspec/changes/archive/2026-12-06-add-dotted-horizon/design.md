@@ -2,7 +2,7 @@
 
 ## Context
 
-The native CLI and Studio use the same Rust equipment projection and combat engine. The [Echoes on Hold design](../2026-11-24-add-echoes-on-hold/design.md) provides a precedent for projecting a new Arc and reacting to delivered damage with explicit packet ownership. [Underboss](../../../specs/characters/nanally/spec.md#requirement-underboss-lifetime) already has an independent lifetime and source identity.
+The native CLI and Studio use the same Rust equipment projection and combat engine. The [Echoes on Hold design](../2026-11-24-add-echoes-on-hold/design.md) provides a precedent for projecting a new Arc and reacting to delivered damage with explicit packet ownership. [Underboss](../../../../docs/mechanics/characters/nanally/action-damage.md#skill-and-underboss) already has an independent lifetime and source identity.
 
 ## Decisions
 
