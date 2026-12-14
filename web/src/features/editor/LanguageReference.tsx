@@ -1,7 +1,7 @@
 import { createElement, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import reference from '../../../../docs/NTE_DSL.md';
 import type { ReferenceNode } from '../../../reference';
-import { ReferenceContext } from '../../components/ui/ReferenceLink';
+import { ReferenceContext, ReferenceIcon } from '../../components/ui/ReferenceLink';
 import { Dialog } from '../../components/ui/Dialog';
 import { highlightTokens } from './highlight';
 import { ReferenceSearch } from './ReferenceSearch';
@@ -145,18 +145,7 @@ export function LanguageReference({
     <Dialog id="language-dialog" title={reference.title} onClose={onClose} customHeading>
       <div className="dsl-header">
         <h2 id="language-dialog-title" tabIndex={-1}>
-          <svg
-            width="23"
-            height="23"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.7"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" />
-          </svg>
+          <ReferenceIcon size={23} />
           {reference.title}
         </h2>
         <ReferenceSearch reader={reader} />

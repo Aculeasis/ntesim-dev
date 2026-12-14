@@ -155,6 +155,24 @@ dialog input[type='search'] {
   visibility: visible;
 }
 
+.settings-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.settings-actions .guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px;
+}
+
 dialog pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

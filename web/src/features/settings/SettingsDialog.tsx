@@ -1,4 +1,4 @@
-import { ReferenceLink } from '../../components/ui/ReferenceLink';
+import { ReferenceIcon, ReferenceLink } from '../../components/ui/ReferenceLink';
 import { useState, type ReactNode } from 'react';
 import type { OptionValue } from '../../domain/contracts/display';
 import type { CompiledOptions } from '../../domain/contracts/script';
@@ -138,11 +138,16 @@ export function SettingsDialog({
         <p id="settings-error" role="alert">
           {error}
         </p>
-        <button id="apply-settings" className="run-button" type="submit">
-          Apply to config
-        </button>
+        <div className="settings-actions">
+          <button id="apply-settings" className="run-button" type="submit">
+            Apply to config
+          </button>
+          <ReferenceLink section="options">
+            <ReferenceIcon size={17} />
+            Options guide
+          </ReferenceLink>
+        </div>
       </form>
-      <ReferenceLink section="options">Options guide</ReferenceLink>
     </Dialog>
   );
 }
