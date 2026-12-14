@@ -1,0 +1,26 @@
+{
+  "iterations": {
+    "other": "回"
+  },
+  "pairs": {
+    "other": "ペア"
+  },
+  "targets": {
+    "other": "体"
+  },
+  "runs": {
+    "other": "回"
+  },
+  "teams": {
+    "other": "チーム"
+  },
+  "hits": {
+    "other": "ヒット"
+  },
+  "effects": {
+    "other": "効果"
+  },
+  "actions": {
+    "other": "アクション"
+  }
+}

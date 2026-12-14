@@ -4,6 +4,7 @@ import { locale, tr, type LanguagePack } from '../domain/locale';
 import { activateLanguage } from '../domain/localization';
 import russian from '../locales/ru/locale-ru.ts?locale-url';
 import simplifiedChinese from '../locales/zh-CN/locale-zh-CN.ts?locale-url';
+import japanese from '../locales/ja/locale-ja.ts?locale-url';
 
 const preference = 'ntesim.language';
 interface Language {
@@ -65,6 +66,16 @@ const languages: Record<string, Language> = {
       </svg>
     ),
     url: simplifiedChinese,
+  },
+  ja: {
+    name: '日本語',
+    flag: (
+      <svg viewBox="0 0 30 20" aria-hidden="true">
+        <path fill="white" d="M0 0h30v20H0z" />
+        <circle cx="15" cy="10" r="6" fill="#bc002d" />
+      </svg>
+    ),
+    url: japanese,
   },
 };
 
