@@ -41,6 +41,30 @@ fn source_clock_time_and_victory_keep_zero_relative_rate_unavailable_and_replay(
     assert_eq!(victory.occurrences.len(), 1);
     assert_eq!(unbounded.occurrences.len(), 1);
     assert!(victory.report.pending_events > 0);
+    // At 2.316080s the world is still paused. Object lifetime resumed at
+    // 2.183333s, so a deadline of 132747us is due on that clock alone.
+    use crate::simulation::{GameTimerDefinition, GameTimerRef};
+    use ntesim_core::kernel::timing::ClockDomain;
+    let validate = |clock_basis, expires_at_us| {
+        let mut timed = victory.report.clone();
+        let catalog = timed.timer_catalog.as_mut().unwrap();
+        let timer_def_id = catalog.len();
+        catalog.push(GameTimerDefinition {
+            owner: Some(0),
+            key: "test_lifetime".into(),
+            clock_basis,
+        });
+        let last = timed.state_timeline.last_mut().unwrap();
+        last.timers.as_mut().unwrap().push(GameTimerRef {
+            timer_def_id,
+            expires_at_us,
+        });
+        timed.validate_clocks()
+    };
+    validate(ClockDomain::World, 132_747).unwrap();
+    assert!(validate(ClockDomain::ObjectLifetime, 132_747).is_err());
+    validate(ClockDomain::ObjectLifetime, 132_748).unwrap();
+
     // A later same-time authored input is outside the victorious causal closure.
     let mut request = victory.request.clone();
     request.actions.push(GameActionCommand::SwitchActor {

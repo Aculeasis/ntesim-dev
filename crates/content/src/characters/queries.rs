@@ -196,6 +196,54 @@ impl RuntimeState {
         }
     }
 
+    /// Keep replay counters in their native exact representation until a slot changes.
+    pub(crate) fn inspection_counter(
+        &self,
+        name: &str,
+        now: u64,
+        world: u64,
+        config: &crate::simulation::GameActorConfig,
+    ) -> Result<crate::simulation::ExactFraction, String> {
+        use crate::simulation::ExactFraction;
+        let count = match (self, name) {
+            (Self::Exe(state), "rating") => return state.rating(world, config),
+            (Self::Exe(state), "frames") => return state.frames(),
+            (Self::Exe(state), "echoes") => state.echo_count() as u128,
+            (Self::Zankou(state), "kindling") => state.kindling_stacks.into(),
+            (Self::Baicang(state), "words") => state
+                .stored_words
+                .iter()
+                .filter(|word| word.expiry_us > now)
+                .count() as u128,
+            (Self::Aurelia(state), "crescendo") => {
+                if state.crescendo_expires_at_us > now {
+                    state.crescendo_stacks.into()
+                } else {
+                    0
+                }
+            }
+            (Self::Jiuyuan(state), "bullets") => state.bullets.into(),
+            (Self::Iroi(state), "moon") => return super::iroi::resource::remaining(state, now),
+            (Self::Akane(state), "string") => state.string_energy.into(),
+            (Self::Elyms(state), "connection") => state.connection.as_u64().into(),
+            (Self::Elyms(state), "optical_illusion") => state.optical_illusion.into(),
+            (Self::Elyms(state), "consumed_stacks") => state.total_consumed_stacks.into(),
+            (Self::Elyms(state), "on_the_line") => state
+                .on_the_line
+                .as_ref()
+                .map_or(0, |otl| otl.remaining_triggers)
+                .into(),
+            (Self::Shinku(state), "crimson_judgment") => state.crimson_judgment_stacks.into(),
+            (Self::Shinku(state), "menacing_gaze") => state.watch_stacks.into(),
+            _ => {
+                return Err(format!(
+                    "Unknown resource '{name}' for this character model."
+                ));
+            }
+        };
+        ExactFraction::new(count, 1)
+    }
+
     pub(crate) fn live_resource(
         &self,
         name: &str,
@@ -204,43 +252,15 @@ impl RuntimeState {
         config: &crate::simulation::GameActorConfig,
     ) -> Result<BigRational, String> {
         match self {
-            Self::Exe(state) if name == "rating" => wide_fraction(state.rating(world, config)?),
-            Self::Exe(state) if name == "frames" => wide_fraction(state.frames()?),
-            Self::Exe(state) if name == "echoes" => wide_fraction(
-                crate::simulation::ExactFraction::new(state.echo_count() as u128, 1)?,
-            ),
             Self::Linko(state) if name == "modulation" => wide_fraction(
                 crate::simulation::ExactFraction::new(u128::from(state.modulation), 1)?,
             ),
-            Self::Zankou(state) if name == "kindling" => wide_fraction(
-                crate::simulation::ExactFraction::new(u128::from(state.kindling_stacks), 1)?,
-            ),
-            Self::Baicang(state) if name == "words" => {
-                wide_fraction(crate::simulation::ExactFraction::new(
-                    state
-                        .stored_words
-                        .iter()
-                        .filter(|word| word.expiry_us > now)
-                        .count() as u128,
-                    1,
-                )?)
-            }
             Self::Edgar(state) if name == "keys" => wide_fraction(
                 crate::simulation::ExactFraction::new(u128::from(state.keys_of_truth), 1)?,
             ),
             Self::Adler(state) if name == "karma" => wide_fraction(
                 crate::simulation::ExactFraction::new(u128::from(state.karma_stacks), 1)?,
             ),
-            Self::Aurelia(state) if name == "crescendo" => {
-                wide_fraction(crate::simulation::ExactFraction::new(
-                    u128::from(if state.crescendo_expires_at_us > now {
-                        state.crescendo_stacks
-                    } else {
-                        0
-                    }),
-                    1,
-                )?)
-            }
             Self::Daffodil(state) if name == "resonance" || name == "phantom_steps" => {
                 wide_fraction(crate::simulation::ExactFraction::new(
                     u128::from(if name == "resonance" {
@@ -251,9 +271,6 @@ impl RuntimeState {
                     1,
                 )?)
             }
-            Self::Jiuyuan(state) if name == "bullets" => wide_fraction(
-                crate::simulation::ExactFraction::new(u128::from(state.bullets), 1)?,
-            ),
             Self::Haniel(state) if name == "plot" || name == "harmony" => {
                 wide_fraction(crate::simulation::ExactFraction::new(
                     u128::from(if name == "plot" {
@@ -263,9 +280,6 @@ impl RuntimeState {
                     }),
                     1,
                 )?)
-            }
-            Self::Iroi(state) if name == "moon" => {
-                wide_fraction(super::iroi::resource::remaining(state, now)?)
             }
             Self::Hathor(state) if name == "power" => wide_fraction(
                 state
@@ -322,44 +336,10 @@ impl RuntimeState {
                 .ok_or("Chiz Loans require the financial model")?
                 .current()
                 .clone()),
-            Self::Akane(state) if name == "string" => wide_fraction(
-                crate::simulation::ExactFraction::new(u128::from(state.string_energy), 1)?,
-            ),
-            Self::Elyms(state) if name == "connection" => wide_fraction(
-                crate::simulation::ExactFraction::new(u128::from(state.connection.as_u64()), 1)?,
-            ),
-            Self::Elyms(state) if name == "optical_illusion" => wide_fraction(
-                crate::simulation::ExactFraction::new(u128::from(state.optical_illusion), 1)?,
-            ),
-            Self::Elyms(state) if name == "consumed_stacks" => wide_fraction(
-                crate::simulation::ExactFraction::new(u128::from(state.total_consumed_stacks), 1)?,
-            ),
-            Self::Elyms(state) if name == "on_the_line" => {
-                wide_fraction(crate::simulation::ExactFraction::new(
-                    u128::from(
-                        state
-                            .on_the_line
-                            .as_ref()
-                            .map_or(0, |otl| otl.remaining_triggers),
-                    ),
-                    1,
-                )?)
-            }
             Self::Shinku(state) if name == "fading_reason" => {
                 wide_fraction(state.fading_reason_amount())
             }
-            Self::Shinku(state) if name == "crimson_judgment" => {
-                wide_fraction(crate::simulation::ExactFraction::new(
-                    u128::from(state.crimson_judgment_stacks),
-                    1,
-                )?)
-            }
-            Self::Shinku(state) if name == "menacing_gaze" => wide_fraction(
-                crate::simulation::ExactFraction::new(u128::from(state.watch_stacks), 1)?,
-            ),
-            _ => Err(format!(
-                "Unknown resource '{name}' for this character model."
-            )),
+            _ => wide_fraction(self.inspection_counter(name, now, world, config)?),
         }
     }
 

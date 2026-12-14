@@ -27,6 +27,33 @@ pub(crate) fn parse_canonical_rational_str(text: &str) -> Result<(&str, &str), &
     Ok((numerator, denominator))
 }
 
+/// Write the common case directly into a stack buffer. Each u64 needs at most
+/// 20 decimal digits. Callers own validation and whether the pair is reduced.
+pub(crate) fn serialize_fraction<S: serde::Serializer>(
+    serializer: S,
+    numerator: u128,
+    denominator: u128,
+) -> Result<S::Ok, S::Error> {
+    let (Ok(n), Ok(d)) = (u64::try_from(numerator), u64::try_from(denominator)) else {
+        return serializer.serialize_str(&format!("{numerator}/{denominator}"));
+    };
+    fn prepend(buf: &mut [u8], mut end: usize, mut value: u64) -> usize {
+        loop {
+            end -= 1;
+            buf[end] = b'0' + (value % 10) as u8;
+            value /= 10;
+            if value == 0 {
+                return end;
+            }
+        }
+    }
+    let mut buf = [0; 41];
+    let slash = prepend(&mut buf, 41, d) - 1;
+    buf[slash] = b'/';
+    let start = prepend(&mut buf, slash, n);
+    serializer.serialize_str(std::str::from_utf8(&buf[start..]).map_err(serde::ser::Error::custom)?)
+}
+
 impl Serialize for Ratio {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         if self.denominator == 0 {
@@ -34,7 +61,7 @@ impl Serialize for Ratio {
                 "fraction denominator cannot be zero",
             ));
         }
-        serializer.serialize_str(&format!("{}/{}", self.numerator, self.denominator))
+        serialize_fraction(serializer, self.numerator.into(), self.denominator.into())
     }
 }
 

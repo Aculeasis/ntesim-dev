@@ -78,6 +78,29 @@ fn wire_golden_bytes_preserve_dictionary_and_exact_integer_spelling() {
     expected.push(8);
     assert_eq!(encoded, expected);
     assert_eq!(crate::wire::encode(&f64::NAN).unwrap(), b"NTE\x01\0");
+
+    // Field names share dictionary indices with ordinary strings in either order.
+    #[derive(Serialize)]
+    struct Row {
+        name: &'static str,
+        slot: &'static str,
+    }
+    let rows = [
+        Row {
+            name: "slot",
+            slot: "one",
+        },
+        Row {
+            name: "name",
+            slot: "two",
+        },
+    ];
+    let fields = ("name", rows, "slot");
+    let maps = serde_json::to_value(&fields).unwrap();
+    assert_eq!(
+        crate::wire::encode(&fields).unwrap(),
+        crate::wire::encode(&maps).unwrap()
+    );
 }
 
 #[test]

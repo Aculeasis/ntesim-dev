@@ -201,6 +201,12 @@ fn cancellation_prevents_false_overflow_and_real_overflow_fails() {
 }
 #[test]
 fn json_requires_rounding_and_rejects_signed_or_unknown_fields() {
+    for (n, d) in [(0, 100), (u64::MAX, u64::MAX), (100, 1)] {
+        assert_eq!(
+            serde_json::to_value(ratio(n, d)).unwrap(),
+            format!("{n}/{d}")
+        );
+    }
     let good = r#"{"unit":"quantum","flat":"1/2","terms":[],"stages":[],"rounding":"ceil"}"#;
     assert_eq!(
         serde_json::from_str::<Formula>(good)

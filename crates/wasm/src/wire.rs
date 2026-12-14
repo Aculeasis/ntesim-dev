@@ -20,6 +20,7 @@ pub fn encode(value: &(impl Serialize + ?Sized)) -> Result<Vec<u8>, serde_json::
     let mut wire = Wire {
         bytes: b"NTE\x01".to_vec(),
         strings: HashMap::new(),
+        fields: [None; 256],
     };
     value.serialize(&mut wire)?;
     Ok(wire.bytes)
@@ -28,22 +29,46 @@ pub fn encode(value: &(impl Serialize + ?Sized)) -> Result<Vec<u8>, serde_json::
 pub struct Wire {
     bytes: Vec<u8>,
     strings: HashMap<String, u32>,
+    fields: [Option<(&'static str, u32)>; 256],
 }
 
 impl Wire {
-    fn text(&mut self, text: &str) -> Result<(), serde_json::Error> {
-        if let Some(index) = self.strings.get(text) {
-            self.bytes.push(REFERENCE);
-            self.bytes.extend_from_slice(&index.to_le_bytes());
+    fn reference(&mut self, index: u32) {
+        self.bytes.push(REFERENCE);
+        self.bytes.extend_from_slice(&index.to_le_bytes());
+    }
+
+    // Serde supplies static field names. Cache their dictionary indices per
+    // message, falling back to the same intern table on every miss or collision.
+    fn field(&mut self, key: &'static str) -> Result<(), serde_json::Error> {
+        let slot = key.as_ptr().addr() % self.fields.len();
+        if let Some((cached, index)) = self.fields[slot]
+            && std::ptr::eq(cached, key)
+        {
+            self.reference(index);
         } else {
-            let index = u32::try_from(self.strings.len()).map_err(ser::Error::custom)?;
-            let len = u32::try_from(text.len()).map_err(ser::Error::custom)?;
-            self.bytes.push(STRING);
-            self.bytes.extend_from_slice(&len.to_le_bytes());
-            self.bytes.extend_from_slice(text.as_bytes());
-            self.strings.insert(text.to_owned(), index);
+            let index = self.intern(key)?;
+            self.fields[slot] = Some((key, index));
         }
         Ok(())
+    }
+
+    fn text(&mut self, text: &str) -> Result<(), serde_json::Error> {
+        self.intern(text).map(|_| ())
+    }
+
+    fn intern(&mut self, text: &str) -> Result<u32, serde_json::Error> {
+        if let Some(&index) = self.strings.get(text) {
+            self.reference(index);
+            return Ok(index);
+        }
+        let index = u32::try_from(self.strings.len()).map_err(ser::Error::custom)?;
+        let len = u32::try_from(text.len()).map_err(ser::Error::custom)?;
+        self.bytes.push(STRING);
+        self.bytes.extend_from_slice(&len.to_le_bytes());
+        self.bytes.extend_from_slice(text.as_bytes());
+        self.strings.insert(text.to_owned(), index);
+        Ok(index)
     }
 
     fn number(&mut self, value: f64) {
@@ -57,7 +82,8 @@ impl Wire {
 
     fn integer(&mut self, value: i128) -> Result<(), serde_json::Error> {
         if value.unsigned_abs() <= u128::from(ntesim_contracts::MAX_SAFE_INTEGER) {
-            self.number(value as f64);
+            // The safe-integer bound also permits a native i64 conversion on WASM.
+            self.number(value as i64 as f64);
             Ok(())
         } else {
             self.exact(&value.to_string())
@@ -319,7 +345,7 @@ macro_rules! structure {
                 value: &T,
             ) -> Result<(), Self::Error> {
                 if !self.raw_number {
-                    self.wire.text(key)?;
+                    self.wire.field(key)?;
                 }
                 value.serialize(&mut *self.wire)
             }

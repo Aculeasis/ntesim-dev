@@ -862,10 +862,25 @@ impl GameScenarioReport {
                 previous_start = pause.start_absolute_us;
                 intervals.push([pause.start_absolute_us, pause.end_absolute_us]);
             }
-            let paused: u64 = ntesim_core::kernel::timing::merge_intervals(intervals)
-                .iter()
-                .map(|[start, end]| end - start)
-                .sum();
+            // Clipping a union to a frame gives the same pause prefix as clipping
+            // each interval before merging. Object lifetimes ignore active stops.
+            use ntesim_core::kernel::timing::{ClockDomain, ModePauseKind, merge_intervals};
+            let world_pauses = merge_intervals(intervals);
+            let object_pauses = merge_intervals(
+                pauses
+                    .iter()
+                    .filter(|pause| pause.kind == ModePauseKind::Cinematic)
+                    .map(|pause| [pause.start_absolute_us, pause.end_absolute_us])
+                    .collect(),
+            );
+            let paused_until = |intervals: &[[u64; 2]], time: u64| -> u64 {
+                intervals
+                    .iter()
+                    .take_while(|interval| interval[0] < time)
+                    .map(|&[start, end]| end.min(time) - start)
+                    .sum()
+            };
+            let paused = paused_until(&world_pauses, self.absolute_elapsed_us);
             if self.absolute_elapsed_us - paused != self.relative_elapsed_us {
                 return Err(
                     "relative elapsed time plus union pause must equal absolute elapsed time"
@@ -888,29 +903,18 @@ impl GameScenarioReport {
                     return Err("timer observation exceeds elapsed time".into());
                 }
                 if let Some(timers) = &frame.timers {
+                    let world_stopped = paused_until(&world_pauses, frame.time_us);
+                    let object_stopped = paused_until(&object_pauses, frame.time_us);
                     let mut previous_id = None;
                     for timer in timers {
                         let definition = catalog
                             .get(timer.timer_def_id)
                             .ok_or("invalid native timer reference")?;
-                        let intervals = pauses
-                            .iter()
-                            .filter(|pause| {
-                                definition.clock_basis
-                                    == ntesim_core::kernel::timing::ClockDomain::World
-                                    || pause.kind
-                                        == ntesim_core::kernel::timing::ModePauseKind::Cinematic
-                            })
-                            .filter_map(|pause| {
-                                let end = pause.end_absolute_us.min(frame.time_us);
-                                (pause.start_absolute_us < end)
-                                    .then_some([pause.start_absolute_us, end])
-                            });
-                        let stopped: u64 =
-                            ntesim_core::kernel::timing::merge_intervals(intervals.collect())
-                                .iter()
-                                .map(|[start, end]| end - start)
-                                .sum();
+                        let stopped = if definition.clock_basis == ClockDomain::World {
+                            world_stopped
+                        } else {
+                            object_stopped
+                        };
                         if previous_id.is_some_and(|id| id >= timer.timer_def_id)
                             || timer.expires_at_us <= frame.time_us - stopped
                         {

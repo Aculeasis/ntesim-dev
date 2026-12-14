@@ -9,11 +9,17 @@ use ntesim_core::buffs::dispatch::{ActiveBuffInstance, BuffDuration, BuffRecipie
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Default)]
+struct PreviousInspection {
+    stats: Option<GameCombatInspection>,
+    counters: Vec<ExactFraction>,
+}
+
+#[derive(Default)]
 pub(crate) struct Recorder {
     pub(crate) buff_catalog: Vec<GameBuffCatalogEntry>,
     pub(crate) timer_catalog: Vec<super::GameTimerDefinition>,
     previous_timers: Vec<super::GameTimerRef>,
-    previous_inspection: Vec<GameCombatInspection>,
+    previous_inspection: Vec<PreviousInspection>,
     previous_actors: Vec<GameActorStateSummary>,
     previous_targets: Vec<GameTargetStateSummary>,
     previous_buffs: Vec<ActiveBuffRef>,
@@ -26,11 +32,20 @@ impl Recorder {
     pub(crate) fn encode_buffs(&mut self, instances: &[ActiveBuffInstance]) -> Vec<ActiveBuffRef> {
         instances
             .iter()
-            .map(|buff| {
+            .enumerate()
+            .map(|(index, buff)| {
+                // A refresh may replace the definition under an existing instance ID.
+                // Treat the previous position only as a hint and check every field.
                 let buff_def_id = self
-                    .buff_catalog
-                    .iter()
-                    .position(|entry| entry.matches_instance(buff))
+                    .previous_buffs
+                    .get(index)
+                    .map(|previous| previous.buff_def_id)
+                    .filter(|&id| self.buff_catalog[id].matches_instance(buff))
+                    .or_else(|| {
+                        self.buff_catalog
+                            .iter()
+                            .position(|entry| entry.matches_instance(buff))
+                    })
                     .unwrap_or_else(|| {
                         let index = self.buff_catalog.len();
                         self.buff_catalog
@@ -174,15 +189,26 @@ impl Recorder {
                     None => Ok(value),
                 }
             };
-            let mut counters = BTreeMap::new();
-            for &name in actor.character.inspection_counters() {
-                let current = actor.character.live_resource(
+            let names = actor.character.inspection_counters();
+            let mut counters_changed = false;
+            if slot == self.previous_inspection.len() {
+                self.previous_inspection.push(PreviousInspection::default());
+            }
+            let previous = &mut self.previous_inspection[slot];
+            let counters = &mut previous.counters;
+            for (index, &name) in names.iter().enumerate() {
+                let current = actor.character.inspection_counter(
                     name,
                     state.current_time_us,
                     state.mode_clock.relative_us(),
                     config,
                 )?;
-                counters.insert(name.to_owned(), (&current).into());
+                if let Some(value) = counters.get_mut(index) {
+                    counters_changed |= *value != current;
+                    *value = current;
+                } else {
+                    counters.push(current);
+                }
             }
             let critical = crate::runtime_api::CriticalContext {
                 actor,
@@ -218,15 +244,26 @@ impl Recorder {
                     .add(general.crit_damage_bonus)?,
                 damage_bonus: adjusted(stats.damage_bonus, "damage_bonus")?
                     .add(general.damage_bonus)?,
-                counters,
+                counters: BTreeMap::new(),
             };
-            if let Some(previous) = self.previous_inspection.get_mut(slot) {
-                if *previous == next {
-                    continue;
-                }
-                previous.clone_from(&next);
-            } else {
-                self.previous_inspection.push(next.clone());
+            // Only materialize the string-valued map for an emitted replacement.
+            if !counters_changed && previous.stats.as_ref() == Some(&next) {
+                continue;
+            }
+            previous.stats = Some(next.clone());
+            let mut next = next;
+            for (&name, &value) in names.iter().zip(counters.iter()) {
+                let exact = ExactFraction::new(value.numerator, value.denominator)?;
+                next.counters.insert(
+                    name.to_owned(),
+                    ntesim_core::kernel::state::WideFraction {
+                        numerator: exact.numerator.to_string(),
+                        denominator: exact.denominator.to_string(),
+                    },
+                );
+            }
+            if changes.is_empty() {
+                changes.reserve_exact(1);
             }
             changes.push(next);
         }
@@ -323,6 +360,9 @@ impl Recorder {
                 .previous_actors
                 .get(curr.slot)
                 .ok_or("missing previous actor state in timeline recorder")?;
+            if prev == curr {
+                continue;
+            }
             if let Some(delta) = GameActorStateDelta::diff(prev, curr)? {
                 // Most frames change a single actor. Avoid retaining four
                 // large delta slots for each such frame.

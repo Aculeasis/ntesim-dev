@@ -18,10 +18,7 @@ impl Serialize for ExactFraction {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let normalized =
             Self::try_new(self.numerator, self.denominator).map_err(serde::ser::Error::custom)?;
-        serializer.serialize_str(&format!(
-            "{}/{}",
-            normalized.numerator, normalized.denominator
-        ))
+        crate::formula::serialize_fraction(serializer, normalized.numerator, normalized.denominator)
     }
 }
 

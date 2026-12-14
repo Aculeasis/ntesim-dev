@@ -33,6 +33,22 @@ fn exe_continuing_nova_rotation_spends_twice_and_keeps_each_summon_source() {
     assert!(count(exe::ECHO) > 2);
     assert!(count(exe::QTE) >= 2);
     assert_eq!(report.final_actor_states[2].spent_energy, 2 * 120);
+    let inspections = report
+        .state_timeline
+        .iter()
+        .flat_map(|frame| &frame.inspection)
+        .filter(|entry| entry.slot == 2)
+        .collect::<Vec<_>>();
+    // A counter-only change still emits the full slot, including fractional rating.
+    assert!(inspections.array_windows().any(|&[before, after]| {
+        let mut updated = before.clone();
+        updated.counters.clone_from(&after.counters);
+        updated == *after
+            && before.counters["rating"] != after.counters["rating"]
+            && after.counters["rating"].denominator != "1"
+            && after.counters.len() == 3
+    }));
+    assert!(inspections.windows(2).all(|pair| pair[0] != pair[1]));
     assert_eq!(report.relative_elapsed_us, 100_000_000);
     assert!(
         report
