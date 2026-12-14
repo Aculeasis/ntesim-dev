@@ -380,6 +380,8 @@ The simulator checks the actual input after any switch, delay and same-time even
 
 For example, after a two-second cinematic, `wait_until(10s);` can finish at eight seconds on `.time`. Use `.time` for decisions based on combat progress. Studio uses relative time for DPS by default. Choose Absolute in Results to include pauses.
 
+In Replay, choose Relative to skip pauses during playback and seeking. All hits still count. Switch to Absolute to watch them unfold, or step through individual events on either clock.
+
 ### Delays and waits
 
 | Statement | When to use it |

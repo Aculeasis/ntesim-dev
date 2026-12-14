@@ -21,6 +21,10 @@ export function usePlayback(
     (time: number) => (timeBasis === 'relative' ? model.clocks.relativeAt(time) : time),
     [model.clocks, timeBasis],
   );
+  const absoluteTime = useCallback(
+    (time: number) => (timeBasis === 'relative' ? model.clocks.absoluteAt(time) : time),
+    [model.clocks, timeBasis],
+  );
   const timeRef = useRef(0);
   useEffect(() => {
     setPlaying(false);
@@ -40,11 +44,13 @@ export function usePlayback(
   useEffect(() => {
     if (!playing) return;
     let frame: number,
+      position = displayTime(timeRef.current),
       last: number | null = null;
     const tick = (stamp: number) => {
       const delta = last === null ? 0 : stamp - last;
       last = stamp;
-      timeRef.current = Math.min(model.horizon, timeRef.current + delta * 1000 * speed);
+      position += delta * 1000 * speed;
+      timeRef.current = Math.min(model.horizon, absoluteTime(position));
       setCursor({ time: timeRef.current, limit: Infinity });
       if (timeRef.current >= model.horizon) {
         setPlaying(false);
@@ -54,7 +60,7 @@ export function usePlayback(
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, speed, model]);
+  }, [playing, speed, model, displayTime, absoluteTime]);
   const seek = (time: number, limit = time === 0 ? 0 : Infinity) => {
     setPlaying(false);
     timeRef.current = Math.max(0, Math.min(model.horizon, time));
@@ -79,6 +85,7 @@ export function usePlayback(
     speed,
     setSpeed,
     seek,
+    seekDisplayTime: (time: number) => seek(absoluteTime(time)),
     step,
     toggle,
     timeBasis,

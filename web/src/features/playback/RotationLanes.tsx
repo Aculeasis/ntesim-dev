@@ -76,17 +76,7 @@ function LaneContents({
     const size = Math.min(displayHorizon, Math.round(length));
     const offset = Math.max(0, Math.min(displayHorizon - size, Math.round(start)));
     setRange({ start: offset, length: size });
-    if (now < offset || now > offset + size) {
-      // Find the first absolute instant in the selected display interval.
-      let low = 0,
-        high = m.horizon;
-      while (low < high) {
-        const mid = Math.floor(low + (high - low) / 2);
-        if (displayTime(mid) < offset) low = mid + 1;
-        else high = mid;
-      }
-      p.seek(low);
-    }
+    if (now < offset || now > offset + size) p.seekDisplayTime(offset);
   }
   useLayoutEffect(() => {
     if (now < from || now > to)

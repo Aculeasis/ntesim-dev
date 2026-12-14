@@ -97,6 +97,10 @@ export function checkReplayPanels(model: ReplayModel, execution: SourceExecution
   assert.match(detail, /Non-critical damage/);
   assert.match(detail, /Copy/);
   assert.doesNotMatch(detail, /\d+\/\d+/);
+  assert.deepEqual(
+    resources({ fractional_resources: { 'hotori.timepiece': { current: '7/2' } } }),
+    [],
+  );
   const pool = 'hathor.express_delivery_power';
   assert.deepEqual(
     resources({

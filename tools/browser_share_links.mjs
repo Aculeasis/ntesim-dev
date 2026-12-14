@@ -564,6 +564,23 @@ async function checkDraftWorkflow(page, root) {
   await page.locator("#build-dialog .run-button").click();
   const updated = script.replace("refine=1", "refine=2");
   assert.equal(await input.inputValue(), updated);
+  // Keep the edited line in place as the diagnostic and the stale team notice toggle.
+  await input.evaluate((area) => {
+    area.focus({ preventScroll: true });
+    const end = area.value.indexOf(";");
+    area.setSelectionRange(end, end);
+    area.scrollIntoView({ block: "start", behavior: "instant" });
+    window.scrollBy({ top: -150, behavior: "instant" });
+  });
+  await page.locator('.editor-actions[data-floating="true"]').waitFor();
+  const top = async () => (await input.boundingBox()).y;
+  const initialTop = await top();
+  await input.press("Delete");
+  await page.locator("#diagnostics").waitFor();
+  assert.ok(Math.abs((await top()) - initialTop) <= 1);
+  await input.press(";");
+  await page.locator("#diagnostics").waitFor({ state: "hidden" });
+  assert.ok(Math.abs((await top()) - initialTop) <= 1);
   await input.fill(updated.replace("fork_tigertally", "fork_typo"));
   await page.locator('#team-cards[data-stale="true"]').waitFor();
   assert.equal(await weapon.count(), 0);

@@ -149,11 +149,11 @@ export function ReplayPlayer({
           className="replay-seek"
           type="range"
           min="0"
-          max={m.horizon}
+          max={p.displayHorizon}
           step="1"
-          value={s.time}
+          value={p.displayTime(s.time)}
           aria-label={tr('Sample time')}
-          onChange={(e) => p.seek(Number(e.target.value))}
+          onChange={(e) => p.seekDisplayTime(Number(e.target.value))}
         />
       </div>
     </div>

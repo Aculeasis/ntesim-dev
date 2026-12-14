@@ -38,20 +38,19 @@ export function checkReplayClocks(engine, report) {
       current;
     assert.throws(() => createReplay(dash.request, invalid), /Invalid stamina/);
   }
+  const pause = (generation, kind, start, end) => ({
+    owner: { owner: 0, generation },
+    kind,
+    start_absolute_us: start,
+    end_absolute_us: end,
+  });
   const stoppedClocks = new ClockIndex({
     ...report,
     absolute_elapsed_us: 50_000_000,
     relative_elapsed_us: 40_000_000,
     absolute_limit_us: 60_000_000,
     timer_bindings: { 0: 'Explicit presentation fixture' },
-    timer_pauses: [
-      {
-        owner: { owner: 0, generation: 1 },
-        kind: 'active_stop',
-        start_absolute_us: 35_000_000,
-        end_absolute_us: 45_000_000,
-      },
-    ],
+    timer_pauses: [pause(1, 'active_stop', 35_000_000, 45_000_000)],
   });
   const incomingSource = `options duration=3 iteration=1 crit=fixed;
   mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
@@ -91,6 +90,34 @@ export function checkReplayClocks(engine, report) {
   }
   assert.equal(stoppedClocks.relativeAt(46_000_000), 36_000_000);
   assert.equal(stoppedClocks.relativeAt(50_000_000), 40_000_000);
+  assert.equal(stoppedClocks.absoluteAt(34_999_999), 34_999_999);
+  assert.equal(stoppedClocks.absoluteAt(35_000_000), 45_000_000);
+  assert.equal(stoppedClocks.absoluteAt(35_250_000), 45_250_000);
+  const interrupted = {
+    ...report,
+    absolute_elapsed_us: 12,
+    relative_elapsed_us: 3,
+    timer_bindings: { 0: 'Explicit presentation fixture' },
+    timer_pauses: [
+      pause(1, 'cinematic', 0, 3),
+      pause(2, 'active_stop', 2, 6),
+      pause(3, 'cinematic', 6, 8),
+      pause(4, 'cinematic', 11, 12),
+    ],
+  };
+  const merged = new ClockIndex(interrupted);
+  assert.equal(merged.absoluteAt(0), 8);
+  assert.equal(merged.absoluteAt(2), 10);
+  assert.equal(merged.absoluteAt(3), 12);
+  const allPaused = new ClockIndex({
+    ...interrupted,
+    absolute_elapsed_us: 8,
+    relative_elapsed_us: 0,
+    game_dps_computed: false,
+    dps_unavailable_reason: 'zero_relative_duration',
+    timer_pauses: interrupted.timer_pauses.slice(0, 3),
+  });
+  assert.equal(allPaused.absoluteAt(0), 8);
   for (const edit of [
     (value) => {
       value.relative_elapsed_us++;
@@ -106,13 +133,7 @@ export function checkReplayClocks(engine, report) {
     },
   ]) {
     const value = structuredClone(report);
-    if (value.timer_pauses.length === 0)
-      value.timer_pauses.push({
-        owner: { owner: 0, generation: 99 },
-        kind: 'cinematic',
-        start_absolute_us: 0,
-        end_absolute_us: 1,
-      });
+    if (value.timer_pauses.length === 0) value.timer_pauses.push(pause(99, 'cinematic', 0, 1));
     edit(value);
     assert.throws(() => new ClockIndex(value), /clock|pause|duration/i);
   }

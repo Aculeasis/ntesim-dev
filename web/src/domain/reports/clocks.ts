@@ -28,15 +28,21 @@ class IntervalIndex {
     let total = 0;
     this.prefix = this.intervals.map(([start, end]) => (total += end - start));
   }
-  private preceding(time: number): number {
+  private preceding(time: number, relative = false): number {
     let low = 0,
       high = this.intervals.length;
     while (low < high) {
       const middle = (low + high) >>> 1;
-      if (this.intervals[middle][0] <= time) low = middle + 1;
+      const [start, end] = this.intervals[middle];
+      const boundary = relative ? end - this.prefix[middle] : start;
+      if (boundary <= time) low = middle + 1;
       else high = middle;
     }
     return low - 1;
+  }
+  absoluteAt(relativeUs: number): number {
+    // At a shared relative timestamp include the entire pause, even at the endpoint.
+    return relativeUs + (this.prefix[this.preceding(relativeUs, true)] ?? 0);
   }
   pausedThrough(time: number): number {
     const index = this.preceding(time);
@@ -133,6 +139,9 @@ export class ClockIndex {
   relativeAt(absoluteUs: number): number {
     const cursor = this.cursor(absoluteUs);
     return cursor - this.world.pausedThrough(cursor);
+  }
+  absoluteAt(relativeUs: number): number {
+    return this.cursor(this.world.absoluteAt(Math.max(0, relativeUs)));
   }
   objectAt(absoluteUs: number): number {
     const cursor = this.cursor(absoluteUs);

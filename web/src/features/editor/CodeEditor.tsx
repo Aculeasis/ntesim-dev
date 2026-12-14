@@ -2,6 +2,7 @@ import { tr } from '../../domain/locale';
 import {
   forwardRef,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -30,6 +31,21 @@ export const CodeEditor = forwardRef<
     paint = useRef<HTMLPreElement>(null),
     [cursor, setCursor] = useState({ line: 1, column: 1 });
   const text = useMemo(() => source.replace(/\r\n?/g, '\n'), [source]);
+  // Diagnostics and the last-valid-team notice can both change height above the code.
+  const topBeforeEdit = useRef<number | null>(null);
+  const changeSource = (area: HTMLTextAreaElement, replaced = false) => {
+    topBeforeEdit.current =
+      replaced || area.value === source ? null : area.getBoundingClientRect().top;
+    onChange(area.value, replaced);
+  };
+  useLayoutEffect(() => {
+    const area = input.current;
+    const top = topBeforeEdit.current;
+    topBeforeEdit.current = null;
+    if (top === null || !area || document.activeElement !== area) return;
+    const shift = area.getBoundingClientRect().top - top;
+    if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+  }, [source]);
   const tokens = useMemo(() => highlightTokens(text), [text]);
   const highlighted = useMemo(() => {
     const [start, end] = diagnostic ? textareaRange(source, diagnostic.loc) : [-1, -1];
@@ -64,7 +80,7 @@ export const CodeEditor = forwardRef<
   const insert = (text: string) => {
     const area = input.current!;
     area.setRangeText(text, area.selectionStart, area.selectionEnd, 'end');
-    onChange(area.value);
+    changeSource(area);
     area.focus();
     updateCursor();
   };
@@ -74,7 +90,7 @@ export const CodeEditor = forwardRef<
     const edit = toggleLineComments(area.value, area.selectionStart, area.selectionEnd);
     area.setRangeText(edit.replacement, edit.blockStart, edit.blockEnd);
     area.setSelectionRange(edit.selectionStart, edit.selectionEnd, direction);
-    onChange(area.value);
+    changeSource(area);
     area.focus();
     updateCursor();
   };
@@ -145,7 +161,7 @@ export const CodeEditor = forwardRef<
             }}
             onChange={(e) => {
               const paste = (e.nativeEvent as InputEvent).inputType === 'insertFromPaste';
-              onChange(e.target.value, paste && pasteOverAll.current);
+              changeSource(e.currentTarget, paste && pasteOverAll.current);
               pasteOverAll.current = false;
             }}
             onSelect={updateCursor}

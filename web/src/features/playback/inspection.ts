@@ -57,6 +57,8 @@ export function resources(
 ) {
   const values = new Map<string, string>();
   for (const [id, pool] of Object.entries({ ...actor.resources, ...actor.fractional_resources })) {
+    // Hotori's Timepiece already feeds the Energy meter.
+    if (id === 'hotori.timepiece') continue;
     if (!pool || typeof pool !== 'object' || !('current' in pool)) continue;
     const value = balance(pool.current);
     const label = resourceLabel(id) ?? readable(id.split('.').at(-1)!);

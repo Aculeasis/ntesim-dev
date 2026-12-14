@@ -265,6 +265,7 @@ export async function verifyReplayPlayer(page) {
   const checked = await marker.isChecked();
   await marker.setChecked(!checked);
   const relative = (await time.getAttribute("aria-pressed")) === "true";
+  const clocks = await time.textContent();
   for (const next of [!relative, relative]) {
     await player
       .getByRole("button", {
@@ -273,7 +274,8 @@ export async function verifyReplayPlayer(page) {
       .click();
     assert.equal(await time.getAttribute("aria-pressed"), String(next));
     assert.equal(await marker.isChecked(), !checked);
-    assert.equal(await slider.inputValue(), cursor);
+    assert.equal(await time.textContent(), clocks);
+    assert.equal(await slider.inputValue(), await slider.getAttribute("max"));
   }
   await marker.setChecked(checked);
   await page.evaluate(() =>
