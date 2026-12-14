@@ -4,8 +4,8 @@
   "relative_duration_us": 120000000,
   "schema_version": 1,
   "engine_version": "0.1.0",
-  "engine_source_sha256": "95225e6a84a7f2b868d466d71a88fadfa3e28de02e10e6e7835adb7e267aed15",
-  "wasm_sha256": "1c243c98566f6eef9f9e2d02fd6df6a39cb64ff5032ff9a10e651c37e208a73f",
+  "engine_source_sha256": "b3ca9c98f7f2d1f17c56ae0ddc85e53189ac8684ae26524306aa5e751ba7e42c",
+  "wasm_sha256": "53ba6fcd5f2c18597b87177f076566d178fdbf88b66f5cae103c5064eaa85bcb",
   "generator_sha256": "0bfb325cd91baad756083939cfd11daaf19a504d05a8a751e088f07f3d0021d0",
   "entries": [
     {
@@ -1605,10 +1605,10 @@
     },
     {
       "id": "shinku-elyms",
-      "label": "Shinku · Charge / Akane / Elyms",
+      "label": "Shinku · Charge / Akane Rin / Elyms",
       "dps": { "status": "ready", "mean": 66092 },
       "quality": "modeled",
-      "source_sha256": "adaf1cf7e36ff3f592329761707d09426f451ac25a8e0b0fbd356326ca61fcba",
+      "source_sha256": "a6846ae7d42807fbe07ef3b075b3c304cc6403d3735cca71b362b3d5cc0bf789",
       "actors": [
         {
           "character_id": "character:1076",
