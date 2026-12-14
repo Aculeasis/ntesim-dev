@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { useLayoutEffect, useState, type RefObject } from 'react';
 
 // Search across inline formatting and syntax tokens, but never across unrelated cells or blocks.
@@ -68,8 +69,8 @@ export function ReferenceSearch({ reader }: { reader: RefObject<HTMLElement | nu
     <div className="dsl-search">
       <input
         type="search"
-        aria-label="Search reference"
-        placeholder="Search reference…"
+        aria-label={tr('Search reference')}
+        placeholder={tr('Search reference…')}
         spellCheck={false}
         value={query}
         onChange={(event) => {
@@ -87,12 +88,12 @@ export function ReferenceSearch({ reader }: { reader: RefObject<HTMLElement | nu
         }}
       />
       <span role="status">
-        {query.trim() && (matches.length ? `${current + 1} / ${matches.length}` : 'No results')}
+        {query.trim() && (matches.length ? `${current + 1} / ${matches.length}` : tr('No results'))}
       </span>
-      <button aria-label="Previous match" disabled={!matches.length} onClick={() => move(-1)}>
+      <button aria-label={tr('Previous match')} disabled={!matches.length} onClick={() => move(-1)}>
         ↑
       </button>
-      <button aria-label="Next match" disabled={!matches.length} onClick={() => move(1)}>
+      <button aria-label={tr('Next match')} disabled={!matches.length} onClick={() => move(1)}>
         ↓
       </button>
     </div>

@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import type { DamageInterval, ReplayEvent } from '../../domain/replay/events';
 export function inspectDamage(events: ReplayEvent[], horizon: number, interval: DamageInterval) {
   const { start, end, last } = interval;
@@ -10,9 +11,9 @@ export function inspectDamage(events: ReplayEvent[], horizon: number, interval: 
     return {
       time: best.time,
       limit: best.index + 1,
-      message: 'Largest hit in this interval · ' + best.actor + ' · ' + best.action,
+      message: tr('Largest hit in this interval ·') + ' ' + best.actor + ' · ' + best.action,
     };
   if (start > horizon)
-    return { time: horizon, limit: Infinity, message: 'Trial ended before this interval.' };
-  return { time: start, limit: Infinity, message: 'No hit in this interval for this seed.' };
+    return { time: horizon, limit: Infinity, message: tr('Trial ended before this interval.') };
+  return { time: start, limit: Infinity, message: tr('No hit in this interval for this seed.') };
 }

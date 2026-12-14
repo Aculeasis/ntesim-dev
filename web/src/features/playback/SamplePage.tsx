@@ -1,10 +1,11 @@
+import { tr } from '../../domain/locale';
 import { inspectDamage } from './inspectDamage';
 import type { DamageInterval } from '../../domain/replay/events';
-import { useState, useEffect, useEffectEvent } from 'react';
+import { useState, useEffect, useEffectEvent, useMemo } from 'react';
 import { firstExecution, type TrialResult } from '../../domain/contracts/trials';
 import type { SourceExecution } from '../../domain/contracts/source';
 import type { SimulationController } from '../../infrastructure/worker/controller';
-import { errorMessage } from '../../components/ui/format';
+import { errorMessage, format } from '../../components/ui/format';
 import { ReplayPanel } from './ReplayPanel';
 import { validateObservations } from '../../domain/reports/validation';
 import { usePlayback } from './usePlayback';
@@ -35,25 +36,20 @@ export function SamplePage({
   const { request, report } = execution;
   const playback = usePlayback(request, report, visible);
   const [compact, setCompact] = useState(true);
-  const [focus, setFocus] = useState('');
-  const inspect = useEffectEvent((interval: DamageInterval) => {
-    const point = inspectDamage(playback.model.events, playback.model.horizon, interval);
+  const [focused, setFocused] = useState(false);
+  const point = useMemo(
+    () => interval && inspectDamage(playback.model.events, playback.model.horizon, interval),
+    [playback.model, interval],
+  );
+  const inspect = useEffectEvent(() => {
+    if (!point) return;
     playback.setTimeBasis('absolute');
     playback.seek(point.time, point.limit);
     setSeed(report.seed);
-    setFocus(
-      'Timeline selection · Seed ' +
-        report.seed +
-        ' · ' +
-        interval.start / 1e6 +
-        '–' +
-        interval.end / 1e6 +
-        's · ' +
-        point.message,
-    );
+    setFocused(true);
   });
   useEffect(() => {
-    if (interval) inspect(interval);
+    if (interval) inspect();
   }, [interval]);
   const load = async () => {
     if (running || busy || !result.samples.some((s) => s.seed === seed)) return;
@@ -67,7 +63,7 @@ export function SamplePage({
       });
       const next = nextExecution.report;
       if (!next.execution_completed || !next.invariants_passed)
-        throw new Error('Sample did not complete.');
+        throw new Error(tr('Sample did not complete.'));
       if (
         next.seed !== seed ||
         next.content_id !== result.request.content_id ||
@@ -78,9 +74,9 @@ export function SamplePage({
         next.engine_version !== result.report.engine_version ||
         next.engine_source_sha256 !== result.report.engine_source_sha256
       )
-        throw new Error('Sample identity differs from the declared trial run.');
+        throw new Error(tr('Sample identity differs from the declared trial run.'));
       if (nextExecution.source !== result.compiled.input.source || nextExecution.diagnostic)
-        throw new Error('Sample differs from the executed source.');
+        throw new Error(tr('Sample differs from the executed source.'));
       validateObservations(nextExecution.request, next);
       const observation = result.samples.find((sample) => sample.seed === seed)!;
       if (
@@ -90,8 +86,8 @@ export function SamplePage({
         JSON.stringify(next.available_shield_hp) !== JSON.stringify(observation.shp) ||
         next.game_dps_computed !== (observation.dps.relative !== null)
       )
-        throw new Error('Regenerated sample differs from its native scalar clock observation.');
-      setFocus('');
+        throw new Error(tr('Regenerated sample differs from its native scalar clock observation.'));
+      setFocused(false);
       setExecution(nextExecution);
     } catch (error) {
       setError(errorMessage(error));
@@ -111,10 +107,12 @@ export function SamplePage({
         disabled={running || busy}
       />
       {error && <p role="alert">{error}</p>}
-      {focus && (
+      {focused && interval && point && (
         <div className="interval-note" role="status">
-          {focus}
-          <button aria-label="Dismiss interval" onClick={() => setFocus('')}>
+          {tr('Timeline selection · Seed')} {report.seed} · {format(interval.start / 1e6, 6)}–
+          {format(interval.end / 1e6, 6)}
+          {tr('s ·')} {point.message}
+          <button aria-label={tr('Dismiss interval')} onClick={() => setFocused(false)}>
             ×
           </button>
         </div>
@@ -123,7 +121,7 @@ export function SamplePage({
         <section
           className="panel sample-panel"
           id="sample"
-          aria-label={`Replay for seed ${report.seed}`}
+          aria-label={tr('Replay for seed {0}', report.seed)}
         >
           <ReplayStage playback={playback} />
         </section>

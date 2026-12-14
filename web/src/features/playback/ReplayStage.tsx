@@ -1,6 +1,7 @@
+import { plural, tr, locale } from '../../domain/locale';
 import type { CSSProperties } from 'react';
 import { CATALOG } from '../../domain/catalog';
-import { english } from '../../domain/localization';
+import { display } from '../../domain/localization';
 import { Artwork } from '../../components/ui/Artwork';
 import { format, palette } from '../../components/ui/format';
 import type { Playback } from './usePlayback';
@@ -34,22 +35,22 @@ export function ReplayStage({ playback: p }: { playback: Playback }) {
                   <Artwork
                     category="characters"
                     id={c?.slug}
-                    alt={english.character(a.character_id)}
+                    alt={display.character(a.character_id)}
                   />
                   <span className="on-field-label" hidden={a.slot !== s.active}>
-                    ON FIELD
+                    {tr('ON FIELD')}
                   </span>
                   <span className="replay-hit" aria-hidden="true">
                     {recent.length
-                      ? `${recent.some((e) => e.hit!.critical) ? 'CRIT ' : ''}${recentDamage.toLocaleString()}`
+                      ? `${recent.some((e) => e.hit!.critical) ? tr('CRIT') + ' ' : ''}${recentDamage.toLocaleString(locale)}`
                       : ''}
                   </span>
                 </div>
                 <div className="replay-actor-body">
-                  <strong>{english.character(a.character_id)}</strong>
-                  <span className="replay-action">{a.lastAction?.action ?? 'Ready'}</span>
+                  <strong>{display.character(a.character_id)}</strong>
+                  <span className="replay-action">{a.lastAction?.action ?? tr('Ready')}</span>
                   <div className="energy-heading">
-                    <span>Energy</span>
+                    <span>{tr('Energy')}</span>
                     <b className="replay-energy-value">
                       {a.energy} / {a.capacity}
                     </b>
@@ -58,11 +59,11 @@ export function ReplayStage({ playback: p }: { playback: Playback }) {
                     <i style={{ width: `${a.capacity ? (a.energy / a.capacity) * 100 : 0}%` }} />
                   </div>
                   <div className="replay-cycle">
-                    <span>Cycle</span>
+                    <span>{tr('Cycle')}</span>
                     <div
                       className="energy-track"
                       role={cycle ? 'meter' : undefined}
-                      aria-label={cycle ? 'Cycle' : undefined}
+                      aria-label={cycle ? tr('Cycle') : undefined}
                       aria-valuemin={cycle ? 0 : undefined}
                       aria-valuemax={cycle?.capacity}
                       aria-valuenow={cycle?.current}
@@ -76,7 +77,10 @@ export function ReplayStage({ playback: p }: { playback: Playback }) {
                     <b>{cycle ? `${cycle.current} / ${cycle.capacity}` : '—'}</b>
                   </div>
                   <span className="replay-actor-damage">
-                    {format(a.damage, 2)} damage · {a.hits} hits
+                    {format(a.damage, 2)}
+                    {' ' + tr('damage ·') + ' '}
+                    {a.hits}
+                    {' ' + plural(a.hits, 'hit', 'hits')}
                   </span>
                 </div>
               </article>
@@ -87,11 +91,18 @@ export function ReplayStage({ playback: p }: { playback: Playback }) {
           {s.targets.map((t) => (
             <div className="replay-target" key={t.index} data-target={t.index}>
               <span className="target-symbol">◎</span>
-              <strong>Target {t.index + 1}</strong>
+              <strong>
+                {tr('Target') + ' '}
+                {t.index + 1}
+              </strong>
               <span className="target-hp">
-                HP {format(t.hp)} / {format(t.max)}
+                {tr('HP') + ' '}
+                {format(t.hp)} / {format(t.max)}
               </span>
-              <span className="target-damage">{format(t.damage, 2)} damage</span>
+              <span className="target-damage">
+                {format(t.damage, 2)}
+                {' ' + tr('damage')}
+              </span>
             </div>
           ))}
         </div>

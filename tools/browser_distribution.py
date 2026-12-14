@@ -23,6 +23,7 @@ TARGET = "wasm32-unknown-unknown"
 def source_identity():
     paths = [p for directory in ("web", "presets/studio", "crates/wasm/js")
              for p in (ROOT / directory).rglob("*") if p.is_file()]
+    paths += list((ROOT / "docs").glob("*.NTE_DSL.md"))
     paths += [ROOT / "tools" / name for name in (
         "browser_distribution.py", "native_distribution.py", "cargo.py", "wasm_bindings.py",
         "web.mjs", "studio_presets.mjs", "studio_build.py", "cpu_limit.py")]

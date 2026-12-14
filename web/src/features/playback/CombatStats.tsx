@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { format } from '../../components/ui/format';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { CATALOG } from '../../domain/catalog';
@@ -68,18 +69,23 @@ function damageBonus({ actor, live, parts }: CombatStatsProps): StatProps {
   const universal = parts('damage_bonus');
   const label = CATALOG.characters.find((c) => c.id === actor.character_id)?.element;
   const id = elements.find(([, name]) => name === label)?.[0];
-  if (!id) return { name: 'DMG Bonus', value: general, base, parts: universal };
+  if (!id) return { name: tr('DMG Bonus'), value: general, base, parts: universal };
   const specific = stats.elemental_bonuses?.[id];
   const initial = fraction(stats.elemental_bonus) + (specific ? fraction(specific) : 0);
   // The short alias can coexist with the qualified modifier. Count the latter once.
   const bonuses = parts('damage_bonus:ECharacterElementType::CHARACTER_ELEMENT_TYPE_' + id);
   const elemental = initial + sum(bonuses);
   return {
-    name: 'Full DMG Bonus',
+    name: tr('Full DMG Bonus'),
     value: general + elemental,
     base: base + initial,
     parts: [...universal, ...bonuses],
-    detail: `Universal ${format(general * 100, 2)}% + ${label} ${format(elemental * 100, 2)}%. Excludes hit-specific bonuses.`,
+    detail: tr(
+      'Universal {0}% + {1} {2}%. Excludes hit-specific bonuses.',
+      format(general * 100, 2),
+      tr(label!),
+      format(elemental * 100, 2),
+    ),
   };
 }
 
@@ -91,35 +97,35 @@ export function CombatStats(props: CombatStatsProps) {
   return (
     <>
       <Stat
-        name="ATK"
+        name={tr('ATK')}
         value={fraction(live.atk)}
         base={fraction(base.atk)}
         parts={[...parts('atk_percent', base.base_atk), ...parts('atk_add')]}
       />
       {live.defense !== null && (
         <Stat
-          name="DEF"
+          name={tr('DEF')}
           value={fraction(live.defense)}
           base={base.def}
           parts={[...parts('def_percent', base.base_def ?? 0), ...parts('def_add')]}
         />
       )}
       <Stat
-        name="CRIT Rate"
+        name={tr('CRIT Rate')}
         value={fraction(live.crit_rate)}
         base={fraction(base.crit_rate)}
         parts={parts('crit_rate_bonus')}
         rate
       />
       <Stat
-        name="CRIT DMG"
+        name={tr('CRIT DMG')}
         value={fraction(live.crit_damage_bonus)}
         base={fraction(base.crit_damage_bonus)}
         parts={parts('crit_damage_bonus')}
         rate
       />
       <Stat {...damageBonus(props)} rate />
-      <Stat name="Charge efficiency" value={efficiency} base={efficiency} rate />
+      <Stat name={tr('Charge efficiency')} value={efficiency} base={efficiency} rate />
     </>
   );
 }

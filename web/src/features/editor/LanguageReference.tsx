@@ -1,20 +1,18 @@
+import { msg, tr, pack, locale } from '../../domain/locale';
 import { createElement, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import reference from '../../../../docs/NTE_DSL.md';
+import englishReference from '../../../../docs/NTE_DSL.md';
 import type { ReferenceNode } from '../../../reference';
 import { ReferenceContext, ReferenceIcon } from '../../components/ui/ReferenceLink';
 import { Dialog } from '../../components/ui/Dialog';
 import { highlightTokens } from './highlight';
 import { ReferenceSearch } from './ReferenceSearch';
 
-const sections = reference.content.flatMap((node) =>
-  typeof node !== 'string' && node.tag === 'section' ? [{ id: node.id, title: node.title }] : [],
-);
-sections.push({ id: 'editor-shortcuts', title: 'Editor shortcuts' });
-
 function jump(id: string) {
-  const target = document.getElementById('dsl-' + id)!;
+  const target = document.getElementById('dsl-' + id);
+  if (!target) return;
   target.focus({ preventScroll: true });
-  if (id === sections[0].id) target.parentElement!.scrollTop = 0;
+  if (target === target.parentElement?.querySelector('[id^=dsl-]'))
+    target.parentElement!.scrollTop = 0;
   else target.scrollIntoView({ block: 'start' });
 }
 
@@ -23,22 +21,22 @@ function Sample({ source, language }: { source: string; language: string }) {
     () => (language === 'nte' ? highlightTokens(source) : null),
     [source, language],
   );
-  const [status, setStatus] = useState('Copy');
+  const [status, setStatus] = useState<string>(msg('Copy'));
   const code = useRef<HTMLElement>(null);
   useEffect(() => {
     if (status === 'Copy') return;
-    const timeout = setTimeout(() => setStatus('Copy'), 3000);
+    const timeout = setTimeout(() => setStatus(msg('Copy')), 3000);
     return () => clearTimeout(timeout);
   }, [status]);
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(source);
-      setStatus('Copied');
+      setStatus(msg('Copied'));
     } catch {
       if (!code.current) return;
       window.getSelection()?.selectAllChildren(code.current);
-      setStatus('Select and copy manually');
+      setStatus(msg('Select and copy manually'));
     }
   };
   return (
@@ -46,7 +44,7 @@ function Sample({ source, language }: { source: string; language: string }) {
       <div>
         <span>{language.toUpperCase()}</span>
         <button onClick={copy} aria-live="polite">
-          {status}
+          {tr(status)}
         </button>
       </div>
       <pre>
@@ -98,7 +96,7 @@ function render(node: ReferenceNode, key: number): ReactNode {
           href={'#t/' + node.id}
           target="_blank"
           rel="noopener"
-          title="Open in a new Studio tab"
+          title={tr('Open in a new Studio tab')}
         >
           {children} <span aria-hidden="true">↗</span>
         </a>
@@ -121,10 +119,25 @@ export function LanguageReference({
   onClose: () => void;
   initialSection?: string;
 }) {
+  const translated = pack?.reference;
+  const reference =
+    translated &&
+    (!initialSection ||
+      initialSection === 'editor-shortcuts' ||
+      translated.content.some(
+        (node) => typeof node !== 'string' && 'id' in node && node.id === initialSection,
+      ))
+      ? translated
+      : englishReference;
+  const sections = reference.content.flatMap((node) =>
+    typeof node !== 'string' && node.tag === 'section' ? [{ id: node.id, title: node.title }] : [],
+  );
+  sections.push({ id: 'editor-shortcuts', title: tr('Editor shortcuts') });
+
   useEffect(() => {
     if (initialSection) jump(initialSection);
-  }, [initialSection]);
-  const content = useMemo(() => reference.content.map(render), []);
+  }, [initialSection, reference]);
+  const content = useMemo(() => reference.content.map(render), [reference]);
   const reader = useRef<HTMLElement>(null);
   const [active, setActive] = useState(sections[0].id);
   const updateSection = () => {
@@ -148,12 +161,12 @@ export function LanguageReference({
           <ReferenceIcon size={23} />
           {reference.title}
         </h2>
-        <ReferenceSearch reader={reader} />
-        <button className="dialog-close" aria-label="Close reference" onClick={onClose}>
+        <ReferenceSearch key={locale} reader={reader} />
+        <button className="dialog-close" aria-label={tr('Close reference')} onClick={onClose}>
           ×
         </button>
       </div>
-      <nav aria-label="Reference sections">
+      <nav aria-label={tr('Reference sections')}>
         {sections.map(({ id, title }) => (
           <button
             key={id}
@@ -165,7 +178,7 @@ export function LanguageReference({
         ))}
       </nav>
       <select
-        aria-label="Go to section"
+        aria-label={tr('Go to section')}
         value={active}
         onChange={(event) => jump(event.target.value)}
       >
@@ -175,23 +188,27 @@ export function LanguageReference({
           </option>
         ))}
       </select>
-      <article ref={reader} onScroll={updateSection} tabIndex={0} aria-label="Language guide">
+      <article ref={reader} onScroll={updateSection} tabIndex={0} aria-label={tr('Language guide')}>
         {content}
         <h3 id="dsl-editor-shortcuts" tabIndex={-1}>
-          Editor shortcuts
+          {tr('Editor shortcuts')}
         </h3>
         <ul>
           <li>
-            <kbd>Ctrl + Enter</kbd> Run the simulation
+            <kbd>Ctrl + Enter</kbd>
+            {' ' + tr('Run the simulation')}
           </li>
           <li>
-            <kbd>Ctrl + K</kbd> Search actions
+            <kbd>Ctrl + K</kbd>
+            {' ' + tr('Search actions')}
           </li>
           <li>
-            <kbd>Ctrl + /</kbd> Toggle line comments
+            <kbd>Ctrl + /</kbd>
+            {' ' + tr('Toggle line comments')}
           </li>
           <li>
-            <kbd>Tab</kbd> Indent
+            <kbd>Tab</kbd>
+            {' ' + tr('Indent')}
           </li>
         </ul>
       </article>

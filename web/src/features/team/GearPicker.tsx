@@ -1,3 +1,4 @@
+import { tr, locale } from '../../domain/locale';
 import { useState } from 'react';
 import { Artwork } from '../../components/ui/Artwork';
 import { ChoicePopover } from '../../components/ui/ChoicePopover';
@@ -22,9 +23,9 @@ export function GearPicker({
   const weapon = kind === 'weapons';
   const [available, setAvailable] = useState<WeaponChoices>();
   const [error, setError] = useState('');
-  const label = weapon ? 'Weapon' : 'Cartridge set';
+  const label = weapon ? tr('Weapon') : tr('Cartridge set');
   const names = CATALOG[kind];
-  const choices = Object.keys(names).sort((a, b) => names[a].localeCompare(names[b], 'en'));
+  const choices = Object.keys(names).sort((a, b) => names[a].localeCompare(names[b], locale));
   function show(button: HTMLButtonElement) {
     if (weaponChoices && !available) {
       try {
@@ -38,7 +39,7 @@ export function GearPicker({
     open(button);
   }
   function content(id: string) {
-    if (!id) return <span>Unequipped</span>;
+    if (!id) return <span>{tr('Unequipped')}</span>;
     return (
       <>
         <Artwork category={weapon ? 'weapons' : 'cartridges'} id={id} alt="" />
@@ -68,7 +69,7 @@ export function GearPicker({
       <button
         type="button"
         className="gear-select"
-        aria-label={label + ': ' + (names[value] ?? 'Unequipped')}
+        aria-label={label + ': ' + (names[value] ?? tr('Unequipped'))}
         title={names[value]}
         data-focus={focus}
         aria-haspopup="dialog"
@@ -98,7 +99,7 @@ export function GearPicker({
                 const entries = choices.filter((id) => available?.ranks[id] === rank);
                 return (
                   entries.length > 0 && (
-                    <div key={rank} role="group" aria-label={rank + ' rank'} data-rank={rank}>
+                    <div key={rank} role="group" aria-label={tr('{0} rank', rank)} data-rank={rank}>
                       <strong>{rank}</strong>
                       {entries.map(option)}
                     </div>

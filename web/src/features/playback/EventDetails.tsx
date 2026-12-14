@@ -1,3 +1,4 @@
+import { tr, locale } from '../../domain/locale';
 import { useRef, useState } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
 import { SourceView } from '../../components/ui/SourceView';
@@ -5,7 +6,7 @@ import { format } from '../../components/ui/format';
 import type { SourceExecution } from '../../domain/contracts/source';
 import type { ReplayEvent } from '../../domain/replay/events';
 import { eventLocation } from '../../domain/replay/source';
-import { english } from '../../domain/localization';
+import { display } from '../../domain/localization';
 import { fraction } from '../../domain/reports/statistics';
 import { percent } from './inspection';
 import { breakSummary, eventHeading } from './eventLogRows';
@@ -18,33 +19,36 @@ function eventDescription(execution: SourceExecution, e: ReplayEvent) {
   let summary = e.detail;
   if (hit) {
     summary =
-      BigInt(hit.rounded_damage).toLocaleString('en') + ' damage' + (hit.critical ? ' · CRIT' : '');
+      BigInt(hit.rounded_damage).toLocaleString(locale) +
+      ' ' +
+      tr('damage') +
+      (hit.critical ? ' ' + tr('· CRIT') : '');
     fields.push(
-      ['Target', String(hit.target_index + 1)],
-      ['CRIT Rate', percent(hit.crit_rate)],
-      ['Non-critical damage', format(fraction(hit.non_crit_damage))],
-      ['Critical damage', format(fraction(hit.crit_damage))],
-      ['HP lost', format(hit.applied_hp_loss)],
+      [tr('Target'), String(hit.target_index + 1)],
+      [tr('CRIT Rate'), percent(hit.crit_rate)],
+      [tr('Non-critical damage'), format(fraction(hit.non_crit_damage))],
+      [tr('Critical damage'), format(fraction(hit.crit_damage))],
+      [tr('HP lost'), format(hit.applied_hp_loss)],
     );
   } else if (grants.length) {
-    summary = grants.some((g) => g.retained > 0) ? 'Energy gained' : 'Energy charge';
+    summary = grants.some((g) => g.retained > 0) ? tr('Energy gained') : tr('Energy charge');
     for (const g of grants) {
       const partial =
         g.gross === 0 &&
         (g.charge_remainder_before ?? '0/1') !== (g.charge_remainder_after ?? '0/1');
       fields.push([
-        english.actor(g.recipient_actor_index, report.final_actor_states),
+        display.actor(g.recipient_actor_index, report.final_actor_states),
         format(g.energy_before) +
           ' → ' +
           format(g.energy_after) +
-          (partial ? ' · partial charge' : ' (+' + format(g.retained) + ')') +
-          (g.overflow ? ' · ' + format(g.overflow) + ' overflow' : ''),
+          (partial ? ' · ' + tr('partial charge') : ' (+' + format(g.retained) + ')') +
+          (g.overflow ? ' · ' + format(g.overflow) + ' ' + tr('overflow') : ''),
       ]);
     }
   } else if (e.admitted) {
-    summary = 'Ability used';
+    summary = tr('Ability used');
     fields.push([
-      'Energy',
+      tr('Energy'),
       format(e.admitted.energy_before) + ' → ' + format(e.admitted.energy_after),
     ]);
   }
@@ -89,10 +93,10 @@ export function EventDetails({
           timestamp + ' · ' + heading,
           description,
           ...fields.map(([name, value]) => name + '  ' + value),
-          ...(location ? ['Line ' + location.line + ' · ' + snippet] : []),
+          ...(location ? [tr('Line') + ' ' + location.line + ' · ' + snippet] : []),
         ].join('\n'),
       );
-      setStatus('Copied');
+      setStatus(tr('Copied'));
     } catch {
       if (body.current) {
         const range = document.createRange();
@@ -101,18 +105,22 @@ export function EventDetails({
         selection?.removeAllRanges();
         selection?.addRange(range);
       }
-      setStatus('Select and copy text');
+      setStatus(tr('Select and copy text'));
     }
   };
   return (
-    <aside className="replay-inspector event-inspector" aria-label="Event details">
+    <aside className="replay-inspector event-inspector" aria-label={tr('Event details')}>
       <div ref={body} className="event-description">
         <div>
           <time>{timestamp}</time>
           <h3>{heading}</h3>
           {location && (
             <div className="event-source">
-              <span>Line {location.line}</span> <code>{snippet}</code>
+              <span>
+                {tr('Line') + ' '}
+                {location.line}
+              </span>{' '}
+              <code>{snippet}</code>
             </div>
           )}
         </div>
@@ -138,14 +146,18 @@ export function EventDetails({
               setShowScript(true);
             }}
           >
-            View script
+            {tr('View script')}
           </button>
         )}
         <span role="status">{status}</span>
-        <button onClick={() => void copy()}>Copy</button>
+        <button onClick={() => void copy()}>{tr('Copy')}</button>
       </div>
       {showScript && (
-        <Dialog id="executed-script" title="Executed script" onClose={() => setShowScript(false)}>
+        <Dialog
+          id="executed-script"
+          title={tr('Executed script')}
+          onClose={() => setShowScript(false)}
+        >
           <SourceView execution={execution} event={event} />
         </Dialog>
       )}

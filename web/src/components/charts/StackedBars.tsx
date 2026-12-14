@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { format, palette } from '../ui/format';
 import type { Series } from './models';
 export function StackedBars({
@@ -15,7 +16,7 @@ export function StackedBars({
   const max = Math.max(1, ...totals);
   const ticks = [0, 0.25, 0.5, 0.75, 1];
   if (!rows.length)
-    return <p className="empty-chart">No delivered observations for this selection.</p>;
+    return <p className="empty-chart">{tr('No delivered observations for this selection.')}</p>;
   return (
     <>
       <div className="stack-legend">
@@ -70,7 +71,8 @@ export function StackedBars({
                             <br />
                             {series[i].name}: {amount}
                             <br />
-                            Row total: {format(total, 2)} {unit}
+                            {tr('Row total:') + ' '}
+                            {format(total, 2)} {unit}
                           </>
                         )}
                       </span>

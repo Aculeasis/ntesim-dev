@@ -1,3 +1,4 @@
+import { msg } from '../../domain/locale';
 import { checkReportFileSize, checkReportJsonSize, REPORT_JSON_LIMIT } from './report-limits';
 
 import { checksum, decodeCheckedFrame, inspectZstdFrame, type ZstdCodec } from './zstd-frame';
@@ -7,9 +8,9 @@ export const isReportContainer = (bytes: Uint8Array) =>
   signature.every((byte, i) => bytes[i] === byte);
 
 const reportFrameErrors = {
-  damaged: 'Damaged compressed report container or Zstandard frame.',
-  unknownSize: 'Unsupported Zstandard frame: a known decoded size is required.',
-  limit: 'Report decoded size or Zstandard window exceeds the 100 MB limit.',
+  damaged: msg('Damaged compressed report container or Zstandard frame.'),
+  unknownSize: msg('Unsupported Zstandard frame: a known decoded size is required.'),
+  limit: msg('Report decoded size or Zstandard window exceeds the 100 MB limit.'),
 };
 const damaged = () => new Error(reportFrameErrors.damaged);
 
@@ -47,15 +48,15 @@ export async function decodeContainer(
   checkReportFileSize(bytes.length);
   if (bytes.length < 49 || !isReportContainer(bytes)) throw damaged();
   if (bytes[8] !== 1 || bytes[9] !== 1)
-    throw new Error('Unsupported compressed report version or codec.');
-  if (bytes[10] || bytes[11]) throw new Error('Unsupported compressed report flags.');
+    throw new Error(msg('Unsupported compressed report version or codec.'));
+  if (bytes[10] || bytes[11]) throw new Error(msg('Unsupported compressed report flags.'));
   const size = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(12, true);
   const frame = bytes.subarray(48);
   preflightFrame(frame, size, limit);
   const codec = await loadCodec();
   return decodeCheckedFrame(() => codec.decompress(frame), size, bytes.subarray(16, 48), {
     damaged: reportFrameErrors.damaged,
-    decompress: 'Damaged Zstandard data or decoded output exceeds its declared capacity.',
-    checksum: 'Damaged report: SHA-256 checksum mismatch.',
+    decompress: msg('Damaged Zstandard data or decoded output exceeds its declared capacity.'),
+    checksum: msg('Damaged report: SHA-256 checksum mismatch.'),
   });
 }

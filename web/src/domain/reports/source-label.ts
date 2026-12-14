@@ -1,4 +1,5 @@
-import { english } from '../localization';
+import { tr } from '../locale';
+import { display } from '../localization';
 
 const effects: Record<string, string> = {
   // Existing curated effects
@@ -196,27 +197,27 @@ const abilityTitles: Record<string, string> = {
 };
 
 export function resolveAbilityTitle(abilityId: string): string {
-  if (Object.hasOwn(abilityTitles, abilityId)) return abilityTitles[abilityId];
-  if (abilityId === 'ntesim.break') return english.text('break_damage');
-  const name = english.skill(abilityId);
+  if (Object.hasOwn(abilityTitles, abilityId)) return tr(abilityTitles[abilityId]);
+  if (abilityId === 'ntesim.break') return display.text('break_damage');
+  const name = display.skill(abilityId);
   if (name !== abilityId) return name;
-  if (abilityId.endsWith('_AirAttack') || abilityId.endsWith('_Airattack')) return 'Plunge';
+  if (abilityId.endsWith('_AirAttack') || abilityId.endsWith('_Airattack')) return tr('Plunge');
   if (abilityId.includes('PerfectEvade') || abilityId.includes('ExtremEvadeAtk'))
-    return 'Dodge Counter';
-  if (abilityId.endsWith('_SkillA')) return 'Skill (Form A)';
-  if (abilityId.endsWith('_SkillB')) return 'Skill (Form B)';
+    return tr('Dodge Counter');
+  if (abilityId.endsWith('_SkillA')) return tr('Skill (Form A)');
+  if (abilityId.endsWith('_SkillB')) return tr('Skill (Form B)');
   const lower = abilityId.toLowerCase();
-  if (lower === 'weapon:fork_blackbook:arc') return 'Arc: Black Tome';
-  if (lower === 'weapon:fork_jingmotingyuan:arc') return 'Arc: Silent Garden';
-  if (lower === 'weapon:fork_policerat:arc') return 'Arc: Officer Whisker';
-  if (lower === 'weapon:fork_rishi:arc') return 'Arc: Eclipse';
-  if (lower === 'weapon:fork_rishi:arc:cancel') return 'Arc: Dismiss Eclipse';
-  if (lower === 'ga_forktrigger_tigertally_ready') return 'Arc: Commander Tiger Talisman';
+  if (lower === 'weapon:fork_blackbook:arc') return tr('Arc: Black Tome');
+  if (lower === 'weapon:fork_jingmotingyuan:arc') return tr('Arc: Silent Garden');
+  if (lower === 'weapon:fork_policerat:arc') return tr('Arc: Officer Whisker');
+  if (lower === 'weapon:fork_rishi:arc') return tr('Arc: Eclipse');
+  if (lower === 'weapon:fork_rishi:arc:cancel') return tr('Arc: Dismiss Eclipse');
+  if (lower === 'ga_forktrigger_tigertally_ready') return tr('Arc: Commander Tiger Talisman');
   return abilityId;
 }
 
 export function humanizeEffect(effectId: string): string {
-  if (Object.hasOwn(effects, effectId)) return effects[effectId];
+  if (Object.hasOwn(effects, effectId)) return tr(effects[effectId]);
   if (!effectId.startsWith('GE_')) return effectId;
   let s = effectId;
   s = s.replace(/^GE_(Player_)?[A-Za-z0-9]+_/, '');
@@ -245,13 +246,13 @@ export function humanizeEffect(effectId: string): string {
 
 export function sourceLabel(source: { ability_id: string; effect_id: string }) {
   if (source.ability_id === 'ntesim.reaction' && Object.hasOwn(cycles, source.effect_id))
-    return cycles[source.effect_id];
-  if (source.ability_id === 'ntesim.break') return english.text('break_damage');
+    return tr(cycles[source.effect_id]);
+  if (source.ability_id === 'ntesim.break') return display.text('break_damage');
 
   const name = resolveAbilityTitle(source.ability_id);
 
   if (Object.hasOwn(effects, source.effect_id)) {
-    const eff = effects[source.effect_id];
+    const eff = tr(effects[source.effect_id]);
     if (name === source.ability_id) {
       return eff;
     }

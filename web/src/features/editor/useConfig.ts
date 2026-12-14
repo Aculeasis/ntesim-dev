@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { tr } from '../../domain/locale';
 import { nameTag, partyName, uniqueName } from '../../domain/script-name';
 import { useDrafts } from './useDrafts';
 import type { OptionValue } from '../../domain/contracts/display';
@@ -39,8 +40,7 @@ export function useConfig() {
   }, []);
   const analysis = useMemo(() => {
     try {
-      if (!engine)
-        return { ...empty, error: engineError ?? new Error('Loading WebAssembly engine…') };
+      if (!engine) return { ...empty, error: engineError ?? null };
       return { ...engine.compileSource(draft.source), error: null };
     } catch (error) {
       return { ...empty, error: error instanceof Error ? error : new Error(String(error)) };
@@ -56,7 +56,7 @@ export function useConfig() {
   // Resolve before autosave so the library and header always see the same title.
   if (title && title !== draft.name) drafts.setAutomaticName(title);
   function requireEngine() {
-    if (!engine) throw new Error('Loading WebAssembly engine…');
+    if (!engine) throw new Error(tr('Loading WebAssembly engine') + '…');
     return engine;
   }
   const editedSource = (build: CharacterBuild) => requireEngine().editBuild(draft.source, build);
@@ -71,7 +71,7 @@ export function useConfig() {
       const result = requireEngine().inspectScript(editedSource(build));
       throwDiagnostics(result.diagnostics);
       const actor = result.party?.actors[build.slot];
-      if (!actor) throw new Error('Missing build preview.');
+      if (!actor) throw new Error(tr('Missing build preview.'));
       return actor;
     },
     wasmBuildTime,

@@ -4,6 +4,7 @@ Follow human instructions first. Ask only about material ambiguity or required p
 
 ## Workflow
 
+- Author [Studio UI](docs/WEB_ARCHITECTURE.md#studio-localization) and DSL help in English. Only refresh translations and run localization checks on request via [update-localization](.agents/skills/update-localization/SKILL.md).
 - Use [Direct](docs/DEVELOPMENT.md#direct-workflow) for maintenance and local fixes, including corrections to known mechanics within an established contract. Track material findings separately and continue independent cleanup.
 - Use [OpenSpec](docs/DEVELOPMENT.md#openspec-workflow) for selected changes, new capabilities or mechanics, unresolved modeling choices and material changes to behavior, contracts, architecture or tooling. Resume the selected change. Run skill commands via `python tools/openspec.py` with the same arguments. Use `view` for progress and `tasks.md` as the only checklist. Archive after checks.
 

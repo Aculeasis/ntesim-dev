@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
 import { AddedStats, readAdditions } from './AddedStats';
@@ -48,7 +49,7 @@ export function BuildDialog({
     const get = (key: string) => Number(data.get(key));
     try {
       if (cat && data.get('fons') && !Number.isSafeInteger(get('fons')))
-        throw new Error('Fons must be a safe integer.');
+        throw new Error(tr('Fons must be a safe integer.'));
       const build: CharacterBuild = {
         slot: a.slot,
         additive_stats: readAdditions(data),
@@ -92,8 +93,8 @@ export function BuildDialog({
         <div>
           <h2 id="build-dialog-title">{character?.name ?? a.character_id}</h2>
           <span>
-            {character?.element} · A{nodes.length}
-            {preview && ` · Lvl ${preview.level}`}
+            {character && tr(character.element)} · A{nodes.length}
+            {preview && ' ' + tr('· Lvl {0}', preview.level)}
           </span>
         </div>
         <button
@@ -103,9 +104,10 @@ export function BuildDialog({
             requestAnimationFrame(onNavigate);
           }}
         >
-          Go to line {a.loc.line}
+          {tr('Go to line') + ' '}
+          {a.loc.line}
         </button>
-        <button onClick={onClose}>Close</button>
+        <button onClick={onClose}>{tr('Close')}</button>
       </div>
       <div className="build-tabs">
         <button
@@ -115,7 +117,7 @@ export function BuildDialog({
             formRef.current?.closest('dialog')?.scrollTo(0, 0);
           }}
         >
-          Edit build
+          {tr('Edit build')}
         </button>
         <button
           aria-pressed={!!preview}
@@ -123,9 +125,9 @@ export function BuildDialog({
             if (!preview && formRef.current) submit(formRef.current, true);
           }}
         >
-          Stats
+          {tr('Stats')}
         </button>
-        <ReferenceLink section="characters-and-equipment">Build guide</ReferenceLink>
+        <ReferenceLink section="characters-and-equipment">{tr('Build guide')}</ReferenceLink>
       </div>
       {preview && (
         <div className="build-stats">
@@ -150,7 +152,10 @@ export function BuildDialog({
             focus={field === 'level'}
           />
           <fieldset>
-            <legend>Awakening · A{nodes.length}</legend>
+            <legend>
+              {tr('Awakening · A')}
+              {nodes.length}
+            </legend>
             {[1, 2, 3, 4, 5, 6].map((n) => (
               <label key={n}>
                 <input
@@ -167,12 +172,12 @@ export function BuildDialog({
           </fieldset>
           <NumberInput
             name="normal"
-            label="Normal"
+            label={tr('Normal')}
             value={a.talent_levels[0]}
             focus={field === 'talent'}
           />
-          <NumberInput name="skill" label="Skill" value={a.talent_levels[1]} />
-          <NumberInput name="ultimate" label="Ultimate" value={a.talent_levels[2]} />
+          <NumberInput name="skill" label={tr('Skill')} value={a.talent_levels[1]} />
+          <NumberInput name="ultimate" label={tr('Ultimate')} value={a.talent_levels[2]} />
           <NumberInput name="qte" label="QTE" value={a.purchased_qte_level} />
         </div>
         <div className="build-fields build-gear">
@@ -191,7 +196,7 @@ export function BuildDialog({
               <NumberInput
                 max={5}
                 name="refine"
-                label="Refinement"
+                label={tr('Refinement')}
                 value={a.weapon?.refinement ?? 1}
               />
               <LevelFields
@@ -202,14 +207,14 @@ export function BuildDialog({
               />
               {cat && (
                 <label className="gear-field">
-                  Fons
+                  {tr('Fons')}
                   <input
                     type="number"
                     name="fons"
                     min={0}
                     step={1}
                     defaultValue={a.weapon?.fons}
-                    placeholder="Unspecified"
+                    placeholder={tr('Unspecified')}
                   />
                 </label>
               )}
@@ -228,7 +233,7 @@ export function BuildDialog({
           />
           {set && (
             <label>
-              Pieces
+              {tr('Pieces')}
               <select
                 name="count"
                 required
@@ -236,7 +241,7 @@ export function BuildDialog({
               >
                 {a.set && ![2, 4].includes(a.set.count) && (
                   <option value="" disabled>
-                    Choose
+                    {tr('Choose')}
                   </option>
                 )}
                 <option value="2">2</option>
@@ -250,10 +255,10 @@ export function BuildDialog({
       <div className="build-submit">
         {error && <p role="alert">{error}</p>}
         <button type="button" onClick={onClose}>
-          Cancel
+          {tr('Cancel')}
         </button>
         <button className="run-button" form="build-form">
-          Apply to script
+          {tr('Apply to script')}
         </button>
       </div>
     </Dialog>

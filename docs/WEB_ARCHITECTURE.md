@@ -29,6 +29,16 @@ For a new source-location display, reuse [SourceView](../web/src/components/ui/S
 
 [Draft storage](../web/src/infrastructure/storage/config.ts) handles revisions across tabs. Invalid drafts stay editable and unavailable storage still permits execution. Team list displays [precomputed rows](DEVELOPMENT.md#studio-team-list-generation). Loading a preset previews its script and keeps previous results tied to the executed source. Browsing remains available during a run.
 
+## Studio localization
+
+Write English phrases with [`tr('Run {0}', name)`](../web/src/domain/locale.ts) at render time. Mark literal labels in static tables with `msg` and call `tr` when displaying them. Use `plural(count, 'hit', 'hits')` for counts. Register English labels derived from IDs in `dynamicLabels` when they have no literal in the UI.
+
+Register new replay pools and inspection counters in [resource-label.ts](../web/src/domain/reports/resource-label.ts) using the exact report ID and the English name from the character's skill descriptions. The separate localization check compares these IDs with the Rust sources.
+
+The [header selector](../web/src/app/LanguageSelector.tsx) loads a language on demand and remembers its code locally. Missing entries use English. Use the display catalog for labels and the original catalog for canonical names in scripts. Keep IDs, stored scripts, native diagnostics, transport and exports independent of display language.
+
+For translation work follow [update-localization](../.agents/skills/update-localization/SKILL.md). Translated guides use `docs/CODE.NTE_DSL.md` and an explicit `<a id="options"></a>` line before each translated heading to preserve its English anchor.
+
 ## Studio language help
 
 Edit [the DSL reference](NTE_DSL.md) to update Studio help. Vite parses it during development and production builds. Use document anchors for cross-references and relative links to selectable Studio scripts for examples. The build resolves those filenames through [the preset catalog](../presets/studio/index.json) and checks link targets. Changing the reference selects browser checks at checkpoint.

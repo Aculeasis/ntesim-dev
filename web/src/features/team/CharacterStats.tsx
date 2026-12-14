@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import type { ActorInspection } from '../../domain/contracts/script';
 import { Icon } from '../../components/ui/Artwork';
 import { statRows } from './stat-rows';
@@ -12,11 +13,11 @@ export function CharacterStats({
   const rows = statRows(actor, baseline);
   return (
     <div className="total-stats">
-      <strong>Stats</strong>
+      <strong>{tr('Stats')}</strong>
       {rows.some((row) => row.change) && (
-        <span className="stats-comparison">Compared with the script</span>
+        <span className="stats-comparison">{tr('Compared with the script')}</span>
       )}
-      <table aria-label="Character stats and initial resources">
+      <table aria-label={tr('Character stats and initial resources')}>
         <tbody>
           {rows.map(({ icon, label, value, change }) => (
             <tr className="stat-row" key={label}>
@@ -26,7 +27,7 @@ export function CharacterStats({
               </td>
               <td data-change={change?.direction}>
                 {change && (
-                  <span aria-label={change.direction === 'up' ? 'Increased' : 'Decreased'}>
+                  <span aria-label={change.direction === 'up' ? tr('Increased') : tr('Decreased')}>
                     {change.direction === 'up' ? '↑' : '↓'}{' '}
                   </span>
                 )}
@@ -39,7 +40,8 @@ export function CharacterStats({
       </table>
       {actor.unmodeled_attribute_ids.length > 0 && (
         <p className="unavailable">
-          Unmodeled attributes: {actor.unmodeled_attribute_ids.join(', ')}
+          {tr('Unmodeled attributes:') + ' '}
+          {actor.unmodeled_attribute_ids.join(', ')}
         </p>
       )}
     </div>

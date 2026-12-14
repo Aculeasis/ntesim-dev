@@ -1,3 +1,5 @@
+import { setLanguage, type LanguagePack } from './locale';
+import { updateCatalog } from './catalog';
 import names from '../generated/names.json';
 import messages from '../generated/messages.json';
 import type { ActorState, HitReceipt, TraceEvent } from './contracts/report';
@@ -66,3 +68,11 @@ export class Localization {
 }
 
 export const english = new Localization('en');
+
+export let display = english;
+export function activateLanguage(code: string, data?: LanguagePack) {
+  if (data) catalogs[code] = { ...EN, ...data.game, messages: data.messages };
+  display = data ? new Localization(code) : english;
+  updateCatalog(data);
+  setLanguage(display.locale, data);
+}

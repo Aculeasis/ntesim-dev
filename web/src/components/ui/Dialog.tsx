@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 export function Dialog({
   id,
@@ -55,7 +56,7 @@ export function Dialog({
       {!customHeading && (
         <div className="dialog-heading">
           <h2 id={id + '-title'}>{title}</h2>
-          <button onClick={onClose}>Close</button>
+          <button onClick={onClose}>{tr('Close')}</button>
         </div>
       )}
       {children}

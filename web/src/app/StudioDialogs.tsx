@@ -1,3 +1,4 @@
+import { tr } from '../domain/locale';
 import { ScriptsDialog } from '../features/editor/ScriptsDialog';
 import type { ConfigState } from '../features/editor/useConfig';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
@@ -56,7 +57,7 @@ export function StudioDialogs({
       return <LanguageReference onClose={close} />;
     case 'parameters':
       return (
-        <Dialog id="content-dialog" title="Effective configuration" onClose={close}>
+        <Dialog id="content-dialog" title={tr('Effective configuration')} onClose={close}>
           <pre>
             {JSON.stringify(
               c.party

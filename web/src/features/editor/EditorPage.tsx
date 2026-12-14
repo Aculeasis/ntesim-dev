@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { Icon } from '../../components/ui/Artwork';
 import { ReferenceLink } from '../../components/ui/ReferenceLink';
 import type { RefObject } from 'react';
@@ -34,7 +35,9 @@ export function EditorPage({
   return (
     <>
       {stale && (
-        <div className="stale-note">Last valid team · Read-only until the script is fixed</div>
+        <div className="stale-note">
+          {tr('Last valid team · Read-only until the script is fixed')}
+        </div>
       )}
       <div data-stale={stale} className="team-grid" id="team-cards" aria-live="polite">
         {party && (
@@ -58,16 +61,16 @@ export function EditorPage({
         </p>
       )}
       <details ref={fold} className="script-fold" open>
-        <summary>Script</summary>
+        <summary>{tr('Script')}</summary>
         <div className="search-panel">
-          <div className="name-search" role="group" aria-label="Name search">
+          <div className="name-search" role="group" aria-label={tr('Name search')}>
             {[
-              ['characters', 'characters', 'Characters'],
-              ['weapons', 'weapon', 'Weapons'],
-              ['cartridges', 'cartridge', 'Cartridges'],
-              ['targets', 'targets', 'Targets'],
-              ['actions', 'actions', 'Actions'],
-              ['stats', 'stats', 'Stats'],
+              ['characters', 'characters', tr('Characters')],
+              ['weapons', 'weapon', tr('Weapons')],
+              ['cartridges', 'cartridge', tr('Cartridges')],
+              ['targets', 'targets', tr('Targets')],
+              ['actions', 'actions', tr('Actions')],
+              ['stats', 'stats', tr('Stats')],
             ].map(([category, icon, label]) => (
               <button key={category} data-search={category} onClick={() => onSearch(category)}>
                 <Icon name={icon} />
@@ -77,27 +80,27 @@ export function EditorPage({
           </div>
         </div>
         <div className="editor-toolbar">
-          <ReferenceLink section="editor-shortcuts">Shortcuts</ReferenceLink>
+          <ReferenceLink section="editor-shortcuts">{tr('Shortcuts')}</ReferenceLink>
           <span id="save-status">
             {c.temporary
-              ? 'Temporary shared script'
+              ? tr('Temporary shared script')
               : c.storageWarning
-                ? 'Autosave unavailable'
+                ? tr('Autosave unavailable')
                 : c.preview
-                  ? 'Team preview · Edits autosave'
-                  : 'Saved locally'}
+                  ? tr('Team preview · Edits autosave')
+                  : tr('Saved locally')}
           </span>
-          {c.temporary && <button onClick={onSaveSharedDraft}>Save as local draft</button>}
+          {c.temporary && <button onClick={onSaveSharedDraft}>{tr('Save as local draft')}</button>}
           <Select
             id="font-size"
-            label="Font Size"
+            label={tr('Font Size')}
             value={String(editor.font)}
             onChange={(v) => c.setEditor({ ...editor, font: Number(v) })}
             options={['13', '14', '16', '18'].map((v) => [v, v])}
           />
           <Select
             id="editor-theme"
-            label="Editor Theme"
+            label={tr('Editor Theme')}
             value={editor.theme}
             onChange={(v) => c.setEditor({ ...editor, theme: v })}
             options={[
@@ -111,7 +114,7 @@ export function EditorPage({
             aria-pressed={editor.wrap}
             onClick={() => c.setEditor({ ...editor, wrap: !editor.wrap })}
           >
-            Wrap lines
+            {tr('Wrap lines')}
           </button>
         </div>
         {(c.error || c.diagnostics.length > 0) && (
@@ -124,8 +127,10 @@ export function EditorPage({
                   data-diagnostic-code={diagnostic.code}
                   onClick={() => editorRef.current?.reveal(diagnostic.loc)}
                 >
-                  Line {diagnostic.loc.line}, column {diagnostic.loc.column} · {diagnostic.code}:{' '}
-                  {diagnostic.message}
+                  {tr('Line') + ' '}
+                  {diagnostic.loc.line}
+                  {tr(', column') + ' '}
+                  {diagnostic.loc.column} · {diagnostic.code}: {diagnostic.message}
                 </button>
               </p>
             ))}
@@ -141,8 +146,12 @@ export function EditorPage({
         <div className="editor-status editor-status-footer">
           <span id="syntax-status" role="status">
             {c.compiled
-              ? `✓ ${c.compiled.request.actors.length} characters · ${c.compiled.trials} iterations`
-              : 'Configuration needs attention'}
+              ? tr(
+                  '✓ {0} characters · {1} iterations',
+                  c.compiled.request.actors.length,
+                  c.compiled.trials,
+                )
+              : tr('Configuration needs attention')}
           </span>
         </div>
       </details>

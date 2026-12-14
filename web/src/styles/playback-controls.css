@@ -85,12 +85,19 @@
 }
 .replay-clock {
   display: inline-grid;
+  grid-template-columns: max-content auto;
+  column-gap: 1ch;
   text-align: left;
   font: 10px/1.45 var(--mono);
   color: var(--muted);
 }
-.replay-time[aria-pressed='false'] .replay-clock span:first-child,
-.replay-time[aria-pressed='true'] .replay-clock span:last-child {
+.replay-clock > span {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.replay-time[aria-pressed='false'] .replay-clock > span:first-child,
+.replay-time[aria-pressed='true'] .replay-clock > span:last-child {
   color: var(--accent);
   font-weight: bold;
 }

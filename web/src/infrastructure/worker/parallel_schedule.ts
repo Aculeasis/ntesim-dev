@@ -1,3 +1,4 @@
+import { msg } from '../../domain/locale';
 import type { TrialSample } from '../../domain/contracts/trials';
 import type { SourceExecution } from '../../domain/contracts/source';
 import { decodeObservationSamples, MAX_CHUNK_SIZE } from '../wasm/observation-samples';
@@ -79,7 +80,7 @@ export async function prepareParallelSource(options: {
   isAlive: () => boolean;
 }): Promise<{ compiled: CompiledSourceProgram; party: PartyInspection } | null> {
   const { worker, source, wasmSource, callbacks, isAlive } = options;
-  callbacks.onProgress?.(5, 'Compiling source scenario');
+  callbacks.onProgress?.(5, msg('Compiling source scenario'));
   if (!isAlive()) return null;
   const compileRaw = await sendWorkerRequest<WasmInvokeSuccessResponse<SourceCompileResponse>>(
     worker,
@@ -97,7 +98,7 @@ export async function prepareParallelSource(options: {
   if (!compiled || !party) {
     throw new Error('Missing live source compilation or party.');
   }
-  callbacks.onProgress?.(10, 'Initializing aggregator');
+  callbacks.onProgress?.(10, msg('Initializing aggregator'));
   if (!isAlive()) return null;
   await sendWorkerRequest(
     worker,

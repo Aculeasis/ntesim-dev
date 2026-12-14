@@ -1,7 +1,9 @@
+import { fixed, tr } from '../../domain/locale';
 import { format } from '../../components/ui/format';
 import { elementLabels } from '../../domain/elements';
 import { buffAt } from '../../domain/reports/timeline-fold';
-import { english } from '../../domain/localization';
+import { display } from '../../domain/localization';
+import { resourceLabel } from '../../domain/reports/resource-label';
 import { resolveAbilityTitle } from '../../domain/reports/source-label';
 import type { ActorShieldState, ActorState } from '../../domain/contracts/report';
 import type { BuffCatalogEntry } from '../../domain/contracts/timeline';
@@ -12,21 +14,23 @@ export function readable(id: string) {
   const key = id.replace(/^(cooldown|proc):/, '');
   const name = resolveAbilityTitle(key);
   if (name !== key) return name;
-  return key
-    .replace(/[_.:]+/g, ' ')
-    .replace(/\b(atk|hp|def|dmg|crit|res)\b/gi, (s) => s.toUpperCase())
-    .replace(/\b[a-z]/g, (s) => s.toUpperCase());
+  return tr(
+    key
+      .replace(/[_.:]+/g, ' ')
+      .replace(/\b(atk|hp|def|dmg|crit|res)\b/gi, (s) => s.toUpperCase())
+      .replace(/\b[a-z]/g, (s) => s.toUpperCase()),
+  );
 }
 
 export const percent = (ratio: string) => format(fraction(ratio) * 100, 2) + '%';
 export function seconds(us: number | null) {
-  if (us === null) return 'Permanent';
-  return us > 0 && us < 10000 ? '<0.01s' : format(us / 1e6, 2) + 's';
+  if (us === null) return tr('Permanent');
+  return us > 0 && us < 10000 ? '<' + fixed(0.01, 2) + tr('s') : format(us / 1e6, 2) + tr('s');
 }
 
 export function countdownSeconds(us: number | null) {
-  if (us === null) return 'Permanent';
-  return (Math.round(us / 10_000) / 100).toFixed(2) + 's';
+  if (us === null) return tr('Permanent');
+  return fixed(Math.round(us / 10_000) / 100, 2) + tr('s');
 }
 
 type Countdown = { remainingUs: number | null };
@@ -47,19 +51,20 @@ function balance(value: unknown) {
   return n > 0n && rounded === 0 ? '<0.001' : format(rounded, 3);
 }
 
-export function resources(actor: ActorState, counters: Record<string, string> = {}) {
+export function resources(
+  actor: Pick<ActorState, 'resources' | 'fractional_resources'>,
+  counters: Record<string, string> = {},
+) {
   const values = new Map<string, string>();
   for (const [id, pool] of Object.entries({ ...actor.resources, ...actor.fractional_resources })) {
     if (!pool || typeof pool !== 'object' || !('current' in pool)) continue;
     const value = balance(pool.current);
-    const key = id.split('.').at(-1)!;
-    const label =
-      key === 'express_delivery_power' ? 'Power' : key === 'a5_earned' ? 'A5' : readable(key);
+    const label = resourceLabel(id) ?? readable(id.split('.').at(-1)!);
     if (value !== undefined) values.set(label, value);
   }
   for (const [key, amount] of Object.entries(counters)) {
     const value = balance(amount);
-    if (value !== undefined) values.set(readable(key), value);
+    if (value !== undefined) values.set(resourceLabel(key) ?? readable(key), value);
   }
   return [...values];
 }
@@ -71,7 +76,10 @@ function modifierName(key: string) {
       key,
     );
   if (!match || !elementLabels[match[2]]) return readable(key);
-  return elementLabels[match[2]] + (match[1] === 'damage_bonus' ? ' DMG Bonus' : ' RES reduction');
+  return (
+    tr(elementLabels[match[2]]) +
+    (match[1] === 'damage_bonus' ? ' ' + tr('DMG Bonus') : ' ' + tr('RES reduction'))
+  );
 }
 
 export function effects(model: Playback['model'], state: Snapshot, slot: number, target: boolean) {
@@ -110,7 +118,7 @@ export function effects(model: Playback['model'], state: Snapshot, slot: number,
     if (current !== ref) expired = true;
     if (!current) return [];
     const left = current.duration.kind === 'timed' ? current.duration.expires_at_us - now : null;
-    const actor = english.actor(def.owner_actor, state.native.actors);
+    const actor = display.actor(def.owner_actor, state.native.actors);
     const name = readable(def.id);
     const label = name.toLowerCase().startsWith(actor.toLowerCase() + ' ')
       ? name

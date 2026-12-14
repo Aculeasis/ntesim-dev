@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { cleanName, nameTag, renameSource, uniqueName } from '../../domain/script-name';
 import { getPresetSource, SCRIPT_PRESETS } from '../../domain/presets';
@@ -227,7 +228,7 @@ export function useDrafts() {
       !shared ||
       !editedShared.current ||
       window.confirm(
-        'Discard changes to this temporary script? Save it as a local draft to keep them.',
+        tr('Discard changes to this temporary script? Save it as a local draft to keep them.'),
       ),
   };
 }

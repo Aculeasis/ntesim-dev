@@ -1,3 +1,5 @@
+import { teamLabel } from '../../domain/team-list';
+import { tr } from '../../domain/locale';
 import { useRef, useState } from 'react';
 import { Icon } from '../../components/ui/Artwork';
 import { cleanName, nameLimit } from '../../domain/script-name';
@@ -32,29 +34,35 @@ export function RenameForm({
       }}
     >
       <input
-        aria-label="Script name"
+        aria-label={tr('Script name')}
         value={value}
         onChange={(e) => setValue([...e.target.value].slice(0, nameLimit).join(''))}
         autoFocus
         required
         onFocus={(e) => e.target.select()}
       />
-      <button type="submit" disabled={!title} aria-label="Save name" title="Save name (Enter)">
-        {compact ? <Icon name="check" /> : 'Save'}
+      <button
+        type="submit"
+        disabled={!title}
+        aria-label={tr('Save name')}
+        title={tr('Save name (Enter)')}
+      >
+        {compact ? <Icon name="check" /> : tr('Save')}
       </button>
       <button
         type="button"
         onClick={onCancel}
-        aria-label="Cancel rename"
-        title="Cancel rename (Esc)"
+        aria-label={tr('Cancel rename')}
+        title={tr('Cancel rename (Esc)')}
       >
-        {compact ? <Icon name="close" /> : 'Cancel'}
+        {compact ? <Icon name="close" /> : tr('Cancel')}
       </button>
     </form>
   );
 }
 
 export function ScriptTitle({ config }: { config: ConfigState }) {
+  const title = config.preview ? teamLabel(config.name) : config.name;
   const [editing, edit] = useState<number>();
   const button = useRef<HTMLButtonElement>(null);
   function close() {
@@ -78,11 +86,11 @@ export function ScriptTitle({ config }: { config: ConfigState }) {
       <button
         ref={button}
         className="script-title"
-        title="Rename script"
-        aria-label={`Rename script “${config.name}”`}
+        title={tr('Rename script')}
+        aria-label={tr('Rename script “{0}”', title)}
         onClick={() => edit(config.draftRevision)}
       >
-        <span>{config.name}</span>
+        <span>{title}</span>
         <Icon name="pencil" />
       </button>
     </h1>

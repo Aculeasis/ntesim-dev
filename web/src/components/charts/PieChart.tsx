@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { format, palette } from '../ui/format';
 import type { BarRow } from './models';
 import { ChartInspector } from './ChartInspector';
@@ -5,7 +6,7 @@ import { ChartInspector } from './ChartInspector';
 export function PieChart({ rows, label }: { rows: BarRow[]; label: string }) {
   const total = rows.reduce((n, r) => n + r.value, 0);
   if (total <= 0)
-    return <p className="empty-chart">No delivered observations for this selection.</p>;
+    return <p className="empty-chart">{tr('No delivered observations for this selection.')}</p>;
   let angle = -Math.PI / 2;
   return (
     <div className="pie-layout">
@@ -14,7 +15,7 @@ export function PieChart({ rows, label }: { rows: BarRow[]; label: string }) {
           className="pie-chart"
           viewBox="0 0 180 180"
           role="img"
-          aria-label={`${label} distribution`}
+          aria-label={tr('{0} distribution', label)}
         >
           {rows.map((row, i) => {
             if (row.value <= 0) return null;

@@ -1,7 +1,8 @@
+import { tr } from '../../domain/locale';
 import type { TimeBasis } from '../../domain/contracts/clocks';
 import { useState } from 'react';
 import type { TrialResult } from '../../domain/contracts/trials';
-import { english } from '../../domain/localization';
+import { display } from '../../domain/localization';
 import { sourceLabel, resolveAbilityTitle } from '../../domain/reports/source-label';
 import { palette } from '../../components/ui/format';
 import { Panel, Select } from '../../components/ui/Panel';
@@ -26,7 +27,9 @@ function sourceRows(
 ) {
   const { aggregate: a, request } = result;
   const owner = (slot: number) =>
-    'Owner: ' + english.character(request.actors.find((x) => x.slot === slot)!.character_id);
+    tr('Owner:') +
+    ' ' +
+    display.character(request.actors.find((x) => x.slot === slot)!.character_id);
   const filteredSources = a.sources.filter(
     (s) => selected === 'all' || String(s.actor_index) === selected,
   );
@@ -67,7 +70,8 @@ function sourceRows(
         max: stat.max,
         std: stat.std,
         color: palette[s.actor_index % palette.length],
-        detail: owner(s.actor_index) + `\nAbility: ${s.ability_id}\nEffect: ${s.effect_id}`,
+        detail:
+          owner(s.actor_index) + '\n' + tr('Ability: {0}\nEffect: {1}', s.ability_id, s.effect_id),
       };
     })
     .sort((x, y) => y.value - x.value);
@@ -107,38 +111,38 @@ export function SourceDamagePanel({
   const visibleRows = shouldFold && !expandedSources ? allSourceRows.slice(0, 15) : allSourceRows;
   return (
     <Panel
-      title={sourceKind === 'dps' ? 'Source DPS' : 'Source Damage Instances'}
+      title={sourceKind === 'dps' ? tr('Source DPS') : tr('Source Damage Instances')}
       titleControl={
         <button
           type="button"
           className="time-basis-toggle"
-          aria-label="Source damage view mode"
+          aria-label={tr('Source damage view mode')}
           onClick={() => setSourceMode(sourceMode === 'full' ? 'comp' : 'full')}
         >
-          {sourceMode}
+          {sourceMode === 'full' ? tr('full') : tr('comp')}
         </button>
       }
       controls={
         <>
           <Select
             id="source-type"
-            label="Type"
+            label={tr('Type')}
             value={sourceKind}
             onChange={setSourceKind}
             options={[
               ['dps', 'DPS'],
-              ['hits', 'Damage Instances'],
+              ['hits', tr('Damage Instances')],
             ]}
           />
           <Select
             id="source-character"
-            label="Character"
+            label={tr('Character')}
             value={selected}
             onChange={setSelected}
             options={[
-              ['all', 'All'],
+              ['all', tr('All')],
               ...request.actors.map(
-                (a) => [String(a.slot), english.character(a.character_id)] as [string, string],
+                (a) => [String(a.slot), display.character(a.character_id)] as [string, string],
               ),
             ]}
           />
@@ -147,23 +151,25 @@ export function SourceDamagePanel({
     >
       <div id="source-chart">
         <ChartLegend
-          label="Source damage owners"
+          label={tr('Source damage owners')}
           series={request.actors
             .filter((actor) => selected === 'all' || String(actor.slot) === selected)
             .map((actor) => ({
-              name: english.character(actor.character_id),
+              name: display.character(actor.character_id),
               color: palette[actor.slot % palette.length],
             }))}
         />
         {visibleRows ? (
           <>
-            <BarChart rows={visibleRows} unit={sourceKind === 'dps' ? 'DPS' : 'Instances'} />
+            <BarChart rows={visibleRows} unit={sourceKind === 'dps' ? 'DPS' : tr('Instances')} />
             {shouldFold && (
               <button
                 type="button"
                 className="chart-expand-bar"
                 aria-expanded={expandedSources}
-                aria-label={expandedSources ? 'Collapse sources list' : 'Expand sources list'}
+                aria-label={
+                  expandedSources ? tr('Collapse sources list') : tr('Expand sources list')
+                }
                 onClick={() => setExpandedSources((v) => !v)}
               >
                 <span className="chart-expand-pill">
@@ -189,7 +195,8 @@ export function SourceDamagePanel({
           </>
         ) : (
           <p className="unavailable">
-            {timeBasis === 'relative' ? 'Relative' : 'Absolute'} DPS unavailable for this seed set.
+            {timeBasis === 'relative' ? tr('Relative') : tr('Absolute')}
+            {' ' + tr('DPS unavailable for this seed set.')}
           </p>
         )}
       </div>

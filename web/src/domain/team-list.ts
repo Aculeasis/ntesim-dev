@@ -1,5 +1,6 @@
+import { tr } from './locale';
 import catalog from '../generated/team-list.json';
-import { CATALOG } from './catalog';
+import { originalCatalog, CATALOG } from './catalog';
 import type { TeamCatalog, TeamEntry } from './contracts/team-list';
 
 export const TEAM_CATALOG: TeamCatalog = catalog as TeamCatalog;
@@ -23,8 +24,8 @@ export function filterTeams(entries: TeamEntry[], filters: TeamFilters): TeamEnt
   return entries
     .filter((entry) => {
       const ids = entry.actors.map((actor) => actor.character_id);
-      const names = ids.map((id) =>
-        (CATALOG.characters.find((c) => c.id === id)?.name ?? id).toLowerCase(),
+      const names = [CATALOG, originalCatalog].flatMap((catalog) =>
+        ids.map((id) => (catalog.characters.find((c) => c.id === id)?.name ?? id).toLowerCase()),
       );
       return (
         filters.include.every((id) => ids.includes(id)) &&
@@ -38,4 +39,11 @@ export function filterTeams(entries: TeamEntry[], filters: TeamFilters): TeamEnt
         a.dps.status === 'ready' && b.dps.status === 'ready' ? b.dps.mean - a.dps.mean : 0;
       return diff || a.id.localeCompare(b.id);
     });
+}
+
+export function teamLabel(name: string) {
+  return name.replace(/Akane Rin|Non-limited Supports|Triple Psyche|[A-Za-z]+/g, (word) => {
+    const i = originalCatalog.characters.findIndex((c) => c.name === word);
+    return i < 0 ? tr(word) : CATALOG.characters[i].name;
+  });
 }

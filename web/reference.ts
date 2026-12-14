@@ -30,7 +30,14 @@ export function buildReference(
   markdown: string,
   scripts: { file: string; id: string; selectable: boolean }[],
 ) {
-  const [heading, ...tokens] = marked.lexer(markdown);
+  const anchors: string[] = [];
+  const text = markdown.replace(/^<a id="([a-z0-9-]+)"><\/a>\r?\n(?=##+ )/gm, (_, id) => {
+    anchors.push(id);
+    return '';
+  });
+  const [heading, ...tokens] = marked.lexer(text);
+  if (anchors.length && anchors.length !== tokens.filter((t) => t.type === 'heading').length)
+    throw new Error('Each translated heading must have an explicit anchor');
   if (heading.type !== 'heading' || heading.depth !== 1)
     throw new Error('Missing DSL reference title');
   const ids = new Set<string>();
@@ -69,10 +76,12 @@ export function buildReference(
         };
       case 'heading': {
         const title = token.text.replaceAll('`', '');
-        const id = title
-          .toLowerCase()
-          .replace(/[^\w -]/g, '')
-          .replaceAll(' ', '-');
+        const id =
+          anchors.shift() ??
+          title
+            .toLowerCase()
+            .replace(/[^\w -]/g, '')
+            .replaceAll(' ', '-');
         if (ids.has(id)) throw new Error('Duplicate DSL heading: ' + id);
         ids.add(id);
         return {

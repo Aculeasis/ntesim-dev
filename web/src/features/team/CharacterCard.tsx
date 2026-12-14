@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import type { EditCard, BuildField } from './BuildDialog';
 import type { ReactNode } from 'react';
 import type { CSSProperties } from 'react';
@@ -32,7 +33,7 @@ export function CharacterCard({
         className={field === 'set' ? 'card-field hint' : 'card-field'}
         type="button"
         onClick={() => onEdit(a, field)}
-        aria-label={'Edit ' + (c?.name ?? a.character_id) + ' ' + field}
+        aria-label={tr('Edit') + ' ' + (c?.name ?? a.character_id) + ' ' + tr(field)}
       >
         {content}
       </button>
@@ -61,14 +62,14 @@ export function CharacterCard({
         {onEdit && (
           <button
             className="portrait-details"
-            aria-label={'View ' + c?.name + ' details'}
+            aria-label={tr('View') + ' ' + c?.name + ' ' + tr('details')}
             onClick={() => onEdit(a, 'details')}
           />
         )}
         <button
           className="card-toggle"
           data-toggle={index}
-          aria-label="Toggle all character stats"
+          aria-label={tr('Toggle all character stats')}
           aria-expanded={expanded}
           onClick={onToggle}
         >
@@ -76,7 +77,7 @@ export function CharacterCard({
         </button>
         <div
           className="character-title"
-          title={`Selected awakenings: ${a.awakening.join(', ') || 'none'}`}
+          title={tr('Selected awakenings: {0}', a.awakening.join(', ') || tr('none'))}
         >
           {edit('awakening', <>A{a.awakening.length}</>)} {c?.name ?? a.character_id}
         </div>
@@ -84,24 +85,26 @@ export function CharacterCard({
           {edit(
             'level',
             <>
-              Lvl {a.level} / {a.max_level ?? a.level}
+              {tr('Lvl') + ' '}
+              {a.level} / {a.max_level ?? a.level}
             </>,
           )}
-          {active ? ' · Active' : ''}
+          {active ? ' ' + tr('· Active') : ''}
         </div>
         <div className="character-talent">
           {edit(
             'talent',
             <>
-              Skills {a.talent_levels.join(' / ')} · QTE {a.purchased_qte_level}
+              {tr('Skills') + ' '}
+              {a.talent_levels.join(' / ')} · QTE {a.purchased_qte_level}
             </>,
           )}
         </div>
         <div className="character-equipment">
           {c && (
             <span className="element-item hint" tabIndex={0}>
-              <Artwork category="elements" id={c.element} alt={c.element} />
-              <Tooltip label={c.element} />
+              <Artwork category="elements" id={c.element} alt={tr(c.element)} />
+              <Tooltip label={tr(c.element)} />
             </span>
           )}
           {onEdit
@@ -114,16 +117,19 @@ export function CharacterCard({
                       {a.set.count}
                     </>
                   ) : (
-                    '+ Set'
+                    tr('+ Set')
                   )}
-                  <Tooltip label={set ?? 'Choose a set'} />
+                  <Tooltip label={set ?? tr('Choose a set')} />
                 </span>,
               )
             : a.set && (
                 <span className="set-item hint" tabIndex={0}>
                   <Artwork category="cartridges" id={a.set.id} alt={set!} />
                   <span>{a.set.count}</span>
-                  <Tooltip label={set!}>{a.set.count}-piece set</Tooltip>
+                  <Tooltip label={set!}>
+                    {a.set.count}
+                    {tr('-piece set')}
+                  </Tooltip>
                 </span>
               )}
         </div>
@@ -132,15 +138,19 @@ export function CharacterCard({
         {onEdit && (
           <button
             className="weapon-edit"
-            aria-label={'Edit ' + c?.name + ' weapon'}
+            aria-label={tr('Edit') + ' ' + c?.name + ' ' + tr('weapon')}
             onClick={() => onEdit(a, 'weapon')}
           />
         )}
-        <Artwork category="weapons" id={weaponId} alt={weapon || 'No weapon'} />
+        <Artwork category="weapons" id={weaponId} alt={weapon || tr('No weapon')} />
         <div>
-          <span>{weapon ? `${weapon} T${a.weapon!.refinement}` : 'No weapon equipped'}</span>
+          <span title={weapon ?? undefined}>
+            {weapon ? `${weapon} T${a.weapon!.refinement}` : tr('No weapon equipped')}
+          </span>
           <small>
-            {a.weapon ? `Lvl ${a.weapon.level} / ${a.weapon.max_level}` : 'Unequipped build'}
+            {a.weapon
+              ? tr('Lvl {0} / {1}', a.weapon.level, a.weapon.max_level)
+              : tr('Unequipped build')}
           </small>
         </div>
       </div>

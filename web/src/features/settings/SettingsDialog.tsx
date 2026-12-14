@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { ReferenceIcon, ReferenceLink } from '../../components/ui/ReferenceLink';
 import { useState, type ReactNode } from 'react';
 import type { OptionValue } from '../../domain/contracts/display';
@@ -5,43 +6,6 @@ import type { CompiledOptions } from '../../domain/contracts/script';
 import { Dialog } from '../../components/ui/Dialog';
 import { errorMessage } from '../../components/ui/format';
 import { optionInput } from './option-input';
-
-const delayHelp = (
-  <>
-    Use <code>delay()</code> for a single late press or <code>wait()</code> for an idle interval
-    after the action completes. Leave the field empty to remove this option.
-  </>
-);
-const fields = [
-  ['iteration', 'Iterations'],
-  ['seed', 'Seed'],
-  ['duration', 'Duration (seconds)'],
-  ['rotation_timing', 'Rotation timing'],
-  ['input_delay', 'Input delay (ms)'],
-  ['swap_delay', 'Swap delay (ms)'],
-  ['stop', 'Stop policy'],
-  ['puka', 'Puka Boot Camp'],
-];
-const help: Record<string, ReactNode> = {
-  iteration: 'Number of trials. Each trial starts from the same configuration.',
-  seed: 'First trial seed. Subsequent trials use consecutive seeds.',
-  rotation_timing: 'Full recovery waits for the full action recovery before the next input.',
-  duration: 'Duration is optional in Victory mode.',
-  input_delay: <>Applies to presses other than switches, after the first press. {delayHelp}</>,
-  swap_delay: <>Applies to explicit and implicit switches, after the first press. {delayHelp}</>,
-  stop: 'Victory mode uses the actual fight length.',
-  puka: 'Team level from 0 to 20. Zero grants no bonuses. Leave blank to remove the option.',
-};
-const choices: Record<string, [string, string][]> = {
-  rotation_timing: [
-    ['normal', 'Normal'],
-    ['full_recovery', 'Full recovery'],
-  ],
-  stop: [
-    ['time', 'Time'],
-    ['victory', 'Victory or end of rotation'],
-  ],
-};
 
 function formatDelay(microseconds: number): string {
   const remainder = microseconds % 1000;
@@ -59,6 +23,59 @@ export function SettingsDialog({
   onApply: (changes: Record<string, OptionValue>) => void;
   onClose: () => void;
 }) {
+  const delayHelp = (
+    <>
+      {tr('Use') + ' '}
+      <code>delay()</code>
+      {' ' + tr('for a single late press or') + ' '}
+      <code>wait()</code>
+      {' ' +
+        tr(
+          'for an idle interval after the action completes. Leave the field empty to remove this option.',
+        )}
+    </>
+  );
+  const fields = [
+    ['iteration', tr('Iterations')],
+    ['seed', tr('Seed')],
+    ['duration', tr('Duration (seconds)')],
+    ['rotation_timing', tr('Rotation timing')],
+    ['input_delay', tr('Input delay (ms)')],
+    ['swap_delay', tr('Swap delay (ms)')],
+    ['stop', tr('Stop policy')],
+    ['puka', tr('Puka Boot Camp')],
+  ];
+  const help: Record<string, ReactNode> = {
+    iteration: tr('Number of trials. Each trial starts from the same configuration.'),
+    seed: tr('First trial seed. Subsequent trials use consecutive seeds.'),
+    rotation_timing: tr('Full recovery waits for the full action recovery before the next input.'),
+    duration: tr('Duration is optional in Victory mode.'),
+    input_delay: (
+      <>
+        {tr('Applies to presses other than switches, after the first press.') + ' '}
+        {delayHelp}
+      </>
+    ),
+    swap_delay: (
+      <>
+        {tr('Applies to explicit and implicit switches, after the first press.') + ' '}
+        {delayHelp}
+      </>
+    ),
+    stop: tr('Victory mode uses the actual fight length.'),
+    puka: tr('Team level from 0 to 20. Zero grants no bonuses. Leave blank to remove the option.'),
+  };
+  const choices: Record<string, [string, string][]> = {
+    rotation_timing: [
+      ['normal', tr('Normal')],
+      ['full_recovery', tr('Full recovery')],
+    ],
+    stop: [
+      ['time', tr('Time')],
+      ['victory', tr('Victory or end of rotation')],
+    ],
+  };
+
   const [values, setValues] = useState<Record<string, string>>({
     iteration: String(options.trials),
     seed: String(options.seed),
@@ -82,7 +99,7 @@ export function SettingsDialog({
     }
   };
   return (
-    <Dialog id="settings-dialog" title="Settings" onClose={onClose}>
+    <Dialog id="settings-dialog" title={tr('Settings')} onClose={onClose}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -140,11 +157,11 @@ export function SettingsDialog({
         </p>
         <div className="settings-actions">
           <button id="apply-settings" className="run-button" type="submit">
-            Apply to config
+            {tr('Apply to config')}
           </button>
           <ReferenceLink section="options">
             <ReferenceIcon size={17} />
-            Options guide
+            {tr('Options guide')}
           </ReferenceLink>
         </div>
       </form>

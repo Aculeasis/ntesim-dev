@@ -27,7 +27,7 @@ const initialRun = {
   runId: 0,
   result: null as TrialResult | null,
   progress: 0,
-  stage: 'Ready',
+  stage: '',
   failure: null as string | null,
   failedTrial: null as FailedSourceTrial | null,
 };
@@ -88,7 +88,7 @@ export function useSimulation() {
         ...old,
         result: mergeResult(old.result, final),
         status: 'completed',
-        stage: `Completed ${final.aggregate.completed} / ${final.trials} iterations`,
+        stage: '',
       }));
     } catch (error) {
       const message = errorMessage(error),
@@ -98,7 +98,7 @@ export function useSimulation() {
         failedTrial: error instanceof SourceTrialError ? error.failure : old.failedTrial,
         status: cancelled ? 'stopped' : 'failed',
         failure: cancelled ? null : message,
-        stage: cancelled ? 'Simulation stopped' : 'Execution failed: ' + message,
+        stage: '',
       }));
     } finally {
       busy.current = false;
@@ -107,14 +107,6 @@ export function useSimulation() {
   const loadReport = (bundle: ImportedReportBundle) => {
     const { source, result, failure, failedTrial } = bundle;
     const status = restoredStatus(bundle);
-    const counts = `${result.aggregate.completed} / ${result.trials} iterations`;
-    const stage = failure
-      ? 'Execution failed: ' + failure
-      : status === 'stopped'
-        ? `Simulation stopped · ${counts}`
-        : status === 'partial'
-          ? `Partial results · ${counts}`
-          : `Completed ${counts}`;
     setState((old) => ({
       source,
       result,
@@ -122,7 +114,7 @@ export function useSimulation() {
       failure,
       failedTrial,
       status,
-      stage,
+      stage: '',
       runId: old.runId + 1,
       progress: Math.floor((100 * result.aggregate.completed) / result.trials),
     }));

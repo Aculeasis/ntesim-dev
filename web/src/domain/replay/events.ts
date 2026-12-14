@@ -1,3 +1,4 @@
+import { tr } from '../locale';
 import { ACTION_LABELS } from '../contracts/action-role';
 import type { ScenarioRequest } from '../contracts/scenario';
 import type {
@@ -12,11 +13,11 @@ import type {
 } from '../contracts/report';
 import { resolveOwnerSlot } from '../reports/event-owner';
 import { resolveAbilityTitle } from '../reports/source-label';
-import { english } from '../localization';
+import { display } from '../localization';
 
 function actionLabel(ability: string, role?: InputActionRole | null) {
-  if (role === 'critical_riposte') return 'Critical Riposte';
-  if (role === 'parry_attack') return 'Parry Attack';
+  if (role === 'critical_riposte') return tr('Critical Riposte');
+  if (role === 'parry_attack') return tr('Parry Attack');
   return resolveAbilityTitle(ability);
 }
 
@@ -82,14 +83,14 @@ export function replayEvents(
         fanout,
         primarySlot: action?.primary_slot,
         inputRole: action?.input_role,
-        ...english.event(
+        ...display.event(
           trace,
           report.final_actor_states,
           linkedHit,
           linkedHit ? catalog[linkedHit.metadata_id]?.action.ability_id : undefined,
         ),
         ...(input
-          ? { action: ACTION_LABELS[input.input] }
+          ? { action: tr(ACTION_LABELS[input.input]) }
           : admitted
             ? { action: actionLabel(admitted.ability_id, action?.input_role) }
             : {}),
@@ -108,15 +109,15 @@ export function replayEvents(
         kind: 'damage_receipt',
         owner: hit.actor_index,
         hit,
-        actor: english.actor(hit.actor_index, report.final_actor_states),
+        actor: display.actor(hit.actor_index, report.final_actor_states),
         action: hit.break_contribution
-          ? 'Break'
+          ? tr('Break')
           : input
-            ? ACTION_LABELS[input.input]
+            ? tr(ACTION_LABELS[input.input])
             : actionLabel(hitMetadata.action.ability_id, hitMetadata.action.input_role),
         primarySlot: hitMetadata?.action.primary_slot,
         inputRole: hitMetadata?.action.input_role,
-        detail: `Target ${hit.target_index + 1} · ${hit.rounded_damage} damage`,
+        detail: tr('Target {0} · {1} damage', hit.target_index + 1, hit.rounded_damage),
       });
     }
     events.push({
@@ -125,9 +126,14 @@ export function replayEvents(
       kind: 'state_boundary',
       owner: null,
       frameIndex,
-      actor: 'Team / system',
-      action: `State ${frameIndex}`,
-      detail: `${frame.boundary.kind} · ${frame.hits_end} hits · ${frame.healing_end} healing receipts`,
+      actor: tr('Team / system'),
+      action: tr('State {0}', frameIndex),
+      detail: tr(
+        '{0} · {1} hits · {2} healing receipts',
+        frame.boundary.kind,
+        frame.hits_end,
+        frame.healing_end,
+      ),
     });
     traceEnd = frame.trace_end;
     hitsEnd = frame.hits_end;

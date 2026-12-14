@@ -1,3 +1,4 @@
+import { msg } from '../../domain/locale';
 import { normalizeSource } from './config';
 import { object } from './object';
 import { loadEngine } from '../wasm/load';
@@ -21,7 +22,7 @@ export interface ImportedReportBundle {
 }
 
 export async function importFile(file: Pick<File, 'size' | 'name' | 'text'>): Promise<string> {
-  if (file.size > SCRIPT_FILE_LIMIT) throw new Error('Script file exceeds 50 MB.');
+  if (file.size > SCRIPT_FILE_LIMIT) throw new Error(msg('Script file exceeds 50 MB.'));
   const text = await file.text();
   if (!file.name.toLowerCase().endsWith('.json')) return text;
 
@@ -32,7 +33,9 @@ export async function importFile(file: Pick<File, 'size' | 'name' | 'text'>): Pr
     if (typeof source === 'string') return source;
   }
   throw new Error(
-    'An engine request cannot recover the authored rotation or additive build inputs. Load a .nte script or a JSON file containing source.',
+    msg(
+      'An engine request cannot recover the authored rotation or additive build inputs. Load a .nte script or a JSON file containing source.',
+    ),
   );
 }
 
@@ -47,22 +50,24 @@ export async function importReportFile(
     let bytes = new Uint8Array(await file.arrayBuffer());
     checkReportFileSize(bytes.length);
     if (bytes.length !== file.size)
-      throw new Error('Damaged report: file length changed while reading.');
+      throw new Error(msg('Damaged report: file length changed while reading.'));
     if (isPng(bytes)) bytes = await decode(extractPngReport(bytes).slice());
     else if (isReportContainer(bytes)) bytes = await decode(bytes);
     else if (!file.name.toLowerCase().endsWith('.json'))
       throw new Error(
-        'Unsupported report format. Choose JSON (.json), compressed report (.nter) or PNG (.png).',
+        msg(
+          'Unsupported report format. Choose JSON (.json), compressed report (.nter) or PNG (.png).',
+        ),
       );
     checkReportJsonSize(bytes.length);
     try {
       text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     } catch {
-      throw new Error('Damaged report: invalid UTF-8 JSON.');
+      throw new Error(msg('Damaged report: invalid UTF-8 JSON.'));
     }
   } else {
     if (!file.name.toLowerCase().endsWith('.json'))
-      throw new Error('Unsupported report format. Choose JSON format (.json), .nter or .png.');
+      throw new Error(msg('Unsupported report format. Choose JSON format (.json), .nter or .png.'));
     text = await file.text();
     const size = new TextEncoder().encode(text).length;
     checkReportFileSize(size);
@@ -76,16 +81,18 @@ async function importReportJson(text: string, engine?: NtesimWasm): Promise<Impo
   try {
     raw = parseLosslessJson(text);
   } catch {
-    throw new Error('Damaged report: invalid report JSON.');
+    throw new Error(msg('Damaged report: invalid report JSON.'));
   }
   const wasm = engine ?? (await loadEngine());
   const value = object(raw);
   if (typeof value.source !== 'string')
-    throw new Error('Report JSON does not contain the simulation source script.');
+    throw new Error(msg('Report JSON does not contain the simulation source script.'));
 
   if (!value.aggregate || typeof value.aggregate !== 'object') {
     throw new Error(
-      "File does not contain simulation report data. Use 'Load script' to open just the script.",
+      msg(
+        "File does not contain simulation report data. Use 'Load script' to open just the script.",
+      ),
     );
   }
 
@@ -126,7 +133,7 @@ export type StoredReport = TrialResult &
   };
 
 export function serializeReportBundle(state: ExportableSimulationState, compact = false) {
-  if (!state.result) throw new Error('No delivered simulation results are available.');
+  if (!state.result) throw new Error(msg('No delivered simulation results are available.'));
   const text = JSON.stringify(
     {
       schema_version: 1,

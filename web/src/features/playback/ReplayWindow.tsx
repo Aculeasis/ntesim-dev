@@ -1,3 +1,5 @@
+import { format } from '../../components/ui/format';
+import { tr } from '../../domain/locale';
 import { useState } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
 import type { Playback } from './usePlayback';
@@ -28,42 +30,50 @@ export function ReplayWindow({
     setError('');
   };
   const seconds = (value: number) => Number((value / 1e6).toFixed(6));
-  const label = (value: number) =>
-    span < 1e6 ? seconds(value) : Number(seconds(value).toFixed(3));
+  const label = (value: number) => format(seconds(value), span < 1e6 ? 6 : 3);
   return (
-    <div className="rotation-window" role="group" aria-label="Rotation window">
-      <strong>Rotation · {p.timeLabel.toLowerCase()} time</strong>
+    <div className="rotation-window" role="group" aria-label={tr('Rotation window')}>
+      <strong>
+        {tr('Rotation ·') + ' '}
+        {p.timeLabel.toLowerCase()}
+        {' ' + tr('time')}
+      </strong>
       <div>
         <button
-          aria-label="Previous interval"
+          aria-label={tr('Previous interval')}
           disabled={from === 0}
           onClick={() => change(from - span, span)}
         >
           ‹
         </button>
-        <button aria-label="Select interval" onClick={() => select(true)} disabled={!limit}>
-          {label(from)} – {label(to)} s
+        <button aria-label={tr('Select interval')} onClick={() => select(true)} disabled={!limit}>
+          {label(from)} – {label(to)}
+          {' ' + tr('s')}
         </button>
-        <button aria-label="Next interval" disabled={to >= limit} onClick={() => change(to, span)}>
+        <button
+          aria-label={tr('Next interval')}
+          disabled={to >= limit}
+          onClick={() => change(to, span)}
+        >
           ›
         </button>
       </div>
       <div>
-        <button aria-label="Zoom out" disabled={span >= limit} onClick={() => zoom(span * 2)}>
+        <button aria-label={tr('Zoom out')} disabled={span >= limit} onClick={() => zoom(span * 2)}>
           −
         </button>
-        <button aria-label="Zoom in" disabled={span <= 1000} onClick={() => zoom(span / 2)}>
+        <button aria-label={tr('Zoom in')} disabled={span <= 1000} onClick={() => zoom(span / 2)}>
           +
         </button>
         <button disabled={span >= limit} onClick={() => change(0, limit)}>
-          Full
+          {tr('Full')}
         </button>
       </div>
-      <ReferenceLink section="combat-clocks">Clocks</ReferenceLink>
+      <ReferenceLink section="combat-clocks">{tr('Clocks')}</ReferenceLink>
       {selecting && (
         <Dialog
           id="interval-dialog"
-          title={'Select interval · ' + p.timeLabel.toLowerCase() + ' seconds'}
+          title={tr('Select interval ·') + ' ' + p.timeLabel.toLowerCase() + ' ' + tr('seconds')}
           onClose={close}
         >
           <form
@@ -73,7 +83,7 @@ export function ReplayWindow({
               const start = Math.round(Number(data.get('from')) * 1e6),
                 end = Math.round(Number(data.get('to')) * 1e6);
               if (start >= end) {
-                setError('End must be after start.');
+                setError(tr('End must be after start.'));
                 return;
               }
               change(start, end - start);
@@ -81,7 +91,7 @@ export function ReplayWindow({
             }}
           >
             <label>
-              From
+              {tr('From')}
               <input
                 type="number"
                 step="0.000001"
@@ -94,7 +104,7 @@ export function ReplayWindow({
               />
             </label>
             <label>
-              To
+              {tr('To')}
               <input
                 type="number"
                 step="0.000001"
@@ -106,7 +116,7 @@ export function ReplayWindow({
               />
             </label>
             {error && <p role="alert">{error}</p>}
-            <button className="run-button">Show interval</button>
+            <button className="run-button">{tr('Show interval')}</button>
           </form>
         </Dialog>
       )}

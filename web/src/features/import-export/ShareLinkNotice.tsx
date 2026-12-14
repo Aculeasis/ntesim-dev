@@ -1,3 +1,4 @@
+import { msg, tr } from '../../domain/locale';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../../components/ui/format';
 
@@ -48,7 +49,7 @@ export function useShareCopy() {
   const copy = useCallback(async (link: string | Promise<string>) => {
     const current = ++attempt.current;
     setFeedback(
-      typeof link === 'string' ? null : { message: 'Preparing script link…', tone: 'pending' },
+      typeof link === 'string' ? null : { message: msg('Preparing script link…'), tone: 'pending' },
     );
     try {
       const manual = await copyShareLink(link);
@@ -56,11 +57,11 @@ export function useShareCopy() {
       setFeedback(
         manual
           ? {
-              message: 'Clipboard unavailable. Select and copy the link below.',
+              message: msg('Clipboard unavailable. Select and copy the link below.'),
               tone: 'error',
               link: manual,
             }
-          : { message: 'Link copied', tone: 'success' },
+          : { message: msg('Link copied'), tone: 'success' },
       );
     } catch (error) {
       if (current === attempt.current) setFeedback({ message: errorMessage(error), tone: 'error' });
@@ -102,16 +103,18 @@ export function ShareLinkNotice({
           {feedback.tone === 'success' ? '✓' : feedback.tone === 'error' ? '!' : '…'}
         </span>
       )}
-      <p role={feedback?.tone === 'error' ? 'alert' : 'status'}>{feedback?.message}</p>
+      <p role={feedback?.tone === 'error' ? 'alert' : 'status'}>
+        {feedback && tr(feedback.message)}
+      </p>
       {feedback?.tone === 'error' && (
-        <button type="button" onClick={onDismiss} aria-label="Dismiss notification">
+        <button type="button" onClick={onDismiss} aria-label={tr('Dismiss notification')}>
           ×
         </button>
       )}
       {feedback?.link && (
         <input
           type="text"
-          aria-label="Share link"
+          aria-label={tr('Share link')}
           value={feedback.link}
           readOnly
           onFocus={(event) => event.currentTarget.select()}

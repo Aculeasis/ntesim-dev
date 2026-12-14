@@ -1,10 +1,11 @@
+import { plural, msg, tr, locale } from '../../domain/locale';
 import { useState } from 'react';
 import { format } from '../../components/ui/format';
 import type { Snapshot } from '../../domain/reports/comparison';
 import { Segment, signed } from './parts';
 
 type Metric = 'dps' | 'damage';
-const labels = { dps: 'DPS', damage: 'Damage' };
+const labels = { dps: 'DPS', damage: msg('Damage') };
 
 // Keep a bin boundary at zero so one bar never mixes opposite outcomes.
 function binsFor(values: number[]) {
@@ -33,11 +34,11 @@ function binsFor(values: number[]) {
   return { left, firstPositive, step, counts, negative, positive, ties };
 }
 
-const tickFormat = new Intl.NumberFormat('en', {
-  notation: 'compact',
-  maximumSignificantDigits: 3,
-});
 export function Distribution({ a, b }: { a: Snapshot; b: Snapshot }) {
+  const tickFormat = new Intl.NumberFormat(locale, {
+    notation: 'compact',
+    maximumSignificantDigits: 3,
+  });
   const [metric, select] = useState<Metric>('dps');
   const values = b.samples[metric].map((n, i) => n - a.samples[metric][i]);
   const { step, left, firstPositive, counts, negative, positive, ties } = binsFor(values);
@@ -53,13 +54,21 @@ export function Distribution({ a, b }: { a: Snapshot; b: Snapshot }) {
   return (
     <section className="panel distribution">
       <div className="panel-top">
-        <h2>{labels[metric]} difference</h2>
+        <h2>
+          {tr(labels[metric])}
+          {' ' + tr('difference')}
+        </h2>
         <Segment<Metric> options={labels} selected={metric} onChange={select} />
       </div>
       <svg
         className="plot hist"
         role="img"
-        aria-label={`${negative} pairs higher in A, ${positive} higher in B, ${ties} tied`}
+        aria-label={tr(
+          '{0} pairs higher in A, {1} higher in B, {2} tied',
+          negative,
+          positive,
+          ties,
+        )}
         viewBox="0 0 585 187"
       >
         {Array.from({ length: rows + 1 }, (_, i) => {
@@ -77,7 +86,9 @@ export function Distribution({ a, b }: { a: Snapshot; b: Snapshot }) {
           if (!count) return null;
           const n = i >= firstPositive ? i - firstPositive + 1 : i - left,
             edge = n * step,
-            range = n ? `${signed(edge - Math.sign(n) * step, 3)} to ${signed(edge, 3)}` : 'Tied';
+            range = n
+              ? tr('{0} to {1}', signed(edge - Math.sign(n) * step, 3), signed(edge, 3))
+              : tr('Tied');
           return (
             <rect
               key={i}
@@ -89,7 +100,7 @@ export function Distribution({ a, b }: { a: Snapshot; b: Snapshot }) {
               opacity={0.88}
               fill={n < 0 ? 'var(--a)' : n > 0 ? 'var(--b)' : 'var(--muted)'}
             >
-              <title>{`${range} · ${format(count)} ${count === 1 ? 'pair' : 'pairs'}`}</title>
+              <title>{`${range} · ${format(count)} ${plural(count, 'pair', 'pairs')}`}</title>
             </rect>
           );
         })}
@@ -101,7 +112,8 @@ export function Distribution({ a, b }: { a: Snapshot; b: Snapshot }) {
           className="signpost"
           textAnchor="middle"
         >
-          Mean {signed(mean)}
+          {tr('Mean') + ' '}
+          {signed(mean)}
         </text>
         {counts.map((_, i) => {
           const n = i - left;
@@ -118,15 +130,18 @@ export function Distribution({ a, b }: { a: Snapshot; b: Snapshot }) {
       <div className="outcomes">
         <div>
           <span className="sideA">
-            A higher <b>{ratio(negative)}</b>
+            {tr('A higher') + ' '}
+            <b>{ratio(negative)}</b>
           </span>
           {ties > 0 && (
             <span>
-              Tied <b>{ratio(ties)}</b>
+              {tr('Tied') + ' '}
+              <b>{ratio(ties)}</b>
             </span>
           )}
           <span className="sideB">
-            B higher <b>{ratio(positive)}</b>
+            {tr('B higher') + ' '}
+            <b>{ratio(positive)}</b>
           </span>
         </div>
         <div className="outcome-bar">

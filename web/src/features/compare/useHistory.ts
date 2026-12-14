@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../../components/ui/format';
+import { tr } from '../../domain/locale';
 import { eligible, mismatch, snapshot, type Snapshot } from '../../domain/reports/comparison';
 import {
   ComparisonHistory,
@@ -35,7 +36,7 @@ export function useHistory(run: SimulationState) {
         );
         if (change) warn('');
       });
-      queue.current = task.catch((e) => warn('Comparison history: ' + errorMessage(e)));
+      queue.current = task.catch((e) => warn(errorMessage(e)));
       return queue.current;
     },
     [store],
@@ -89,7 +90,7 @@ export function useHistory(run: SimulationState) {
     current,
     recorded: saved.current?.run === runId,
     saving,
-    warning,
+    warning: warning && tr('Comparison history: {0}', warning),
     temporary: store.temporary,
     following: manual === null,
     store,
@@ -120,6 +121,6 @@ export function usePair({ a, b, store }: HistoryState): { pair?: Snapshot[]; err
       stale = true;
     };
   }, [a, b, key, store]);
-  if (problem) return { error: problem + '. Choose matching runs to compare.' };
+  if (problem) return { error: tr('{0}. Choose matching runs to compare.', problem) };
   return loaded?.key === key ? loaded : {};
 }

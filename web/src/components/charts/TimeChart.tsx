@@ -1,3 +1,4 @@
+import { tr, locale } from '../../domain/locale';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { TimelinePoint } from '../../domain/contracts/trials';
 import type { Statistics } from '../../domain/reports/statistics';
@@ -21,7 +22,7 @@ export function TimeChart({
   horizon,
   cumulative = false,
   statKey = 'dps',
-  label = 'Damage over time',
+  label = tr('Damage over time'),
 }: {
   onInspect?: (index: number) => void;
   points: TimelinePoint[];
@@ -44,14 +45,25 @@ export function TimeChart({
     () =>
       points.map((p, i) => {
         const s = stats[i];
-        return `${format(p.time, 3)}s · ${label}\nmean ${format(s.mean, 2)}\nmin ${format(s.min, 2)} · max ${format(s.max, 2)}\nstd ${format(s.std, 2)}\np25 ${format(s.p25, 2)} · p50 ${format(s.p50, 2)} · p75 ${format(s.p75, 2)}`;
+        return tr(
+          '{0}s · {1}\nmean {2}\nmin {3} · max {4}\nstd {5}\np25 {6} · p50 {7} · p75 {8}',
+          format(p.time, 3),
+          label,
+          format(s.mean, 2),
+          format(s.min, 2),
+          format(s.max, 2),
+          format(s.std, 2),
+          format(s.p25, 2),
+          format(s.p50, 2),
+          format(s.p75, 2),
+        );
       }),
-    [points, stats, label],
+    [points, stats, label, locale],
   );
   if (!points.length || horizon <= 0)
     return (
       <div ref={container}>
-        <p className="empty-chart">No delivered observations for this selection.</p>
+        <p className="empty-chart">{tr('No delivered observations for this selection.')}</p>
       </div>
     );
   const max = Math.max(1, ...stats.map((s) => s.max));
@@ -81,7 +93,7 @@ export function TimeChart({
               {key}
             </span>
           ))}
-          {!cumulative && <span className="legend-std">± std</span>}
+          {!cumulative && <span className="legend-std">{tr('± std')}</span>}
         </div>
         <svg
           className="time-chart"
@@ -112,14 +124,14 @@ export function TimeChart({
             </g>
           ))}
           <text className="axis-label" x={(width + 40) / 2} y="267" textAnchor="middle">
-            Simulation time (seconds)
+            {tr('Simulation time (seconds)')}
           </text>
           <text
             className="axis-label"
             transform="translate(12 125) rotate(-90)"
             textAnchor="middle"
           >
-            {cumulative ? 'Damage' : 'DPS'}
+            {cumulative ? tr('Damage') : 'DPS'}
           </text>
           {!cumulative && <polygon className="std-band" points={band} />}
           {series.map((key) => (
@@ -132,7 +144,7 @@ export function TimeChart({
           ))}
           {points.map((p, i) => {
             const s = stats[i];
-            const tip = tips[i] + (onInspect ? ' · Open in Replay' : '');
+            const tip = tips[i] + (onInspect ? ' ' + tr('· Open in Replay') : '');
             return (
               <circle
                 className="chart-point"

@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { elements } from '../../domain/elements';
 import type { Target } from '../../domain/contracts/scenario';
 import { fraction } from '../../domain/reports/statistics';
@@ -15,22 +16,28 @@ export function Targets({ targets }: { targets: Target[] }) {
           style={{ '--target-color': palette[t.target_index % palette.length] } as CSSProperties}
         >
           <div className="target-header-line">
-            <strong>Target {t.target_index + 1}:</strong>
+            <strong>
+              {tr('Target') + ' '}
+              {t.target_index + 1}:
+            </strong>
             <div className="target-stats">
               <span>
-                Lvl <b>{t.level ?? '—'}</b>
+                {tr('Lvl') + ' '}
+                <b>{t.level ?? '—'}</b>
               </span>
               <span>
-                HP <b>{format(t.hp_current)}</b> / {format(t.hp_max)}
+                {tr('HP') + ' '}
+                <b>{format(t.hp_current)}</b> / {format(t.hp_max)}
               </span>
               <span>
-                DEF <b>{format(t.defense)}</b>
+                {tr('DEF') + ' '}
+                <b>{format(t.defense)}</b>
               </span>
             </div>
           </div>
           <div
             className="target-resistances"
-            aria-label={`Target ${t.target_index + 1} elemental resistances`}
+            aria-label={tr('Target {0} elemental resistances', t.target_index + 1)}
           >
             {elements.map(([key, name]) => {
               const overridden = t.elemental_resistances?.[key];
@@ -39,10 +46,15 @@ export function Targets({ targets }: { targets: Target[] }) {
                 <span
                   key={key}
                   className="target-resistance"
-                  title={`${name} resistance: ${value} (${overridden ? 'element override' : 'base resistance'})`}
+                  title={tr(
+                    '{0} resistance: {1} ({2})',
+                    tr(name),
+                    value,
+                    overridden ? tr('element override') : tr('base resistance'),
+                  )}
                 >
-                  <Artwork category="elements" id={name} alt={name} />
-                  <span>{name}</span>
+                  <Artwork category="elements" id={name} alt={tr(name)} />
+                  <span>{tr(name)}</span>
                   <b>{value}</b>
                 </span>
               );

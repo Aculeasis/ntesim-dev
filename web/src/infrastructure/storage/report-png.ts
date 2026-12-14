@@ -1,3 +1,4 @@
+import { msg } from '../../domain/locale';
 import { checkReportFileSize } from './report-limits';
 
 const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -23,7 +24,7 @@ export function pngChunk(type: string, data: Uint8Array) {
 
 function scanPng(bytes: Uint8Array) {
   checkReportFileSize(bytes.length);
-  const damaged = () => new Error('Damaged PNG: invalid chunks, structure or CRC checksum.');
+  const damaged = () => new Error(msg('Damaged PNG: invalid chunks, structure or CRC checksum.'));
   if (!isPng(bytes)) throw damaged();
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let offset = 8,
@@ -53,7 +54,7 @@ function scanPng(bytes: Uint8Array) {
       image = true;
     } else if (image) imageEnded = true;
     if (type === 'ntEr') {
-      if (attachment) throw new Error('Damaged PNG: duplicate embedded simulation report.');
+      if (attachment) throw new Error(msg('Damaged PNG: duplicate embedded simulation report.'));
       attachment = bytes.subarray(offset + 8, next - 4);
     } else if (type === 'IEND') {
       if (length || !image || next !== bytes.length) throw damaged();
@@ -70,13 +71,13 @@ export function extractPngReport(bytes: Uint8Array) {
   const { attachment } = scanPng(bytes);
   if (!attachment)
     throw new Error(
-      'This PNG contains no embedded simulation report. Share the original PNG file.',
+      msg('This PNG contains no embedded simulation report. Share the original PNG file.'),
     );
   return attachment;
 }
 export function attachPngReport(png: Uint8Array, container: Uint8Array) {
   const { attachment, end } = scanPng(png);
-  if (attachment) throw new Error('PNG already contains an embedded simulation report.');
+  if (attachment) throw new Error(msg('PNG already contains an embedded simulation report.'));
   checkReportFileSize(png.length + container.length + 12);
   const output = new Uint8Array(png.length + container.length + 12);
   output.set(png.subarray(0, end));

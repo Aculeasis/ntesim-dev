@@ -1,3 +1,4 @@
+import { tr } from '../domain/locale';
 import { useEffect, useState } from 'react';
 import { observeUpdates } from '../infrastructure/offline/updates';
 
@@ -36,12 +37,12 @@ export function UpdateNotice({ busy }: { busy: boolean }) {
   }, []);
   if (!apply) return null;
   return (
-    <aside className="update-notice" aria-label="Application update">
+    <aside className="update-notice" aria-label={tr('Application update')}>
       <span role="status">
-        <strong>A new version is ready.</strong>{' '}
+        <strong>{tr('A new version is ready.')}</strong>{' '}
         {busy
-          ? 'Update after the current operation finishes.'
-          : 'Reloading clears current results.'}
+          ? tr('Update after the current operation finishes.')
+          : tr('Reloading clears current results.')}
       </span>
       <button
         id="update-app"
@@ -50,7 +51,7 @@ export function UpdateNotice({ busy }: { busy: boolean }) {
           setApplying(apply());
         }}
       >
-        {applying ? 'Updating…' : 'Update & reload'}
+        {applying ? tr('Updating…') : tr('Update & reload')}
       </button>
     </aside>
   );

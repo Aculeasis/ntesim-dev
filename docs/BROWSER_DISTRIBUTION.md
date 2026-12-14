@@ -31,7 +31,7 @@ The site includes runtime license texts for Rust, PCG and locked npm dependencie
 
 Extract the ZIP and run `python -m http.server 8080 --directory site --bind 127.0.0.1`. Open [Studio](http://127.0.0.1:8080/). On HTTPS hosts preserve relative paths and JavaScript/WASM MIME types. `file://` is unsupported.
 
-After initial cache installation Studio works offline. It checks for updates on tab return, reconnect and every five minutes while visible. **Update & reload** appears after caching the new build and waits for active work. Reload retains saved scripts and preferences but clears in-memory results. Other tabs offer their own reload.
+After initial cache installation Studio works offline in English. Additional languages become available offline once loaded for the current build. Studio checks for updates on tab return, reconnect and every five minutes while visible. **Update & reload** appears after caching the new build and waits for active work. Reload retains saved scripts and preferences but clears in-memory results. Other tabs offer their own reload.
 
 ## GitHub Pages deployment
 

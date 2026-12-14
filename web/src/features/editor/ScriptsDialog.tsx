@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { useState } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
 import { RenameForm } from './ScriptTitle';
@@ -26,7 +27,7 @@ export function ScriptsDialog({
   }
 
   const list = (
-    <Dialog id="scripts-dialog" title="My scripts" onClose={onClose}>
+    <Dialog id="scripts-dialog" title={tr('My scripts')} onClose={onClose}>
       <div className="script-actions">
         <button
           className="run-button"
@@ -36,17 +37,17 @@ export function ScriptsDialog({
             onSelect();
           }}
         >
-          {c.preview ? 'Save current' : 'Duplicate current'}
+          {c.preview ? tr('Save current') : tr('Duplicate current')}
         </button>
         <span>
           {c.storageWarning ??
             (c.preview
-              ? 'Team preview · Edits are saved automatically.'
-              : 'Autosaved in this browser')}
+              ? tr('Team preview · Edits are saved automatically.')
+              : tr('Autosaved in this browser'))}
         </span>
       </div>
       {!c.scripts.length && (
-        <p>No saved scripts yet. Edit a team or save a copy to keep it here.</p>
+        <p>{tr('No saved scripts yet. Edit a team or save a copy to keep it here.')}</p>
       )}
       {c.scripts.map((s, i) => (
         <div className="script-row" key={s.name}>
@@ -73,10 +74,10 @@ export function ScriptsDialog({
               >
                 {s.name}
               </button>
-              <button onClick={() => edit(i)}>Rename</button>
+              <button onClick={() => edit(i)}>{tr('Rename')}</button>
               {(i > 0 || c.preview) && (
                 <button aria-haspopup="dialog" onClick={() => setDeleting(i)}>
-                  Delete
+                  {tr('Delete')}
                 </button>
               )}
             </>
@@ -91,18 +92,18 @@ export function ScriptsDialog({
       {deleting !== null && (
         <Dialog
           id="delete-script-dialog"
-          title="Delete script"
+          title={tr('Delete script')}
           onClose={cancelDelete}
           customHeading
         >
           <div className="dialog-heading">
-            <h2 id="delete-script-dialog-title">Delete “{c.scripts[deleting].name}”?</h2>
+            <h2 id="delete-script-dialog-title">{tr('Delete “{0}”?', c.scripts[deleting].name)}</h2>
           </div>
-          <p>This removes the script from this browser and can’t be undone.</p>
+          <p>{tr('This removes the script from this browser and can’t be undone.')}</p>
           <div className="delete-script-actions">
-            <button onClick={cancelDelete}>Cancel</button>
+            <button onClick={cancelDelete}>{tr('Cancel')}</button>
             <button className="delete-script-confirm" onClick={() => confirmDelete(deleting)}>
-              Delete
+              {tr('Delete')}
             </button>
           </div>
         </Dialog>

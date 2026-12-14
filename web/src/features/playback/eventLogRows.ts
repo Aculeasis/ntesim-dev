@@ -1,3 +1,5 @@
+import { display } from '../../domain/localization';
+import { msg, tr } from '../../domain/locale';
 import type { ScenarioReport } from '../../domain/contracts/report';
 import type { ReplayEvent } from '../../domain/replay/events';
 import { sourceLabel } from '../../domain/reports/source-label';
@@ -7,25 +9,29 @@ export const LOG_EVENT_STRIDE = 48;
 const ROW_PADDING = 9;
 
 export const logCategories = {
-  actions: 'Actions and switches',
-  impact: 'Damage, healing and Break',
-  resources: 'Energy and resources',
-  effects: 'Effects and reactions',
-  system: 'State and system',
+  actions: msg('Actions and switches'),
+  impact: msg('Damage, healing and Break'),
+  resources: msg('Energy and resources'),
+  effects: msg('Effects and reactions'),
+  system: msg('State and system'),
 };
 
 const typeLabels: Record<string, string> = {
-  invoke_ability: 'Ability used',
-  switch_actor: 'Actor switched',
-  switch_actor_noop: 'Actor already active',
-  hit_damage: 'Hit calculation',
-  damage_receipt: 'Damage dealt',
-  state_boundary: 'Recorded state',
+  invoke_ability: msg('Ability used'),
+  switch_actor: msg('Actor switched'),
+  switch_actor_noop: msg('Actor already active'),
+  hit_damage: msg('Hit calculation'),
+  damage_receipt: msg('Damage dealt'),
+  state_boundary: msg('Recorded state'),
 };
 
 export function logTypeLabel(kind: string) {
+  if (!typeLabels[kind] && display.locale !== 'en') {
+    if (display.hasMessage(kind)) return display.text(kind);
+    if (kind.endsWith('_energy_grant')) return tr('Energy gained');
+  }
   const label = kind.replaceAll('_', ' ');
-  return typeLabels[kind] ?? label.charAt(0).toUpperCase() + label.slice(1);
+  return tr(typeLabels[kind] ?? label.charAt(0).toUpperCase() + label.slice(1));
 }
 
 // Break transitions belong together in the log. Keep the original owner for
@@ -41,9 +47,9 @@ export function logSlot(e: ReplayEvent) {
 export function breakSummary(e: ReplayEvent) {
   if (!isBreakTransition(e)) return;
   const index = e.trace?.data?.target_index;
-  const target = index === undefined ? 'Target' : 'Target ' + (index + 1);
-  if (e.kind === 'target_break_recovered') return target + ' · Gauge restored';
-  return e.owner === null ? target : target + ' · Broken by ' + e.actor;
+  const target = index === undefined ? tr('Target') : tr('Target') + ' ' + (index + 1);
+  if (e.kind === 'target_break_recovered') return target + ' ' + tr('· Gauge restored');
+  return e.owner === null ? target : target + ' ' + tr('· Broken by') + ' ' + e.actor;
 }
 
 export function logCaption(e: ReplayEvent, includeActor: boolean) {

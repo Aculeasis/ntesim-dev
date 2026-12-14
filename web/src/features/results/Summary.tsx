@@ -1,3 +1,4 @@
+import { duration, tr } from '../../domain/locale';
 import type { TimeBasis } from '../../domain/contracts/clocks';
 import type { TrialResult } from '../../domain/contracts/trials';
 import { format } from '../../components/ui/format';
@@ -18,13 +19,13 @@ export function Summary({
     Math.round(a.metrics?.events?.mean ?? 0);
   const durationText =
     request.stop === 'victory' && a.metrics?.duration?.mean != null
-      ? format(a.metrics.duration.mean, 1) + 's'
-      : request.relative_duration_us / 1e6 + 's';
+      ? format(a.metrics.duration.mean, 1) + tr('s')
+      : duration(request.relative_duration_us);
   const metadata = [
-    ['iterations', `${a.completed} / ${a.requested}`],
-    ['duration', durationText],
-    ['targets', request.targets.length],
-    ['events', eventCount],
+    [tr('iterations'), `${a.completed} / ${a.requested}`],
+    [tr('duration'), durationText],
+    [tr('targets'), request.targets.length],
+    [tr('events'), eventCount],
   ];
   return (
     <>
@@ -37,45 +38,45 @@ export function Summary({
       </div>
       <div id="rollup-cards" className="rollup-grid">
         <MetricCard
-          label="Damage Per Second (DPS)"
+          label={tr('Damage Per Second (DPS)')}
           stat={a.metrics.dps?.[timeBasis] ?? null}
           color="#dc512d"
           control={
             <button
               type="button"
               className="time-basis-toggle"
-              aria-label="Damage per second time basis"
+              aria-label={tr('Damage per second time basis')}
               onClick={() =>
                 onTimeBasisChange?.(timeBasis === 'relative' ? 'absolute' : 'relative')
               }
             >
-              {timeBasis}
+              {timeBasis === 'relative' ? tr('relative') : tr('absolute')}
             </button>
           }
         />
         <MetricCard
-          label="Effective Energy Per Second (EPS)"
+          label={tr('Effective Energy Per Second (EPS)')}
           stat={a.metrics.eps?.[timeBasis] ?? null}
           color="#3993d5"
         />
-        <MetricCard label="Damage" stat={a.metrics.damage} color="#aa439f" />
+        <MetricCard label={tr('Damage')} stat={a.metrics.damage} color="#aa439f" />
         <MetricCard
-          label="Healing Per Second (HPS)"
+          label={tr('Healing Per Second (HPS)')}
           stat={a.metrics.hps?.[timeBasis] ?? null}
           color="#62d8b1"
-          unit="HP/s"
+          unit={tr('HP/s')}
         />
         <MetricCard
-          label="Effective Shield HP (SHP)"
+          label={tr('Effective Shield HP (SHP)')}
           stat={a.metrics.shp?.[timeBasis] ?? null}
           color="#ecdb68"
-          unit="HP"
+          unit={tr('HP')}
         />
         <MetricCard
-          label="Sim Duration (Dur)"
+          label={tr('Sim Duration (Dur)')}
           stat={timeBasis === 'relative' ? a.metrics.duration : a.metrics.absolute_duration}
           color="#1bac9f"
-          unit="s"
+          unit={tr('s')}
         />
       </div>
     </>

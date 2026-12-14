@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { CATALOG } from '../../domain/catalog';
 import { Artwork } from '../../components/ui/Artwork';
 
@@ -17,10 +18,10 @@ export function RosterPicker({
       className="roster-picker"
       id="roster-picker"
       role="group"
-      aria-label={`${mode === 'include' ? 'Include' : 'Exclude'} characters`}
+      aria-label={tr('{0} characters', mode === 'include' ? tr('Include') : tr('Exclude'))}
     >
       <button className="roster-clear" onClick={() => onChange([])}>
-        Clear All
+        {tr('Clear All')}
       </button>
       <div className="roster-grid">
         {[...CATALOG.characters]

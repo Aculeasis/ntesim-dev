@@ -182,6 +182,7 @@ def check(name, command, env=None):
 def browser_boundaries(changed, *, full=False, wasm_smoke=False):
     web = any(name.startswith(("web/", "crates/wasm/js/")) or name.startswith("tools/")
               and name.endswith((".mjs", ".js", ".mts"))
+              or name.startswith("docs/") and name.endswith(".NTE_DSL.md")
               or name in ("docs/NTE_DSL.md", "tools/browser_distribution.py", "tools/native_distribution.py", "tools/studio_build.py", "LICENSE")
               or name.startswith("licenses/") for name in changed)
     browser = full or web
@@ -381,6 +382,7 @@ def check_inputs(item, files, root=ROOT):
         exact = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "tools/cargo.py", "LICENSE",
                  "tools/browser_distribution.py", "tools/native_distribution.py", "tools/wasm_bindings.py", "tools/studio_build.py",
                  "docs/NTE_DSL.md"}
+        exact.update(path for path in files if path.startswith("docs/") and path.endswith(".NTE_DSL.md"))
         exact.update(path for path in files if path.startswith("tools/") and path.endswith((".mjs", ".js", ".mts")))
     elif name == "python-tests":
         return files

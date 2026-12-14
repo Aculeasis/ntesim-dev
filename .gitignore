@@ -50,8 +50,10 @@ __pycache__/
 .pytest_cache/
 # Local Qoder permission rules
 .qoder/
-.agents/
+.agents/*
 !.agents/skills/
+.agents/skills/*
+!.agents/skills/update-localization/
 *.swp
 *.bak
 *~

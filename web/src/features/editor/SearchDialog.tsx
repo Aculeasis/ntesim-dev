@@ -1,3 +1,4 @@
+import { tr, locale } from '../../domain/locale';
 import { ReferenceLink } from '../../components/ui/ReferenceLink';
 import { useMemo, useRef, useState } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
@@ -10,7 +11,7 @@ export function SearchDialog({ category, onClose }: { category: string; onClose:
       snippet?: string;
       focusSnippet?: boolean;
     } | null>(null),
-    items = useMemo(() => buildSearchItems(category, query), [category, query]);
+    items = useMemo(() => buildSearchItems(category, query), [category, query, locale]);
   const copyAttempt = useRef(0);
 
   async function copySnippet(name: string, code: string, trigger: HTMLButtonElement) {
@@ -18,11 +19,12 @@ export function SearchDialog({ category, onClose }: { category: string; onClose:
     setFeedback(null);
     try {
       await navigator.clipboard.writeText(code);
-      if (attempt === copyAttempt.current) setFeedback({ message: `Copied ${name} to clipboard.` });
+      if (attempt === copyAttempt.current)
+        setFeedback({ message: tr('Copied {0} to clipboard.', name) });
     } catch {
       if (attempt === copyAttempt.current) {
         setFeedback({
-          message: 'Clipboard unavailable. Copy the snippet below.',
+          message: tr('Clipboard unavailable. Copy the snippet below.'),
           snippet: code,
           focusSnippet: document.activeElement === trigger,
         });
@@ -33,7 +35,7 @@ export function SearchDialog({ category, onClose }: { category: string; onClose:
   return (
     <Dialog
       id="search-dialog"
-      title={category[0].toUpperCase() + category.slice(1)}
+      title={tr(category[0].toUpperCase() + category.slice(1))}
       onClose={onClose}
       customHeading
       accessibleTitle
@@ -42,18 +44,18 @@ export function SearchDialog({ category, onClose }: { category: string; onClose:
         <input
           type="search"
           id="reference-search"
-          aria-label="Search names"
-          placeholder="Search…"
+          aria-label={tr('Search names')}
+          placeholder={tr('Search…')}
           autoFocus
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <button className="dialog-close" aria-label="Close name search" onClick={onClose}>
+        <button className="dialog-close" aria-label={tr('Close name search')} onClick={onClose}>
           ×
         </button>
       </header>
       <p id="search-note" className="chart-note" role="status">
-        {feedback?.message ?? 'Select a snippet to copy it to the clipboard.'}{' '}
+        {feedback?.message ?? tr('Select a snippet to copy it to the clipboard.')}{' '}
         <ReferenceLink
           section={
             category === 'characters'
@@ -67,13 +69,13 @@ export function SearchDialog({ category, onClose }: { category: string; onClose:
                     : 'weapons-and-cartridges'
           }
         >
-          Syntax guide
+          {tr('Syntax guide')}
         </ReferenceLink>
       </p>
       {feedback?.snippet && (
         <textarea
           id="search-copy-content"
-          aria-label="Snippet to copy"
+          aria-label={tr('Snippet to copy')}
           value={feedback.snippet}
           readOnly
           spellCheck={false}
@@ -97,7 +99,7 @@ export function SearchDialog({ category, onClose }: { category: string; onClose:
             </button>
           ))
         ) : (
-          <p>No matching names.</p>
+          <p>{tr('No matching names.')}</p>
         )}
       </div>
     </Dialog>

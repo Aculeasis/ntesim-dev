@@ -1,6 +1,8 @@
+import { locale, tr } from './locale';
 import type { ExactFraction } from './contracts/ratio';
 import type { ActorState, HitReceipt, TraceEvent, TraceEventPayload } from './contracts/report';
 import { energySourceDetails } from './reports/energy-sources';
+import { resourceLabel } from './reports/resource-label';
 import { resolveOwnerSlot } from './reports/event-owner';
 import { fraction, RATIONAL_PATTERN } from './reports/statistics';
 
@@ -23,8 +25,7 @@ function formatScalar(value: ExactFraction | undefined) {
 
 function formatNumber(value: number, maxDecimals = 3) {
   if (!Number.isFinite(value)) return String(value);
-  const rounded = value.toFixed(maxDecimals);
-  return rounded.includes('.') ? rounded.replace(/\.?0+$/, '') : rounded;
+  return value.toLocaleString(locale, { useGrouping: false, maximumFractionDigits: maxDecimals });
 }
 
 function formatPercent(value: ExactFraction | undefined) {
@@ -37,9 +38,9 @@ function formatSeconds(us: number) {
 }
 
 function humanizeKind(kind: string) {
-  if (!kind) return 'Action';
+  if (!kind) return tr('Action');
   const spaced = kind.replaceAll('_', ' ');
-  return spaced[0].toUpperCase() + spaced.slice(1);
+  return tr(spaced[0].toUpperCase() + spaced.slice(1));
 }
 
 function resolveActorLabel(
@@ -64,10 +65,10 @@ function resolveActorLabel(
 function resolveActionLabel(ctx: EventLocalizationContext, ev: TraceEvent) {
   if (ev.event_kind && ctx.hasMessage(ev.event_kind)) return ctx.text(ev.event_kind);
   if (ev.energy_fanout) {
-    return energySourceDetails(ev.energy_fanout.source, ev.event_kind).label;
+    return tr(energySourceDetails(ev.energy_fanout.source, ev.event_kind).label);
   }
   if (ev.energy_change && ev.energy_change.source !== 'ability_cost') {
-    return energySourceDetails(ev.energy_change.source, ev.event_kind).label;
+    return tr(energySourceDetails(ev.energy_change.source, ev.event_kind).label);
   }
   return humanizeKind(ev.event_kind);
 }
@@ -84,66 +85,69 @@ function pushPayloadSummary(
   if (data.utility_id) parts.push(data.utility_id);
   if (data.buff_id) parts.push(data.buff_id);
   if (data.shield_id) parts.push(data.shield_id);
-  if (data.reaction) parts.push(data.reaction);
+  if (data.reaction) parts.push(humanizeKind(data.reaction));
   if (data.element) parts.push(data.element);
   if (data.input) parts.push(data.input);
   if (data.reason) {
     const grant = kind === 'shinku_fading_reason_grant' && RATIONAL_PATTERN.test(data.reason);
-    parts.push(grant ? 'Fading Reason +' + formatScalar(data.reason) : data.reason);
+    parts.push(grant ? tr('Fading Reason +') + formatScalar(data.reason) : data.reason);
   }
   if (data.cause) parts.push(data.cause);
   if (data.condition) parts.push(`${data.condition}${data.outcome ? `=${data.outcome}` : ''}`);
   else if (data.outcome) parts.push(data.outcome);
-  if (data.mark) parts.push(`mark ${data.mark}`);
+  if (data.mark) parts.push(tr('mark {0}', data.mark));
   if (data.action) parts.push(data.action);
   if (data.dummy_event) {
-    parts.push(`${data.dummy_event.kind} on target ${data.dummy_event.target_index + 1}`);
+    parts.push(tr('{0} on target {1}', data.dummy_event.kind, data.dummy_event.target_index + 1));
   } else if (data.target_index !== undefined) {
-    parts.push(`target ${data.target_index + 1}`);
+    parts.push(tr('target {0}', data.target_index + 1));
   }
-  if (data.to_target_index !== undefined) parts.push(`to target ${data.to_target_index + 1}`);
-  if (data.next_target_index !== undefined) parts.push(`next target ${data.next_target_index + 1}`);
+  if (data.to_target_index !== undefined) parts.push(tr('to target {0}', data.to_target_index + 1));
+  if (data.next_target_index !== undefined)
+    parts.push(tr('next target {0}', data.next_target_index + 1));
   if (data.stacks !== undefined) {
     parts.push(
       data.max_stacks !== undefined
-        ? `stacks ${data.stacks} of ${data.max_stacks}`
-        : `stacks ${data.stacks}`,
+        ? tr('stacks {0} of {1}', data.stacks, data.max_stacks)
+        : tr('stacks {0}', data.stacks),
     );
   }
-  if (data.level !== undefined) parts.push(`level ${data.level}`);
-  if (data.count !== undefined) parts.push(`count ${data.count}`);
-  if (data.consumed !== undefined) parts.push(`consumed ${data.consumed}`);
-  if (data.remaining !== undefined) parts.push(`remaining ${data.remaining}`);
-  if (data.duration_us !== undefined) parts.push(`duration ${formatSeconds(data.duration_us)}s`);
-  if (data.delay_us !== undefined) parts.push(`delay ${formatSeconds(data.delay_us)}s`);
-  if (data.gross !== undefined) parts.push(`gross ${data.gross}`);
-  if (data.applied !== undefined) parts.push(`applied ${data.applied}`);
-  if (data.overflow !== undefined) parts.push(`overflow ${data.overflow}`);
-  if (data.amount !== undefined) parts.push(`amount ${data.amount}`);
-  if (data.delivered_damage !== undefined) parts.push(`damage ${data.delivered_damage}`);
+  if (data.level !== undefined) parts.push(tr('level {0}', data.level));
+  if (data.count !== undefined) parts.push(tr('count {0}', data.count));
+  if (data.consumed !== undefined) parts.push(tr('consumed {0}', data.consumed));
+  if (data.remaining !== undefined) parts.push(tr('remaining {0}', data.remaining));
+  if (data.duration_us !== undefined)
+    parts.push(tr('duration {0}s', formatSeconds(data.duration_us)));
+  if (data.delay_us !== undefined) parts.push(tr('delay {0}s', formatSeconds(data.delay_us)));
+  if (data.gross !== undefined) parts.push(tr('gross {0}', data.gross));
+  if (data.applied !== undefined) parts.push(tr('applied {0}', data.applied));
+  if (data.overflow !== undefined) parts.push(tr('overflow {0}', data.overflow));
+  if (data.amount !== undefined) parts.push(tr('amount {0}', data.amount));
+  if (data.delivered_damage !== undefined) parts.push(tr('damage {0}', data.delivered_damage));
   if (data.absorbed_by_shields !== undefined && Number(data.absorbed_by_shields) > 0) {
-    parts.push(`shield absorbed ${data.absorbed_by_shields}`);
+    parts.push(tr('shield absorbed {0}', data.absorbed_by_shields));
   }
   if (data.hp_before !== undefined && data.hp_after !== undefined) {
-    parts.push(`HP ${data.hp_before}->${data.hp_after}`);
+    parts.push(tr('HP {0}->{1}', data.hp_before, data.hp_after));
   }
-  if (data.atk_add) parts.push(`ATK +${formatScalar(data.atk_add)}`);
-  if (data.atk_percent) parts.push(`ATK +${formatPercent(data.atk_percent)}%`);
-  if (data.def_percent) parts.push(`DEF ${formatPercent(data.def_percent)}%`);
-  if (data.def_ignore) parts.push(`DEF ignore +${formatPercent(data.def_ignore)}%`);
-  if (data.crit_rate_bonus) parts.push(`CRIT +${formatPercent(data.crit_rate_bonus)}%`);
-  if (data.crit_damage_bonus) parts.push(`CRIT DMG +${formatPercent(data.crit_damage_bonus)}%`);
-  if (data.damage_bonus) parts.push(`DMG +${formatPercent(data.damage_bonus)}%`);
+  if (data.atk_add) parts.push(tr('ATK +{0}', formatScalar(data.atk_add)));
+  if (data.atk_percent) parts.push(tr('ATK +{0}%', formatPercent(data.atk_percent)));
+  if (data.def_percent) parts.push(tr('DEF {0}%', formatPercent(data.def_percent)));
+  if (data.def_ignore) parts.push(tr('DEF ignore +{0}%', formatPercent(data.def_ignore)));
+  if (data.crit_rate_bonus) parts.push(tr('CRIT +{0}%', formatPercent(data.crit_rate_bonus)));
+  if (data.crit_damage_bonus)
+    parts.push(tr('CRIT DMG +{0}%', formatPercent(data.crit_damage_bonus)));
+  if (data.damage_bonus) parts.push(tr('DMG +{0}%', formatPercent(data.damage_bonus)));
   if (data.mental_damage_bonus)
-    parts.push(`Mental DMG +${formatPercent(data.mental_damage_bonus)}%`);
-  if (data.exact_amount) parts.push(`amount ${formatScalar(data.exact_amount)}`);
-  if (data.exact_delta) parts.push(`delta ${formatScalar(data.exact_delta)}`);
+    parts.push(tr('Mental DMG +{0}%', formatPercent(data.mental_damage_bonus)));
+  if (data.exact_amount) parts.push(tr('amount {0}', formatScalar(data.exact_amount)));
+  if (data.exact_delta) parts.push(tr('delta {0}', formatScalar(data.exact_delta)));
   if (data.recipients?.length) {
-    parts.push(`to ${data.recipients.map((slot) => ctx.actor(slot, states)).join(', ')}`);
+    parts.push(tr('to {0}', data.recipients.map((slot) => ctx.actor(slot, states)).join(', ')));
   }
   if (data.resource_deposits) {
     for (const [key, deposit] of Object.entries(data.resource_deposits)) {
-      parts.push(`${key} +${formatScalar(deposit.credited)}`);
+      parts.push(`${resourceLabel(key) ?? key} +${formatScalar(deposit.credited)}`);
     }
   }
 }
@@ -164,7 +168,12 @@ function formatFallbackDetail(
   }
   if (hit) {
     parts.push(
-      `${ctx.skill(hitAbilityId ?? '')} on target ${hit.target_index + 1} (${hit.rounded_damage})`,
+      tr(
+        '{0} on target {1} ({2})',
+        ctx.skill(hitAbilityId ?? ''),
+        hit.target_index + 1,
+        hit.rounded_damage,
+      ),
     );
   }
   if (ev.data) pushPayloadSummary(ctx, ev.event_kind, ev.data, states, parts);
@@ -213,7 +222,11 @@ export function formatTraceEvent(
       reason: data?.reason ?? 'already_active',
     });
   } else if (ev.event_kind === 'blackbird_form_pause' && data?.duration_us !== undefined) {
-    detail = `${actor}'s form timer pauses while off field. Remaining form time: ${formatSeconds(data.duration_us)}s.`;
+    detail = tr(
+      "{0}'s form timer pauses while off field. Remaining form time: {1}s.",
+      actor,
+      formatSeconds(data.duration_us),
+    );
   } else if (
     ev.event_kind === 'sakiri_atk_buff' &&
     data?.atk_add &&
@@ -249,7 +262,8 @@ export function formatTraceEvent(
     });
   } else if ((ev.event_kind === 'iroi_skill_heal' || ev.event_kind === 'iroi_burst_heal') && data) {
     const recipientSlot = ev.to_actor ?? ev.active_actor;
-    const mode = data.input === 'burst' || ev.event_kind === 'iroi_burst_heal' ? 'Burst' : 'Skill';
+    const mode =
+      data.input === 'burst' || ev.event_kind === 'iroi_burst_heal' ? tr('Burst') : tr('Skill');
     detail = ctx.text('iroiHealDetail', {
       actor: ev.from_actor !== undefined ? ctx.actor(ev.from_actor, states) : ctx.character('iroi'),
       action: mode,
@@ -300,14 +314,14 @@ export function formatTraceEvent(
       )
       .join('; ');
     detail = ctx.text('energyFanoutDetail', {
-      source: energySourceDetails(fanout.source, ev.event_kind).label,
+      source: tr(energySourceDetails(fanout.source, ev.event_kind).label),
       base: fanout.base ? formatScalar(fanout.base) : 'flat',
       actor: ctx.actor(fanout.source_actor_index, states),
       recipients,
     });
   } else if (energy && energy.source !== 'ability_cost') {
     detail = ctx.text('energyDetail', {
-      source: energySourceDetails(energy.source, ev.event_kind).label,
+      source: tr(energySourceDetails(energy.source, ev.event_kind).label),
       amount: energy.gross,
       actor: ctx.actor(energy.recipient_actor_index, states),
       energy: energy.energy_after,

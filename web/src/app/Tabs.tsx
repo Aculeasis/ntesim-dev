@@ -1,10 +1,11 @@
+import { msg, tr } from '../domain/locale';
 import { useRef } from 'react';
 export type View = 'config' | 'results' | 'sample' | 'compare';
 const tabs: [View, string, string][] = [
-  ['config', 'Simulator', 'config'],
-  ['results', 'Results', 'results'],
-  ['sample', 'Replay', 'sample-view'],
-  ['compare', 'Compare', 'compare'],
+  ['config', msg('Simulator'), 'config'],
+  ['results', msg('Results'), 'results'],
+  ['sample', msg('Replay'), 'sample-view'],
+  ['compare', msg('Compare'), 'compare'],
 ];
 export function Tabs({
   view,
@@ -21,7 +22,7 @@ export function Tabs({
       ref={ref}
       className="view-tabs"
       role="tablist"
-      aria-label="Simulation"
+      aria-label={tr('Simulation')}
       onKeyDown={(e) => {
         if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
         e.preventDefault();
@@ -51,7 +52,7 @@ export function Tabs({
           disabled={key !== 'config' && key !== 'compare' && !available}
           onClick={() => onChange(key)}
         >
-          {label}
+          {tr(label)}
         </button>
       ))}
     </nav>

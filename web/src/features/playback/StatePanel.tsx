@@ -1,3 +1,4 @@
+import { plural, fixed, tr } from '../../domain/locale';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { Playback } from './usePlayback';
 import { ReplayPanel } from './ReplayPanel';
@@ -6,7 +7,7 @@ import { Panel } from '../../components/ui/Panel';
 import { Artwork, Icon } from '../../components/ui/Artwork';
 import { format, palette } from '../../components/ui/format';
 import { CATALOG } from '../../domain/catalog';
-import { english } from '../../domain/localization';
+import { display } from '../../domain/localization';
 import { elements } from '../../domain/elements';
 import { fraction } from '../../domain/reports/statistics';
 import {
@@ -23,7 +24,10 @@ import {
 
 function Meter({ value, max, kind }: { value: number; max: number; kind: string }) {
   return (
-    <span className={'state-meter ' + kind} title={format(value) + ' of ' + format(max)}>
+    <span
+      className={'state-meter ' + kind}
+      title={format(value) + ' ' + tr('of') + ' ' + format(max)}
+    >
       {format(value)}
       <span>
         <i style={{ width: (max ? Math.min(value / max, 1) * 100 : 0) + '%' }} />
@@ -50,16 +54,16 @@ function Details({
   if (target) {
     const t = n.targets[slot],
       input = model.request.targets.find((t) => t.target_index === slot)!;
-    title = 'Target ' + (slot + 1);
+    title = tr('Target') + ' ' + (slot + 1);
     stats = (
       <>
-        {input.level !== undefined && <Stat name="Level" value={input.level} />}
-        <Stat name="DEF" value={t.defense} />
-        {t.attack && <Stat name="ATK" value={fraction(t.attack)} />}
+        {input.level !== undefined && <Stat name={tr('Level')} value={input.level} />}
+        <Stat name={tr('DEF')} value={t.defense} />
+        {t.attack && <Stat name={tr('ATK')} value={fraction(t.attack)} />}
         {elements.map(([id, label]) => (
           <Stat
             key={id}
-            name={label + ' base RES'}
+            name={tr(label) + ' ' + tr('base RES')}
             value={fraction(input.elemental_resistances?.[id] ?? input.resistance)}
             rate
           />
@@ -68,7 +72,7 @@ function Details({
     );
   } else {
     const a = n.actors[slot];
-    title = english.character(a.character_id);
+    title = display.character(a.character_id);
     stats = (
       <CombatStats actor={model.request.actors[slot]} live={n.inspection[slot]} parts={parts} />
     );
@@ -78,7 +82,14 @@ function Details({
         active.push({
           id: -active.length - 1,
           label: readable(shield.id.replace(/:\d+$/, '')),
-          bonuses: format(shield.remaining_hp) + ' of ' + format(shield.max_hp) + ' shield HP',
+          bonuses:
+            format(shield.remaining_hp) +
+            ' ' +
+            tr('of') +
+            ' ' +
+            format(shield.max_hp) +
+            ' ' +
+            tr('shield HP'),
           remainingUs: left,
         });
     }
@@ -86,18 +97,20 @@ function Details({
   const timers = target ? [] : activeTimers(model, state, slot);
   active.sort(byExpiry);
   return (
-    <aside className="replay-inspector" aria-label="State details">
+    <aside className="replay-inspector" aria-label={tr('State details')}>
       <h3>
-        {title} · {target ? 'Target stats' : 'Combat stats'}
+        {title} · {target ? tr('Target stats') : tr('Combat stats')}
         {!target && expired && (
           <span className="chart-note">
             {' '}
-            · Recorded at {(playback.displayTime(n.time_us) / 1e6).toFixed(3)}s
+            {tr('· Recorded at') + ' '}
+            {fixed(playback.displayTime(n.time_us) / 1e6, 3)}
+            {tr('s')}
           </span>
         )}
       </h3>
       <div className="state-stats">{stats}</div>
-      <h3>Active effects</h3>
+      <h3>{tr('Active effects')}</h3>
       {active.length ? (
         active.map((e) => (
           <div className="state-effect" key={e.id}>
@@ -109,11 +122,11 @@ function Details({
           </div>
         ))
       ) : (
-        <span className="chart-note">No active effects</span>
+        <span className="chart-note">{tr('No active effects')}</span>
       )}
       {!!timers.length && (
         <>
-          <h3>Cooldowns and timers</h3>
+          <h3>{tr('Cooldowns and timers')}</h3>
           {timers.map((t) => (
             <div className="state-effect" key={t.key}>
               <span>{readable(t.key)}</span>
@@ -157,7 +170,7 @@ function StateContents({
   const rowProps = (slot: number) => ({
     'data-selected': open && selected === slot,
     'aria-pressed': choice === slot,
-    title: choice === slot ? 'Unpin and follow the active character' : 'Pin details',
+    title: choice === slot ? tr('Unpin and follow the active character') : tr('Pin details'),
     onClick: () => {
       select(choice === slot ? null : slot);
       setOpen(true);
@@ -165,32 +178,34 @@ function StateContents({
   });
   return (
     <Panel
-      title="Combat state"
+      title={tr('Combat state')}
       className="combat-state"
       titleControl={
         <span className="chart-note">
-          {p.timeLabel} {(p.displayTime(s.time) / 1e6).toFixed(3)}s
+          {p.timeLabel} {fixed(p.displayTime(s.time) / 1e6, 3)}
+          {tr('s')}
           <span aria-live="polite">
-            {last ? ` · ${last.actor} · ${last.action}` : ' · Initial state'}
+            {last ? ` · ${last.actor} · ${last.action}` : ' ' + tr('· Initial state')}
           </span>
-          {n.stamina && ' · Stamina ' + format(fraction(n.stamina.current), 2)}
-          {recovery && ' · Recovery in ' + countdownSeconds(recovery.remainingUs)}
+          {n.stamina && ' ' + tr('· Stamina') + ' ' + format(fraction(n.stamina.current), 2)}
+          {recovery && ' ' + tr('· Recovery in') + ' ' + countdownSeconds(recovery.remainingUs)}
         </span>
       }
       controls={
         <button aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Hide' : 'Show'} details
+          {open ? tr('Hide') : tr('Show')}
+          {' ' + tr('details')}
         </button>
       }
     >
       <div className={open ? 'inspection-grid' : ''}>
-        <div role="group" aria-label="Recorded actor states">
+        <div role="group" aria-label={tr('Recorded actor states')}>
           <div className="state-row state-labels">
-            <span>Character</span>
-            <span>HP</span>
-            <span>Energy</span>
-            <span>Cycle</span>
-            <span>Resources</span>
+            <span>{tr('Character')}</span>
+            <span>{tr('HP')}</span>
+            <span>{tr('Energy')}</span>
+            <span>{tr('Cycle')}</span>
+            <span>{tr('Resources')}</span>
           </div>
           {n.actors.map((a) => {
             const cycle = s.actors[a.slot].cycle;
@@ -205,7 +220,7 @@ function StateContents({
               >
                 <span className="state-who">
                   <Artwork category="characters" id={character?.slug} alt="" />
-                  {english.character(a.character_id)}
+                  {display.character(a.character_id)}
                 </span>
                 <span>
                   <Meter value={a.hp} max={a.hp_max} kind="hp" />
@@ -254,24 +269,28 @@ function StateContents({
               <button key={i} className="state-row state-target" {...rowProps(slot)}>
                 <span className="state-who">
                   <Icon name="targets" />
-                  Target {i + 1}
+                  {tr('Target') + ' '}
+                  {i + 1}
                 </span>
                 <Meter value={t.hp_current} max={t.hp_max} kind="hp" />
                 <span>
                   {b
                     ? broken > 0
-                      ? 'Broken · ' + seconds(broken)
-                      : 'Break ' +
+                      ? tr('Broken ·') + ' ' + seconds(broken)
+                      : tr('Break') +
+                        ' ' +
                         format(fraction(b.gauge), 2) +
-                        ' of ' +
+                        ' ' +
+                        tr('of') +
+                        ' ' +
                         format(fraction(b.capacity), 2)
-                    : 'DEF ' + format(t.defense)}
+                    : tr('DEF') + ' ' + format(t.defense)}
                 </span>
                 <span className="state-resources">
                   {statuses.length === 1
                     ? statuses[0].label + ' · ' + seconds(statuses[0].remainingUs)
                     : statuses.length
-                      ? statuses.length + ' effects'
+                      ? statuses.length + ' ' + plural(statuses.length, 'effect', 'effects')
                       : '—'}
                 </span>
               </button>

@@ -1,16 +1,17 @@
 import { CATALOG } from '../../domain/catalog';
 import { Artwork } from '../../components/ui/Artwork';
 import { format } from '../../components/ui/format';
-import { english } from '../../domain/localization';
+import { fixed, tr } from '../../domain/locale';
+import { display } from '../../domain/localization';
 
 export const tone = (delta: number) => (delta > 0 ? 'plus' : delta < 0 ? 'minus' : 'muted');
 export const signed = (n: number, digits = 0) => {
   if (!n) return '0';
   const value = format(Math.abs(n), Math.abs(n) < 1 ? Math.max(3, digits) : digits);
-  return (n > 0 ? '+' : '−') + (value === '0' ? '<0.001' : value);
+  return (n > 0 ? '+' : '−') + (value === '0' ? '<' + fixed(0.001, 3) : value);
 };
 export const percent = (a: number, b: number) =>
-  a === 0 ? '—' : (b > a ? '+' : b < a ? '−' : '') + Math.abs(((b - a) * 100) / a).toFixed(2) + '%';
+  a === 0 ? '—' : (b > a ? '+' : b < a ? '−' : '') + fixed(Math.abs(((b - a) * 100) / a), 2) + '%';
 const paths = {
   arrow: 'M4 12h16m-7-7 7 7-7 7',
   swap: 'M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4',
@@ -51,7 +52,7 @@ export function Badge({ side }: { side: 'A' | 'B' }) {
 export function Avatar({ id }: { id: string }) {
   const slug = CATALOG.characters.find((c) => c.id === id)?.slug;
   return (
-    <span className="avatar" title={english.character(id)}>
+    <span className="avatar" title={display.character(id)}>
       <Artwork category="characters" id={slug} className={'art ' + slug} alt="" />
     </span>
   );
@@ -83,7 +84,7 @@ export function Segment<T extends string>({
           className={selected === id ? 'on' : ''}
           onClick={() => onChange(id)}
         >
-          {options[id]}
+          {tr(options[id])}
         </button>
       ))}
     </div>

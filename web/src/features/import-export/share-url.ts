@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { SCRIPT_PRESETS } from '../../domain/presets';
 
 export const SHARE_URL_LIMIT = 8_192;
@@ -14,11 +15,11 @@ export function readShareLink(href: string) {
   if (hash.startsWith('#t/')) {
     const id = hash.slice(3);
     const team = SCRIPT_PRESETS.find((preset) => preset.id === id);
-    if (!team) throw new Error('This team link does not match a Team list entry.');
+    if (!team) throw new Error(tr('This team link does not match a Team list entry.'));
     return { kind: 'team', id, source: team.source } as const;
   }
   if (hash.startsWith('#s/')) {
-    if (href.length > SHARE_URL_LIMIT) throw new Error('This script link is too long.');
+    if (href.length > SHARE_URL_LIMIT) throw new Error(tr('This script link is too long.'));
     return { kind: 'script', payload: hash.slice(3) } as const;
   }
   return null;

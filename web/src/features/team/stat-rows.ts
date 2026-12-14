@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { elements } from '../../domain/elements';
 import type { ActorInspection } from '../../domain/contracts/script';
 import type { Ratio } from '../../domain/contracts/scenario';
@@ -64,53 +65,53 @@ export function statRows(actor: ActorInspection, baseline = actor): StatRow[] {
       change,
     });
   };
-  integer('hp', 'HP', s.hp, b.hp);
-  ratio('atk', 'ATK', s.atk, b.atk);
-  integer('def', 'DEF', s.def, b.def);
-  integer('atk', 'Base ATK', s.base_atk, b.base_atk);
-  integer('hp', 'Base HP', s.base_hp, b.base_hp);
-  integer('def', 'Base DEF', s.base_def, b.base_def);
-  ratio('cr', 'CRIT Rate', s.crit_rate, b.crit_rate, 'rate');
-  ratio('cd', 'CRIT DMG', s.crit_damage_bonus, b.crit_damage_bonus, 'bonus');
-  ratio('dmg', 'Universal DMG Bonus', s.damage_bonus, b.damage_bonus, 'bonus');
+  integer('hp', tr('HP'), s.hp, b.hp);
+  ratio('atk', tr('ATK'), s.atk, b.atk);
+  integer('def', tr('DEF'), s.def, b.def);
+  integer('atk', tr('Base ATK'), s.base_atk, b.base_atk);
+  integer('hp', tr('Base HP'), s.base_hp, b.base_hp);
+  integer('def', tr('Base DEF'), s.base_def, b.base_def);
+  ratio('cr', tr('CRIT Rate'), s.crit_rate, b.crit_rate, 'rate');
+  ratio('cd', tr('CRIT DMG'), s.crit_damage_bonus, b.crit_damage_bonus, 'bonus');
+  ratio('dmg', tr('Universal DMG Bonus'), s.damage_bonus, b.damage_bonus, 'bonus');
   for (const [id, label] of elements)
     ratio(
       'dmg',
-      label + ' DMG Bonus',
+      tr('{0} DMG Bonus', tr(label)),
       s.elemental_bonuses?.[id],
       b.elemental_bonuses?.[id],
       'bonus',
     );
-  ratio('heal', 'Outgoing Healing Bonus', s.healing_bonus, b.healing_bonus, 'bonus');
-  ratio('shield', 'Outgoing Shield Bonus', s.shield_bonus, b.shield_bonus, 'bonus');
-  ratio('dmg', 'Mental DMG Bonus', s.mental_damage_bonus, b.mental_damage_bonus, 'bonus');
-  ratio('dmg', 'Cycle Intensity', s.cycle_intensity, b.cycle_intensity);
-  ratio('dmg', 'Break Intensity', s.break_intensity, b.break_intensity);
+  ratio('heal', tr('Outgoing Healing Bonus'), s.healing_bonus, b.healing_bonus, 'bonus');
+  ratio('shield', tr('Outgoing Shield Bonus'), s.shield_bonus, b.shield_bonus, 'bonus');
+  ratio('dmg', tr('Mental DMG Bonus'), s.mental_damage_bonus, b.mental_damage_bonus, 'bonus');
+  ratio('dmg', tr('Cycle Intensity'), s.cycle_intensity, b.cycle_intensity);
+  ratio('dmg', tr('Break Intensity'), s.break_intensity, b.break_intensity);
   ratio(
     'dmg',
-    'Break Efficiency Multiplier',
+    tr('Break Efficiency Multiplier'),
     s.break_efficiency_multiplier,
     b.break_efficiency_multiplier,
     'multiplier',
   );
   ratio(
     'energy',
-    'Charge Efficiency Multiplier',
+    tr('Charge Efficiency Multiplier'),
     actor.charge_efficiency,
     baseline.charge_efficiency,
     'multiplier',
   );
   if (actor.initial_hp !== s.hp || baseline.initial_hp !== b.hp)
-    integer('hp', 'Starting HP', actor.initial_hp, baseline.initial_hp);
+    integer('hp', tr('Starting HP'), actor.initial_hp, baseline.initial_hp);
   integer(
     'energy',
-    'Starting Energy',
+    tr('Starting Energy'),
     actor.initial_energy,
     baseline.initial_energy,
     ' / ' + actor.energy_capacity,
   );
-  integer('dmg', 'Starting Cycle', actor.initial_cycle, baseline.initial_cycle);
+  integer('dmg', tr('Starting Cycle'), actor.initial_cycle, baseline.initial_cycle);
   for (const [id, value] of Object.entries(actor.initial_resources))
-    ratio('energy', 'Initial ' + id, value, baseline.initial_resources[id]);
+    ratio('energy', tr('Initial') + ' ' + id, value, baseline.initial_resources[id]);
   return rows;
 }

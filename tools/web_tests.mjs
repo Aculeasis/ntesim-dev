@@ -28,7 +28,7 @@ export function selectWebTests(root, available, forwarded) {
           throw new Error(`Unknown web test: ${arg}`);
         return relative;
       })
-    : available;
+    : available.filter((file) => file !== "tests/localization.test.ts");
   return {
     tests: [...new Set(tests)],
     flags,

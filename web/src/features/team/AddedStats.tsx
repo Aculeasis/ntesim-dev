@@ -1,3 +1,4 @@
+import { msg, tr } from '../../domain/locale';
 import type { CSSProperties } from 'react';
 import { elementColors } from '../../components/ui/format';
 import { Icon } from '../../components/ui/Artwork';
@@ -8,21 +9,21 @@ type Additions = ActorInspection['additive_stats'];
 type Field = [key: string, label: string, icon: string, percent?: boolean];
 
 const fields: Field[] = [
-  ['hp', 'HP', 'hp'],
-  ['atk', 'ATK', 'atk'],
-  ['def', 'DEF', 'def'],
-  ['hp_percent', 'HP bonus', 'hp', true],
-  ['atk_percent', 'ATK bonus', 'atk', true],
-  ['def_percent', 'DEF bonus', 'def', true],
-  ['crit_rate', 'CRIT Rate', 'cr', true],
-  ['crit_damage_bonus', 'CRIT DMG', 'cd', true],
-  ['charge_efficiency', 'Charge', 'energy', true],
-  ['damage_bonus', 'DMG', 'dmg', true],
-  ['cycle_intensity', 'Cycle Int.', 'dmg'],
-  ['break_intensity', 'Break Int.', 'dmg'],
-  ['mental_damage_bonus', 'Mental DMG', 'dmg', true],
-  ['healing_bonus', 'Healing', 'hp', true],
-  ['shield_bonus', 'Shield', 'def', true],
+  ['hp', msg('HP'), 'hp'],
+  ['atk', msg('ATK'), 'atk'],
+  ['def', msg('DEF'), 'def'],
+  ['hp_percent', msg('HP bonus'), 'hp', true],
+  ['atk_percent', msg('ATK bonus'), 'atk', true],
+  ['def_percent', msg('DEF bonus'), 'def', true],
+  ['crit_rate', msg('CRIT Rate'), 'cr', true],
+  ['crit_damage_bonus', msg('CRIT DMG'), 'cd', true],
+  ['charge_efficiency', msg('Charge'), 'energy', true],
+  ['damage_bonus', msg('DMG'), 'dmg', true],
+  ['cycle_intensity', msg('Cycle Int.'), 'dmg'],
+  ['break_intensity', msg('Break Int.'), 'dmg'],
+  ['mental_damage_bonus', msg('Mental DMG'), 'dmg', true],
+  ['healing_bonus', msg('Healing'), 'hp', true],
+  ['shield_bonus', msg('Shield'), 'def', true],
   ...elements.map<Field>(([, name]) => [name.toLowerCase() + '_bonus', name, 'dmg', true]),
 ];
 
@@ -58,14 +59,16 @@ export function readAdditions(data: FormData): Additions {
       .replace(',', '.');
     if (!text) continue;
     if (text.length > 1000 || !/^(?:\d+\.?\d*|\.\d+|\d+\/[1-9]\d*)$/.test(text))
-      throw new Error(`${label}${percent ? ' %' : ''} needs a nonnegative number or fraction.`);
+      throw new Error(
+        tr('{0}{1} needs a nonnegative number or fraction.', tr(label), percent ? ' %' : ''),
+      );
     const [amount, divisor] = text.split('/');
     const [whole, fraction = ''] = amount.split('.');
     const n = BigInt(whole + fraction);
     const d = divisor ? BigInt(divisor) : 10n ** BigInt(fraction.length);
     const ratio = reduced(n, d * (percent ? 100n : 1n));
     if (ratio.some((part) => part > Number.MAX_SAFE_INTEGER))
-      throw new Error(`${label} exceeds the supported precision.`);
+      throw new Error(tr('{0} exceeds the supported precision.', tr(label)));
     values[key] = ratio.join('/');
   }
   return values;
@@ -73,23 +76,23 @@ export function readAdditions(data: FormData): Additions {
 
 export function AddedStats({ values }: { values: Additions }) {
   return (
-    <section className="added-stats" aria-label="Added stats">
+    <section className="added-stats" aria-label={tr('Added stats')}>
       <header>
-        <strong>Added stats</strong>
-        <span>Leave blank to omit · 0 keeps the stat</span>
+        <strong>{tr('Added stats')}</strong>
+        <span>{tr('Leave blank to omit · 0 keeps the stat')}</span>
       </header>
       <div>
         {fields.map(([key, label, icon, percent]) => (
           <label
             key={key}
-            title={key === 'damage_bonus' ? 'Universal DMG Bonus' : undefined}
+            title={key === 'damage_bonus' ? tr('Universal DMG Bonus') : undefined}
             style={{ '--stat-color': elementColors[label] } as CSSProperties}
           >
             <Icon name={icon} />
-            {label}
+            {tr(label)}
             <input
               name={key}
-              aria-label={label + (percent ? ' %' : '')}
+              aria-label={tr(label) + (percent ? ' %' : '')}
               inputMode="decimal"
               autoComplete="off"
               placeholder="—"

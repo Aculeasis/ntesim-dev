@@ -1,3 +1,4 @@
+import { msg, tr } from '../../domain/locale';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   importFile,
@@ -81,7 +82,11 @@ export function ToolsDialog({
     try {
       await load(file);
     } catch (error) {
-      onError?.(errorMessage(error));
+      onError?.(
+        error instanceof SyntaxError
+          ? msg('Invalid JSON. Check the file contents.')
+          : errorMessage(error),
+      );
     } finally {
       if (input.current) input.current.value = '';
       onClose();
@@ -97,19 +102,19 @@ export function ToolsDialog({
       role="menu"
     >
       <button id="import-btn" role="menuitem" onClick={() => scriptInput.current?.click()}>
-        Load script
+        {tr('Load script')}
       </button>
       <button id="import-report-btn" role="menuitem" onClick={() => reportInput.current?.click()}>
-        Load report
+        {tr('Load report')}
       </button>
       <button id="export-script" role="menuitem" onClick={onExport}>
-        Save script
+        {tr('Save script')}
       </button>
       <button id="copy-script-link" role="menuitem" onClick={onCopyScript}>
-        Copy script link
+        {tr('Copy script link')}
       </button>
       <button id="expand-config" role="menuitem" onClick={onParameters}>
-        Inspect compiled model
+        {tr('Inspect compiled model')}
       </button>
       <input
         ref={scriptInput}

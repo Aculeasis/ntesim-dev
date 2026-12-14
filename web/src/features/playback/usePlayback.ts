@@ -1,3 +1,4 @@
+import { tr, locale } from '../../domain/locale';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LiveProgramDeclarations, ScenarioRequest } from '../../domain/contracts/scenario';
 import type { ScenarioReport } from '../../domain/contracts/report';
@@ -10,7 +11,7 @@ export function usePlayback(
 ) {
   const model = useMemo(
     () => createReplay(request, report, liveProgram),
-    [request, report, liveProgram],
+    [request, report, liveProgram, locale],
   );
   const [cursor, setCursor] = useState({ time: 0, limit: 0 }),
     [playing, setPlaying] = useState(false),
@@ -25,7 +26,7 @@ export function usePlayback(
     setPlaying(false);
     timeRef.current = 0;
     setCursor({ time: 0, limit: 0 });
-  }, [model]);
+  }, [request, report, liveProgram]);
   useEffect(() => {
     if (!visible) setPlaying(false);
   }, [visible]);
@@ -84,7 +85,7 @@ export function usePlayback(
     setTimeBasis,
     displayTime,
     displayHorizon: displayTime(model.horizon),
-    timeLabel: timeBasis === 'relative' ? 'Relative' : 'Absolute',
+    timeLabel: timeBasis === 'relative' ? tr('Relative') : tr('Absolute'),
   };
 }
 export type Playback = ReturnType<typeof usePlayback>;

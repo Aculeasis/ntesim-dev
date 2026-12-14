@@ -1,3 +1,5 @@
+import { duration, plural, tr, locale } from '../domain/locale';
+import { useLanguage } from './LanguageSelector';
 import { ComparePage } from '../features/compare/ComparePage';
 import { useHistory } from '../features/compare/useHistory';
 import { Icon } from '../components/ui/Artwork';
@@ -7,6 +9,7 @@ import { useConfig } from '../features/editor/useConfig';
 import { withoutName } from '../domain/script-name';
 import { ScriptTitle } from '../features/editor/ScriptTitle';
 import { EditorPage } from '../features/editor/EditorPage';
+import { ReferenceProvider } from '../features/editor/LanguageReference';
 import type { EditorHandle } from '../features/editor/CodeEditor';
 import { useSimulation } from '../features/simulation/useSimulation';
 import { RunProgress } from '../features/simulation/RunProgress';
@@ -25,6 +28,7 @@ import { ShareLinkNotice, useShareCopy } from '../features/import-export/ShareLi
 import { makeScriptLink } from '../features/import-export/script-share';
 import { useSharedScenario } from './useSharedScenario';
 export function App() {
+  const languageSelector = useLanguage();
   const config = useConfig(),
     run = useSimulation(),
     editor = useRef<EditorHandle>(null);
@@ -79,9 +83,9 @@ export function App() {
     config.saveSharedDraft();
   };
   return (
-    <>
+    <ReferenceProvider>
       <a className="skip-link" href="#main-content">
-        Skip to simulator
+        {tr('Skip to simulator')}
       </a>
       <UpdateNotice busy={busy} />
       <header className="site-header">
@@ -89,6 +93,7 @@ export function App() {
           <span className="brand-mark">N</span>nte<span>sim</span>
         </a>
         <StudioVersion mobile={config.mobile} wasmBuildTime={config.wasmBuildTime} />
+        {languageSelector}
       </header>
       <main id="main-content" tabIndex={-1}>
         <div className="studio-navigation">
@@ -98,14 +103,14 @@ export function App() {
             aria-haspopup="dialog"
             onClick={() => setDialog({ kind: 'scripts' })}
           >
-            My scripts
+            {tr('My scripts')}
           </button>
           <button
             id="team-list-btn"
             aria-haspopup="dialog"
             onClick={() => setDialog({ kind: 'teams' })}
           >
-            Team list
+            {tr('Team list')}
           </button>
         </div>
         {view !== 'compare' && (
@@ -115,16 +120,19 @@ export function App() {
                 {view === 'config' ? (
                   <ScriptTitle config={config} />
                 ) : (
-                  <h1 id="view-title">{view === 'results' ? 'Simulation results' : 'Replay'}</h1>
+                  <h1 id="view-title">
+                    {view === 'results' ? tr('Simulation results') : tr('Replay')}
+                  </h1>
                 )}
               </div>
               <p className="intro">
                 {view === 'config' && config.compiled && (
                   <span>
-                    {config.compiled.trials.toLocaleString('en')} iterations ·{' '}
+                    {config.compiled.trials.toLocaleString(locale)}
+                    {' ' + plural(config.compiled.trials, 'iteration', 'iterations') + ' ·'}{' '}
                     {config.options?.stop === 'time'
-                      ? config.compiled.request.relative_duration_us / 1e6 + 's'
-                      : 'Victory'}{' '}
+                      ? duration(config.compiled.request.relative_duration_us)
+                      : tr('Victory')}{' '}
                   </span>
                 )}
                 <button
@@ -133,7 +141,7 @@ export function App() {
                   className="text-button"
                   onClick={() => setDialog({ kind: 'language' })}
                 >
-                  Language &amp; supported mechanics
+                  {tr('Language & supported mechanics')}
                 </button>
               </p>
             </div>
@@ -142,9 +150,10 @@ export function App() {
                 <button
                   className="run-issue"
                   onClick={() => editor.current?.reveal(issue.loc)}
-                  aria-label={'Go to error on line ' + issue.loc.line}
+                  aria-label={tr('Go to error on line') + ' ' + issue.loc.line}
                 >
-                  Error · L{issue.loc.line}
+                  {tr('Error · L')}
+                  {issue.loc.line}
                 </button>
               )}
               <button
@@ -152,7 +161,7 @@ export function App() {
                 disabled={!config.options}
                 onClick={() => setDialog({ kind: 'settings' })}
               >
-                Settings
+                {tr('Settings')}
               </button>
               <div className="tools-anchor">
                 <button
@@ -161,7 +170,7 @@ export function App() {
                   aria-expanded={dialog?.kind === 'tools'}
                   onClick={() => setDialog((d) => (d?.kind === 'tools' ? null : { kind: 'tools' }))}
                 >
-                  Menu{' '}
+                  {tr('Menu')}{' '}
                   <span className="dropdown-caret" aria-hidden="true">
                     {toolsPlacement === 'top' && dialog?.kind === 'tools' ? '▴' : '▾'}
                   </span>
@@ -217,12 +226,13 @@ export function App() {
                   disabled={!config.compiled || busy}
                   onClick={start}
                 >
-                  <Icon name="play" /> Run
+                  <Icon name="play" />
+                  {' ' + tr('Run')}
                 </button>
               )}
               {run.status === 'running' && (
                 <button id="stop-btn" onClick={run.cancel}>
-                  ■ Stop
+                  {tr('■ Stop')}
                 </button>
               )}
             </div>
@@ -232,8 +242,10 @@ export function App() {
         {view !== 'compare' && changed && (view !== 'config' || config.compiled) && (
           <div className="stale-note" role="status">
             {view === 'config'
-              ? 'Draft changed · Run to update results.'
-              : 'This run uses a different script. Settings and script actions apply to the draft.'}
+              ? tr('Draft changed · Run to update results.')
+              : tr(
+                  'This run uses a different script. Settings and script actions apply to the draft.',
+                )}
           </div>
         )}
         {view !== 'compare' && !(changed && view === 'config' && run.status === 'completed') && (
@@ -307,7 +319,9 @@ export function App() {
             />
           )}
         </section>
-        <footer>ntesim · Original code and icons MIT · Third-party licenses included</footer>
+        <footer>
+          {tr('ntesim · Original code and icons MIT · Third-party licenses included')}
+        </footer>
       </main>
       <StudioDialogs
         dialog={dialog}
@@ -330,6 +344,6 @@ export function App() {
           }
         }}
       />
-    </>
+    </ReferenceProvider>
   );
 }

@@ -39,16 +39,38 @@ function codecDevSources(): Plugin {
 }
 function languageReference(): Plugin {
   const catalog = path.join(presetDirectory, 'index.json');
+  let dev = false;
   return {
     name: 'ntesim-language-reference',
+    configResolved(config) {
+      dev = config.command === 'serve';
+    },
+    // Keep the hashed module URL available before the first import, even if it fails.
+    load(id) {
+      if (!id.endsWith('.ts?locale-url')) return;
+      const entry = id.slice(0, -'?locale-url'.length);
+      if (dev) {
+        const url = '/' + path.relative(path.join(root, 'web'), entry).replaceAll('\\', '/');
+        return 'export default ' + JSON.stringify(url);
+      }
+      const ref = this.emitFile({ type: 'chunk', id: entry, preserveSignature: 'strict' });
+      return 'export default import.meta.ROLLUP_FILE_URL_' + ref;
+    },
     transform(markdown, id) {
-      if (!id.endsWith('/docs/NTE_DSL.md')) return;
+      if (!/\/docs\/(?:[\w-]+\.)?NTE_DSL\.md$/.test(id)) return;
       this.addWatchFile(catalog);
       const { scripts } = JSON.parse(readFileSync(catalog, 'utf8'));
-      return {
-        code: 'export default ' + JSON.stringify(buildReference(markdown, scripts)),
-        map: null,
-      };
+      try {
+        return {
+          code: 'export default ' + JSON.stringify(buildReference(markdown, scripts)),
+          map: null,
+        };
+      } catch (error) {
+        if (id.endsWith('/docs/NTE_DSL.md')) throw error;
+        // A removed preset can leave an older translation with a stale example link.
+        this.warn(String(error));
+        return 'export default undefined';
+      }
     },
   };
 }
@@ -126,8 +148,19 @@ function offline(): Plugin {
       const source = readFileSync(path.join(root, 'web/offline-worker.template.js'), 'utf8')
         .replace('__CACHE_VERSION__', version)
         .replace(
+          '__OPTIONAL_ASSETS__',
+          JSON.stringify(
+            assets.filter((file) => file.startsWith('assets/locale-')).map((file) => './' + file),
+          ),
+        )
+        .replace(
           '__ASSET_MANIFEST__',
-          JSON.stringify(['./', ...assets.map((file) => './' + file)]),
+          JSON.stringify([
+            './',
+            ...assets
+              .filter((file) => !file.startsWith('assets/locale-'))
+              .map((file) => './' + file),
+          ]),
         );
       writeFileSync(path.join(out, 'sw.js'), source);
     },

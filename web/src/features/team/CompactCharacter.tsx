@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import type { CSSProperties } from 'react';
 import type { TeamActor } from '../../domain/contracts/team-list';
 import { CATALOG } from '../../domain/catalog';
@@ -7,8 +8,8 @@ import { elementColors } from '../../components/ui/format';
 export function CompactCharacter({ actor }: { actor?: TeamActor }) {
   if (!actor)
     return (
-      <div className="compact-character empty-slot" aria-label="Empty slot">
-        <span>Empty slot</span>
+      <div className="compact-character empty-slot" aria-label={tr('Empty slot')}>
+        <span>{tr('Empty slot')}</span>
       </div>
     );
   const character = CATALOG.characters.find((c) => c.id === actor.character_id);
@@ -17,9 +18,17 @@ export function CompactCharacter({ actor }: { actor?: TeamActor }) {
   const set = actor.set;
   const gear = [
     weapon
-      ? `${weaponName} · T${weapon.refinement} · Lvl ${weapon.level}/${weapon.max_level}`
-      : 'No Arc equipped',
-    set ? `${CATALOG.sets[set.id] ?? set.id} · ${set.count}-piece set` : 'No cartridge set',
+      ? tr(
+          '{0} · T{1} · Lvl {2}/{3}',
+          weaponName,
+          weapon.refinement,
+          weapon.level,
+          weapon.max_level,
+        )
+      : tr('No Arc equipped'),
+    set
+      ? tr('{0} · {1}-piece set', CATALOG.sets[set.id] ?? set.id, set.count)
+      : tr('No cartridge set'),
   ].join('\n');
   return (
     <div
@@ -35,11 +44,13 @@ export function CompactCharacter({ actor }: { actor?: TeamActor }) {
       />
       <strong>{character?.name ?? actor.character_id}</strong>
       <small>
-        A{actor.awakening.length} · Lvl {actor.level}
+        A{actor.awakening.length}
+        {' ' + tr('· Lvl') + ' '}
+        {actor.level}
       </small>
       <span className="compact-equipment" tabIndex={0} aria-label={gear} title={gear}>
         {character && (
-          <Artwork category="elements" id={character.element} alt={character.element} />
+          <Artwork category="elements" id={character.element} alt={tr(character.element)} />
         )}
         {weapon && (
           <span>

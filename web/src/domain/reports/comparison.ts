@@ -1,3 +1,4 @@
+import { tr } from '../locale';
 import type { TrialResult } from '../contracts/trials';
 import { sameObservation } from './identity';
 
@@ -121,10 +122,10 @@ export function snapshot(
 ): Snapshot {
   const { aggregate: g, samples, request, compiled } = result;
   if (!eligible(result))
-    throw new Error('Only complete runs with modeled relative DPS can be compared.');
+    throw new Error(tr('Only complete runs with modeled relative DPS can be compared.'));
   const seed = BigInt(request.seed);
   if (samples.some((x, i) => BigInt(x.seed) !== seed + BigInt(i)))
-    throw new Error('Unexpected seed sequence.');
+    throw new Error(tr('Unexpected seed sequence.'));
   const summary: Summary = {
     key,
     name,
@@ -167,14 +168,14 @@ export function snapshot(
 }
 
 export function mismatch(a: Summary, b: Summary): string | null {
-  if (a.engine !== b.engine) return 'Different engine versions';
-  if (a.victory !== b.victory) return 'Different stop conditions';
-  if (a.limit !== b.limit) return 'Different duration limits';
-  if (!sameObservation(a.team, b.team)) return 'Different team or slot order';
-  if (a.targets !== b.targets) return 'Different target counts';
+  if (a.engine !== b.engine) return tr('Different engine versions');
+  if (a.victory !== b.victory) return tr('Different stop conditions');
+  if (a.limit !== b.limit) return tr('Different duration limits');
+  if (!sameObservation(a.team, b.team)) return tr('Different team or slot order');
+  if (a.targets !== b.targets) return tr('Different target counts');
   if (a.context !== b.context)
-    return 'Different targets, starting conditions or combat assumptions';
-  if (a.count !== b.count || a.first !== b.first) return 'Different seed ranges';
+    return tr('Different targets, starting conditions or combat assumptions');
+  if (a.count !== b.count || a.first !== b.first) return tr('Different seed ranges');
   return null;
 }
 

@@ -1,3 +1,4 @@
+import { locale, msg, tr } from '../../domain/locale';
 import { useEffect, useRef, useState } from 'react';
 import type { SimulationState } from '../simulation/useSimulation';
 import {
@@ -71,13 +72,15 @@ export function ReportExport({
     if (pending.current || !run.result || (format === 'png' && busy)) return;
     close();
     setPreparing(true);
-    const clearPending = onPreparing('Preparing report…');
+    const clearPending = onPreparing(msg('Preparing report…'));
     const controller = new AbortController();
     controller.signal.addEventListener('abort', clearPending, { once: true });
     pending.current = controller;
     const identity = current.current;
+    const imageLanguage = locale;
     const stable = () =>
       !controller.signal.aborted &&
+      locale === imageLanguage &&
       current.current.runId === identity.runId &&
       current.current.result === identity.result &&
       !current.current.busy;
@@ -88,7 +91,7 @@ export function ReportExport({
         let image: Blob | undefined;
         if (format === 'png') {
           const region = document.getElementById('report-capture');
-          if (!region) throw new Error('Results image is unavailable.');
+          if (!region) throw new Error(msg('Results image is unavailable.'));
           image = await captureResults(region, stable);
         }
         const container = await reportCodec(
@@ -100,13 +103,14 @@ export function ReportExport({
           downloadFile(generateReportFilename(format), container, 'application/octet-stream');
         else {
           const output = attachPngReport(new Uint8Array(await image!.arrayBuffer()), container);
-          if (!stable()) throw new Error('Results changed while saving the report. Try again.');
+          if (!stable())
+            throw new Error(msg('Results changed while saving the report. Try again.'));
           downloadFile(generateReportFilename(format), output, 'image/png');
         }
       }
     } catch (error) {
       if (!controller.signal.aborted)
-        onError(error instanceof Error ? error.message : 'Report preparation failed.');
+        onError(error instanceof Error ? error.message : msg('Report preparation failed.'));
     } finally {
       clearPending();
       pending.current = null;
@@ -119,7 +123,7 @@ export function ReportExport({
         id="export-report-btn"
         ref={opener}
         disabled={!run.result || preparing}
-        title={!run.result ? 'Run a simulation before saving a report.' : undefined}
+        title={!run.result ? tr('Run a simulation before saving a report.') : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls="report-export-menu"
@@ -131,7 +135,7 @@ export function ReportExport({
           }
         }}
       >
-        Save report{' '}
+        {tr('Save report')}{' '}
         <span className="dropdown-caret" aria-hidden="true">
           {open && placement === 'top' ? '▴' : '▾'}
         </span>
@@ -164,7 +168,7 @@ export function ReportExport({
             JSON
           </button>
           <button id="export-report-nter" role="menuitem" onClick={() => void exportAs('nter')}>
-            Compressed report
+            {tr('Compressed report')}
           </button>
           <button
             id="export-report-png"
@@ -173,11 +177,11 @@ export function ReportExport({
             aria-describedby={busy ? 'report-png-reason' : undefined}
             onClick={() => void exportAs('png')}
           >
-            PNG with report
+            {tr('PNG with report')}
           </button>
           {busy && (
             <p id="report-png-reason">
-              PNG is available when simulation and sample execution finish or stop.
+              {tr('PNG is available when simulation and sample execution finish or stop.')}
             </p>
           )}
         </div>

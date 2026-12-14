@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { useEffect, useRef } from 'react';
 import type { SourceExecution } from '../../domain/contracts/source';
 import type { ReplayEvent } from '../../domain/replay/events';
@@ -24,13 +25,16 @@ export function SourceView({
     <>
       {location && (
         <p className="chart-note">
-          Line {location.line}, column {location.column}
+          {tr('Line') + ' '}
+          {location.line}
+          {tr(', column') + ' '}
+          {location.column}
         </p>
       )}
       <textarea
         className="executed-source"
         ref={area}
-        aria-label="Executed source"
+        aria-label={tr('Executed source')}
         value={execution.source}
         readOnly
         wrap="off"

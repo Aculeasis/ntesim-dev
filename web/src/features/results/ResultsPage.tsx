@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import type { TimeBasis } from '../../domain/contracts/clocks';
 import type { DamageInterval } from '../../domain/replay/events';
 import { useState } from 'react';
@@ -41,17 +42,17 @@ export function ResultsPage({
           onTimeBasisChange={setTimeBasis}
         />
         <div className="two-column report-overview">
-          <Panel title={request.targets.length >= 3 ? undefined : 'Target Information'}>
+          <Panel title={request.targets.length >= 3 ? undefined : tr('Target Information')}>
             <div id="target-information">
               <Targets targets={request.targets} />
             </div>
           </Panel>
           <Panel
-            title="Distribution"
+            title={tr('Distribution')}
             controls={
               <Select
                 id="distribution-type"
-                label="Type"
+                label={tr('Type')}
                 value={distribution}
                 onChange={setDistribution}
                 options={[
@@ -59,8 +60,8 @@ export function ResultsPage({
                   ['eps', 'EPS'],
                   ['hps', 'HPS'],
                   ['shp', 'SHP'],
-                  ['duration', 'Duration'],
-                  ['hits', 'Damage instances'],
+                  ['duration', tr('Duration')],
+                  ['hits', tr('Damage instances')],
                 ]}
               />
             }

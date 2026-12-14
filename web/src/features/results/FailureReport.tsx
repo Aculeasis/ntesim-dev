@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { useState } from 'react';
 import { downloadFile } from '../../infrastructure/storage/files';
 import { errorMessage } from '../../components/ui/format';
@@ -28,7 +29,7 @@ export function FailureReport({
         seed: e.report.seed,
       });
       if (!sameObservation(bundle.report.execution, e))
-        throw new Error('Failure report differs from the recorded execution.');
+        throw new Error(tr('Failure report differs from the recorded execution.'));
       downloadFile('nte-failure-' + e.report.seed + '.json', bundle.report_json);
     } catch (cause) {
       setError(errorMessage(cause));
@@ -37,14 +38,18 @@ export function FailureReport({
     }
   }
   return (
-    <section className="panel" aria-label="Failed trial report">
-      <h2>Failed seed {e.report.seed} · excluded from statistics</h2>
+    <section className="panel" aria-label={tr('Failed trial report')}>
+      <h2>
+        {tr('Failed seed') + ' '}
+        {e.report.seed}
+        {' ' + tr('· excluded from statistics')}
+      </h2>
       <p>
         {e.diagnostic?.code} · {e.diagnostic?.message ?? e.report.halt_diagnostic}
       </p>
       <SourceView execution={e} event={null} />
       <button disabled={busy} onClick={() => void saveFailure()}>
-        Download failure report
+        {tr('Download failure report')}
       </button>
       {error && <p role="alert">{error}</p>}
     </section>

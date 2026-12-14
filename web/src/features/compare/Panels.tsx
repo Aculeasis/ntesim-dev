@@ -1,6 +1,7 @@
+import { msg, tr } from '../../domain/locale';
 import { useState } from 'react';
 import { format } from '../../components/ui/format';
-import { english } from '../../domain/localization';
+import { display } from '../../domain/localization';
 import {
   contributions,
   type Snapshot,
@@ -12,10 +13,10 @@ import { Avatar, Badge, Glyph, Segment, signed, percent, tone } from './parts';
 
 type Pair = { a: Snapshot; b: Snapshot };
 const metrics = {
-  dps: ['Damage per second', 'chart'],
-  damage: ['Total damage', 'target'],
-  hits: ['Damage instances', 'bolt'],
-  duration: ['Time to victory', 'clock'],
+  dps: [msg('Damage per second'), 'chart'],
+  damage: [msg('Total damage'), 'target'],
+  hits: [msg('Damage instances'), 'bolt'],
+  duration: [msg('Time to victory'), 'clock'],
 } as const;
 export function Metrics({ a, b }: Pair) {
   const keys: Measurement[] = ['dps', 'damage', a.summary.victory ? 'duration' : 'hits'];
@@ -31,7 +32,7 @@ export function Metrics({ a, b }: Pair) {
         return (
           <section className="panel" key={key}>
             <div className="between row">
-              <h3>{label}</h3>
+              <h3>{tr(label)}</h3>
               <Glyph name={icon} size={18} />
             </div>
             <div className="main-value">
@@ -68,7 +69,7 @@ function Bar({ delta, scale }: { delta: number; scale: number }) {
     </span>
   );
 }
-const modes = { dps: 'DPS', hits: 'Hits', field: 'Field time' };
+const modes = { dps: 'DPS', hits: msg('Hits'), field: msg('Field time') };
 export function Characters({ a, b }: Pair) {
   const [metric, set] = useState<CharacterMetric>('dps');
   const rows = a.actors
@@ -84,7 +85,10 @@ export function Characters({ a, b }: Pair) {
   return (
     <section className="panel">
       <div className="panel-top">
-        <h2>{modes[metric]} change by character</h2>
+        <h2>
+          {tr(modes[metric])}
+          {' ' + tr('change by character')}
+        </h2>
         <Segment<CharacterMetric> options={modes} selected={metric} onChange={set} />
       </div>
       <div className="impact-list">
@@ -92,10 +96,16 @@ export function Characters({ a, b }: Pair) {
           <div
             className="impact-line"
             key={x.slot}
-            title={`A ${format(x[metric], 3)}${unit} → B ${format(b.actors[x.slot][metric], 3)}${unit}`}
+            title={tr(
+              'A {0}{1} → B {2}{3}',
+              format(x[metric], 3),
+              unit,
+              format(b.actors[x.slot][metric], 3),
+              unit,
+            )}
           >
             <Avatar id={x.character} />
-            <b>{english.character(x.character)}</b>
+            <b>{display.character(x.character)}</b>
             <Bar delta={x.delta} scale={scale} />
             <span className={tone(x.delta)}>
               {signed(x.delta, digits)}
@@ -105,7 +115,10 @@ export function Characters({ a, b }: Pair) {
         ))}
       </div>
       <div className="between row total">
-        <b>Team {metric === 'dps' ? 'DPS' : modes[metric].toLowerCase()}</b>
+        <b>
+          {tr('Team') + ' '}
+          {metric === 'dps' ? 'DPS' : tr(modes[metric]).toLowerCase()}
+        </b>
         <span className={tone(total)}>
           {signed(total, digits)}
           {unit}
@@ -122,23 +135,23 @@ export function Sources({ a, b }: Pair) {
   return (
     <section className="panel">
       <div className="panel-top">
-        <h2>Damage sources</h2>
+        <h2>{tr('Damage sources')}</h2>
         <div className="row">
           <select
             className="btn ghost"
-            aria-label="Filter by character"
+            aria-label={tr('Filter by character')}
             value={slot}
             onChange={(e) => filter(e.target.value)}
           >
-            <option value="">All characters</option>
+            <option value="">{tr('All characters')}</option>
             {a.actors.map((x) => (
               <option key={x.slot} value={x.slot}>
-                {english.character(x.character)}
+                {display.character(x.character)}
               </option>
             ))}
           </select>
           <Segment<'full' | 'comp'>
-            options={{ full: 'Full', comp: 'Comp' }}
+            options={{ full: tr('Full'), comp: tr('Comp') }}
             selected={mode}
             onChange={set}
           />
@@ -149,16 +162,18 @@ export function Sources({ a, b }: Pair) {
           <table className="grid-table">
             <thead>
               <tr>
-                <th>Source</th>
+                <th>{tr('Source')}</th>
                 <th>
-                  <Badge side="A" /> Baseline
+                  <Badge side="A" />
+                  {' ' + tr('Baseline')}
                 </th>
                 <th>
-                  <Badge side="B" /> Run B
+                  <Badge side="B" />
+                  {' ' + tr('Run B')}
                 </th>
-                <th>Δ DPS</th>
-                <th>Change</th>
-                <th className="bar-th">Impact</th>
+                <th>{tr('Δ DPS')}</th>
+                <th>{tr('Change')}</th>
+                <th className="bar-th">{tr('Impact')}</th>
               </tr>
             </thead>
             <tbody>
@@ -170,7 +185,7 @@ export function Sources({ a, b }: Pair) {
                     <td>
                       <span className="label">
                         <Avatar id={id} />
-                        <b>{english.character(id)}</b>
+                        <b>{display.character(id)}</b>
                         <span className="muted">
                           /{' '}
                           {mode === 'comp' ? resolveAbilityTitle(row.ability_id) : sourceLabel(row)}
@@ -191,7 +206,7 @@ export function Sources({ a, b }: Pair) {
           </table>
         </div>
       ) : (
-        <p>No damage sources for this selection.</p>
+        <p>{tr('No damage sources for this selection.')}</p>
       )}
     </section>
   );

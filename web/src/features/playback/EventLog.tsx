@@ -1,3 +1,4 @@
+import { fixed, tr, locale } from '../../domain/locale';
 import {
   useCallback,
   useId,
@@ -8,7 +9,7 @@ import {
   type CSSProperties,
   type UIEvent,
 } from 'react';
-import { english } from '../../domain/localization';
+import { display } from '../../domain/localization';
 import { palette } from '../../components/ui/format';
 import type { ReplayEvent } from '../../domain/replay/events';
 import type { Playback } from './usePlayback';
@@ -48,8 +49,8 @@ function EventLabel({ event, narrow }: { event: ReplayEvent; narrow: boolean }) 
           <span>{subtitle}</span>
           {event.hit && (
             <b>
-              {event.hit.critical ? 'CRIT · ' : ''}
-              {BigInt(event.hit.rounded_damage).toLocaleString()}
+              {event.hit.critical ? tr('CRIT ·') + ' ' : ''}
+              {BigInt(event.hit.rounded_damage).toLocaleString(locale)}
             </b>
           )}
         </small>
@@ -91,10 +92,10 @@ function LogContents({
     () =>
       m.request.actors.map(({ slot, character_id }, i) => ({
         slot,
-        label: english.character(character_id),
+        label: display.character(character_id),
         color: palette[i % 4],
       })),
-    [m.request.actors],
+    [m.request.actors, locale],
   );
   const types = useMemo(() => {
     const categories = new Map<string, keyof typeof logCategories>();
@@ -107,7 +108,7 @@ function LogContents({
     () =>
       Object.entries(logCategories).map(([category, label]) => ({
         category,
-        label,
+        label: tr(label),
         kinds: [...types.keys()]
           .filter((kind) => types.get(kind) === category)
           .sort((a, b) => logTypeLabel(a).localeCompare(logTypeLabel(b))),
@@ -132,13 +133,13 @@ function LogContents({
       if (searchedActor) return e.owner === searchedActor.slot;
       return searchText[e.index].includes(search);
     });
-    let columns = [...actors, { slot: null, label: 'Team / system', color: undefined }];
+    let columns = [...actors, { slot: null, label: tr('Team / system'), color: undefined }];
     if (actor !== 'all' || type !== 'all' || search) {
       const visible = new Set(filtered.map(logSlot));
       columns = columns.filter(({ slot }) => visible.has(slot));
     }
     if (!columns.length || (narrow && columns.length > 1)) {
-      columns = [{ slot: null, label: 'Event', color: undefined }];
+      columns = [{ slot: null, label: tr('Event'), color: undefined }];
     }
     return {
       columns,
@@ -203,42 +204,42 @@ function LogContents({
   const caption = tooltip && logCaption(tooltip.event, true);
 
   return (
-    <Panel title="Combat event log">
+    <Panel title={tr('Combat event log')}>
       <div className="trace-controls">
         <input
           id="trace-search"
           type="search"
-          aria-label="Search combat events"
-          placeholder="Search events…"
+          aria-label={tr('Search combat events')}
+          placeholder={tr('Search events…')}
           value={query}
           onChange={(e) => setFilters({ ...filters, query: e.target.value })}
         />
         <select
           id="trace-actor"
-          aria-label="Filter by actor"
+          aria-label={tr('Filter by actor')}
           value={actor}
           onChange={(e) => setFilters({ ...filters, actor: e.target.value })}
         >
-          <option value="all">All actors</option>
+          <option value="all">{tr('All actors')}</option>
           {actors.map(({ slot, label }) => (
             <option key={slot} value={slot}>
               {label}
             </option>
           ))}
-          <option value="null">Team / system</option>
+          <option value="null">{tr('Team / system')}</option>
         </select>
         <select
           id="trace-kind"
-          aria-label="Filter by event type"
+          aria-label={tr('Filter by event type')}
           value={type}
           onChange={(e) => setFilters({ ...filters, type: e.target.value })}
         >
-          <option value="all">All events</option>
+          <option value="all">{tr('All events')}</option>
           {typeGroups
             .filter(({ kinds }) => kinds.length > 0)
             .map(({ category, label, kinds }) => (
               <optgroup key={category} label={label}>
-                <option value={`group:${category}`}>All {label.toLowerCase()}</option>
+                <option value={`group:${category}`}>{tr('All {0}', label.toLowerCase())}</option>
                 {kinds.map((kind) => (
                   <option key={kind} value={`kind:${kind}`}>
                     {logTypeLabel(kind)}
@@ -254,10 +255,12 @@ function LogContents({
           execution={execution}
           event={current}
           onViewScript={p.playing ? p.toggle : undefined}
-          timestamp={p.timeLabel + ' ' + (p.displayTime(current.time) / 1e6).toFixed(3) + 's'}
+          timestamp={p.timeLabel + ' ' + fixed(p.displayTime(current.time) / 1e6, 3) + tr('s')}
         />
       ) : (
-        <aside className="replay-inspector event-inspector">Select an event to inspect it.</aside>
+        <aside className="replay-inspector event-inspector">
+          {tr('Select an event to inspect it.')}
+        </aside>
       )}
       <div id="combat-timeline" ref={containerRef} onScroll={handleScroll}>
         <div
@@ -270,7 +273,10 @@ function LogContents({
           }
         >
           <div className="sample-log-header">
-            <span>{p.timeLabel} (s)</span>
+            <span>
+              {p.timeLabel}
+              {' ' + tr('(s)')}
+            </span>
             {columns.map(({ slot, label, color }) => (
               <strong key={slot ?? 'global'} style={{ '--actor': color } as CSSProperties}>
                 {label}
@@ -282,7 +288,7 @@ function LogContents({
               {topSpacer > 0 && <div style={{ height: topSpacer }} aria-hidden="true" />}
               {visibleRows.map(({ time, cells, offset, end }) => (
                 <div className="sample-log-row" key={time} style={{ height: end - offset }}>
-                  <time>{(p.displayTime(time) / 1e6).toFixed(3)}</time>
+                  <time>{fixed(p.displayTime(time) / 1e6, 3)}</time>
                   {cells.map((entries, column) => (
                     <div key={columns[column].slot ?? 'global'}>
                       {entries.map((e) => (
@@ -313,7 +319,7 @@ function LogContents({
               {bottomSpacer > 0 && <div style={{ height: bottomSpacer }} aria-hidden="true" />}
             </>
           ) : (
-            <p className="unavailable">No matching events.</p>
+            <p className="unavailable">{tr('No matching events.')}</p>
           )}
         </div>
       </div>
@@ -321,7 +327,7 @@ function LogContents({
         <EventTooltip
           id={tooltipId}
           anchor={tooltip.anchor}
-          timestamp={`${p.timeLabel} ${(p.displayTime(tooltip.event.time) / 1e6).toFixed(3)}s`}
+          timestamp={`${p.timeLabel} ${fixed(p.displayTime(tooltip.event.time) / 1e6, 3)}${tr('s')}`}
           detail={[caption.title, caption.subtitle].filter(Boolean).join(' · ')}
           onClose={hideTooltip}
         />

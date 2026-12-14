@@ -20,8 +20,10 @@ def without_fences(text: str) -> str:
 
 
 def markdown_anchors(text: str) -> set[str]:
-    anchors, counts = set(), {}
-    for heading in re.findall(r"^#{1,6}\s+(.+?)\s*#*\s*$", without_fences(text), re.MULTILINE):
+    text = without_fences(text)
+    anchors = set(re.findall(r'^<a id="([a-z0-9-]+)"></a>$', text, re.MULTILINE))
+    counts = {}
+    for heading in re.findall(r"^#{1,6}\s+(.+?)\s*#*\s*$", text, re.MULTILINE):
         slug = re.sub(r"[^\w\- ]", "", heading.lower()).replace(" ", "-")
         count = counts.get(slug, 0)
         anchors.add(slug + (f"-{count}" if count else ""))

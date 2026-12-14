@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import type { TimeBasis } from '../../domain/contracts/clocks';
 import { distributionModel } from './models';
 import { ChartInspector } from './ChartInspector';
@@ -12,7 +13,7 @@ export function Histogram({
   timeBasis?: TimeBasis;
 }) {
   const m = distributionModel(samples, statKey, timeBasis);
-  if (!m) return <p className="empty-chart">Distribution unavailable for this seed set.</p>;
+  if (!m) return <p className="empty-chart">{tr('Distribution unavailable for this seed set.')}</p>;
   const top = Math.max(...m.bins.map((b) => b.count)),
     step = 10 ** Math.floor(Math.log10(Math.max(1, top / 5))),
     tick = Math.max(
@@ -41,17 +42,23 @@ export function Histogram({
           className="distribution-svg"
           viewBox="0 0 600 290"
           role="img"
-          aria-label={`${unit} distribution: ${m.count} trials, ${m.unique} distinct outcomes`}
+          aria-label={tr(
+            '{0} distribution: {1} trials, {2} distinct outcomes',
+            unit,
+            m.count,
+            m.unique,
+          )}
         >
           <text className="axis-label" x="315" y="20" textAnchor="middle">
-            {unit} Distribution
+            {unit}
+            {' ' + tr('Distribution')}
           </text>
           <text
             className="axis-label"
             transform="translate(17 146) rotate(-90)"
             textAnchor="middle"
           >
-            Number of iterations
+            {tr('Number of iterations')}
           </text>
           {rows.map((v) => (
             <g key={v}>
@@ -62,7 +69,14 @@ export function Histogram({
             </g>
           ))}
           {m.bins.map((b, i) => {
-            const tip = `${b.count} of ${m.count} completed trials (${format((b.count / m.count) * 100, 2)}%)\n${m.constant ? format(m.min, 3) : format(b.low, 3) + ' – ' + format(b.high, 3)} ${unit}`;
+            const tip = tr(
+              '{0} of {1} completed trials ({2}%)\n{3} {4}',
+              b.count,
+              m.count,
+              format((b.count / m.count) * 100, 2),
+              m.constant ? format(m.min, 3) : format(b.low, 3) + ' – ' + format(b.high, 3),
+              unit,
+            );
             return (
               <rect
                 className="hist-bar"
@@ -99,10 +113,18 @@ export function Histogram({
         </svg>
       </ChartInspector>
       <div className="distribution-summary">
-        <span>mean {format(m.mean, 2)} (dashed)</span>
-        <span>median {format(m.p50, 2)}</span>
         <span>
-          IQR {format(m.p25, 2)} – {format(m.p75, 2)}
+          {tr('mean') + ' '}
+          {format(m.mean, 2)}
+          {' ' + tr('(dashed)')}
+        </span>
+        <span>
+          {tr('median') + ' '}
+          {format(m.p50, 2)}
+        </span>
+        <span>
+          {tr('IQR') + ' '}
+          {format(m.p25, 2)} – {format(m.p75, 2)}
         </span>
       </div>
     </>

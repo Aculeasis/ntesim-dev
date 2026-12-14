@@ -1,3 +1,4 @@
+import { plural, tr } from '../../domain/locale';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
 import {
@@ -37,7 +38,7 @@ export function TeamListDialog({
   const entries = filterTeams(TEAM_CATALOG.entries, filters);
   const counts = teamCharacterCounts(entries);
   return (
-    <Dialog id="team-list-dialog" title="Team list" onClose={onClose} customHeading>
+    <Dialog id="team-list-dialog" title={tr('Team list')} onClose={onClose} customHeading>
       <div
         className="team-list-content"
         onKeyDown={(event) => {
@@ -50,11 +51,11 @@ export function TeamListDialog({
         }}
       >
         <header className="team-list-header">
-          <h2 id="team-list-dialog-title">Team list</h2>
+          <h2 id="team-list-dialog-title">{tr('Team list')}</h2>
           <input
             type="search"
-            aria-label="Search characters"
-            placeholder="Search characters…"
+            aria-label={tr('Search characters')}
+            placeholder={tr('Search characters…')}
             value={filters.query}
             onChange={(event) => onFilters({ ...filters, query: event.target.value })}
           />
@@ -67,7 +68,7 @@ export function TeamListDialog({
                 aria-controls="roster-picker"
                 onClick={() => setPicker(picker === mode ? null : mode)}
               >
-                {mode === 'include' ? 'Include' : 'Exclude'}{' '}
+                {mode === 'include' ? tr('Include') : tr('Exclude')}{' '}
                 <span className="filter-count">{filters[mode].length}</span>
               </button>
             ))}
@@ -82,17 +83,18 @@ export function TeamListDialog({
           </div>
           <button
             className="dialog-close team-list-close"
-            aria-label="Close Team list"
+            aria-label={tr('Close Team list')}
             onClick={onClose}
           >
             ×
           </button>
         </header>
         <div className="team-list-meta" role="status">
-          {entries.length} teams
+          {entries.length}
+          {' ' + plural(entries.length, 'team', 'teams')}
           {busy
-            ? ' · Stop or finish the current execution to load a team.'
-            : ' · Select a team to open its scenario'}
+            ? ' ' + tr('· Stop or finish the current execution to load a team.')
+            : ' ' + tr('· Select a team to open its scenario')}
         </div>
         <div className="team-list-rows">
           {entries.map((entry) => (
@@ -108,7 +110,7 @@ export function TeamListDialog({
           ))}
           {!entries.length && (
             <p className="team-list-empty" role="status">
-              No teams match your search and filters.
+              {tr('No teams match your search and filters.')}
             </p>
           )}
         </div>

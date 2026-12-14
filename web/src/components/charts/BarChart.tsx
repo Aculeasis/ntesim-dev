@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import type { CSSProperties } from 'react';
 import { format, palette } from '../ui/format';
 import { barScale, type BarRow } from './models';
@@ -12,7 +13,7 @@ export function BarChart({
 }) {
   const scale = barScale(rows, max);
   if (!rows.length)
-    return <p className="empty-chart">No delivered observations for this selection.</p>;
+    return <p className="empty-chart">{tr('No delivered observations for this selection.')}</p>;
   return (
     <div className="bar-chart">
       {rows.map((r, i) => (
@@ -48,15 +49,19 @@ export function BarChart({
                 {r.name} {unit}
               </strong>
               <br />
-              mean {format(r.value, 2)}
+              {tr('mean') + ' '}
+              {format(r.value, 2)}
               {r.min !== undefined && (
                 <>
                   <br />
-                  min {format(r.min, 2)}
+                  {tr('min') + ' '}
+                  {format(r.min, 2)}
                   <br />
-                  max {format(r.max, 2)}
+                  {tr('max') + ' '}
+                  {format(r.max, 2)}
                   <br />
-                  std {format(r.std, 2)}
+                  {tr('std') + ' '}
+                  {format(r.std, 2)}
                 </>
               )}
               {r.detail && (

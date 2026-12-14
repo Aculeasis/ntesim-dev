@@ -1,18 +1,18 @@
+import { duration, tr, locale } from '../../domain/locale';
 import { useEffect, useRef, useState } from 'react';
 import { format } from '../../components/ui/format';
-import { english } from '../../domain/localization';
+import { display } from '../../domain/localization';
 import { mismatch } from '../../domain/reports/comparison';
 import type { HistoryState } from './useHistory';
 import { Badge, Faces, Glyph, percent, tone } from './parts';
 
-const when = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-});
-
 export function RunPicker({ history, side }: { history: HistoryState; side: 'A' | 'B' }) {
+  const when = new Intl.DateTimeFormat(locale === 'en' ? 'en-GB' : locale, {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
   const { a, b, rows, following } = history;
   const baseline = side === 'A',
     current = baseline ? a : b;
@@ -40,7 +40,7 @@ export function RunPicker({ history, side }: { history: HistoryState; side: 'A' 
         (row) =>
           (baseline || !compatible || !a || !mismatch(a, row)) &&
           (!needle ||
-            [row.name, '#' + row.id, ...row.team.map((id) => english.character(id))]
+            [row.name, '#' + row.id, ...row.team.map((id) => display.character(id))]
               .join(' ')
               .toLowerCase()
               .includes(needle)),
@@ -74,9 +74,11 @@ export function RunPicker({ history, side }: { history: HistoryState; side: 'A' 
       >
         <Badge side={side} />
         <span className="run-copy">
-          <small>{baseline ? 'Pinned baseline' : following ? 'Current run' : 'Selected run'}</small>
+          <small>
+            {baseline ? tr('Pinned baseline') : following ? tr('Current run') : tr('Selected run')}
+          </small>
           <strong title={current?.name}>
-            {current?.name ?? (baseline ? 'Choose baseline' : 'Choose another run')}
+            {current?.name ?? (baseline ? tr('Choose baseline') : tr('Choose another run'))}
           </strong>
           {current && <em>#{current.id}</em>}
         </span>
@@ -86,14 +88,14 @@ export function RunPicker({ history, side }: { history: HistoryState; side: 'A' 
       {open && (
         <div className="rec-pop" id={'history-' + side}>
           <div className="rec-head">
-            <h2>Run history</h2>
+            <h2>{tr('Run history')}</h2>
             <label className="rec-search">
               <Glyph name="search" />
               <input
                 type="search"
                 autoFocus
-                aria-label="Find a run"
-                placeholder="Find a run"
+                aria-label={tr('Find a run')}
+                placeholder={tr('Find a run')}
                 value={query}
                 onChange={(e) => {
                   search(e.target.value);
@@ -111,14 +113,19 @@ export function RunPicker({ history, side }: { history: HistoryState; side: 'A' 
               onClick={() => void history.selectB(following && b ? b.id : null)}
             >
               <Glyph name="refresh" />
-              Follow latest completed run
+              {tr('Follow latest completed run')}
               <i />
             </button>
           )}
           <div className="rec-label">
-            <span>Most recent</span>
-            <span>Mean DPS</span>
-            {!baseline && a && <span>vs A · #{a.id}</span>}
+            <span>{tr('Most recent')}</span>
+            <span>{tr('Mean DPS')}</span>
+            {!baseline && a && (
+              <span>
+                {tr('vs A · #')}
+                {a.id}
+              </span>
+            )}
           </div>
           <div className="rec-rows" key={query + compatible}>
             {found.slice(0, limit).map((row) => {
@@ -144,13 +151,14 @@ export function RunPicker({ history, side }: { history: HistoryState; side: 'A' 
                       <b>{row.name}</b>
                       {(opposite || row === rows[0]) && (
                         <span className="rec-tag">
-                          {opposite ? (baseline ? 'Run B' : 'Baseline A') : 'Latest'}
+                          {opposite ? (baseline ? tr('Run B') : tr('Baseline A')) : tr('Latest')}
                         </span>
                       )}
                     </span>
                     <small>
-                      #{row.id} · {when.format(row.time)} · {format(row.count)} × {row.limit / 1e6}s
-                      {row.victory ? ' · Victory' : ''}
+                      #{row.id} · {when.format(row.time)} · {format(row.count)} ×{' '}
+                      {duration(row.limit)}
+                      {row.victory ? ' ' + tr('· Victory') : ''}
                     </small>
                     {issue && <small>{issue}</small>}
                   </span>
@@ -166,22 +174,24 @@ export function RunPicker({ history, side }: { history: HistoryState; side: 'A' 
             })}
             {found.length > limit && (
               <button className="rec-more" onClick={() => more(limit + 40)}>
-                Show more
+                {tr('Show more')}
               </button>
             )}
-            {!found.length && <p>No matching runs</p>}
+            {!found.length && <p>{tr('No matching runs')}</p>}
           </div>
           <div className="rec-foot">
             {baseline ? (
-              'Select a run to pin as A'
+              tr('Select a run to pin as A')
             ) : (
               <button aria-pressed={compatible} onClick={() => filter(!compatible)}>
                 <Glyph name="filter" />
-                {compatible ? 'Matching conditions and seeds' : 'All runs'}
+                {compatible ? tr('Matching conditions and seeds') : tr('All runs')}
               </button>
             )}
             <span>
-              {found.length} of {rows.length}
+              {found.length}
+              {' ' + tr('of') + ' '}
+              {rows.length}
             </span>
           </div>
         </div>

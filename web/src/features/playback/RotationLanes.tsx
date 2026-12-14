@@ -1,5 +1,6 @@
+import { plural, fixed, msg, tr } from '../../domain/locale';
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { english } from '../../domain/localization';
+import { display } from '../../domain/localization';
 import type { ReplayEvent } from '../../domain/replay/events';
 import { palette, format } from '../../components/ui/format';
 import type { Playback } from './usePlayback';
@@ -10,11 +11,11 @@ import { ChoicePopover } from '../../components/ui/ChoicePopover';
 import { clipSpan, markerLayout } from './markerLayout';
 
 const markerLabels = {
-  A: 'Normal attack',
-  S: 'Skill',
-  B: 'Ultimate',
+  A: msg('Normal attack'),
+  S: msg('Skill'),
+  B: msg('Ultimate'),
   Q: 'QTE',
-  '·': 'Other actions',
+  '·': msg('Other actions'),
 };
 type Marker = keyof typeof markerLabels;
 
@@ -66,6 +67,7 @@ function LaneContents({
     anchor: HTMLButtonElement;
     color: string;
   } | null>(null);
+  useLayoutEffect(() => pick(null), [m.events]);
   const span = Math.min(displayHorizon, range.length);
   const from = Math.min(range.start, displayHorizon - span),
     to = from + span;
@@ -153,17 +155,21 @@ function LaneContents({
     return () => observer.disconnect();
   }, [m]);
   return (
-    <div className="rotation-lanes" role="group" aria-label={`${p.timeLabel} rotation timeline`}>
+    <div
+      className="rotation-lanes"
+      role="group"
+      aria-label={tr('{0} rotation timeline', p.timeLabel)}
+    >
       <ReplayWindow playback={p} from={from} to={to} change={change} />
       {legend.length > 0 && (
-        <div className="rotation-legend" role="group" aria-label="Timeline action types">
+        <div className="rotation-legend" role="group" aria-label={tr('Timeline action types')}>
           <label className="compact-actions">
             <input
               type="checkbox"
               checked={compact}
               onChange={(e) => setCompact(e.target.checked)}
             />
-            Group dense actions
+            {tr('Group dense actions')}
           </label>
           {legend.map((marker) => (
             <label key={marker}>
@@ -178,11 +184,11 @@ function LaneContents({
                 }}
               />
               <span aria-hidden="true">{marker}</span>
-              {markerLabels[marker]}
+              {tr(markerLabels[marker])}
             </label>
           ))}
           {lanes.some((lane) => lane.layout.groups.some((group) => group.indices.length > 1)) && (
-            <span className="group-help">Numbers open grouped actions</span>
+            <span className="group-help">{tr('Numbers open grouped actions')}</span>
           )}
         </div>
       )}
@@ -191,7 +197,8 @@ function LaneContents({
         <div>
           {(span > 0 ? (width < 400 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]) : [0]).map((f) => (
             <span key={f} style={{ left: `${f * 100}%` }}>
-              {format((from + span * f) / 1e6, span < 1e6 ? 6 : 2)}s
+              {format((from + span * f) / 1e6, span < 1e6 ? 6 : 2)}
+              {tr('s')}
             </span>
           ))}
         </div>
@@ -200,7 +207,7 @@ function LaneContents({
         const { markers, layout, segments } = lanes[i];
         return (
           <div className="rotation-row" key={a.slot}>
-            <span>{english.character(a.character_id)}</span>
+            <span>{display.character(a.character_id)}</span>
             <div
               ref={i === 0 ? track : undefined}
               className="rotation-track"
@@ -214,7 +221,11 @@ function LaneContents({
                       key={`pause-${index}`}
                       className="timer-pause-segment"
                       style={clipSpan(start, end, from, to) ?? undefined}
-                      title={`Relative timer paused: absolute ${(start / 1e6).toFixed(3)}–${(end / 1e6).toFixed(3)}s`}
+                      title={tr(
+                        'Relative timer paused: absolute {0}–{1}s',
+                        fixed(start / 1e6, 3),
+                        fixed(end / 1e6, 3),
+                      )}
                     />
                   ))}
               {segments
@@ -224,7 +235,7 @@ function LaneContents({
                     className="field-segment"
                     key={i}
                     style={clipSpan(start, end, from, to) ?? undefined}
-                    title={`On field ${(start / 1e6).toFixed(3)}–${(end / 1e6).toFixed(3)}s`}
+                    title={tr('On field {0}–{1}s', fixed(start / 1e6, 3), fixed(end / 1e6, 3))}
                   />
                 ))}
               {layout.groups.map(({ first, row, indices }) => {
@@ -232,8 +243,16 @@ function LaneContents({
                 const group = indices.map((index) => markers[index].event);
                 const multiple = group.length > 1;
                 const label = multiple
-                  ? group.length + ' actions · ' + e.actor + ' · ' + format(time / 1e6, 3) + 's'
-                  : e.actor + ' · ' + e.action + ' · ' + format(time / 1e6, 3) + 's';
+                  ? group.length +
+                    ' ' +
+                    plural(group.length, 'action', 'actions') +
+                    ' ·' +
+                    ' ' +
+                    e.actor +
+                    ' · ' +
+                    format(time / 1e6, 3) +
+                    tr('s')
+                  : e.actor + ' · ' + e.action + ' · ' + format(time / 1e6, 3) + tr('s');
                 return (
                   <button
                     className={
@@ -273,12 +292,17 @@ function LaneContents({
         <ChoicePopover
           className="action-options"
           anchor={picked.anchor}
-          label="Grouped actions"
+          label={tr('Grouped actions')}
           onClose={() => pick(null)}
         >
           <header>
-            {picked.events[0].actor} · Absolute time
-            <button type="button" aria-label="Close grouped actions" onClick={() => pick(null)}>
+            {picked.events[0].actor}
+            {' ' + tr('· Absolute time')}
+            <button
+              type="button"
+              aria-label={tr('Close grouped actions')}
+              onClick={() => pick(null)}
+            >
               ×
             </button>
           </header>
@@ -292,8 +316,11 @@ function LaneContents({
                 pick(null);
               }}
             >
-              <b title={markerLabels[actionMarker(e)]}>{actionMarker(e)}</b>
-              <time>{(e.time / 1e6).toFixed(6)}s</time>
+              <b title={tr(markerLabels[actionMarker(e)])}>{actionMarker(e)}</b>
+              <time>
+                {fixed(e.time / 1e6, 6)}
+                {tr('s')}
+              </time>
               <span>{e.action}</span>
               <small>#{e.index + 1}</small>
             </button>

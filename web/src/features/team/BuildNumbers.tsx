@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import { useState } from 'react';
 
 export function NumberInput({
@@ -31,7 +32,7 @@ export function NumberInput({
         {levels && (
           <button
             type="button"
-            aria-label={label + ' minus 10'}
+            aria-label={label + ' ' + tr('minus 10')}
             disabled={Number(text) <= min}
             onClick={() => step(-10)}
           >
@@ -59,7 +60,7 @@ export function NumberInput({
         {levels && (
           <button
             type="button"
-            aria-label={label + ' plus 10'}
+            aria-label={label + ' ' + tr('plus 10')}
             disabled={Number(text) >= max}
             onClick={() => step(10)}
           >
@@ -91,7 +92,7 @@ export function LevelFields({
     <>
       <NumberInput
         name={weapon ? 'weaponLevel' : 'level'}
-        label={weapon ? 'Weapon level' : 'Level'}
+        label={weapon ? tr('Weapon level') : tr('Level')}
         value={current}
         max={validCap(limit) ? Number(limit) : 80}
         focus={focus}
@@ -102,7 +103,7 @@ export function LevelFields({
       />
       <NumberInput
         name={weapon ? 'weaponCap' : 'cap'}
-        label={weapon ? 'Weapon cap' : 'Level cap'}
+        label={weapon ? tr('Weapon cap') : tr('Level cap')}
         value={limit}
         max={80}
         cap

@@ -24,6 +24,7 @@
 @import './studio-workspace.css';
 @import './studio-build.css';
 @import './studio-shell.css';
+@import './studio-locale.css';
 @import './studio-choices.css';
 @import './compare-base.css';
 @import './compare-panels.css';

@@ -69,7 +69,7 @@ function walk(dir) {
       : [path.relative(root, path.join(dir, e.name)).replaceAll('\\', '/')],
   );
 }
-for (const file of walk(root).filter((f) => f !== 'sw.js'))
+for (const file of walk(root).filter((f) => f !== 'sw.js' && !f.startsWith('assets/locale-')))
   assert.ok(stores.get(current).has(origin + '/' + file), 'Manifest omits ' + file);
 assert.ok([...stores.get(current).keys()].some((k) => k.endsWith('.wasm')));
 const wasmUrls = [...stores.get(current).keys()].filter((k) => k.endsWith('.wasm'));

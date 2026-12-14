@@ -1,3 +1,5 @@
+import { teamLabel } from '../../domain/team-list';
+import { tr } from '../../domain/locale';
 import type { TeamEntry } from '../../domain/contracts/team-list';
 import { CompactCharacter } from './CompactCharacter';
 import { format } from '../../components/ui/format';
@@ -13,6 +15,7 @@ export function TeamListRow({
   onSelect: () => void;
   onCopy: () => void;
 }) {
+  const label = teamLabel(entry.label);
   return (
     <article
       className="team-list-row"
@@ -22,8 +25,8 @@ export function TeamListRow({
           onSelect();
       }}
     >
-      <button className="team-row-select" disabled={busy} aria-label={`Load ${entry.label}`}>
-        <span className="team-row-label">{entry.label}</span>
+      <button className="team-row-select" disabled={busy} aria-label={tr('Load {0}', label)}>
+        <span className="team-row-label">{label}</span>
       </button>
       <div className="team-row-cards">
         {Array.from({ length: 4 }, (_, i) => (
@@ -32,8 +35,10 @@ export function TeamListRow({
       </div>
       <div className="team-row-side">
         <div className="team-row-dps">
-          <strong>{entry.dps.status === 'ready' ? format(entry.dps.mean) : 'Unavailable'}</strong>
-          <small>{entry.dps.status === 'ready' ? 'DPS' : 'DPS unavailable'}</small>
+          <strong>
+            {entry.dps.status === 'ready' ? format(entry.dps.mean) : tr('Unavailable')}
+          </strong>
+          <small>{entry.dps.status === 'ready' ? 'DPS' : tr('DPS unavailable')}</small>
           {entry.dps.status === 'unavailable' && (
             <small className="team-dps-reason">{entry.dps.reason}</small>
           )}
@@ -41,8 +46,8 @@ export function TeamListRow({
         <button
           type="button"
           className="team-row-copy"
-          aria-label={`Copy team link for ${entry.label}`}
-          title="Copy team link"
+          aria-label={tr('Copy team link for {0}', label)}
+          title={tr('Copy team link')}
           onClick={(event) => {
             event.stopPropagation();
             onCopy();

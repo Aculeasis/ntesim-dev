@@ -1,10 +1,11 @@
+import { msg, tr } from '../domain/locale';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { errorMessage } from '../components/ui/format';
 import type { ConfigState } from '../features/editor/useConfig';
 import { openScriptPayload } from '../features/import-export/script-share';
 import { readShareLink } from '../features/import-export/share-url';
 
-const busyMessage = 'Finish or stop the current execution, then open the share link again.';
+const busyMessage = msg('Finish or stop the current execution, then open the share link again.');
 
 export function useSharedScenario(
   config: ConfigState,
@@ -40,14 +41,14 @@ export function useSharedScenario(
           return;
         }
         if (latest.current.busy) {
-          latest.current.onError(busyMessage);
+          latest.current.onError(tr(busyMessage));
           return;
         }
         const source =
           share.kind === 'team' ? share.source : await openScriptPayload(share.payload, signal);
         if (!isCurrent()) return;
         if (latest.current.busy) {
-          latest.current.onError(busyMessage);
+          latest.current.onError(tr(busyMessage));
           return;
         }
         latest.current.config.openSharedDraft(source, share.kind === 'team' ? share.id : undefined);

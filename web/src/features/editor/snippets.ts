@@ -1,11 +1,13 @@
 export interface SearchItem {
   name: string;
+  original?: string;
   id?: string;
   category?: string;
   description: string;
   code: string;
 }
-import { CATALOG } from '../../domain/catalog';
+import { tr } from '../../domain/locale';
+import { CATALOG, originalCatalog } from '../../domain/catalog';
 
 const CONTEMPLATIVE_CAT_EQUIPMENT = 'chiz add weapon=fork_mamen refine=1 fons=1000000;';
 
@@ -58,7 +60,8 @@ export function buildSearchItems(category: string, query = ''): SearchItem[] {
   if (category === 'characters') {
     items = CATALOG.characters.map((c) => ({
       name: c.name,
-      description: `${c.element} · ${c.slug}`,
+      original: originalCatalog.characters.find((x) => x.id === c.id)?.name,
+      description: `${tr(c.element)} · ${c.slug}`,
       id: c.slug,
       category,
       code: `${c.slug} char lvl=80/80 awakening=0 talent=8,8,8 qte=8;`,
@@ -69,23 +72,31 @@ export function buildSearchItems(category: string, query = ''): SearchItem[] {
       const scriptId =
         category === 'weapons'
           ? id.slice('weapon:'.length)
-          : name.toLowerCase().replace(/[^a-z0-9]/g, '');
+          : originalCatalog.sets[id].toLowerCase().replace(/[^a-z0-9]/g, '');
       const equipment =
         category === 'weapons' ? `weapon=${scriptId} refine=5` : `cartridge=${scriptId} count=4`;
       const code =
         id === 'weapon:fork_mamen' ? CONTEMPLATIVE_CAT_EQUIPMENT : `mint add ${equipment};`;
-      return { name, id, category, description: scriptId, code };
+      return {
+        name,
+        original: originalCatalog.weapons[id] ?? originalCatalog.sets[id],
+        id,
+        category,
+        description: scriptId,
+        code,
+      };
     });
   } else {
     items = (CODE_SNIPPETS[category] || []).map(([name, code]) => ({
-      name,
+      name: tr(name),
+      original: name,
       code,
       description: code,
     }));
   }
 
   const matches = items.filter((x) =>
-    (x.name + ' ' + x.description + ' ' + (x.id || '')).toLowerCase().includes(q),
+    [x.name, x.original, x.description, x.id].join(' ').toLowerCase().includes(q),
   );
   if (category === 'characters' || category === 'weapons' || category === 'cartridges') {
     matches.sort((a, b) => a.name.localeCompare(b.name));

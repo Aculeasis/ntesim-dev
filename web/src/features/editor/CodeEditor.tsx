@@ -1,3 +1,4 @@
+import { tr } from '../../domain/locale';
 import {
   forwardRef,
   useImperativeHandle,
@@ -130,7 +131,7 @@ export const CodeEditor = forwardRef<
           <textarea
             ref={input}
             id="script-input"
-            aria-label="Simulation configuration"
+            aria-label={tr('Simulation configuration')}
             aria-invalid={!!diagnostic}
             aria-describedby={diagnostic ? 'diagnostics' : undefined}
             autoCapitalize="off"
@@ -169,7 +170,10 @@ export const CodeEditor = forwardRef<
       </div>
       <div className="editor-status">
         <span id="cursor-status">
-          Ln {cursor.line} · Col {cursor.column}
+          {tr('Ln') + ' '}
+          {cursor.line}
+          {' ' + tr('· Col') + ' '}
+          {cursor.column}
         </span>
         <span>NTE DSL</span>
       </div>
