@@ -1,6 +1,6 @@
 # OpenSpec capabilities
 
-Use [Direct or OpenSpec](../docs/DEVELOPMENT.md#direct-workflow) according to the change. Start at the affected requirement below.
+Choose [Direct or OpenSpec](../docs/DEVELOPMENT.md#direct-workflow). Find the capability below and read the affected requirement with its scenarios.
 
 - `spec.md` owns observable guarantees and representative scenarios. Keep implementation details and lists of tests in code.
 - Add a `reference.md` only for material with a separate use, such as a wire format, numerical method or API. Link to it from the requirement. User syntax belongs in the [DSL guide](../docs/NTE_DSL.md).
@@ -31,4 +31,4 @@ Use [Direct or OpenSpec](../docs/DEVELOPMENT.md#direct-workflow) according to th
 | Bounded synthetic search | [synthetic-search](specs/synthetic-search/spec.md) |
 | Repository workflow | [development-workflow](specs/development-workflow/spec.md) |
 
-Generated workflow instructions retain [OpenSpec attribution](THIRD_PARTY_NOTICES.md).
+The project skills retain [OpenSpec attribution](THIRD_PARTY_NOTICES.md).

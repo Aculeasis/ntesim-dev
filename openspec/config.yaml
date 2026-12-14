@@ -1,28 +1,28 @@
 schema: spec-driven
 
 context: |
-  Follow AGENTS.md for product boundaries, documentation and checks. Write
-  change artifacts in English. Use python tools/openspec.py for CLI commands.
-  Read only the relevant active requirements. Link to the owning format,
-  user guide or mechanics evidence. Leave accurate documents untouched.
+  Follow AGENTS.md for product boundaries, documentation and checks.
+  Use the OpenSpec workflow in docs/DEVELOPMENT.md for the requested scope.
+  Write change artifacts in English. Use python tools/openspec.py for CLI commands.
+  Read only the relevant active requirements. Leave accurate documents untouched.
   Rust owns simulation behavior across CLI and WASM. TypeScript owns
   presentation and transport. Update affected consumers and tests together.
 
 rules:
   proposal:
-    - State scope, observable outcome and affected capabilities; avoid phase campaigns.
+    - State the scope, observable outcome and affected capabilities of the selected change.
   specs:
-    - Preserve full existing scenarios in MODIFIED blocks.
-    - Keep requirements behavioral; put implementation choices in design.md.
+    - Include the full requirement and all its scenarios in each MODIFIED block, even unchanged ones.
+    - Describe observable behavior with concrete scenarios. Put implementation choices in design.md.
     - Retain applicable assumptions, incomplete-result behavior and exact units.
-    - Link detailed references and mechanics evidence rather than duplicating them.
+    - Link to the owning format, user guide or mechanics evidence.
   design:
     - Identify affected Rust, native, WASM, Worker and UI boundaries as applicable.
-    - Preserve useful rationale; remove obsolete documents and repair their consumers.
+    - Preserve useful rationale. Remove obsolete documents and repair their consumers.
   tasks:
     - Each task names a concrete completion check or delivered artifact.
-    - Reuse existing coverage; add tests only for a distinct meaningful risk.
-    - Include focused checks and python tools/checkpoint.py run before delivery.
+    - Reuse existing coverage. Add tests for uncovered risks.
+    - Include focused checks. Leave archive and the final checkpoint outside the checklist.
 
 operations:
   apply:
@@ -31,4 +31,4 @@ operations:
       - Continue authorized implementation and keep the selected change resumable.
   archive:
     guidance:
-      - Archive after tasks and applicable checks are complete; synchronize deltas.
+      - Follow the pre-archive checks and final checkpoint in docs/DEVELOPMENT.md#openspec-workflow.

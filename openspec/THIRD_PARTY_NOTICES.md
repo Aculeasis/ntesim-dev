@@ -1,9 +1,8 @@
 # OpenSpec tooling attribution
 
-The generated Codex skills under `.agents/skills/openspec-*/` are generated from
-[OpenSpec](https://github.com/Fission-AI/OpenSpec), version 1.16.1. The CLI itself
-is installed as a development dependency in the ignored cache, not embedded in
-the simulator runtime. Generated workflow instructions retain this license:
+The Codex skills under `.agents/skills/openspec-*/` adapt the workflows from
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) 1.16.1 for ntesim. The CLI
+is a development dependency installed in the ignored cache.
 
 ```text
 MIT License

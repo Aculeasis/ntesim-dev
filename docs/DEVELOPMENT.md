@@ -8,24 +8,29 @@ Use this path for audits, documentation, behavior-preserving refactors and local
 
 ## OpenSpec workflow
 
-Use a tracked change for new capabilities or mechanics, decisions between competing models and material changes to behavior, public contracts, architecture or tooling. Install the [pinned CLI](../tools/openspec.py) with Node ≥22.12 and npm. The wrapper uses `cache/openspec-cli/`. Run generated skill commands through it with unchanged arguments.
+Use a tracked change for new capabilities or mechanics, decisions between competing models and material changes to behavior, public contracts, architecture or tooling. The [wrapper](../tools/openspec.py) installs the pinned CLI in `cache/openspec-cli/` with Node ≥22.12 and npm. Use it for all OpenSpec commands.
 
 ```sh
 python tools/openspec.py setup
 python tools/openspec.py view
 ```
 
-1. Resume the selected `openspec/changes/<name>/`. Keep proposal, design, deltas and verifiable tasks together. Record progress in `tasks.md`. `$openspec-propose` plans the work. `$openspec-apply-change` implements it when authorized.
-2. Write observable requirements and concrete scenarios. Include the entire requirement and its scenarios under `MODIFIED`. For tracked work without behavioral changes, set `skip_specs: true` in `.openspec.yaml`.
-3. Update affected consumers and tests. Correct any affected public guidance. Check the change before archiving. For an authorized full lifecycle, run the following after all tasks pass. Replace `CHANGE` with its name.
+Resume the selected change in `openspec/changes/`. Replace `CHANGE` below with its name.
+
+1. Plan with `$openspec-propose` using the [artifact rules](../openspec/config.yaml). For work without behavioral changes, set `skip_specs: true` in `.openspec.yaml`. For a **plan-only request**, finish with `python tools/openspec.py validate CHANGE --type change --strict --no-interactive`.
+2. When authorized, implement with `$openspec-apply-change`. Update affected consumers and public guidance. Review new, changed and retained scenarios against the implementation and tests. Run [affected checks](#choosing-checks) and mark tasks in `tasks.md` as you verify them.
+3. When the request includes delivery, continue through archive and checkpoint without another approval. At each stage, fix local failures and rerun affected checks.
+
+Archive only after affected checks and strict validation pass and apply instructions report `state: all_done` and `progress.remaining: 0`. `status.isComplete` only describes artifact readiness.
 
 ```sh
+python tools/openspec.py instructions apply --change CHANGE --json
 python tools/openspec.py validate --all --strict --no-interactive --concurrency 4
-python tools/openspec.py archive CHANGE --yes
-python tools/checkpoint.py run
 ```
 
-Archive synchronizes deltas. Checkpoint validates active specs and archived tasks on the final tree. Regenerate the tracked skills when upgrading the CLI pin.
+Run `python tools/openspec.py archive CHANGE --yes` to synchronize deltas and archive the change. Review the final diff, including the synchronized specs, then run `python tools/checkpoint.py run` on that tree.
+
+When upgrading the CLI pin, generate upstream skills in `cache/` and merge relevant changes into `.agents/skills/` to preserve local adaptations.
 
 ## Adding a mechanic
 

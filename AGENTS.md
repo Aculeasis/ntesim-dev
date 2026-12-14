@@ -1,12 +1,40 @@
 # ntesim agent guide
 
+ntesim simulates combat in Neverness to Everness so players can reproduce and compare team DPS from shared scripts.
+
 Follow human instructions first. Ask only about material ambiguity or required permissions. Write source and docs in English. Read `.local/AGENTS.md` if present. Keep private settings and grants [local](docs/DEVELOPMENT.md#local-configuration).
+
+## Project map
+
+```text
+crates/
+  contracts/       Shared types and wire formats
+  core/            Combat clock, event queue and common combat rules
+  data/            Typed tables and stat projection
+  content/         Builds, DSL execution, characters and equipment
+  research/        Trials, comparisons, search and profiling
+  cli/             Native commands
+  wasm/            Browser bindings
+web/src/           Studio UI, Worker and WASM integration
+web/tests/         Studio and browser integration tests
+presets/           Studio, native and research presets
+examples/          Sample scripts, requests and baselines
+docs/              Architecture, development and user guides
+docs/mechanics/    Sources, assumptions and independent calculations
+openspec/specs/    Accepted requirements and scenarios
+openspec/changes/  Active changes and their archive
+.agents/skills/    OpenSpec and localization workflows
+tools/             Build, validation and development commands
+tests/             Repository and tooling tests
+cache/             Local inputs, scratch files and receipts
+target/            Build artifacts
+```
 
 ## Workflow
 
 - Author [Studio UI](docs/WEB_ARCHITECTURE.md#studio-localization) and DSL help in English. Only refresh translations and run localization checks on request via [update-localization](.agents/skills/update-localization/SKILL.md).
 - Use [Direct](docs/DEVELOPMENT.md#direct-workflow) for maintenance and local fixes, including corrections to known mechanics within an established contract. Track material findings separately and continue independent cleanup.
-- Use [OpenSpec](docs/DEVELOPMENT.md#openspec-workflow) for selected changes, new capabilities or mechanics, unresolved modeling choices and material changes to behavior, contracts, architecture or tooling. Resume the selected change. Run skill commands via `python tools/openspec.py` with the same arguments. Use `view` for progress and `tasks.md` as the only checklist. Archive after checks.
+- Use [OpenSpec](docs/DEVELOPMENT.md#openspec-workflow) for selected changes, new capabilities or mechanics, unresolved modeling choices and material changes to behavior, contracts, architecture or tooling. Resume the selected change. Use `python tools/openspec.py view` for progress and `tasks.md` as the only checklist. Archive completed changes after checks.
 
 ## Documentation
 
@@ -16,11 +44,11 @@ Read only relevant sections. Change a document when a claim becomes wrong or a n
 
 [Rust](docs/ARCHITECTURE.md#content-ownership) owns CLI and WASM behavior. Keep core independent of content. [TypeScript](docs/WEB_ARCHITECTURE.md) owns presentation and integration. Update contracts, consumers and tests together without compatibility shims.
 
-One shareable script defines builds, options, actions and anonymous stationary dummies. All eligible targets are in range, subject to owner rules and caps. Exclude enemy catalogs, AI and geometry. Author console stats via `add stats`. Only declared set effects apply automatically.
+One shareable `.nte` script defines builds, options, actions and anonymous stationary dummies. All eligible targets are in range, subject to owner rules and caps. Exclude enemy catalogs, AI and geometry. Author console stats via `add stats`. Only declared set effects apply automatically.
 
-Use consumed typed Rust constants and exact units. Reserve JSON for transport and export. Never run game code or untrusted acquisition scripts. Record evidence, assumptions, uncertainty and independent calculations in the [mechanics card](docs/mechanics/README.md). For new or revised kits, source each [follow-up gate](docs/mechanics/shared/action-timing.md#follow-up-inputs) by outgoing action, next input and owner state. Document uncertain fallbacks.
+Store mechanics data in typed Rust constants used by the simulator. Keep units exact. Reserve JSON for transport and export. Never run game code or untrusted acquisition scripts. Record evidence, assumptions, uncertainty and independent calculations in the [mechanics card](docs/mechanics/README.md). For new or revised kits, source each [follow-up gate](docs/mechanics/shared/action-timing.md#follow-up-inputs) by outgoing action, next input and owner state. Document uncertain fallbacks.
 
-Preserve real combat time, deterministic causality and RNG, continuing state and explicit admission. Execute supported rules and report reached unsupported dependencies. Exclude unsupported damage and incomplete runs from successful comparisons.
+Preserve real combat time and causality. Keep event order and RNG deterministic. Carry state across actions and check input admission explicitly. Execute supported rules and report unsupported dependencies when execution reaches them. Exclude unsupported damage and incomplete runs from successful comparisons.
 
 ## Checks and delivery
 
