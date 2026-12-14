@@ -231,6 +231,70 @@ if active { finish(); }"""
                 self.assertEqual(list(new_matches([("copy.ts", copy)], [], owner)),
                                  [(("copy.ts", 1, 3), ("owner.tsx", 1, 3), "same structure after renaming")])
 
+    def test_js_tables_keep_keys_and_data_but_allow_a_renamed_binding(self):
+        for key, value, other_value in [("key{}", "'label{}'", "'value{}'"),
+                                         ('"key{}"', "{}", "9{}"), ("key{}", "-{}", "-9{}"),
+                                         ("key{}", "true", "false")]:
+            with self.subTest(key=key, value=value):
+                def table(binding, data):
+                    rows = ", ".join(f"{key.format(i)}: {data.format(i)}" for i in range(25))
+                    return f"const {binding} = {{ {rows} }};"
+
+                owner = [("a.js", table("lookup", value))]
+                copy = table("mapping", value)
+                for other in (copy.replace("key", "field"), table("mapping", other_value)):
+                    self.assertEqual(list(new_matches([("b.ts", other)], [], owner)), [])
+                self.assertTrue(list(new_matches([("b.ts", copy)], [], owner)))
+
+    def test_js_local_renames_keep_typed_parameters_callbacks_and_comparisons(self):
+        source = """function convert(row: { amount: number }, apply: (n: number) => number) {
+    const raw = row.amount;
+    const capped = raw < limit ? raw : 100;
+    return { result: apply(capped) };
+}"""
+        copy = source.replace("row", "input").replace("apply", "scale").replace("raw", "amount")
+        owner = [("a.ts", source)]
+        self.assertEqual(list(new_matches([("b.ts", copy)], [], owner)),
+                         [(("b.ts", 1, 5), ("a.ts", 1, 5), "same structure after renaming")])
+        other = copy.replace("result:", "discount:")
+        self.assertEqual(list(new_matches([("b.ts", other)], [], owner)), [])
+
+    def test_js_different_fields_are_not_local_renames(self):
+        for selector in (".field{}", "?.field{}", "['field{}']"):
+            with self.subTest(selector=selector):
+                fields = [selector.format(i) for i in range(8)]
+                source = "".join(f"if (row{field} !== undefined) out.push(row{field});\n"
+                                 for field in fields)
+                owner = [("a.mjs", source)]
+                self.assertEqual(list(new_matches(owner, [], [])), [])
+                copy = source.replace("row", "item").replace("out", "items")
+                other = copy.replace("field", "other")
+                self.assertEqual(list(new_matches([("b.ts", other)], [], owner)), [])
+                self.assertTrue(list(new_matches([("b.ts", copy)], [], owner)))
+
+    def test_js_wrappers_keep_their_component_and_operation(self):
+        for expr, target in [("render(<Panel item={row} />)", "Panel"),
+                             ("<Panel>{row}</Panel>", "Panel"),
+                             ("encode(row)", "encode"), ("codec.encode(row)", "encode")]:
+            with self.subTest(expr=expr):
+                source = "function draw(row: Item): Result { return " + expr + "; }"
+                owner = [("a.tsx", source)]
+                copy = source.replace("draw", "paint").replace("row", "record")
+                other = copy.replace(target, "Other")
+                self.assertEqual(list(new_matches([("b.tsx", other)], [], owner)), [])
+                self.assertTrue(list(new_matches([("b.tsx", copy)], [], owner)))
+
+    def test_overlapping_windows_need_distinct_token_occurrences(self):
+        # Twelve statements fit one full window and part of another.
+        statement = "sink.push(read(x));"
+        for separator in (" ", "\n"):
+            with self.subTest(separator=separator):
+                source = (statement + separator) * 12
+                owner = [("a.js", source)]
+                self.assertEqual(list(new_matches(owner, [], [])), [])
+                self.assertTrue(list(new_matches([("a.js", source * 2)], owner, [])))
+                self.assertTrue(list(new_matches([("b.js", source)], [], owner)))
+
     def test_css_advisory_skips_import_lists_but_indexes_following_rules(self):
         imports = "".join(f'@import "./style-{i}.css";\n' for i in range(24))
         self.assertEqual(list(new_matches([("index.css", imports)], [], [])), [])

@@ -61,12 +61,55 @@ def rust_diagnostic(words, i):
     return callee >= 2 and words[callee - 2:callee] == ("Err", "(")
 
 
+def js_properties(words):
+    """Keep object keys and scalar data, but not parameter names or ternary operands."""
+    stack = []
+    for i, word in enumerate(words):
+        if word in ("(", "[", "{"):
+            stack.append(word)
+        elif word in (")", "]", "}") and stack:
+            stack.pop()
+        elif word == ":" and i and (not stack or stack[-1] == "{"):
+            # A statement window can start at the first key inside the object.
+            if i > 1 and words[i - 2] not in ("{", ","):
+                continue
+            yield i - 1
+            value = i + 1
+            if value < len(words) and words[value] == "-":
+                value += 1
+            if value < len(words) and (words[value][0] in "\"'`" or words[value][0].isdigit()):
+                yield value
+
+
+def js_identity(words, i, names):
+    """Keep selectors and operation identities distinct from local bindings."""
+    word = words[i]
+    prev = words[i - 1] if i else ""
+    following = words[i + 1] if i + 1 < len(words) else ""
+    if not word.isidentifier():
+        return prev == "[" and (word[0] in "\"'`" or word[0].isdigit())
+    if prev == ".":
+        return True
+    # A JSX tag can follow an expression boundary. Keep comparisons like
+    # `left < right` eligible for renaming on both sides.
+    if prev == "<" and (i == 1 or words[i - 2] in ("return", "(", "[", "{", "=", ">", "?", ":", ",")):
+        return True
+    if i >= 2 and words[i - 2:i] == ("<", "/"):
+        return True
+    # Retain external callees, but allow a declared callback to be renamed.
+    return following == "(" and prev != "function" and word not in names
+
+
 def match_key(lang, words):
     names = {}
     shape = []
+    properties = set(js_properties(words)) if lang == "js" and ":" in words else ()
     for i, word in enumerate(words):
         # A different field or qualified operation is not a renamed local.
-        if word.isidentifier() and word not in KEYWORDS:
+        if lang == "js" and (i in properties or js_identity(words, i, names)):
+            if word[0].isdigit():
+                word = word.replace("_", "")
+        elif word.isidentifier() and word not in KEYWORDS:
             qualified = lang == "rust" and (
                 (i >= 1 and words[i - 1] == ".") or (i >= 2 and words[i - 2:i] == (":", ":"))
             )
@@ -200,7 +243,7 @@ def rust_pattern_lists(words):
                 start, guard = i + 1, None
 
 
-def spans(path, text):
+def spans(path, text, anchors=None):
     """Index overlapping statement windows and smaller function definitions."""
     lang = language(path)
     if lang is None:
@@ -218,6 +261,7 @@ def spans(path, text):
     if lang == "python":
         ends = {node.lineno: node.end_lineno for node in ast.walk(ast.parse(text))
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    last_end = {}
     for i, word in enumerate(words):
         definition = word in ("fn", "def", "function")
         if not definition and i and words[i - 1] not in (";", "{", "}") and word not in ("let", "const", "if", "return"):
@@ -255,8 +299,17 @@ def spans(path, text):
             chunk = original[first:end]
         if definition and len(chunk) < 16:
             continue
+        chunk = tuple(chunk)
+        if anchors is not None and match_key(lang, chunk[:10]) not in anchors:
+            continue
+        key = match_key(lang, chunk)
+        # A sliding window cannot be a second copy of its own suffix. Count
+        # disjoint occurrences by token offsets, even on a single source line.
+        if first < last_end.get(key, 0):
+            continue
+        last_end[key] = end
         location = (path, stream[first][1], stream[end - 1][2])
-        yield (lang, tuple(chunk)), location
+        yield key, location, chunk
 
 
 def split_members(items, old):
@@ -289,14 +342,13 @@ def new_matches(changed, previous, unchanged):
     """Inputs yield (path, source) pairs. Only grow the index for changed spans."""
     current = defaultdict(list)
     for path, text in changed:
-        for (lang, words), location in spans(path, text):
-            current[match_key(lang, words)].append((location, words))
+        for key, location, words in spans(path, text):
+            current[key].append((location, words))
     if not current:
         return
     previous_members = defaultdict(Counter)
     for path, text in previous:
-        for (lang, words), _ in spans(path, text):
-            key = match_key(lang, words)
+        for key, _, words in spans(path, text):
             if key in current:
                 previous_members[key][path, words] += 1
 
@@ -315,11 +367,9 @@ def new_matches(changed, previous, unchanged):
     anchors = {match_key(lang, words[:10]) for (lang, _), items in added.items()
                for _, words in items[:1]}
     for path, text in unchanged:
-        for (lang, words), location in spans(path, text):
-            if match_key(lang, words[:10]) in anchors:
-                key = match_key(lang, words)
-                if key in added:
-                    owners.setdefault(key, (location, words))
+        for key, location, words in spans(path, text, anchors):
+            if key in added:
+                owners.setdefault(key, (location, words))
     for key, items in added.items():
         # If both copies are new, compare the second with the first.
         owner, original = owners.get(key, items[0])
