@@ -10,6 +10,9 @@ pub(crate) mod skill;
 pub(crate) mod support;
 pub(crate) mod timing;
 
+// Perfect Evade and QTE spheres share the box limit.
+const MAX_TARGETS: usize = 10;
+
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {
         "GA_Sagiri_Melee" => Some("GE_Player_Sagiri_Melee1_Damage"),

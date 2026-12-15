@@ -162,11 +162,12 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let mut groups = BTreeMap::new();
     for &(effect, delay) in variant.packets() {
         groups.insert(
-            ctx.schedule_native_aoe_group(
+            ctx.schedule_native_autonomous_capped_aoe_packet(
                 effect,
                 ctx.time_us
                     .checked_add(delay)
                     .ok_or("Zankou Skill hit overflow")?,
+                super::parameters::BOX_TARGET_CAP,
             )?,
             delay,
         );

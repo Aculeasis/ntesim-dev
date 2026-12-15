@@ -48,6 +48,11 @@ impl PreparedExecution {
         let remaining = request
             .relative_duration_us
             .saturating_sub(self.state.mode_clock.relative_us());
+        // An already-issued callback can open a pause at the endpoint.
+        // Settle its equal-time children without extending the completed run.
+        if remaining == 0 {
+            return Ok(now);
+        }
         if self.state.mode_clock.is_paused()
             || remaining > request.absolute_limit_us.saturating_sub(now)
         {

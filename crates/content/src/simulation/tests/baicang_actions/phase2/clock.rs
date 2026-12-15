@@ -76,7 +76,7 @@ fn fourth_normal_jump_keeps_the_delivered_hit_and_its_delayed_pause() {
 }
 
 #[test]
-fn riposte_skill_cancel_keeps_bless_and_drops_the_unreleased_hit() {
+fn riposte_skill_cancel_drops_the_unreleased_hit_and_its_bless() {
     let mut req = scenario();
     req.actions.clear();
     dodge(&mut req);
@@ -85,7 +85,7 @@ fn riposte_skill_cancel_keeps_bless_and_drops_the_unreleased_hit() {
     assert!(times(&report, "GE_Player_Cang_PerfectEvadeAttack_Damage").is_empty());
     assert_eq!(times(&report, "GE_Player_Cang_SkillA_Damage"), [716_576]);
     assert_eq!(report["combat_stamina"]["total_spent"], json!("15/1"));
-    assert_eq!(report["final_actor_states"][0]["hp"], 9409);
+    assert_eq!(report["final_actor_states"][0]["hp"], 9700);
 }
 
 #[test]

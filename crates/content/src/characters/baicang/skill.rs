@@ -198,7 +198,7 @@ fn handle_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         super::timing::primary(ctx, 216_575, 974_591)?;
         let t2 = ctx.hit_time_us.saturating_add(6);
         ctx.schedule_native_child_packet("GE_Player_Cang_SkillA_Damage2", ctx.target_index, t2)?;
-        let t3 = ctx.hit_time_us.saturating_add(108);
+        let t3 = ctx.hit_time_us.saturating_add(109);
         ctx.schedule_native_child_packet("GE_Player_Cang_SkillA_Damage2", ctx.target_index, t3)?;
         let exp_t = ctx.hit_time_us.saturating_add(300_000);
         ctx.schedule_native_child_packet("GE_Player_Cang_SkillA_Damage1", ctx.target_index, exp_t)?;

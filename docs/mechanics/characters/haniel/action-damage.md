@@ -46,10 +46,9 @@ The October player `Haniel_melee_001..004` and `Haniel_Appear_Melee` sections co
 
 The model uses the same section window for the live `.haniel.normal` query and the actual press. The exported `EndLink.LinkValue` closes the four windows at 894491, 620063, 1116806 and 699438 µs, and the entry window at 894491 µs. The model treats that end as exclusive. For Normal2 a delayed press can still select Normal3 at 620062 µs. At 620063 µs admission rejects the press on recovery grounds. The next opportunity is the ordinary 722267 µs boundary. These coordinates assume rate-one playback.
 
-Times are seconds from action input, except Plunge, which starts from the
-authored landing. The recovery columns exclude connected-hit pauses. Most
-packets reach all living dummies. Ace Sweep hits one target, QTE hits up to
-12, and Cannon uses the recipient rules below.
+Haniel uses the [default box limit](../../shared/dummy-targets.md#recipient-caps). This covers Normals, Plunge, both Skill contacts, Ensemble, Burst, Symphony and each Cannon ricochet. `Branch` limits the Cannon primary and Ace Sweep to one target. `QTE` allows 12. Enhanced Hootie follows its consuming hit. Aimed boxes use primary-first order and autonomous boxes use declaration order. Normal 4 can land 40 hits for `4 × 0.979 = 3.916` Energy before efficiency.
+
+Times are seconds from input or authored Plunge landing. Recovery excludes connected-hit pauses.
 
 | Action | Hit or state change | Base recovery | Special input gate |
 | --- | --- | ---: | --- |
@@ -64,8 +63,8 @@ packets reach all living dummies. Ace Sweep hits one target, QTE hits up to
 | Plunge | 0.065670 after landing | 0.175616 after landing |  |
 | Ace Sweep | 0.400000 | 0.957007 | Skill or Jump from montage start |
 | QTE | 0.708202 | 1.177904 |  |
-| Front Dodge |  | 0.836769 fallback |  |
-| Back Dodge |  | 1.005710 fallback |  |
+| Front Dodge |  | 0.370901 | Skill from montage start, Jump 0.119728 |
+| Back Dodge |  | 0.384428 | Skill from montage start, Jump 0.169636 |
 | Front Critical Dodge |  | 0.836769 | Skill 0.333611, Jump 0.094234, Riposte 0.250000 |
 | Back Critical Dodge |  | 1.005710 | Skill 0.494283, Jump from montage start, Riposte 0.500000 |
 
@@ -81,10 +80,12 @@ and treats the ends at 0.992028 and 0.999802 s as exclusive. The client also
 serializes a 0.033 s transition delay. Its relationship to the buffered
 press and the first frame of `Atk` remains unresolved. The simulated
 Riposte starts on the admitted tap. The ordinary `GA_Haniel_Evade` selects
-`Haniel_evadeforward` and `Haniel_evadeback`. Those montages are absent
-from the saved selection, so ordinary Dodge uses the existing recovery
-fallback for each direction. The front Critical Dodge's `Falling` gate
-does not establish the initiation timing of an authored Plunge.
+`Haniel_evadeforward` and `Haniel_evadeback`. The current Global montages
+in `020_haniel_1/animation/Skill` supply the ordinary `BP_CanBreakSkill`
+Skill, Jump and AnySkill openings above. Normal and Burst use AnySkill.
+The front `MeleePre` and back `Melee1` jump sections leave the native
+section selection and delay unresolved. The front Critical Dodge's
+`Falling` gate does not establish the initiation timing of an authored Plunge.
 
 `char_Haniel_skill_perfectattack_Montage` has a Jump/Skill notify at the
 start in addition to the later 0.514085 s Move/Skill/Jump notify. The model
@@ -119,17 +120,27 @@ already launched Cannon lineage follow their own lifetimes off field.
 - Skill cooldown starts 0.684620 s into the cast and lasts 20 s, or 16 s
   with A6. An interruption before that marker starts a 3 s cooldown.
   Burst pays its cost and starts its 20 s cooldown at commitment.
-- Dodge requires authored stamina, costs 15, has a 0.9 s cooldown and
-  delays stamina regeneration by 2 s. A successful Critical Dodge arms
+- Both `GA_Haniel_Evade` transitions require `Buff_ExtremeEvade`. At unit cost, a [paid Critical Dodge](../../shared/energy-and-gauges.md#account-stamina) takes stamina from 20 to 5 and back to 20. Success arms
   one tap Basic replacement for its direction's section window. Another
   admitted action, forced interruption or field exit clears it. An
   authored successful parry during a paid Dodge arms the modeled response
   after 0.02 s and uses ordinary recovery when no Critical Dodge window
   applies.
 - Plunge requires authored descent time and a height fraction `h` in
-  `[0, 1]`. Its coefficient is multiplied by `1 + h`. A qualifying
+  `[0, 1]`. Its coefficient is multiplied by `1 + h`.
+  `GE_Player_Haniel_Airattack_Damage` carries both
+  `State.Damage.Branch.AirAttack` and `State.Damage.Melee`. Gear checking
+  the latter applies even though the packet retains category X. A qualifying
   reaction switch into Haniel spends the outgoing actor's 100 Cycle and
   selects one QTE.
+
+### Incoming damage
+
+The [simulator ignores these client immunity windows](../../shared/incoming-damage-harness.md#scope-of-scripted-hits).
+
+- `GA_Haniel_Evade` and `GA_Haniel020_PerfectEvade` use the [shared Dodge windows](../../shared/incoming-damage-harness.md#immunity-and-field-exit). Neither removes protection on ability exit, so Jump and Skill preserve the deadline.
+- Ace Sweep grants `Buff_ExtremeEvade_Property_Long` on `Melee.2` at entry until cancellation, recovery or 1 s. `Atk` lacks `Common.EndAbilitySkill` and `BP_TriggerEndAbilityEffect` at 0.625986 s has no confirmed removal binding. A miss ends protection at 0.957007 s. A hit takes 1.254007 s, so protection expires first.
+- QTE inherits `GA_QTEBase` immunity. Burst uses `Buff_FemaleUltraSkill_ImmunDam`. Interruption or `Common.EndAbilitySkill` ends protection at or before 1.165357 and 4.237614 montage seconds respectively. QTE contact delays removal to `1.165357 + 0.210 = 1.375357 s`. Burst's earlier `EndAbilitySkill1` has a different tag.
 
 ### Paranormal Cannon
 
@@ -168,8 +179,8 @@ pause. Hootie and Ace follow their own lifetimes. See [shared clock rules](../..
   lifetime. Each Ensemble during Ace also triggers Symphony and replaces
   one nonstacking 3 s token. The next positive active direct hit on a
   surviving target spends it and adds one Haniel-owned packet. The token
-  follows the active actor and can outlast Ace. A4 doubles its coefficient
-  when Haniel both triggers Ensemble and lands the consuming hit.
+  follows the active actor and can outlast Ace. A4 applies when Haniel
+  both triggers Ensemble and lands the consuming hit.
 - Hootie and Ace give separate additive flat ATK auras to the team. Each
   snapshots Haniel's weapon-inclusive base ATK times
   `(9 + effective talent level) / 100`, using Skill for Hootie and Burst
@@ -204,7 +215,7 @@ expires. Scripts may preload it with `start_plot`. Live counters are
 | A1 | Raises the Plot Armor and Cannon ricochet caps to six. |
 | A2 | Extends Hootie by 4 s. |
 | A3 | Gives Haniel +20 percentage points of Crit Rate during Ace. |
-| A4 | Doubles the qualifying Enhanced Hootie coefficient. |
+| A4 | Adds 100 percentage points of damage bonus to the qualifying Enhanced Hootie packet. |
 | A5 | Gives Haniel +30 percentage points of Psyche DMG bonus during Ace. |
 | A6 | Subtracts 4 s from the full Skill cooldown. |
 | R3 | Adds one talent level to Normal, Skill and Burst, including their derivatives. Support talent is separate. |
@@ -212,6 +223,13 @@ expires. Scripts may preload it with `start_plot`. Live counters are
 
 A1–A6 follow the selected effect IDs. R3 and R6 depend on the count of
 selected effects.
+
+In the current Global `GE_Player_Haniel_UltraSkill_Extra_Damage`,
+`CustomApplicationModifierInfos[0]` requires `Con_Haniel_Lv4` and adds
+`DT_HanielEffectFigure.Haniel_Level4_Up` (1.0) to `DamageUpGeneralBase`.
+With only A5's 30% Psyche bonus and A4, a level 8 Enhanced Hootie uses
+0.514 × (1 + 0.30 + 1) = 1.1822 × ATK before other zones. The English
+and Chinese `GA_Haniel_star4_des` describe the owner conditions.
 
 ## Model limits
 

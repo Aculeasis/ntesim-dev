@@ -21,7 +21,10 @@ Group ONE, with no character exclusivity.
 
 ## Open questions
 
-The shared main cue leaves native off-field hit attribution, multiple-wearer behavior and ICD handling on switches unresolved.
+The simulator applies stacks after damage at the hit timestamp. The client
+cues include a 0.1 s delay before checking each cooldown. The native delay
+clock, overlapping callbacks, switches during that delay and interactions
+between multiple wearers remain unresolved.
 
 ## Refinement scaling
 
@@ -55,18 +58,18 @@ stage at its level cap.
 
 ## Client evidence
 
-The PC_140 / logic 566459 assets apply additive `DamageUpPsycheBase` through
+The rank buffs apply additive `DamageUpPsycheBase` through
 `Buff_Fork_BitGame2_FrontEffectMain` and `FrontEffect`. They inherit an
 infinite duration, the stack effect has a cap of ten, and finishing the main
 effect clears its stacks. The active refinement's root cleans up both front
 effects and `BackEffectShare`. The latter is a one-stack, aggregate-by-target
-effect with no serialized stat modifier. `weapons.bit_game_v1` uses the description and its 0.3 s
-literal for those modeled trigger and reset rules.
+effect with no serialized stat modifier.
+
+Both cues check cooldowns after `HTDelay(0.1)`. Neither switch branch explicitly clears them.
+
+- `GC_Buff_Fork_BitGame2` requires the off-field wearer as instigator. After checking `Buff_Fork_BitGame2_CD`, it grants `BackEffect2` to the active ally and starts the wearer's 2 s cooldown. Baseline `BackEffect1` and earned `BackEffect2` aggregate by target at caps of one and four. Switching allies transfers stacks. Returning to the wearer clears both bonuses.
+- `GC_Buff_Fork_BitGame2_FrontEffect` checks `IsUsingMelee` before the delay, then `CD2` and `GetGEDamageType` before granting the stack and 0.3 s cooldown. Both localized descriptions require Psyche Basic Attacks. Native classification of delayed and secondary hits remains unclear.
 
 ## Checks and calculations
 
-The [continuing Hootie fixture](../../../../examples/bitgame-hootie-cycles.nte)
-checks that two-target Ensemble packets each grant a single off-field stack
-and re-entering Haniel clears the first cycle's stacks. The
-[Haniel Ace fixture](../../../../examples/haniel-ace-ensemble.nte) also
-exercises the matching-element bonus on owned Skill and Ultimate packets.
+In the [Hootie rotation](../../../../examples/bitgame-hootie-cycles.nte), Ensemble earns one off-field stack per two-target packet. Haniel's return clears them. [Paranormal Ace](../../../../examples/haniel-ace-ensemble.nte) illustrates the Psyche bonus on her Skill and Ultimate packets.

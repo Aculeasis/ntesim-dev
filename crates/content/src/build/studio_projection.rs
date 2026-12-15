@@ -309,13 +309,14 @@ fn project_attributes(
 }
 
 pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Response, String> {
-    project_with_puka(tables, request, None)
+    project_for_party(tables, request, None, false)
 }
 
-pub(crate) fn project_with_puka(
+pub(crate) fn project_for_party(
     tables: &BTreeMap<String, Value>,
     request: &Request,
     puka: Option<u8>,
+    team_has_three_elements: bool,
 ) -> Result<Response, String> {
     crate::registry::validate_awakening_selection(&request.character_id, &request.awakening)?;
     crate::weapons::mamen::validate_fons(
@@ -367,7 +368,7 @@ pub(crate) fn project_with_puka(
             content_id: &request.content_id,
             weapon_id,
             refinement: request.refinement,
-            party: None,
+            team_has_three_elements,
         })?
         && let Some(evidence) = contribution.studio
     {

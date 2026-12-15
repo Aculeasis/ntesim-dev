@@ -296,6 +296,6 @@ fn observe_defeat(
         owner,
         target,
     )?;
-
+    super::reactions::clear_target_statuses(&mut ctx.state.buffs, target);
     Ok(())
 }

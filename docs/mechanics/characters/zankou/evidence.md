@@ -49,8 +49,6 @@ Full extraction across client asset data, ability blueprints, and combat tables 
 
 ### Passives, Awakenings, and Reactions
 
-Source descriptions and selected IDs: `1036AwakenEffect#/rows/1036/AwakenEffectStructList`. These summaries describe configured effects; delivered trigger, recipient and clock rules require the consumers identified below.
-
 - **Passives:**
   - `GA_Zankou_Passive1`: Binds `Buff_Zankou_Passive1_C` (`/Game/Blueprints/Abilities/Player/Ability_036_Zankou/PassiveEffect/Buff_Zankou_Passive1`).
   - `GA_Zankou_Passive2`: Binds `Buff_Zankou_Passive2_C` (`/Game/Blueprints/Abilities/Player/Ability_036_Zankou/PassiveEffect/Buff_Zankou_Passive2`).

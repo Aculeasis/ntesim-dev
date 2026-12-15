@@ -355,6 +355,7 @@ fn sakiri_legal_a5_reset_refreshes_each_cap_one_atk_carrier_until_the_exact_new_
     ally.awakening = Default::default();
     req.actors.push(ally);
     req.targets[0].airborne_until_us = 5_000_000;
+    req.targets[0].control_immune = false;
     req.actions = vec![
         make_action(
             0,
@@ -368,7 +369,7 @@ fn sakiri_legal_a5_reset_refreshes_each_cap_one_atk_carrier_until_the_exact_new_
             2_000_000,
             0,
             "GA_Sagiri_Skill",
-            "GE_Player_Sagiri_Skill1_Damage",
+            "GE_Player_Sagiri_Skill3_Damage",
             0,
             12_000_000,
         ),

@@ -16,6 +16,7 @@ pub(crate) const ATTACK_EFFECT_ID: &str = "GE_Fork_BlackBook_damage";
 pub(crate) const STARTUP_US: u64 = 200_000;
 pub(crate) const CANCEL_COOLDOWN_US: u64 = 30_000_000;
 pub(crate) const UNSEAL_DELAY_US: u64 = 600_000;
+const BREAK_FOLLOW_UP_DELAY_US: u64 = 500_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct PendingStartup {
@@ -418,9 +419,14 @@ pub(crate) fn on_target_break_damage(
             continue;
         }
         let atk_rate = state.break_attack_ratio;
+        let time_us = ctx
+            .state
+            .current_time_us
+            .checked_add(BREAK_FOLLOW_UP_DELAY_US)
+            .ok_or("Black Tome Break follow-up deadline overflow")?;
         increment_sequence(ctx.sequence)?;
         ctx.queue.push(ScheduledGameEvent {
-            time_us: ctx.state.current_time_us,
+            time_us,
             priority: CausalPriority::HitDelivery,
             seq: *ctx.sequence,
             data: GameEventData::HitDelivery {

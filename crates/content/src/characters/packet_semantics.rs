@@ -31,6 +31,46 @@ pub(crate) fn resolve(effect_id: &str) -> Option<PacketSemantics> {
         });
     }
     let tags = match effect_id {
+        super::nanally::fair_duel::PACKET | super::nanally::authority::PACKET => &[
+            "State.Damage",
+            "State.Damage.Melee",
+            "Ability.Player.Nanally.XieTongDamage",
+            FOLLOW_UP_DAMAGE_TAG,
+        ][..],
+        packet if super::nanally::underboss::is_coordinated_packet(packet) => &[
+            "State.Damage",
+            "State.Damage.Melee",
+            "Ability.Player.Nanally.XieTongDamage",
+            "Ability.Player.Nanally.UltraSkillCat",
+            FOLLOW_UP_DAMAGE_TAG,
+            SUMMON_DAMAGE_TAG,
+        ][..],
+        "GE_Player_Lacrimosa_AirAttack_Damage" => &[
+            "State.Damage",
+            "State.Damage.Branch.AirAttack",
+            "State.Damage.Melee",
+        ][..],
+        super::lacrimosa::dot::BLOOD_DAMAGE_PACKET
+        | super::lacrimosa::dot::A1_BLOOD_DAMAGE_PACKET => &[
+            "State.Damage",
+            "State.Damage.Dot.Blood",
+            DOT_DAMAGE_TAG,
+            "State.Damage.Melee",
+        ][..],
+        super::hotori::plunge::NORMAL => &[
+            "State.Damage",
+            "State.Damage.Melee",
+            "State.Damage.Branch.AirAttack",
+        ][..],
+        super::hotori::plunge::TIME_STOP => &[
+            "State.Damage",
+            "State.Damage.UltraSkill",
+            "State.Damage.Branch.AirAttack",
+        ][..],
+        "GE_Player_Chaos_Skill1_Damage"
+        | "GE_Player_Chaos_Skill2_Damage"
+        | "GE_Player_Chaos_UltraSkill1_Damage"
+        | "GE_Player_Chaos_UltraSkill2_Damage" => &[SUMMON_DAMAGE_TAG][..],
         "GE_Player_Zankou_Skill3_Damage"
         | "GE_Player_Zankou_Skill3_1_Damage"
         | "GE_Player_Zankou_Skill3_2_Damage"
@@ -78,8 +118,24 @@ pub(crate) fn resolve(effect_id: &str) -> Option<PacketSemantics> {
             "State.Damage.Dot",
             "State.Damage.UltraSkill",
         ][..],
-        "GE_Player_Cang_UltraSkill_Damage" => &["State.Damage", "State.Damage.Dot"][..],
-        "GE_Player_Adler_Skill_Damage" => &["State.Damage", "State.Damage.Dot"][..],
+        "GE_Player_Cang_UltraSkill_Damage" => {
+            &["State.Damage", "State.Damage.UltraSkill", DOT_DAMAGE_TAG][..]
+        }
+        super::baicang::plunge::PACKET_ID => &[
+            "State.Damage",
+            "State.Damage.Branch.AirAttack",
+            "State.Damage.Melee",
+        ][..],
+        super::adler::plunge::PACKET => &["State.Damage", "State.Damage.Melee"][..],
+        "GE_Player_Adler_Skill_Damage" => {
+            &["State.Damage", "State.Damage.Skill", DOT_DAMAGE_TAG][..]
+        }
+        "GE_Player_Adler_Skill2_Damage" | "GE_Player_Adler_Skill3_Damage" => {
+            &["State.Damage", "State.Damage.Skill", SUMMON_DAMAGE_TAG][..]
+        }
+        "GE_Player_Adler_UltraSkill_Damage" | "GE_Player_Adler_UltraSkill_Damage1" => {
+            &["State.Damage", "State.Damage.UltraSkill", SUMMON_DAMAGE_TAG][..]
+        }
         "GE_Player_Chiichan073_Skill1_CoinDamage" => &[
             "State.Damage",
             "State.Damage.Skill",
@@ -92,11 +148,16 @@ pub(crate) fn resolve(effect_id: &str) -> Option<PacketSemantics> {
         ][..],
         "GE_Player_Kuhara_Seed_Damage"
         | "GE_Player_Kuhara_BudEnd_Damage"
-        | "GE_Player_Kuhara_BudBoom_Damage"
-        | "GE_Player_Kuhara_SeedReaction_Damage" => &[
+        | "GE_Player_Kuhara_BudBoom_Damage" => &[
             "State.Damage",
             "State.Damage.Attachment",
             "ntesim.damage.attachment",
+        ][..],
+        "GE_Player_Kuhara_SeedReaction_Damage" => &["State.Damage"][..],
+        super::haniel::secondary::PLUNGE => &[
+            "State.Damage",
+            "State.Damage.Branch.AirAttack",
+            "State.Damage.Melee",
         ][..],
         crate::characters::haniel::hootie::ENSEMBLE => {
             &["State.Damage", FOLLOW_UP_DAMAGE_TAG, SUMMON_DAMAGE_TAG][..]

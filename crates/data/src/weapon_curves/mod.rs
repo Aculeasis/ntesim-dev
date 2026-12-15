@@ -1,6 +1,5 @@
-//! Exact sparse Constant curves reached by supported weapon refinements.
-//! Listed parameter curves and two Nest Bird mechanic curves are retained.
-//! Default/extrapolation sentinels and 51 unconsumed curves stay cache-only.
+//! Integer-tier samples for listed parameters and Nest Bird's two extra curves.
+//! Constant lookup preserves flat runs between stored tiers.
 use crate::native::Table;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::OnceLock};

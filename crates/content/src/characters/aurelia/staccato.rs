@@ -165,40 +165,19 @@ fn schedule_perfect_bullet(
     let atk_rate = coeff.rate;
     let scaling_stat = coeff.scaling_stat;
 
-    let (packet, ga_name) = crate::simulation::metadata::cached_packet_by_id(
+    let mut metadata = crate::simulation::metadata::resolve_requested_action_packet(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
+        &ctx.config.character_id,
+        "GA_Mitsuki_Melee",
         bullet_packet,
+        None,
     )?;
-    let provenance = crate::simulation::metadata::MetadataProvenance::Modeled;
-    let action = crate::simulation::metadata::ActionMetadata {
-        categories: std::collections::BTreeSet::from([
-            crate::simulation::metadata::ActionCategory::Melee,
-        ]),
-        gameplay_tags: Vec::new(),
-        ability_id: "GA_Mitsuki_Melee".into(),
-        native_ability_index: Some(array_index as u64),
-        input_role: Some(crate::simulation::metadata::InputActionRole::Normal),
-        input_role_provenance: Some(provenance.clone()),
-        primary_slot: Some(crate::simulation::metadata::PrimaryActionSlot::Normal),
-        source_evidence: None,
-        identity_evidence: None,
-        provenance: provenance.clone(),
-    };
-    let metadata = std::sync::Arc::new(crate::simulation::metadata::ActionPacketMetadata {
-        action: action.into(),
-        packet: packet.into(),
-        binding: crate::simulation::metadata::ActionPacketBinding {
-            kind: crate::simulation::metadata::ActionPacketBindingKind::OwnerChild,
-            initiating_ability_id: "GA_Mitsuki_Melee".into(),
-            packet_ga_name: ga_name,
-            provenance: Some(provenance),
-            energy_group_id: Some(format!(
-                "aurelia:perfect:{}:{hit_time_us}",
-                ctx.command_index
-            )),
-        },
-    });
+    metadata.binding.energy_group_id = Some(format!(
+        "aurelia:perfect:{}:{hit_time_us}",
+        ctx.command_index
+    ));
+    let metadata = std::sync::Arc::new(metadata);
 
     for (target_index, target) in ctx.targets.iter().enumerate() {
         if target.hp_current == 0 || (!powered && target_index != ctx.target_index) {

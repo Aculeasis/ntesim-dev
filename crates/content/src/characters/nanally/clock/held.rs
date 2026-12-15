@@ -148,12 +148,12 @@ pub(super) fn release(ctx: &CastContext<'_>, kind: Kind) -> Result<Option<u64>, 
 
 pub(super) fn branch(kind: Kind) -> Option<(Kind, u64)> {
     match kind {
-        Kind::Normal(0 | 4) => Some((Kind::Heavy(0), 300_001)),
+        Kind::Normal(0) => Some((Kind::Heavy(0), 300_001)),
         Kind::Normal(1) => Some((Kind::Heavy(0), 350_001)),
         Kind::Normal(2) => Some((Kind::Heavy(0), 600_001)),
         // The fourth section requests Normal5, never an extra heavy packet.
         Kind::Normal(3) => Some((Kind::Normal(4), 900_001)),
-        Kind::Riposte => Some((Kind::Heavy(0), 900_001)),
+        Kind::Normal(4) | Kind::Riposte => Some((Kind::Heavy(0), 900_001)),
         Kind::Heavy(0) => Some((Kind::Heavy(1), 600_001)),
         Kind::Heavy(1) => Some((Kind::Heavy(2), 980_001)),
         _ => None,

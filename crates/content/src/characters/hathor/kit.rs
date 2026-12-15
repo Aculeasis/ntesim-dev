@@ -170,10 +170,8 @@ impl FieldPolicy for Kit {
             .hathor_mut()?
             .emergency_delivery_until_us = 0;
         super::burst::clear(ctx, owner)?;
-        ctx.state.actors[owner]
-            .character
-            .hathor_mut()?
-            .riposte_ready_us = None;
+        let state = ctx.state.actors[owner].character.hathor_mut()?;
+        state.riposte_ready_us = None;
         ctx.state
             .buffs
             .remove_owned_buff("hathor.cyclone_def", "character:1025", owner);

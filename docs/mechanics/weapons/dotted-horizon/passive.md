@@ -8,9 +8,13 @@ The simulator grants a stack after each positive-HP-loss Chaos skill hit by the 
 
 Exe's playable kit naturally qualifies for Ethereal Bond through his own Chaos skill damage. Ordinary Exe hits and Digital Echoes carry the Summon DMG tag alongside their native action classifications, so they can both use active stacks. The [continuing Nova scenario](../../../../examples/exe-nova-continuing.nte) exercises the actual character and Arc together.
 
+## Multiple wearers
+
+Each wearer uses their own refinement, stacks and summon damage bonus, even with four copies in the party. One stack on a T1 wearer gives their summons 2% while one stack on a T5 wearer gives theirs 4%. The release tooltip and stack description both name the wearer. A global effect component and a highest-tier lookup in the client are insufficient evidence for sharing bonuses across wearers.
+
 ## Open questions
 
-Same-time ordering, mitigation-to-zero, pauses, defeat, and multiple-copy behavior are simulator assumptions pending combat observation. The recovered `Cau_Fork_Exe_StackDmgUp` calculator references a team scan and a maximum operation, so live recipient scope remains unconfirmed. The simulator follows the release tooltip and stack description, both of which name the wearer. A pre-release listing gives higher CRIT DMG, replaces ATK with summon damage, and describes stacks as affecting all summons on the field. [Release tooltip transcription](https://nte-db.pages.dev/en/forks/fork_exe/) · [Pre-release listing dated November 20](https://mythossian.com/games/neverness-to-everness/arcs/dotted-horizon)
+Same-time ordering, mitigation-to-zero, pauses and defeat remain simulator assumptions pending combat observation. A pre-release listing gives higher CRIT DMG, replaces ATK with summon damage, and describes stacks as affecting all summons on the field. [Release tooltip transcription](https://nte-db.pages.dev/en/forks/fork_exe/) · [Pre-release listing dated November 20](https://mythossian.com/games/neverness-to-everness/arcs/dotted-horizon)
 
 ## Refinement scaling
 
@@ -26,11 +30,11 @@ The client English keys `buff_fork_exe_effect` and `Buff_Fork_Exe_Effect_Stack_d
 
 ## Base stats and scaling
 
-The December 2 Global client's `DT_ForkBreakthroughData` binds `Breakthrough_pack_fork_exe` to `fork_exe_rank5_stage0` through `stage6`. The stage caps are 20/30/40/50/60/70/80. The `DT_ForkModifyData` stage rows add 0/26/51/77/102/128/154 base ATK and 19.2/24/28.8/33.6/38.4/43.2/48% `CritDamageBase`. The `DT_ForkUpgradeData` rows for `upgrade_pack_Fork_rank5_1` select level modifiers from 37 ATK at Lv. 1 to 416 ATK at Lv. 80. The Arc contributes 37 base ATK and 19.2 percentage points of CRIT DMG at Lv. 1, and 570 base ATK and 48 percentage points of CRIT DMG at Lv. 80 and stage 6, before the passive. [Progression cross-check](https://gachafans.com/nte/weapons/dotted-horizon)
+The stage caps are 20/30/40/50/60/70/80. The `DT_ForkModifyData` stage rows add 0/26/51/77/102/128/154 base ATK and 19.2/24/28.8/33.6/38.4/43.2/48% `CritDamageBase`. The `DT_ForkUpgradeData` rows for `upgrade_pack_Fork_rank5_1` select level modifiers from 37 ATK at Lv. 1 to 416 ATK at Lv. 80. The Arc contributes 37 base ATK and 19.2 percentage points of CRIT DMG at Lv. 1, and 570 base ATK and 48 percentage points of CRIT DMG at Lv. 80 and stage 6, before the passive. [Progression cross-check](https://gachafans.com/nte/weapons/dotted-horizon)
 
 ## Client evidence
 
-The release localization attributes the Chaos damage trigger and summon recipients to the wearer, with a ten-stack limit and a duration refresh. All five `Buff_Fork_Exe_Lv*` assets reference the stack effect from a self `BUFF_EVENT_SKILL_HITTARGET` entry. The stack asset references `Cau_Fork_Exe_Stack_Dur`, `State.Damage.Summon`, and `DamageUpGeneralBase`. All 15 supported Nanally Underboss damage effects carry the summon tag in the current client.
+The wearer gains a stack from the Chaos attack callback. A direct hit event alone cannot grant one. Every supported Nanally Underboss hit carries the required `State.Damage.Summon` tag.
 
 ## Checks and calculations
 

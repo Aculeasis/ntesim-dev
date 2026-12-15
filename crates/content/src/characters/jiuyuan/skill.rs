@@ -206,10 +206,12 @@ fn schedule_packet_train(ctx: &mut CastContext<'_>) -> Result<(), String> {
         );
     }
     let primary_target = ctx.target_index;
-    let targets: Vec<_> = std::iter::once(primary_target)
-        .chain((0..ctx.targets.len()).filter(|&index| index != primary_target))
-        .filter(|&index| ctx.targets[index].hp_current > 0)
-        .collect();
+    let cap = if ctx.ability_id == "GA_Kuhara_UltraSkill" {
+        30
+    } else {
+        super::BOX_CAP
+    };
+    let targets = super::recipients(ctx, cap);
     let primary_packet = super::primary_packet(ctx.ability_id).ok_or("missing Jiuyuan primary")?;
     let offsets: &[u64] = if ctx.ability_id == "GA_Kuhara_UltraSkill" {
         &BURST_CHILD_US
@@ -219,14 +221,12 @@ fn schedule_packet_train(ctx: &mut CastContext<'_>) -> Result<(), String> {
         &SKILL_CHILD_US
     };
     for (ordinal, target_index) in targets.into_iter().enumerate() {
-        if target_index != primary_target {
+        if target_index != primary_target && ordinal < super::BOX_CAP {
             ctx.schedule_native_child_packet(primary_packet, target_index, ctx.hit_time_us)?;
         }
         for (&packet, &offset) in children.iter().zip(offsets) {
-            match packet {
-                "GE_Player_Kuhara_Skill3_Damage" if ordinal >= 10 => continue,
-                "GE_Player_Kuhara_UltraSkill4_Damage" if ordinal >= 30 => continue,
-                _ => {}
+            if ordinal >= super::BOX_CAP && packet != "GE_Player_Kuhara_UltraSkill4_Damage" {
+                continue;
             }
             let hit_time_us = {
                 ctx.time_us
@@ -251,6 +251,16 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         let state = ctx.actor.character.jiuyuan_mut()?;
         state.normal_stage = 0;
         state.normal_started_us = None;
+    }
+
+    // The registry already expands Support delivered by a switch.
+    if ctx.ability_id == super::SUPPORT.entry.ability_id
+        && matches!(
+            ctx.request.actions.get(ctx.command_index),
+            Some(GameActionCommand::InvokeAbility { .. })
+        )
+    {
+        ctx.scope_primary_capped_aoe_group(super::SUPPORT.entry.damage_effect_id, super::BOX_CAP)?;
     }
 
     if ctx.ability_id == "GA_Kuhara_Skill" {
@@ -294,6 +304,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .ok_or("Jiuyuan Burst switch gate overflow")?;
     }
     if ctx.ability_id == "GA_Kuhara_UltraSkill" {
+        let targets = super::recipients(ctx, super::BOX_CAP);
         crate::runtime_api::increment_sequence(ctx.sequence)?;
         ctx.queue
             .push(crate::simulation::events::ScheduledGameEvent {
@@ -307,6 +318,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     crate::callbacks::ContentEvent::JiuyuanForceGrow {
                         actor_index: ctx.actor_index,
                         command_index: ctx.command_index,
+                        targets,
                     },
                 ),
             });

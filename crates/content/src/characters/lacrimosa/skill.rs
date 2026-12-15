@@ -1,3 +1,4 @@
+use super::TARGET_CAP;
 use super::parameters::PARAMETERS;
 use crate::runtime_api::CastContext;
 
@@ -68,9 +69,9 @@ fn handle_form_switch(ctx: &mut CastContext<'_>, packet: Option<&str>) -> Result
         if packet != Some(expected) {
             return Err("Lacrimosa special packet disagrees with current form".into());
         }
-        ctx.scope_primary_aoe(expected)?;
+        ctx.scope_primary_capped_aoe_group(expected, TARGET_CAP)?;
         if melee {
-            ctx.schedule_native_aoe_packet(expected, ctx.hit_time_us)?;
+            ctx.schedule_native_capped_aoe_packet(expected, ctx.hit_time_us, TARGET_CAP)?;
         }
         let state = ctx.actor.character.lacrimosa_mut()?;
         state.melee = !melee;
@@ -153,8 +154,14 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
             ],
         };
         ctx.replace_native_primary_packet(packets[0])?;
+        ctx.scope_primary_capped_aoe_group(packets[0], TARGET_CAP)?;
         for packet in &packets[1..] {
-            ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
+            if stage == 1 {
+                // The returning pan is a projectile overlap, separate from Melee.3's box.
+                ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
+            } else {
+                ctx.schedule_native_capped_aoe_packet(packet, ctx.hit_time_us, TARGET_CAP)?;
+            }
         }
         return Ok(());
     }
@@ -168,17 +175,30 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if stage != 0 {
         ctx.replace_native_primary_packet(packet)?;
     }
+    ctx.scope_primary_capped_aoe_group(packet, TARGET_CAP)?;
     for _ in 1..[1, 3, 1, 3, 1][stage] {
-        ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
+        ctx.schedule_native_capped_aoe_packet(packet, ctx.hit_time_us, TARGET_CAP)?;
     }
     if stage == 3 {
-        ctx.schedule_native_child_packet(
+        ctx.schedule_native_capped_aoe_packet(
             "GE_Player_Lacrimosa_Melee6_Damage",
-            ctx.target_index,
             ctx.hit_time_us,
+            TARGET_CAP,
         )?;
     }
     Ok(())
+}
+
+// Keep Burst's target-major delivery order for coincident packets.
+fn other_burst_targets<'a>(ctx: &CastContext<'a>) -> impl Iterator<Item = usize> + use<'a> {
+    let aimed = ctx.target_index;
+    let remaining = TARGET_CAP - usize::from(ctx.targets[aimed].hp_current > 0);
+    ctx.targets
+        .iter()
+        .enumerate()
+        .filter(move |(index, target)| *index != aimed && target.hp_current > 0)
+        .take(remaining)
+        .map(|(index, _)| index)
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -214,9 +234,8 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
     if ability_id == "GA_Lacrimosa_Skill" {
-        ctx.scope_primary_aoe("GE_Player_Lacrimosa_Skill1_Damage")?;
+        ctx.scope_primary_capped_aoe_group("GE_Player_Lacrimosa_Skill1_Damage", TARGET_CAP)?;
         super::sleep_in::on_skill(ctx)?;
-        super::support::arm(ctx)?;
         let until = ctx
             .world_time_us
             .checked_add(SKILL_FOLLOWUP_NOTIFY_US + SKILL_FOLLOWUP_DURATION_US)
@@ -232,7 +251,10 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         }
     }
     if ability_id == "GA_Lacrimosa_ExtremEvadeAtk" {
-        ctx.scope_primary_aoe("GE_Player_Lacrimosa_PerfectEvadeAttack_Damage")?;
+        ctx.scope_primary_capped_aoe_group(
+            "GE_Player_Lacrimosa_PerfectEvadeAttack_Damage",
+            TARGET_CAP,
+        )?;
         // The second damage actor plays five pulses, starting 0.15s after
         // contact with a 0.08s interval in the native damage-trigger table.
         for pulse in 0..5 {
@@ -240,14 +262,24 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 .hit_time_us
                 .checked_add(150_000 + pulse * 80_000)
                 .ok_or("Lacrimosa Riposte pulse deadline overflow")?;
-            ctx.schedule_native_aoe_packet(
+            ctx.schedule_native_capped_aoe_packet(
                 "GE_Player_Lacrimosa_PerfectEvadeAttack_1_Damage",
                 time,
+                TARGET_CAP,
             )?;
         }
     }
     if ability_id == "GA_Lacrimosa_AirAttack" {
-        ctx.scope_primary_aoe("GE_Player_Lacrimosa_AirAttack_Damage")?;
+        ctx.scope_primary_capped_aoe_group("GE_Player_Lacrimosa_AirAttack_Damage", TARGET_CAP)?;
+    }
+    // The shared Support dispatcher already expands automatic switch entries.
+    if ability_id == super::SUPPORT.entry.ability_id
+        && matches!(
+            ctx.request.actions.get(ctx.command_index),
+            Some(crate::simulation::GameActionCommand::InvokeAbility { .. })
+        )
+    {
+        ctx.scope_primary_capped_aoe_group(super::SUPPORT.entry.damage_effect_id, TARGET_CAP)?;
     }
     if ability_id == "GA_Lacrimosa_Melee" {
         handle_melee(ctx)?;
@@ -268,19 +300,14 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
             }
         }
-        if ctx.request.targets.len() > 1 {
-            for target_index in 0..ctx.request.targets.len() {
-                if target_index == ctx.target_index {
-                    continue;
-                }
-                for (packet, count) in [
-                    ("GE_Player_Lacrimosa_UltraSkillModB_Damage", 2),
-                    ("GE_Player_Lacrimosa_UltraSkillModB2_Damage", 5),
-                    ("GE_Player_Lacrimosa_UltraSkillModB3_Damage", 3),
-                ] {
-                    for _ in 0..count {
-                        ctx.schedule_native_child_packet(packet, target_index, ctx.hit_time_us)?;
-                    }
+        for target_index in other_burst_targets(ctx) {
+            for (packet, count) in [
+                ("GE_Player_Lacrimosa_UltraSkillModB_Damage", 2),
+                ("GE_Player_Lacrimosa_UltraSkillModB2_Damage", 5),
+                ("GE_Player_Lacrimosa_UltraSkillModB3_Damage", 3),
+            ] {
+                for _ in 0..count {
+                    ctx.schedule_native_child_packet(packet, target_index, ctx.hit_time_us)?;
                 }
             }
         }
@@ -320,10 +347,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             "GE_Player_Lacrimosa_UltraSkill1_Damage",
             "GE_Player_Lacrimosa_UltraSkill2_Damage",
         ];
-        for target_index in 0..ctx.request.targets.len() {
-            if target_index == ctx.target_index {
-                continue;
-            }
+        for target_index in other_burst_targets(ctx) {
             for packet in extra_packets {
                 ctx.schedule_native_child_packet(packet, target_index, ctx.hit_time_us)?;
             }

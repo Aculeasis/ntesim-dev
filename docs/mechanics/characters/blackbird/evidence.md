@@ -2,9 +2,19 @@
 
 [Combat reference](action-damage.md) · [Evidence and version limits](../../shared/evidence-applicability.md)
 
-## Installed-client combat audit, November 29, 2026
+## Malice, marks and form cooldowns
 
-The installed-client export of `DT_SkillDamageData` matches all 36 consumed Blackbird rows in ability ID, damage type, category, talent coefficients, fixed crit, ChargeAdd, HeterochromeAdd and UnbalValue. The 12 Malice extras use dynamic coefficients over native zero base arrays. The separate `_Damage_checkLV1` row has empty coefficient arrays and zero Charge, Cycle and Break. The cooldown table confirms 16 s for ordinary Skill and 20 s for transformation Burst. The team Charge table gives each eligible ally 0.6 of the raw packet amount before recipient efficiency. The `blackbird_base` row confirms 1280 HP, 84 ATK, 73 DEF, 100 Charge capacity, and base Charge and Break efficiencies of 1.
+`Player_042_BlackBird.CustomLogicObjList` references `BlackbirdLogicObj_0`. Its `BuffPotentialDeltaMap` links the ordinary Skill marker `Buff_BlackBird_Skill_Add` to the 40 Malice curve `Buff_BlackBird_AddEnergy`. The finisher's `_Damage_checkLV1` and main damage entries both point to the −60 curve `Buff_BlackBird042_Evolve_UltraSkill_Cut_Level1` with multipliers 1 and 0 respectively. This supports a single conditional spend. The order of the resource write and the extra coefficient read remains inferred.
+
+The same object binds `SkillTargetAddBuff`, `SkillTargetDamageBuff` and `RealSkillTargetDamageBuff` to the mark, bird carrier and SkillAssist damage GE. Its `SkillTargetDamageBuffInterval` reads the 2 s mark-period curve. `BackgroundPausedBuffs` lists both the transformation and finisher permission carriers. `ForceExitBuffs` lists the ordinary team ATK carrier and finisher permission. The native conditions for forced exit remain unknown.
+
+`GA_BlackBird_Evolve_Skill.CooldownDuration` uses `CoolDwonCurveTable.GA_Female_051_Skill` at 0.0625 × 16 s = 1 s. The finishing Burst's `CooldownDuration` and `Buff_BlackBird042_Evolve_UltraSkill2_CD.DurationMagnitude` both specify 0.25 × 20 s = 5 s under the distinct `CoolDown.Player.UltraSkill.BlackBirdEvolve` tag. The base cost table also lists 100 Energy for both Burst IDs.
+
+Repeated in-game checks confirm that Flammae in Unum costs no Ultimate Energy. In a separate cooldown check, Blackbird used Requies Animarum (U1), recovered full Energy off field, then used U2 → U1 → U2 back to back once U1 was ready. The first finisher preserved enough Energy for U1 and the second finisher was available immediately after re-entry. The [admission rule](action-damage.md#resources-and-admission) therefore applies no separate cost or cooldown to U2. The 20 s U1 cooldown still applies to U1.
+
+## Packet values and resource costs
+
+The 12 Malice extras use dynamic coefficients over native zero base arrays. The separate `_Damage_checkLV1` row has empty coefficient arrays and zero Charge, Cycle and Break. The cooldown table confirms 16 s for ordinary Skill and 20 s for transformation Burst. The team Charge table gives each eligible ally 0.6 of the raw packet amount before recipient efficiency. The `blackbird_base` row confirms 1280 HP, 84 ATK, 73 DEF, 100 Charge capacity, and base Charge and Break efficiencies of 1.
 
 | Action | Raw Ultimate Charge | Raw Esper Cycle from hits | Raw Break per surviving target |
 | --- | ---: | ---: | ---: |
@@ -16,7 +26,7 @@ The installed-client export of `DT_SkillDamageData` matches all 36 consumed Blac
 | Coordinated bird | 2 | 3.34 | 0.4 |
 | Transformation Burst / finisher | 0 | 0 | 2.502 / 2.499 |
 
-The ordinary Skill also fills Esper Cycle on admission in the simulator, independently of the target and the four per-hit grants. The captured `Female051_SkillEnergy` curve supplies 100 to the gauge helper. Native callback timing and final gauge settlement remain inferred. The base cost table lists 100 for both Burst IDs. The combat model uses 100 for transformation and 0 for its replacement finisher, with independent recovery timings. The final override remains a combat behavior assumption beyond the base table.
+The ordinary Skill also fills Esper Cycle on admission in the simulator, independently of the target and the four per-hit grants. The captured `Female051_SkillEnergy` curve supplies 100 to the gauge helper. Native callback timing and final gauge settlement remain inferred.
 
 The saved owner assets confirm both breakthrough passives, six individually selected awakenings, and the separate R3/R6 records in `1042AwakenEffect`. The R6 carrier is infinite and declares `CheckSourceDeath=false`. Its +30 percentage points of team Crit DMG therefore remain after Blackbird is defeated. The finisher's effect map places the A1 Malice extra and eligibility check on `UltraSkill.1` only. In the positive-HP dummy model, a first packet with no applied HP loss leaves Malice available and the six subsequent `UltraSkill.2` packets deal only their main damage.
 
@@ -28,7 +38,7 @@ The saved owner assets confirm both breakthrough passives, six individually sele
 
 ## Client assets and event bindings
 
-Source notation below names an asset stem and JSON export ordinal (`#/N/Properties` or a named Function's `ScriptBytecode`). Installed source reports PC_140 / logic 566459. Description references: [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/blackbird). Specific current-page comparisons are identified in the findings below.
+See [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/blackbird).
 
 ### Alternate actions and packet inputs
 
@@ -36,7 +46,7 @@ The existing `DT_SkillDamageData` rows establish native coefficients at talent l
 
 | Action / damage row (`GE_Player_BlackBird_` prefix) | Native category | Coefficient at levels 1 / 8 / 9 | ChargeAdd / HeterochromeAdd / UnbalValue |
 | --- | --- | --- | --- |
-| Normal chain `Melee1_Damage` .. `Melee5_Damage` | A | 0.237–0.487 / 0.406–0.835 / 0.439–0.901 | 19.564 total / 27.135 total / 3.421 total |
+| Normal chain `Melee1_Damage` .. `Melee5_Damage` | A | 0.237–0.487 / 0.406–0.835 / 0.439–0.901 | 19.564 total / 27.097 total / 3.298 total |
 | Plunge `AirAttack_Damage` | X | 0.476 / 0.816 / 0.881 | 1.680 / 2.300 / 0.300 |
 | Hold branch `Branch1_Damage` | A | 1.139 / 1.952 / 2.108 | 4.080 / 5.600 / 0.700 |
 | Critical Riposte `PerfectEvade_Damage` | Z | 1.275 / 2.185 / 2.360 | 3.000 / 4.200 / 2.500 |
@@ -56,8 +66,6 @@ Critical Riposte uses GAName `GA_BlackBird_PerfectEvade`, while Support QTE uses
 - **Passive 2 (Breakthrough 4):** `GA_BlackBird_Passive_2` binds `Buff_BlackBird042_Passive2`.
 
 ### Awakenings
-
-Source descriptions and selected IDs: `1042AwakenEffect#/rows/1042/AwakenEffectStructList`. These summaries describe configured effects; delivered trigger, recipient and clock rules require the consumers identified below.
 
 - **A1:** Consumes all Malice after Witch of Deliverance casts Flammae in Unum; increases Flames of Deliverance's DMG Ratio by 150%.
 - **A2:** Netherplume Rite DMG Ratio +100%; Witch of Deliverance DEF +20%; successfully casting Flames of Deliverance restores HP equal to 400% Base ATK.

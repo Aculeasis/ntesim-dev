@@ -71,7 +71,7 @@ fn chaos_back_dash_pays_stamina_and_keeps_two_real_critical_riposte_cycles() {
         hits.iter()
             .all(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Chaos_PerfectEvadeAttack1_Damage")
     );
-    assert_eq!(report["combat_stamina"]["current"], json!("70/1"));
+    assert_eq!(report["combat_stamina"]["current"], json!("100/1"));
     assert_eq!(
         report["final_actor_states"][0]["fractional_resources"]["chaos.crime"]["current"],
         json!("200/1")
@@ -151,7 +151,7 @@ fn blackbird_back_dash_distinguishes_ordinary_and_critical_control_gates() {
         report["halt_diagnostic"], report["rejected_action"]
     );
     assert_eq!(report["hits_settled"], 0);
-    assert_eq!(report["combat_stamina"]["current"], json!("85/1"));
+    assert_eq!(report["combat_stamina"]["current"], json!("100/1"));
 }
 
 #[test]

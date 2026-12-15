@@ -194,7 +194,7 @@ fn edgar_paid_critical_dodge_grants_one_riposte_and_can_queue_normal_five() {
         crate::simulation::tests::support::hit_metadata(&r, &hits[2])["packet"]["damage_effect_id"],
         "GE_Player_Edgar_Melee5_Damage"
     );
-    assert_eq!(r["final_actor_states"][0]["hp"], 800);
+    assert_eq!(r["final_actor_states"][0]["hp"], 700);
     let stamina = &r["combat_stamina"];
     assert_eq!(stamina["spends"].as_array().unwrap().len(), 1);
     assert_eq!(stamina["total_spent"], json!("15/1"));
@@ -210,7 +210,7 @@ fn edgar_paid_critical_dodge_grants_one_riposte_and_can_queue_normal_five() {
 }
 
 #[test]
-fn edgar_ordinary_dodge_uses_directional_windows_and_common_damage_immunity() {
+fn edgar_ordinary_dodge_keeps_directional_windows_and_both_declared_hits() {
     for (back, ready) in [(false, 382_994), (true, 382_437)] {
         let mut req = request(1);
         super::blackbird_secondary::stamina(&mut req, 100);
@@ -232,7 +232,7 @@ fn edgar_ordinary_dodge_uses_directional_windows_and_common_damage_immunity() {
         ];
         let report = run(&req);
         assert_eq!(report["hit_receipts"][0]["time_us"], ready + 183_333);
-        assert_eq!(report["final_actor_states"][0]["hp"], 800);
+        assert_eq!(report["final_actor_states"][0]["hp"], 700);
     }
 }
 #[test]

@@ -53,14 +53,20 @@ zone. Level 1 at stage 0 grants 31 ATK and 10% HP.
 
 ## Client evidence
 
-In the `PC_140` exports, `Buff_Fork_BitterCake_1_1` through
-`Buff_Fork_BitterCake_5_1` apply wearer effects on
+`Buff_Fork_BitterCake_1_1` through `Buff_Fork_BitterCake_5_1` apply wearer effects on
 `BUFF_EVENT_BESKILL_HIT_BEFORE_CALC`. `Con_Fork_BitterCake_1` checks for the
 absence of cooldown effect `Buff_Fork_BitterCake_1_2`. That effect lasts 20 s.
 `Buff_Fork_BitterCake_1_3` adds `DefUp` for 10 s, with `Cau_Fork_BitterCake`
 selecting the curve value using the wearer's tier effect. Both timed effects
 have a one-stack cap and never refresh through stacking. The tier effect
 removes the DEF effect on `BUFF_EVENT_FINISH`.
+
+The English
+`buff_fork_BitterCake_effect` says “when taking damage” and the Chinese
+text says “when attacked” (受到攻击时). The event name suggests an earlier
+check than the simulator uses. Neither the name nor the wording establishes
+whether a fully absorbed attack qualifies or when the incoming calculation
+samples DEF. The simulator retains the settled HP loss rule.
 
 ## Checks and calculations
 

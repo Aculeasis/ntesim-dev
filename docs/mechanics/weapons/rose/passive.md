@@ -24,7 +24,7 @@ no enemy catalog, geometry or automatic target stats are involved.
 
 ## Open questions
 
-Native dispatch for DoT and Broken, the scope of the pause exception, and the Broken generation and recovery rules remain unverified.
+Native callback order, the scope of the pause exception and the outcome when Broken ends during the cue delay remain unverified.
 
 ## Refinement scaling
 
@@ -65,7 +65,7 @@ combined base ATK with the maxed Arc. [NTE DB item and tooltip](https://nte-db.p
 
 ## Client evidence
 
-In the October PC 1.4 export, `Buff_Fork_Rose_Lv1` through `Lv5` inherit
+`Buff_Fork_Rose_Lv1` through `Lv5` inherit
 infinite duration from `Buff_Fork_Base` and add `AtkUp`. The ATK and CRIT DMG
 calculation classes look up the wearer's rank effect and read the matching
 `CT_ForkBuff` curve. `Buff_Fork_Rose_Effect` adds `CritDamageBase` for 3
@@ -82,6 +82,19 @@ The October expansion export contains the single-stack 0.3-second
 `Buff_Fork_Rose_Unbal` grants `State.Property.PauseUnbal` for 3 seconds
 with one stack per source and no duration refresh. `Buff_Fork_Rose_CantUnbal`
 is another single-stack source-aggregated effect on the same 3-second curve.
+
+`GC_Buff_Fork_Rose` listens for `OnCharacterAttacked` and checks that the
+instigator is the wearer. Its DoT branch checks the damage effect's
+`State.Damage.Dot` tag and the absence of `Buff_Fork_Rose_CD`, then applies
+one Thorn and the cooldown to the wearer. A separate branch checks the
+recipient's `GetBalancedState` against enum value 1, applies
+`Buff_Fork_Rose_CantUnbal`, calls `HTDelay(0.1)` and requests
+`Buff_Fork_Rose_Unbal`. The latter carries `Event.Common.OnlyServer`.
+The cue alone does not establish when recovery actually pauses or how
+repeat requests are suppressed. The simulator retains the tooltip's one
+extension per Break and applies it on contact. For example, a hit 50 ms
+before recovery moves that deadline by 3 s even though the delayed request
+would fall 50 ms beyond the original deadline.
 
 ## Checks and calculations
 

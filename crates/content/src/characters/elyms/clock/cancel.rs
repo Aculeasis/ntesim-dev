@@ -51,7 +51,7 @@ fn skill_progress(kind: Kind, recovery: u64) -> u64 {
         Kind::Crosstalk(0) => 452_851,
         Kind::Crosstalk(1) => 383_873,
         Kind::Crosstalk(2) => 933_511,
-        Kind::Branch => 650_035,
+        Kind::Branch => 650_036,
         Kind::Aim => profile::AIM_RECOVERY,
         Kind::Plunge => 255_141,
         Kind::Riposte => 0,
@@ -103,13 +103,13 @@ fn movement_progress(kind: Kind, recovery: u64) -> u64 {
     match kind {
         Kind::Normal(0) => 599_339,
         Kind::Normal(1) => 779_794,
-        Kind::Normal(2) => 1_598_705,
-        Kind::Normal(3) => 1_966_649,
+        Kind::Normal(2) => 1_598_706,
+        Kind::Normal(3) => 1_966_650,
         Kind::Normal(4) => 1_295_037,
         Kind::Crosstalk(0) => 984_953,
         Kind::Crosstalk(1) => 1_067_342,
         Kind::Crosstalk(2) => 1_415_258,
-        Kind::Branch => 650_035,
+        Kind::Branch => 650_036,
         Kind::Plunge => 749_160,
         Kind::Riposte => 652_065,
         Kind::Dodge {
@@ -156,6 +156,7 @@ pub(crate) fn held_recovery(
     (request.uses_source_timing()
         && ability == "GA_Elyms_Melee"
         && input.duration_us >= super::super::parameters::PARAMETERS.hold_threshold_us
+        && state.connection == super::super::skill::Connection::Weak
         && !state.riposte_ready)
         .then_some(actor.locked_until_us)
 }

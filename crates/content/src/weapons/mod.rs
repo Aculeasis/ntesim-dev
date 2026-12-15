@@ -67,7 +67,8 @@ pub(crate) fn basic_attack_bonus_packet(
     match packet.damage_effect_id.as_str() {
         "GE_Player_Exe_CloneAtk_Damage"
         | "GE_Player_Exe_CloneBoom_Damage"
-        | "GE_Player_Radio072_Branch_Damage" => return Ok(false),
+        | "GE_Player_Radio072_Branch_Damage"
+        | "GE_Xiaozhen_Skill1_Damage" => return Ok(false),
         "GE_Player_Exe_AirAttack_Damage"
         | "GE_Player_Hathor_AirAttack_Damage"
         | "GE_Player_Mitsuki_AirAttack_Damage"

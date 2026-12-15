@@ -130,7 +130,7 @@ fn nanally_full_kit_equipped_a0_two_continuing_periods_reconcile_all_native_path
     );
     assert_eq!(
         report["combat_stamina"]["current"],
-        serde_json::json!("0/1")
+        serde_json::json!("30/1")
     );
     super::assert_native_replay(&result);
 }

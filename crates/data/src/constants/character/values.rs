@@ -1,7 +1,5 @@
-//! Released character primary stats and energy capacity only.
-//! Source: frozen Global DT_PlayerPackData and DT_PlayerModifyPackData.
-//! Growth and terminal bonuses match all 5,934 retained source stat values;
-//! exact integer rounding happens separately before the terms are added.
+//! Round growth and terminal bonuses separately before adding them.
+//! Shinku's energy slot represents Defiant Spirit. See the character progression card.
 use serde::Serialize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

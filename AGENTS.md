@@ -38,7 +38,7 @@ target/            Build artifacts
 
 ## Documentation
 
-Read only relevant sections. Change a document when a claim becomes wrong or a new decision, contract, assumption or source needs recording. A code fix can leave docs untouched. Keep each fact with [one owner](openspec/README.md) and link to it. Skip implementation summaries, test inventories, catalog counts and generated results. Leave archived changes, decision history and review receipts alone unless investigating or correcting history.
+Read only relevant sections. Change a document when a claim becomes wrong or a new decision, contract, assumption or [source](openspec/specs/product-scope/reference.md#rolling-data-policy) needs recording. A code fix can leave docs untouched. Keep each fact with [one owner](openspec/README.md) and link to it. Skip implementation summaries, test inventories, catalog counts and generated results. Leave archived changes, decision history and review receipts alone unless investigating or correcting history.
 
 ## Product boundaries
 
@@ -46,7 +46,7 @@ Read only relevant sections. Change a document when a claim becomes wrong or a n
 
 One shareable `.nte` script defines builds, options, actions and anonymous stationary dummies. All eligible targets are in range, subject to owner rules and caps. Exclude enemy catalogs, AI and geometry. Author console stats via `add stats`. Only declared set effects apply automatically.
 
-Store mechanics data in typed Rust constants used by the simulator. Keep units exact. Reserve JSON for transport and export. Never run game code or untrusted acquisition scripts. Record evidence, assumptions, uncertainty and independent calculations in the [mechanics card](docs/mechanics/README.md). For new or revised kits, source each [follow-up gate](docs/mechanics/shared/action-timing.md#follow-up-inputs) by outgoing action, next input and owner state. Document uncertain fallbacks.
+Store mechanics data in typed Rust constants used by the simulator. Keep units exact. Reserve JSON for transport and export. Never run game code or untrusted acquisition scripts. For new or revised kits, establish each [follow-up gate](docs/mechanics/shared/action-timing.md#follow-up-inputs) by outgoing action, next input and owner state. Document uncertain fallbacks.
 
 Preserve real combat time and causality. Keep event order and RNG deterministic. Carry state across actions and check input admission explicitly. Execute supported rules and report unsupported dependencies when execution reaches them. Exclude unsupported damage and incomplete runs from successful comparisons.
 

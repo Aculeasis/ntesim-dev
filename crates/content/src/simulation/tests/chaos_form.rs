@@ -176,7 +176,7 @@ fn chaos_off_field_form_expires_without_banking_or_restarting_auto_tick_phase() 
 }
 
 #[test]
-fn chaos_burst_recovery_switch_lock_and_immunity_have_three_distinct_boundaries() {
+fn chaos_burst_has_distinct_recovery_and_switch_gates_and_preserves_incoming_damage() {
     let mut req = request(1);
     companion(&mut req);
     req.actions.push(switch(4_944_577, 1));
@@ -194,8 +194,7 @@ fn chaos_burst_recovery_switch_lock_and_immunity_have_three_distinct_boundaries(
     req.actions[1] = normal(4_915_031);
     assert_eq!(run(&req)["execution_completed"], true);
     req.actions.truncate(1);
-    // Equal-time due damage sees the finite immunity; positive future World
-    // delay is retained until cinematic release, after that immunity ends.
+    // Damage due at entry and after the cinematic both reach the actor.
     req.incoming_damage_events = [0, 1]
         .map(|timestamp_us| GameActorDamageEvent {
             timestamp_us,
@@ -204,7 +203,7 @@ fn chaos_burst_recovery_switch_lock_and_immunity_have_three_distinct_boundaries(
         })
         .to_vec();
     let report = run(&req);
-    assert_eq!(report["incoming_damage_receipts"][0]["actual_hp_loss"], 0);
+    assert_eq!(report["incoming_damage_receipts"][0]["actual_hp_loss"], 100);
     assert_eq!(report["incoming_damage_receipts"][1]["actual_hp_loss"], 100);
 }
 

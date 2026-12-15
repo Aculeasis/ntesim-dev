@@ -14,7 +14,8 @@ pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
         1_325_741,
         1_210_463,
         0,
-    );
+    )
+    .with_target_cap(15);
 
 pub(crate) const SOURCE_SUPPORT: crate::runtime_api::SinglePacketSupport =
     crate::runtime_api::SinglePacketSupport {
@@ -38,15 +39,16 @@ pub(crate) fn buff_duration(
     ability: &str,
 ) -> Option<u64> {
     if ability == "GA_Skia_Skill" && awakening.has_effect(2) {
-        Some(parameters::PARAMETERS.a2_duration_us)
+        Some(entry_state::CRIT_RATE_MARKER_US + parameters::PARAMETERS.a2_duration_us)
     } else {
         None
     }
 }
 
 // GA_Skia_UltraSkill's pause component listens to Common.EndAbilitySkill.
+pub(super) const BURST_RELEASE_US: u64 = 4_162_118;
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::Notify {
-        progress_us: 4_162_118,
+        progress_us: BURST_RELEASE_US,
         montage: "Skia_UltraSkill",
     };

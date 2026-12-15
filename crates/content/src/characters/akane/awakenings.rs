@@ -102,6 +102,9 @@ pub(crate) fn damage_bonus(
 }
 
 pub(crate) fn apply_starlit_anthem(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    if ctx.actor.character.akane()?.breakthrough < super::parameters::STARLIT_ANTHEM_BREAKTHROUGH {
+        return Ok(());
+    }
     let mut stats = BTreeMap::from([("atk_percent".into(), PARAMETERS.anthem_atk_bonus)]);
     if ctx.config.awakening.has_effect(6) {
         stats.insert("def_ignore".into(), PARAMETERS.a6_def_ignore);
@@ -224,6 +227,7 @@ pub(crate) fn apply_synced_buffs(
                 ..Default::default()
             }),
         });
+        crate::gear::on_healing(ctx, owner, owner, settlement.gross)?;
         ctx.state.apply_buff(
             owner,
             TimedBuffDeclaration::reset(

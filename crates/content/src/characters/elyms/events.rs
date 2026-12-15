@@ -10,6 +10,7 @@ pub(crate) enum Event {
         grant_e2: bool,
     },
     ActionManage {
+        refresh_ultimate: bool,
         owner: usize,
         command: usize,
         progress: u64,
@@ -60,6 +61,7 @@ impl Event {
                 owner,
                 command,
                 progress,
+                ..
             }
             | Self::SkillFinish {
                 owner,
@@ -79,7 +81,11 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
             grant_e2,
             ..
         } => super::skill::on_add_e_notify(ctx, owner, grant_e1, grant_e2),
-        Event::ActionManage { owner, .. } => super::skill::on_skill2_manage_notify(ctx, owner),
+        Event::ActionManage {
+            owner,
+            refresh_ultimate,
+            ..
+        } => super::skill::on_manage_notify(ctx, owner, refresh_ultimate),
         Event::SkillFinish { owner, .. } => crate::gear::on_successful_skill_finish(ctx, owner),
         Event::ExpirePowerE1 { owner, generation } => {
             super::skill::expire_power_e1(ctx.state, owner, generation)

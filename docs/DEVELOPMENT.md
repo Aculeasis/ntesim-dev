@@ -34,7 +34,7 @@ When upgrading the CLI pin, generate upstream skills in `cache/` and merge relev
 
 ## Adding a mechanic
 
-1. Check [DPS relevance](../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary). Record sources, assumptions, limits and independent checks in the [owning card](mechanics/README.md). Explain why any omission cannot affect DPS.
+1. Check [DPS relevance](../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary). Follow the [mechanics card guidelines](mechanics/README.md#responsibility-and-authority). Explain why any omission cannot affect DPS.
 2. Trace the existing types, readers and writers across [content owners](ARCHITECTURE.md#content-ownership). Compare units, clocks, eligibility, rounding and failure order. Share calculations and keep exceptions with the owner.
 3. Bind exact typed values. Test admission through delivery and the resulting receipt, including invalid inputs and causal order. Let scheduled effects settle or assert the cutoff.
 

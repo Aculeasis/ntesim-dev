@@ -75,7 +75,7 @@ impl FormState {
 
     pub fn active_form(&self, now_us: u64) -> Option<&str> {
         let form = self.current_form.as_ref()?;
-        if form.expires_at_us.is_some_and(|exp| now_us >= exp) {
+        if now_us < form.entered_at_us || form.expires_at_us.is_some_and(|exp| now_us >= exp) {
             return None;
         }
         Some(form.form_id.as_str())

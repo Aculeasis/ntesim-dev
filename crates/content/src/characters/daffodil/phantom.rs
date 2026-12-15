@@ -407,10 +407,11 @@ pub(crate) fn cancel_active(actor: &mut ActorRuntime, command: usize) -> Result<
     Ok(())
 }
 
-pub(crate) fn damage_bonus_applies(ctx: &DamageContext<'_>) -> bool {
+pub(crate) fn is_step_hit(ctx: &DamageContext<'_>) -> bool {
+    // Only the entry packets carry Ability.Player.Daffodill.EntryDamage.
     if !matches!(
         ctx.damage_effect_id,
-        ENTRY1 | ENTRY2 | ENTRY2_1 | ENTRY3 | ENTRY3_1 | ENTRY4 | APPEAR_SUCCESS
+        ENTRY1 | ENTRY2 | ENTRY2_1 | ENTRY3 | ENTRY3_1 | ENTRY4
     ) {
         return false;
     }
@@ -418,16 +419,7 @@ pub(crate) fn damage_bonus_applies(ctx: &DamageContext<'_>) -> bool {
         &ctx.actor.character,
         crate::characters::RuntimeState::Daffodil(owner)
             if owner.phantom.active.as_ref().is_some_and(|active| {
-                if active.command_index != ctx.command_index {
-                    return false;
-                }
-                match ctx.damage_effect_id {
-                    ENTRY1 | ENTRY2 | ENTRY2_1 | ENTRY3 | ENTRY3_1 | ENTRY4 => {
-                        active.route == Route::Step
-                    }
-                    APPEAR_SUCCESS => active.finisher_scheduled,
-                    _ => false,
-                }
+                active.command_index == ctx.command_index && active.route == Route::Step
             })
     )
 }

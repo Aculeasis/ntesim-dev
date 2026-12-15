@@ -1,5 +1,8 @@
 use crate::simulation::ExactFraction;
 
+pub(super) const BOX_TARGET_CAP: usize = 10;
+pub(super) const RIPOSTE_TARGET_CAP: usize = 12;
+
 pub(super) struct Parameters {
     pub(super) hunt_damage_bonus: ExactFraction,
     pub(super) a1_hunt_damage_bonus: ExactFraction,
@@ -18,10 +21,6 @@ pub(super) struct Parameters {
     pub(super) skill_cooldown_us: u64,
 }
 
-// Global 2026-10-04 DT_ZankouEffectFigure; only consumed owner parameters.
-// Constant Hunt, final multiplier, DoT-stack bonus, resonance ATK and team DoT
-// crit rows. .12 per stack capped at twenty preserves the source 2.40 maximum.
-// Metadata 8s and Vile Ash typed constants/lifecycle retain their accepted models.
 pub(super) const PARAMETERS: Parameters = Parameters {
     hunt_damage_bonus: ExactFraction {
         numerator: 1,
@@ -35,6 +34,7 @@ pub(super) const PARAMETERS: Parameters = Parameters {
         numerator: 3,
         denominator: 2,
     },
+    // Twenty stacks at 0.12 give the 2.40 maximum.
     a6_damage_per_dot_stack: ExactFraction {
         numerator: 3,
         denominator: 25,

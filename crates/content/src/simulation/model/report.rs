@@ -62,7 +62,7 @@ pub struct GameActorDamageReceipt {
     /// Nonrecursive child shares; the root retains the authored delivered total.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub redirected: Vec<GameActorDamageReceipt>,
-    /// HP damage prevented by an explicit immunity/interception after ordinary mitigation.
+    /// HP damage prevented by an HP floor or fatal-hit interception after mitigation.
     #[serde(default, skip_serializing_if = "is_zero_u64")]
     pub prevented_hp_loss: u64,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

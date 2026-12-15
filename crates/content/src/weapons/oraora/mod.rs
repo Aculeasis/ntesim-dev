@@ -13,29 +13,40 @@ use ntesim_core::formula::Ratio;
 
 const BUFF_ID: &str = "oraora.basic_attack_damage";
 const SOURCE: &str = "weapon:fork_oulaquantao";
-const CATEGORY_A: &str = "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A";
+// Attempting a stack starts the cooldown even at the cap.
+const COOLDOWN_US: u64 = 300_000;
 // Buff_Fork_JieTi_1_3.StackLimitCount
 const MAX_STACKS: u32 = 10;
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct State {
+    pub(crate) ready_at_us: u64,
+}
 
 pub(crate) fn on_cast(_ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
 pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx
-        .packet_metadata
-        .as_ref()
-        .and_then(|packet| packet.native_damage_source_category.as_deref())
-        != Some(CATEGORY_A)
-    {
+    let Some(packet) = ctx.packet_metadata else {
         return Ok(());
-    }
+    };
     for proc in &ctx.config.gear_procs {
         if let GearProcConfig::OraoraBasicAttackDamage {
             damage_bonus_per_stack,
             duration_us,
         } = proc
         {
+            if !super::basic_attack_bonus_packet("Oraora!", packet)?
+                || !super::settlement::reserve_cooldown(
+                    &mut ctx.actor.equipment.oraora.ready_at_us,
+                    ctx.time_us,
+                    COOLDOWN_US,
+                    "Oraora! cooldown deadline overflow",
+                )?
+            {
+                continue;
+            }
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {
                 time_us: ctx.time_us,

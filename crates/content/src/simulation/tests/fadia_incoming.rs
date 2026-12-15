@@ -196,7 +196,7 @@ fn fadia_children_each_apply_their_own_shield_once() {
     assert_eq!(receipt["redirected"][0]["actual_hp_loss"], 400);
 }
 #[test]
-fn fadia_does_not_redirect_a_dodge_immune_original_hit() {
+fn fadia_redirects_declared_hits_during_a_dodge() {
     let mut req = super::edgar_full::request(1);
     let mut fadia = request().actors.remove(0);
     fadia.slot = 1;
@@ -207,9 +207,9 @@ fn fadia_does_not_redirect_a_dodge_immune_original_hit() {
     let r = super::support::run_completed(&req);
     let receipt = &r["incoming_damage_receipts"][0];
     accounted(receipt);
-    assert!(receipt["redirected"].is_null());
-    assert_eq!(receipt["prevented_hp_loss"], 1000);
-    assert_eq!(r["final_actor_states"][1]["hp"], 100);
+    assert_eq!(receipt["actual_hp_loss"], 500);
+    assert_eq!(receipt["redirected"][0]["actual_hp_loss"], 99);
+    assert_eq!(r["final_actor_states"][1]["hp"], 1);
 }
 
 #[test]

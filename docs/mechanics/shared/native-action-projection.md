@@ -6,7 +6,7 @@ The optional `action_projection` in `examples/native-built-game-research.json` e
 
 For every ability invocation, the existing native damage-values compiler checks character configured-action membership, effect GAName ownership and the explicit zero-based array coordinate. The projection replaces the manual ATK rate with the exact selected `AtkRateBaseArray` receipt, without display-float conversion. Ability/effect IDs become canonical. Per-command receipts preserve the old rate, new rate and full source-bound damage report. Switch/wait commands retain their caller data. At least one invocation is required when the projection is enabled. Scenario action count is checked against the execution budget before compiling builds.
 
-The shared projector preserves native ATK/DEF scaling and the explicitly supported Fadia Burst HP packets. A single nonzero term keeps its scalar stat/rate representation. Multiple nonzero terms compile to exact `mixed` ATK/DEF/HP weights and a whole-base rate of one; `compiled_atk_rate` retains the ATK component. Other HP owners still diagnose. A selected literal zero remains executable with its selected stat; an empty array remains `declared_empty`/null in source receipts and cannot establish a zero coefficient. If another term is nonzero, explicit zeros do not mask it. A row with no selected supported scaling coordinate diagnoses. Fixed-crit overrides require the declared probability model; packet damage channels retain their native identity independently from the actor's element. Unknown IDs and invalid coordinates fail before execution. These capability limits do not assert game rules.
+The shared projector preserves native ATK/DEF scaling and the [Fadia](../characters/fadia/action-damage.md#damage-and-resources) HP packets admitted by the kit, including Existence, Agony to Euphoria and Lilith follow-ups. A single nonzero term keeps its scalar stat/rate representation. Multiple nonzero terms compile to exact `mixed` ATK/DEF/HP weights and a whole-base rate of one; `compiled_atk_rate` retains the ATK component. Other HP owners still diagnose. A selected literal zero remains executable with its selected stat; an empty array remains `declared_empty`/null in source receipts and cannot establish a zero coefficient. If another term is nonzero, explicit zeros do not mask it. A row with no selected supported scaling coordinate diagnoses. Fixed-crit overrides require the declared probability model; packet damage channels retain their native identity independently from the actor's element. Unknown IDs and invalid coordinates fail before execution. These capability limits do not assert game rules.
 
 Mixed weights survive preview profiling, action-list compilation, scenario export and native replay. Source-overlay counterexamples at coordinates 0/7/12 produce bases 380/780/1080. The fixture has 1000 ATK and 500 base DEF, and Mint's 20% entry bonus brings live DEF to 600. The selected DEF weight is 0.3 at each coordinate.
 
@@ -42,16 +42,22 @@ The model `ability_index.primary_action_role_v1` maps
 The mapping supplies the input role. Timing, reachability, costs and weapon
 triggers have their own rules and evidence.
 
-Native action tags default to [typed consumed constants](../../../crates/data/src/ability_tags.rs)
-for the baseline package. The 66 present rows and 26 missing configured rows
-preserve native category and absence independently from `AbilityIndex` input
-roles, including Chaos Skill/Burst's literal `Ability.Melee` tags. ASCII case
+Native action tags default to [typed consumed constants](../../../crates/data/src/ability_tags.rs). Native categories and absent rows remain independent
+of `AbilityIndex` input roles. See [Chaos](../characters/chaos/action-damage.md#evidence-and-limits)
+for the current Skill and Burst tags. ASCII case
 aliases resolve without rewriting native row IDs, including `GA_lacrimosa`.
 Evidence names
 `typed:ability_tags` and hashes only consumed tag fields. Activation assets and
 relive flags remain cache-only. Explicit tag overlays replace the default rather
 than filling their missing/empty rows; other package identities require an
 explicit overlay and receive no baseline fallback.
+
+A research declaration can supply a missing packet type for metadata resolution.
+The resulting classification is modeled. The packet keeps its canonical effect
+ID, native source category, semantic tags, fixed crit and Break value. A
+malformed type or an attempt to replace a present category or native scalar
+fails resolution. Native coefficient projection still requires the source
+row's own damage type.
 
 ## Projection checks
 
@@ -109,9 +115,9 @@ cancellation. Both are normalized dummy fixtures with declared thresholds.
 
 The checked model assumes initial purchased level 1, native `LevelsCostItems.Level = L` buys level `L+1`, and effective level selects damage-array coordinate `level-1`. Mint's nine contiguous upgrade coordinates support purchased levels 1..10. Every reached upgrade must meet native breakthrough/awakening prerequisites using the compiled build breakthrough. Missing/malformed prerequisites and out-of-range levels fail. This is a visible hypothesis, not new proof of native dispatch; thirteen damage coefficients alone do not establish thirteen purchasable levels.
 
-Mint owns resonance_3: the frozen awakening row adds one level to Melee, Skill and UltraSkill, and the model activates it at awakening 3..6. QTE receives no bonus. The compiler checks the complete three-entry modification list, binds `1019AwakenEffect1` as an additional audited input, and records purchase steps, resonance source pointer, effective level, replaced coordinate and coefficient. Awakening >6, missing skills, source changes outside the supported model and extra selections under the old coordinate policy are errors. Separate levels are demonstrated in `examples/skill-level-built-game-research.json` and CLI tests.
+Mint's `resonance_3` adds one level to Melee, Skill and UltraSkill when three to six awakenings are selected. QTE receives no bonus. The compiler checks the complete three-entry modification list, uses `typed_resonance_levels` unless an explicit `1019AwakenEffect1` overlay replaces it, and records purchase steps, resonance source pointer, effective level, replaced coordinate and coefficient. Awakening >6, missing skills, source changes outside the supported model and extra selections under the old coordinate policy are errors. Separate levels are demonstrated in `examples/skill-level-built-game-research.json` and CLI tests.
 
-The [skill-level model](../../../reviews/q10-game-action-binding/skill-level-model.json) records the source rationale. Current Rust checks cover purchased/effective levels and exact damage binding.
+The [skill-level model](../../../reviews/q10-game-action-binding/skill-level-model.json) records the source rationale.
 
 Only coefficient/progression selection is implemented here. Mint's full kit, automatically reached awakening/passive behavior, action packet counts, costs and timing remain partial; full-combat and strict flags remain false.
 
@@ -119,37 +125,20 @@ The output retains incomplete status and false strict/DPS/acceptance flags. Nati
 
 ## Reviewed owner packet identities
 
-The shared packet projector now applies the exact owner relationship declared
-in `characters/action_packet_bindings.rs` to coefficient selection as well as
-metadata. `damage_values::compile_owner_packet` still validates the configured
-initiating action, but checks the selected row against its declared native
-child GAName. It does not add that child as a configured proactive action or
-infer relationships from suffixes. Unbound mismatches fail packet resolution.
+[Owner packet bindings](../../../crates/content/src/characters/action_packet_bindings.rs) govern both coefficients and metadata. `damage_values::compile_owner_packet` validates the configured initiating action and the row's declared child `GAName`. A child needs no separate proactive slot. Unbound mismatches fail even if suffixes match. Canonical identities preserve coefficients, causal parents and receipts across ASCII case aliases, including [Fadia's HP packets](../characters/fadia/action-damage.md#damage-and-resources).
 
-Owner-edge and HP-eligibility checks use source-resolved canonical action and
-packet identities. ASCII case aliases therefore preserve the same coefficient,
-causal parent and receipts, including Nanally
-Support children and Fadia's supported HP Burst packets.
-
-Nanally's Underboss consumes this path with the actual initiating Normal,
-Skill or Support identity and the separately captured Burst coordinate. The
-Support-to-Cat row remains native `GA_Nanally_UltraSkill`, while its causal
-parent stays `GA_Nanally_QTE`. At coordinates0/7 the independent Cat QTE
-coefficients are **1.5/2.571**; another configured Skill cannot claim that
-Support-only relationship. Native/WASM/actual Worker continuing cases preserve
-full reports, unequal talent capture, aggregation and replay. Native ability
-dispatch, timing and summon limits retain their owner contracts.
+Nanally's Underboss retains the initiating Normal, Skill or Support and captures the Burst coordinate separately. For Cat QTE, `GA_Nanally_QTE` alone can claim the native `GA_Nanally_UltraSkill` row. Coordinates 0 and 7 give **1.5 and 2.571**.
 
 ## Universal released character skill levels
 
-`native_skill_level_v1` extends per-ability purchased/effective level and coordinate projection to all released characters. Each actor in 1..4 slots provides `purchased_skill_levels` for 1..4 configured proactive abilities, compiled against typed `character_actions` breakthrough prerequisites. The 92 action identities, native indices and purchase requirements preserve the consumed fields of the cache-only `DT_CharacterAbilityConfig` export. Currency/item costs and noncombat groups are omitted. Explicit configuration overlays replace the baseline and retain prerequisite validation; they never fill missing fields from it.
+`native_skill_level_v1` accepts 1–4 actors with `purchased_skill_levels` for 1–4 configured proactive abilities each. Typed `character_actions` retains identities, native indices and breakthrough prerequisites from `DT_CharacterAbilityConfig` for all released characters. It omits item and currency costs and noncombat groups.
 
-Resonance bonuses use typed `resonance_levels`: 66 consumed skill identities preserve the level additions from the cache-only awakening exports. At least three selected awakening effects activate +1 effective level for listed abilities (`Melee`, `Skill`, `UltraSkill` or `QTE`); this depends on the selected count, including sparse selections. Edgar and Linko include QTE rather than normal; Chiz declares no skill-level additions. Unlisted abilities and lower selected counts receive no bonus. Array coordinates equal `effective_level - 1`. Receipts use `table:typed_resonance_levels` and pointers into the consumed transport. Explicit owner overlays replace the baseline and retain schema, effect and modification validation.
+After [purchase and resonance checks](character-progression.md#awakening-selection), `resonance_levels` adds one level to each listed `Melee`, `Skill`, `UltraSkill` or `QTE` at three or more selected awakenings. Coordinates equal `effective_level - 1`. Receipts identify `table:typed_resonance_levels` and point to the consumed fields. Explicit configuration and awakening overlays replace their respective baselines in full and retain prerequisite, schema, effect and modification validation.
 
 The [multi-actor example](../../../examples/universal-skill-level-built-game-research.json) binds purchased skill levels for Mint and Sakiri.
 
 ## Universal weapon curves and refinement procs
 
-`native_weapon_curve_v1` projects equipped native parameters from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`. Item-specific values, trigger/recipients and lifetime rules are owned by [Mind Royale](../weapons/mind-royale/passive.md) and [Good Boy's Grand Adventure](../weapons/good-boy/passive.md); this card owns the compilation interface and provenance, not another passive specification.
+`native_weapon_curve_v1` projects equipped native parameters from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`. Each [weapon card](../weapons/README.md) defines the item's values, triggers, recipients and lifetime rules.
 
-`examples/universal-weapon-curve-built-game-research.json` exercises the multi-actor projection. The [owning Rust checks](../../../crates/content/src/simulation/tests) cover selected refinements, invalid requests and replay.
+See the [multi-actor example](../../../examples/universal-weapon-curve-built-game-research.json) and [refinement checks](../../../crates/content/src/simulation/tests).

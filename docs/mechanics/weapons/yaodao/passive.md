@@ -1,8 +1,7 @@
 # Drawn Blade — Crimson Hexblade
 
 `weapon:fork_yaodao` is a Purple group-three Arc with no character
-exclusivity. The retired `DT_ForkItemData` row supplies the English item name
-and pack bindings.
+exclusivity. `DT_ForkItemData` supplies its pack bindings and `fork_yaodao_name` its English name.
 
 ## Simulator behavior
 
@@ -54,7 +53,7 @@ The 37.5% secondary stat joins the regular `AtkUp` sum applied to that base.
 
 ## Client evidence
 
-The PC_140 / logic 566459 tier exports listen for the wearer's
+The tier buffs listen for the wearer's
 `BUFF_EVENT_PARRY_ATTACK` and execute `GE_Fork_yaodao_damage` on
 `HTTargetType_AttackTarget` without an application requirement.
 `GE_Fork_yaodao_damage` inherits `GE_DamageBase` and adds `CoefAdd` through
@@ -72,8 +71,6 @@ the equipped tier buffs to this separate chain is unverified.
 
 ## Checks and calculations
 
-The [Rust tests](../../../../crates/content/src/simulation/tests/yaodao.rs)
-exercise the tag and role triggers, ordinary-hit exclusion, parent receipt
-isolation, and continuing T1–T5 cycles. At 1000 ATK with crit, damage bonuses
-and mitigation disabled, the five child damage results are 2000, 2300,
+At 1000 ATK with crit, damage bonuses
+and mitigation disabled, the five [child damage results](../../../../crates/content/src/simulation/tests/yaodao.rs) are 2000, 2300,
 2600, 2900 and 3200.

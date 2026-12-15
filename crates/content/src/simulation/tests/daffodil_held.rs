@@ -174,7 +174,7 @@ fn daffodil_cancelling_displaced_edge_drops_future_normal_and_remaining_dodge_ti
 }
 
 #[test]
-fn daffodil_displaced_immunity_ends_at_actual_cancel_while_world_damage_keeps_real_time() {
+fn daffodil_displaced_edge_preserves_world_damage_before_and_after_cancel() {
     let mut req = request(1);
     req.actions = vec![
         normal(0),
@@ -202,7 +202,7 @@ fn daffodil_displaced_immunity_ends_at_actual_cancel_while_world_damage_keeps_re
     let report = run_completed(&req);
     assert_eq!(
         report["final_actor_states"][0]["hp"],
-        req.actors[0].initial_hp - 17
+        req.actors[0].initial_hp - 40
     );
     assert_eq!(report["hits_settled"], 2);
 }

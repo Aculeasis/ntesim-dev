@@ -18,7 +18,8 @@ pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
         1_040_435,
         1_003_719,
         320_000,
-    );
+    )
+    .with_target_cap(12);
 
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {
@@ -26,7 +27,6 @@ pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
         "GA_Adler_Skill" => Some("GE_Player_Adler_Skill2_Damage"),
         "GA_Adler_UltraSkill" => Some("GE_Player_Adler_UltraSkill_Damage"),
         "GA_Adler_QTE" => Some(SUPPORT.entry.damage_effect_id),
-        "GA_Adler_AirAttack" => Some("GE_Player_Adler_AirAttack_Damage"),
         _ => None,
     }
 }

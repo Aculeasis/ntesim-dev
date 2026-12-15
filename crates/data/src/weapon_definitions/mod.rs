@@ -115,7 +115,7 @@ mod tests {
                 .iter()
                 .filter(|value| !value.exclusive_character_ids.is_empty())
                 .count(),
-            11
+            13
         );
         let rows = transport()["rows"].as_object().unwrap();
         assert_eq!(rows.len(), definitions().len());

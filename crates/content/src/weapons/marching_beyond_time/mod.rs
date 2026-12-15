@@ -113,11 +113,9 @@ pub(crate) fn damage_bonus(
     packet: &PacketMetadata,
     mut modifiers: HitModifiers,
 ) -> Result<HitModifiers, String> {
-    // Both native effects require State.Damage.UltraSkill. The frozen damage
-    // table exposes category Q, with Hotori's tagged Time Stop plunge in A.
+    // Category Q also covers Ultimate packets without an explicit damage tag.
     let ultimate_damage = packet.semantic_tags.contains("State.Damage.UltraSkill")
-        || packet.native_damage_source_category.as_deref() == Some(ULTIMATE_CATEGORY)
-        || packet.damage_effect_id == crate::characters::hotori::plunge::TIME_STOP;
+        || packet.native_damage_source_category.as_deref() == Some(ULTIMATE_CATEGORY);
     if ultimate_damage {
         if let Some(bonus) = ctx.buff_stats.get(CRIT_STAT) {
             modifiers = modifiers.add_crit_damage(ExactFraction::from_ratio(*bonus)?)?;

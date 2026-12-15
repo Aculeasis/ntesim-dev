@@ -8,15 +8,14 @@ Global players reported obtaining the Arc from the Limited Press Arc Pack.
 
 ## Simulator behavior
 
-The Cosmos damage bonus uses category E or Q as a proxy for the Skill or Ultimate tag on each packet, including
-off-field delivery by the wearer. Zero's extra Skill damage packets
-(`Skill_Kill_Damage_lv1/lv2` for both 046 and 051) are category E and inherit
-`GE_Female_DamageBase` without the Skill tag. They receive no bonus. The
-modifier adds in the ordinary damage bonus zone. A missing or unknown Cosmos
+The wearer gains additive Cosmos damage on Skill and Ultimate packets,
+including off-field hits. Categories E and Q stand in for the source tags
+where no more specific evidence is available. A missing or unknown Cosmos
 packet category diagnoses when reached.
 
-`weapons.worldrain_v1` uses successful wearer Redirect Skill admission as a
-proxy for native real finish. The wearer receives one refreshing
+`weapons.worldrain_v1` grants Cycle Intensity at Elyms's successful Redirect
+Skill finish. Other Solid wearers use admission as a proxy for native real
+finish. The wearer receives one refreshing
 window in world time. Switching preserves it, and it expires before an
 equal-time CI read. Cycle Intensity feeds reaction calculations through their
 own stat readers.
@@ -62,9 +61,20 @@ becomes 1,112 with the maxed Arc.
 
 ## Client evidence
 
-The PC 1.4.0 build 566459 rank assets add `DamageUpCosmosBase` under the source
+The rank buffs add `DamageUpCosmosBase` under the source
 tags `State.Damage.Skill` and `State.Damage.UltraSkill`.
 `Cau_Fork_WorldRain` binds the refinement's Cosmos curve.
+
+`InheritableAssetTags.CombinedTags` and parent effects identify three exceptions to category-based eligibility.
+
+- Hotori's `GE_Player_Jin_UltraAirAttack_Damage` carries
+  `State.Damage.UltraSkill`. Both plunges are category X, but only the
+  time-stop plunge qualifies.
+- Elyms's `GE_Player_Elyms_XieTongSkillA1_Damage` and `B1_Damage` carry
+  XieTong tags without either required damage tag. Remembrance receives
+  no bonus despite category Q.
+- Zero's extra Skill packets (`Skill_Kill_Damage_lv1/lv2` for 046 and 051)
+  inherit `GE_Female_DamageBase` without the Skill tag despite category E.
 
 Each listener adds `Buff_Fork_Worldrain_Effect` to the wearer on
 `BUFF_EVENT_SKILL_REALFINISH` and removes it when the listener ends. The child
@@ -73,6 +83,12 @@ uses the 15-second curve, allows one stack per source and adds `MagBase` via
 reapplication. The exported child has no explicit refresh-policy override.
 
 ## Checks and calculations
+
+At 1,000 ATK with no other modifiers or height bonus, Hotori's level-one
+time-stop plunge at T1 gives `1000 × 0.48 × 1.30 = 624`. Her ordinary plunge
+gives 480. Elyms's level-one Remembrance hits give 270 or 300 at either
+refinement endpoint. On a fresh window, Elyms's first Skill hits precede
+its finish and cannot use the new CI.
 
 The [continuing Hotori script](../../../../examples/worldrain-cycle-intensity.nte)
 grants CI at 11 s. The reactions at 13 s and 25 s capture it. Another Skill at

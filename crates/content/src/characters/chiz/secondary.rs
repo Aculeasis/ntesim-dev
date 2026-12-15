@@ -153,13 +153,11 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
             ExactFraction::new(1, 1)?.add(ExactFraction::from_ratio(height)?)?,
         )?;
     }
-    let mut groups =
-        std::collections::BTreeMap::from([(ctx.scope_primary_aoe_group(effect)?, (hits[0].1, 0))]);
+    let primary = ctx.scope_primary_capped_aoe_group(effect, super::BOX_TARGET_CAP)?;
+    let mut groups = std::collections::BTreeMap::from([(primary, (hits[0].1, 0))]);
+    let now = ctx.time_us;
     for &(row, progress) in &hits[1..] {
-        groups.insert(
-            ctx.schedule_native_aoe_group(row, ctx.time_us)?,
-            (progress, 0),
-        );
+        groups.insert(super::schedule_box(ctx, row, now)?, (progress, 0));
     }
     let state = ctx.actor.character.chiz_mut()?;
     state.riposte_ready = false;

@@ -34,7 +34,7 @@
 
 Dread Echo swaps both Normal 2 rows, including their resource values. Normal, Final Verdict, plunge and Critical Riposte use Normal talent and retain source categories A, A, X and Z respectively. Qualification for Onslaught follows an adjacent-element switch that spends the outgoing actor's 100 Cycle. The next authored Normal after completed Support can use the Appear montage.
 
-Direct attacks deliver full coefficients to all eligible living dummies. A positive-HP contact grants Energy, Cycle and Crime once per packet across recipients. Energy uses the shared owner and 60%-to-ally grant and each recipient's efficiency, carry and cap. Cycle accrues to the owner. Break gauge damage settles independently per connected living recipient according to its declared Break profile. At base efficiencies one full Normal chain grants 18.202 Energy, 30.299 Cycle and deals 3.600 Break per eligible target. Doubtmark totals 7.300 Energy, 12.200 Cycle and 1.500 Break. Retribution spends 100 Energy at commit and deals 1.501 Break. [Resource rules](../../shared/energy-and-gauges.md) · [Cycle and Break rules](../../shared/cycles-and-break.md)
+Each direct contact deals its full coefficient to targets selected [primary-first](../../shared/dummy-targets.md#recipient-caps) at admission, or at launch for Settlement. A target defeated before delivery drops out without replacement. A positive-HP contact grants Energy, Cycle and Crime once per packet across recipients. Energy uses the shared owner and 60%-to-ally grant and each recipient's efficiency, carry and cap. Cycle accrues to the owner. Break gauge damage settles independently per connected living recipient according to its declared Break profile. At base efficiencies one full Normal chain grants 18.202 Energy, 30.299 Cycle and deals 3.600 Break per eligible target. Doubtmark totals 7.300 Energy, 12.200 Cycle and 1.500 Break. Retribution spends 100 Energy at commit and deals 1.501 Break. [Resource rules](../../shared/energy-and-gauges.md) · [Cycle and Break rules](../../shared/cycles-and-break.md)
 
 ## Action timings
 
@@ -65,7 +65,7 @@ Coordinates below are montage seconds, before hitstop. The model projects contac
 
 - Normal retains its next stage through recovery and two more action-clock seconds. A different admitted input, field exit or form transition resets the chain.
 - Idle Verdict uses a 1 s hold lead-in. Combo holds use the original montage's strict progress predicate and an overlapping hold. Supported parents are Normal, Appear, plunge and a live Settlement continuation. The latter requires progress beyond 1.06 s and a .2 s hold (.1 s in Dread Echo) before EndAbilitySkill at 1.088377 s (1.102773 s in Dread Echo). A cancelled montage drops future requests and keeps committed effects.
-- Settlement grants up to 1.1 s of damage immunity, clipped by recovery or cancellation.
+- In the client, Settlement grants up to 1.1 s of damage immunity, clipped by recovery or cancellation. [Scripted hits](../../shared/incoming-damage-harness.md#scope-of-scripted-hits) still apply during Settlement and Retribution.
 - Doubtmark starts its 15 s cooldown at .243640 s progress. A forced interruption starts its own cooldown at the interruption time, with 3 s below .2 s elapsed and 15 s otherwise. Retribution starts its 15 s cooldown at commit and blocks switches through 4.944578 s. [Clock and cancel implementation](../../../../crates/content/src/characters/chaos/clock.rs)
 - Front and Back Dodge spend 15 stamina and retain the shared dash cooldown. The October `GA_Chaos_Evade` selects `FrontEvade` or `BackEvade`. Jump opens at .100091 s front or .164091 s back. Ordinary front dodge uses AnySkill at .351263 s and ordinary back dodge uses AnySkill at .382863 s. Back alone has a frame-zero Skill window.
 - A declared successful Critical Dodge selects `GA_Chaos071_PerfectEvade` and authorizes one subsequent Normal as Critical Riposte. The front and back sections open Jump at .082544 s and .000100 s, Skill at .333716 s and .590149 s, and ordinary recovery at .998284 s and .795195 s. Riposte's `Atk` section opens voluntary Skill or Jump at .000100 s, before its .250157 s damage request. Burst uses general recovery after both Dodge and Riposte. A legal early Skill or Jump can remove a future Riposte request. It preserves any delivered damage, Crime and caused pause.
@@ -80,7 +80,7 @@ Chaos's modeled hits use the originating ability's montage events. Field exit cl
 
 ### Relative combat timer binding
 
-Retribution uses `Common.EndAbilitySkill` in `char_Chaos_skill_ultraskill_Montage` at 4.802493 s progress to release its cinematic pause and end immunity. Cancellation or defeat clips the pause. The release coordinate is serialized in the montage. Its use as the shared combat timer release is a model choice. [Shared clocks](../../shared/clocks-and-action-timing.md)
+Retribution uses `Common.EndAbilitySkill` in `char_Chaos_skill_ultraskill_Montage` at 4.802493 s progress to release its cinematic pause. The client uses the same event to end immunity. Cancellation or defeat clips the pause. The release coordinate is serialized in the montage. Its use as the shared combat timer release is a model choice. [Shared clocks](../../shared/clocks-and-action-timing.md)
 
 ## Crime, Dread Echo and Final Verdict
 
@@ -90,7 +90,7 @@ Retribution uses `Common.EndAbilitySkill` in `char_Chaos_skill_ultraskill_Montag
 
 ## Warrant, passives and awakenings
 
-Doubtmark applies 15 s Warrant at .283733 s montage progress, before its first bite. It marks up to two living dummies, preferring the authored aim target and then ascending target index. Retribution marks all living dummies at 2.700000 s. Each source's Warrant refreshes per target and survives field exit. Chaos gains +20 percentage points of general damage against his marked targets.
+Doubtmark applies 15 s Warrant at .283733 s montage progress, before its first bite. It marks up to two living dummies, preferring the authored aim target and then ascending target index. Retribution marks up to ten living dummies in the same order at 2.700000 s. Each source's Warrant refreshes per target and survives field exit. Chaos gains +20 percentage points of general damage against his marked targets.
 
 ### Justice in Time (Breakthrough 2)
 
@@ -114,9 +114,13 @@ A living Chaos listens for the end of each real Remora, including reactions appl
 
 ## Evidence and limits
 
-- Packet channels and coefficient curves come from `DT_SkillDamageData`. The two saved client exports agree. Crime values come from the GE-keyed `DT_ChaosEffectFigure` and `BP_ChaosLogicObj`. The tooltip's 300 Crime per Normal chain differs from the 382 sum of the mapped contacts. The frozen awakening table and native curve give A1 +40%, also shown in Chinese. One English guide lists +30%. [Chinese kit and awakenings](https://wiki.mysqil.com/characters/kaesi)
+- Skill and Burst use `Ability.Skill` and `Ability.UltraSkill` respectively. Input slots remain 2 and 3.
+- Both Doubtmark bites and all five Retribution hits carry `State.Damage.Summon` in `InheritableAssetTags.CombinedTags` on `GE_Player_Chaos_Skill1_Damage`, `Skill2_Damage`, `UltraSkill1_Damage` and `UltraSkill2_Damage`. A living [Exe with A4](../exe/action-damage.md) adds 10 percentage points of damage bonus to each. The hound's damage comes from montage events. These tags alone establish no independent summon lifetime for Burst Overclock.
+- Retribution's `UltraSkill.1_1` uses the same `DamageRange_Chaos071_UltraSkill2` as its last hit. Doubtmark's `Skill.3` uses `LockRange_Chaos071_HuntMark.MaxCount = 2`. With eleven living dummies and no deaths, Doubtmark therefore produces 20 damage deliveries and two marks. Retribution produces 50 deliveries and ten marks.
+- Both Dread Echo Verdict montages emit the ordinary `Branch.1` through `Branch.4` event tags. The simulator retains the `_Ultra` packet IDs as form labels. The corresponding damage rows, hit pauses and damage tags agree. `BP_ChaosLogicObj` references Crime keys for ordinary `Branch2_Damage` and `UltraSkill2_Damage` that are absent from `DT_ChaosEffectFigure`. Zero Crime for these contacts remains a modeling assumption.
+- Packet channels and coefficient curves come from `DT_SkillDamageData`. Crime values come from the GE-keyed `DT_ChaosEffectFigure` and `BP_ChaosLogicObj`. The tooltip's 300 Crime per Normal chain differs from the 382 sum of the mapped contacts. The native curve and both English and Chinese descriptions (`Chaos_SkillDes.GA_Chaos_star1_des`) give A1 +40%. One English guide lists +30%. [Chinese kit and awakenings](https://wiki.mysqil.com/characters/kaesi)
 - Remora's duration curve follows the published passive description. The recovered native calculator instead returns a flat +300% behind a Hathor passive gate. The two sources agree at 5 s and at Hathor's 12 s duration. Intermediate durations and native removal ordering remain unverified.
 - R6's native child has its own 15 s timer and a NeverRefresh policy. The sim follows the Warrant lifetime based on the parent removal request. Exact R6 reapplication ordering, positive-HP versus native hit eligibility for Crime, Verdict's live Crime read and the form's final tick are modeled decisions.
-- Action markers come from saved montage exports. Real hitstop, cancellation behavior and native selection order for Warrant recipients have no live-client measurements. A4 kill credit follows the Chinese in-client description.
+- Action timing uses montage markers. Real hitstop, cancellation behavior and native target selection order have no live-client measurements. A4 kill credit follows the Chinese in-client description.
 - Retribution's montage contains a passive-effect limit notify through 3.880336 s. Its flags have no verified combat mapping, so the sim applies no extra suppression from that notify.
 - The distance-gated `MeleePre` approach and native geometry are outside the stationary-dummy model. Plunge takes authored flight and height.

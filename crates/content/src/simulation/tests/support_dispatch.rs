@@ -1,7 +1,7 @@
 use super::*;
 use serde_json::{Value, json};
 
-use crate::simulation::tests::support::switch;
+use crate::simulation::tests::support::{make_action, run_completed, switch};
 
 fn count(report: &Value, kind: &str) -> usize {
     report["trace"]
@@ -29,6 +29,51 @@ fn request(owners: &[&str]) -> GameScenarioRequest {
     request.actions.clear();
     request.action_metadata.clear();
     request
+}
+
+#[test]
+fn explicit_support_selects_the_aim_first_and_respects_each_owners_cap() {
+    for (mut req, ability, effect, cap) in [
+        (
+            super::adler_actions::request(),
+            "GA_Adler_QTE",
+            "GE_Player_Adler_QTE_Damage",
+            12,
+        ),
+        (
+            super::skia_actions::request(),
+            "GA_Skia_QTE",
+            "GE_Player_Skia_QTE1_Damage",
+            15,
+        ),
+        (
+            super::shinku_actions::request(),
+            "GA_Shinku_QTE",
+            "GE_Player_Shinku_QTE_Damage",
+            10,
+        ),
+    ] {
+        req.actions = vec![make_action(0, 0, ability, effect, 0, 0)];
+        req.targets = (0..=cap)
+            .map(|target_index| GameTargetConfig {
+                target_index,
+                ..req.targets[0].clone()
+            })
+            .collect();
+        req.aim_targets.insert(0, cap);
+        let report = run_completed(&req);
+        let targets: Vec<_> = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|hit| hit["target_index"].as_u64().unwrap() as usize)
+            .collect();
+        assert_eq!(
+            targets,
+            std::iter::once(cap).chain(0..cap - 1).collect::<Vec<_>>(),
+            "{ability}"
+        );
+    }
 }
 
 #[test]
@@ -214,7 +259,7 @@ fn lacrimosa_a6_allows_a_free_reaction_and_preserves_standard_paid_support() {
     for initial_cycle in [0, 100] {
         let source = format!(
             "options duration=12 crit=fixed;
-        lacrimosa char lvl=80/80 awakening=[6] talent=1,1,1 qte=1;
+        lacrimosa char lvl=80/80 awakening=[6] talent=1,1,1 qte=1 +params=[technique=rider];
         sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle={initial_cycle};
         aurelia char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
         target hp=100000000 def=0 resist%=0;
@@ -251,12 +296,16 @@ fn lacrimosa_a6_allows_a_free_reaction_and_preserves_standard_paid_support() {
 
 #[test]
 fn lacrimosa_a6_entry_window_expires_at_five_seconds() {
-    for (when, cycle, expected_spend, expected_dispatches) in
-        [("4.999999", 100, 0, 1), ("5", 100, 100, 1), ("5", 0, 0, 0)]
-    {
+    for (technique, when, cycle, expected_spend, expected_dispatches) in [
+        ("morning", "4.999999", 100, 100, 1),
+        ("morning", "4.999999", 0, 0, 0),
+        ("rider", "4.999999", 100, 0, 1),
+        ("rider", "5", 100, 100, 1),
+        ("rider", "5", 0, 0, 0),
+    ] {
         let source = format!(
             "options duration=8;
-            lacrimosa char lvl=80/80 awakening=[6] talent=1,1,1 qte=1;
+            lacrimosa char lvl=80/80 awakening=[6] talent=1,1,1 qte=1 +params=[technique={technique}];
             sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle={cycle};
             target hp=100000000 def=0 resist%=0; active lacrimosa;
             lacrimosa skill; wait_until(0.9); sakiri swap;
@@ -288,7 +337,7 @@ fn lacrimosa_a6_entry_window_expires_at_five_seconds() {
 #[test]
 fn lacrimosa_a6_free_nova_can_trigger_discord_against_live_scorch() {
     let source = "options duration=8;
-        lacrimosa char lvl=80/80 awakening=[6] talent=1,1,1 qte=1;
+        lacrimosa char lvl=80/80 awakening=[6] talent=1,1,1 qte=1 +params=[technique=rider];
         sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
         aurelia char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active sakiri;

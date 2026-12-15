@@ -18,13 +18,22 @@ impl Source {
         owner: usize,
         effect: &str,
         target: Option<usize>,
-        doubled: bool,
+        a4_bonus: bool,
     ) -> Result<(), String> {
         self.with_cast(ctx, owner, target.unwrap_or(0), |cast| match target {
-            Some(target) => {
-                cast.schedule_scaled_native_child(effect, target, cast.time_us, doubled)
+            Some(target) if a4_bonus => {
+                let group = cast.schedule_native_target_group(effect, target, cast.time_us)?;
+                cast.actor.character.haniel_mut()?.a4_extra_group = Some(group);
+                Ok(())
             }
-            None => cast.schedule_native_aoe_packet(effect, cast.time_us),
+            Some(target) => cast.schedule_native_child_packet(effect, target, cast.time_us),
+            None => cast
+                .schedule_native_autonomous_capped_aoe_packet(
+                    effect,
+                    cast.time_us,
+                    super::DAMAGE_BOX_CAP,
+                )
+                .map(|_| ()),
         })
     }
 
@@ -47,11 +56,14 @@ impl Source {
         primary: Option<usize>,
     ) -> Result<(), String> {
         self.with_cast(ctx, owner, primary.unwrap_or(0), |cast| {
-            let group = cast.schedule_native_aoe_group(super::cannon::PACKET, cast.time_us)?;
             if let Some(primary) = primary {
-                cast.queue.retain_raw(|_, event| !matches!(&event.data,
-                    crate::simulation::events::GameEventData::HitDelivery { target_index, metadata, .. }
-                        if metadata.binding.energy_group_id.as_deref() == Some(group.as_str()) && *target_index != primary));
+                cast.schedule_native_target_group(super::cannon::PACKET, primary, cast.time_us)?;
+            } else {
+                cast.schedule_native_autonomous_capped_aoe_packet(
+                    super::cannon::PACKET,
+                    cast.time_us,
+                    super::DAMAGE_BOX_CAP,
+                )?;
             }
             Ok(())
         })

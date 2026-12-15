@@ -180,7 +180,14 @@ fn underboss_full_normal_chain_and_skill_capture_burst_talent_without_team_charg
         assert_eq!(meta["binding"]["packet_ga_name"], "GA_Nanally_UltraSkill");
         assert_eq!(
             meta["packet"]["semantic_tags"],
-            json!([crate::characters::packet_semantics::SUMMON_DAMAGE_TAG])
+            json!([
+                "Ability.Player.Nanally.UltraSkillCat",
+                "Ability.Player.Nanally.XieTongDamage",
+                "State.Damage",
+                "State.Damage.Followup",
+                "State.Damage.Melee",
+                crate::characters::packet_semantics::SUMMON_DAMAGE_TAG
+            ])
         );
         assert_eq!(
             meta["packet"]["semantic_provenance"],

@@ -18,8 +18,9 @@ pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
 }
 
 // Common.EndAbilitySkill; retrieved configuration, selected timer model.
+pub(super) const ULTIMATE_RELEASE_US: u64 = 4_417_366;
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::Notify {
-        progress_us: 4417366,
+        progress_us: ULTIMATE_RELEASE_US,
         montage: "Fadia_UltraSkill",
     };

@@ -39,7 +39,8 @@ impl ActionPolicy for Kit {
         super::secondary::replacement(actor)
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        ctx.actor.character.zero_mut()?.riposte_ready = true;
+        let state = ctx.actor.character.zero_mut()?;
+        state.riposte_ready = true;
         Ok(())
     }
     fn on_player_input(

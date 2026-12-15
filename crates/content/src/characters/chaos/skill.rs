@@ -13,9 +13,7 @@ pub(crate) struct State {
     pub(crate) form: Option<super::form::Form>,
     pub(crate) form_generation: u64,
     pub(crate) burst_switch_until_us: u64,
-    pub(crate) burst_immunity_until_us: u64,
     pub(crate) verdict: Option<super::verdict::Pending>,
-    pub(crate) verdict_immunity_until_us: u64,
     pub(crate) entry_normal_ready: bool,
     pub(crate) riposte_ready: bool,
     pub(crate) remoras: std::collections::BTreeMap<usize, u64>,
@@ -253,8 +251,6 @@ impl crate::characters::OwnerState for Box<State> {
         use crate::simulation::timer_state::future;
 
         future(&mut self.burst_switch_until_us, start, duration)?;
-        future(&mut self.burst_immunity_until_us, start, duration)?;
-        future(&mut self.verdict_immunity_until_us, start, duration)?;
         if let Some(clock) = &mut self.clock {
             clock.global_freeze(owner, start, duration)?;
         }

@@ -233,7 +233,9 @@ fn project_actor(
             content_id: &request.scenario.content_id,
             weapon_id: &actor.weapon_id,
             refinement: actor.weapon_tier,
-            party: Some(&request.scenario.actors),
+            team_has_three_elements: crate::gear::source_stats::team_has_three_elements(
+                &request.scenario,
+            )?,
         })?
     } else {
         None

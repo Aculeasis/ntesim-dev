@@ -45,8 +45,17 @@ The October and installed Global PC exports bind `GA_Edgar_Melee` to `Edgar_Mele
 | Burst | 2.750956 | 3.398164 | 3.398164 | 0 |
 
 - **Wild Current** enters Loop at .8 s for held inputs. Damage and healing repeat separately at .821980 s and .821711 s plus .6 s per loop, strictly before release. Forced release is at 4.9 s. A tap heals at .867115 s. Tap cooldown starts at .849585 s. A released channel starts cooldown .096741 s after release, and ordinary recovery ends .430891 s after release. Cooldown is 16 s plus 1.676 times elapsed Loop time, capped to 3 s of extra cooldown with A2. Interruption before a cooldown marker or Loop entry incurs 3 s. Interruption after Loop entry settles the base plus accrued extension from the interruption time. Time in the End montage adds no extension.
-- **Dodge** uses the shared stamina profile. Ordinary front/back dodge uses .382994/.382437 s for the any-ability gate, .082544/.164091 s for jump, and immediate Skill cancel. Immunity lasts .35 World seconds for an ordinary dodge and .8 for Critical Dodge. An authored paid Critical Dodge success restores 15 stamina, capped by the stamina pool. Its front/back any-ability gates are 1.004912/1.000811 s and the Skill gates are .328189/.428208 s. One Normal can branch to the follow-up from .033/.010 s through the queued recovery boundary. The follow-up can cancel into Skill immediately or chain into Normal 5 at ordinary recovery.
+- **Dodge** uses the shared stamina profile. Ordinary front/back dodge uses .382994/.382437 s for the any-ability gate, .082544/.164091 s for jump, and immediate Skill cancel. Client-only immunity lasts .35 World seconds for an ordinary dodge and .8 for Critical Dodge. An authored paid Critical Dodge success restores 15 stamina, capped by the stamina pool. Its front/back any-ability gates are 1.004912/1.000811 s and the Skill gates are .328189/.428208 s. One Normal can branch to the follow-up from .033/.010 s through the queued recovery boundary. The follow-up can cancel into Skill immediately or chain into Normal 5 at ordinary recovery.
 - **Burst** spends 100 energy and starts its 20 s cooldown at admission. Its damage and field spawn share the 2.750956 s marker. Cancellation before spawn leaves the key pool intact.
+
+### Incoming damage
+
+The [simulator ignores these client immunity windows](../../shared/incoming-damage-harness.md#scope-of-scripted-hits).
+
+Edgar gains separate protection during the Critical Dodge follow-up, Support and Burst. Each grant ends on cancellation or its own `Common.EndAbilitySkill` marker. The original .8 s Dodge buff runs independently. Scripted hits still reach shields and HP. Authored HP costs still apply.
+
+- `Edgar_PerfectEvadeAtk` sends `Melee.2` at section start. `GA_Edgar_PerfectEvade.EffectContainerMap` applies `Buff_ExtremeEvade_Property_Long` to the owner for 1 World second. Its removal marker is .889751 montage seconds into the follow-up. A connected follow-up reaches that marker after .889751 + .297 = 1.186751 s, so the World duration wins. Without contact the marker wins.
+- `GA_Edgar_QTE` and `GA_Edgar_UltraSkill` apply `Buff_UltraSkill_ImmuneDamage` at activation. Its duration policy is infinite. The Support component inherits removal from `GA_QTEBase` at 1.378057 montage seconds, or 1.588057 s with connected pause. Burst removes it at 3.402224 s.
 
 ### Direct switch
 
@@ -77,10 +86,14 @@ Skill rescans living injured party members per heal request and selects lowest c
 
 The field persists through ordinary switches. Healing ticks start after 1 World second, repeat every World second and may tick at lifetime expiry. Cinematics pause both clocks. Hotori's active stop pauses tick activity while the field's object lifetime advances. Replacement, Edgar's defeat and leaving combat end the field and its DEF bonus.
 
+`Skill.2` grants the owner `Buff_Edgar_TreatKey_KongKe` independently of the heal selector. This 6 s effect grants a key at entry and is also listed for removal at Skill end. The simulation keeps the 6 s deadline across actions. Ordinary Skill cooldown exceeds that interval. `Buff_Edgar_TreatKey` requires `Con_Edgar_Pas2`, which checks the source's Passive 2. At field creation, `BP_EdgarUltraSkillField.CalcFieldDuration` checks the same passive before sampling stacks. BeginPlay sets the lifetime before removing the keys. Burst also lists key removal at ability end. Whether that path runs on cancellation before spawn remains unresolved.
+
+The English and Chinese A3 descriptions say “below 30%”. The calculation in `Edgar_Skill_Treat.HTCustomCalculateBaseMagnitude` uses `LessEqual_DoubleDouble` on current HP divided by Max HP, so equality qualifies. At talent 1 with 10,000 source Max HP, a recipient at 300/1,000 gets (300 + 140) × 1.15 = 506 before other modifiers.
+
 ## Modeling limits
 
 - Gentle Edge's game text ties the 120-energy grant to the actor whose Support triggers Charge. The shared reaction currently models Charge on later pistil contact. The exact Support linkage and immediate grant timing remain unbound.
-- Release and cancellation edges, the Critical Dodge follow-up's input buffer, and the final Wake tick use timing estimates. The simulator uses the .8 s immunity carrier and the configured 15-stamina restore for authored Critical Dodge success. Native branches of its stamina-cost check and extended immunity are unverified. A1's interaction with pre-B4 progression and R6's native HP-cost eligibility and refund timing are unverified.
+- Release and cancellation edges, the Critical Dodge follow-up's input buffer, and the final Wake tick use timing estimates. The simulator uses the configured 15-stamina restore for authored Critical Dodge success. Native branches of its stamina-cost check, A1's native event dispatch, R6's HP-cost eligibility and refund timing remain unverified.
 - An ordinary switch changes the active actor. The optional native AppearMelee branch is unbound pending an authored switch-entry Normal window.
 - Native range, movement and the precise plunge height curve are outside the stationary-dummy model. Target positioning and field radius cannot remove specific actors from healing or A6 coverage.
 

@@ -43,13 +43,16 @@ pub(super) fn plan(ctx: &mut CastContext<'_>) -> Result<Option<Plan>, String> {
     if BIRTH < release {
         notifies.push((BIRTH, Boundary::HeldBirth));
     }
+    // Damage and GazeEx share one container and the same admitted recipients.
+    let targets: std::sync::Arc<[usize]> =
+        super::box_targets(ctx.targets, ctx.target_index).collect();
     for k in 0..17 {
         let at = FIRST_TICK + k * 250_000;
         if at >= release {
             break;
         }
         hits.push(("GE_Player_Hathor_Skill1Power_Damage", at));
-        notifies.push((at, Boundary::HeldTick));
+        notifies.push((at, Boundary::HeldTick(targets.clone())));
     }
     let recovery = if release <= 1_000_000 {
         for (effect, offset) in [
@@ -107,8 +110,12 @@ pub(super) fn birth(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), S
     }
     Ok(())
 }
-pub(super) fn tick(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
-    for target in 0..ctx.state.targets.len() {
+pub(super) fn tick(
+    ctx: &mut CallbackContext<'_>,
+    owner: usize,
+    targets: &[usize],
+) -> Result<(), String> {
+    for &target in targets {
         if ctx.state.targets[target].hp_current > 0 {
             super::gaze::enhance(ctx, owner, target)?;
         }

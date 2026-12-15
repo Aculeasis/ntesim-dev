@@ -55,7 +55,7 @@ does not schedule an extra packet from that row.
 
 ## Client assets and event bindings
 
-Source notation below names an asset stem and JSON export ordinal (`#/N/Properties` or a named Function's `ScriptBytecode`). Installed source reports PC_140 / logic 566459. Description references: [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/hathor). Specific current-page comparisons are identified in the findings below.
+See [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/hathor).
 
 ### Alternate actions and packet inputs
 
@@ -86,8 +86,6 @@ Critical Riposte uses GAName `GA_Hathor_PerfectEvade`, Support QTE uses `GA_Hath
 - **Passive 2 (Breakthrough 4):** `GA_Hathor_Passive_2` binds `Buff_Hathor025_Passive2`.
 
 ### Awakenings
-
-Source descriptions and selected IDs: `1025AwakenEffect#/rows/1025/AwakenEffectStructList`. These summaries describe configured effects; delivered trigger, recipient and clock rules require the consumers identified below.
 
 - **A1:** Holding the Redirect Skill button for the first time in battle grants 6 stacks of Express Delivery Power (`Buff_HathorAngerStack_SkillAddOnce`).
 - **A2:** Grants Hathor Express Delivery Power when Excellent Rating Lock and Five-Star Tracking naturally expire (`Buff_HathorAngerStack_GazeEndAdd`, `Buff_HathorAngerStack_GazeExEndAdd`).

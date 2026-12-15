@@ -251,7 +251,11 @@ fn baicang_domain_packet_train_uses_effective_coordinate_and_native_metadata() {
         assert_eq!(tick_packet["fixed_crit_rate"], json!("1/2"));
         assert_eq!(
             tick_packet["semantic_tags"],
-            json!(["State.Damage", "State.Damage.Dot"])
+            json!([
+                "State.Damage",
+                "State.Damage.Dot",
+                "State.Damage.UltraSkill"
+            ])
         );
         assert_eq!(
             tick_packet["native_damage_source_category"],

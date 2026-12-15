@@ -10,7 +10,7 @@ pub(super) const DEFINITIONS: &[Definition] = &[
         upgrade_pack: "upgrade_pack_Fork_rank5_1",
         breakthrough_pack: "Breakthrough_pack_fork_exe",
         refinement_pack: "upgradestar_pack_fork_exe",
-        exclusive_character_ids: &[],
+        exclusive_character_ids: &["1074"],
         exclusive_description: None,
     },
     Definition {
@@ -21,7 +21,7 @@ pub(super) const DEFINITIONS: &[Definition] = &[
         upgrade_pack: "upgrade_pack_Fork_rank5_1",
         breakthrough_pack: "Breakthrough_pack_fork_elyms",
         refinement_pack: "upgradestar_pack_fork_elyms",
-        exclusive_character_ids: &[],
+        exclusive_character_ids: &["1090"],
         exclusive_description: None,
     },
     Definition {

@@ -40,8 +40,9 @@ pub(super) fn effect(kind: ActorKind) -> &'static str {
 pub(super) fn heal(ctx: &mut CallbackContext<'_>, action: &Action) -> Result<(), String> {
     // Tiny resource carrier is issued before the same-time healing callbacks.
     // Its owner policy settles10 Charge once even if integer HP loss is zero.
-    let grant = action.source.with_cast(ctx, action.owner, 0, |cast| {
-        cast.schedule_native_aoe_packet(TINY, cast.time_us)?;
+    let target = ctx.request.aim_target(action.command);
+    let grant = action.source.with_cast(ctx, action.owner, target, |cast| {
+        cast.schedule_native_capped_aoe_packet(TINY, cast.time_us, 20)?;
         super::super::skill::native_skill_heal(cast)
     })?;
     for recipient in 0..ctx.state.actors.len() {

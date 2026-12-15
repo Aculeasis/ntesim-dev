@@ -62,7 +62,8 @@ pub fn compile(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Va
             .clone(),
     );
     for (name, value) in &request.additive_attributes {
-        if !attributes.contains_key(name) && !matches!(name.as_str(), "HealUp" | "ShieldEfficiency")
+        if !attributes.contains_key(name)
+            && !matches!(name.as_str(), "HealUp" | "ShieldEfficiency" | "MagBase")
         {
             return Err(format!("unsupported authored stat {name}"));
         }

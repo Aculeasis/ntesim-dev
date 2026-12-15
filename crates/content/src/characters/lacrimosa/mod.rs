@@ -9,6 +9,9 @@ pub(crate) mod skill;
 pub(crate) mod sleep_in;
 pub(crate) mod support;
 
+// QTE and PerfectAtk spheres share the player box limit.
+const TARGET_CAP: usize = 10;
+
 pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
     crate::runtime_api::SinglePacketSupport::new(
         "GA_Lacrimosa_QTE",
@@ -17,7 +20,8 @@ pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
         600_000,
         600_000,
         0,
-    );
+    )
+    .with_target_cap(TARGET_CAP);
 
 pub(crate) const SOURCE_SUPPORT: crate::runtime_api::SinglePacketSupport =
     crate::runtime_api::SinglePacketSupport::new(
@@ -28,7 +32,10 @@ pub(crate) const SOURCE_SUPPORT: crate::runtime_api::SinglePacketSupport =
         1_408_210,
         // QTE.1's connected hit advances 0.4s at 20% montage speed.
         320_000,
-    );
+    )
+    .with_target_cap(TARGET_CAP);
+
+const RANGED_RELEASE_US: u64 = 3_983_503;
 
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {
@@ -71,7 +78,7 @@ pub(crate) fn source_cinematic_release(
     let (progress_us, montage) = if state.melee {
         (4_218_461, "Lacrimosa_UltraSkill_ModB")
     } else {
-        (3_983_503, "Lacrimosa_UltraSkill")
+        (RANGED_RELEASE_US, "Lacrimosa_UltraSkill")
     };
     Some(super::cinematics::Release::Notify {
         progress_us,

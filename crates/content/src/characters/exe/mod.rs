@@ -48,7 +48,8 @@ const FRAME_COST_CENTI: u64 = 1_000;
 pub(crate) struct State {
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
-    pub(crate) riposte_ready: bool,
+    riposte_until_world_us: u64,
+    breakthrough: u32,
     action: Option<timing::Window>,
     armor_pressure: Option<ExactFraction>,
     spawned_this_action: u8,
@@ -177,11 +178,6 @@ pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     })
 }
 
-pub(super) fn passive_unlocked(config: &GameActorConfig, stage: usize) -> bool {
-    config.character_max_level.unwrap_or(config.character_level)
-        >= ntesim_data::constants::character::progression::LEVEL_CAPS[stage]
-}
-
 pub(crate) fn atk_percent(
     actor: &ActorRuntime,
     config: &GameActorConfig,
@@ -197,6 +193,18 @@ pub(crate) fn atk_percent(
 
 impl crate::characters::OwnerState for Box<State> {
     fn reset_chain_effects(&mut self) {
-        self.riposte_ready = false;
+        self.riposte_until_world_us = 0;
+    }
+
+    fn pause_owner_action(
+        &mut self,
+        _owner: usize,
+        _start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        if let Some(action) = &mut self.action {
+            crate::simulation::timer_state::anchor(&mut action.start, duration)?;
+        }
+        Ok(())
     }
 }

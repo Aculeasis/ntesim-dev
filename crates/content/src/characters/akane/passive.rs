@@ -61,6 +61,9 @@ pub(crate) fn on_remora_applied(
         }
         let (mode_gen, need_schedule) = {
             let state = ctx.state.actors[owner].character.akane_mut()?;
+            if state.breakthrough < super::parameters::PERFECT_PITCH_BREAKTHROUGH {
+                continue;
+            }
             state.perfect_pitch_unlocked = true;
             let active = state.mode_active(now);
             let schedule = active && state.perfect_pitch_next_tick_us.is_none();

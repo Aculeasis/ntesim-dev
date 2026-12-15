@@ -1,8 +1,7 @@
 //! Only the shield scaling and periodic Skill clocks consumed by Adler.
-//! Frozen Adler_SkillShield_base/cofficient and SkillDam_Period/Time inputs.
 use crate::formula::Ratio;
 
-pub(super) const SKILL_TICK_INTERVAL_US: u64 = 1_000_000;
+pub(super) const SKILL_TICK_INTERVAL_US: u64 = 990_000;
 pub(super) const SKILL_TRAIN_DURATION_US: u64 = 10_000_000;
 
 pub(super) struct BlessingScaling {

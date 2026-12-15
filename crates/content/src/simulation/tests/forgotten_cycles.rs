@@ -56,13 +56,13 @@ fn forgotten_native_hp_thresholds_and_team_healing_keep_live_atk_through_continu
             .filter(|hit| hit["actor_index"] == 0)
             .collect();
         assert_eq!(hits.len(), 6);
-        // Native Haniel Normal1 = .419 ATK. HP501/1000 qualifies;
-        // equality500 and below499 do not. Iroi supplies flat200 team ATK
+        // Native Haniel Normal1 = .419 ATK. HP501 and HP500 qualify.
+        // HP499 does not. Iroi supplies flat200 team ATK
         // from her base1000, so her .943*1200=1131.6 heal fills this MaxHP.
         // Her second Skill replaces the flat grant rather than stacking it.
         for (hit, atk) in hits.iter().zip([
             boosted_atk,
-            1000,
+            boosted_atk,
             1000,
             boosted_atk + 200,
             1200,

@@ -33,6 +33,8 @@ Native reapplication and expiry still need a runtime trace.
   - `Psychically_4_CD` = `[6.0]`
   - `Psychically_4_stack` = `[3.0]`
 
-`Buff_Equipment_Psychically_4` grants its child through `BUFF_EVENT_SKILL_AFTER_HIT` with `Con_Equipment_Psychically_4`, which calls `IsUsingMelee`. The child serializes source aggregation and `RemoveSingleStackAndRefreshDuration`.
+`Buff_Equipment_Psychically_4` grants its child on `BUFF_EVENT_SKILL_AFTER_HIT` via `Con_Equipment_Psychically_4`, which calls `IsUsingMelee`. The melee check leaves HP loss and hit counting unresolved. The model follows the English “per Basic Attack” wording.
+
+`Equipment_011` child `Buff_Equipment_Psychically_4_1` adds `DamageUpPsychicallyBase` and caps at three per source. `SingleTimeGEComponent` and `RemoveSingleStackAndRefreshDuration` leave expiry order uncertain. Both languages of `ST_Equipment.Psychically_4` specify independent lifetimes. With grants at 0, 1 and 2 s, total Mental DMG including the two-piece bonus falls from 46% to 34% at 6 s.
 
 [Rust implementation](../../../../crates/content/src/sets/quiet_manor)

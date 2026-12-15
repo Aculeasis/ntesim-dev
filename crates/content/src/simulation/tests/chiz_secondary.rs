@@ -141,7 +141,7 @@ fn chiz_paid_critical_dodge_has_one_two_request_riposte_and_missing_cost_never_a
             actor["fractional_resources"]["chiz.grain"]["current"],
             json!("900/1")
         );
-        assert_eq!(report["combat_stamina"]["current"], json!("85/1"));
+        assert_eq!(report["combat_stamina"]["current"], json!("100/1"));
         let next = ready + 1_210_147;
         req.actions.push(super::chiz_clock::normal(next));
         assert_eq!(

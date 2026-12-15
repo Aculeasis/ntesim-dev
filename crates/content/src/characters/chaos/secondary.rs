@@ -132,10 +132,10 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<Option<super::clock::
             effect,
             ExactFraction::new(1, 1)?.add(ExactFraction::from_ratio(input.height_bonus)?)?,
         )?;
-        ctx.scope_primary_aoe(effect)?;
+        ctx.scope_primary_capped_aoe_group(effect, super::grouped::TARGET_CAP)?;
     } else {
         validate_packet(ctx.actor, ctx.ability_id, packet)?;
-        ctx.scope_primary_aoe(packet)?;
+        ctx.scope_primary_capped_aoe_group(packet, super::grouped::TARGET_CAP)?;
     }
     let state = ctx.actor.character.chaos_mut()?;
     state.riposte_ready = false;

@@ -40,18 +40,12 @@ pub(crate) fn apply(
         return Ok(());
     }
     let aimed = ctx.request.aim_target(command);
-    let others = 0..ctx.state.targets.len();
-    let recipients: Vec<_> = if all {
-        others
-            .filter(|&index| ctx.state.targets[index].hp_current > 0)
-            .collect()
-    } else {
-        std::iter::once(aimed)
-            .chain(others.filter(|&index| index != aimed))
-            .filter(|&index| ctx.state.targets[index].hp_current > 0)
-            .take(2)
-            .collect()
-    };
+    let limit = if all { super::grouped::TARGET_CAP } else { 2 };
+    let recipients: Vec<_> = std::iter::once(aimed)
+        .chain((0..ctx.state.targets.len()).filter(|&index| index != aimed))
+        .filter(|&index| ctx.state.targets[index].hp_current > 0)
+        .take(limit)
+        .collect();
     for target_index in &recipients {
         apply_one(ctx, owner, *target_index)?;
     }

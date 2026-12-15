@@ -33,7 +33,7 @@ pub(super) fn gate(kind: super::Kind, input: &str) -> u64 {
             _ => 250_875,
         },
         super::Kind::Support => match input {
-            "switch_actor" => 1_344_117,
+            "switch_actor" => 1_134_117,
             _ => super::SUPPORT.recovery_us,
         },
         super::Kind::Branch { stage, hold_us } => match input {

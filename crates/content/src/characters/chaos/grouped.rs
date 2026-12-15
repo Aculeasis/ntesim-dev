@@ -1,6 +1,8 @@
 //! Ordinary resource-bearing packets retain one identity across all eligible dummies.
 use crate::runtime_api::CastContext;
 
+pub(super) const TARGET_CAP: usize = 10;
+
 const NORMALS: [&[&str]; 5] = [
     &["GE_Player_Chaos_Melee1_Damage"],
     &[
@@ -104,9 +106,9 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     if Some(packets[0]) != super::primary_packet(ctx.ability_id) {
         ctx.replace_native_primary_packet(packets[0])?;
     }
-    ctx.scope_primary_aoe(packets[0])?;
+    ctx.scope_primary_capped_aoe_group(packets[0], TARGET_CAP)?;
     for packet in &packets[1..] {
-        ctx.schedule_native_aoe_packet(packet, ctx.hit_time_us)?;
+        ctx.schedule_native_capped_aoe_packet(packet, ctx.hit_time_us, TARGET_CAP)?;
     }
     Ok(true)
 }

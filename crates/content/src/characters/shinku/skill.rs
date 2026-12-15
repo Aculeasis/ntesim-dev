@@ -151,11 +151,22 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         passive::on_attack_cast(ctx)?;
     }
 
+    super::SUPPORT.scope_explicit_cast(ctx)?;
     match ability_id {
         "GA_Shinku_Skill" => cast_skill(ctx),
         "GA_Shinku_UltraSkill" => cast_burst(ctx),
         _ => Ok(()),
     }
+}
+
+// The primary and its train are already queued. Reserve a slot only for a living aim.
+fn other_box_targets<'a>(ctx: &CastContext<'a>) -> impl Iterator<Item = usize> + use<'a> {
+    let targets = ctx.targets;
+    let aim = ctx.target_index;
+    let reserved = usize::from(targets[aim].hp_current > 0);
+    (0..targets.len())
+        .filter(move |&i| i != aim && targets[i].hp_current > 0)
+        .take(super::parameters::BOX_TARGET_CAP - reserved)
 }
 
 // Ordinary Skill does not activate Surging Crimson.
@@ -170,10 +181,7 @@ fn cast_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
             ctx.target_index,
             ctx.hit_time_us,
         )?;
-        for target_index in 0..ctx.request.targets.len() {
-            if target_index == ctx.target_index {
-                continue;
-            }
+        for target_index in other_box_targets(ctx) {
             for packet in [
                 "GE_Player_Shinku_Skill1_Rage_Damage",
                 "GE_Player_Shinku_Skill2_Rage_Damage",
@@ -215,10 +223,7 @@ fn cast_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
         ] {
             ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
         }
-        for target_index in 0..ctx.request.targets.len() {
-            if target_index == ctx.target_index {
-                continue;
-            }
+        for target_index in other_box_targets(ctx) {
             for packet in [
                 "GE_Player_Shinku_Skill1_1_Damage",
                 "GE_Player_Shinku_Skill1_2_Damage",
@@ -266,10 +271,7 @@ fn cast_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     ctx.hit_time_us,
                 )?;
             }
-            for target_index in 0..ctx.request.targets.len() {
-                if target_index == ctx.target_index {
-                    continue;
-                }
+            for target_index in other_box_targets(ctx) {
                 for _ in 0..4 {
                     ctx.schedule_native_child_packet(
                         "GE_Player_Shinku_UltraSkillPre_Rage_Damage",
@@ -314,10 +316,7 @@ fn cast_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 ctx.target_index,
                 ctx.hit_time_us,
             )?;
-            for target_index in 0..ctx.request.targets.len() {
-                if target_index == ctx.target_index {
-                    continue;
-                }
+            for target_index in other_box_targets(ctx) {
                 for _ in 0..10 {
                     ctx.schedule_native_child_packet(
                         "GE_Player_Shinku_UltraSkill_Rage_Damage",
@@ -351,59 +350,42 @@ fn cast_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     .into(),
             );
         }
-        ctx.schedule_native_child_packet(
-            "GE_Player_Shinku_UltraSkill2_Damage",
-            ctx.target_index,
-            ctx.hit_time_us,
-        )?;
-        for _ in 0..5 {
-            ctx.schedule_native_child_packet(
-                "GE_Player_Shinku_UltraSkill3_Damage",
-                ctx.target_index,
-                ctx.hit_time_us,
-            )?;
+        // The source descriptor precedes aim resolution. Bind recovery to the same
+        // target that selects the cinematic when the command commits.
+        let boss_entry = ctx.request.targets[ctx.target_index].is_boss;
+        let recovery_us = if boss_entry {
+            PARAMETERS.burst_boss_recovery_us
+        } else {
+            PARAMETERS.burst_default_recovery_us
+        };
+        if ctx.request.uses_source_timing() {
+            ctx.actor.locked_until_us = ctx
+                .time_us
+                .checked_add(recovery_us)
+                .ok_or("Shinku Burst recovery overflow")?;
         }
-        ctx.schedule_native_child_packet(
-            "GE_Player_Shinku_UltraSkill4_Damage",
-            ctx.target_index,
-            ctx.hit_time_us,
-        )?;
-        ctx.schedule_native_child_packet(
-            "GE_Player_Shinku_UltraSkill5_Damage",
-            ctx.target_index,
-            ctx.hit_time_us,
-        )?;
-        for target_index in 0..ctx.request.targets.len() {
-            if target_index == ctx.target_index {
-                continue;
+        // The aimed target selects one montage for the entire cast. The primary
+        // packet on that target is already scheduled by action admission.
+        let aim = ctx.target_index;
+        for target in std::iter::once(aim).chain(other_box_targets(ctx)) {
+            let mut hit =
+                |effect| ctx.schedule_native_child_packet(effect, target, ctx.hit_time_us);
+            if target != aim {
+                hit("GE_Player_Shinku_UltraSkill1_Damage")?;
             }
-            ctx.schedule_native_child_packet(
-                "GE_Player_Shinku_UltraSkill1_Damage",
-                target_index,
-                ctx.hit_time_us,
-            )?;
-            ctx.schedule_native_child_packet(
-                "GE_Player_Shinku_UltraSkill2_Damage",
-                target_index,
-                ctx.hit_time_us,
-            )?;
+            if !boss_entry {
+                hit("GE_Player_Shinku_UltraSkill2_Damage")?;
+            }
+            // Both the ordinary .3 and Boss .8 events use UltraSkill3 damage.
             for _ in 0..5 {
-                ctx.schedule_native_child_packet(
-                    "GE_Player_Shinku_UltraSkill3_Damage",
-                    target_index,
-                    ctx.hit_time_us,
-                )?;
+                hit("GE_Player_Shinku_UltraSkill3_Damage")?;
             }
-            ctx.schedule_native_child_packet(
-                "GE_Player_Shinku_UltraSkill4_Damage",
-                target_index,
-                ctx.hit_time_us,
-            )?;
-            ctx.schedule_native_child_packet(
-                "GE_Player_Shinku_UltraSkill5_Damage",
-                target_index,
-                ctx.hit_time_us,
-            )?;
+            if boss_entry {
+                hit("GE_Player_Shinku_UltraSkill7_Damage")?;
+            } else {
+                hit("GE_Player_Shinku_UltraSkill4_Damage")?;
+                hit("GE_Player_Shinku_UltraSkill5_Damage")?;
+            }
         }
         let fading_max = ExactFraction::new(PARAMETERS.fading_reason_max.into(), 1)?;
         let paid_burst_until_us = ctx
@@ -484,6 +466,20 @@ pub(crate) fn apply_a5_heal(ctx: &mut CallbackContext<'_>, owner: usize) -> Resu
     Ok(())
 }
 
+pub(super) fn is_rage_melee(effect_id: &str) -> bool {
+    matches!(
+        effect_id,
+        "GE_Player_Shinku_Melee1_Rage_Damage"
+            | "GE_Player_Shinku_Melee1_1_Rage_Damage"
+            | "GE_Player_Shinku_Melee2_Rage_Damage"
+            | "GE_Player_Shinku_Melee3_Rage_Damage"
+            | "GE_Player_Shinku_Melee3_1_Rage_Damage"
+            | "GE_Player_Shinku_Melee4_Rage_Damage"
+            | "GE_Player_Shinku_Melee4_1_Rage_Damage"
+            | "GE_Player_Shinku_Melee5_Rage_Damage"
+    )
+}
+
 fn hit_resource_gain(
     effect_id: &str,
     in_rage: bool,
@@ -497,16 +493,7 @@ fn hit_resource_gain(
             ExactFraction::new(resource_multiplier.into(), 1)?
         }
         "GE_Player_Shinku_QTE_Damage" if !in_rage => ExactFraction::new(1, 1)?,
-        "GE_Player_Shinku_Melee1_Rage_Damage"
-        | "GE_Player_Shinku_Melee1_1_Rage_Damage"
-        | "GE_Player_Shinku_Melee2_Rage_Damage"
-        | "GE_Player_Shinku_Melee3_Rage_Damage"
-        | "GE_Player_Shinku_Melee3_1_Rage_Damage"
-        | "GE_Player_Shinku_Melee4_Rage_Damage"
-        | "GE_Player_Shinku_Melee4_1_Rage_Damage"
-        | "GE_Player_Shinku_Melee5_Rage_Damage"
-            if in_rage =>
-        {
+        _ if in_rage && is_rage_melee(effect_id) => {
             // 13 Fading Reason per full Tidal Assault from 12.998 total ChargeAdd.
             ExactFraction::new(6500, 6499)?
         }
@@ -546,7 +533,11 @@ fn hit_resource_gain(
 }
 
 fn grant_gauges_on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-    if ctx.applied_hp_loss == 0 {
+    // Ungrouped Skill copies follow the aimed-packet rule used by Cycle and teammate energy.
+    if ctx.applied_hp_loss == 0
+        || (ctx.packet_group_id.is_none()
+            && ctx.target_index != ctx.request.aim_target(ctx.command_index))
+    {
         return Ok(());
     }
     let in_rage = ctx.actor.character.shinku()?.surging_crimson_until_us > ctx.time_us;
@@ -626,7 +617,9 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     if ctx.config.character_id != "character:1076" {
         return Ok(());
     }
-    if ctx.config.awakening.has_effect(2) && ctx.ability_id == "GA_Shinku_UltraSkill" {
+    if ctx.config.awakening.has_effect(2)
+        && super::awakenings::is_ultra_packet(ctx.damage_effect_id)
+    {
         let reductions = std::collections::BTreeMap::from([(
             "ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS".into(),
             PARAMETERS.a2_cosmos_resistance_reduction,

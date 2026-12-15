@@ -27,7 +27,8 @@ pub(crate) fn grant_time_shield_bonus(
     if max_hp == 0 {
         return Err("Rainman shield grant has a living wearer with zero effective Max HP".into());
     }
-    if u128::from(current_hp) * 2 <= u128::from(max_hp) {
+    // Exactly half HP qualifies despite the tooltip's "above".
+    if u128::from(current_hp) * 2 < u128::from(max_hp) {
         return ExactFraction::new(0, 1);
     }
     ExactFraction::from_ratio(*shield_bonus)

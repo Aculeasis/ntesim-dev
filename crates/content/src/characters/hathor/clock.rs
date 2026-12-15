@@ -69,12 +69,12 @@ pub(super) struct Plan {
     pub(super) redirect_swap: Option<u64>,
     pub(super) notifies: Vec<(u64, Boundary)>,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Boundary {
     TapPower,
     SkillCooldown,
     HeldBirth,
-    HeldTick,
+    HeldTick(std::sync::Arc<[usize]>),
     Emergency,
     CycloneSuccess,
     CycloneFinish,
@@ -371,9 +371,21 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.packet_metadata.map(|p| p.damage_effect_id.as_str()) != Some(hits[0].0) {
         ctx.replace_native_primary_packet(hits[0].0)?;
     }
-    let mut groups = BTreeMap::from([(ctx.scope_primary_aoe_group(hits[0].0)?, hits[0].1)]);
+    // UltraSkill.1 takes collision event data. Only the landing uses a box.
+    const COLLISION: &str = "GE_Player_Hathor_UltraSkill1_Damage";
+    let primary = if hits[0].0 == COLLISION {
+        ctx.scope_primary_aoe_group(hits[0].0)?
+    } else {
+        ctx.scope_primary_capped_aoe_group(hits[0].0, super::BOX_CAP)?
+    };
+    let mut groups = BTreeMap::from([(primary, hits[0].1)]);
     for &(effect, at) in &hits[1..] {
-        groups.insert(ctx.schedule_native_aoe_group(effect, ctx.time_us)?, at);
+        let group = if effect == COLLISION {
+            ctx.schedule_native_aoe_group(effect, ctx.time_us)?
+        } else {
+            ctx.schedule_native_capped_aoe_packet(effect, ctx.time_us, super::BOX_CAP)?
+        };
+        groups.insert(group, at);
     }
     let kind = plan.kind;
     let start = if kind == Kind::Plunge {
@@ -650,7 +662,7 @@ pub(crate) fn event(
         }
         Boundary::Emergency => super::burst::enter(ctx, event.owner),
         Boundary::HeldBirth => super::held::birth(ctx, event.owner),
-        Boundary::HeldTick => super::held::tick(ctx, event.owner),
+        Boundary::HeldTick(targets) => super::held::tick(ctx, event.owner, &targets),
         Boundary::BranchGate => super::branch::gate(ctx, event.owner, event.command),
         Boundary::TapPower => super::power::grant(ctx, event.owner, super::power::Cause::Tap),
         Boundary::SkillCooldown => {

@@ -123,8 +123,8 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         .ok_or("Chaos Verdict hold missing")?;
     let transformed = packet == FIRST_ULTRA;
     let coordinate = crate::simulation::inputs::normal_coordinate(ctx.config, ABILITY)?;
-    ctx.scope_primary_aoe(packet)?;
-    ctx.schedule_native_aoe_packet(packet, ctx.hit_time_us)?;
+    ctx.scope_primary_capped_aoe_group(packet, super::grouped::TARGET_CAP)?;
+    ctx.schedule_native_capped_aoe_packet(packet, ctx.hit_time_us, super::grouped::TARGET_CAP)?;
     let state = ctx.actor.character.chaos_mut()?;
     state.normal_stage = 0;
     state.normal_started_us = None;
@@ -253,6 +253,11 @@ fn launch(ctx: &mut CallbackContext<'_>, owner: usize, pending: Pending) -> Resu
             466_857
         },
     ];
+    let aimed = ctx.request.aim_target(pending.command);
+    let recipients = std::iter::once(aimed)
+        .chain((0..ctx.state.targets.len()).filter(|&index| index != aimed))
+        .filter(|&index| ctx.state.targets[index].hp_current > 0)
+        .take(super::grouped::TARGET_CAP);
     let mut groups = BTreeMap::new();
     let mut events = Vec::new();
     for offset in offsets {
@@ -265,10 +270,7 @@ fn launch(ctx: &mut CallbackContext<'_>, owner: usize, pending: Pending) -> Resu
         groups.insert(group.clone(), offset);
         let mut metadata = base.clone();
         metadata.binding.energy_group_id = Some(group);
-        for target_index in 0..ctx.state.targets.len() {
-            if ctx.state.targets[target_index].hp_current == 0 {
-                continue;
-            }
+        for target_index in recipients.clone() {
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             events.push(ScheduledGameEvent {
                 time_us,

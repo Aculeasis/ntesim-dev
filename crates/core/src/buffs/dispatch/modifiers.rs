@@ -620,13 +620,18 @@ impl BuffManager {
 
         if let Some(index) = existing {
             let buff = &self.active_buffs[index];
+            // Validate against the same sparse decay that advance_time will settle.
+            let live_stacks = buff.effective_stacks_at(now_us);
+            let new_stacks = live_stacks.saturating_add(stacks).min(buff.max_stacks);
             match &def.refresh_policy {
                 RefreshPolicy::Extend { max_duration_us } => {
                     if let (BuffDuration::Timed { expires_at_us, .. }, Some(duration_us)) =
                         (&buff.duration, def.duration_us)
                     {
-                        let expiry = expires_at_us
-                            .checked_add(duration_us)
+                        let elapsed_stacks = u64::from(buff.stacks - live_stacks);
+                        let expiry = duration_us
+                            .checked_mul(elapsed_stacks + 1)
+                            .and_then(|offset| expires_at_us.checked_add(offset))
                             .ok_or(DispatchError::ArithmeticOverflow)?;
                         let expiry = match max_duration_us {
                             Some(cap) => expiry.min(
@@ -635,11 +640,6 @@ impl BuffManager {
                                     .ok_or(DispatchError::ArithmeticOverflow)?,
                             ),
                             None => expiry,
-                        };
-                        let new_stacks = if buff.stacks < buff.max_stacks {
-                            buff.stacks + 1
-                        } else {
-                            buff.stacks
                         };
                         if buff.decay_policy == DecayPolicy::OneByOne && new_stacks > 1 {
                             duration_us
@@ -652,11 +652,6 @@ impl BuffManager {
                 RefreshPolicy::Reset => {
                     if let Some(expires_at_us) = deadline {
                         let duration_us = def.duration_us.unwrap();
-                        let new_stacks = if buff.stacks < buff.max_stacks {
-                            buff.stacks + 1
-                        } else {
-                            buff.stacks
-                        };
                         if buff.decay_policy == DecayPolicy::OneByOne && new_stacks > 1 {
                             duration_us
                                 .checked_mul(u64::from(new_stacks - 1))

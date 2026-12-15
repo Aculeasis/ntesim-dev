@@ -7,7 +7,11 @@ pub(crate) fn needs_successful_skill_finish(config: &crate::simulation::GameActo
     config.gear_procs.iter().any(|proc| {
         matches!(
             proc,
-            GearProcConfig::GoldWool { .. } | GearProcConfig::ShadowCreedAtk { .. }
+            GearProcConfig::GoldWool { .. }
+                | GearProcConfig::NorosAtk { .. }
+                | GearProcConfig::WorldrainDamage { .. }
+                | GearProcConfig::CrowbarBreak { .. }
+                | GearProcConfig::ShadowCreedAtk { .. }
         )
     })
 }
@@ -17,6 +21,15 @@ pub(crate) fn on_successful_skill_finish(
     owner: usize,
 ) -> Result<(), String> {
     crate::weapons::gold_wool::on_skill_finish(ctx, owner)?;
+    crate::weapons::noros::on_skill_finish(ctx, owner)?;
+    let config = &ctx.request.actors[owner];
+    if ctx.state.actors[owner].hp > 0
+        && crate::registry::skill_gear_trigger_on_finish(ctx.request, config)
+    {
+        let now = ctx.state.mode_clock.relative_us();
+        crate::weapons::worldrain::grant(config, &mut ctx.state.buffs, owner, now)?;
+        crate::weapons::crowbar::grant(config, &mut ctx.state.buffs, owner, now)?;
+    }
     crate::sets::shadow_creed::on_skill_finish(ctx, owner)
 }
 
@@ -113,6 +126,18 @@ pub(crate) fn schedule_cast_buff(
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    let defer_skill = ctx.action_metadata.input_role
+        == Some(crate::simulation::metadata::InputActionRole::RedirectSkill)
+        && crate::registry::skill_gear_trigger_on_finish(ctx.request, ctx.config);
+    dispatch_cast(ctx, defer_skill)
+}
+
+pub(crate) fn on_research_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    // Authored packets bypass the character kit, so no SkillFinish can follow.
+    dispatch_cast(ctx, false)
+}
+
+fn dispatch_cast(ctx: &mut CastContext<'_>, defer_skill: bool) -> Result<(), String> {
     if let Some(packet) = ctx.packet_metadata
         && let Some(kit) = crate::registry::lookup_kit(&ctx.config.character_id)
         && !kit.triggers_gear_cast(ctx.ability_id, &packet.damage_effect_id)
@@ -122,17 +147,25 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     crate::sets::hp_suit::on_cast(ctx)?;
     crate::weapons::be_happy::on_cast(ctx)?;
     crate::weapons::nakupeda::on_cast(ctx)?;
-    crate::weapons::noros::on_cast(ctx)?;
+    if !defer_skill {
+        crate::weapons::noros::on_cast(ctx)?;
+    }
     crate::weapons::bopu::on_cast(ctx)?;
-    crate::weapons::gold_wool::on_cast(ctx)?;
+    if !defer_skill {
+        crate::weapons::gold_wool::on_cast(ctx)?;
+    }
     crate::weapons::motor_candy::on_cast(ctx)?;
-    crate::sets::shadow_creed::on_cast(ctx)?;
+    if !defer_skill {
+        crate::sets::shadow_creed::on_cast(ctx)?;
+    }
     crate::sets::lost_radiance::on_cast(ctx)?;
     crate::weapons::knight_candy::on_cast(ctx)?;
     crate::weapons::oraora::on_cast(ctx)?;
     crate::weapons::boxing_candy::on_cast(ctx)?;
     crate::weapons::paper_plane::on_cast(ctx)?;
-    crate::weapons::worldrain::on_cast(ctx)?;
+    if !defer_skill {
+        crate::weapons::worldrain::on_cast(ctx)?;
+    }
     crate::weapons::prokaryon::on_cast(ctx)?;
     crate::weapons::appliance::on_cast(ctx)?;
     crate::weapons::blast_candy::on_cast(ctx)?;
@@ -152,7 +185,9 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     crate::weapons::good_boy::cast::on_cast(ctx)?;
     crate::weapons::butterfly::on_cast(ctx)?;
     crate::weapons::kite::on_cast(ctx)?;
-    crate::weapons::crowbar::on_cast(ctx)?;
+    if !defer_skill {
+        crate::weapons::crowbar::on_cast(ctx)?;
+    }
     crate::weapons::thief_candy::on_cast(ctx)?;
     crate::weapons::rose::on_cast(ctx)?;
     crate::weapons::tiger_tally::on_cast(ctx)?;
@@ -311,7 +346,6 @@ pub(crate) fn on_hp_loss_hit(
     packet_group_id: Option<&str>,
 ) -> Result<(), String> {
     crate::sets::quiet_manor::on_hit(ctx)?;
-    crate::weapons::far_side_moon::on_hp_loss_hit(ctx)?;
     crate::weapons::gold_record::on_hit(ctx)?;
     crate::weapons::dotted_horizon::on_hp_loss_hit(ctx)?;
     crate::weapons::echoes_on_hold::on_hp_loss_hit(ctx, packet_group_id)

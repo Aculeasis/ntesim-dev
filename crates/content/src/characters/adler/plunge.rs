@@ -53,16 +53,16 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .ok_or("Adler plunge recovery overflow")?;
         ctx.set_primary_timing(impact, recovery)?;
     }
-    ctx.scope_primary_aoe(PACKET)
+    ctx.scope_primary_capped_aoe_group(PACKET, super::timing::MELEE_TARGET_CAP)?;
+    Ok(())
 }
 
 pub(crate) fn direct_packet_energy(
     ability: &str,
     packet: &str,
 ) -> Option<DirectPacketEnergyPolicy> {
-    ((ability == "GA_Adler_Melee" || ability == "GA_Adler_AirAttack") && packet == PACKET)
-        .then_some(DirectPacketEnergyPolicy {
-            trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-            event_kind: "adler_plunge_energy_grant",
-        })
+    (ability == "GA_Adler_Melee" && packet == PACKET).then_some(DirectPacketEnergyPolicy {
+        trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
+        event_kind: "adler_plunge_energy_grant",
+    })
 }

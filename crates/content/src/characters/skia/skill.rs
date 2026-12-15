@@ -11,11 +11,18 @@ pub(crate) struct State {
     pub(crate) gnaw_generation: u64,
     pub(crate) gnaw_command: usize,
     pub(crate) pack_until_us: u64,
-    last_lock_command: Option<usize>,
 }
 
 pub(super) const GNAW_PACKET: &str = "GE_Player_Skia_SkillShadowAtk_Damage";
 pub(super) const FANG_LOCK: &str = "skia.fang_thrust";
+const BOX_CAP: usize = 10;
+const NORMAL_IMPACTS_US: [&[u64]; 5] = [
+    &[183_333],
+    &[150_000, 400_000, 516_667],
+    &[149_453, 683_333],
+    &[466_913],
+    &[150_000, 561_513],
+];
 const BURST_IMPACTS_US: [u64; 4] = [2_482_032, 3_232_915, 3_336_980, 3_501_793];
 
 pub(crate) fn public_burst_timing() -> (u64, u64, u64) {
@@ -27,7 +34,8 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
     super::entry_state::before_cast(ctx)?;
-    ctx.actor.character.skia_mut()?.ordinary_dash_started_us = None;
+    let state = ctx.actor.character.skia_mut()?;
+    state.ordinary_dash_started_us = None;
     let ability_id = ctx.ability_id;
 
     if ability_id == "GA_Skia_Melee" {
@@ -67,8 +75,20 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         if stage != 0 {
             ctx.replace_native_primary_packet(packets[0])?;
         }
-        for packet in &packets[1..] {
-            ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
+        let offsets = NORMAL_IMPACTS_US[stage];
+        if ctx.request.uses_source_timing() {
+            ctx.set_primary_timing(offsets[0], ctx.actor.locked_until_us - ctx.time_us)?;
+        }
+        ctx.scope_primary_capped_aoe_group(packets[0], BOX_CAP)?;
+        for (index, packet) in packets.iter().enumerate().skip(1) {
+            let time = if ctx.request.uses_source_timing() {
+                ctx.time_us
+                    .checked_add(offsets[index])
+                    .ok_or("Skia Normal impact overflow")?
+            } else {
+                ctx.hit_time_us
+            };
+            ctx.schedule_native_capped_aoe_packet(packet, time, BOX_CAP)?;
         }
     } else {
         let state = ctx.actor.character.skia_mut()?;
@@ -77,6 +97,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         state.normal_unbound_input_deadline_us = None;
     }
 
+    super::SUPPORT.scope_explicit_cast(ctx)?;
     let children: &[&str] = match ctx.ability_id {
         "GA_Skia_Skill" => &[
             "GE_Player_Skia_Skill1_Damage",
@@ -103,32 +124,24 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     .into(),
             );
         }
-        if ability_id == "GA_Skia_UltraSkill" {
-            // The spread slash reaches all living dummies before the three
-            // converge bites; those bites retain their primary-only recipient.
-            ctx.scope_primary_aoe("GE_Player_Skia_UltraSkill1_Damage")?;
-        }
-        for (index, child) in children.iter().enumerate() {
-            let hit_time = if ability_id == "GA_Skia_UltraSkill" {
-                ctx.hit_time_us
-                    .checked_add(BURST_IMPACTS_US[index + 1] - BURST_IMPACTS_US[0])
-                    .ok_or("Skia Burst impact overflow")?
-            } else {
-                ctx.hit_time_us
-            };
-            ctx.schedule_native_child_packet(child, ctx.target_index, hit_time)?;
+        let offsets = if ability_id == "GA_Skia_UltraSkill" {
+            &BURST_IMPACTS_US[..]
+        } else {
+            let (recovery, _, primary) = super::entry_state::public_skill_timing();
+            ctx.set_primary_timing(primary, recovery)?;
+            &super::entry_state::SKILL_IMPACTS_US[..]
+        };
+        let primary = super::primary_packet(ability_id).ok_or("Skia primary packet missing")?;
+        ctx.scope_primary_capped_aoe_group(primary, BOX_CAP)?;
+        for (child, offset) in children.iter().zip(&offsets[1..]) {
+            let hit_time = ctx
+                .hit_time_us
+                .checked_add(*offset - offsets[0])
+                .ok_or("Skia impact overflow")?;
+            ctx.schedule_native_capped_aoe_packet(child, hit_time, BOX_CAP)?;
         }
     }
 
-    // per 1008AwakenEffect.json / DT_SkiaEffectFigure.json Skia_Leve2CritBase = 0.10, Skia_Leve2Duaration = 15.0
-    if ability_id == "GA_Skia_Skill" && ctx.config.awakening.has_effect(2) {
-        ctx.refresh_buff(
-            "skia.a2_crit_rate",
-            ntesim_core::buffs::dispatch::BuffRecipient::SelfActor,
-            PARAMETERS.a2_duration_us,
-            std::collections::BTreeMap::from([("crit_rate_bonus".into(), PARAMETERS.a2_crit_rate)]),
-        )?;
-    }
     if ability_id == "GA_Skia_UltraSkill" {
         ctx.actor.character.skia_mut()?.pack_until_us = ctx
             .world_time_us
@@ -140,58 +153,52 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Result<(), String> {
-    if ctx.damage_effect_id != "GE_Player_Skia_Skill1_Damage"
+    // Skill.3 applies three ShadowBase effects after damage, once per recipient.
+    if ctx.damage_effect_id != "GE_Player_Skia_Skill3_Damage"
         || ctx.applied_hp_loss == 0
         || !ctx.target_alive
     {
         return Ok(());
     }
-    let state = ctx.actor.character.skia_mut()?;
-    if state
-        .last_lock_command
-        .is_none_or(|previous| previous < ctx.command_index)
-    {
-        state.last_lock_command = Some(ctx.command_index);
-        let reductions = if ctx.config.awakening.has_resonance_6() {
-            std::collections::BTreeMap::from([(
-                "ECharacterElementType::CHARACTER_ELEMENT_TYPE_LAKSHANA".into(),
-                PARAMETERS.resonance_skill_resistance_reduction,
-            )])
+    let reductions = if ctx.config.awakening.has_resonance_6() {
+        std::collections::BTreeMap::from([(
+            "ECharacterElementType::CHARACTER_ELEMENT_TYPE_LAKSHANA".into(),
+            PARAMETERS.resonance_skill_resistance_reduction,
+        )])
+    } else {
+        Default::default()
+    };
+    ctx.refresh_status(
+        FANG_LOCK,
+        if ctx.config.awakening.has_effect(4) {
+            PARAMETERS.a4_mark_duration_us
         } else {
-            Default::default()
-        };
-        ctx.refresh_status(
-            FANG_LOCK,
-            if ctx.config.awakening.has_effect(4) {
-                PARAMETERS.a4_mark_duration_us
-            } else {
-                PARAMETERS.mark_duration_us
-            },
-            reductions,
-        )?;
-        if crate::simulation::state::target_tagged_status_stacks(
-            ctx.buffs,
-            ctx.target_index,
-            crate::simulation::reactions::REMORA_STATUS_TAG,
-            ctx.world_time_us,
-        )? > 0
-            && passive_unlocked(ctx.config, 2)?
-        {
-            crate::runtime_api::increment_sequence(ctx.sequence)?;
-            ctx.queue
-                .push(crate::simulation::events::ScheduledGameEvent {
-                    time_us: ctx.time_us,
-                    priority: ntesim_core::execution::CausalPriority::ReactionOrBreak,
-                    seq: *ctx.sequence,
-                    data: crate::simulation::events::GameEventData::Content(
-                        crate::callbacks::ContentEvent::SkiaSuppression {
-                            actor_index: ctx.actor_index,
-                            target_index: ctx.target_index,
-                            command_index: ctx.command_index,
-                        },
-                    ),
-                });
-        }
+            PARAMETERS.mark_duration_us
+        },
+        reductions,
+    )?;
+    if crate::simulation::state::target_tagged_status_stacks(
+        ctx.buffs,
+        ctx.target_index,
+        crate::simulation::reactions::REMORA_STATUS_TAG,
+        ctx.world_time_us,
+    )? > 0
+        && passive_unlocked(ctx.config, 2)?
+    {
+        crate::runtime_api::increment_sequence(ctx.sequence)?;
+        ctx.queue
+            .push(crate::simulation::events::ScheduledGameEvent {
+                time_us: ctx.time_us,
+                priority: ntesim_core::execution::CausalPriority::ReactionOrBreak,
+                seq: *ctx.sequence,
+                data: crate::simulation::events::GameEventData::Content(
+                    crate::callbacks::ContentEvent::SkiaSuppression {
+                        actor_index: ctx.actor_index,
+                        target_index: ctx.target_index,
+                        command_index: ctx.command_index,
+                    },
+                ),
+            });
     }
     Ok(())
 }
@@ -224,32 +231,56 @@ pub(super) fn passive_unlocked(
     )? >= breakthrough)
 }
 
-pub(crate) fn schedule_shadow_atk(
-    queue: &mut crate::simulation::timer_queue::EventQueue,
-    sequence: &mut u64,
-    request: &crate::simulation::GameScenarioRequest,
-    actor_index: usize,
-    target_index: usize,
-    time_us: u64,
-    command_index: usize,
+pub(super) fn schedule_shadow_atk(
+    ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    actor: usize,
+    command: usize,
 ) -> Result<(), String> {
-    let packet = shadow_packet(request, actor_index, target_index, command_index)?;
-    crate::runtime_api::increment_sequence(sequence)?;
-    queue.push(crate::simulation::events::ScheduledGameEvent {
-        time_us,
-        priority: ntesim_core::execution::CausalPriority::HitDelivery,
-        seq: *sequence,
-        data: crate::simulation::events::GameEventData::HitDelivery {
-            command_index: packet.command_index,
-            actor_index: packet.actor_index,
-            target_index: packet.target_index,
-            ability_id: packet.ability_id,
-            damage_effect_id: packet.damage_effect_id,
-            atk_rate: packet.atk_rate,
-            scaling_stat: packet.scaling_stat,
-            metadata: packet.metadata,
-        },
-    });
+    let owner = &ctx.request.actors[actor].character_id;
+    let aim = ctx.request.aim_target(command);
+    let recipients = std::iter::once(aim)
+        .chain((0..ctx.state.targets.len()).filter(|&index| index != aim))
+        .filter(|&index| {
+            ctx.state.targets[index].hp_current > 0
+                && crate::simulation::state::target_has_status(
+                    &ctx.state.buffs,
+                    actor,
+                    owner,
+                    index,
+                    FANG_LOCK,
+                )
+        })
+        .take(BOX_CAP);
+    let mut group = None;
+    for target in recipients {
+        let mut packet = shadow_packet(ctx.request, actor, target, command)?;
+        if group.is_none() {
+            group = Some(crate::runtime_api::next_packet_group(
+                actor,
+                &mut ctx.state.actors[actor],
+            )?);
+        }
+        std::sync::Arc::make_mut(&mut packet.metadata)
+            .binding
+            .energy_group_id = group.clone();
+        crate::runtime_api::increment_sequence(ctx.sequence)?;
+        ctx.queue
+            .push(crate::simulation::events::ScheduledGameEvent {
+                time_us: ctx.state.current_time_us,
+                priority: ntesim_core::execution::CausalPriority::HitDelivery,
+                seq: *ctx.sequence,
+                data: crate::simulation::events::GameEventData::HitDelivery {
+                    command_index: packet.command_index,
+                    actor_index: packet.actor_index,
+                    target_index: packet.target_index,
+                    ability_id: packet.ability_id,
+                    damage_effect_id: packet.damage_effect_id,
+                    atk_rate: packet.atk_rate,
+                    scaling_stat: packet.scaling_stat,
+                    metadata: packet.metadata,
+                },
+            });
+    }
     Ok(())
 }
 
@@ -307,9 +338,9 @@ impl crate::characters::OwnerState for State {
     ) -> Result<(), String> {
         use crate::simulation::timer_state::future;
 
+        // The Pack already compares relative World times in damage_bonus.
         if world {
             future(&mut self.gnaw_until_us, from, delta)?;
-            future(&mut self.pack_until_us, from, delta)?;
         }
         Ok(())
     }

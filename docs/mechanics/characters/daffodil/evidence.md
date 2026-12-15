@@ -10,7 +10,7 @@
 
 ## Client assets and event bindings
 
-Source notation below names an asset stem and JSON export ordinal (`#/N/Properties` or a named Function's `ScriptBytecode`). Installed source reports PC_140 / logic 566459. Description references: [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/daffodil). Specific current-page comparisons are identified in the findings below.
+See [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/daffodil).
 
 ### Alternate actions and packet inputs
 
@@ -18,7 +18,7 @@ The existing `DT_SkillDamageData` rows establish native coefficients at talent l
 
 | Action / damage row (`GE_Player_Daffodill_` prefix) | Native category | Coefficient at levels 1 / 8 / 9 | ChargeAdd / HeterochromeAdd / UnbalValue |
 | --- | --- | --- | --- |
-| Normal chain `Melee1_Damage` .. `Melee5_Damage` | A | 0.167–0.627 / 0.286–1.075 / 0.309–1.161 | 22.000 total / 36.800 total / 4.400 total |
+| Normal chain through Melee5, including Melee6 packets | A | [Per-packet coefficients](action-damage.md#damage-packets) | 19.902 total / 33.196 total / 4.001 total |
 | Plunge `AirAttack_Damage` | X | 0.424 / 0.727 / 0.785 | 2.700 / 4.400 / 0.500 |
 | Branch attacks `Branch1_Damage` .. `Branch7_Damage` | A | 0.096–0.389 / 0.165–0.667 / 0.178–0.720 | 0.594–2.420 / 0.998–4.065 / 0.122–0.496 per hit |
 | Entry attacks `EntryAttack1_Damage` .. `EntryAttack3_Damage` | A | 0.553–0.681 / 0.948–1.167 / 1.024–1.260 | 0.470–0.579 / 0.782–0.962 / 0.097–0.119 per hit |
@@ -27,7 +27,7 @@ The existing `DT_SkillDamageData` rows establish native coefficients at talent l
 | Skill `Skill1_Damage` .. `Skill9_Damage` | E | 0.337–0.911 / 0.578–1.561 / 0.624–1.686 | 0.685–1.853 / 1.134–3.068 / 0.135–0.365 per hit |
 | Burst `UltraSkill1_Damage` .. `UltraSkill6_Damage` | Q | 0.253–2.183 / 0.434–3.741 / 0.468–4.041 | 0.000 / 0.000 / 0.079–0.682 per hit |
 
-Critical Riposte uses GAName `GA_Daffodill_PerfectEvade`, while Support QTE uses `GA_Daffodill_QTE`. All damage rows deal CHAOS damage. Skill delivers an 8-hit train (`Skill1` x2, `Skill2` x5, `Skill5` x1), while Burst delivers a 14-hit train (`UltraSkill1` x3, `UltraSkill2` x3, `UltraSkill4` x7, `UltraSkill5` x1).
+Critical Riposte uses `GA_Daffodill_PerfectEvade` and Support uses `GA_Daffodill_QTE`. The [packet breakdown](action-damage.md#damage-packets) follows each montage event through its ability container. The shorter lists in `DT_GameplayAbilityTipsData` omit several distinct rows, including Skill6–9, UltraSkill3 and UltraSkill6.
 
 ### Passives and reaction enhancements
 
@@ -35,8 +35,6 @@ Critical Riposte uses GAName `GA_Daffodill_PerfectEvade`, while Support QTE uses
 - **Passive 2 (Breakthrough 4):** `GA_Daffodill_Passive_2` binds `Buff_Daffodill054_Passive2`.
 
 ### Awakenings
-
-Source descriptions and selected IDs: `1054AwakenEffect#/rows/1054/AwakenEffectStructList`. These summaries describe configured effects; delivered trigger, recipient and clock rules require the consumers identified below.
 
 - **A1:** Changes the described per-Support Resonance increments to 100% damage and 250% Break efficiency; the source selector below replaces the ordinary increments rather than adding both sets.
 - **A2:** If Phantom Step fails to Parry Attack the target, its final attack deals high damage, generates Break and fully charges Finale.
@@ -51,15 +49,23 @@ Source descriptions and selected IDs: `1054AwakenEffect#/rows/1054/AwakenEffectS
 
 The initial `Cau_Daffodill_UnbalDamUp_Lv4:CustomCalculateBaseMagnitude` (`#/2`, statements 72..426) obtains InstigatorActor ASC and counts **HitActor** `Buff_Daffodill_InsightTarget` using `GetGameplayEffectCount(class, instigator ASC, true)`. Its successful expression is `UnbalDamUpLv4(coordinate 0) * max(returned count,0)`. The CDO binds `DT_DaffodillEffectFigure:Daffodill_UnbalDamageUpLv4`; the serialized ClampValue=(0,5,0) is not an explicit clamp in this function. Native getter interpretation/capture and application destination remain open. This is not the number of living targets or a team-wide mark count.
 
-The expansion's `player_054_daffodill#/3/Properties` locates `DaffodillLogicObj`: `SkillCntBuff`, `SkillDamUpBuff`, `ExtraUnbalDamageGE`, `UltSkillTargetDebuff`, `AppearCntBuff`, `ExtraParryDamageGE`, and `ExtraParryDamageOKBuff` point to their named Daffodil classes. `ExtraAppearSectionArray` explicitly lists **AppearAttack, AppearAttackShift, AppearAttackParry**. This provides the entry/parry/Break producer references missing from a coefficient-only inventory. Its player export has a parser warning; no native transition body or final packet/Break admission follows from these configured references. Continue at the source-specific mark-count getter and the native DaffodillLogicObj callbacks rather than searching again for those classes.
+`DaffodillLogicObj` links the Skill counter and damage bonus, extra Break, Ultimate debuff, entry counter and extra parry damage. Extra entries cover **AppearAttack, AppearAttackShift and AppearAttackParry**. The mark-count check and native callbacks still determine transitions, damage and Break admission.
 
 ### Passive description coverage, reviewed October 18
 
 Saved description source: `guide_daffodil.json`, `skills[4..5]` (the saved extractor labels these passive records as Support Skill). These are description-level constraints, not recovered native callbacks.
 
-Blade Draw describes Discord reducing the target Break cap by another 10% for 30 s, with restoration on combat exit. The archived guide's 30% ceiling was superseded by the installed client text and carrier cap of 20%. Cicada Shell describes Phantom Step damage +80%. The cap basis, qualifying Discord stacks, refresh/exit restoration and the Phantom Step damage-zone consumer remain material; neither passive carrier name nor a direct damage coefficient establishes them.
+Blade Draw describes Discord reducing the target Break cap by another 10% for 30 s, with restoration on combat exit. The model uses the effect's 20% cap despite the archived guide's 30% ceiling. Cicada Shell describes Phantom Step damage +80%.
 
-### Named Pas2 carrier is not the damage multiplier
+### Cicada Shell eligibility
+
+`DT_CharacterAbilityConfig` row 1054 lists `GA_Daffodill_Passive_2` under `PassiveAbilityList[1]`. Its level-zero cost requires `RequireTupoLevel=4` and `RequireAwakenLevel=0`. The model enables the passive at breakthrough 4 (level cap 60), including a level 50 character already promoted to that cap.
+
+`DT_CharacterAbilityEffectConfig.GameplayEffectToActivate` selects `Buff_Daffodill054_Passive2`. Its infinite, one-stack `CustomApplicationModifierInfos` adds `DT_DaffodillEffectFigure.Daffodill_Pas2DamUp=0.8` to `DamageUpGeneralBase` and requires the source tag `Ability.Player.Daffodill.EntryDamage`. The English and Chinese `GA_daffodill_Passive_2_des` both give 80%. The combined asset tags on the EntryAttack damage effects include this tag, including the A2 event at `AppearAttack.3_1`. The separate `AppearAttack.5` event maps to `GE_Player_Daffodill_AppearSuccess_Damage`, whose combined tags contain only `State.Damage` and `State.Damage.Melee`. This also excludes the qualified Support parry finisher from Cicada Shell. The model uses the configured tags for the admitted Step and assumes no extra native tag injection.
+
+With 1,000 ATK, a 0.5 DEF factor, no resistance, no crit and only Eyes active, talent 1 EntryAttack1 deals `681 × 0.5 × 1.10 = 374.55` before breakthrough 4 and `681 × 0.5 × 1.90 = 646.95` afterward. The talent 1 finisher deals `3000 × 0.5 × 1.10 = 1650` at either stage.
+
+### Separate defensive carrier
 
 The expansion's warning-free `Con_Daffodill_Pas2#/2` validates instigator ASC and returns presence of **Buff_Daffodill054_Passive2**. The selected `Buff_Daffodill054_Pas2DamUp#/1/Properties/Modifiers`, despite its name, supplies **DefUp** through row `Daffodill_Pas2DefUp`, not DamageUpGeneralBase through the saved **Daffodill_Pas2DamUp=0.8**. It also names `Daffodill_Pas2Dur` and SuperArmorCoefficient=0.5. The two former curve names are absent from the frozen figure table inspected here. Thus this carrier does not close the described Phantom Step +80% damage consumer or prove an extra defensive amount/duration. Keep the located marker predicate and separate offensive row without inventing a live binding from the asset name.
 

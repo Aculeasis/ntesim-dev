@@ -290,10 +290,18 @@ pub(crate) fn recovery(
     due(clock, action, progress).ok()
 }
 
+fn burst_end(variant: super::burst::Variant) -> (u64, &'static str) {
+    use super::burst::Variant;
+    match variant {
+        Variant::Inferno => (5_231_242, "Zankou_UltraSkill"),
+        Variant::FreeInferno => (5_231_242, "Zankou_UltraSkill_Force"),
+        Variant::Bloodfeast => (5_983_210, "Zankou_UltraSkill_Magic"),
+    }
+}
+
 pub(crate) fn cinematic_release(
     actor: &ActorRuntime,
 ) -> Option<crate::characters::cinematics::Release> {
-    use super::burst::Variant;
     use crate::characters::cinematics::Release;
     let crate::characters::RuntimeState::Zankou(state) = &actor.character else {
         return None;
@@ -301,11 +309,7 @@ pub(crate) fn cinematic_release(
     let Kind::Burst(variant) = state.clock.as_ref()?.active.as_ref()?.kind else {
         return None;
     };
-    let (progress_us, montage) = match variant {
-        Variant::Inferno => (5_231_242, "Zankou_UltraSkill"),
-        Variant::FreeInferno => (5_231_242, "Zankou_UltraSkill_Force"),
-        Variant::Bloodfeast => (5_983_210, "Zankou_UltraSkill_Magic"),
-    };
+    let (progress_us, montage) = burst_end(variant);
     Some(Release::Notify {
         progress_us,
         montage,

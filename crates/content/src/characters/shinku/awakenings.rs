@@ -59,6 +59,22 @@ pub(crate) fn general_modifiers(
     Ok(value)
 }
 
+// A Watch proc keeps its initiating ability but lacks the State.Damage.UltraSkill tag.
+pub(super) fn is_ultra_packet(effect_id: &str) -> bool {
+    matches!(
+        effect_id,
+        "GE_Player_Shinku_UltraSkill1_Damage"
+            | "GE_Player_Shinku_UltraSkill2_Damage"
+            | "GE_Player_Shinku_UltraSkill3_Damage"
+            | "GE_Player_Shinku_UltraSkill4_Damage"
+            | "GE_Player_Shinku_UltraSkill5_Damage"
+            | "GE_Player_Shinku_UltraSkill7_Damage"
+            | "GE_Player_Shinku_UltraSkillPre_Rage_Damage"
+            | "GE_Player_Shinku_UltraSkill_Rage_Damage"
+            | "GE_Player_Shinku_UltraSkill2_Rage_Damage"
+    )
+}
+
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     mut dmg_bonus: crate::runtime_api::HitModifiers,
@@ -85,25 +101,25 @@ pub(crate) fn damage_bonus(
             | "GE_Player_Shinku_ReactionAOE_Damage"
     );
 
-    // per DT_ShinkuEffectFigure.json Shinku_Rage_DmgUp = 0.30
-    if is_surging_crimson && !is_passive_proc {
+    // Con_Shinku_IsRageDamage checks Ability.Player.ShinkuRage on the hit.
+    // An ordinary attack committed before entry can still land during the stance.
+    let is_ultra_packet = is_ultra_packet(ctx.damage_effect_id);
+    let rage_tag = is_ultra_packet
+        || super::skill::is_rage_melee(ctx.damage_effect_id)
+        || matches!(
+            ctx.damage_effect_id,
+            "GE_Player_Shinku_Skill1_Rage_Damage" | "GE_Player_Shinku_Skill2_Rage_Damage"
+        );
+    if is_surging_crimson && rage_tag {
         dmg_bonus = dmg_bonus.add_damage(PARAMETERS.rage_damage_bonus)?;
     }
-
-    dmg_bonus = general_modifiers(ctx.config, is_surging_crimson, dmg_bonus)?;
+    dmg_bonus = general_modifiers(
+        ctx.config,
+        is_surging_crimson && (rage_tag || is_passive_proc),
+        dmg_bonus,
+    )?;
 
     // Passive 2 (Wrathscale, Breakthrough >= 4): +50% UltraSkill DMG against non-boss targets.
-    let is_ultra_packet = matches!(
-        ctx.damage_effect_id,
-        "GE_Player_Shinku_UltraSkill1_Damage"
-            | "GE_Player_Shinku_UltraSkill2_Damage"
-            | "GE_Player_Shinku_UltraSkill3_Damage"
-            | "GE_Player_Shinku_UltraSkill4_Damage"
-            | "GE_Player_Shinku_UltraSkill5_Damage"
-            | "GE_Player_Shinku_UltraSkillPre_Rage_Damage"
-            | "GE_Player_Shinku_UltraSkill_Rage_Damage"
-            | "GE_Player_Shinku_UltraSkill2_Rage_Damage"
-    );
     if passive2_unlocked && is_ultra_packet && !ctx.target.is_boss {
         dmg_bonus = dmg_bonus.add_damage(PARAMETERS.passive2_non_boss_ultra_damage)?;
     }

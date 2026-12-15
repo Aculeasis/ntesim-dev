@@ -532,16 +532,7 @@ pub(super) fn riposte_gate(actor: &ActorRuntime, now: u64) -> Option<u64> {
     due(clock, action, if back { 10_000 } else { 33_000 }).ok()
 }
 
-pub(crate) fn immune(actor: &ActorRuntime, now: u64) -> bool {
-    matches!(&actor.character, crate::characters::RuntimeState::Edgar(state)
-        if now < state.dodge_immune_until_us)
-}
-
 pub(crate) fn critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.stamina
-        .as_deref_mut()
-        .ok_or("Edgar Critical Dodge requires paid stamina")?
-        .restore(crate::simulation::ExactFraction::new(15, 1)?)?;
     ctx.actor.character.edgar_mut()?.riposte_ready = true;
     Ok(())
 }
@@ -566,10 +557,6 @@ pub(crate) fn committed(
                 ..
             })
         );
-        // Buff_CommonEvade_Property and Buff_ExtremeEvade_Property use World time.
-        state.dodge_immune_until_us = now
-            .checked_add(if critical { 800_000 } else { 350_000 })
-            .ok_or("Edgar dodge immunity deadline overflow")?;
         let mut clock = state.clock.take().ok_or("Edgar Dodge clock missing")?;
         clock.active = Some(Action {
             owner,

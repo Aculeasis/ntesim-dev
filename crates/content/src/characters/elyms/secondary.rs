@@ -1,4 +1,5 @@
 //! Paid Evade, Riposte, Falling Dream Plunge, Memory Anchor Aim, and Interference Held Normal.
+use super::skill::schedule_box_hit;
 use crate::runtime_api::{
     CastContext, DirectPacketEnergyPolicy, NormalActionOverride, PlungeInputContext,
 };
@@ -121,8 +122,8 @@ pub(crate) fn held_replacement(
     if actor.aiming {
         return Err("Elyms held Interference requires leaving Aim first".into());
     }
-    if matches!(&actor.character, crate::characters::RuntimeState::Elyms(state) if state.riposte_ready)
-    {
+    let state = actor.character.elyms()?;
+    if state.riposte_ready || state.connection != super::skill::Connection::Weak {
         return Ok(None);
     }
     Ok(Some(NormalActionOverride {
@@ -213,19 +214,19 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<Option<super::clock::
                 PLUNGE,
                 ExactFraction::new(1, 1)?.add(ExactFraction::from_ratio(input.height_bonus)?)?,
             )?;
-            ctx.scope_primary_aoe_group(PLUNGE)?;
+            ctx.scope_primary_capped_aoe_group(PLUNGE, super::BOX_CAP)?;
         }
         super::clock::Kind::Riposte => {
-            ctx.scope_primary_aoe_group(RIPOSTE)?;
+            ctx.scope_primary_capped_aoe_group(RIPOSTE, 12)?;
         }
         super::clock::Kind::Aim => {
             ctx.scope_primary_target_group(AIM)?;
         }
         super::clock::Kind::Branch => {
-            ctx.scope_primary_aoe_group(BRANCH1)?;
-            ctx.schedule_native_aoe_group(BRANCH2, ctx.hit_time_us)?;
-            ctx.schedule_native_aoe_group(BRANCH1, ctx.hit_time_us)?;
-            ctx.schedule_native_aoe_group(BRANCH3, ctx.hit_time_us)?;
+            ctx.scope_primary_capped_aoe_group(BRANCH1, super::BOX_CAP)?;
+            schedule_box_hit(ctx, BRANCH2)?;
+            schedule_box_hit(ctx, BRANCH1)?;
+            schedule_box_hit(ctx, BRANCH3)?;
         }
         _ => unreachable!(),
     }

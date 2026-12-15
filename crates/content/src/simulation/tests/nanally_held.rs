@@ -133,7 +133,7 @@ fn nanally_held_release_is_real_time_and_half_open_at_each_dilated_section_gate(
 }
 
 #[test]
-fn nanally_held_fourth_normal_enters_fifth_before_heavy_and_cancels_its_unissued_second_packet() {
+fn nanally_held_fourth_normal_finishes_both_fifth_stage_packets_before_heavy() {
     let mut req = request(4_000_000);
     req.actions = super::nanally_clock::STARTS[..4]
         .iter()
@@ -153,7 +153,7 @@ fn nanally_held_fourth_normal_enters_fifth_before_heavy_and_cancels_its_unissued
         report.hit_metadata(hit).unwrap().packet.damage_effect_id
             == "GE_Player_Nanally_Melee9_Damage"
     }));
-    assert!(!report.hit_receipts.iter().any(|hit| {
+    assert!(report.hit_receipts.iter().any(|hit| {
         report.hit_metadata(hit).unwrap().packet.damage_effect_id
             == "GE_Player_Nanally_Melee10_Damage"
     }));
@@ -165,7 +165,7 @@ fn nanally_held_fourth_normal_enters_fifth_before_heavy_and_cancels_its_unissued
                 == "GE_Player_Nanally_ExtraAtk1_Damage"
         })
         .unwrap();
-    assert_eq!(first_heavy.time_us, 4_413_771);
+    assert_eq!(first_heavy.time_us, 5_132_571);
 }
 
 #[test]

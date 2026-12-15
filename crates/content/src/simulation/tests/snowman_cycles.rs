@@ -6,7 +6,7 @@ const SOURCE: &str = include_str!("../../../../../examples/snowman-blessing-cycl
 const WEARER_STAGES: [&[(&str, u32)]; 5] = [
     &[("GE_Player_Adler_Melee1_Damage", 1)],
     &[("GE_Player_Adler_Melee2_Damage", 1)],
-    &[("GE_Player_Adler_Melee3_Damage", 7)],
+    &[("GE_Player_Adler_Melee3_Damage", 2)],
     &[
         ("GE_Player_Adler_Melee4_1_Damage", 1),
         ("GE_Player_Adler_Melee4_2_Damage", 1),
@@ -27,8 +27,8 @@ const MELEE_BASE_DAMAGE: [(&str, u64); 7] = [
 ];
 /// Card table: 18/21/24/27/30 percent per tier (frozen curve keys 1800..3000).
 const ATK_TIERS: [(u64, u64); 5] = [(9, 50), (21, 100), (6, 25), (27, 100), (3, 10)];
-// The second cast consumes 14 stacks from its preceding chain and boundary hit.
-const SKILL_CASTS: [(u64, (u64, u64)); 2] = [(0, (1, 1)), (18_000_000, (128, 100))];
+// The second cast consumes nine stacks from its preceding chain and boundary hit.
+const SKILL_CASTS: [(u64, (u64, u64)); 2] = [(0, (1, 1)), (18_000_000, (118, 100))];
 const SKILL_BASE_DAMAGE: [(&str, u64); 3] = [
     ("GE_Player_Adler_Skill2_Damage", 840),
     ("GE_Player_Adler_Skill3_Damage", 840),
@@ -39,7 +39,7 @@ const SKILL_BASE_DAMAGE: [(&str, u64); 3] = [
 const WEARER_ENERGY_PACKETS: [(&str, u32); 8] = [
     ("GE_Player_Adler_Melee1_Damage", 4),
     ("GE_Player_Adler_Melee2_Damage", 2),
-    ("GE_Player_Adler_Melee3_Damage", 14),
+    ("GE_Player_Adler_Melee3_Damage", 4),
     ("GE_Player_Adler_Melee4_1_Damage", 2),
     ("GE_Player_Adler_Melee4_2_Damage", 2),
     ("GE_Player_Adler_Melee4_3_Damage", 2),
@@ -185,7 +185,7 @@ fn assert_def_scaled_skill_packets(report: &Value) {
         ]);
         for tick in 1..=10 {
             expected.push((
-                time + 683_512 + tick * 1_000_000,
+                time + 683_512 + tick * 990_000,
                 "GE_Player_Adler_Skill_Damage",
                 multiplier,
             ));
@@ -305,7 +305,7 @@ fn snowman_continuing_cycles_toggle_the_shielded_atk_zone_across_blessing_window
         assert_def_scaled_skill_packets(&report);
         assert_peer_chains(&report);
         assert_charge_add_energy_oracle(&report, tier);
-        assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 58);
+        assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 48);
         assert_eq!(report["final_actor_states"][0]["hp"], 14302);
         assert_eq!(report["final_actor_states"][1]["hp"], 12120);
         assert!(

@@ -8,7 +8,9 @@ The native build binds `fadia.full_kit_v1` for `character:1039`, including off-f
 
 ## Damage and resources
 
-These are totals for a full connected sequence at talent level 8, before bonuses. Direct attacks apply to eligible dummies in range. Energy and Esper Cycle accrue once per connected packet with positive HP loss. Break accrues on each eligible target with a Break bar. [Typed packet rows](../../../../crates/data/src/native_damage/fadia.rs) contain all talent levels. [Energy and gauges](../../shared/energy-and-gauges.md) describes carry, efficiency and distribution.
+These are totals for a full connected sequence at talent level 8, before bonuses. Direct packets use the [primary-first box limit](../../shared/dummy-targets.md#recipient-caps). Destructive Experience selects marks separately.
+
+Energy and Esper Cycle accrue once per connected packet with positive HP loss. Break accrues on each eligible target with a Break bar. [Typed packet rows](../../../../crates/data/src/native_damage/fadia.rs) contain all talent levels. [Energy and gauges](../../shared/energy-and-gauges.md) describes carry, efficiency and distribution.
 
 | Action | Packets | Base damage | Ultimate Energy | Esper Cycle | Break |
 | --- | ---: | --- | ---: | ---: | ---: |
@@ -59,9 +61,23 @@ Direct switches from Basic, Lilith, Dodge, Riposte and Plunge use ordinary recov
 
 The Ultimate ability graph uses missing HP **strictly greater** than the threshold for enhancement, although the client description includes equality. The simulator follows the graph and samples the branch before self-healing. Activation heals once for 15% MaxHP or 30% if enhanced. A4 raises these to 30% and 60%. Enhanced initial Ultimate and Lilith packets gain +30 percentage points of general damage bonus.
 
-Lilith changes Basic inputs into five ordered stages with 1 / 2 / 3 / 6 / 1 packets. Its 5 s World-clock timer is frozen during the Ultimate cinematic. The fifth commitment, qualifying form-exit action, field exit or death removes permission. A stage committed before expiry keeps its captured damage and crit eligibility for its remaining packets.
+Lilith changes Basic inputs into five ordered stages with 1 / 2 / 3 / 6 / 1 packets. `Buff_Fadia_GiveUltraMelee` uses `Cau_Fadia_ChangeDuration`, which selects `DT_FadiaEffectFigure.FadiaUltraSkillDur` (5 s) when `IsOnlyStandalone` or `IsHybridMode` is true. The model uses this branch and freezes its World timer during the Ultimate cinematic. The other branch reads `FadiaUltraSkillDur_ol` (9.42 s). The fifth commitment, qualifying form-exit action, field exit or death removes permission. A stage committed before expiry keeps its captured damage and crit eligibility for its remaining packets.
 
 ## Sharing and Destructive Experience
+
+### Incoming damage immunity
+
+The [simulator ignores these client immunity windows](../../shared/incoming-damage-harness.md#scope-of-scripted-hits).
+
+The client property `State.Property.ImmuneDamage` can affect both the original hit and redirected damage. Scripted damage still splits and settles against each recipient’s shields and HP.
+
+- `GA_Fadia_Evade` and `GA_Fadia_PerfectEvade` use the shared [Dodge windows](../../shared/incoming-damage-harness.md#immunity-and-field-exit). Neither `EndAbilityRemoveGEs` list clears these effects, so Jump and Skill preserve the timers.
+- At the start of `Fadia_PerfectEvadeAtk`, `Event.Montage.Player.Melee.2` applies `Buff_ExtremeEvade_Property_Long` to Fadia. The grant lasts up to 1 World second. Cancellation or `Common.EndAbilitySkill` at 0.954909 montage seconds removes it earlier. A connected Riposte adds 0.300 × (1 − 0.01) = 0.297 s to the notify deadline, so the 1 s cap wins. The model uses the section start for the opening notify and the component's explicit end tag for removal. The earlier `BP_TriggerEndAbilityEffect` at 0.874800 s has no confirmed removal binding.
+- `GA_Fadia_UltraSkill` applies `Buff_UltraSkill_ImmuneDamage` with infinite duration. The ability component removes it on cancellation or at the 4.417366 s cinematic release. Lilith follow-ups have no separate grant.
+
+`GA_Fadia_QTE.ActivatedRemoveGEs` conflicts with the inherited `GA_QTEBase` grant. The activation order is unknown. A surviving grant would end at 1.396777 montage seconds (1.646777 s with contact).
+
+### Sharing and mark settlement
 
 All Eyes on Me intercepts 50% of a teammate's incoming damage while a living Fadia is above 1 HP. A1 raises this to 75%. Sharing occurs after the original target's mitigation and before each recipient's shields. Fadia has a 1 HP floor while another ally lives. At 1 HP, her own incoming hits instead distribute the same share pool evenly among surviving allies in the model. Redirected shares settle once.
 

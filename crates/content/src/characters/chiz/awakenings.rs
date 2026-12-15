@@ -39,11 +39,14 @@ impl crate::characters::OwnerState for State {
         world: bool,
         _object: bool,
     ) -> Result<(), String> {
-        if world && let Some(finance) = &mut self.finance {
-            finance.pause_world(from, delta)?;
-        }
-        if world && let Some(pressed) = &mut self.pressed {
-            pressed.pause_world(from, delta)?;
+        if world {
+            crate::simulation::timer_state::future(&mut self.barren.tap_until, from, delta)?;
+            if let Some(finance) = &mut self.finance {
+                finance.pause_world(from, delta)?;
+            }
+            if let Some(pressed) = &mut self.pressed {
+                pressed.pause_world(from, delta)?;
+            }
         }
         Ok(())
     }

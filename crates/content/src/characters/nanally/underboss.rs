@@ -2,7 +2,6 @@
 //! coefficient coordinate remain separate throughout delivery.
 use super::parameters::{AOE_TARGET_CAP, PARAMETERS};
 use crate::callbacks::ContentEvent;
-use crate::characters::packet_semantics::SUMMON_DAMAGE_TAG;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use ntesim_core::execution::CausalPriority;
@@ -74,7 +73,6 @@ pub(crate) struct CoordinatedAttack {
     command_index: usize,
     generation: u64,
     packets: Vec<Packet>,
-    target_cap: usize,
 }
 
 impl CoordinatedAttack {
@@ -110,30 +108,26 @@ pub(crate) fn start(ctx: &mut CastContext<'_>) -> Result<(), String> {
 
 pub(crate) fn schedule(ctx: &mut CastContext<'_>, stage: Option<usize>) -> Result<(), String> {
     let selected = stage.map_or(SKILL_PACKETS, |index| NORMAL_PACKETS[index]);
-    schedule_packets(ctx, selected, AOE_TARGET_CAP)
+    schedule_packets(ctx, selected)
 }
 
 pub(crate) fn schedule_support(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    schedule_packets(ctx, &[super::support::CAT_PACKET], 1)
+    schedule_packets(ctx, &[super::support::CAT_PACKET])
 }
 
 pub(crate) fn schedule_riposte(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    schedule_packets(ctx, &[super::riposte::CAT_PACKET], AOE_TARGET_CAP)
+    schedule_packets(ctx, &[super::riposte::CAT_PACKET])
 }
 
 pub(crate) fn schedule_plunge(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    schedule_packets(ctx, &[super::plunge::CAT_PACKET], AOE_TARGET_CAP)
+    schedule_packets(ctx, &[super::plunge::CAT_PACKET])
 }
 
 pub(crate) fn schedule_heavy(ctx: &mut CastContext<'_>, stage: usize) -> Result<(), String> {
-    schedule_packets(ctx, HEAVY_PACKETS[stage], AOE_TARGET_CAP)
+    schedule_packets(ctx, HEAVY_PACKETS[stage])
 }
 
-fn schedule_packets(
-    ctx: &mut CastContext<'_>,
-    selected: &[&str],
-    target_cap: usize,
-) -> Result<(), String> {
+fn schedule_packets(ctx: &mut CastContext<'_>, selected: &[&str]) -> Result<(), String> {
     let state = ctx.actor.character.nanally_mut()?;
     if state.underboss_until_us <= ctx.time_us {
         return Ok(());
@@ -155,16 +149,7 @@ fn schedule_packets(
                 research_metadata: None,
             },
         )?;
-        let mut metadata = ctx.child_packet_metadata(effect)?;
-        // The Global client tags each Underboss effect as summon damage.
-        let provenance = metadata
-            .binding
-            .provenance
-            .clone()
-            .ok_or("Underboss packet needs its owner binding for summon damage")?;
-        let packet = metadata.packet_mut();
-        packet.semantic_tags.insert(SUMMON_DAMAGE_TAG.into());
-        packet.semantic_provenance = Some(provenance);
+        let metadata = ctx.child_packet_metadata(effect)?;
         packets.push(Packet {
             effect: (*effect).into(),
             rate: coeff.rate,
@@ -183,7 +168,6 @@ fn schedule_packets(
                 command_index: ctx.command_index,
                 generation,
                 packets,
-                target_cap,
             },
         ))),
     });
@@ -204,7 +188,7 @@ pub(crate) fn deliver(
         .iter()
         .enumerate()
         .filter_map(|(index, target)| (target.hp_current > 0).then_some(index))
-        .take(attack.target_cap)
+        .take(AOE_TARGET_CAP)
         .collect();
     if targets.is_empty() {
         return Ok(());

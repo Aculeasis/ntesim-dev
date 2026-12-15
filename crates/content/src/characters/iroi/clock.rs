@@ -22,7 +22,7 @@ pub(crate) const SUPPORT: crate::runtime_api::SupportEntry = crate::runtime_api:
     ability_id: QTE,
     damage_effect_id: QTE_PACKET,
     hit_delay_us: 784_391,
-    recovery_us: 1_340_667,
+    recovery_us: 1_130_667,
     extra_damage_effects: &[],
 };
 #[derive(Clone, Debug, Default)]
@@ -161,6 +161,7 @@ fn due(clock: &Clock, action: &Action, progress: u64) -> Result<u64, String> {
         .resolve_real_deadline(action.owner, action.start, progress)
         .map_err(|e| format!("Iroi montage deadline: {e:?}"))
 }
+
 fn belongs(event: &ScheduledGameEvent, action: &Action) -> bool {
     match &event.data {
         GameEventData::Content(crate::callbacks::ContentEvent::IroiClock(Event::Montage {
@@ -373,7 +374,7 @@ fn cast_secondary(
     start: u64,
 ) -> Result<bool, String> {
     let source = OwnedAction::capture(ctx)?;
-    let group = ctx.scope_primary_aoe_group(packet)?;
+    let group = ctx.scope_primary_capped_aoe_group(packet, 12)?;
     let state = ctx.actor.character.iroi_mut()?;
     state.normal_stage = 0;
     state.normal_started_us = None;

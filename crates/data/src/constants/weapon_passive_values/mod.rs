@@ -99,7 +99,7 @@ pub fn compile(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Va
         "description":star["Description"], "evidence":[items.evidence(weapon_id), stars.evidence(star_id)],
         "status":"INCOMPLETE", "quality":"incomplete", "game_dps_computed":false,
         "passive_adapter_complete":false, "release_status":"unverified",
-        "scope":"Exact serialized parameter keys and interior native Constant selection only; percent flags are retained hints without unit conversion. Defaults/extrapolation are not inferred. Runtime curve consumer, trigger, recipient, units, clocks and application remain unresolved."}),
+        "scope":"Selection uses serialized table keys or a Constant left key. Typed rows encode integer refinement samples. Percent flags are hints without unit conversion. Defaults/extrapolation are not inferred. Runtime curve consumer, trigger, recipient, units, clocks and application remain unresolved."}),
     )
 }
 

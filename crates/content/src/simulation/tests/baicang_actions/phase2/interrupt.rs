@@ -67,7 +67,8 @@ fn derived_skill_partial_emissions_keep_one_word_and_the_single_committed_explos
         (600_000, 0, 4, 0, 0, 1, 10000),
         (716_575, 2, 2, 1, 337, 500, 9700),
         (716_581, 3, 1, 2, 511, 1000, 9700),
-        (716_683, 4, 0, 3, 87, 250, 9700),
+        (716_683, 3, 1, 2, 511, 1000, 9700),
+        (716_684, 4, 0, 3, 87, 250, 9700),
     ] {
         let mut req = scenario(time);
         req.actions.clear();

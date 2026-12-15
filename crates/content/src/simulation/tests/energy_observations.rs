@@ -232,7 +232,7 @@ fn assert_packet_energy_ledger(grants: &[&serde_json::Value]) {
         (4, "zero_hit", 0, 493, 125, [4, 2, 3]),
         (5, "nanally_hit", 1, 7, 1, [5, 8, 4]),
         (6, "sakiri_hit", 2, 1951, 500, [2, 3, 4]),
-        (8, "sakiri_hit", 2, 2699, 500, [3, 4, 5]),
+        (7, "sakiri_hit", 2, 2699, 500, [3, 4, 5]),
     ] {
         let fanout = &grants[index]["energy_fanout"];
         assert_eq!(fanout["source"], source);
@@ -251,14 +251,11 @@ fn assert_packet_energy_ledger(grants: &[&serde_json::Value]) {
         event["energy_change"]["source"] != "nanally_a1"
             && event["energy_fanout"]["source"] != "nanally_a1"
     }));
-    assert_eq!(
-        grants[7]["energy_change"],
-        json!({
-            "source":"sakiri_a5", "source_actor_index":2, "recipient_actor_index":2,
-            "energy_before":13, "gross":87, "retained":87, "overflow":0, "energy_after":100,
-            "charge_remainder_before":"1913/5000",
-            "charge_remainder_after":"1913/5000",
-        })
+    // A ground bite does not request Float, even on an airborne dummy.
+    assert!(
+        grants
+            .iter()
+            .all(|event| event["energy_change"]["source"] != "sakiri_a5")
     );
 }
 
@@ -276,7 +273,7 @@ fn typed_energy_tracks_off_field_recipients_carry_overflow_and_later_spending() 
                     && event["energy_change"]["source"] != "ability_cost")
         })
         .collect();
-    assert_eq!(grants.len(), 9);
+    assert_eq!(grants.len(), 8);
     for event in &grants {
         if let Some(grant) = event.get("energy_change") {
             assert_ne!(event["active_actor"], grant["recipient_actor_index"]);
@@ -308,7 +305,7 @@ fn typed_energy_tracks_off_field_recipients_carry_overflow_and_later_spending() 
     assert_eq!(states[1]["granted_energy"], 20);
     assert_eq!(states[1]["overflow_energy"], 19);
     assert_eq!(states[1]["charge_remainder"], json!("121/31250"));
-    assert_eq!(states[2]["energy"], 100);
+    assert_eq!(states[2]["energy"], 18);
     assert_eq!(
         report,
         run_game_scenario(&request, &ExecutionLimits::default()).unwrap()

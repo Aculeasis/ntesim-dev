@@ -103,10 +103,10 @@ fn haniel_secondary_recovery_is_per_connected_packet_and_another_action_consumes
     assert!(r["combat_stamina"]["spends"].as_array().unwrap().is_empty());
 }
 #[test]
-fn haniel_secondary_only_critical_dodge_uses_the_perfect_dodge_skill_and_jump_gates() {
-    for (back, skill_gate, jump_gate, recovery) in [
-        (false, 333_611, 94_234, 836_769),
-        (true, 494_283, 0, 1_005_710),
+fn haniel_secondary_ordinary_and_critical_dodge_use_distinct_skill_and_jump_gates() {
+    for (back, skill_gate, jump_gate, ordinary_jump) in [
+        (false, 333_611, 94_234, 119_728),
+        (true, 494_283, 0, 169_636),
     ] {
         let mut req = request(1);
         if back {
@@ -123,12 +123,15 @@ fn haniel_secondary_only_critical_dodge_uses_the_perfect_dodge_skill_and_jump_ga
         req.actions[1] = jump(jump_gate);
         run(&req);
         req.actions[0] = super::blackbird_secondary::dash(0, false);
-        for followup in [skill(skill_gate), jump(jump_gate)] {
-            req.actions[1] = followup;
-            let early = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-            assert_eq!(early["rejected_action"]["reason"]["until_us"], recovery);
-        }
-        req.actions[1] = jump(recovery);
+        req.actions[1] = skill(0);
+        run(&req);
+        req.actions[1] = jump(ordinary_jump - 1);
+        let early = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        assert_eq!(
+            early["rejected_action"]["reason"]["until_us"],
+            ordinary_jump
+        );
+        req.actions[1] = jump(ordinary_jump);
         run(&req);
     }
     let mut req = request(1);
@@ -207,14 +210,14 @@ fn haniel_secondary_parry_requires_paid_dodge_and_has_no_free_damage_or_resource
     req.actions.clear();
     let r = run_game_scenario(&req, &ExecutionLimits::default());
     assert!(r.is_err() || r.unwrap()["execution_completed"] == false);
-    req.actions = vec![super::blackbird_secondary::dash(0, false), normal(846_769)];
+    req.actions = vec![super::blackbird_secondary::dash(0, false), normal(380_901)];
     req.parry_events[0] = GameActorParryEvent::At {
-        timestamp_us: 826_770,
+        timestamp_us: 360_902,
         actor_index: 0,
     };
     let early = run_game_scenario(&req, &ExecutionLimits::default());
     assert!(early.is_err() || early.unwrap()["execution_completed"] == false);
-    req.actions[1] = normal(846_770);
+    req.actions[1] = normal(380_902);
     run(&req);
 }
 #[test]

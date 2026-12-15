@@ -82,7 +82,8 @@ When an actor dies (`kill_actor(actor_index, now_us)`):
 - The actor's vitality becomes `ActorVitality::Dead`.
 - Any active action is immediately aborted with `InterruptionCause::Death` and `RefundPolicy::NoRefund`.
 - If the deceased actor was the active on-field actor, field ownership is automatically transferred to the next living actor in slot order (0..team_size).
-- If all team members are dead, field ownership is unset (`None`), representing a team wipe.
+- Forced replacement preserves the previous switch cooldown. For example, a death at 100 µs leaves a 120 µs lock in place. If the lock expired at 80 µs, a manual switch is eligible at 100 µs. The snapshot keeps the later of the lock and the forced transfer time so its switch history remains valid.
+- After a wipe, every actor is off field and the scenario reports `final_active: null`. The field snapshot retains the last active slot for indexing.
 - Dead actors cannot be switched to (`LifecycleError::ActorDead`) and cannot start actions.
 
 ## 5. Forms and recast windows
@@ -91,15 +92,14 @@ When an actor dies (`kill_actor(actor_index, now_us)`):
 Characters with stance shifts or enhanced states (e.g., weapon transformation, elemental infusion mode):
 
 - `enter_form(form_id, duration_us, now_us)`: enters the specified form with an optional duration.
-- `active_form(now_us)`: returns the active form if `now_us < expires_at_us`.
-- Automatically expires when time advances past the duration.
+- `active_form(now_us)` returns the form from its entry timestamp up to the exclusive expiration timestamp. Untimed forms have the same inclusive start and remain active until cleared or replaced.
 
 ### Recast windows
 Skills with follow-up / recast windows (e.g. Skill Stage 2 / multi-cast abilities):
 
 - `open_recast(base_action, recast_action, duration_us, max_uses, now_us)`: opens a window lasting `duration_us` allowing up to `max_uses` casts of `recast_action`.
 - `consume_recast(recast_action, now_us)`: verifies the recast action matches, checks that the window has not expired, decrements remaining uses, and closes the window when uses reach zero.
-- Attempting to cast with an expired window returns `LifecycleError::RecastExpired`.
+- A direct check against an expired window returns `LifecycleError::RecastExpired`. Team commands first advance the clock, clearing the expired window, so consumption then returns `LifecycleError::NoActiveRecast`.
 - Attempting a non-matching action returns `LifecycleError::RecastActionMismatch`.
 
 ## Runtime admission and snapshots
@@ -116,7 +116,9 @@ The Rust action and field services execute switches and Support Skills through t
 
 - **Outgoing cast.** Keep field control and switch locks, actor recovery, and pending effects separate. When the [Redirect Skill switch model](action-timing.md#redirect-skill-swaps) admits an early switch, the incoming character takes control and the outgoing Skill retains its clock, future requests, deliveries and committed costs. Field-exit changes to Aim, chains and field-only effects still occur. A returning owner keeps its ordinary recovery, which also gates an automatic entry action. A valid interruption or source defeat still follows the owner's cleanup rules. The separately modeled held Sakiri Skill keeps its existing off-field hit attribution and source defeat behavior.
 - **Incoming Support Skill:** the engine checks the incoming owner's qualifying readiness, resources and other conditions at the admitted switch and automatically dispatches the eligible Support Skill once. Not every switch qualifies. Same-character swaps are no-ops and cannot retrigger Support; Critical Riposte is a separate owner transition. Explicit and implicit switches must use this same combat path without duplicate Support packets or costs.
-  - Support is admitted from the reaction qualification captured for that switch and has no independent cooldown. Each owner uses its purchased QTE level with applicable Resonance 3 bonuses. Explicit and implicit switches route through the same engine admission. Owner recovery still gates subsequent inputs, and reached model errors remain visible in the result.
+  - Ordinary Support uses the reaction qualification captured for that switch. The simulator applies no independent Support cooldown. Each owner uses its purchased QTE level with applicable Resonance 3 bonuses. Owner recovery still gates subsequent inputs. The [Lacrimosa A6 window](../characters/lacrimosa/action-damage.md) and [Iroi's substitute](../characters/iroi/action-damage.md) have separate conditions.
+
+`Blueprints/Share/Ability/GA_QTEBase` binds `StartLimitChangePlayer` to the QTE section. Its activation condition remains 20. The [activation and cost fields](energy-and-gauges.md#support-activation-metadata) leave native qualification and deduction unresolved. The start restriction supplies no end time. For example, `GA_Mint019_QTE.MontageToPlays[QTE]` selects `Mint_QTE`, where `BP_CantChangePlayerNS.EndLink.LinkValue` is 1.333238 s and the Move, AnySkill and Jump notify opens at 1.366703 s. These gates differ by 33,465 µs before any contact pause.
 
 The DSL submits ordinary inputs and exposes read-only queries such as `.support.ready`. Support admission belongs to the engine.
 

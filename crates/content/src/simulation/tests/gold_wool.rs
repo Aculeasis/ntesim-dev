@@ -61,6 +61,18 @@ fn append(
 }
 
 #[test]
+fn research_skill_grants_gold_wool_even_when_native_skills_wait_for_completion() {
+    let mut req = fixture();
+    req.actors[0].character_id = "character:1071".into();
+    req.stochastic_crit = None;
+    append(&mut req, 0, InputActionRole::RedirectSkill, "NATURE", 0);
+    let report = run_completed(&req);
+    let hit = &report["hit_receipts"][0];
+    assert_eq!(hit["non_crit_damage"], "550/1");
+    assert_eq!(hit["crit_damage"], "1320/1");
+}
+
+#[test]
 fn gold_wool_combines_element_bonus_with_input_cast_refresh_and_exact_expiry() {
     let mut req = fixture();
     for (time, role, element) in [

@@ -108,7 +108,6 @@ impl FieldPolicy for Kit {
         now: u64,
         continue_redirect: bool,
     ) -> Result<(), String> {
-        runtime.character.edgar_mut()?.dodge_immune_until_us = 0;
         runtime.character.reset_normal_chain();
         if !continue_redirect {
             super::clock::stop(runtime, queue, now)?;
@@ -175,9 +174,6 @@ impl CharacterKit for Kit {
         awakening: &ntesim_data::AwakeningSelection,
     ) -> Option<crate::build::CharacterStaticHp> {
         super::awakenings::static_hp(awakening)
-    }
-    fn incoming_damage_immune(&self, actor: &ActorRuntime, now: u64) -> bool {
-        super::clock::immune(actor, now)
     }
     fn initialize(
         &self,

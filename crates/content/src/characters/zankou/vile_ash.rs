@@ -39,7 +39,7 @@ pub(crate) struct VileAshApplication {
     k_native: Ratio,
     scaling_stat: NativeScalingStat,
     stacks: u32,
-    target: Option<usize>,
+    target_cap: usize,
 }
 
 pub(crate) fn is_vile_ash_packet(damage_effect_id: &str) -> bool {
@@ -184,7 +184,7 @@ fn prepare_application(
                 k_native,
                 scaling_stat,
                 stacks: kind.application_stacks(),
-                target: None,
+                target_cap: super::parameters::BOX_TARGET_CAP,
             },
         )),
     });
@@ -203,7 +203,7 @@ pub(crate) fn apply(
         k_native,
         scaling_stat,
         stacks,
-        target,
+        target_cap,
     } = application;
     let apply_us = ctx.state.current_time_us;
     if ctx.state.actors[actor_index].hp == 0 {
@@ -220,12 +220,15 @@ pub(crate) fn apply(
         .zankou()?
         .r6_enhancement_until_us
         > apply_us;
+    let mut remaining = target_cap;
     for target_index in 0..ctx.state.targets.len() {
-        if target.is_some_and(|target| target != target_index)
-            || ctx.state.targets[target_index].hp_current == 0
-        {
+        if remaining == 0 {
+            break;
+        }
+        if ctx.state.targets[target_index].hp_current == 0 {
             continue;
         }
+        remaining -= 1;
         let state = ctx.state.actors[actor_index].character.zankou_mut()?;
         let train = kind
             .trains(state)
@@ -348,7 +351,7 @@ pub(crate) fn carriers(
         k_native: train.k_native,
         scaling_stat: train.scaling_stat,
         stacks: train.stacks,
-        target: None,
+        target_cap: usize::MAX,
     })
 }
 

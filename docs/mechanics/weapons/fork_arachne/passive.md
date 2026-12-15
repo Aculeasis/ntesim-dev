@@ -23,8 +23,6 @@ Native dispatch of `BUFF_EVENT_FINISH` and its relationship to defeat remain unv
 
 > Increases Max HP by `{0}`. Increases Mental DMG dealt by `{1}` for `{2}`s after the wearer casts an Ultimate.
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
-
 | Rank | `buff_Arachne_Hp` | `buff_Arachne_Up` | `buff_Arachne_CD` (seconds) |
 | --- | --- | --- | --- |
 | T1 | 20.00% | 10.00% | 10 |
@@ -35,11 +33,7 @@ Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` a
 
 ## Base stats and scaling
 
-The equipped Arc adds its level's `Fork_rank52_3_lv*` ATK and the selected
-terminal `fork_Arachne_rank5_stage*` ATK to character base ATK. The terminal
-breakthrough also adds `HPMaxUp` to the character's HP-percent zone. The bindings
-come from `DT_ForkItemData`, `DT_ForkUpgradeData`, `DT_ForkBreakthroughData` and
-`DT_ForkModifyData`. Level 1 at stage 0 grants 28 ATK and 16.50% HP.
+Level 1 at stage 0 grants 28 ATK and 16.50% HP.
 
 | Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total Arc ATK at cap | HPMaxUp |
 | --- | ---: | ---: | ---: | ---: | ---: |

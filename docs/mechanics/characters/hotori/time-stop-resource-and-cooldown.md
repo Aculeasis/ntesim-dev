@@ -41,4 +41,4 @@ Replay runs the owner's skill effects, including applicable buffs, debuffs, heal
 
 ## Reached native cost and pause boundary
 
-The Skill and Burst cost components bind the Timepiece logic object. Native deduction and refund callback timings remain unverified. [Implementation](../../../../crates/content/src/characters/hotori/timepiece.rs)
+Both `HTAbilityJinTimeValueCost` components use the Timepiece logic. On `player_052_Jin`, `JinRecordSkillLogicObj` references the cost and drain rows, three ghost placements and a ten-marker Katana limit. A full 120-unit budget divided by 10 units/s gives 12 seconds after entry. The English and Chinese `Jin_SkillDes` keys `GA_Jin_Skill1_des` and `GA_Jin_UtraSkill_des` specify no cooldown. The Skill also references a one-second `CoolDwonCurveTable.GA_Jin_Skill` row. The model follows the descriptions for playable Hotori and enforces the full rewind lock. Native cooldown routing, deduction and refund callback timings remain unverified. [Implementation](../../../../crates/content/src/characters/hotori/timepiece.rs)

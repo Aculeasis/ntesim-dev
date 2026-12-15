@@ -10,6 +10,8 @@ Aurelia (`character:1070`, Mitsuki in client assets) deals Psyche damage. The pu
 
 Each row gives values per packet from `DT_SkillDamageData`. ATK coefficients below use talent level 1. Full talent curves and category data are in the [typed rows](../../../../crates/data/src/native_damage/mitsuki.rs). Ordinary Normal, plunge, riposte and jellyfish bullets use the Normal talent coordinate. Dissonance uses the separate Support coordinate.
 
+Staccato's Critical Dodge bullets use Cappella's Normal talent (slot 1, `Ability.Melee`). The ordinary and powered packets have distinct `GAName` values and both use damage category Z.
+
 | Packet | Count | ATK | Ultimate | Esper Cycle | Break |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Legato 1 | 1 | .347 | 2.168 | 3.619 | .428 |
@@ -70,7 +72,7 @@ Source inputs include `DT_PlayerPackData`, `DT_MitsukiEffectFigure`, `1070Awaken
 | --- | --- |
 | Cadenza | Skill refreshes the state to 12 seconds. It powers jellyfish projectiles. Canon Chorus has no Cadenza producer. |
 | Harmonics, B2 | Natural expiry of the last Nova on a living target schedules hits at +.3, +.6 and +.9 seconds. Aurelia supplies live stats even off field. The owner and target must still be alive at delivery. |
-| Crescendo, B4 | Each connected jellyfish-bullet recipient adds one stack worth 1% of base ATK. The model uses a common five-second expiry refreshed on hit. Crossing to 10 stacks grants a one-time two-second extension for that stack generation. |
+| Crescendo, B4 | Each connected jellyfish-bullet recipient adds one stack worth 1% of base ATK. The model uses a common five-second expiry refreshed on hit. Without A6, first reaching 10 stacks sets a seven-second expiry for that hit. A later hit refreshes it to five seconds. |
 | A1 | +15 percentage points of CR while Cadenza is active. |
 | A2 | Explicit Critical Dodge success or admitted Dissonance grants five seconds of Cadenza or adds five seconds up to 12 remaining. |
 | A3 | +20% Burst damage bonus while Cadenza is active. |
@@ -88,6 +90,7 @@ Source inputs include `DT_PlayerPackData`, `DT_MitsukiEffectFigure`, `1070Awaken
 
 ## Research inputs and limits
 
-- Staccato currently schedules four blasts in a fixed two-second ride. A scripted Critical Dodge during the ride can schedule four extra bullets at +.2, +.4, +.6 and +.8 seconds. Field exit or a different cast stops pending ride blasts. The finite ride selects its ordinary or powered blasts from the Cadenza deadline captured at entry. The public held-movement entry, sustained loop, stamina drain and release recovery are absent. The native montage has eight blasts per 2.066667-second loop after .958333 seconds of entry. The 38/s display value and the .6866 executor coefficient still need a native unit conversion.
+- Staccato currently schedules four blasts in a fixed two-second ride. A scripted Critical Dodge during the ride can schedule four extra bullets at +.2, +.4, +.6 and +.8 seconds. Field exit or a different cast stops pending ride blasts. The finite ride selects its ordinary or powered blasts from the Cadenza deadline captured at entry. The public held-movement entry, sustained loop, stamina drain and release recovery are absent.
+- `Mitsuki_EvadeBranch` enters `Loop` at .958333 s. The section repeats at 5.091667 s after two 2.066667 s animation segments. Each has eight paired Branch.1/2 requests and 15 StrengthCost markers. The English and Chinese `Mitsuki_SkillDes` keys `EvadeBranchPowerCost_num` and `EvadeBranchPowerCostLow_num` give 5 stamina/s and a minimum remainder of 40. The Melee tips row references those keys directly. The separate `DT_MitsukiEffectFigure.Stamina_Persecond_Show` curve holds 38. Applying the magnitude of `Buff_MitsukiEvadeBranch_EnergyCost` once per loop marker gives 30 × .6866 / 4.133333 ≈ 4.9834 coefficient units/s. The native stamina conversion and entry cost remain unresolved.
 - The fixed public profile does not model pre-contact Skill cancellation and its short cooldown, native projectile travel, or contact-dependent hitstop. The two-second Legato reset rule, buff refresh policy and projectile recipient selection are modeling choices.
 - The client data gives the packet values. Live native eligibility for resource grants, the ordinary-to-powered projectile arbitration, and Crescendo's omitted expiration defaults remain unmeasured.

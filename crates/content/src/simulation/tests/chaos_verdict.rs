@@ -238,7 +238,7 @@ fn chaos_interrupted_verdict_cancels_pending_spend_but_never_refunds_committed_f
 }
 
 #[test]
-fn chaos_full_verdict_immunity_ends_at_actual_recovery_or_interruption_and_misses_do_not_refund() {
+fn chaos_full_verdict_preserves_incoming_damage_and_misses_do_not_refund() {
     let mut req = request(1, true);
     hold(&mut req, 9_703_042);
     req.incoming_damage_events = [7_803_698, 7_803_699]
@@ -249,7 +249,7 @@ fn chaos_full_verdict_immunity_ends_at_actual_recovery_or_interruption_and_misse
         })
         .to_vec();
     let report = run(&req);
-    assert_eq!(report["incoming_damage_receipts"][0]["actual_hp_loss"], 0);
+    assert_eq!(report["incoming_damage_receipts"][0]["actual_hp_loss"], 100);
     assert_eq!(report["incoming_damage_receipts"][1]["actual_hp_loss"], 100);
     req.targets[0].resistance = Ratio::one();
     req.incoming_damage_events = [7_433_192, 7_433_193]
@@ -261,7 +261,7 @@ fn chaos_full_verdict_immunity_ends_at_actual_recovery_or_interruption_and_misse
         .to_vec();
     let report = run(&req);
     assert_eq!(crime(&report)["spent"], json!("1000/1"));
-    assert_eq!(report["incoming_damage_receipts"][0]["actual_hp_loss"], 0);
+    assert_eq!(report["incoming_damage_receipts"][0]["actual_hp_loss"], 100);
     assert_eq!(report["incoming_damage_receipts"][1]["actual_hp_loss"], 100);
     req.interrupt_events = vec![GameActorInterruptEvent {
         timestamp_us: 11_683_605,

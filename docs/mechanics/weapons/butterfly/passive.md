@@ -6,7 +6,9 @@ Reality Refuge (`weapon:fork_Butterfly`) is an Arc with separate Anima and Attac
 
 The wearer's Anima and Attachment bonuses add in the ordinary damage bonus
 zone. An Anima packet with the Attachment tag gets both. This includes
-[Jiuyuan's Rose Pact ticks and settlements](../../characters/jiuyuan/action-damage.md#rose-pact).
+[Jiuyuan's Rose Pact ticks, timeout and Bud Boom](../../characters/jiuyuan/action-damage.md#rose-pact).
+Her breakthrough 4 Pistil follow-up requires a Pact but lacks the Attachment
+damage tag, so it only receives the Anima bonus.
 
 An admitted wearer Ultimate replaces the base Attachment bonus with the
 higher value for six world seconds. An overlapping cast preserves the existing
@@ -47,6 +49,11 @@ wearer-only `Buff_Fork_Butterfly_Effect`, which reads the six-second duration
 from `CT_ForkBuff` and sets a per-source cap of one with `NeverRefresh`.
 
 ## Checks and calculations
+
+With 1,000 live ATK and all other factors neutral, the 15% ATK Pistil
+follow-up at T1 deals `1,000 × 0.15 × 1.15 = 172.5` before rounding both
+inside and outside the Ultimate window. A tagged Anima packet instead
+uses `1 + 0.15 + 0.20 = 1.35` during that window.
 
 See the
 [overlap test](../../../../crates/content/src/simulation/tests/butterfly.rs),

@@ -1,13 +1,5 @@
 use super::*;
 
-pub(crate) fn incoming_damage_immune(
-    config: &GameActorConfig,
-    actor: &ActorRuntime,
-    now_us: u64,
-) -> bool {
-    lookup_kit(&config.character_id).is_some_and(|kit| kit.incoming_damage_immune(actor, now_us))
-}
-
 pub(crate) fn settle_incoming_hp(
     mut ctx: crate::runtime_api::IncomingHpContext<'_>,
     vitals: &mut ntesim_core::state::VitalState,

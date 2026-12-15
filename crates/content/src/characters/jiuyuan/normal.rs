@@ -75,6 +75,7 @@ pub(crate) struct Action {
     command: usize,
     skill_at: u64,
     move_at: u64,
+    last_pause_us: Option<u64>,
 }
 
 pub(super) fn schedule(ctx: &mut CastContext<'_>, stage: usize, entry: bool) -> Result<(), String> {
@@ -90,6 +91,7 @@ pub(super) fn schedule(ctx: &mut CastContext<'_>, stage: usize, entry: bool) -> 
             command: ctx.command_index,
             skill_at: deadline(ctx.time_us, profile.skill_us)?,
             move_at: deadline(ctx.time_us, profile.move_us)?,
+            last_pause_us: None,
         });
     }
     if stage != 0 {
@@ -101,7 +103,14 @@ pub(super) fn schedule(ctx: &mut CastContext<'_>, stage: usize, entry: bool) -> 
         } else {
             ctx.hit_time_us
         };
-        ctx.schedule_native_child_packet(effect, ctx.target_index, time_us)?;
+        if stage == 3 {
+            // Melee.4_1 through 4_3 are separate direct box requests.
+            for target in super::recipients(ctx, super::BOX_CAP) {
+                ctx.schedule_native_child_packet(effect, target, time_us)?;
+            }
+        } else {
+            ctx.schedule_native_child_packet(effect, ctx.target_index, time_us)?;
+        }
     }
     if let Some(progress) = profile.bullet_us {
         crate::runtime_api::increment_sequence(ctx.sequence)?;
@@ -164,9 +173,10 @@ pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     let Some(action) = &mut ctx.actor.character.jiuyuan_mut()?.normal_action else {
         return Ok(());
     };
-    if action.command != ctx.command_index {
+    if action.command != ctx.command_index || action.last_pause_us == Some(ctx.time_us) {
         return Ok(());
     }
+    action.last_pause_us = Some(ctx.time_us);
     // These Normal contacts have disjoint full-stop windows. Only markers
     // after the onset move, including the remaining gates and queued hits.
     let onset = deadline(ctx.time_us, HITSTOP_DELAY_US)?;

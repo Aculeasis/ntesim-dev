@@ -127,7 +127,7 @@ pub(super) fn selection(
         _ => None,
     };
     if result.is_some() {
-        ctx.actor.character.mint_mut()?.riposte_ready = false;
+        ctx.actor.character.mint_mut()?.riposte_until_world_us = 0;
     }
     Ok(result)
 }

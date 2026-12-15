@@ -30,7 +30,7 @@ pub(super) struct Hold {
     cost: Option<BigRational>,
     finished: bool,
     reserved: u8,
-    natural_end: Option<u64>,
+    full_on_end: bool,
     finisher: Option<Source>,
     half_started: bool,
     switch_ready: Option<u64>,
@@ -135,7 +135,7 @@ pub(super) fn capture(ctx: &CastContext<'_>) -> Result<Option<Hold>, String> {
         cost: None,
         finished: false,
         reserved: input.reserved_stocks.unwrap_or(2),
-        natural_end: None,
+        full_on_end: false,
         finisher: None,
         half_started: false,
         switch_ready: None,
@@ -269,16 +269,12 @@ fn loop_entry(ctx: &mut CallbackContext<'_>, owner: usize, command: usize) -> Re
     }
     hold.cost = Some(available / BigRational::from_integer(16.into()));
     let natural_end = now.checked_add(LOOP_END).ok_or("Chiz loop end overflow")?;
-    hold.natural_end = Some(natural_end);
     let end = hold.release_at.min(natural_end).max(now);
+    // A cinematic can move the queued end without changing why the loop ends.
+    hold.full_on_end = hold.reserved == 3 && end == natural_end;
     action.start = now;
     action.kind = super::Kind::HeldLoop;
-    action.recovery = end - now
-        + if hold.reserved == 3 && end == natural_end {
-            1_739_861
-        } else {
-            EXIT
-        };
+    action.recovery = end - now + if hold.full_on_end { 1_739_861 } else { EXIT };
     action.tracker = HitlagTracker::default();
     action.groups.clear();
     let finishing = hold.finisher.is_some();
@@ -347,7 +343,8 @@ fn tick(
         .hold
         .as_mut()
         .ok_or("Chiz loop tick capture missing")?;
-    if hold.finished {
+    // A paid third tap owns the transition even if release precedes its gate.
+    if hold.finished || (terminal && finish::pending(hold)) {
         return Ok(());
     }
     let activate = pressed.active == Some(command);
@@ -370,8 +367,7 @@ fn tick(
         }
     }
     let source = hold.source.clone();
-    let full =
-        terminal && hold.reserved == 3 && hold.natural_end == Some(ctx.state.current_time_us);
+    let full = terminal && hold.full_on_end;
     super::super::finance::refresh(ctx, owner)?;
     if !terminal {
         source.emit(ctx, owner, LOOP_PACKET)?;

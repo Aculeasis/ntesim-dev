@@ -17,6 +17,28 @@ pub(crate) mod skill;
 mod source;
 mod values;
 
+// Burst uses separate sphere ranges.
+const BOX_TARGET_CAP: usize = 10;
+
+fn schedule_box(
+    ctx: &mut crate::runtime_api::CastContext<'_>,
+    effect: &str,
+    time_us: u64,
+) -> Result<String, String> {
+    // Keep declaration order unless the aim needs a reserved slot.
+    if ctx
+        .targets
+        .iter()
+        .filter(|target| target.hp_current > 0)
+        .nth(BOX_TARGET_CAP)
+        .is_some()
+    {
+        ctx.schedule_native_capped_aoe_packet(effect, time_us, BOX_TARGET_CAP)
+    } else {
+        ctx.schedule_native_aoe_group(effect, time_us)
+    }
+}
+
 pub(crate) fn buff_duration(ability: &str) -> Option<u64> {
     if ability == "GA_Chiichan073_UltraSkill" {
         Some(parameters::PARAMETERS.market_duration_us)

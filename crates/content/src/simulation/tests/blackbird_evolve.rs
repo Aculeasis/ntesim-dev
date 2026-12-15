@@ -443,7 +443,7 @@ fn blackbird_malice_extra_shares_captured_partial_spend_across_all_connected_rec
     assert_eq!(extras.len(), 69);
     let partial: Vec<_> = extras
         .iter()
-        .filter(|hit| hit["time_us"] == 15_516_842)
+        .filter(|hit| hit["time_us"] == 15_576_242)
         .collect();
     assert_eq!(partial.len(), 3);
     for (index, hit) in partial.iter().enumerate() {

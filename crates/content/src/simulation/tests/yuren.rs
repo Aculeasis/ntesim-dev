@@ -182,9 +182,9 @@ fn yuren_shield_bonus_uses_exact_living_grant_time_wearer_gate() {
     };
     for (current_hp, max_hp, expected) in [
         (0, 1000, ExactFraction::new(0, 1).unwrap()),
-        (500, 1000, ExactFraction::new(0, 1).unwrap()),
+        (500, 1000, ExactFraction::new(1, 10).unwrap()),
         (501, 1000, ExactFraction::new(1, 10).unwrap()),
-        (1000, 2000, ExactFraction::new(0, 1).unwrap()),
+        (1000, 2000, ExactFraction::new(1, 10).unwrap()),
         (1001, 2000, ExactFraction::new(1, 10).unwrap()),
         (1000, 2001, ExactFraction::new(0, 1).unwrap()),
         (1001, 2001, ExactFraction::new(1, 10).unwrap()),
@@ -210,8 +210,8 @@ fn yuren_shield_bonus_uses_exact_living_grant_time_wearer_gate() {
 
 #[test]
 fn yuren_shield_bonus_t5_gate_is_exact() {
-    // T5 frozen ratio is 9/50; the grant gate stays the exact 2*HP > MaxHP
-    // comparison at every tier, so HP500 (2*500 == 1000) still rejects.
+    // T5 frozen ratio is 9/50; the grant gate stays the exact 2*HP >= MaxHP
+    // comparison at every tier, so HP500 (2*500 == 1000) qualifies.
     let actor = GameActorConfig {
         gear_procs: vec![t5_proc()],
         ..projection_actor()
@@ -222,7 +222,7 @@ fn yuren_shield_bonus_t5_gate_is_exact() {
     );
     assert_eq!(
         crate::weapons::yuren::grant_time_shield_bonus(&actor, 500, 1000, 0, 0).unwrap(),
-        ExactFraction::new(0, 1).unwrap()
+        ExactFraction::new(9, 50).unwrap()
     );
 }
 
@@ -243,10 +243,10 @@ fn yuren_shield_bonus_rejects_zero_effective_max_hp() {
 fn yuren_native_self_grant_settles_with_grant_time_bonus() {
     // Base capacity 1800 is the Lv1 Adler Skill grant at DEF1000 with no other
     // ShieldEfficiency sources. Hand-derived: T1 at HP501 -> 1800 * 11/10 = 1980,
-    // T1 at HP500 -> 1800, T5 at HP501 -> 1800 * 59/50 = 2124.
+    // T1 at HP500 -> 1980, T5 at HP501 -> 1800 * 59/50 = 2124.
     for (proc, current_hp, expected) in [
         (t1_proc(), 501u64, 1980u64),
-        (t1_proc(), 500, 1800),
+        (t1_proc(), 500, 1980),
         (t5_proc(), 501, 2124),
     ] {
         let mut req = super::adler_actions::request();

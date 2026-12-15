@@ -10,6 +10,7 @@ pub(crate) enum Form {
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
+    pub(crate) silent_sunset: bool,
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
     pub(crate) form: Form,

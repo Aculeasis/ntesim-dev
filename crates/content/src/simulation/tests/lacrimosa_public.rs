@@ -646,11 +646,13 @@ fn public_lacrimosa_projectiles_apply_one_nightmare_stack_each() {
         .iter()
         .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Lacrimosa_Blood_Damage")
         .collect::<Vec<_>>();
-    // Stage 1 applies one stack. Stage 2 applies three separately to the
-    // same dummy, so the second tick sees four stacks.
-    assert!(ticks.iter().all(|hit| hit["target_index"] == 0));
-    assert_eq!(ticks[0]["non_crit_damage"], "60/1");
-    assert_eq!(ticks[1]["non_crit_damage"], "240/1");
+    // Each explosion reaches both dummies. One stack from Normal 1
+    // and three from Normal 2 produce the same two ticks on each.
+    for target in [0, 1] {
+        let mut train = ticks.iter().filter(|hit| hit["target_index"] == target);
+        assert_eq!(train.next().unwrap()["non_crit_damage"], "60/1");
+        assert_eq!(train.next().unwrap()["non_crit_damage"], "240/1");
+    }
 }
 
 #[test]

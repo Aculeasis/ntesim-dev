@@ -637,7 +637,10 @@ pub(crate) trait CharacterKit: Sync + ActionPolicy + FieldPolicy + EnergyPolicy 
     ) -> Result<Option<(usize, ReactionResult)>, String> {
         Ok(None)
     }
-    fn hexed_modifiers(&self) -> Option<crate::runtime_api::HexedModifiers> {
+    fn hexed_modifiers(
+        &self,
+        _config: &GameActorConfig,
+    ) -> Option<crate::runtime_api::HexedModifiers> {
         None
     }
     /// Settled positive Esper Cycle damage, separate from ordinary packet hits.
@@ -707,9 +710,6 @@ pub(crate) trait CharacterKit: Sync + ActionPolicy + FieldPolicy + EnergyPolicy 
     /// Registered kits use frozen packet grants unless the owner excludes the effect or group.
     fn grants_packet_cycle(&self, _effect: &str, _group: Option<&str>) -> bool {
         true
-    }
-    fn incoming_damage_immune(&self, _actor: &ActorRuntime, _now_us: u64) -> bool {
-        false
     }
     fn intercept_fatal_hit(
         &self,

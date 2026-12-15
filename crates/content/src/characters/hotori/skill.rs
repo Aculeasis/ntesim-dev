@@ -93,58 +93,29 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if stage == 0 {
         super::timing::set_jump_gate(ctx, 262_790 + 59_400)?;
     }
-    match stage {
-        0 => {}
-        1 => {
-            ctx.replace_native_primary_packet("GE_Player_Jin_Melee2_Damage")?;
-            ctx.schedule_native_child_packet(
-                "GE_Player_Jin_Melee3_Damage",
-                ctx.target_index,
-                ctx.hit_time_us,
-            )?;
-            ctx.schedule_native_child_packet(
-                "GE_Player_Jin_Melee3_Damage",
-                ctx.target_index,
-                ctx.hit_time_us,
-            )?;
-            ctx.schedule_native_child_packet(
-                "GE_Player_Jin_Melee9_Damage",
-                ctx.target_index,
-                ctx.hit_time_us,
-            )?;
-        }
-        2 => {
-            ctx.replace_native_primary_packet("GE_Player_Jin_Melee4_Damage")?;
-            for _ in 0..4 {
-                ctx.schedule_native_child_packet(
-                    "GE_Player_Jin_Melee4_Damage",
-                    ctx.target_index,
-                    ctx.hit_time_us,
-                )?;
-            }
-        }
-        3 => {
-            ctx.replace_native_primary_packet("GE_Player_Jin_Melee5_Damage")?;
-            ctx.schedule_native_child_packet(
-                "GE_Player_Jin_Melee5_Damage",
-                ctx.target_index,
-                ctx.hit_time_us,
-            )?;
-            ctx.schedule_native_child_packet(
-                "GE_Player_Jin_Melee6_Damage",
-                ctx.target_index,
-                ctx.hit_time_us,
-            )?;
-        }
-        4 => {
-            ctx.replace_native_primary_packet("GE_Player_Jin_Melee7_Damage")?;
-            ctx.schedule_native_child_packet(
-                "GE_Player_Jin_Melee8_Damage",
-                ctx.target_index,
-                ctx.hit_time_us,
-            )?;
-        }
+    let packets: &[&str] = match stage {
+        0 => &["GE_Player_Jin_Melee1_Damage"],
+        1 => &[
+            "GE_Player_Jin_Melee2_Damage",
+            "GE_Player_Jin_Melee3_Damage",
+            "GE_Player_Jin_Melee3_Damage",
+            "GE_Player_Jin_Melee9_Damage",
+        ],
+        2 => &["GE_Player_Jin_Melee4_Damage"; 5],
+        3 => &[
+            "GE_Player_Jin_Melee5_Damage",
+            "GE_Player_Jin_Melee5_Damage",
+            "GE_Player_Jin_Melee6_Damage",
+        ],
+        4 => &["GE_Player_Jin_Melee7_Damage", "GE_Player_Jin_Melee8_Damage"],
         _ => unreachable!(),
+    };
+    if stage != 0 {
+        ctx.replace_native_primary_packet(packets[0])?;
+    }
+    ctx.scope_primary_capped_aoe_group(packets[0], super::TARGET_CAP)?;
+    for effect in &packets[1..] {
+        ctx.schedule_native_capped_aoe_packet(effect, ctx.hit_time_us, super::TARGET_CAP)?;
     }
     Ok(())
 }
@@ -165,7 +136,7 @@ fn schedule_train(ctx: &mut CastContext<'_>, hits: &[(&str, u64)]) -> Result<(),
             .time_us
             .checked_add(*offset_us)
             .ok_or("Hotori packet delivery deadline overflow")?;
-        ctx.schedule_native_aoe_group(effect, time_us)?;
+        ctx.schedule_native_capped_aoe_packet(effect, time_us, super::TARGET_CAP)?;
     }
     Ok(())
 }
@@ -205,6 +176,19 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
 
     match ability_id {
+        // Switch-dispatched Support is already scoped by the registry.
+        "GA_Jin_QTE"
+            if matches!(
+                ctx.request.actions.get(ctx.command_index),
+                Some(crate::simulation::GameActionCommand::InvokeAbility { .. })
+            ) =>
+        {
+            ctx.scope_primary_capped_aoe_group(
+                super::SUPPORT.entry.damage_effect_id,
+                super::TARGET_CAP,
+            )?;
+            Ok(())
+        }
         "GA_Jin_Skill" => {
             super::timepiece::commit_skill(ctx)?;
             super::timing::set_jump_gate(ctx, SKILL_JUMP_US)?;

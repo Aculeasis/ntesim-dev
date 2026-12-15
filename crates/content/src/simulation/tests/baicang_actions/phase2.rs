@@ -177,7 +177,7 @@ fn dodge_skill_missile_groups_are_single_target() {
         hits.iter()
             .map(|h| h["time_us"].as_u64().unwrap())
             .collect::<Vec<_>>(),
-        [716575, 716581, 716683, 1016575]
+        [716575, 716581, 716684, 1016575]
     );
     assert_eq!(report["final_actor_states"][0]["hp"], 9700);
 }
@@ -356,7 +356,7 @@ fn execute_is_separate_true_remaining_hp_damage() {
 }
 
 #[test]
-fn fatal_interception_does_not_erase_debt() {
+fn fatal_interception_saves_only_the_first_lethal_hit() {
     let mut req = phase2_request();
     req.actors[0].initial_energy = 120;
     req.actors[0].energy_capacity = 120;
@@ -376,7 +376,7 @@ fn fatal_interception_does_not_erase_debt() {
     ];
     let report = run(&req);
     assert_eq!(report["incoming_damage_receipts"][0]["hp_after"], 1);
-    assert_eq!(report["incoming_damage_receipts"][1]["actual_hp_loss"], 0);
+    assert_eq!(report["incoming_damage_receipts"][1]["actual_hp_loss"], 1);
     assert_eq!(report["final_actor_states"][0]["hp"], 0);
 }
 

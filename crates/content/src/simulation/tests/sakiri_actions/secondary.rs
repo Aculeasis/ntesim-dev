@@ -282,6 +282,7 @@ fn sakiri_a5_reset_triggers_from_air_skill_swallow() {
     req.actors[0].initial_energy = 0;
     req.actors[0].energy_capacity = 100;
     req.targets[0].airborne_until_us = 2_500_000;
+    req.targets[0].control_immune = false;
 
     req.actions = vec![
         make_action(

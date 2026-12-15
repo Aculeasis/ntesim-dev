@@ -23,7 +23,7 @@ impl ActionPolicy for Kit {
         actor: &mut ActorRuntime,
         _input: crate::simulation::PlayerInput,
     ) -> Result<(), String> {
-        actor.character.mint_mut()?.riposte_ready = false;
+        actor.character.mint_mut()?.riposte_until_world_us = 0;
         Ok(())
     }
     fn validate_held_ability(
@@ -86,7 +86,8 @@ impl ActionPolicy for Kit {
         super::riposte::replacement(actor)
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        ctx.actor.character.mint_mut()?.riposte_ready = true;
+        ctx.actor.character.mint_mut()?.riposte_until_world_us =
+            ctx.world_time_us.saturating_add(1_100_000);
         Ok(())
     }
     fn validate_packet_admission(
@@ -246,7 +247,7 @@ impl CharacterKit for Kit {
             let state = ctx.state.actors[owner].character.mint_mut()?;
             state.airborne = false;
             state.entry_normal_pending = false;
-            state.riposte_ready = false;
+            state.riposte_until_world_us = 0;
         }
         Ok(())
     }

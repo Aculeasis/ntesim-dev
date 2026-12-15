@@ -98,7 +98,7 @@ In [`ActionTimingSpec`](../../../crates/core/src/kernel/timing/deadlines.rs), ea
 
 ## Consumed Ultimate and non-Ultimate cinematic release bindings
 
-Each admitted cinematic opens a pause owned by that cast. A rejected input opens none. Cancellation or defeat clips the interval. Each supported Ultimate has an owner-specific release. A retrieved `Common.EndAbilitySkill` marker is preferred; an unavailable release, including Zero's unserialized component, uses the consumed owner action-completion fallback. Hotori hands setup to active Time Stop without a timer gap and releases at the actual finisher, expiry or defeat. Bindings retain provenance separately from the shared policy assumption.
+Each admitted cinematic opens a pause owned by that cast. A rejected input opens none. Cancellation or defeat clips the interval. Each supported Ultimate has an owner-specific release. The simulator prefers the bound `Common.EndAbilitySkill` marker and uses the owner's action completion when the release is unavailable. [Zero](../characters/zero/action-damage.md#relative-combat-timer-binding) uses the inherited release in source runs and replays and the completion fallback in explicit laboratory requests. Hotori hands setup to active Time Stop without a timer gap and releases at the actual finisher, expiry or defeat. Bindings retain provenance separately from the shared policy assumption.
 
 The links lead to the selected notify offsets or completion fallbacks. Each offset describes montage progress. The simulator applies local delays before releasing the pause. A continuing buff, field or summon has its own lifetime.
 

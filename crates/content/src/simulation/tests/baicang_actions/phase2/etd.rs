@@ -185,8 +185,8 @@ fn two_real_skia_entry_cycles_preserve_party_resources_words_and_pending_pulses(
         normal(41_735_340),
     ]);
     let report = run(&req);
-    assert_eq!(report["hits_settled"], 28); // each cycle six Skia hits, six assist recipients, two Normal recipients
-    assert_eq!(report["total_damage_exact"], json!("7500/1"));
+    assert_eq!(report["hits_settled"], 40); // each cycle twelve Skia hits, six assist recipients, two Normal recipients
+    assert_eq!(report["total_damage_exact"], json!("9000/1"));
     let cang = &report["final_actor_states"][0];
     assert_eq!(cang["hp"], 9409);
     assert_eq!(cang["granted_energy"], 24);

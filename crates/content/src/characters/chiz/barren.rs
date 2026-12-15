@@ -12,7 +12,7 @@ pub(crate) const PRIMARY: &str = "GE_Player_Chiichan073_Branch2_Damage";
 pub(crate) const SECONDARY: &str = "GE_Player_Chiichan073_Branch2_1_Damage";
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
-    tap_until: u64,
+    pub(super) tap_until: u64,
     inputs: BTreeMap<usize, Input>,
 }
 #[derive(Clone, Debug)]
@@ -201,7 +201,8 @@ fn emit(ctx: &mut CastContext<'_>) -> Result<(), String> {
     super::clock::stop(ctx.actor, ctx.queue, ctx.time_us)?;
     let first = ctx.schedule_native_aoe_group(PRIMARY, ctx.time_us)?;
     let secondary = ctx.schedule_native_aoe_group(SECONDARY, ctx.time_us)?;
-    let final_group = ctx.schedule_native_aoe_group(SECONDARY, ctx.time_us)?;
+    let now = ctx.time_us;
+    let final_group = super::schedule_box(ctx, SECONDARY, now)?;
     let input = ctx
         .actor
         .character
@@ -263,6 +264,15 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                 .iter()
                 .position(|target| target.hp_current > 0)
         });
+    let secondary = ctx
+        .state
+        .targets
+        .iter()
+        .enumerate()
+        .filter(|(index, target)| Some(*index) != locked && target.hp_current > 0)
+        .take(super::BOX_TARGET_CAP)
+        .map(|(index, _)| index)
+        .collect::<Vec<_>>();
     ctx.queue.retain(|queued| {
         if let GameEventData::HitDelivery {
             metadata,
@@ -274,7 +284,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                 return locked == Some(*target_index);
             }
             if metadata.binding.energy_group_id.as_ref() == input.secondary_group.as_ref() {
-                return locked != Some(*target_index);
+                return secondary.contains(target_index);
             }
         }
         true

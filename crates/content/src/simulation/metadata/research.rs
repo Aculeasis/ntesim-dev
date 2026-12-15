@@ -1,4 +1,3 @@
-use super::native::native_unbal_value;
 use super::*;
 use std::hash::BuildHasher;
 use std::sync::{Arc, LazyLock, RwLock};
@@ -217,14 +216,14 @@ fn resolve_requested_action_packet_uncached(
     {
         return Err("research UnbalValue cannot override a native damage row".into());
     }
-    let packet_declaration_used =
-        !(native_packet.row_state == RowState::Present && native_packet.damage_type_ex.is_some());
-    if !packet_declaration_used
-        && explicit.as_ref().is_some_and(|metadata| {
-            metadata.damage_type_ex.is_some()
-                || metadata.damage_source_category.is_some()
-                || metadata.fixed_crit_rate.is_some()
-                || metadata.unbal_value.is_some()
+    let packet_declaration_used = native_packet.raw_damage_type_ex.is_none();
+    if native_packet.row_state == RowState::Present
+        && explicit.is_some_and(|metadata| {
+            metadata.fixed_crit_rate.is_some()
+                || (!packet_declaration_used && metadata.damage_type_ex.is_some())
+                || (metadata.damage_source_category.is_some()
+                    && (!packet_declaration_used
+                        || native_packet.raw_damage_source_category.is_some()))
         })
     {
         return Err("research packet fields cannot override native damage metadata".into());
@@ -245,24 +244,27 @@ fn resolve_requested_action_packet_uncached(
             .damage_type_ex
             .as_deref()
             .ok_or("research damage_type_ex required for a packet without native type")?;
-        let fixed_crit = if native_packet.row_state == RowState::Present {
-            native_fixed_crit_rate(&native_packet)?
+        if native_packet.row_state == RowState::Present {
+            // Supplying a missing type must preserve the native identity, tags and scalars.
+            let mut supplemented = native_packet.clone();
+            supplemented.damage_type_ex = Some(raw_type.to_owned());
+            if let Some(category) = &metadata.damage_source_category {
+                supplemented.damage_source_category = Some(category.clone());
+            }
+            let mut packet = resolve_packet_metadata(&supplemented)?;
+            packet.provenance = MetadataProvenance::Modeled;
+            packet
         } else {
-            research_fixed_crit_rate(metadata.fixed_crit_rate.as_ref(), damage_effect_id)?
-        };
-        packet_from_research(
-            damage_effect_id,
-            raw_type,
-            metadata.damage_source_category.clone(),
-            native_packet.ga_name.clone(),
-            native_packet.evidence.clone(),
-            fixed_crit,
-            if native_packet.row_state == RowState::Present {
-                native_unbal_value(&native_packet)?
-            } else {
-                research_unbal_value(metadata.unbal_value)?
-            },
-        )?
+            packet_from_research(
+                damage_effect_id,
+                raw_type,
+                metadata.damage_source_category.clone(),
+                None,
+                None,
+                research_fixed_crit_rate(metadata.fixed_crit_rate.as_ref(), damage_effect_id)?,
+                research_unbal_value(metadata.unbal_value)?,
+            )?
+        }
     };
     let binding = resolve_action_packet_binding(
         character_id,

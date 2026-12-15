@@ -7,8 +7,9 @@ Its passive is Decomposer.
 
 `weapons.dustbin_v1` grants Break Intensity on positive gauge loss attributed to
 the wearer, including partial depletion and delivered off-field packets. The
-10-second BI buff and 20-second cooldown use half-open deadlines on the real
-settlement clock and persist through switches. Accepted pending reductions retain
+10-second BI buff and 20-second cooldown use half-open deadlines on the
+[World clock](../../shared/clocks-and-action-timing.md#1-multi-clock-hierarchy)
+and persist through switches. Accepted pending reductions retain
 their source attribution. The grant occurs after the gauge decreases and before
 the new Break generation captures its living contributors' stats, allowing the
 benefit on the triggering Break.
@@ -47,15 +48,12 @@ each breakthrough at its level cap.
 | 5 | 70 | 242 | 89 | 331 | 86 |
 | 6 | 80 | 273 | 107 | 380 | 96 |
 
-The Global `DT_ForkItemData` row selects `upgrade_pack_Fork_rank3_1` and
-`Breakthrough_pack_fork_dustbin`. The PC 1.4 exports of `DT_ForkUpgradeData`,
-`DT_ForkBreakthroughData` and `DT_ForkModifyData` supply the level `AtkBase`
-and the breakthrough `AtkBase` and `UnbalIntensityBase` values. At level 80,
+At level 80,
 the Arc adds 380 Base ATK and 96 BI points to the wearer's build.
 
 ## Client evidence
 
-In the PC 1.4 exports, the five carriers listen for the wearer's
+All five ranks listen for the wearer's
 `BUFF_EVENT_INCREASE_UNBAL`. Each applies the same two wearer effects if
 `Con_Fork_Dustbin_1` finds a valid source ability component without the cooldown
 marker `Buff_Fork_Dustbin_1_2`. That marker lasts 20 seconds. The 10-second

@@ -50,7 +50,7 @@ When an enemy's break gauge is fully depleted:
   \[
   \text{BreakDamage} = \text{base\_break} \times \left(1 + \frac{\text{intensity}}{300}\right) \times \left(\frac{\text{break\_cap}}{3}\right) \times \text{def\_factor} \times \text{res\_factor}
   \]
-  - Verified against the published Zero+Mint Lv1 break endpoint ($525\text{ damage/actor}$, $2\,100\text{ total team break damage}$).
+  - The harness uses the target’s `Physical` resistance for every contributor. With four level-one actors, base 91, intensity 0, cap 45, DEF 654 and Physical resistance 0.20, each contribution is `91 × 15 × 606 / 1260 × 0.8 = 525.2`. Flooring each gives `4 × 525 = 2100`. The [content runner](content-break-model.md) uses each actor’s element and rounds each HP packet to nearest.
 - After `duration_us` (5.0 s), the target automatically unbreaks and restores its full break gauge.
 
 ### Separate no-break scenarios

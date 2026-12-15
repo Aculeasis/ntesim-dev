@@ -18,9 +18,11 @@ fn apply_jiuyuan(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Result<(
             target_index,
             generation,
         } => crate::characters::jiuyuan::pact::close(ctx, actor_index, target_index, generation),
-        ContentEvent::JiuyuanForceGrow { actor_index, .. } => {
-            crate::characters::jiuyuan::pact::force_grow(ctx, actor_index)
-        }
+        ContentEvent::JiuyuanForceGrow {
+            actor_index,
+            targets,
+            ..
+        } => crate::characters::jiuyuan::pact::force_grow(ctx, actor_index, &targets),
         ContentEvent::JiuyuanSkillBullets { actor_index, .. } => {
             crate::characters::jiuyuan::resource::add(&mut ctx.state.actors[actor_index], 4)
         }
@@ -162,7 +164,6 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         | ContentEvent::BitGameOffFieldStack { .. }
         | ContentEvent::BitGameOnFieldStack { .. }
         | ContentEvent::FarSideMoonGrant { .. }
-        | ContentEvent::FarSideMoonSkillStack { .. }
         | ContentEvent::DottedHorizonStack { .. }
         | ContentEvent::KnightCandyCritStack { .. }
         | ContentEvent::OraoraBasicAttackStack { .. }

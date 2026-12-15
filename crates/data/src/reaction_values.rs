@@ -1,9 +1,4 @@
-//! Frozen native Esper Cycle reaction values for the shared simulator.
-//! Values come from the global DT_ReactionData/DT_ReactionDamageData exports
-//! (global-2026-10-04). Consumed fields only: unordered element-pair result
-//! bindings, damage-result base arrays and the selected DefaultDamageGE names.
-//! Owner-specific variants (GE_ActorReaction_1_1019_Damage, Buff_Reaction_5_new_1036)
-//! and unbound application/aura metadata stay cache-only.
+//! Unordered Esper Cycle pairs and base damage by five-level band.
 use crate::constants::character::Element;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::OnceLock};
@@ -84,6 +79,7 @@ pub fn pair_result(first: Element, second: Element) -> Option<ReactionResult> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReactionDamage {
     Blossom,
+    BlossomCopy,
     Scorch,
     Nova,
 }
@@ -92,6 +88,7 @@ impl ReactionDamage {
     pub const fn key(self) -> &'static str {
         match self {
             Self::Blossom => "Blossom",
+            Self::BlossomCopy => "BlossomCopy",
             Self::Scorch => "Scorch",
             Self::Nova => "Nova",
         }
@@ -100,6 +97,11 @@ impl ReactionDamage {
 
 const BLOSSOM_ARRAY: [u64; 16] = [
     80, 120, 200, 300, 400, 600, 800, 1000, 1700, 2200, 3600, 5000, 6000, 7000, 8000, 9000,
+];
+// Iroi's copied pistils round down at levels 16–20 and 41–45.
+// Use their own row to preserve that rounding before damage modifiers.
+const BLOSSOM_COPY_ARRAY: [u64; 16] = [
+    30, 45, 75, 112, 150, 225, 300, 375, 637, 825, 1350, 1875, 2250, 2625, 3000, 3375,
 ];
 const SCORCH_ARRAY: [u64; 16] = [
     20, 35, 60, 90, 120, 180, 240, 300, 510, 660, 1080, 1500, 1800, 2100, 2400, 2700,
@@ -120,14 +122,14 @@ pub fn base_at_level(kind: ReactionDamage, level: u32) -> Result<u64, String> {
     let index = level.div_ceil(5) - 1;
     let array = match kind {
         ReactionDamage::Blossom => &BLOSSOM_ARRAY,
+        ReactionDamage::BlossomCopy => &BLOSSOM_COPY_ARRAY,
         ReactionDamage::Scorch => &SCORCH_ARRAY,
         ReactionDamage::Nova => &NOVA_ARRAY,
     };
     Ok(array[index as usize])
 }
 
-/// JSON transport mirrors the typed tables; rows are the six pair bindings and
-/// the three damage arrays. Deterministic BTreeMap ordering.
+/// Exports shared pairs and their default damage arrays, excluding Iroi's copy.
 pub fn transport() -> &'static Value {
     static VALUE: OnceLock<Value> = OnceLock::new();
     VALUE.get_or_init(|| {

@@ -160,7 +160,8 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<Option<super::clock::
         state.normal_started_us = None;
     } else {
         // Featherblade Reverb preserves current normal stage (ComboSectionMap: 1->2->3->4->1, Pre/Appear->2).
-        ctx.scope_primary_aoe_group(RIPOSTE)?;
+        let cap = ctx.actor.character.akane()?.melee_target_cap(ctx.time_us);
+        ctx.scope_primary_capped_aoe_group(RIPOSTE, cap)?;
         let state = ctx.actor.character.akane_mut()?;
         state.riposte_ready = false;
         state.entry_normal_ready = false;

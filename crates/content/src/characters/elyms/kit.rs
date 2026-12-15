@@ -184,8 +184,8 @@ impl FieldPolicy for Kit {
         actor: usize,
         continue_redirect: bool,
     ) -> Result<(), String> {
-        super::skill::on_field_exit(ctx, actor)?;
-        super::clock::exit(ctx, actor, continue_redirect)
+        super::clock::exit(ctx, actor, continue_redirect)?;
+        super::on_the_line::on_field_exit(ctx, actor)
     }
 }
 

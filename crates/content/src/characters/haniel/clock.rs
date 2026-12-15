@@ -218,12 +218,12 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         Kind::Support => {
             ctx.scope_primary_capped_aoe_group(primary, super::secondary::QTE_TARGET_CAP)?
         }
-        _ => ctx.scope_primary_aoe_group(primary)?,
+        _ => ctx.scope_primary_capped_aoe_group(primary, super::DAMAGE_BOX_CAP)?,
     };
     let mut groups = BTreeMap::from([(group, progress)]);
     for &(effect, progress) in &hits[1..] {
         groups.insert(
-            ctx.schedule_native_aoe_group(effect, ctx.time_us)?,
+            ctx.schedule_native_capped_aoe_packet(effect, ctx.time_us, super::DAMAGE_BOX_CAP)?,
             progress,
         );
     }

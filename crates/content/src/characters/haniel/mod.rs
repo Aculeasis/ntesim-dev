@@ -12,6 +12,7 @@ mod spawn;
 pub(crate) mod stats;
 
 pub(crate) const BURST_ENERGY_COST: u64 = 120;
+const DAMAGE_BOX_CAP: usize = 10;
 
 pub(crate) fn buff_duration(
     _awakening: &ntesim_data::AwakeningSelection,
@@ -35,8 +36,9 @@ pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
 }
 
 // Common.EndAbilitySkill; retrieved configuration, selected timer model.
+const BURST_RELEASE_US: u64 = 4_237_614;
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::Notify {
-        progress_us: 4237614,
+        progress_us: BURST_RELEASE_US,
         montage: "char_Haniel_skill_ultraskill_Montage",
     };

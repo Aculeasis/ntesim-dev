@@ -65,8 +65,13 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if stage != 0 {
         ctx.replace_native_primary_packet(packets[0])?;
     }
+    ctx.scope_primary_capped_aoe_group(packets[0], super::TARGET_CAP)?;
     for (&packet, &offset) in packets.iter().zip(offsets).skip(1) {
-        ctx.schedule_native_child_packet(packet, ctx.target_index, contact_time(ctx, offset)?)?;
+        ctx.schedule_native_capped_aoe_packet(
+            packet,
+            contact_time(ctx, offset)?,
+            super::TARGET_CAP,
+        )?;
     }
     Ok(())
 }
@@ -157,23 +162,21 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         if ctx.request.uses_source_timing() {
             ctx.set_primary_timing(offsets[0], super::timing::SKILL_RECOVERY)?;
         }
+        ctx.scope_primary_capped_aoe_group("GE_Player_Female046_Skill1_Damage", super::TARGET_CAP)?;
         for (packet, offset) in [
             "GE_Player_Female046_Skill2_Damage",
             "GE_Player_Female046_Skill3_Damage",
+            "GE_Player_Female046_Skill4_Damage",
         ]
         .into_iter()
-        .zip(&offsets[1..3])
+        .zip(&offsets[1..])
         {
-            ctx.schedule_native_child_packet(
+            ctx.schedule_native_capped_aoe_packet(
                 packet,
-                ctx.target_index,
                 contact_time(ctx, *offset)?,
+                super::TARGET_CAP,
             )?;
         }
-        ctx.schedule_native_aoe_packet(
-            "GE_Player_Female046_Skill4_Damage",
-            contact_time(ctx, offsets[3])?,
-        )?;
     }
     if ability_id == "GA_Female046_UltraSkill" {
         if ctx
@@ -201,10 +204,17 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         for (&packet, offset) in packets.iter().zip(offsets).skip(1) {
             ctx.schedule_native_child_packet(packet, ctx.target_index, contact_time(ctx, offset)?)?;
         }
-        for target_index in 0..ctx.request.targets.len() {
-            if target_index == ctx.target_index {
+        // Keep the explicit train in target order, reserving a slot for a living aim.
+        let mut remaining =
+            super::TARGET_CAP - usize::from(ctx.targets[ctx.target_index].hp_current > 0);
+        for target_index in 0..ctx.targets.len() {
+            if remaining == 0 {
+                break;
+            }
+            if target_index == ctx.target_index || ctx.targets[target_index].hp_current == 0 {
                 continue;
             }
+            remaining -= 1;
             for (packet, offset) in packets.into_iter().zip(offsets) {
                 ctx.schedule_native_child_packet(packet, target_index, contact_time(ctx, offset)?)?;
             }

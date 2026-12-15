@@ -229,7 +229,7 @@ fn adler_skill_ticks_continue_off_field_and_stop_after_owner_or_target_defeat() 
         target_actor_index: 1,
         cooldown_us: 0,
     });
-    off_field.relative_duration_us = 1_683_512;
+    off_field.relative_duration_us = 1_673_512;
     let report = run_game_scenario(&off_field, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["final_buff_state"]["active_actor_index"], 1);
     assert!(report["hit_receipts"].as_array().unwrap().iter().any(|h| {
@@ -261,7 +261,7 @@ fn adler_skill_ticks_continue_off_field_and_stop_after_owner_or_target_defeat() 
             req.targets[0].hp_current = 1;
             req.targets[0].hp_max = 1;
         }
-        req.relative_duration_us = 2_683_512;
+        req.relative_duration_us = 2_663_512;
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         if owner_dies {
             assert_eq!(report["final_actor_states"][0]["hp"], 0, "{report}");
@@ -366,7 +366,7 @@ fn adler_skill_train_matches_native_def_coordinates_and_horizon() {
             .collect::<Vec<_>>();
         assert_eq!(ticks.len(), 10);
         assert!(ticks.iter().enumerate().all(|(index, hit)| {
-            hit["time_us"].as_u64() == Some((index as u64 + 1) * 1_000_000 + SKILL_ARRIVAL_US)
+            hit["time_us"].as_u64() == Some((index as u64 + 1) * 990_000 + SKILL_ARRIVAL_US)
                 && hit["scaling_rate"] == json!(tick_rate)
                 && hit["non_crit_damage"]
                     == json!(
@@ -449,7 +449,7 @@ fn adler_skill_groups_area_contacts_and_grants_energy_once() {
             .collect::<Vec<_>>();
         assert_eq!(ticks.len(), 10);
         assert!(ticks.iter().enumerate().all(|(index, hit)| {
-            hit["time_us"].as_u64() == Some((index as u64 + 1) * 1_000_000 + SKILL_ARRIVAL_US)
+            hit["time_us"].as_u64() == Some((index as u64 + 1) * 990_000 + SKILL_ARRIVAL_US)
                 && hit["scaling_rate"]
                     == json!(Ratio {
                         numerator: 343,
@@ -521,7 +521,7 @@ fn adler_skill_recast_starts_a_fresh_stream_for_each_target() {
     second_target.target_index = 1;
     req.targets.push(second_target);
     req.actions = vec![skill(0), skill(SKILL_READY_US)];
-    let first_new_tick = SKILL_READY_US + SKILL_ARRIVAL_US + 1_000_000;
+    let first_new_tick = SKILL_READY_US + SKILL_ARRIVAL_US + 990_000;
     req.relative_duration_us = first_new_tick;
 
     let report = super::support::run_completed(&req);

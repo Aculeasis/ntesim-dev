@@ -275,7 +275,7 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     }
     if packet == Some(RIDER_SLAM) {
         gift.swap_at = Some(ctx.time_us);
-        ctx.scope_primary_aoe(RIDER_SLAM)?;
+        ctx.scope_primary_capped_aoe_group(RIDER_SLAM, super::TARGET_CAP)?;
         return Ok(true);
     }
     let Some(profile) = packet
@@ -311,8 +311,13 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     )?;
 
     let first = profile.contacts[0].0;
-    if profile.packet != TOMATO {
-        ctx.scope_primary_aoe(profile.packet)?;
+    match profile.packet {
+        TOMATO => {}
+        // Spin reads collision event data. Only the slam uses a damage box.
+        RIDER => ctx.scope_primary_aoe(RIDER)?,
+        _ => {
+            ctx.scope_primary_capped_aoe_group(profile.packet, super::TARGET_CAP)?;
+        }
     }
     for (index, &(offset, count)) in profile.contacts.iter().enumerate() {
         let time = ctx
@@ -324,7 +329,7 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
             if profile.packet == TOMATO {
                 ctx.schedule_native_child_packet(profile.packet, ctx.target_index, time)?;
             } else {
-                ctx.schedule_native_aoe_packet(profile.packet, time)?;
+                ctx.schedule_native_capped_aoe_packet(profile.packet, time, super::TARGET_CAP)?;
             }
         }
     }

@@ -150,12 +150,8 @@ pub(crate) fn committed(
             (true, true) => (1_009_564, 0),
         };
         let a = &mut ctx.state.actors[owner];
-        let clock = a
-            .character
-            .hathor_mut()?
-            .clock
-            .as_mut()
-            .ok_or("Hathor Dodge clock missing")?;
+        let state = a.character.hathor_mut()?;
+        let clock = state.clock.as_mut().ok_or("Hathor Dodge clock missing")?;
         clock.active = Some(Action {
             owner,
             command,

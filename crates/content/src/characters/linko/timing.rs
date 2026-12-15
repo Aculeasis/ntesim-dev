@@ -169,11 +169,36 @@ fn deadline(action: &Action, input: &str) -> Option<u64> {
 }
 
 pub(super) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-    let Some(action) = &mut ctx.actor.character.linko_mut()?.action else {
+    let state = ctx.actor.character.linko_mut()?;
+    let Some(action) = &mut state.action else {
         return Ok(());
     };
     if action.command != ctx.command_index || action.pause_started {
         return Ok(());
+    }
+    if ctx.damage_effect_id == super::skill::RIPOSTE_PACKET {
+        // Every remaining request lies beyond this 60 ms window at rate 0.05.
+        // The modulation contact is recorded after the pause, once per request.
+        if state.modulation_contact == Some((ctx.command_index, ctx.time_us)) {
+            return Ok(());
+        }
+        let now = ctx.time_us;
+        let owner = ctx.actor_index;
+        let command = ctx.command_index;
+        crate::simulation::timer_state::future(&mut ctx.actor.locked_until_us, now, 57_000)?;
+        return ctx.queue.update_events_in_place(
+            |event| {
+                matches!(
+                    &event.data,
+                    GameEventData::HitDelivery { actor_index, command_index, .. }
+                        if *actor_index == owner && *command_index == command
+                )
+            },
+            |mut time, _| {
+                crate::simulation::timer_state::future(&mut time, now, 57_000)?;
+                Ok(Some(time))
+            },
+        );
     }
     let (onset_us, duration_real_us, dilated_rate_ppm) = match ctx.damage_effect_id {
         "GE_Player_Radio072_Melee1_Damage" => (0, 60_000, 10_000),
@@ -206,7 +231,8 @@ pub(super) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn leave_field(actor: &mut ActorRuntime) -> Result<(), String> {
-    actor.character.linko_mut()?.action = None;
+    let state = actor.character.linko_mut()?;
+    state.action = None;
     Ok(())
 }
 
@@ -215,7 +241,8 @@ pub(super) fn retire(
     queue: &mut EventQueue,
     owner: usize,
 ) -> Result<(), String> {
-    let Some(action) = actor.character.linko_mut()?.action.take() else {
+    let state = actor.character.linko_mut()?;
+    let Some(action) = state.action.take() else {
         return Ok(());
     };
     if matches!(action.kind, Kind::Normal(_) | Kind::Barrage | Kind::Riposte) {

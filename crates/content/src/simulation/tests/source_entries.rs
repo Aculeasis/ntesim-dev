@@ -176,6 +176,7 @@ fn source_baicang_burst_enables_execute_and_fatal_hit_interception() {
             && hit.target_index == 0
     }));
     assert_eq!(result.report.incoming_damage_receipts[0].hp_after, 1);
-    assert_eq!(result.report.incoming_damage_receipts[1].actual_hp_loss, 0);
+    assert_eq!(result.report.incoming_damage_receipts[1].actual_hp_loss, 1);
+    assert_eq!(result.report.incoming_damage_receipts[1].hp_after, 0);
     super::assert_native_replay(&result);
 }

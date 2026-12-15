@@ -136,15 +136,18 @@ fn oraora_requires_delivered_category_a_and_expire_independently() {
 #[test]
 fn oraora_caps_at_ten_and_cap_triggers_do_not_refresh_expiry() {
     let mut equipped = request();
-    for _ in 0..11 {
-        append(&mut equipped, 0, "A");
+    for index in 0..11 {
+        append(&mut equipped, index * 300_000, "A");
     }
     append(&mut equipped, 5_000_000, "A");
     append(&mut equipped, 10_000_000, "A");
     let report = run(&equipped);
     let hits = report["hit_receipts"].as_array().unwrap();
-    for hit in &hits[..11] {
-        assert_eq!(hit["non_crit_damage"], hits[0]["non_crit_damage"]);
+    for (i, hit) in hits[..11].iter().enumerate() {
+        let factor = exact(&hit["non_crit_damage"])
+            .div(exact(&hits[0]["non_crit_damage"]))
+            .unwrap();
+        assert_eq!(factor, ExactFraction::new(50 + i as u128, 50).unwrap());
     }
     let at_five = exact(&hits[11]["non_crit_damage"])
         .div(exact(&hits[0]["non_crit_damage"]))
@@ -153,7 +156,7 @@ fn oraora_caps_at_ten_and_cap_triggers_do_not_refresh_expiry() {
     let at_expiry = exact(&hits[12]["non_crit_damage"])
         .div(exact(&hits[0]["non_crit_damage"]))
         .unwrap();
-    assert_eq!(at_expiry, ExactFraction::new(1, 1).unwrap());
+    assert_eq!(at_expiry, ExactFraction::new(59, 50).unwrap());
     let stack_events = report["trace"]
         .as_array()
         .unwrap()
@@ -185,18 +188,21 @@ fn oraora_caps_at_ten_and_cap_triggers_do_not_refresh_expiry() {
     );
     let mut snapshot_request = request();
     snapshot_request.relative_duration_us = 5_000_000;
-    for _ in 0..10 {
-        append(&mut snapshot_request, 0, "A");
+    for index in 0..10 {
+        append(&mut snapshot_request, index * 300_000, "A");
     }
     append(&mut snapshot_request, 4_999_999, "A");
     let snapshot = run(&snapshot_request);
     let instances = crate::simulation::tests::support::final_buffs(&snapshot);
     assert_eq!(instances.len(), 10);
-    assert!(
-        instances
-            .iter()
-            .all(|buff| buff["duration"]["expires_at_us"] == 10_000_000)
-    );
+    let mut expiries: Vec<_> = instances
+        .iter()
+        .map(|buff| buff["duration"]["expires_at_us"].as_u64().unwrap())
+        .collect();
+    expiries.sort_unstable();
+    for (index, time) in expiries.into_iter().enumerate() {
+        assert_eq!(time, 10_000_000 + index as u64 * 300_000);
+    }
 }
 
 #[test]
@@ -304,8 +310,8 @@ fn oraora_zone_math_hand_derived_t1_t5() {
         },
         duration_us: 10_000_000,
     }];
-    for _ in 0..10 {
-        append(&mut req, 0, "A");
+    for index in 0..10 {
+        append(&mut req, index * 300_000, "A");
     }
     append(&mut req, 5_000_000, "A");
     let report = run(&req);

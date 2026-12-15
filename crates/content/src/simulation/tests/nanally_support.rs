@@ -183,10 +183,13 @@ fn nanally_cat_support_uses_burst_talent_and_cannot_inherit_support_crit_or_stac
         report["rejected_action"]
     );
     let cat = hits(&report, crate::characters::nanally::support::CAT_PACKET);
-    assert_eq!(cat.len(), 1);
-    assert_eq!(cat[0]["time_us"], 5_666_410);
-    // Burst10 Cat QTE2.999, source1240 ATK, only ordinary1.5 crit factor.
-    assert_eq!(cat[0]["damage"], json!("278907/50"));
+    assert_eq!(cat.len(), 3);
+    for (index, hit) in cat.iter().enumerate() {
+        assert_eq!(hit["target_index"], index);
+        assert_eq!(hit["time_us"], 5_666_410);
+        // Burst10 Cat QTE2.999, source1240 ATK, only ordinary1.5 crit factor.
+        assert_eq!(hit["damage"], json!("278907/50"));
+    }
     let cat_meta = super::support::hit_metadata(&report, cat[0]);
     assert_eq!(cat_meta["binding"]["kind"], "owner_child");
     assert_eq!(cat_meta["action"]["input_role"], "qte");

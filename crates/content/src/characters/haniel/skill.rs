@@ -16,6 +16,7 @@ pub(crate) struct State {
     pub(crate) hootie_incarnation: Option<u64>,
     pub(crate) ace_source: Option<Box<super::owned_packet::Source>>,
     pub(crate) token: Option<Box<super::hootie::Token>>,
+    pub(super) a4_extra_group: Option<String>,
     pub(crate) harmony: u8,
     pub(crate) harmony_ready_us: u64,
     pub(crate) plot: u8,

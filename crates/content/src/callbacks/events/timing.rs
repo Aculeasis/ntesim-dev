@@ -46,6 +46,7 @@ impl ContentEvent {
             | JiuyuanForceGrow {
                 actor_index,
                 command_index,
+                ..
             }
             | JiuyuanSkillBullets {
                 actor_index,

@@ -10,6 +10,8 @@ use ntesim_core::kernel::timing::{HitlagCurveWindow, HitlagTracker, HitlagWindow
 use std::collections::{BTreeMap, BTreeSet};
 pub(crate) mod controls;
 pub(super) mod profile;
+const DIRECT_TARGET_CAP: usize = 10;
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Clock {
     lag: HitlagTracker,
@@ -161,7 +163,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.replace_native_primary_packet(hits[0].0)?;
     }
     let mut groups = BTreeMap::from([(
-        ctx.scope_primary_aoe_group(hits[0].0)?,
+        ctx.scope_primary_capped_aoe_group(hits[0].0, DIRECT_TARGET_CAP)?,
         hits[0]
             .1
             .checked_add(landing)
@@ -169,7 +171,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     )]);
     for &(effect, progress) in &hits[1..] {
         groups.insert(
-            ctx.schedule_native_aoe_group(effect, ctx.time_us)?,
+            ctx.schedule_native_capped_aoe_packet(effect, ctx.time_us, DIRECT_TARGET_CAP)?,
             progress
                 .checked_add(landing)
                 .ok_or("Fadia packet landing overflow")?,

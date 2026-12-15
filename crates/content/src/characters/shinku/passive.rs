@@ -474,6 +474,7 @@ pub(crate) fn on_charge_reaction(
 
     let living_targets: Vec<usize> = (0..ctx.state.targets.len())
         .filter(|&t| ctx.state.targets[t].hp_current > 0)
+        .take(super::parameters::REACTION_TARGET_CAP)
         .collect();
     if living_targets.is_empty() {
         return Ok(());

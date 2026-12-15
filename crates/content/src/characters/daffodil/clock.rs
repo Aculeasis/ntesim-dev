@@ -437,10 +437,6 @@ pub(crate) fn dodge(
     let state = actor.character.daffodil_mut()?;
     state.normal_stage = 0;
     state.normal_started_us = None;
-    // Buff_CommonEvade_Property and Buff_ExtremeEvade_Property continue on World time.
-    state.dodge_immune_until_us = now
-        .checked_add(if critical { 800_000 } else { 350_000 })
-        .ok_or("Daffodil dodge immunity deadline overflow")?;
     let mut clock = state.clock.take().ok_or("Daffodil Dodge clock missing")?;
     clock.active = Some(Action {
         owner,
@@ -454,17 +450,6 @@ pub(crate) fn dodge(
     project(&clock, actor, ctx.queue, now, true)?;
     actor.character.daffodil_mut()?.clock = Some(clock);
     Ok(())
-}
-pub(crate) fn dodge_immune(actor: &ActorRuntime, now: u64) -> bool {
-    let crate::characters::RuntimeState::Daffodil(state) = &actor.character else {
-        return false;
-    };
-    now < state.dodge_immune_until_us
-        || state
-            .clock
-            .as_ref()
-            .and_then(|clock| clock.displaced)
-            .is_some_and(|(_, end)| now < end)
 }
 pub(crate) fn normal_jump_gate(actor: &ActorRuntime, now: u64) -> Option<u64> {
     let crate::characters::RuntimeState::Daffodil(state) = &actor.character else {

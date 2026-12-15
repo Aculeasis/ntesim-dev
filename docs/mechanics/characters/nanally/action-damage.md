@@ -36,10 +36,14 @@ One held input owns its opener and all reached sections. Release exactly at a br
 
 | Held section | Progress must exceed | Next section |
 | --- | ---: | --- |
-| Normal 1, 2, 3 or 5 | 0.3, 0.35, 0.6 or 0.3 s respectively | Heavy 1 |
+| Normal 1, 2, 3 or 5 | 0.3, 0.35, 0.6 or 0.9 s respectively | Heavy 1 |
 | Normal 4 | 0.9 s | Normal 5 |
 | Critical Riposte | 0.9 s | Heavy 1 |
 | Heavy 1 or 2 | 0.6 or 0.98 s respectively | Heavy 2 or 3 |
+
+`GA_Nanally_Melee.JumpSectionMap` maps Melee5 to `SkillJumpSectionData_0`. Its hold check requires montage position strictly above 0.9 s. The 0.3 s check in `SkillJumpSectionData_6` belongs to AppearMelee. Both Normal 5 hits can therefore land before Heavy 1. With both contact pauses, the earliest branch takes 900,001 + (60,000 + 120,000) × 0.99 = 1,078,201 µs from Normal 5 entry.
+
+The English and Chinese Basic Attack descriptions allow Heavy after Riposte. The 0.9 s Riposte threshold remains a fallback because `GA_Nanally_PerfectEvade` lacks a corresponding hold check. ExtraAttack3 has a possible loop to ExtraAttack1 above 1.1 s. Whether a continuous hold can repeat it is unresolved. The model retains the three-section limit in the description.
 
 An admitted Dash preserves a fresh continuation and resets its two-second idle window at commitment. A new hold spends 200 ms before resuming Heavy 2 or 3. Taps and shorter holds take the Normal route. Jump, aim toggle, another ability, field exit, defeat and interruption clear continuation. Critical Dodge consumes stamina and gives one Riposte priority over the preserved section. See the [held input checks](../../../../crates/content/src/simulation/tests/nanally_held.rs).
 
@@ -58,11 +62,15 @@ Burst spends 100 energy, starts a 15-second cooldown and deals seven direct hits
 | Skill | 5 |
 | Plunge, Critical Riposte, Support | 1 each |
 
-Each row refers to a later qualifying input. The direct Burst and summon creation issue no Cat hit. Coordinated Skill has its own ten-target sphere. The simulator uses a ten-target cap for the other Cat area attacks and one living recipient for Cat Support. Aim creates no Cat attack. Underboss costs no separate resource.
+Each row refers to a later qualifying input. The direct Burst and summon creation issue no Cat hit. Aim creates no Cat attack. Underboss costs no separate resource.
 
-At the first parent impact marker, the model selects living Cat recipients and samples live stats. Cat Support takes the first living dummy. Owner defeat, expiry at the exact deadline or replacement cancels an outstanding request. Field exit preserves the summon and eligible dispatched children. See the [Underboss checks](../../../../crates/content/src/simulation/tests/nanally_underboss.rs).
+`player_010_nanally.NanallyLogicObj_0.CatEffectContainerMap` binds Cat Skill to its own sphere and Cat Support to `DamageRange_Nanally_QTE`, the same sphere used by direct Support. Each request independently allows ten recipients. The other Cat damage boxes inherit ten from `BP_PlayerType_DamageBoxBase`. Cat Melee 8 and 9 only request control effects.
+
+At the first parent impact marker, the model selects up to ten living Cat recipients in declaration order and samples live stats. Owner defeat, expiry at the exact deadline or replacement cancels an outstanding request. Field exit preserves the summon and eligible dispatched children. See the [Underboss checks](../../../../crates/content/src/simulation/tests/nanally_underboss.rs).
 
 ## Follow-up accounting
+
+The Cat damage effects and both `GE_Nanally010_Lv1_Damage` and `GE_Nanally010_Lv3_Damage` carry `Ability.Player.Nanally.XieTongDamage` in `InheritableAssetTags.CombinedTags`. They qualify for follow-up bonuses such as [Elyms's Ultimate](../elyms/action-damage.md). Only the Cat packets also carry summon damage.
 
 Each performed Cat group with a living recipient counts once for A1 and A5 even when integer rounding leaves zero HP loss. Connected Fair Duel, A3 and Nanally-owned Hexed follow-ups also request those callbacks. Off-field and out-of-combat follow-ups cannot rebuild A5.
 
@@ -91,11 +99,17 @@ The passive and awakening bindings come from `DT_CharacterAbilityEffectConfig`, 
 
 ## Timing and limits
 
-- The [action clock](../../../../crates/content/src/characters/nanally/clock/profile.rs) projects montage offsets at rate 1 through actor-local contact pauses. The saved October client and `nanally-current` ability bindings reach separate grounded montages for each stage. The `BP_JumpSection` windows for Normal 1, 3 and 4 open their next grounded Normal at 242827, 633521 and 981498 µs in this model. Normal 2's Melee3 notify requires `Buff_Lacrimosa_GiveMeleeModA` on the montage owner, so Nanally uses her existing 870241 µs completion gate for stage 3. Normal 5 also uses completion to restart. Existing hold checks still apply to buffered or held inputs.
+The [simulator ignores these client immunity windows](../../shared/incoming-damage-harness.md#scope-of-scripted-hits).
+
+- `GA_Nanally_Evade` and `GA_Nanally_PerfectEvade` use the shared [Dodge windows](../../shared/incoming-damage-harness.md#immunity-and-field-exit). Other actions can start during protection. Defeat ends both windows.
+- Riposte's `Melee.2` at entry adds `Buff_ExtremeEvade_Property_Long` for up to one World second. Its ability removes this effect at `Common.EndAbilitySkill` (666,871 µs of progress) or earlier cancellation. A positive hit adds 300,000 × 0.99 = 297,000 µs, moving removal to 963,871 µs without other pauses. The separate Critical Dodge window can outlast an early cancellation.
+- `GA_Nanally_UltraSkill` applies the infinite `Buff_UltraSkill_ImmuneDamage` and removes it at the cinematic release marker or earlier ability end. Support lists the inherited `GA_QTEBase` grant in `ActivatedRemoveGEs`. The activation order is unknown. Inherited removal targets `Common.EndAbilitySkill` at 1,173,864 µs.
+
+- The [action clock](../../../../crates/content/src/characters/nanally/clock/profile.rs) projects montage offsets at rate 1 through actor-local contact pauses. Each stage has a separate grounded montage. The `BP_JumpSection` windows for Normal 1, 3 and 4 open their next grounded Normal at 242827, 633521 and 981498 µs in this model. Normal 2's Melee3 notify requires `Buff_Lacrimosa_GiveMeleeModA` on the montage owner, so Nanally uses her existing 870241 µs completion gate for stage 3. Normal 5 also uses completion to restart. Existing hold checks still apply to buffered or held inputs.
 - Ordinary front Dodge opens Skill at progress zero and Jump at 99015 µs. Critical front Dodge opens Skill at 408630 µs and Jump at 99014 µs. These are voluntary `BP_CanBreakSkill` windows in `Nanally_EvadeForward` and `Nanally_PerfectEvadeFront`. Paid Dodge stamina and cooldown still apply. The Dodge-to-Normal and Critical Dodge-to-Riposte notifies carry frame and trigger-delay inputs whose native interaction remains unresolved. Their timing retains the existing fallback, and back Dodge has separate client windows outside the modeled front inputs.
-- The held branches use source hold predicates and the authored real release. Heavy 2 and Riposte open Skill at progress zero, and Riposte also opens Jump at zero. The Riposte protection effects and voluntary input windows use separate asset bindings. Heavy 3's restart and Riposte's Melee3 request carry a native trigger delay, so an earlier tap transition remains unverified. Plunge landing starts a separate action clock at authored touchdown.
+- The held branches use the authored real release. Heavy 2 and Riposte open Skill at progress zero, and Riposte also opens Jump at zero. The Riposte protection effects and voluntary input windows use separate asset bindings. Heavy 3's restart and Riposte's Melee3 request carry a native trigger delay, so an earlier tap transition remains unverified. Plunge landing starts a separate action clock at authored touchdown.
 - QTE and Burst retain their direct `BP_CantChangePlayerNS` locks through 1083416 and 3583025 µs of montage progress. Burst input also waits for cinematic release. Shared switch cooldown and incoming QTE readiness still apply. Direct switch after a grounded Normal, held branch, Aim, Dodge, Riposte, Skill, Plunge or plain entry lacks a confirmed exact opening marker. Current completion or input-lock fallbacks remain model policy. Skill's Jump and completion both resolve at 1164219 µs in the reached profile, so the Jump-based switch assumption supplies no earlier opening. `AnySkill` binds ability recovery and the Move marker is used by the existing movement fallback.
-- Aim settles at `Fire_LoopAim`’s projectile request. Flight and native Aim entry/exit remain unresolved, as do the separate `Appear`, `AppearMelee` and parry-entry selectors.
+- Aim settles at the `Branch.1` projectile request in `Nanally_BranchAimFire` (`Fire_LoopAim`, 16,957 µs). The separate `Nanally_BranchEnd` montage (`Fire`) requests it at 0.016957164 s. Flight and native Aim entry/exit remain unresolved, as do the separate `Appear`, `AppearMelee` and parry-entry selectors.
 - Cat montages carry independent hit markers. `NanallyCatSkill` starts its first hit at 48.290 ms of Cat montage progress, while the simulator settles all five Cat hits at the player's first Skill impact. The mapping from Cat montage progress to combat time, cancellation and some Cat recipient rules still need runtime evidence.
 - Settled hits and committed costs survive legal cancellation. Pending owner montage deliveries and unlaunched modeled Cat groups cancel with their action. Underboss itself keeps its clock, generation and Nanally attribution through field exit. Authority and A5 clear on exit. The saved notify data leaves the fate of an independently playing Cat montage after its owner exits unresolved.
 - New Buds currently require a living Nanally. Her passive's native global carrier has `CheckSourceDeath=false`, so eligibility for new Buds after her defeat remains uncertain.

@@ -134,7 +134,7 @@ pub(super) const PACKETS: &[Packet] = &[
     },
     Packet {
         native_id: "GE_Player_Adler_AirAttack_Damage",
-        ability_id: "GA_Adler_AirAttack",
+        ability_id: "GA_Adler_Melee",
         damage_type: DamageType::Incantation,
         source_category: SourceCategory::X,
         atk: &[

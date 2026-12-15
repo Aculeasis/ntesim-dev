@@ -210,13 +210,6 @@ impl DispatchEngine {
         let mut eligible_indices = Vec::new();
 
         for (i, cb) in self.callbacks.iter().enumerate() {
-            if cb
-                .max_triggers
-                .is_some_and(|max_t| cb.triggers_so_far >= max_t)
-            {
-                continue;
-            }
-
             let matches_all = cb
                 .conditions
                 .iter()
@@ -245,6 +238,13 @@ impl DispatchEngine {
         for (idx, scope) in eligible_indices {
             let (cb_id, owner, payload) = {
                 let cb = &mut self.callbacks[idx];
+                // An earlier callback's child event may have consumed this limit.
+                if cb
+                    .max_triggers
+                    .is_some_and(|max_t| cb.triggers_so_far >= max_t)
+                {
+                    continue;
+                }
                 if !self
                     .icd
                     .record_event(&cb.id, &scope, &cb.icd_rule, now_us)?

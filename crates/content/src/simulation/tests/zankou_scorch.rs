@@ -52,10 +52,10 @@ fn silent_sunset_adds_capped_stacks_recaptures_zankou_and_preserves_the_original
     let req = request(false);
     let report = run_completed(&req);
     let hits = scorch(&report);
-    // Scorch anchors at the switch. Adler's final tick at 10.683512s
-    // extends the original .99s cadence through the 25th Scorch tick.
+    // Scorch anchors at the switch. Adler's final tick at 10.583512s
+    // extends the original .99s cadence through the 24th Scorch tick.
     let switch = req.actions[1].timestamp_us();
-    assert_eq!(hits.len(), 25);
+    assert_eq!(hits.len(), 24);
     for (index, hit) in hits.iter().enumerate() {
         assert_eq!(hit["time_us"], switch + 990_000 * (index as u64 + 1));
         assert_eq!(

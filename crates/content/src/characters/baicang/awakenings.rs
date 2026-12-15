@@ -34,8 +34,6 @@ pub(crate) struct State {
     pub(crate) a1_objurgate_credits: u32,
     pub(crate) a2_stack_expiries: Vec<u64>,
     pub(crate) fatal_hit_armed: bool,
-    pub(crate) fatal_hit_immune_until_us: u64,
-    pub(crate) dodge_immune_until_us: u64,
     pub(crate) heavy_dodge_until_us: u64,
     pub(crate) cancel_window: Option<super::cancel::Window>,
     pub(crate) clock: Box<super::clock::State>,
@@ -191,12 +189,6 @@ impl crate::characters::OwnerState for State {
         }
         if object {
             future(&mut self.domain_until_us, from, delta)?;
-        }
-        if world {
-            future(&mut self.fatal_hit_immune_until_us, from, delta)?;
-        }
-        if world {
-            future(&mut self.dodge_immune_until_us, from, delta)?;
         }
         if world {
             future(&mut self.heavy_dodge_until_us, from, delta)?;

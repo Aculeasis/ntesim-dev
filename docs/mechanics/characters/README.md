@@ -2,7 +2,7 @@
 
 Use the character name for the complete kit. The timing links lead to input windows, cancel rules or delivery times. The element comes from the [character registry](../../../crates/data/src/constants/character/definitions.rs). Individual packets can use a different element, as in Linko's Synced Strikes.
 
-[Character progression](../shared/character-progression.md) explains how selected awakenings and their count affect the build. The Global baseline is the 2026-10-04 source snapshot. Each card identifies later evidence. Chaos uses `GA_Chaos071_*` and Baicang uses `GA_Cang_*`.
+[Character progression](../shared/character-progression.md) explains how selected awakenings and their count affect the build. Chaos uses `GA_Chaos071_*` and Baicang uses `GA_Cang_*`.
 
 ## Released owners
 

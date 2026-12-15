@@ -144,7 +144,7 @@ fn install(
         .map(|i| serde_json::to_value(&actor.gear_procs[*i]).map_err(|e| e.to_string()))
         .transpose()?;
     let receipt = json!({"slot":actor.slot,"set_id":"set:Suit2","replaced_proc":replaced,"compiled_proc":proc,"native_parameter_report":native,"runtime_execution_validated":false,
-        "scope":"Connected Anima deliveries to all-in-range dummies grant each living equipped team wearer one stack per delivery, including off-field wearers. Independent stack deadlines, no refresh at cap, expiry-before-hit and per-delivery grants remain tested model hypotheses; native trigger and refresh semantics remain unresolved."});
+        "scope":"When a living team member deals Anima damage that removes target HP, each living wearer gains one stack, including off-field wearers. The simulator expires stacks before equal-time hits and renews the earliest expiry at cap. Native trigger and refresh details remain unresolved."});
     super::super::projection::install(actor, positions.first().copied(), proc);
     Ok(receipt)
 }

@@ -11,7 +11,6 @@ pub(crate) fn commit_input_mode(
     input: PlayerInput,
 ) -> Result<(), String> {
     let locked_until_us = actor.locked_until_us;
-    let last_action_start_us = actor.last_action_start_us;
     let state = actor.character.baicang_mut()?;
     state.riposte_ready = false;
     if input == PlayerInput::Dash {
@@ -22,9 +21,6 @@ pub(crate) fn commit_input_mode(
         state.clock.end_action();
         state.derived_skill_stage = 3;
         state.derived_skill_stage_expires_at_us = locked_until_us.saturating_add(2_000_000);
-        {
-            state.dodge_immune_until_us = last_action_start_us.saturating_add(350_000);
-        }
     }
     Ok(())
 }
@@ -277,7 +273,9 @@ pub(crate) fn on_committed_input(
         state.normal_started_us = None;
         state.heavy_dodge_until_us = 0;
         state.riposte_ready = false;
-        state.derived_skill_stage_expires_at_us = now.saturating_add(2_000_000);
+        if state.derived_skill_stage_expires_at_us > now {
+            state.derived_skill_stage_expires_at_us = now.saturating_add(2_000_000);
+        }
     }
     if input == PlayerInput::Dash {
         let critical = matches!(

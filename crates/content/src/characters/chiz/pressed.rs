@@ -467,14 +467,13 @@ fn emit_stage(
     if stage != 0 {
         ctx.replace_native_primary_packet(rows[0].0)?;
     }
-    groups.insert(ctx.scope_primary_aoe_group(rows[0].0)?, rows[0].1);
+    let primary = ctx.scope_primary_capped_aoe_group(rows[0].0, super::BOX_TARGET_CAP)?;
+    groups.insert(primary, rows[0].1);
+    let hit_time = ctx.hit_time_us;
     for (effect, progress) in &rows[1..] {
-        groups.insert(
-            ctx.schedule_native_aoe_group(effect, ctx.hit_time_us)?,
-            *progress,
-        );
+        groups.insert(super::schedule_box(ctx, effect, hit_time)?, *progress);
     }
-    let coin_group = ctx.schedule_native_aoe_group(COIN, ctx.hit_time_us)?;
+    let coin_group = super::schedule_box(ctx, COIN, hit_time)?;
     groups.insert(coin_group.clone(), profile::COIN_PROGRESS[stage]);
     let mut tracker = HitlagTracker::default();
     for window in inherited {

@@ -16,6 +16,7 @@ pub(crate) mod secondary;
 pub(crate) mod source;
 pub(crate) mod tenacity;
 const SKILL: &str = "GA_Mint019_Skill";
+const TARGET_CAP: usize = 10;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum DodgeKind {
     OrdinaryFront,
@@ -90,7 +91,9 @@ impl Event {
             Marker::NaturalEnd => 5410000,
             Marker::EndComplete => 616639,
             Marker::Land => 0,
-            Marker::Release | Marker::TenacityBegin | Marker::TenacityEnd => return None,
+            Marker::Release | Marker::TenacityBegin | Marker::TenacityEnd => {
+                return None;
+            }
         })
     }
 }
@@ -179,7 +182,7 @@ pub(crate) fn input_lock(
     let crate::characters::RuntimeState::Mint(state) = &actor.character else {
         return None;
     };
-    if ability == "GA_Mint019_Melee" && state.riposte_ready {
+    if ability == "GA_Mint019_Melee" && actor.world_time_us < state.riposte_until_world_us {
         return Some(now);
     }
     let Some(clock) = state.clock.as_ref() else {
@@ -188,6 +191,10 @@ pub(crate) fn input_lock(
     let Some(action) = clock.active.as_ref() else {
         return (ability == "jump").then_some(now);
     };
+    // Mint_Skill_001_Begin has two disjoint BreakSkill_Jump windows.
+    if action.kind == Kind::Hold && ability == "jump" && now >= due(clock, action, 547_587).ok()? {
+        return due(clock, action, 1_276_349).ok();
+    }
     let gate = secondary::gate(action.kind, ability)?;
     let progress = if ability == "GA_Mint019_Melee" && !req.uses_source_timing() {
         if action.kind == Kind::Hold {
@@ -345,7 +352,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         }
     };
     ctx.actor.character.mint_mut()?.entry_normal_pending = false;
-    ctx.actor.character.mint_mut()?.riposte_ready = false;
+    ctx.actor.character.mint_mut()?.riposte_until_world_us = 0;
     if !matches!(kind, Kind::Normal(_) | Kind::Entry | Kind::Approach) {
         let s = ctx.actor.character.mint_mut()?;
         s.normal_stage = 0;
@@ -370,6 +377,15 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     start(ctx, kind, hits, release, false, delay)
 }
 
+fn schedule_area(ctx: &mut CastContext<'_>, effect: &str) -> Result<String, String> {
+    // Keep declaration order for secondary packets unless aim must reserve a slot.
+    if ctx.targets.len() <= TARGET_CAP {
+        ctx.schedule_native_aoe_group(effect, ctx.time_us)
+    } else {
+        ctx.schedule_native_capped_aoe_packet(effect, ctx.time_us, TARGET_CAP)
+    }
+}
+
 fn start(
     ctx: &mut CastContext<'_>,
     kind: Kind,
@@ -383,13 +399,14 @@ fn start(
         ctx.replace_native_primary_packet(hits[0].0)?;
     }
     let first = if continuation {
-        ctx.schedule_native_aoe_group(hits[0].0, ctx.time_us)?
+        schedule_area(ctx, hits[0].0)?
     } else {
-        ctx.scope_primary_aoe_group(hits[0].0)?
+        ctx.scope_primary_capped_aoe_group(hits[0].0, TARGET_CAP)?
     };
     let mut groups = BTreeMap::from([(first, hits[0].1)]);
     for &(effect, offset) in &hits[1..] {
-        groups.insert(ctx.schedule_native_aoe_group(effect, ctx.time_us)?, offset);
+        let group = schedule_area(ctx, effect)?;
+        groups.insert(group, offset);
     }
     let mut clock = ctx
         .actor
@@ -592,7 +609,7 @@ pub(crate) fn interrupt(
     state.normal_started_us = None;
     state.airborne = false;
     state.entry_normal_pending = false;
-    state.riposte_ready = false;
+    state.riposte_until_world_us = 0;
     receipt.recovery_after_us = now;
     receipt.skill_cooldown_after_us = actor.ability_cooldowns.get(SKILL).copied();
     Ok(receipt)

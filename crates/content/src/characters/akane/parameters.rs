@@ -1,6 +1,12 @@
 //! Consumed constants and 13-coordinate `DT_AkaneEffectFigure` CoefAdd tables for Akane Rin.
 use crate::simulation::ExactFraction;
 
+pub(crate) const PERFECT_PITCH_BREAKTHROUGH: u32 = 2;
+pub(crate) const STARLIT_ANTHEM_BREAKTHROUGH: u32 = 4;
+pub(crate) const MELEE_TARGET_CAP: usize = 12;
+pub(crate) const SKILL_HOLD_SECOND_TARGET_CAP: usize = 99;
+pub(crate) const BURST_STAGE1_TARGET_CAP: usize = 20;
+
 pub(crate) struct Parameters {
     pub(crate) max_string_energy: u8,
     pub(crate) hold_threshold_us: u64,

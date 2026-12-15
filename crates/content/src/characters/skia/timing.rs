@@ -101,25 +101,24 @@ pub(crate) fn committed_dash(
     actor_index: usize,
     command_index: usize,
 ) -> Result<(), String> {
+    let now = ctx.state.current_time_us;
+    let actor = &mut ctx.state.actors[actor_index];
+    let critical = matches!(
+        ctx.request.actions.get(command_index),
+        Some(GameActionCommand::PlayerInput {
+            input: PlayerInput::Dash,
+            critical_success: true,
+            ..
+        })
+    );
+    let state = actor.character.skia_mut()?;
     if !ctx.request.uses_source_timing() {
         return Ok(());
     }
-    let now = ctx.state.current_time_us;
-    let actor = &mut ctx.state.actors[actor_index];
-    let ordinary = !super::entry_state::is_sneaking(actor, now)
-        && matches!(
-            ctx.request.actions.get(command_index),
-            Some(GameActionCommand::PlayerInput {
-                input: PlayerInput::Dash,
-                critical_success: false,
-                ..
-            })
-        );
-    let state = actor.character.skia_mut()?;
     state.normal_stage = 0;
     state.normal_started_us = None;
     state.normal_unbound_input_deadline_us = None;
     // Both ordinary Evade sections grant BreakSkill_Skill at frame zero.
-    state.ordinary_dash_started_us = ordinary.then_some(now);
+    state.ordinary_dash_started_us = (!critical).then_some(now);
     Ok(())
 }

@@ -44,7 +44,8 @@ impl ActionPolicy for Kit {
         super::timing::recovery(request, actor, ability)
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        ctx.actor.character.linko_mut()?.riposte_ready = true;
+        let state = ctx.actor.character.linko_mut()?;
+        state.riposte_ready = true;
         Ok(())
     }
     fn normal_action_override(
@@ -206,8 +207,11 @@ impl CharacterKit for Kit {
     ) -> Result<Option<(usize, ReactionResult)>, String> {
         super::synced::reaction_for_hit(request, actor, runtime, command, effect)
     }
-    fn hexed_modifiers(&self) -> Option<crate::runtime_api::HexedModifiers> {
-        Some(super::awakenings::WEAKNESS_RADAR)
+    fn hexed_modifiers(
+        &self,
+        config: &GameActorConfig,
+    ) -> Option<crate::runtime_api::HexedModifiers> {
+        super::awakenings::passive_unlocked(config, 2).then_some(super::awakenings::WEAKNESS_RADAR)
     }
     fn grants_packet_cycle(&self, effect: &str, group: Option<&str>) -> bool {
         super::synced::grants_cycle(effect, group)

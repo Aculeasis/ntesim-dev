@@ -606,10 +606,10 @@ pub(super) const PACKETS: &[Packet] = &[
         native_id: "GE_Player_Lacrimosa_AnHunZhouTwo_Damage",
         ability_id: "GA_lacrimosa_Passive_1",
         damage_type: DamageType::Chaos,
-        source_category: SourceCategory::R,
+        source_category: SourceCategory::P,
         atk: &[
             4000000, 4000000, 4000000, 4000000, 4000000, 4000000, 4000000, 4000000, 4000000,
-            4000000, 4000000, 4000000, 4000000,
+            4000000, 4000000, 4000000, 4000000, 4000000, 4000000,
         ],
         def: &[],
         hp: &[],

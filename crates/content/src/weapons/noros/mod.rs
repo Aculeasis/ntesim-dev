@@ -1,53 +1,85 @@
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
 pub(crate) mod projection;
-use crate::runtime_api::CastContext;
-use crate::simulation::GearProcConfig;
+use crate::modifiers::{BuffGrantBuilder, TimedBuffGrant};
+use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::metadata::InputActionRole;
-use ntesim_core::buffs::dispatch::BuffRecipient;
+use crate::simulation::{ExactFraction, GameEventPayload, GearProcConfig};
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
     pub(crate) ready_at_us: u64,
 }
 
-pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx.action_metadata.input_role != Some(InputActionRole::RedirectSkill) {
-        return Ok(());
-    }
-    for proc in &ctx.config.gear_procs {
-        if let GearProcConfig::NorosAtk {
+fn grant(
+    owner: usize,
+    procs: &[GearProcConfig],
+    state: &mut State,
+    now: u64,
+) -> Result<Option<TimedBuffGrant>, String> {
+    for proc in procs {
+        let GearProcConfig::NorosAtk {
             atk_bonus,
             duration_us,
             cooldown_us,
         } = proc
-        {
-            if ctx.time_us < ctx.actor.equipment.noros.ready_at_us {
-                continue;
-            }
-            ctx.actor.equipment.noros.ready_at_us = ctx
-                .time_us
-                .checked_add(*cooldown_us)
-                .ok_or("Noros cooldown deadline overflow")?;
-            let grant = crate::modifiers::BuffGrantBuilder::new(
-                ctx.actor_index,
-                "buff_fork_nonos_atk",
-                "weapon:fork_nonos",
-            )
-            .recipient(BuffRecipient::SelfActor)
+        else {
+            continue;
+        };
+        if !super::settlement::reserve_cooldown(
+            &mut state.ready_at_us,
+            now,
+            *cooldown_us,
+            "Noros cooldown deadline overflow",
+        )? {
+            return Ok(None);
+        }
+        let atk_percent = ExactFraction::from_ratio(*atk_bonus)?;
+        let grant = BuffGrantBuilder::new(owner, "buff_fork_nonos_atk", "weapon:fork_nonos")
             .duration_us(*duration_us)
-            .stat_ratio("atk_percent", *atk_bonus)?
+            .stat("atk_percent", atk_percent)
             .receipt(
                 "noros_atk",
-                crate::simulation::GameEventPayload {
-                    atk_percent: Some(crate::simulation::ExactFraction::from_ratio(*atk_bonus)?),
+                GameEventPayload {
+                    atk_percent: Some(atk_percent),
                     duration_us: Some(*duration_us),
                     ..Default::default()
                 },
-            )
-            .into_event();
-            crate::gear::schedule_cast_buff(ctx, grant)?;
-        }
+            );
+        return Ok(Some(grant));
+    }
+    Ok(None)
+}
+
+pub(crate) fn on_skill_finish(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
+    let config = &ctx.request.actors[owner];
+    if ctx.state.actors[owner].hp == 0
+        || !crate::registry::skill_gear_trigger_on_finish(ctx.request, config)
+    {
+        return Ok(());
+    }
+    if let Some(grant) = grant(
+        owner,
+        &config.gear_procs,
+        &mut ctx.state.actors[owner].equipment.noros,
+        ctx.state.current_time_us,
+    )? {
+        grant.apply(ctx)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    if ctx.action_metadata.input_role != Some(InputActionRole::RedirectSkill) {
+        return Ok(());
+    }
+    if let Some(grant) = grant(
+        ctx.actor_index,
+        &ctx.config.gear_procs,
+        &mut ctx.actor.equipment.noros,
+        ctx.time_us,
+    )? {
+        crate::gear::schedule_cast_buff(ctx, grant.into_event())?;
     }
     Ok(())
 }

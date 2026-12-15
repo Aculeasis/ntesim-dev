@@ -29,17 +29,12 @@ impl EchoSource {
         let purchased = config
             .talent_levels
             .map_or(config.purchased_skill_level, |terms| terms[0]);
-        let limit = config.character_max_level.unwrap_or(80);
-        let breakthrough = ntesim_data::constants::character::progression::LEVEL_CAPS
-            .iter()
-            .position(|&cap| cap == limit)
-            .ok_or("Exe build has invalid breakthrough cap")?;
         let coordinate = crate::build::preview_projection::effective_skill_array_index(
             ntesim_data::skill_levels::frozen::tables(),
             ID,
             MELEE,
             purchased,
-            breakthrough as u32,
+            ctx.actor.character.exe()?.breakthrough,
             &config.awakening,
         )?;
         Ok(Self {

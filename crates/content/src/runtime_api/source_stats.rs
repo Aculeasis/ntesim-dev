@@ -30,10 +30,12 @@ fn defense_with_gear(
         return Ok(None);
     };
     let passive = crate::gear::source_stats::def_percent(config, three_elements)?;
-    let base = config
-        .static_stats
-        .base_def
-        .unwrap_or(config.static_stats.def);
+    if passive.is_zero() {
+        return Ok(Some(defense));
+    }
+    let Some(base) = config.static_stats.base_def else {
+        return Ok(None);
+    };
     defense
         .add(ExactFraction::new(base.into(), 1)?.mul(passive)?)
         .map(Some)

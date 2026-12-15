@@ -236,17 +236,7 @@ impl CastContext<'_> {
         target_index: usize,
         time_us: u64,
     ) -> Result<(), String> {
-        self.schedule_native_packet(damage_effect_id, target_index, time_us, None, false)
-    }
-
-    pub(crate) fn schedule_scaled_native_child(
-        &mut self,
-        effect: &str,
-        target: usize,
-        time: u64,
-        doubled: bool,
-    ) -> Result<(), String> {
-        self.schedule_native_packet(effect, target, time, None, doubled)
+        self.schedule_native_packet(damage_effect_id, target_index, time_us, None)
     }
 
     fn schedule_native_packet(
@@ -255,7 +245,6 @@ impl CastContext<'_> {
         target_index: usize,
         time_us: u64,
         energy_group_id: Option<&str>,
-        doubled: bool,
     ) -> Result<(), String> {
         let array_index = self
             .native_array_index
@@ -273,13 +262,7 @@ impl CastContext<'_> {
             damage_effect_id,
             array_index_u32,
         )?;
-        let mut atk_rate = entry.base_atk_rate;
-        if doubled {
-            atk_rate.numerator = atk_rate
-                .numerator
-                .checked_mul(2)
-                .ok_or("native child rate overflow")?;
-        }
+        let atk_rate = entry.base_atk_rate;
         let scaling_stat = entry.scaling_stat;
         let mut metadata = crate::simulation::metadata::ActionPacketMetadata {
             action: self.action_metadata.clone(),
@@ -327,7 +310,7 @@ impl CastContext<'_> {
         let mut count = 0;
         if self.target_index < self.targets.len() && self.targets[self.target_index].hp_current > 0
         {
-            self.schedule_native_packet(effect, self.target_index, time_us, Some(&group), false)?;
+            self.schedule_native_packet(effect, self.target_index, time_us, Some(&group))?;
             count += 1;
         }
         for target_index in 0..self.targets.len() {
@@ -335,7 +318,7 @@ impl CastContext<'_> {
                 break;
             }
             if target_index != self.target_index && self.targets[target_index].hp_current > 0 {
-                self.schedule_native_packet(effect, target_index, time_us, Some(&group), false)?;
+                self.schedule_native_packet(effect, target_index, time_us, Some(&group))?;
                 count += 1;
             }
         }
@@ -357,7 +340,7 @@ impl CastContext<'_> {
                 break;
             }
             if self.targets[target_index].hp_current > 0 {
-                self.schedule_native_packet(effect, target_index, time_us, Some(&group), false)?;
+                self.schedule_native_packet(effect, target_index, time_us, Some(&group))?;
                 count += 1;
             }
         }
@@ -374,7 +357,7 @@ impl CastContext<'_> {
         let group = self.next_packet_group()?;
         for target_index in 0..self.targets.len() {
             if self.targets[target_index].hp_current > 0 {
-                self.schedule_native_packet(effect, target_index, time_us, Some(&group), false)?;
+                self.schedule_native_packet(effect, target_index, time_us, Some(&group))?;
             }
         }
         Ok(group)
@@ -393,7 +376,7 @@ impl CastContext<'_> {
         }
         increment_sequence(self.sequence)?;
         let group = self.next_packet_group()?;
-        self.schedule_native_packet(effect, target, time_us, Some(&group), false)?;
+        self.schedule_native_packet(effect, target, time_us, Some(&group))?;
         Ok(group)
     }
 

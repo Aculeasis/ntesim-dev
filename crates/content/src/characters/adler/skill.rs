@@ -605,6 +605,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
 
     ctx.actor.character.reset_normal_chain();
+    super::SUPPORT.scope_explicit_cast(ctx)?;
     match (ability_id, effect) {
         (SKILL, _) => on_skill_cast(ctx),
         ("GA_Adler_Melee", Some(timing::AIM)) => ctx.set_primary_timing(52_044, 500_000),
@@ -616,7 +617,7 @@ fn on_normal_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     const PACKETS: [&[&str]; 5] = [
         &["GE_Player_Adler_Melee1_Damage"],
         &["GE_Player_Adler_Melee2_Damage"],
-        &["GE_Player_Adler_Melee3_Damage"; 7],
+        &["GE_Player_Adler_Melee3_Damage"; 2],
         &[
             "GE_Player_Adler_Melee4_1_Damage",
             "GE_Player_Adler_Melee4_2_Damage",

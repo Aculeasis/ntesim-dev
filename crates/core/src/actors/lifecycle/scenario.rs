@@ -315,6 +315,7 @@ pub fn evaluate_lifecycle_scenario(
     }
 
     let final_now = team.last_time_us;
+    let last_active = team.field.active_actor();
     let mut actor_states = Vec::new();
     for actor in &team.actors {
         let field_status = team
@@ -348,7 +349,7 @@ pub fn evaluate_lifecycle_scenario(
             "switch_cooldown_us": request.switch_cooldown_us,
             "total_steps": request.steps.len(),
             "step_receipts": step_receipts,
-            "final_active": team.field.active_actor(),
+            "final_active": team.field.is_on_field(last_active).then_some(last_active),
             "actors": actor_states,
             "resources": final_resources,
             "last_time_us": team.last_time_us,

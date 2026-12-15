@@ -1,28 +1,10 @@
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// Represents an actor's selected awakening configuration.
+/// Distinct awakening nodes (1–6). Individual effects depend on the selected
+/// indices, while resonance depends on how many nodes are selected.
 ///
-/// # NTE Mechanics: Individual Nodes vs. Resonance Milestones
-///
-/// In *Neverness to Ever* (NTE), character awakenings follow a two-tier system:
-///
-/// 1. **Individual Awakening Nodes (`Effect1`..`Effect6`)**:
-///    Each character has 6 distinct nodes (often referred to as A1..A6). These are
-///    **identity-gated**: a mechanic tied to node `N` only activates if index `N` is
-///    explicitly selected. Checked via [`has_effect(N)`](Self::has_effect).
-///
-/// 2. **Resonance Milestone Bonuses (`resonance_3` and `resonance_6`)**:
-///    These are threshold/milestone bonuses triggered by the **total count** of unlocked
-///    awakenings, NOT by selecting node 3 or 6 specifically:
-///    - `resonance_3` activates when **at least 3** awakening effects are selected (`count >= 3`).
-///      For almost all characters, this grants +1 level to Melee, Skill, and UltraSkill.
-///    - `resonance_6` activates when **all 6** awakening effects are selected (`count >= 6`).
-///      This grants a character-specific milestone passive (such as team Crit DMG or DEF ignore).
-///
-/// ### Examples
-/// - `awakening=[3]` selects ONLY `Effect3`: `has_effect(3)` is `true`, but `has_resonance_3()` is `false` (`count == 1 < 3`).
-/// - `awakening=[1, 2, 4]` selects nodes 1, 2, and 4: `has_effect(3)` is `false`, but `has_resonance_3()` is `true` (`count == 3 >= 3`).
-/// - `awakening=3` is prefix sugar for `awakening=[1, 2, 3]`: here both `has_effect(3)` and `has_resonance_3()` are `true`.
+/// `[3]` grants A3 alone. `[1, 2, 4]` grants the first resonance without A3.
+/// Rank `3` selects `[1, 2, 3]` and grants both.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AwakeningSelection(Vec<u8>);
 
@@ -44,9 +26,7 @@ impl AwakeningSelection {
         Ok(Self(effects))
     }
 
-    /// Checks if a specific individual awakening node (1..=6) is selected.
-    ///
-    /// This is identity-gated: `has_effect(3)` only returns true if node 3 was explicitly chosen.
+    /// Whether this node is selected.
     #[inline]
     pub fn has_effect(&self, effect: u8) -> bool {
         self.0.binary_search(&effect).is_ok()
@@ -64,19 +44,13 @@ impl AwakeningSelection {
         self.0.is_empty()
     }
 
-    /// Returns true if the `resonance_3` milestone bonus is active (at least 3 effects selected).
-    ///
-    /// In NTE mechanics, `resonance_3` is a milestone bonus unlocked by the TOTAL COUNT
-    /// of selected awakenings (`count >= 3`), NOT by selecting node 3 (`has_effect(3)`).
+    /// The first resonance requires any three nodes.
     #[inline]
     pub fn has_resonance_3(&self) -> bool {
         self.count() >= 3
     }
 
-    /// Returns true if the `resonance_6` milestone bonus is active (all 6 effects selected).
-    ///
-    /// In NTE mechanics, `resonance_6` is a milestone bonus unlocked by the TOTAL COUNT
-    /// of selected awakenings (`count >= 6`), NOT by selecting node 6 (`has_effect(6)`).
+    /// The second resonance requires all six nodes.
     #[inline]
     pub fn has_resonance_6(&self) -> bool {
         self.count() >= 6

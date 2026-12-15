@@ -1,6 +1,7 @@
 use super::parameters::PARAMETERS;
 use crate::runtime_api::{DamageContext, HexedModifiers, HitModifiers, RecipientContext};
 use crate::simulation::ExactFraction;
+use ntesim_core::kernel::state::ExactPool;
 use std::collections::BTreeMap;
 
 pub(crate) const WEAKNESS_RADAR: HexedModifiers = HexedModifiers {
@@ -14,6 +15,26 @@ pub(crate) const WEAKNESS_RADAR: HexedModifiers = HexedModifiers {
     },
 };
 
+pub(super) fn passive_unlocked(config: &crate::simulation::GameActorConfig, stage: u32) -> bool {
+    ntesim_data::skill_levels::breakthrough(
+        &config.character_id,
+        config.character_level,
+        config.character_max_level,
+    )
+    .is_ok_and(|actual| actual >= stage)
+}
+
+#[derive(Clone, Debug)]
+struct Modulation(ExactPool);
+
+impl Default for Modulation {
+    fn default() -> Self {
+        let capacity = ExactFraction::new(100, 1).unwrap();
+        let empty = ExactFraction::new(0, 1).unwrap();
+        Self(ExactPool::new(capacity, empty).unwrap())
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
     pub(crate) normal_stage: usize,
@@ -25,19 +46,30 @@ pub(crate) struct State {
     pub(crate) pulse_generation: u64,
     pub(crate) pulse_trigger: Option<usize>,
     pub(crate) mark: Option<(usize, u64)>,
-    pub(crate) modulation: u16,
+    modulation: Modulation,
+    pub(super) modulation_contact: Option<(usize, u64)>,
+    pub(super) pulse_ready_us: u64,
     pub(crate) oversync_until_us: Option<u64>,
     pub(crate) field_talent: usize,
     pub(crate) skill_sync_command: Option<usize>,
     pub(crate) skill_partner: Option<usize>,
-    pub(crate) skill_sync_damage_milli: u64,
+    pub(super) skill_sync_damage: Option<ExactFraction>,
     pub(crate) charged_partner: Option<(usize, usize)>,
     pub(crate) last_field_support: BTreeMap<usize, (Option<usize>, Option<usize>)>,
 }
 
 impl State {
-    pub(super) fn gain_modulation(&mut self, amount: u16) {
-        self.modulation = self.modulation.saturating_add(amount).min(100);
+    pub(crate) fn modulation(&self) -> ExactFraction {
+        self.modulation.0.current()
+    }
+
+    pub(super) fn gain_modulation(&mut self, amount: ExactFraction) -> Result<(), String> {
+        self.modulation.0.grant(amount)?;
+        Ok(())
+    }
+
+    pub(super) fn spend_modulation(&mut self) -> Result<ExactFraction, String> {
+        self.modulation.0.spend_up_to(ExactFraction::new(100, 1)?)
     }
 }
 
@@ -68,10 +100,7 @@ pub(crate) fn damage_bonus(
     if super::synced::is_strike(ctx.damage_effect_id)
         && owner.skill_sync_command == Some(ctx.command_index)
     {
-        value = value.add_damage(ExactFraction::new(
-            owner.skill_sync_damage_milli.into(),
-            1000,
-        )?)?;
+        value = value.add_damage(owner.skill_sync_damage.ok_or("Linko Skill bonus missing")?)?;
     }
     general_modifiers(ctx.config, value)
 }
@@ -95,10 +124,13 @@ impl crate::characters::OwnerState for State {
         self.airborne = false;
         self.riposte_ready = false;
     }
-    fn resources(&self) -> crate::characters::ResourceSummaries {
-        std::collections::BTreeMap::from([(
+    fn fractional_resources(
+        &self,
+        _now_us: u64,
+    ) -> Result<crate::characters::FractionalSummaries, String> {
+        Ok(BTreeMap::from([(
             "linko.modulation".into(),
-            ntesim_core::kernel::state::Pool::new(u64::from(self.modulation), 100).unwrap(),
-        )])
+            self.modulation.0.summary()?.into(),
+        )]))
     }
 }

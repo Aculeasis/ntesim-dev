@@ -5,6 +5,7 @@ use crate::simulation::{metadata::InputActionRole, state::ActorRuntime};
 use ntesim_core::kernel::timing::ClockDomain;
 
 pub(crate) const PACKET: &str = "GE_Player_Adler_PerfectEvadeAttack_Damage";
+const TARGET_CAP: usize = 10;
 const CONTACT_US: u64 = 349_299;
 const RECOVERY_US: u64 = 1_054_915;
 const CONNECTED_DELAY_US: u64 = 297_000; // Lost progress during 0.3 seconds at 1% speed.
@@ -42,7 +43,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         state.riposte_pause_pending = Some(ctx.command_index);
         ctx.set_primary_timing(CONTACT_US, RECOVERY_US)?;
     }
-    ctx.scope_primary_aoe(PACKET)?;
+    ctx.scope_primary_capped_aoe_group(PACKET, TARGET_CAP)?;
     Ok(true)
 }
 

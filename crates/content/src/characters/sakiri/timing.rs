@@ -5,9 +5,10 @@ use crate::simulation::{GameScenarioRequest, events::GameEventData, state::Actor
 const QTE_SWITCH_US: u64 = 1_722_958;
 pub(super) const QTE_RECOVERY_US: u64 = 1_778_848;
 const BURST_SWITCH_US: u64 = 3_516_703;
+const BURST_END_EVENT_US: u64 = 3_533_936;
 pub(crate) const BURST_RELEASE: super::super::cinematics::Release =
     super::super::cinematics::Release::Notify {
-        progress_us: 3_533_936,
+        progress_us: BURST_END_EVENT_US,
         montage: "Sagiri_UltralSkill",
     };
 

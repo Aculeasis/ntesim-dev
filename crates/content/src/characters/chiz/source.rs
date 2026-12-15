@@ -55,8 +55,7 @@ impl Source {
         owner: usize,
         effect: &str,
     ) -> Result<String, String> {
-        self.with_cast(ctx, owner, |cast| {
-            cast.schedule_native_aoe_group(effect, cast.time_us)
-        })
+        let now = ctx.state.current_time_us;
+        self.with_cast(ctx, owner, |cast| super::schedule_box(cast, effect, now))
     }
 }

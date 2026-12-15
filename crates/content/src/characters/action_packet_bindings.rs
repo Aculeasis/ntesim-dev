@@ -221,11 +221,6 @@ fn legacy(
                 packet_ga_name: "GA_Adler_ExtremEvadeAtk",
             })
         }
-        ("character:1033", "GA_Adler_Melee", super::adler::plunge::PACKET) => {
-            Some(OwnerChildPacketBinding {
-                packet_ga_name: "GA_Adler_AirAttack",
-            })
-        }
         ("character:1070", "GA_Mitsuki_Melee", super::aurelia::riposte::PACKET) => {
             Some(OwnerChildPacketBinding {
                 packet_ga_name: "GA_Mitsuki_PerfectEvade",

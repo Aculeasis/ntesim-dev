@@ -48,14 +48,9 @@ fn adler_continuing_request(case: &Case) -> GameScenarioRequest {
 
 #[test]
 fn adler_zero_start_skill_burst_and_continuation_rotation() {
-    const NORMAL: [(&str, u64, u64); 13] = [
+    const NORMAL: [(&str, u64, u64); 8] = [
         ("GE_Player_Adler_Melee1_Damage", 172, 1),
         ("GE_Player_Adler_Melee2_Damage", 989, 2),
-        ("GE_Player_Adler_Melee3_Damage", 132, 1),
-        ("GE_Player_Adler_Melee3_Damage", 132, 1),
-        ("GE_Player_Adler_Melee3_Damage", 132, 1),
-        ("GE_Player_Adler_Melee3_Damage", 132, 1),
-        ("GE_Player_Adler_Melee3_Damage", 132, 1),
         ("GE_Player_Adler_Melee3_Damage", 132, 1),
         ("GE_Player_Adler_Melee3_Damage", 132, 1),
         ("GE_Player_Adler_Melee4_1_Damage", 375, 2),
@@ -82,9 +77,7 @@ fn adler_zero_start_skill_burst_and_continuation_rotation() {
         ("GE_Player_Adler_UltraSkill_Damage1", 5142, 5),
         ("GE_Player_Adler_UltraSkill_Damage1", 5142, 5),
     ];
-    const NORMAL_CHARGE: [u64; 13] = [
-        1254, 3599, 963, 963, 963, 963, 963, 963, 963, 1364, 1440, 4659, 5458,
-    ];
+    const NORMAL_CHARGE: [u64; 8] = [1254, 3599, 963, 963, 1364, 1440, 4659, 5458];
     const SKILL_CHARGE: [u64; 1] = [4000];
 
     let case = CASES
@@ -101,7 +94,7 @@ fn adler_zero_start_skill_burst_and_continuation_rotation() {
     push_packets(&mut expected_hits, "GA_Adler_Skill", &SKILL_TICK);
     push_packets(&mut expected_hits, "GA_Adler_UltraSkill", &BURST);
     push_packets(&mut expected_hits, "GA_Adler_Melee", &NORMAL);
-    assert_eq!(expected_hits.len(), 114);
+    assert_eq!(expected_hits.len(), 79);
 
     let mut charge = Vec::new();
     for _ in 0..6 {
@@ -109,16 +102,16 @@ fn adler_zero_start_skill_burst_and_continuation_rotation() {
     }
     charge.extend(SKILL_CHARGE);
     charge.extend(NORMAL_CHARGE);
-    assert_eq!(charge.len(), 92);
+    assert_eq!(charge.len(), 57);
 
-    let mut report = check_flow_with_spend(case, &req, &charge, &[(1, 1); 3], Some((79, 120, 120)));
-    assert_eq!(report["hits_settled"], 114);
+    let mut report = check_flow_with_spend(case, &req, &charge, &[(1, 1); 3], Some((49, 120, 120)));
+    assert_eq!(report["hits_settled"], 79);
     // Skill ticks coexist with the Burst and the next Normal chain.
     report["hit_receipts"]
         .as_array_mut()
         .unwrap()
         .sort_by_key(|hit| hit["command_index"].as_u64().unwrap());
-    assert_hit_oracle(&report, &expected_hits, (397_477, 10));
+    assert_hit_oracle(&report, &expected_hits, (351_277, 10));
 
     let costs = report["trace"]
         .as_array()
@@ -134,29 +127,29 @@ fn adler_zero_start_skill_burst_and_continuation_rotation() {
     assert_eq!(costs[0]["energy_change"]["energy_before"], 120);
     assert_eq!(costs[0]["energy_change"]["spent"], 120);
 
-    assert_eq!(report["final_actor_states"][0]["energy"], 24);
-    assert_eq!(report["final_actor_states"][0]["granted_energy"], 175);
-    assert_eq!(report["final_actor_states"][0]["overflow_energy"], 31);
+    assert_eq!(report["final_actor_states"][0]["energy"], 19);
+    assert_eq!(report["final_actor_states"][0]["granted_energy"], 141);
+    assert_eq!(report["final_actor_states"][0]["overflow_energy"], 2);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 120);
     assert_eq!(
         report["final_actor_states"][0]["charge_remainder"],
-        fraction(121, 200)
+        fraction(9, 10)
     );
 
     for recipient in 1..3 {
-        assert_eq!(report["final_actor_states"][recipient]["energy"], 100);
+        assert_eq!(report["final_actor_states"][recipient]["energy"], 85);
         assert_eq!(
             report["final_actor_states"][recipient]["granted_energy"],
-            105
+            85
         );
         assert_eq!(
             report["final_actor_states"][recipient]["overflow_energy"],
-            5
+            0
         );
         assert_eq!(report["final_actor_states"][recipient]["spent_energy"], 0);
         assert_eq!(
             report["final_actor_states"][recipient]["charge_remainder"],
-            fraction(363, 1000)
+            fraction(7, 50)
         );
     }
 }

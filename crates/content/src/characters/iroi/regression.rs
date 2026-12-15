@@ -301,10 +301,7 @@ pub(crate) fn on_lamb_ai_tick(
             &mut ctx.state.actors[owner],
         )?);
         let shot_meta = std::sync::Arc::new(shot_meta);
-        for target_index in 0..ctx.request.targets.len() {
-            if ctx.state.targets[target_index].hp_current == 0 {
-                continue;
-            }
+        for target_index in super::sheep_targets(ctx.state) {
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {
                 time_us: now,

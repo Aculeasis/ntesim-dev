@@ -310,9 +310,12 @@ fn compile(
     let active_actor_index = active_actor_index
         .ok_or_else(|| fail("Declare active <character> before rotation.".into()))?;
 
+    let team_has_three_elements =
+        crate::gear::source_stats::has_three_elements(drafts.iter().map(ActorDraft::character_id))
+            .map_err(fail)?;
     let actors = drafts
         .into_iter()
-        .map(|draft| draft.finish(tables, options.puka))
+        .map(|draft| draft.finish(tables, options.puka, team_has_three_elements))
         .collect::<Result<Vec<_>, _>>()?;
 
     let (incoming_damage, incoming_dummy_sources, incoming_damage_basis) =

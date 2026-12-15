@@ -15,7 +15,7 @@ pub(crate) fn committed(
     let actor = &mut ctx.state.actors[owner];
     super::stop(actor, ctx.queue, now, ctx.state.combat_stamina.as_mut())?;
     let state = actor.character.mint_mut()?;
-    state.riposte_ready = false;
+    state.riposte_until_world_us = 0;
     state.entry_normal_pending = false;
     state.normal_stage = 0;
     state.normal_started_us = None;
@@ -99,7 +99,7 @@ pub(crate) fn parry(
         .filter(|a| matches!(a.kind, Kind::Dodge(_)))
         .ok_or("Mint parry requires paid Dodge")?;
     let command = action.command;
-    actor.character.mint_mut()?.riposte_ready = false;
+    actor.character.mint_mut()?.riposte_until_world_us = 0;
     super::stop(actor, ctx.queue, now, ctx.state.combat_stamina.as_mut())?;
     dodge(
         ctx,

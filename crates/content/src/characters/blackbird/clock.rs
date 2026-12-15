@@ -461,6 +461,7 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
                 | super::branches::BESTOWED_GRACE_PACKET
                 | super::branches::TIDINGS_PACKET
                 | "GE_Player_BlackBird_Skill_Damage"
+                | "GE_Player_BlackBird_Evolve_Skill_Damage"
                 | super::secondary::PLUNGE
                 | super::secondary::RIPOSTE
                 | super::secondary::EVOLVE_PLUNGE

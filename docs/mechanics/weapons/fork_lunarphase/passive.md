@@ -34,10 +34,6 @@ The T1–T5 parameters come from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`
 
 ## Base stats and scaling
 
-The Arc adds its level's `Fork_rank5_1_lv*` ATK and the selected terminal
-`fork_LunarPhase_rank5_stage*` ATK to the wearer's base ATK. The breakthrough
-also adds `CritBase` to CRIT Rate. The bindings come from `DT_ForkItemData`,
-`DT_ForkUpgradeData`, `DT_ForkBreakthroughData` and `DT_ForkModifyData`.
 Level 1 at stage 0 grants 37 ATK and 9.60% CRIT Rate. The localized item row
 describes Shinku's exclusive effect as a weapon skin.
 

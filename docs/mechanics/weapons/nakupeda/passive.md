@@ -8,7 +8,7 @@ The simulator uses tooltip order for its outcome IDs and draws uniformly from a 
 
 ## Open questions
 
-Native probabilities, selection indexing, heal calculation, timing and retargeting remain unresolved.
+Native draw probabilities and indexing, defeated-member filtering, ties and the Max HP source inside the native healing calculation remain unresolved. The simulator compares HP fractions exactly. The client converts the array to floats before finding the minimum, which can collapse close fractions.
 
 ## Refinement scaling
 
@@ -44,10 +44,18 @@ At Lv 80, stage 6 contributes **512 base ATK** and **38.50% DEF**. A character w
 
 `Buff_Fork_Nakupeda_Lv1` through `Lv5` add `HPMaxUp` through `Cau_Fork_Nakupeda_Main`. The calculation reads `buff_Nakipeda_Hp` at the rank selected by the wearer's active passive. Each rank buff applies the random effect and cooldown on the wearer's `BUFF_EVENT_Q_SKILL_BEGIN`. `Con_Fork_Nakupeda` requires an authoritative source with a valid ability system and no `Buff_Fork_Nakupeda_CD`. The cooldown uses `buff_Nakipeda_CD`, and the shield uses `buff_Nakipeda_effect2CD`. The rank buff removes the shield when the passive finishes.
 
-`RandomAddGEComponent` lists team healing, shield and single-target healing. The healing assets expose cues and 0.5-second effect durations.
+The random effect list orders team healing first, shield second and single-target healing third. The two 0.5 s durations belong to the `UseHealAll` and `UseHeal` cue carriers. Their `OnWhileActiveEvent` handlers apply healing without an explicit delay.
+
+- `GC_Buff_Fork_Nakupeda1` iterates `GetEquippedPlayers` and applies `Buff_Fork_Nakupeda_Effect_HealAll`.
+- `GC_Buff_Fork_Nakupeda2` multiplies the wearer's `GetHPMax` by `buff_Nakipeda_effect2` before `InitializeShieldHealth`.
+- `GC_Buff_Fork_Nakupeda3` divides each equipped member's current HP by Max HP and uses the index from `MinOfFloatArray` to apply `Buff_Fork_Nakupeda_Effect_Heal`.
+
+Both heal effects use `MaxHPRecoverHPExecution` and capture the source's `SkillCoefficientMult` with `bSnapshot`. Their rank calculations read `buff_Nakipeda_effect3` for the team and `buff_Nakipeda_effect1` for one member.
 
 ## Checks and calculations
 
-`crates/content/src/simulation/tests/nakupeda.rs` covers the frozen T1–T5 projection (HP 24..40%, heal/shield 20..40%, team heal 10..20%, 15 s shield, 30 s ICD, name-bound curves and unit drift), all three seeded outcomes on an ordinary Ultimate with exact RNG audit, ICD admission at the exact deadline, per-wearer independent streams, owner-defeat cancellation after the audited draw, failed admissions paying nothing, live Max HP for shields/healing, healing-zone separation with overheal caps and no revival, shield switch persistence/overkill conservation, static-plus-live shield-granter bonuses summed before rounding, and shield expiry at the exact deadline.
+In the [two-Ultimate rotation](../../../../examples/nakupeda-support-cycles.nte), A0 Haniel starts at 50% HP and Mint at 10%. After switching, chain energy funds `wait_for_energy(120)`. The casts spend 240 Energy across the 30 s cooldown. Commitment, Burst contact and Ace recovery are separate.
 
-Continuing native cycles (`examples/nakupeda-support-cycles.nte`, `nakupeda_cycles.rs`): an A0 Haniel wearer at 50% HP and a 10%-HP Mint peer run two native Ultimates across the 30-second ICD, funded by continuing chain energy through a `wait_for_energy(120)` gate after the field switch. Seed42 rolls the lowest-HP heal (peer +2424 = 12120*1/5 at T1) then the wearer shield (16983*1/5 = 3397, expiring15 s later before the horizon) from one continuing draw stream; every tier keeps the exact refinement ratios against the tier-scaled wearer Max HP (16983..19174), spends exactly 240 energy across both casts without pool resets, and replays identically through native source execution. Burst commitment, its delayed native packet and Ace recovery remain separate. Browser transport parity is checked at the affected integration boundary. Seeds0–11 roll all three outcomes in the same continuing schedule against the independent team-vital oracle (peer/wearer heals summed per outcome; the shield roll changes no HP).
+With seed 42, T1 first heals Mint for `12,120 × 1/5 = 2,424`, then shields Haniel for `round(16,983 × 1/5) = 3,397`. The shield persists across switches and expires exactly 15 s later. Across tiers, Haniel's Max HP ranges from 16,983 to 19,174. [Seeds 0–11](../../../../crates/content/src/simulation/tests/nakupeda_cycles.rs) cover all three outcomes on this schedule. Only heals change HP.
+
+[Admission and settlement](../../../../crates/content/src/simulation/tests/nakupeda.rs) use independent wearer streams. Failed casts pay nothing. A cast at the cooldown deadline qualifies.

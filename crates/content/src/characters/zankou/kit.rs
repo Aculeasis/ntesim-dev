@@ -184,6 +184,7 @@ impl FieldPolicy for Kit {
             state.form_until_us = 0;
             state.pending_skill = None;
             state.clock = None;
+            state.riposte_ready = false;
             state.bloodfeast_ready = false;
             state.free_inferno_until_us = 0;
             state.kindling_active_for_ultra = false;
@@ -320,7 +321,7 @@ impl CharacterKit for Kit {
         let state = actor.character.zankou_mut()?;
         state.kindling_stacks =
             super::passives::initial_kindling(config.initial_resources.kindling)?;
-        super::passives::initialize_actor(actor)
+        super::passives::initialize_actor(config, actor)
     }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         super::skill::on_cast(ctx)

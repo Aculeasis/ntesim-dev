@@ -180,10 +180,41 @@ pub(super) fn initialize_owner(
             })
             .collect(),
     }));
-    for (target, in_range) in proximity.into_iter().enumerate() {
-        if in_range && ctx.state.targets[target].hp_current > 0 {
-            schedule(ctx, owner, target, None, phase)?;
+    update_proximity(ctx, owner, phase)
+}
+
+// GA_Hathor_Gaze is a separate, untargeted box request. Leaving its scope
+// resets accumulation but does not dispel a generation already installed.
+fn update_proximity(
+    ctx: &mut CallbackContext<'_>,
+    owner: usize,
+    phase: &str,
+) -> Result<(), String> {
+    let Some(state) = ctx.state.actors[owner]
+        .character
+        .hathor_mut()?
+        .gaze
+        .as_mut()
+    else {
+        return Ok(());
+    };
+    let mut remaining = super::BOX_CAP;
+    let mut start = Vec::new();
+    for (target, entry) in state.targets.iter_mut().enumerate() {
+        let selected = remaining > 0 && entry.proximity && ctx.state.targets[target].hp_current > 0;
+        if selected {
+            remaining -= 1;
         }
+        if entry.mark.is_none() {
+            if selected && entry.deadline.is_none() {
+                start.push(target);
+            } else if !selected {
+                entry.deadline = None;
+            }
+        }
+    }
+    for target in start {
+        schedule(ctx, owner, target, None, phase)?;
     }
     Ok(())
 }
@@ -208,7 +239,6 @@ fn remove(
         .generation
         .checked_add(1)
         .ok_or("Hathor Gaze generation overflow")?;
-    let rearm = entry.proximity;
     trace(
         ctx,
         owner,
@@ -231,10 +261,7 @@ fn remove(
             },
         )?;
     }
-    if rearm {
-        schedule(ctx, owner, target, None, end.phase())?;
-    }
-    Ok(())
+    update_proximity(ctx, owner, end.phase())
 }
 pub(crate) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), String> {
     let Event {
@@ -357,16 +384,7 @@ pub(crate) fn observe(ctx: &mut CallbackContext<'_>, index: usize) -> Result<(),
                     continue;
                 }
                 entry.proximity = in_proximity;
-                if entry.mark.is_none() {
-                    entry.deadline = None;
-                    entry.generation = entry
-                        .generation
-                        .checked_add(1)
-                        .ok_or("Hathor Gaze generation overflow")?;
-                    if in_proximity {
-                        schedule(ctx, owner, target, None, "ModePause")?;
-                    }
-                }
+                update_proximity(ctx, owner, "ModePause")?;
             }
             GameDummyCombatEvent::AttackStart { .. } => {
                 if entry.mark.is_none() || !recipient_alive {
@@ -388,8 +406,9 @@ pub(crate) fn defeat(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), 
 }
 
 pub(crate) fn target_defeated(ctx: &mut CallbackContext<'_>, target: usize) -> Result<(), String> {
-    for actor in &mut ctx.state.actors {
-        if let crate::characters::RuntimeState::Hathor(state) = &mut actor.character
+    for owner in 0..ctx.state.actors.len() {
+        if let crate::characters::RuntimeState::Hathor(state) =
+            &mut ctx.state.actors[owner].character
             && let Some(gaze) = &mut state.gaze
         {
             let entry = &mut gaze.targets[target];
@@ -400,6 +419,9 @@ pub(crate) fn target_defeated(ctx: &mut CallbackContext<'_>, target: usize) -> R
                 .generation
                 .checked_add(1)
                 .ok_or("Hathor Gaze generation overflow")?;
+            if ctx.state.targets.len() > super::BOX_CAP {
+                update_proximity(ctx, owner, "SettlementAndDeath")?;
+            }
         }
     }
     Ok(())

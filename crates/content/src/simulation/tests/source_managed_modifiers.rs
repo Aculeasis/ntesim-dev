@@ -174,8 +174,8 @@ fn source_sakiri_defeat_bonus_reads_the_native_independent_deadline() {
         target hp=100000000 def=0 resist%=0; active sakiri;
         if .sakiri.mods.defeat_bonus || .sakiri.defeat_bonus.active {let assertion_failure=1/0;}
         sakiri skill;
-        if !.sakiri.defeat_bonus.active || .sakiri.mods.defeat_bonus!=15-.time {let assertion_failure=1/0;}
-        wait_until(15);
+        if !.sakiri.defeat_bonus.active || .sakiri.mods.defeat_bonus!=15.464215-.time {let assertion_failure=1/0;}
+        wait_until(15.464215);
         if .sakiri.mods.defeat_bonus || .sakiri.defeat_bonus.active {let assertion_failure=1/0;}");
     assert!(
         result.report.success && result.report.execution_completed,

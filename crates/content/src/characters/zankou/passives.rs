@@ -18,9 +18,22 @@ pub(crate) fn initial_kindling(initial: Option<crate::formula::Ratio>) -> Result
     u32::try_from(value.numerator).map_err(|_| "Zankou initial Kindling overflow".into())
 }
 
+fn breakthrough(config: &GameActorConfig) -> Result<u32, String> {
+    ntesim_data::skill_levels::breakthrough(
+        &config.character_id,
+        config.character_level,
+        config.character_max_level,
+    )
+}
+
 /// One combat-entry initialization; subsequent switches never call this hook.
-pub(crate) fn initialize_actor(actor: &mut ActorRuntime) -> Result<(), String> {
-    if actor.hp > 0 {
+pub(crate) fn initialize_actor(
+    config: &GameActorConfig,
+    actor: &mut ActorRuntime,
+) -> Result<(), String> {
+    let stage = breakthrough(config)?;
+    actor.character.zankou_mut()?.silent_sunset = stage >= 2;
+    if stage >= 4 && actor.hp > 0 {
         actor.initialize_cycle(PARAMETERS.combat_entry_cycle)?;
     }
     Ok(())
@@ -32,7 +45,7 @@ pub(crate) fn initialize_team(
     buffs: &mut BuffManager,
     _request: &GameScenarioRequest,
 ) -> Result<(), String> {
-    if config.character_id != "character:1036" {
+    if config.character_id != "character:1036" || breakthrough(config)? < 4 {
         return Ok(());
     }
     buffs

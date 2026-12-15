@@ -89,7 +89,11 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .time_us
             .checked_add(delay)
             .ok_or("Zankou Normal hit overflow")?;
-        let group = ctx.schedule_native_aoe_group(effect, at)?;
+        let group = ctx.schedule_native_autonomous_capped_aoe_packet(
+            effect,
+            at,
+            super::parameters::BOX_TARGET_CAP,
+        )?;
         std::collections::BTreeMap::insert(&mut groups, group, delay);
         if matches!(selected, Kind::Normal(true, _) | Kind::Held(true)) {
             super::vile_ash::apply_heartwrench(ctx, at)?;

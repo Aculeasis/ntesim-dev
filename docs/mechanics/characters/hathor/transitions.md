@@ -47,17 +47,7 @@ deadlines. Cooldown restoration occurs once and cannot overwrite a later
 ordinary cast. Spending to zero leaves the admitted stage and ATK snapshot
 intact. Gaze/world/resource timers continue throughout.
 
-The legal A0 native fixture now adds a full chain at 55/56.343016/57.793023 s
-in each of two 100 s periods, plus paid Dodge/Riposte at 75/76 s:230 total contacts,
-exact compiled ATK 2974.5 and
-Emergency ATK 4153.5. Raging Flames stages use additive zones1.40/1.45/1.45
-versus Burst1.35, independently checked per packet. Power requests 16, spends 12,
-clips3 and finishes 1; final energy 57+239/500 with 191 overflow and 200 spent,
-Cycle 100+167/250 with 538 overflow. Paid Dodge spends/replenishes 30 stamina.
-Native aggregation/seeded replay and JSON/
-binary adapter checks preserve the continuing ledgers. Rust checks also cover
-insufficient/zero Power, three-dummy A4 deduplication, zero rounded damage,
-late-state ATK-only retention and its 2 s safety bound. See [combined checks](checks.md#continuing-kit-checks) for the full rotation.
+In each 100 s period of the [A0 rotation](checks.md#continuing-kit-checks), Cyclone starts its stages at 55, 56.343016 and 57.793023 s, followed by paid Dodge and Riposte at 75 and 76 s. Emergency raises ATK from 2974.5 to 4153.5. Raging Flames gives stage multipliers of 1.40/1.45/1.45 and 1.35 for Burst. Across both periods, Burst spends 200 Energy and Riposte lands four hits.
 
 ## Combat exit and reentry
 
@@ -82,20 +72,9 @@ reported as `hathor_gaze_deadline`; no background event beyond the horizon is
 queued. The continuing main fixture explicitly checks95.5→100.5 and
 195.5→200.5, preserving the phase across its 100 s reporting boundary.
 
-Independent A1/A5 checks use two full holds in two battles:54 contacts,
-12 Power granted,6 lost at exit and 6 current, without overflow. A5 is+.06
-in each battle, never+.12; each first Power tick is 50509/100 noncrit at
-ATK 1000/level 8 and DEF .5. Total energy 127+169/250 conserves60 direct Power
-energy plus 67+169/250 packet energy, with 27 overflow at capacity100.
-Separate checks cover canceled early Tap, out-of-combat admission, exact
-cooldown restoration, pending-Cyclone cancellation and mark rearm/proximity.
+Two full holds in separate A1/A5 battles give 54 contacts and 12 Power (6 lost on exit, 6 retained, no overflow). A5 gives +0.06 in each battle. At 1000 ATK, level 8 and DEF factor 0.5, each first Power tick deals 50509/100 noncritical damage. Power grants 60 Energy and packets grant 67 + 169/250, totaling 127 + 169/250 with 27 overflow at capacity 100.
 
-The legal A0 native lifecycle fixture has112 Normal/Tap/held contacts over
-two explicit battle episodes. It reconciles 10 Power granted/5 lost/5 current,
-energy 100+439/500 with 123 overflow, unchanged live stat zones and exact native
-aggregation/seeded replay. JSON/binary WASM preserves combat receipts and
-future Gaze deadlines. This reset fixture supplements the main two continuing
-periods, which deliberately contain no combat reset. See [combined checks](checks.md#continuing-kit-checks) for the full rotation.
+The [A0 combat lifecycle example](checks.md#continuing-kit-checks) uses two battles with unchanged stat zones. The main rotation crosses the reporting boundary without a combat reset.
 
 ## Dodge, Riposte and Support
 
@@ -124,6 +103,19 @@ the modeled hold release plus 766680 and 1833415 µs respectively. Cyclone 1–3
 and projects through the original cast clock. Native switch timing remains unresolved. Switch cooldown and
 cinematic release remain separate from these owner coordinates.
 
+### Incoming damage windows
+
+The [simulator ignores these client immunity windows](../../shared/incoming-damage-harness.md#scope-of-scripted-hits).
+
+The `HTGAComponent_AddOrRemoveGE` bindings use [exclusive immunity deadlines](../../shared/incoming-damage-harness.md#immunity-and-field-exit).
+
+- `GA_Hathor_Evade` and `GA_Hathor_PerfectEvade` preserve the standard Dodge timers through same-field cancels.
+- `Hathor_PerfectEvadeAtk` grants `Buff_ExtremeEvade_Property_Long` on `Melee.3` at entry. Cancellation or `Common.EndAbilitySkill` at 1.133057 montage seconds removes it if still active. A Riposte at 1 s protects through 1.999999 s.
+- `GA_Hathor_QTE` component 5 inherits `GA_QTEBase` component 8. Replacement or `Common.EndAbilitySkill` ends immunity at or before 1.549845 montage seconds (1.549845 + 0.32 + 0.033 = 1.902845 s with both pauses). `EndAbilitySkill1` at 1.4340619 s belongs to the actor handler.
+- `GA_Hathor_UltraSkill` component 7 removes the same effect at interruption or [cinematic release](action-damage.md#relative-combat-timer-binding), 4.518597 s on a fresh cast, before switch at 4.522841 s and recovery at 4.530561 s.
+
+### Riposte rewards and Support contacts
+
 The first actual positive Riposte contact requests 1 Power and starts a
 nonrefreshing5 s reward gate. Its second packet and AoE recipients cannot
 repeat that reward. Gate admission precedes the deferred resource callback,
@@ -143,15 +135,7 @@ switch changes field control without starting an attack.
 Riposte uses purchased Normal plus R3; purchased QTE is unchanged by R3.
 Positive packets grant their own exact Charge/Cycle once per causal group.
 
-Independent Rust checks cover two-contact damage 582.5/1114 at ATK 1000,
-R3 values629.5/1203, AoE-before-A5 settlement, exact 5 s eligibility, rejected
-Emergency awards, zero rounded damage, paid cancellation, source control
-boundaries, continuing dilation and stale battle callbacks. Legal native
-Support checks both packets,8.2 Charge, outgoing 100 Cycle spend, live
-Psyche→Lakshana Stain and off-field Bit Game's+.10 baseATK for the active
-recipient (2974.5+131=3105.5). The main two-period native fixture includes four
-Riposte contacts and continuing ledgers; native aggregation/seeded replay
-and bounded JSON/binary WASM transport retain the same causal result.
+At 1000 ATK the two [Riposte contacts](../../../../crates/content/src/simulation/tests/hathor_secondary.rs) deal 582.5/1114, or 629.5/1203 with R3. In the [Support example](checks.md#continuing-kit-checks), Psyche → Lakshana triggers Stain. The switch spends 100 outgoing Cycle and the two hits give 8.2 Charge. Off-field Bit Game adds 10% of base ATK to the active recipient, giving `2974.5 + 131 = 3105.5`.
 
 ## AirAttack
 
@@ -183,19 +167,9 @@ one landing. All unissued callbacks/impact cancel on interruption, field exit,
 death or combat exit; actual spending remains. Pending costs are scheduled
 one deadline at a time and bounded by landing and the scenario horizon.
 
-Independent Rust checks bind damage 1071/1606.5/2142 at ATK 1000 and h0/.5/1,
-R3 damage 1157 at h0, actual causal costs, exact early recovery, equal-time
-landing, AoE resource deduplication and zero rounded damage. A QTE interrupted
-inside its .2-rate interval delays the next source cost to 1603437 while keeping
-the authored real landing 1800001 and contact1916418. Positive connected
-landing grants 6.3 Charge and 10.4 Cycle once; zero damage grants neither.
+At 1000 ATK, heights 0/0.5/1 give 1071/1606.5/2142 damage. R3 gives 1157 at height 0. A positive landing grants 6.3 Charge and 10.4 Cycle once across all targets. Zero damage grants neither. Interrupting QTE during its 0.2-rate interval delays the next cost to 1603437 µs while preserving landing at 1800001 µs and contact at 1916418 µs.
 
-Legal A0 native acceptance supplements the main 230-contact scenario with two
-continuing 15 s periods:28 contacts (two landings plus 26 Normals), energy 57+101/500,
-Cycle 94+499/500, zero overflow and 60 actual stamina spent/recovered. Compiled
-ATK 2974.5 and the additive 1.25 gear zone give AirAttack h.5 noncrit
-5949×3213/4000=4778.53425. Native aggregation/seeded replay and bounded WASM
-JSON/binary transport preserve the result. See [Held Branch](#held-branch-and-landing) for the fallback.
+In the [A0 rotation](checks.md#continuing-kit-checks), each 15 s period includes one landing and 13 Normals. Neither Energy nor Cycle overflows. At 2974.5 ATK, height 0.5 and a 1.25 gear multiplier, noncritical damage is `5949 × 3213/4000 = 4778.53425`.
 
 ## Held Branch and landing
 
@@ -210,25 +184,11 @@ Branch to the real switch command; implicit switches preceding an ordinary
 held Normal retain the hold/Branch on that Normal's actual index. Native owner
 admission owns all reached-stage gates, costs and cancellation rules.
 
-The source party projection selects native clock, Power, Gaze, held Skill,
-hybrid Burst, combat, Cyclone, secondary and Remora dependencies before any
-owner instruction, including off-field initialization. Ordinary inputs use the
-same clocks; Branch additionally selects AirAttack and Branch. This does not synthesize dummy observations or
-combat exits. [Rust source checks](../../../../crates/content/src/simulation/tests/source_branch.rs)
-retain two launchable/fallback cycles across two dummies (four BranchEnd and
-four fallback receipts,40 actual stamina spent), first Normal contact216746 µs,
-first landing 2000000 µs, explicit/implicit switch indexing, reached-gate failure
-and native replay. Two finite5 s held Skills retain 54 contacts per cast across
-two targets, with the second first tick at 17936667 µs and no resource reset.
-Ordinary source checks in `simulation/tests/source_directions.rs` retain two
-five-stage Normal chains/26 contacts, first impacts216746/5187188 µs, energy 44
-plus 301/500 carry and native replay. Front/Back paid Critical Dodge/Riposte
-cycles retain the separate five-second Power-reward carrier: short-spaced
-cycles grant one Power, while longer explicit waits admit the second reward.
-At unit Charge Efficiency, qualified native Support keeps both QTE contacts and 8.2 owner packet energy;
-each living peer receives `8.2*3/5=4.92`, once across AoE recipients. Native
-Chaos/Chiz CLI checks retain these packets/ledgers alongside their independent
-Remora-end and timed Charge channels, with independent report attribution.
+Source inputs use the same clocks and owner rules from initialization, including off-field Power, Gaze and Remora. Dummy observations and combat exits require explicit inputs.
+
+- In the [two-dummy example](../../../../crates/content/src/simulation/tests/source_branch.rs), two launchable and fallback cycles give four BranchEnd and four fallback hits for 40 stamina. Normal first connects at 216746 µs and landing occurs at 2000000 µs. Two 5 s held Skills give 54 contacts each, with the second cast's first tick at 17936667 µs.
+- [Two five-stage chains](../../../../crates/content/src/simulation/tests/source_directions.rs) give 26 contacts and 44 + 301/500 Energy. First impacts occur at 216746 and 5187188 µs. Front and back Critical Dodge responses share the five-second Power gate. A second reward requires waiting for expiry.
+- At unit efficiency, QTE grants the owner 8.2 Energy and each living peer `8.2 × 3/5 = 4.92` once across recipients. Remora-end and timed Charge grants retain separate attribution with Chaos and Chiz.
 
 `hathor.branch_v1` composes the ordinary Normal clock and the AirAttack
 fallback with authored Normal/entry holds. A hold opens Branch only when its
@@ -280,13 +240,4 @@ Blackbird hold validators skip that index so the owner-specific validation
 still requires the SwitchActor targeting Hathor, its authored hold, a
 stationary unreserved input, a positive landing time and height in0..1.
 
-Independent Rust checks cover the stage contact plus one BranchEnd, deliveredcontact retention at a stage-two gate, fallback authored landing/height,
-equal-time landing precedence, immediate low-Strength landing, the entry
-0.533333 s gate, reached-stage hold validation, switch/interrupt/death
-cancellation, fallback interruption keeping only actual spends, three-dummy
-resource deduplication and two continuing cycles without reset. The legal A0
-native fixture below executes two 100 s periods with a launchable Normal Branch
-and a non-launchable fallback: fourteen connected packets, exact
-45.814 Charge/76.126 Cycle, ten actual 10-point fallback spends (100 spent and
-fully recovered) and four gates. Native aggregation and seeded replay reconcile
-the same receipts and continuing resources.
+The [A0 Branch rotation](checks.md#continuing-kit-checks) pairs a launchable Normal Branch with a fallback landing in each of two 100 s periods. The separate entry Branch example reaches its gate at 0.533333 s. Delivered stage contacts persist through the stage-two gate. Equal-time landing takes precedence, and low Strength can force immediate landing.

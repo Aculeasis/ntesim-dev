@@ -234,6 +234,40 @@ pub(super) fn trace_damage(
     }
 }
 
+// Reaction kills share defeat callbacks. Only a separate remaining-HP
+// execute can trigger the owner's on_finish effects.
+pub(super) fn on_target_defeated(
+    ctx: &mut EventContext<'_>,
+    owner: usize,
+    target_index: usize,
+) -> Result<(), String> {
+    let mut callback = crate::runtime_api::CallbackContext {
+        state: ctx.state,
+        request: ctx.request,
+        queue: ctx.queue,
+        sequence: ctx.sequence,
+        trace: ctx.trace,
+    };
+    crate::registry::on_party_target_defeated(&mut callback, owner, target_index)?;
+    crate::characters::team::on_target_defeated(
+        callback.request,
+        callback.state,
+        target_index,
+        callback.trace,
+    )?;
+    for (config, actor) in callback
+        .request
+        .actors
+        .iter()
+        .zip(&mut callback.state.actors)
+    {
+        crate::registry::on_target_defeated(config, actor, callback.state.current_time_us)?;
+    }
+    crate::gear::on_target_defeated(&mut callback, owner, target_index)?;
+    clear_target_statuses(&mut callback.state.buffs, target_index);
+    Ok(())
+}
+
 pub(super) enum ReactionRoll {
     Fixed,
     Scorch {
@@ -379,38 +413,7 @@ pub(super) fn settle_damage(
         )?;
     }
     if outcome.died {
-        crate::registry::on_party_target_defeated(
-            &mut crate::runtime_api::CallbackContext {
-                state: ctx.state,
-                request: ctx.request,
-                queue: ctx.queue,
-                sequence: ctx.sequence,
-                trace: ctx.trace,
-            },
-            snapshot.owner_index,
-            target_index,
-        )?;
-        crate::characters::team::on_target_defeated(
-            ctx.request,
-            ctx.state,
-            target_index,
-            ctx.trace,
-        )?;
-        for (config, actor) in ctx.request.actors.iter().zip(&mut ctx.state.actors) {
-            crate::registry::on_target_defeated(config, actor, ctx.state.current_time_us)?;
-        }
-        crate::gear::on_target_defeated(
-            &mut crate::runtime_api::CallbackContext {
-                request: ctx.request,
-                state: ctx.state,
-                queue: ctx.queue,
-                sequence: ctx.sequence,
-                trace: ctx.trace,
-            },
-            snapshot.owner_index,
-            target_index,
-        )?;
-        clear_target_statuses(&mut ctx.state.buffs, target_index);
+        on_target_defeated(ctx, snapshot.owner_index, target_index)?;
     } else if outcome.hp_lost > 0 {
         super::hexed::on_hp_damage(
             ctx,

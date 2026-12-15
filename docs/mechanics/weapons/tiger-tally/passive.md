@@ -10,8 +10,7 @@ opposite grant strictly before expiry consumes both talismans and opens Arc.
 `Buff_Fork_TigerTally_ready` removes both talismans and grants
 `GA_ForkTrigger_TigerTally_ready` on InputID 18. The ready effect inherits the
 `Infinite` duration policy of `Buff_Fork_Sub_Base`, so the 15-second pairing
-window ends when the pair forms and readiness persists until use. The pairing
-rule comes from the tooltip and the talisman effects.
+window ends when the pair forms and readiness persists until use. The wearer becomes ready as soon as both talismans are active.
 
 Use the explicit `hathor arc` input after the pair. The ready ability applies
 `Buff_Fork_TigerTally_BossUp`, blocks its own activation while that effect lives
@@ -24,7 +23,14 @@ committed Arc input and its effect without a separate cancellation interval.
 
 ## Open questions
 
-The decoded bundle does not expose the native cue implementation that creates the ready effect.
+`Buff_Fork_TigerTally_Effect` contains a
+`SingleTimeGEComponent` alongside `RemoveSingleStackAndRefreshDuration`.
+The English and Chinese `ST_Buffdes` entry
+`Buff_Fork_TigerTally_Effect_des` specifies independent stack lifetimes.
+The component's native effect on the expiration policy remains unresolved.
+For grants at 0 and 1 seconds, independent stacks would expire at 15 and
+16 seconds. The simulator's shared timer expires them at 16 and 31 seconds.
+A live hit between 15 and 16 seconds would distinguish these cases.
 
 ## Refinement scaling
 
@@ -59,18 +65,18 @@ and 9.60% CRIT Rate. Each stage reaches the following stats at its level cap.
 
 ## Client evidence
 
-The decoded PC 1.4.0 build 566459 assets are indexed in
-`cache/acquisition/client-2026-10-16/bundle-v1/exports.zip`. All five
+All five
 `Buff_Fork_TigerTally_Lv*` assets add `AtkUp` and use the same event routing.
 Redirect Skill real finish applies Left and Ultimate begin applies Right.
 `Buff_Fork_TigerTally_Effect` adds damage for `State.Damage.Melee` and
 `State.Damage.PerfectEvadeDamage`. It aggregates by source with a cap of two
-and `RemoveSingleStackAndRefreshDuration`. Each grant refreshes the 15-second
-timer, including at the cap. At expiry one stack drops and a surviving stack
-receives a fresh 15 seconds. The simulator uses verified Melee packet tags
+and `RemoveSingleStackAndRefreshDuration`. The simulator refreshes the
+15-second timer on each grant, including at the cap. At expiry one stack
+drops and a surviving stack receives a fresh 15 seconds. The simulator uses verified Melee packet tags
 and a category A or Z fallback, independently of the initiating input.
 Hathor's Branch and AirAttack both carry `State.Damage.Melee`, although
-AirAttack has category X. Unclassified packets diagnose when this bonus is reached.
+AirAttack has category X. [Xiaozhen's off-field hit](../oraora/passive.md#xiaozhens-off-field-hit)
+has category A but lacks both tags. Unclassified packets diagnose when this bonus is reached.
 
 `Cau_Fork_TigerTally_Atk` scales from wearer base ATK. BossUp adds to
 `DamageUpGeneralBase` under `Con_IsBoss`, which checks native Boss identity.

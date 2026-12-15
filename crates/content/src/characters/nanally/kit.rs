@@ -62,7 +62,8 @@ impl ActionPolicy for Kit {
         super::riposte::replacement(actor)
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        ctx.actor.character.nanally_mut()?.riposte_ready = true;
+        let state = ctx.actor.character.nanally_mut()?;
+        state.riposte_ready = true;
         Ok(())
     }
     fn validate_packet_admission(

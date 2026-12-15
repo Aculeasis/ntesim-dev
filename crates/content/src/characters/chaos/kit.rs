@@ -191,9 +191,6 @@ impl CharacterKit for Kit {
     fn skill_gear_trigger_on_finish(&self, _request: &GameScenarioRequest) -> bool {
         true
     }
-    fn incoming_damage_immune(&self, actor: &ActorRuntime, now_us: u64) -> bool {
-        super::form::immune(actor, now_us)
-    }
     fn initialize(
         &self,
         request: &GameScenarioRequest,

@@ -104,6 +104,8 @@ Callbacks register filtering conditions:
 - `TargetMatches { target_id }`: matches specific target identifier.
 
 ### Payloads and child events
+The dispatch harness evaluates callbacks in registration order. A child event runs before the parent resumes. Each registration checks its remaining trigger limit immediately before advancing its ICD, so a child can consume the last trigger available to the parent.
+
 Callbacks execute atomic payloads:
 
 - `GrantPoolResource { pool, amount }`: adds resources to named team pools.

@@ -1,5 +1,8 @@
 use crate::simulation::ExactFraction;
 
+pub(crate) const BOX_TARGET_CAP: usize = 10;
+pub(crate) const REACTION_TARGET_CAP: usize = 30;
+
 pub(crate) struct Parameters {
     pub(crate) rage_damage_bonus: ExactFraction,
     pub(crate) resonance_rage_damage_bonus: ExactFraction,
@@ -73,9 +76,9 @@ pub(crate) const PARAMETERS: Parameters = Parameters {
     skill_rage_recovery_us: 983_251,
     skill_rage_cooldown_us: 3_000_000,
     burst_cooldown_us: 20_000_000,
-    burst_default_cinematic_us: 7_250_242,
+    burst_default_cinematic_us: 7_249_997,
     burst_default_recovery_us: 7_253_918,
-    burst_boss_cinematic_us: 6_050_305,
+    burst_boss_cinematic_us: 6_050_122,
     burst_boss_recovery_us: 6_050_162,
     judgment_first_recovery_us: 516_977,
     judgment_combo_recovery_us: 683_255,

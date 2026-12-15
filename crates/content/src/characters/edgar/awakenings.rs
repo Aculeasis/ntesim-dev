@@ -94,7 +94,6 @@ pub(crate) fn initial_keys(initial: Option<crate::formula::Ratio>) -> Result<u32
 pub(crate) struct State {
     pub(crate) clock: Option<Box<super::clock::Clock>>,
     pub(crate) riposte_ready: bool,
-    pub(crate) dodge_immune_until_us: u64,
     pub(crate) out_of_combat: bool,
     pub(crate) key_ready_us: u64,
     pub(crate) field: Option<super::effects::Field>,
@@ -174,7 +173,6 @@ impl crate::characters::OwnerState for State {
 
         if world {
             future(&mut self.key_ready_us, from, delta)?;
-            future(&mut self.dodge_immune_until_us, from, delta)?;
         }
         if object {
             future(&mut self.finnegan_wake_until_us, from, delta)?;

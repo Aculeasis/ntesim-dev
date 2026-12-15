@@ -144,7 +144,7 @@ pub(crate) struct ReplayControl {
     last_action_start_us: u64,
     cooldowns: ntesim_core::kernel::timing::ProjectedDeadlines<String>,
     chain: Option<(usize, Option<u64>)>,
-    owner_gates: Option<(u64, u64, u64)>,
+    owner_switch_gate: Option<u64>,
 }
 impl ReplayControl {
     pub(crate) fn suspend(actor: &mut crate::simulation::state::ActorRuntime) -> Self {
@@ -158,13 +158,9 @@ impl ReplayControl {
                 .character
                 .normal_chain_fields()
                 .map(|(stage, start)| (*stage, *start)),
-            owner_gates: match &actor.character {
-                RuntimeState::Blackbird(s) => Some((s.qte_switch_until_us, 0, 0)),
-                RuntimeState::Chaos(s) => Some((
-                    s.burst_switch_until_us,
-                    s.burst_immunity_until_us,
-                    s.verdict_immunity_until_us,
-                )),
+            owner_switch_gate: match &actor.character {
+                RuntimeState::Blackbird(s) => Some(s.qte_switch_until_us),
+                RuntimeState::Chaos(s) => Some(s.burst_switch_until_us),
                 _ => None,
             },
         }
@@ -178,13 +174,9 @@ impl ReplayControl {
         actor.switch_action_locked_until_us = self.switch_action_locked_until_us;
         actor.last_action_start_us = self.last_action_start_us;
         actor.ability_cooldowns = self.cooldowns;
-        match (&mut actor.character, self.owner_gates) {
-            (RuntimeState::Blackbird(s), Some((gate, _, _))) => s.qte_switch_until_us = gate,
-            (RuntimeState::Chaos(s), Some((gate, burst, verdict))) => {
-                s.burst_switch_until_us = gate;
-                s.burst_immunity_until_us = burst;
-                s.verdict_immunity_until_us = verdict;
-            }
+        match (&mut actor.character, self.owner_switch_gate) {
+            (RuntimeState::Blackbird(s), Some(gate)) => s.qte_switch_until_us = gate,
+            (RuntimeState::Chaos(s), Some(gate)) => s.burst_switch_until_us = gate,
             _ => {}
         }
         if let Some((stage, start)) = self.chain

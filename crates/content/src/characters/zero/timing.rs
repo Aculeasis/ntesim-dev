@@ -1,4 +1,4 @@
-//! Armed 046 player montage notify coordinates from the October Global export.
+//! Armed Zero (046) montage offsets in microseconds before hit pauses.
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::{
     GameActionCommand, GameDashDirection, GameScenarioRequest, PlayerInput, events::GameEventData,
@@ -202,9 +202,11 @@ fn cancel_unissued(queue: &mut EventQueue, action: Option<Action>, owner: usize,
 }
 
 pub(super) fn replace_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if ctx.request.uses_source_timing() && ctx.actor_index == ctx.active_actor_index {
-        let previous = ctx.actor.character.zero_mut()?.action;
-        cancel_unissued(ctx.queue, previous, ctx.actor_index, ctx.time_us);
+    if ctx.actor_index == ctx.active_actor_index {
+        let state = ctx.actor.character.zero_mut()?;
+        if ctx.request.uses_source_timing() {
+            cancel_unissued(ctx.queue, state.action, ctx.actor_index, ctx.time_us);
+        }
     }
     Ok(())
 }
@@ -226,12 +228,12 @@ pub(crate) fn committed_input(
     command: usize,
     input: PlayerInput,
 ) -> Result<(), String> {
+    let actor = &mut ctx.state.actors[owner];
+    let state = actor.character.zero_mut()?;
     if !ctx.request.uses_source_timing() {
         return Ok(());
     }
     let now = ctx.state.current_time_us;
-    let actor = &mut ctx.state.actors[owner];
-    let state = actor.character.zero_mut()?;
     let previous = state.action.take();
     if input == PlayerInput::Jump {
         cancel_unissued(ctx.queue, previous, owner, now);

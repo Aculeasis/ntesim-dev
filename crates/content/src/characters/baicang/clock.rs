@@ -127,11 +127,11 @@ pub(super) fn capture_dodge(
 
 fn pause(effect: &str) -> Option<(u64, u64, u32)> {
     Some(match effect {
-        "GE_Player_Cang_Melee1_Damage"
-        | "GE_Player_Cang_Melee2_Damage"
-        | "GE_Player_Cang_Melee5_Damage" => (0, 33_000, 100_000),
+        "GE_Player_Cang_Melee1_Damage" | "GE_Player_Cang_Melee2_Damage" => (0, 33_000, 100_000),
         "GE_Player_Cang_Melee3_Damage" => (40_000, 67_000, 100_000),
-        "GE_Player_Cang_Melee4_Damage" => (33_000, 33_000, 100_000),
+        "GE_Player_Cang_Melee4_Damage" | "GE_Player_Cang_Melee5_Damage" => {
+            (33_000, 33_000, 100_000)
+        }
         super::branches::BRANCH1_PACKET | super::branches::BRANCH1_1_PACKET => {
             (0, 100_000, 300_000)
         }

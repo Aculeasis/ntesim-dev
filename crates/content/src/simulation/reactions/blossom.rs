@@ -161,14 +161,12 @@ pub(in crate::simulation) fn settle_pistil(
         None
     };
     let snapshot = event.snapshot;
-    let mut base = base_with_intensity(
-        ReactionDamage::Blossom,
-        snapshot.level,
-        snapshot.cycle_intensity,
-    )?;
-    if event.is_copy {
-        base = base.mul(ExactFraction::new(3, 8)?)?;
-    }
+    let kind = if event.is_copy {
+        ReactionDamage::BlossomCopy
+    } else {
+        ReactionDamage::Blossom
+    };
+    let base = base_with_intensity(kind, snapshot.level, snapshot.cycle_intensity)?;
     let target_count = ctx.state.targets.len();
     let mut charge_eligible = false;
     let (element, damage_type) = match snapshot.element_key.as_str() {

@@ -1,6 +1,5 @@
-//! Consumed Global 2026-10-04 action tags, independent from input roles.
-//! Only configured actions of the supported owners are retained. Missing
-//! source rows remain missing; tags do not imply a primary button or a trigger.
+//! Native tags classify configured abilities independently of input slots.
+//! Missing rows stay unclassified. A tag alone cannot establish a trigger.
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::OnceLock};
 
@@ -96,11 +95,11 @@ pub const TAGS: &[AbilityTag] = &[
     },
     AbilityTag {
         ability_id: "GA_Chaos071_Skill",
-        tag: NativeTag::Melee,
+        tag: NativeTag::Skill,
     },
     AbilityTag {
         ability_id: "GA_Chaos071_UltraSkill",
-        tag: NativeTag::Melee,
+        tag: NativeTag::UltraSkill,
     },
     AbilityTag {
         ability_id: "GA_Chiichan073_Melee",
@@ -376,11 +375,11 @@ mod tests {
         assert_eq!(ids.len(), TAGS.len());
         assert_eq!(ids.len(), 78);
         let rows = &transport()["rows"];
-        for ability in ["GA_Chaos071_Skill", "GA_Chaos071_UltraSkill"] {
-            assert_eq!(
-                rows[ability]["AbilityGameplayTag"]["TagName"],
-                "Ability.Melee"
-            );
+        for (ability, tag) in [
+            ("GA_Chaos071_Skill", "Ability.Skill"),
+            ("GA_Chaos071_UltraSkill", "Ability.UltraSkill"),
+        ] {
+            assert_eq!(rows[ability]["AbilityGameplayTag"]["TagName"], tag);
         }
         assert_eq!(
             rows["GA_Mint019_Skill"]["AbilityGameplayTag"]["TagName"],

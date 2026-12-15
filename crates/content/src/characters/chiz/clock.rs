@@ -217,9 +217,10 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if stage != 0 {
         ctx.replace_native_primary_packet(effect)?;
     }
-    let mut emitted = vec![ctx.scope_primary_aoe_group(effect)?];
+    let mut emitted = vec![ctx.scope_primary_capped_aoe_group(effect, super::BOX_TARGET_CAP)?];
+    let hit_time = ctx.hit_time_us;
     for _ in &profile::HITS[stage][1..] {
-        emitted.push(ctx.schedule_native_aoe_group(effect, ctx.hit_time_us)?);
+        emitted.push(super::schedule_box(ctx, effect, hit_time)?);
     }
     let groups = emitted
         .into_iter()

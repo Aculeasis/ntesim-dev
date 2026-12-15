@@ -30,12 +30,13 @@ impl ActionPolicy for Kit {
         actor: &mut ActorRuntime,
         _input: crate::simulation::PlayerInput,
     ) -> Result<(), String> {
-        actor.character.shinku_mut()?.action = None;
+        let state = actor.character.shinku_mut()?;
+        state.action = None;
         Ok(())
     }
     fn select_source_ability(
         &self,
-        request: &GameScenarioRequest,
+        _request: &GameScenarioRequest,
         actor: &ActorRuntime,
         command: &mut crate::runtime_api::SourceAbility<'_>,
     ) -> Result<(), String> {
@@ -44,13 +45,6 @@ impl ActionPolicy for Kit {
             if command.ability_id == "GA_Shinku_Melee" {
                 command.recovery_us =
                     super::timing::Montage::normal(state, command.timestamp_us).recovery();
-            } else if command.ability_id == "GA_Shinku_UltraSkill" && !in_rage {
-                let is_boss = request.targets.first().is_some_and(|target| target.is_boss);
-                command.recovery_us = if is_boss {
-                    super::parameters::PARAMETERS.burst_boss_recovery_us
-                } else {
-                    super::parameters::PARAMETERS.burst_default_recovery_us
-                };
             } else if in_rage {
                 if command.ability_id == "GA_Shinku_Skill"
                     && state.has_full_fading_reason()

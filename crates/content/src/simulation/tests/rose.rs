@@ -644,13 +644,15 @@ fn rose_multi_target_nightmare_runs_two_legal_continuing_energy_cycles() {
         .iter()
         .filter(|hit| hit["target_index"] == 1)
         .collect::<Vec<_>>();
-    // Both Bursts apply five stacks to the untargeted dummy for fourteen
-    // ticks each. Normal attacks refresh the selected dummy's train only.
-    assert_eq!(other_target.len(), 28);
+    // Area Normals refresh both trains between the two Bursts.
+    assert_eq!(other_target.len(), 78);
+    let primary = ticks.iter().filter(|hit| hit["target_index"] == 0);
     assert!(
-        other_target
-            .iter()
-            .all(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"] == "GA_Lacrimosa_UltraSkill")
+        primary
+            .map(|hit| (&hit["time_us"], &hit["non_crit_damage"]))
+            .eq(other_target
+                .iter()
+                .map(|hit| (&hit["time_us"], &hit["non_crit_damage"])))
     );
     assert!(ticks.iter().any(|hit| hit["target_index"] == 0
         && crate::simulation::tests::support::hit_metadata(&report, hit)["action"]["ability_id"]

@@ -43,9 +43,5 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     state.normal_stage = 0;
     state.normal_started_us = None;
 
-    {
-        super::words::generate_word(ctx, super::awakenings::WordType::Bless, ctx.target_index)?;
-    }
-
     Ok(true)
 }

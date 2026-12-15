@@ -14,7 +14,8 @@ pub(crate) fn policy(
     let Some(owner_actor_index) = owner else {
         return Ok(None);
     };
-    Ok(Some(ScorchEnhancement {
+    let owner = state.actors[owner_actor_index].character.zankou()?;
+    Ok(owner.silent_sunset.then_some(ScorchEnhancement {
         owner_actor_index,
         stack_cap: 3,
     }))

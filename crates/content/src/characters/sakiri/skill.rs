@@ -1,4 +1,4 @@
-//! Preserved partial cast behavior; no additional game applicability is inferred.
+//! Sakiri direct damage requests, Burst grants and the selected A5 reset.
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::CastContext;
 use crate::simulation::{
@@ -6,6 +6,36 @@ use crate::simulation::{
     events::{GameEventData, ScheduledGameEvent},
 };
 use ntesim_core::execution::CausalPriority;
+
+type Contact = (&'static str, u64);
+
+// Each montage request owns its recipient cap and Energy/Cycle opportunity.
+// Caller-timed commands retain the authored coincident impact.
+fn train(ctx: &mut CastContext<'_>, primary: Contact, children: &[Contact]) -> Result<(), String> {
+    let source = ctx.request.uses_source_timing();
+    if source {
+        let recovery = ctx.actor.locked_until_us.saturating_sub(ctx.time_us);
+        ctx.set_primary_timing(primary.1, recovery)?;
+    }
+    if matches!(ctx.ability_id, "GA_Sagiri_Skill" | "GA_Sagiri_UltraSkill") {
+        super::control::preflight(ctx.hit_time_us)?;
+    }
+    ctx.scope_primary_capped_aoe_group(primary.0, super::MAX_TARGETS)?;
+    for &(effect, delay) in children {
+        let impact = if source {
+            ctx.time_us
+                .checked_add(delay)
+                .ok_or("Sakiri packet time overflow")?
+        } else {
+            ctx.hit_time_us
+        };
+        if effect == super::control::FLOAT_PACKET {
+            super::control::preflight(impact)?;
+        }
+        ctx.schedule_native_capped_aoe_packet(effect, impact, super::MAX_TARGETS)?;
+    }
+    Ok(())
+}
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let actor_config = ctx.config;
@@ -23,7 +53,10 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .map(|packet| packet.damage_effect_id.as_str());
         if packet_id == Some("GE_Player_Sagiri_AirAttack1_Damage") {
             ctx.actor.character.sakiri_mut()?.follow_up = None;
-            ctx.scope_primary_aoe("GE_Player_Sagiri_AirAttack1_Damage")?;
+            ctx.scope_primary_capped_aoe_group(
+                "GE_Player_Sagiri_AirAttack1_Damage",
+                super::MAX_TARGETS,
+            )?;
             return Ok(());
         } else {
             if packet_id != super::primary_packet(ability_id) {
@@ -38,32 +71,38 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             state.normal_stage = (stage + 1) % 5;
             state.normal_started_us = Some(ctx.time_us);
             super::timing::normal(ctx, stage, wraps_finisher)?;
-            let packets: &[&str] = match stage {
-                0 => &["GE_Player_Sagiri_Melee1_Damage"],
-                1 => &[
-                    "GE_Player_Sagiri_Melee2_Damage",
-                    "GE_Player_Sagiri_Melee3_Damage",
-                ],
-                2 => &[
-                    "GE_Player_Sagiri_Melee8_Damage",
-                    "GE_Player_Sagiri_Melee4_Damage",
-                ],
-                3 => &[
-                    "GE_Player_Sagiri_Melee5_Damage",
-                    "GE_Player_Sagiri_Melee5_Damage",
-                    "GE_Player_Sagiri_Melee5_Damage",
-                ],
-                _ => &[
-                    "GE_Player_Sagiri_Melee6_Damage",
-                    "GE_Player_Sagiri_Melee7_Damage",
-                ],
+            let (primary, children): (Contact, &[Contact]) = match stage {
+                0 => (
+                    (
+                        "GE_Player_Sagiri_Melee1_Damage",
+                        if wraps_finisher { 316_134 } else { 316_913 },
+                    ),
+                    &[],
+                ),
+                1 => (
+                    ("GE_Player_Sagiri_Melee2_Damage", 233_636),
+                    &[("GE_Player_Sagiri_Melee3_Damage", 399_254)],
+                ),
+                2 => (
+                    ("GE_Player_Sagiri_Melee8_Damage", 450_400),
+                    &[("GE_Player_Sagiri_Melee4_Damage", 483_333)],
+                ),
+                3 => (
+                    ("GE_Player_Sagiri_Melee5_Damage", 150_000),
+                    &[
+                        ("GE_Player_Sagiri_Melee5_Damage", 333_333),
+                        ("GE_Player_Sagiri_Melee5_Damage", 500_000),
+                    ],
+                ),
+                _ => (
+                    ("GE_Player_Sagiri_Melee6_Damage", 755_060),
+                    &[("GE_Player_Sagiri_Melee7_Damage", 799_300)],
+                ),
             };
             if stage != 0 {
-                ctx.replace_native_primary_packet(packets[0])?;
+                ctx.replace_native_primary_packet(primary.0)?;
             }
-            for packet in &packets[1..] {
-                ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
-            }
+            return train(ctx, primary, children);
         }
     } else {
         let state = ctx.actor.character.sakiri_mut()?;
@@ -76,92 +115,49 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             super::support::on_cast(ctx)?;
         }
     }
-    let (children, all_packets): (&[&str], &[&str]) = match ctx.ability_id {
-        "GA_Sagiri_Skill" => {
-            let packet_id = ctx
-                .packet_metadata
-                .map(|packet| packet.damage_effect_id.as_str());
-            if packet_id == Some("GE_Player_Sagiri_Skill3_Damage") {
-                (
-                    &[
-                        "GE_Player_Sagiri_Skill4_Damage",
-                        "GE_Player_Sagiri_Skill5_Damage",
-                    ],
-                    &[
-                        "GE_Player_Sagiri_Skill3_Damage",
-                        "GE_Player_Sagiri_Skill4_Damage",
-                        "GE_Player_Sagiri_Skill5_Damage",
-                    ],
-                )
-            } else {
-                (
-                    &["GE_Player_Sagiri_Skill2_Damage"],
-                    &[
-                        "GE_Player_Sagiri_Skill1_Damage",
-                        "GE_Player_Sagiri_Skill2_Damage",
-                    ],
-                )
-            }
-        }
-        "GA_Sagiri_UltraSkill" => (
-            &[
-                "GE_Player_Sagiri_UltraSkill1_Damage",
-                "GE_Player_Sagiri_UltraSkill1_Damage",
-                "GE_Player_Sagiri_UltraSkill1_Damage",
-                "GE_Player_Sagiri_UltraSkill1_Damage",
-                "GE_Player_Sagiri_UltraSkill2_Damage",
-            ],
-            &[
-                "GE_Player_Sagiri_UltraSkill1_Damage",
-                "GE_Player_Sagiri_UltraSkill1_Damage",
-                "GE_Player_Sagiri_UltraSkill1_Damage",
-                "GE_Player_Sagiri_UltraSkill1_Damage",
-                "GE_Player_Sagiri_UltraSkill1_Damage",
-                "GE_Player_Sagiri_UltraSkill2_Damage",
-            ],
-        ),
-        _ => (&[], &[]),
-    };
-    if !children.is_empty() {
+    if matches!(ability_id, "GA_Sagiri_Skill" | "GA_Sagiri_UltraSkill") {
         let packet_id = ctx
             .packet_metadata
             .map(|packet| packet.damage_effect_id.as_str());
-        let expected_primary = if ctx.ability_id == "GA_Sagiri_Skill"
-            && packet_id == Some("GE_Player_Sagiri_Skill3_Damage")
-        {
-            Some("GE_Player_Sagiri_Skill3_Damage")
-        } else {
-            super::primary_packet(ctx.ability_id)
-        };
-        if packet_id != expected_primary {
+        let airborne =
+            ability_id == "GA_Sagiri_Skill" && packet_id == Some("GE_Player_Sagiri_Skill3_Damage");
+        if !airborne && packet_id != super::primary_packet(ability_id) {
             return Err(
                 "Sakiri packet train requires the modeled first packet as its admitted primary"
                     .into(),
             );
         }
-        super::control::preflight(ctx)?;
-        for child in children {
-            ctx.schedule_native_child_packet(child, ctx.target_index, ctx.hit_time_us)?;
-        }
-        for target_index in 0..ctx.request.targets.len() {
-            if target_index == ctx.target_index {
-                continue;
+        if ability_id == "GA_Sagiri_Skill" {
+            super::timing::skill(ctx, airborne)?;
+            if airborne {
+                // Skill3 identifies the variant. The Skill5 request precedes it in Skill2.
+                return train(
+                    ctx,
+                    ("GE_Player_Sagiri_Skill3_Damage", 687_779),
+                    &[
+                        (super::control::FLOAT_PACKET, 1_433_755),
+                        ("GE_Player_Sagiri_Skill5_Damage", 122_752),
+                    ],
+                );
             }
-            for packet in all_packets {
-                ctx.schedule_native_child_packet(packet, target_index, ctx.hit_time_us)?;
-            }
+            return train(
+                ctx,
+                ("GE_Player_Sagiri_Skill1_Damage", 464_215),
+                &[("GE_Player_Sagiri_Skill2_Damage", 1_249_656)],
+            );
         }
-    }
-
-    if ability_id == "GA_Sagiri_Skill" {
-        let airborne = ctx
-            .packet_metadata
-            .is_some_and(|packet| packet.damage_effect_id == "GE_Player_Sagiri_Skill3_Damage");
-        super::timing::skill(ctx, airborne)?;
-    }
-
-    if ability_id == "GA_Sagiri_UltraSkill" {
         super::timing::burst(ctx)?;
+        train(
+            ctx,
+            ("GE_Player_Sagiri_UltraSkill1_Damage", 2_583_450),
+            &[
+                ("GE_Player_Sagiri_UltraSkill1_Damage", 2_716_527),
+                ("GE_Player_Sagiri_UltraSkill1_Damage", 2_850_084),
+                ("GE_Player_Sagiri_UltraSkill1_Damage", 2_983_022),
+                ("GE_Player_Sagiri_UltraSkill1_Damage", 3_116_353),
+                ("GE_Player_Sagiri_UltraSkill2_Damage", 3_283_418),
+            ],
+        )?;
         // Separate native ordinary and A4 carriers both use GetAtkBase.
         for a4 in [false, true] {
             if a4 && !actor_config.awakening.has_effect(4) {
@@ -193,11 +189,8 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Result<(), String> {
     super::control::on_hit(ctx)?;
     if !ctx.config.awakening.has_effect(5)
-        || ctx.ability_id != "GA_Sagiri_Skill"
-        || (!matches!(
-            ctx.damage_effect_id,
-            "GE_Player_Sagiri_Skill1_Damage" | "GE_Player_Sagiri_Skill4_Damage"
-        ))
+        || !super::control::floating_hit(ctx)
+        // The airborne interval remains the explicit success input for the floating task.
         || !ctx.target_airborne
         || !ctx
             .actor

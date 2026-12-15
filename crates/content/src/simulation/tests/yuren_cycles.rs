@@ -60,11 +60,12 @@ fn rainman_native_shields_keep_hp_thresholds_absorption_healing_and_refinements_
         (5, 18, 2313),
     ] {
         let mut req = request(tier, percent);
-        for (event, amount) in
-            req.incoming_damage_events
-                .iter_mut()
-                .zip([strengthened + 1, 1961, 1960, strengthened])
-        {
+        for (event, amount) in req.incoming_damage_events.iter_mut().zip([
+            strengthened + 1,
+            strengthened + 1,
+            1960,
+            strengthened,
+        ]) {
             event.delivered_damage = amount;
         }
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
@@ -75,10 +76,10 @@ fn rainman_native_shields_keep_hp_thresholds_absorption_healing_and_refinements_
         );
         let receipts = report["incoming_damage_receipts"].as_array().unwrap();
         assert_eq!(receipts.len(), 4);
-        // Native Skill at DEF1200 grants 1960. HP501 qualifies; equality500
-        // and below499 do not. Iroi's ordinary live-ATK heal later fills1000,
+        // Native Skill at DEF1200 grants 1960. HP501 and HP500 qualify.
+        // HP499 does not. Iroi's ordinary live-ATK heal later fills1000,
         // restoring eligibility at the fourth cast. Each shield is a snapshot.
-        for (index, capacity) in [strengthened, 1960, 1960, strengthened]
+        for (index, capacity) in [strengthened, strengthened, 1960, strengthened]
             .into_iter()
             .enumerate()
         {
@@ -117,7 +118,7 @@ fn rainman_joins_existing_shield_efficiency_in_one_additive_grant_zone() {
     for (event, amount) in req
         .incoming_damage_events
         .iter_mut()
-        .zip([2549, 2353, 2352, 2548])
+        .zip([2549, 2549, 2352, 2548])
     {
         event.delivered_damage = amount;
     }
@@ -135,7 +136,7 @@ fn rainman_joins_existing_shield_efficiency_in_one_additive_grant_zone() {
                 .sum()
         })
         .collect();
-    // 1960*(1+.20+.10)=2548. Equality and below remove only Rainman's .10.
-    assert_eq!(absorbed, [2548, 2352, 2352, 2548]);
+    // 1960*(1+.20+.10)=2548. Dropping below half removes only Rainman's .10.
+    assert_eq!(absorbed, [2548, 2548, 2352, 2548]);
     assert_eq!(report["final_actor_states"][0]["hp"], 1000);
 }

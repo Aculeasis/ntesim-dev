@@ -21,9 +21,7 @@ Each coordinate rounds to whole microseconds. Recovery occurs at the first repre
 
 ### Normal chain checks
 
-Independent Rust checks preserve two continuing trains, one/three-dummy
-counts and resources, exact early-input diagnostics and interrupted packets.
-The [continuing fixture](checks.md#continuing-kit-checks) runs nine chains per 100 s period, then repeats at +100 s. A0 with Raging Flames T1 and four-piece Street Boxer gives exact ATK 5949/2 and CR 49/100. The 234 packets leave 100 + 209/500 Energy with 301 overflow and 100 + 391/500 Cycle with 567 overflow. Aggregation and seeded replay preserve both ledgers. The packaged CLI and WASM check uses a narrower caller-timed scenario.
+In the [continuing rotation](checks.md#continuing-kit-checks), A0 Hathor with Raging Flames T1 and four-piece Street Boxer has 5949/2 ATK and 49/100 CRIT Rate. Nine chains per 100 s period give 234 packets over two periods.
 
 ## Tap Skill and Power
 
@@ -60,27 +58,22 @@ only one accepted unit in the first case pays 5 direct energy, independent of
 Charge Efficiency and teammate sharing; both later taps overflow at cap.
 Queries preserve complete seeded reports and direct native replay. The live source runner reaches the selected held Skill and Cyclone paths.
 
-Rust checks exact contacts/recovery/CD boundaries, notify-before-interruption
-causality, one/three-dummy resources, direct energy with Charge Efficiency 2
-and a living peer, capped gains/A5, death, field exit and kill ownership. Legal
-A0 native acceptance adds Tap at 0/20/40 and nine Normal chains from 2/11/22/31/
-42/51/60/69/78, repeated+100 without reset. It settles 252 packets in200 s with
-exact 5949/2 ATK and Street Boxer CR 49/100. Power finishes 6 from 12 requested,
-with 6 excess; only the first period's six accepted units pay 30 direct energy.
-Energy retains 100+103/250 with 382 overflow, Cycle 100+122/125 with 652 overflow.
-Native aggregation/seeded replay and JSON/binary adapter parity preserve these
-continuing ledgers. The Burst/Emergency model binds A3 against each hit recipient.
+Add taps at 0/20/40 s and start the nine chains at 2/11/22/31/42/51/60/69/78 s each period. Of 12 requested Power, only the first six fit, granting 30 direct Energy in the first period. See the [Normal and Tap totals](checks.md#continuing-kit-checks). The Burst/Emergency model binds A3 against each hit recipient.
 
 ## Gaze
 
 `hathor.gaze_v1` composes the Tap/Power
-model with intrinsic ordinary Gaze and selected A2. Each living dummy independently
-accumulates five unmarked seconds of declared proximity, then carries a nonrefreshing
+model with intrinsic ordinary Gaze and selected A2. Each [selected dummy](action-damage.md#recipients)
+accumulates five unmarked seconds of proximity, then carries a nonrefreshing
 five-second generation. Consumption/expiry requires a fresh five-second accumulation;
 field exit preserves both timers. Explicit proximity changes reset accumulation,
 while an existing generation retains its original expiry. Source/target death clears
-its generations without a natural-completion award. All deadlines use real time and
-stop scheduling beyond the authored horizon.
+its generations without a natural-completion award. The timers use World time.
+`Buff_Hathor_Gaze_AddSkill` starts a one-second periodic request
+without an immediate tick. `Buff_HathorAnger_Gaze_Stack` triggers at five stacks
+and removes one stack on its 1.2 s expiry. The continuous five-second interval
+is a model for sustained proximity. Native polling alignment and partial stack
+decay across a brief absence remain unresolved.
 
 Typed `dummy_combat_events` declare anonymous-dummy `attack_start` observations,
 with target and living party-recipient indices, or `proximity` eligibility changes.
@@ -89,14 +82,7 @@ no damage event follows. A2 alone pays one on natural expiry. Expiry precedes a
 same-time attack; a proximity change precedes accumulation completion. These inputs
 contain no enemy identity, skill definition, damage producer or autonomous AI.
 
-Rust checks independent targets, exact application/expiry/rearm boundaries, source
-and target death, a dead recipient, off-field source/recipient, selected A2/A5,
-cap overflow, invalid declarations and finite scheduling. Legal A0 native acceptance
-retains the 252-packet two 100 s Normal/Tap fixture and adds attack starts at 9.9,
-109.9 and 119.8 s. Only 9.9/119.8 consume;109.9 follows the continuing generation's
-expiry. Power requests 14, accepts 6 and records 8 excess; energy/Cycle keep the
-same exact continuing ledgers above. Aggregation, seeded replay and JSON/binary
-adapter checks preserve the request and receipts. See [Held Skill](#held-skill) for Five-Star Tracking.
+Adding attack starts at 9.9, 109.9 and 119.8 s to the [Normal and Tap rotation](#tap-skill-and-power) consumes Gaze only at 9.9 and 119.8 s. The mark has expired by 109.9 s. Of 14 Power requests, 6 fit and 8 overflow. Energy and Cycle totals stay unchanged. See [Held Skill](#held-skill) for Five-Star Tracking.
 
 ## Held Skill
 
@@ -132,33 +118,26 @@ tick may create a new generation; after release no ghost timer can do so.
 `incoming_dummy_sources` explicitly binds incoming event indices to anonymous
 dummy indices, retaining separate incoming HP/shield receipts and replay inputs.
 
-Rust checks exact 27-packet damage/resources/contact times, release/tick and
-CD thresholds, interruption/birth causality, A1 once/cap/field exit, never-refresh
-expiry/A2, zero-damage marking, incoming/start deduplication, actual shield contact,
-HP-cost exclusion and invalid inputs. Legal A0 native acceptance uses two 100 s
-periods with nine Normal chains, Tap0/40 and held 20, with an explicit attack start
-at 25.5, repeated+100. It retains 300 packets, including 34 actor ticks/20 End
-contacts; exact ATK 5949/2 and Street Boxer CR 49/100. Power requests 14, accepts 6
-and records 8 excess. Energy retains 100+9/100 with 433 overflow; Cycle retains
-100+227/500 with 737 overflow. Native aggregation/seeded replay and JSON/binary
-adapter checks preserve these continuing states. See [continuing checks](checks.md) for combined actions.
+In each 100 s period, keep nine Normal chains, tap at 0/40 s, hold at 20 s and declare an attack start at 25.5 s. Across both periods, 6 of 14 Power requests fit. Energy ends at 100 + 9/100 with 433 overflow and Cycle at 100 + 227/500 with 737 overflow. See [combined actions](checks.md#continuing-kit-checks) for the packet breakdown.
 
 ## Burst and Emergency
 
 `hathor.burst_emergency_v1` adds
 canonical100-energy Burst/CD 15, with the state event at 1.499991, two collision
 contacts 2.483287/2.883287 and landing 3.816348; recovery 4.530561. There is no
-immediate collision tick. Nonhybrid Emergency lasts8 World seconds from application.
+immediate collision tick. Emergency starts at the state event.
 It captures actual then-current accepted Power n as+.15*n base-ATK%, and the same
 owner stat provider supplies outgoing damage and live-source ATK queries. It never
 multiplies compiled final ATK by 1+.15*n or recomputes after Power loss. A late gain
 before the state marker counts; a rejected gain during Emergency cannot raise it.
 Source field exit/death ends the snapshot immediately.
 
-The optional `hathor.hybrid_emergency_v1` selects 5 s starting at initial Burst
-recovery. Explicit interruption after state application ends that animation and
-resumes 5 s from interruption. Only this admission timer suspends; cooldowns, Gaze,
-hits and real combat time continue. Actual state expiry removes ATK/A6/R6 before
+The simulator selects the hybrid duration from `Calc_Hathor_AngerActiveDuration`.
+The five-second countdown starts at initial Burst recovery, or at an earlier
+interruption after state application. A fresh uninterrupted cast therefore
+expires at 4.530561 + 5 = 9.530561 s. The [shared cinematic pause](../../shared/clocks-and-action-timing.md)
+also affects other World timers. The additional suspension through recovery
+applies only to Emergency. Actual state expiry removes ATK/A6/R6 before
 equal-time damage. An active Cyclone has a separate [ATK retention rule](transitions.md#cyclone-costs-and-stages).
 
 Power-generation requirements reject before entering the pool during Emergency,
@@ -170,13 +149,6 @@ adds .15 damage bonus when the particular recipient is non-Boss. A6 adds .30 CRI
 .10 DEF ignore only while the state is live. Private owner admission receives
 actual combat time, including at an equal-time expiry.
 
-Independent Rust checks cover n0/n2/n3 state snapshots, staticATK3000/base 1000
-producing3300, live-source agreement, exact recovery/CD/expiry, hybrid interruption,
-mark consumption/rejected gains/A5, field exit/death, mixed Boss/non-Boss hits and
-rank6 live zones. Legal A0 native two 100 s periods retain five Normal chains,
-Tap0/20, held 40, explicit start 45.5 and Burst50 per period. They emit202 contacts;
-exact compiled ATK 2974.5 becomes 4153.5 from Power 6/base 1310. Raging Flames Q
-uses one additive 1.35 zone with DEF .5/RES .8. Without Cyclone spending, final Power
-is 6 from 14 requests/8 excess, energy 22+341/500 with 132 overflow/200 spent, and
-Cycle 100+331/500 with 440 overflow. Native aggregation, seeded replay and JSON/
-binary adapter checks preserve those continuing states. This fixture isolates Power and Burst without spending Power on Cyclone.
+At 3,000 static ATK and 1,000 base ATK, two Power stacks give 3,300 ATK. At six Power and 1,310 base ATK, Emergency raises 2,974.5 to 4,153.5. Raging Flames applies a single 1.35 damage multiplier before DEF 0.5 and RES 0.8.
+
+Without Cyclone spending, two consecutive 100 s periods at A0 (five Normal chains, taps at 0/20 s, hold at 40 s, explicit start at 45.5 s and Burst at 50 s per period) give 202 contacts. Of 14 Power requests, 8 overflow and 6 remain. Energy ends at 22 + 341/500 with 132 overflow and 200 spent. Cycle ends at 100 + 331/500 with 440 overflow.

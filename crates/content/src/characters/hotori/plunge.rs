@@ -58,7 +58,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String
         packet,
         ExactFraction::new(1, 1)?.add(ExactFraction::from_ratio(input.height_bonus)?)?,
     )?;
-    ctx.scope_primary_aoe(packet)?;
+    ctx.scope_primary_capped_aoe_group(packet, super::TARGET_CAP)?;
     let jump_us = input
         .landing_delay_us
         .checked_add(if packet == TIME_STOP {

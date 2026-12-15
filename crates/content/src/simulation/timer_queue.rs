@@ -49,6 +49,7 @@ impl DomainQueue {
 pub(crate) struct EventHead {
     pub(crate) time_us: u64,
     pub(crate) kind: HeadKind,
+    pub(crate) priority: crate::execution::CausalPriority,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,7 +72,11 @@ impl EventHead {
             GameEventData::ResumeLiveEnergyWait => HeadKind::ResumeEnergyWait,
             _ => HeadKind::Other,
         };
-        Self { time_us, kind }
+        Self {
+            time_us,
+            kind,
+            priority: event.priority,
+        }
     }
 }
 

@@ -237,7 +237,7 @@ fn heavy_selector_keeps_the_normal_boundary_and_excludes_the_dodge_expiry_bounda
 }
 
 #[test]
-fn heavy_does_not_renew_dodge_immunity_or_offer_a_free_dodge_without_the_word_model() {
+fn heavy_preserves_incoming_damage_and_requires_paid_dodge() {
     let mut req = phase2_request();
     req.actions.clear();
     dodge(&mut req);

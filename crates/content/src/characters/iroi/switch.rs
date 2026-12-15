@@ -154,10 +154,7 @@ impl SwitchSubstitution for SheepSupport {
         )?);
         let metadata = std::sync::Arc::new(metadata);
 
-        for target_index in 0..request.targets.len() {
-            if ctx.state.targets[target_index].hp_current == 0 {
-                continue;
-            }
+        for target_index in super::sheep_targets(ctx.state) {
             *ctx.sequence += 1;
             ctx.queue
                 .push(crate::simulation::events::ScheduledGameEvent {

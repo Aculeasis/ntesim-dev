@@ -1,6 +1,6 @@
 # Critical rolls in the simulator
 
-For ordinary action packets, [scripts](../../NTE_DSL.md#options) default to random critical rolls and [structured requests](../../../openspec/specs/combat-execution/reference.md#request-boundary) require an explicit `stochastic_crit` policy. [Scorch](cycles-and-break.md#selected-adler-scorch-dependency) rolls independently of this policy.
+For ordinary action packets, [scripts](../../NTE_DSL.md#options) default to random critical rolls and [structured requests](../../../openspec/specs/combat-execution/reference.md#request-boundary) settle ordinary hits as noncritical unless `stochastic_crit` is enabled. [Scorch](cycles-and-break.md#selected-adler-scorch-dependency) rolls independently of this policy.
 
 ## Admission and eligibility
 
@@ -9,6 +9,8 @@ For ordinary action packets, [scripts](../../NTE_DSL.md#options) default to rand
 ## Draw order and endpoints
 
 For each eligible delivered hit with a rate strictly between zero and one, use the actor's PCG32 stream to draw uniformly from `[0, denominator)` by rejection sampling. A value below the numerator selects critical damage. Separate actors have independent streams. Zero and guaranteed critical rates consume no words. Neither do unlisted effects, rejected actions or hits pending beyond the [settled endpoint](../../../openspec/specs/script-execution/spec.md#requirement-flexible-stop-policy).
+
+The default script policy and Scorch both use selector `54 + slot` in separate RNG instances. Their counters advance separately, so a Scorch tick cannot shift an ordinary roll. The same seed, slot and raw draw index produce the same word in both streams. At 50% chance in each, seed 42 and slot 0 give two noncritical hits followed by a critical hit in both streams (the [first three words](seeded-randomness.md#algorithm-and-provenance) are odd, odd and even). This correlation matters when interpreting trial variance.
 
 ## Hit receipts and rounding
 

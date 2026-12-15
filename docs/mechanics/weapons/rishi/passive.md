@@ -46,8 +46,12 @@ The rank buff grants `GA_ForkTrigger_rishi` on input 18. The ability's activatio
 
 On `BUFF_EVENT_KILL_ALL_PLAYER`, the field requests a self-applied counter (`Buff_Fork_rishi_Skill_2`, cap six) and a reward (`Buff_Fork_rishi_Skill_3`, cap five). `Con_Fork_rishi1` tests the counter against five. `Cau_Fork_rishi1` reads `buff_rishi_energy` at the wearer's rank and supplies the basis to the reward's `ChargeExecution`. The tooltip supports five rewards for wearer defeats.
 
-Activation also grants `GA_ForkTrigger_rishi_RemoveSkill` on input 18 for up to 41 seconds. This ability removes the field and its own grant. Field finish also removes the grant. `GE_Fork_rishi_RemoveSkillCD` gives the press cooldown tag a two-second duration on activation, and the removal ability declares a three-second cooldown on that tag. Both abilities inherit pressed-input mode from `GA_TriggerGEBase`. The static assets are from the frozen client `bundle-v1` export.
+Activation also grants `GA_ForkTrigger_rishi_RemoveSkill` on input 18 for up to 41 seconds. This ability removes the field and its own grant. Field finish also removes the grant. `GE_Fork_rishi_RemoveSkillCD` gives the press cooldown tag a two-second duration on activation, and the removal ability declares a three-second cooldown on that tag.
+
+Both abilities inherit `GA_TriggerGEBase.ReleaseSkillMode` = `EInputTriggerSkillType::Input_Release`.
+The native input dispatcher's handling of this value is unverified. The
+simulator treats each `arc` command as an instantaneous input.
 
 ## Checks and calculations
 
-The [owner tests](../../../../crates/content/src/simulation/tests/rishi.rs) cover all five refinements, additive ATK, dismissal and expiry boundaries, defeat cap, attribution, off-field grants, pending callbacks after death, and reactivation at exactly 300 seconds. With 33% Charge Efficiency and zero starting carry, the modeled gains are 7 / 9 / 10 / 11 / 13 whole energy with carry 98 / 31 / 64 / 97 / 30 hundredths. That oracle checks the simulator's shared charge model.
+With 33% Charge Efficiency and zero starting carry, the modeled gains are 7 / 9 / 10 / 11 / 13 whole energy with carry 98 / 31 / 64 / 97 / 30 hundredths. See [grant timing and reactivation](../../../../crates/content/src/simulation/tests/rishi.rs) at exactly 300 s.

@@ -3,6 +3,15 @@ use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
 
+fn has_sympathetic_nerves(config: &crate::simulation::GameActorConfig) -> Result<bool, String> {
+    Ok(config.character_id == "character:1075"
+        && ntesim_data::skill_levels::breakthrough(
+            &config.character_id,
+            config.character_level,
+            config.character_max_level,
+        )? >= 4)
+}
+
 pub(crate) fn apply_team_heal(
     ctx: &mut CallbackContext<'_>,
     source_actor_index: usize,
@@ -62,7 +71,14 @@ fn apply_team_heal_atk(
         .actors
         .get(source_actor_index)
         .ok_or("Iroi healing source actor missing")?;
-    if source.hp == 0 || ctx.state.actors[recipient_actor_index].hp == 0 {
+    if source.hp == 0
+        || ctx.state.actors[recipient_actor_index].hp == 0
+        || source
+            .character
+            .iroi()?
+            .regressed_allies
+            .contains_key(&recipient_actor_index)
+    {
         return Ok(());
     }
     let base_heal = source_atk.mul(atk_ratio)?;
@@ -96,9 +112,7 @@ fn apply_team_heal_atk(
         }),
     });
 
-    if settlement.gross > 0
-        && ctx.request.actors[source_actor_index].character_id == "character:1075"
-    {
+    if settlement.gross > 0 && has_sympathetic_nerves(&ctx.request.actors[source_actor_index])? {
         let def_ignore = ExactFraction::new(1, 20)?;
         ctx.state.apply_buff(
             source_actor_index,
@@ -170,17 +184,20 @@ pub(crate) fn apply(
             )?;
         }
     }
-    state.apply_buff(
-        source_actor_index,
-        TimedBuffDeclaration::reset(
-            "Buff_Oneiroi_Passive2_DefIgnore",
-            "character:1075",
-            BuffRecipient::TeamAll,
-            duration_us,
-            BuffStackingScope::PerSource,
-            std::collections::BTreeMap::from([("def_ignore".into(), def_ignore)]),
-        ),
-    )?;
+    let passive = has_sympathetic_nerves(&ctx.request.actors[source_actor_index])?;
+    if passive {
+        state.apply_buff(
+            source_actor_index,
+            TimedBuffDeclaration::reset(
+                "Buff_Oneiroi_Passive2_DefIgnore",
+                "character:1075",
+                BuffRecipient::TeamAll,
+                duration_us,
+                BuffStackingScope::PerSource,
+                std::collections::BTreeMap::from([("def_ignore".into(), def_ignore)]),
+            ),
+        )?;
+    }
     trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ProcCallback".into(),
@@ -193,13 +210,13 @@ pub(crate) fn apply(
         energy_fanout: None,
         data: Some(GameEventPayload {
             atk_add: Some(atk_add),
-            def_ignore: Some(def_ignore),
+            def_ignore: passive.then_some(def_ignore),
             duration_us: Some(duration_us),
             ..Default::default()
         }),
     });
 
-    if let Some(a5_atk) = a5_atk_add {
+    if let Some(a5_atk) = a5_atk_add.filter(|_| passive) {
         state.apply_buff(
             source_actor_index,
             TimedBuffDeclaration::reset(

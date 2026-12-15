@@ -6,7 +6,7 @@ exclusive wearer. `DT_ForkItemData` binds it to
 
 ## Simulator behavior
 
-The simulator grants the wearer Healing Bonus for **50 seconds** when it accepts a Redirect Skill. The tooltip says **10 seconds**. The [client evidence](#client-evidence) explains the choice.
+The simulator grants the wearer Healing Bonus for **50 seconds** when it accepts a Redirect Skill. See the [duration discrepancy](#client-evidence).
 
 Recasting during the window leaves the original deadline unchanged. A new cast at expiry can grant a fresh instance before same-time callbacks. Switching preserves the deadline. Edgar's Wake reads Edgar's outgoing bonus on each tick, including ticks that heal an active ally.
 
@@ -42,20 +42,7 @@ ATK, and `HPMaxUp` adds to the wearer's HP percentage.
 
 ## Client evidence
 
-The October PC 1.4 refinement listeners `Buff_Fork_Castle_Lv1` through
-`Buff_Fork_Castle_Lv5` inherit infinite duration from `Buff_Fork_Base`.
-Each adds `Buff_Fork_Castle_Effect` to the wearer on
-`BUFF_EVENT_SKILL_REALFINISH` and removes it when the listener receives
-`BUFF_EVENT_FINISH`. The timed effect uses `HasDuration`, aggregates by
-source, caps at one stack, and has `NeverRefresh`. Its `Cau_Fork_Castle`
-calculation checks the wearer's refinement buff and reads `buff_Castle_HealUp`
-for the additive `HealUp` modifier.
-
-The timed effect's duration links to `CT_ForkBuff:buff_Crowbar_CD` and inherits
-a scalar of 1 from `Buff_Fork_Sub_Base`. That curve is 50 seconds at every
-tier. The tooltip curve is 10 seconds. The December 2 client tables retain
-both values and the same refinement listener references. The December
-acquisition lacks the effect asset, and live timing is unverified.
+The timed effect uses `buff_Crowbar_CD` at a scale of 1, giving 50 s. The tooltip reads the separate `buff_Castle_CD` curve. Ending the listener also removes the bonus. Live timing remains unverified.
 
 ## Checks and calculations
 

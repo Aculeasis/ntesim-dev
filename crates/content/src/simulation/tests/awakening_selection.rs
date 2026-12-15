@@ -65,7 +65,7 @@ fn selected_awakenings_bind_additional_owner_damage_and_crit_by_identity() {
         ("blackbird", true, vec![6], 1401, 4, 0, 1),
         ("blackbird", true, vec![4], 39228, 125, 0, 1),
         ("skia", false, vec![2], 150, 1, 1, 10),
-        ("skia", false, vec![3], 162, 1, 0, 1),
+        ("skia", false, vec![3], 150, 1, 0, 1),
         ("skia", false, vec![1, 4, 5], 162, 1, 0, 1),
         ("daffodil", false, vec![6], 3340, 37, 0, 1),
         ("daffodil", false, vec![1, 2, 4], 90, 1, 0, 1),
@@ -148,7 +148,7 @@ fn selected_awakenings_bind_additional_owner_damage_and_crit_by_identity() {
             req.relative_duration_us = 35_000_000;
         }
         let report = run_completed(&req);
-        // Skia applies her lock on the first contact. The next hit samples A3.
+        // Skia’s second contact samples A2 before the last hit applies the A3 lock.
         let first = &report["hit_receipts"][usize::from(owner == "skia")];
         assert_eq!(
             first["non_crit_damage"],

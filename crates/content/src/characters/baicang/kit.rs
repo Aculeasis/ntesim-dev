@@ -224,9 +224,6 @@ impl CharacterKit for Kit {
     ) -> Result<(), String> {
         super::clock::execute(ctx, owner, target)
     }
-    fn incoming_damage_immune(&self, actor: &ActorRuntime, now_us: u64) -> bool {
-        super::survival::is_actor_fatal_hit_immune(actor, now_us)
-    }
     fn intercept_fatal_hit(
         &self,
         ctx: &mut crate::runtime_api::IncomingHpContext<'_>,

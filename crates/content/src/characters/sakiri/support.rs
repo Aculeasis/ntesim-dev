@@ -35,5 +35,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Err("Sakiri Support requires QTE1 as its admitted primary packet".into());
     }
     super::timing::qte(ctx)?;
-    ctx.scope_primary_aoe(ENTRY.damage_effect_id)
+    ctx.scope_primary_capped_aoe_group(ENTRY.damage_effect_id, super::MAX_TARGETS)?;
+    Ok(())
 }

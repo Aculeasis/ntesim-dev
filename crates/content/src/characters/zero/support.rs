@@ -40,10 +40,11 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     } else {
         250_000
     };
-    ctx.scope_primary_aoe(ENTRY.damage_effect_id)?;
+    ctx.scope_primary_capped_aoe_group(ENTRY.damage_effect_id, super::TARGET_CAP)?;
     let follow_up_time = ctx
         .hit_time_us
         .checked_add(follow_up_delay)
         .ok_or("Zero Support follow-up deadline overflow")?;
-    ctx.schedule_native_aoe_packet(FOLLOW_UP, follow_up_time)
+    ctx.schedule_native_capped_aoe_packet(FOLLOW_UP, follow_up_time, super::TARGET_CAP)?;
+    Ok(())
 }

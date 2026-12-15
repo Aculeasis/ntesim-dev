@@ -55,7 +55,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     state.normal_stage = 0;
     state.normal_started_us = None;
     super::timing::riposte(ctx)?;
-    ctx.scope_primary_aoe(PACKET)?;
+    ctx.scope_primary_capped_aoe_group(PACKET, super::MAX_TARGETS)?;
     Ok(true)
 }
 

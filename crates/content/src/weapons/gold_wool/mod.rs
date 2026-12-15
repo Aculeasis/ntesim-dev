@@ -58,6 +58,12 @@ pub(crate) fn on_skill_finish(
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    if !matches!(
+        ctx.action_metadata.input_role,
+        Some(InputActionRole::RedirectSkill | InputActionRole::Ultimate)
+    ) {
+        return Ok(());
+    }
     for proc in &ctx.config.gear_procs {
         if let GearProcConfig::GoldWool {
             crit_damage_bonus,
@@ -65,21 +71,11 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             ..
         } = proc
         {
-            let realfinish = crate::registry::skill_gear_trigger_on_finish(ctx.request, ctx.config);
-            if realfinish && ctx.action_metadata.input_role == Some(InputActionRole::RedirectSkill)
-            {
-                continue;
-            }
-            if matches!(
-                ctx.action_metadata.input_role,
-                Some(InputActionRole::RedirectSkill | InputActionRole::Ultimate)
-            ) {
-                let grant = grant(ctx.actor_index, *crit_damage_bonus, *duration_us)?;
-                crate::gear::schedule_cast_buff(
-                    ctx,
-                    crate::callbacks::ContentEvent::TimedBuffGrant(Box::new(grant)),
-                )?;
-            }
+            let grant = grant(ctx.actor_index, *crit_damage_bonus, *duration_us)?;
+            crate::gear::schedule_cast_buff(
+                ctx,
+                crate::callbacks::ContentEvent::TimedBuffGrant(Box::new(grant)),
+            )?;
         }
     }
     Ok(())

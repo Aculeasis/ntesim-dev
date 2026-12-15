@@ -242,13 +242,20 @@ pub(crate) fn impulse(
     {
         return Ok(());
     }
+    let mut remaining = super::parameters::BOX_TARGET_CAP;
     for target in 0..ctx.state.targets.len() {
-        if ctx.state.targets[target].hp_current == 0
-            || !ctx.state.actors[owner]
-                .character
-                .zankou_mut()?
-                .a5_targets
-                .insert(target)
+        if remaining == 0 {
+            break;
+        }
+        if ctx.state.targets[target].hp_current == 0 {
+            continue;
+        }
+        remaining -= 1;
+        if !ctx.state.actors[owner]
+            .character
+            .zankou_mut()?
+            .a5_targets
+            .insert(target)
         {
             continue;
         }

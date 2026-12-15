@@ -461,6 +461,12 @@ fn dispatch_critical_dodge(
         queue: ctx.queue,
         sequence: ctx.sequence,
     };
+    // Buff_ExtremeEvade grants a flat 15 on begin, after the scaled dash spend.
+    if cast.actor.character.kit().is_some()
+        && let Some(stamina) = cast.stamina.as_deref_mut()
+    {
+        stamina.restore(super::ExactFraction::new(15, 1)?)?;
+    }
     crate::registry::on_critical_dodge(&mut cast)?;
     crate::weapons::thief_candy::on_critical_dodge(&mut cast)?;
     Ok(())

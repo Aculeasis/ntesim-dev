@@ -1,7 +1,11 @@
 # Voice of the Voyager
 
 `weapon:fork_GoldRecord` is an S-rank Plasma Arc (Orange, Group Three).
-The source lists Linko (`1072`) in `ExclusiveCharacterIDArray`. The simulator validates Plasma group compatibility. The list’s native equip and cosmetic semantics remain unverified. It debuted in the September 9, 2026 Soundscape Special
+The item row lists Linko (`1072`) in
+`ExclusiveCharacterIDArray`. Its `ExclusiveDesc` points to `ST_UI_J/ForkTips_9`,
+which describes a weapon skin change in English and Chinese.
+`DT_ForkWeaponDataTable.fork_GoldRecord` binds the visual effects to Linko.
+The simulator validates Plasma group compatibility. It debuted in the September 9, 2026 Soundscape Special
 Arc Research Program. [Official release notice](https://nte.perfectworld.com/en/article/news/gamenews/20260908/263947.html)
 
 ## Simulator behavior
@@ -68,7 +72,7 @@ adds the Arc's Base ATK to the wearer's Base ATK.
 
 ## Client evidence
 
-The October PC 1.4 assets `Buff_Fork_GoldRecord_Lv1` through `Lv5` add
+All five ranks add
 `AtkUp` and add `CritDamageBase` separately for `State.Damage.QTE` and
 `Ability.Player.Linko.XiaozhenDamage`. The December Linko exports show the
 latter tag on four Synced Strike damage effects: `GE_Player_Radio072_LTE_Damage`,

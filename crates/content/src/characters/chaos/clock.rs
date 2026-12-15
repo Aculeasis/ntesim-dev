@@ -138,7 +138,6 @@ fn project(
     if matches!(action.kind, Kind::Burst) {
         let state = actor.character.chaos_mut()?;
         state.burst_switch_until_us = deadline(super::form::SWITCH_LOCK_US)?;
-        state.burst_immunity_until_us = deadline(super::form::IMMUNITY_END_US)?;
     }
     if matches!(action.kind, Kind::Skill) {
         actor.ability_cooldowns.insert(
@@ -146,14 +145,6 @@ fn project(
             deadline(profile::SKILL_CD_MARKER)?
                 .checked_add(15_000_000)
                 .ok_or("Chaos Skill cooldown overflow")?,
-        );
-    }
-    if matches!(action.kind, Kind::VerdictFull(..)) {
-        actor.character.chaos_mut()?.verdict_immunity_until_us = actor.locked_until_us.min(
-            action
-                .start
-                .checked_add(1_100_000)
-                .ok_or("Chaos Verdict immunity overflow")?,
         );
     }
     queue.replace(events);
@@ -303,7 +294,6 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
 pub(crate) fn exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
     let state = ctx.state.actors[owner].character.chaos_mut()?;
     state.verdict = None;
-    state.verdict_immunity_until_us = 0;
     state.entry_normal_ready = false;
     state.riposte_ready = false;
     if let Some(clock) = &mut ctx.state.actors[owner].character.chaos_mut()?.clock
@@ -385,8 +375,6 @@ pub(crate) fn interrupt(
     state.normal_stage = 0;
     state.normal_started_us = None;
     state.burst_switch_until_us = now;
-    state.burst_immunity_until_us = now;
-    state.verdict_immunity_until_us = now;
     state.verdict = None;
     state.entry_normal_ready = false;
     state.riposte_ready = false;

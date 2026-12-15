@@ -18,6 +18,9 @@ fn request(tier: u32) -> GameScenarioRequest {
     req.actors[0].static_stats.damage_bonus = Ratio::zero();
     req.actors[0].static_stats.elemental_bonus = Ratio::zero();
     req.actors[0].static_stats.elemental_bonuses.clear();
+    // First Burst and six Normal chains deal 4999 + 6 × 2586 = 20515.
+    req.targets[3].hp_max = 22_000;
+    req.targets[3].hp_current = 22_000;
     req
 }
 
@@ -94,8 +97,15 @@ fn be_happy_continuing_spread_defeats_share_one_cooldown_and_heal_only_the_weare
             .iter()
             .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Skia_UltraSkill2_Damage")
             .collect();
-        assert_eq!(bites.len(), 6);
-        assert!(bites.iter().all(|hit| hit["target_index"] == 0));
+        assert_eq!(bites.len(), 9);
+        assert_eq!(
+            bites.iter().filter(|hit| hit["target_index"] == 3).count(),
+            3
+        );
+        assert_eq!(
+            bites.iter().filter(|hit| hit["target_index"] == 0).count(),
+            6
+        );
         let replay: GameScenarioRequest =
             serde_json::from_value(serde_json::to_value(&req).unwrap()).unwrap();
         assert_eq!(
@@ -103,10 +113,10 @@ fn be_happy_continuing_spread_defeats_share_one_cooldown_and_heal_only_the_weare
             run_game_scenario(&replay, &ExecutionLimits::default()).unwrap()
         );
         // A variant replaces one simultaneous defeat with a near-surviving
-        // target: 5805 - 2*2902 = 1HP, which must not create a third heal.
+        // target: 25515 - 20515 - 4999 = 1HP, which must not create a third heal.
         let mut nonfatal = req.clone();
-        nonfatal.targets[2].hp_max = 5805;
-        nonfatal.targets[2].hp_current = 5805;
+        nonfatal.targets[2].hp_max = 25_515;
+        nonfatal.targets[2].hp_current = 25_515;
         let report = run_completed(&nonfatal);
         assert_eq!(spreads(&report, second_spread), [0, 2, 3]);
         assert_eq!(report["final_target_states"][2]["hp_current"], 1);

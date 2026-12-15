@@ -22,8 +22,17 @@ Consumed action identities and purchase prerequisites come from typed Rust
 `character_actions`; the original configuration export is cache-only.
 Typed character definitions and action
 ownership must match. Damage IDs use the existing checked ASCII
-native lookup, and duplicate canonical selections fail. Selected rows must
-belong to that ability through `GAName`; selection order is retained.
+native lookup, and duplicate canonical selections fail. The CLI checks
+`GAName` in the typed row and retains selection order. The
+[owner packet projector](native-action-projection.md#reviewed-owner-packet-identities)
+also accepts declared child relationships.
+
+Some typed rows carry a modeled owner. For example, `GAName = None` for
+`GE_Reaction_3_new_1057_Damage`. The typed row binds
+[Akane's Perfect Pitch](../characters/akane/action-damage.md) to
+`GA_Akane_Skill`. Its constant ATK rate is 1.5 at all thirteen coordinates.
+The typed binding alone cannot establish that casting the Skill triggers
+this packet.
 
 `GAName` alone does not prove an owner branch is executable. Retained rows
 serve existing dispatch, Support or explicit packet/callback boundaries;
@@ -33,9 +42,13 @@ Effect-class asset paths and mapping indices are omitted: no simulation
 consumer used them. Their original export and source identity remain cache-only.
 Damage row identity and `GAName` ownership still bind each selected coefficient.
 
+## Damage categories
+
+Common packet categories include `A` (Normal, hold, branch and switch), `E` (Skill), `Q` (Burst), `H` (Support), `X` (plunge) and `Z` (Critical Riposte). Use the packet's category even when it differs from the initiating action.
+
 ## Values and unknowns
 
-Each selected row retains native damage type/category and exact nonnegative
+Each selected row reports the typed damage type and category and exact nonnegative
 fractions for `ChargeAdd`, `UnbalValue` and `FixedCritRate`.
 The scalar report omits `HeterochromeAdd`, `StroyBlanceGERate` and destruction/impulse fields. The [Cycle model](cycles-and-break.md) consumes eligible `HeterochromeAdd` values independently.
 Every value of the selected `AtkRateBaseArray`, `DefRateBaseArray` and

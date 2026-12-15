@@ -208,6 +208,7 @@ pub(crate) struct SinglePacketSupport {
     pub(crate) entry: SupportEntry,
     pub(crate) switch_gate_us: u64,
     pub(crate) connected_pause_us: u64,
+    pub(crate) target_cap: usize,
 }
 
 impl SinglePacketSupport {
@@ -229,7 +230,32 @@ impl SinglePacketSupport {
             },
             switch_gate_us,
             connected_pause_us,
+            target_cap: usize::MAX,
         }
+    }
+
+    pub(crate) const fn with_target_cap(mut self, target_cap: usize) -> Self {
+        self.target_cap = target_cap;
+        self
+    }
+
+    /// Switch delivery already expands the Support packet in the registry.
+    pub(crate) fn scope_explicit_cast(
+        &self,
+        ctx: &mut crate::runtime_api::CastContext<'_>,
+    ) -> Result<(), String> {
+        if ctx.ability_id == self.entry.ability_id
+            && matches!(
+                ctx.request.actions.get(ctx.command_index),
+                Some(crate::simulation::GameActionCommand::InvokeAbility { .. })
+            )
+            && ctx
+                .packet_metadata
+                .is_some_and(|packet| packet.damage_effect_id == self.entry.damage_effect_id)
+        {
+            ctx.scope_primary_capped_aoe_group(self.entry.damage_effect_id, self.target_cap)?;
+        }
+        Ok(())
     }
 }
 

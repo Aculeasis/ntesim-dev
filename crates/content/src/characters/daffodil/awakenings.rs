@@ -6,7 +6,6 @@ use crate::simulation::ExactFraction;
 pub(crate) struct State {
     pub(crate) clock: Option<Box<super::clock::Clock>>,
     pub(crate) riposte_ready: bool,
-    pub(crate) dodge_immune_until_us: u64,
     pub(crate) resonance_stacks: u8,
     pub(crate) skill_captures: std::collections::BTreeMap<usize, u8>,
     pub(crate) insight_until_us: u64,
@@ -62,7 +61,13 @@ pub(crate) fn damage_bonus(
 
     dmg_bonus = general_modifiers(ctx.actor, ctx.time_us, dmg_bonus)?;
 
-    if super::phantom::damage_bonus_applies(ctx) {
+    if super::phantom::is_step_hit(ctx)
+        && ntesim_data::skill_levels::breakthrough(
+            &actor_config.character_id,
+            actor_config.character_level,
+            actor_config.character_max_level,
+        )? >= 4
+    {
         dmg_bonus = dmg_bonus.add_damage(PARAMETERS.phantom_step_damage_bonus)?;
     }
 
@@ -110,7 +115,6 @@ impl crate::characters::OwnerState for State {
         use crate::simulation::timer_state::future;
 
         if world {
-            future(&mut self.dodge_immune_until_us, from, delta)?;
             if let Some(deadline) = &mut self.phantom.expires_at_us {
                 future(deadline, from, delta)?;
             }

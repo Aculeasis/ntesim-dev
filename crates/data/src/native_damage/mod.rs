@@ -129,6 +129,7 @@ enum SourceCategory {
     A,
     E,
     H,
+    P,
     Q,
     R,
     X,
@@ -141,6 +142,7 @@ impl SourceCategory {
             Self::A => "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A",
             Self::E => "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E",
             Self::H => "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_H",
+            Self::P => "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_P",
             Self::Q => "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Q",
             Self::R => "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_R",
             Self::X => "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_X",
@@ -366,7 +368,12 @@ mod tests {
             };
             assert_eq!(row.as_object().unwrap().len(), expected);
             for field in ["AtkRateBaseArray", "DefRateBaseArray", "HPRateBaseArray"] {
-                assert!(matches!(row[field].as_array().unwrap().len(), 0 | 13));
+                let len = row[field].as_array().unwrap().len();
+                if id == "GE_Player_Lacrimosa_AnHunZhouTwo_Damage" && field == "AtkRateBaseArray" {
+                    assert_eq!(len, 15);
+                } else {
+                    assert!(matches!(len, 0 | 13), "{id} {field}");
+                }
             }
         }
         let mint = &rows["GE_Player_Mint_Skill1_Damage_New"];

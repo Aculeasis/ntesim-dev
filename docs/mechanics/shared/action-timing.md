@@ -10,7 +10,7 @@ Consecutive authored actions use the owner's transition for the next input. This
 
 The separate swap setting models a possible difference in input latency. Whether the client waits for server confirmation on a swap remains unverified in NTE.
 
-Bind a playable ability and section to its montage, notify and input condition. Record the source version, offset, clock and eligibility. Use separate values for contact, input buffering, transition, switch lock and cinematic release. The simulated deadline can be stored in exact microseconds even when its client binding is provisional. Treat video timings as approximate observations and include contact pause only where the model has already reached its cause.
+Bind a playable ability and section to its montage, notify and input condition. Record the offset, clock and eligibility. Use separate values for contact, input buffering, transition, switch lock and cinematic release. The simulated deadline can be stored in exact microseconds even when its client binding is provisional. Treat video timings as approximate observations and include contact pause only where the model has already reached its cause.
 
 A grounded Normal transition requires the corresponding next ground section. An authored plunge can share that Normal's ability ID and still has its own landing input. Its press uses ordinary recovery until an owner-specific transition into plunge is established.
 
@@ -21,6 +21,10 @@ Each eligible Redirect Skill variant has a separate source timing coordinate for
 An admitted early switch ends the outgoing character's field time while its original Skill can still issue pending requests. Issued effects keep their normal timing, ownership, targeting and cost settlement. Field-exit transitions for field-only effects and owner-specific termination conditions still apply. The model preserves concurrent work on the existing combat-time axis, with the original owner subject to genuine interruption or defeat.
 
 Chiz held Skills and their buffered Full Grain tap, Iroi's held Transform, Linko's Redirects and Skia's under-roof E keep their prior rules. Lacrimosa's five Devilish Gift selections retain their switch binding to the extracted 250 ms transformation marker. Morning Tomato uses the provisional Jump-derived rule.
+
+## Caller-timed Normal chains
+
+For research inputs using this convention, each stage delivers its packets in order at the caller's primary impact time. The chain loops after the last stage. A different admitted ability, field exit or more than two seconds between input starts resets it. A same-actor switch or a gap of exactly two seconds preserves it. This convention leaves native buffering, travel and packet spacing unresolved.
 
 ## Action timing specification
 

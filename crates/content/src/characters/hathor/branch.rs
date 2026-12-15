@@ -426,10 +426,7 @@ fn deliver(
         return Ok(None);
     };
     let mut events = Vec::new();
-    for target_index in 0..ctx.state.targets.len() {
-        if ctx.state.targets[target_index].hp_current == 0 {
-            continue;
-        }
+    for target_index in super::box_targets(&ctx.state.targets, ctx.request.aim_target(command)) {
         crate::runtime_api::increment_sequence(ctx.sequence)?;
         events.push(ScheduledGameEvent {
             time_us: impact,

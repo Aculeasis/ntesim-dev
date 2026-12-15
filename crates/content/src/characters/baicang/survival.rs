@@ -1,5 +1,4 @@
 use crate::simulation::GameScenarioRequest;
-use crate::simulation::state::ActorRuntime;
 
 pub(crate) fn execute_owner(
     request: &GameScenarioRequest,
@@ -29,10 +28,6 @@ pub(crate) fn execute_owner(
     })
 }
 
-pub(crate) fn is_actor_fatal_hit_immune(actor: &ActorRuntime, now_us: u64) -> bool {
-    matches!(&actor.character, crate::characters::RuntimeState::Baicang(field) if field.fatal_hit_immune_until_us > now_us || field.dodge_immune_until_us > now_us)
-}
-
 pub(crate) fn intercept_fatal_hit(
     ctx: &mut crate::runtime_api::IncomingHpContext<'_>,
     vitals: &mut ntesim_core::state::VitalState,
@@ -50,7 +45,6 @@ pub(crate) fn intercept_fatal_hit(
         if baicang.fatal_hit_armed {
             baicang.fatal_hit_armed = false;
             baicang.fatal_hit_debt_total = baicang.fatal_hit_debt_total.saturating_add(residual);
-            baicang.fatal_hit_immune_until_us = now_us.saturating_add(3_000_000);
             let old_end = baicang.domain_until_us;
             let shortened_end = now_us.saturating_add(3_000_000);
             baicang.domain_until_us = old_end.min(shortened_end);

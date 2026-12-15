@@ -87,7 +87,6 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
             | "B_Melee1_Damage"
             | "B_Melee2_Damage"
             | "B_Melee3_Damage"
-            | "B_Melee3_1_Damage"
             | "B_Melee3_Explode_Damage"
             | "B_Melee4_Damage"
             | "B_Melee5_Damage"
@@ -271,13 +270,9 @@ impl NightmareApplication {
                 research_metadata: None,
             },
         )?;
-        let (mut packet, ga_name) =
+        let (packet, ga_name) =
             crate::simulation::metadata::cached_packet_by_id(&request.content_id, tables, effect)?;
-        packet
-            .semantic_tags
-            .insert(crate::characters::packet_semantics::DOT_DAMAGE_TAG.to_owned());
         let provenance = Some(MetadataProvenance::Modeled);
-        packet.semantic_provenance = provenance.clone();
         Ok(Self {
             actor_index,
             command_index,

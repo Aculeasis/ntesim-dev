@@ -17,6 +17,10 @@ Use fractions: `20% = 0.20`, a `154.2% ATK` coefficient is `1.542`, and `150% CR
 | [Reactions](reaction-and-break-harness.md), [enemies](incoming-damage-harness.md) | Explicit reaction/break harness and incoming damage; harness values are not native defaults |
 | [Exact arithmetic](exact-scaling-arithmetic.md) | Rational evaluation and declared final quantization |
 
+`DT_AttributeStaticData` and the English and Chinese `ST_Attribute` entries distinguish `DefIgnore` (Penetration, 防御无视) from `DamagePenetratePsyche` (Psyche Resistance Penetration, 魂属性异能抗性穿透). `DamageUpPsycheBase` and `DamageUpPsychicallyBase` correspond to Psyche and Mental respectively. `GE_DamageBase.Executions` delegates to the native `DamageExecutionCalculation`. The labels identify the channels but leave their arithmetic open.
+
+`DT_SkillFightPropLimit` lists `AtkUp` bounds of −90% to +900% and `HealUp` and `HealBeUp` bounds of −90% to +300%. Which consumers apply these limits and when remains uncertain. The simulator retains its explicit zone policies below.
+
 ## 1. Add within a zone; multiply between zones
 
 Resolve eligible active contributions under their stacking policy first, then sum each stat/zone. Reapplication does not automatically create another contribution. Do not infer an independent multiplier from the words "increases" or "%".
@@ -54,6 +58,8 @@ B = sum(stat_i × coefficient_i) + flat_damage
 Weapon ATK is base ATK; module flat ATK is not. A support buff calculated from the source's base ATK enters the recipient's flat layer after its explicit cap, if any. A conversion uses its explicitly named source stat and capture time; do not guess base versus final.
 
 A compiled static ATK already includes gear: a live `p` ATK% buff adds `base_atk × p`, so `ATK_live = ATK_static + base_atk × p + live_flat`. Never apply `ATK_static × (1 + p)` or apply static gear again. Analogous percentage rules hold for HP and DEF where the runtime adapter supports them.
+
+A structured actor with only total DEF can supply that total plus live flat additions. A nonzero DEF percentage requires `base_def` when read for damage, shields or incoming mitigation. Inspection leaves that value unavailable. For example, with 1,000 base DEF and 600 flat DEF, the active [A Time Will Come](../weapons/koinobori/passive.md) T1 bonus adds 100 DEF. Multiplying the 1,600 total by 1.10 would overstate DEF by 60.
 
 Equipment oracle: `base_atk = 620 + 474 = 1094`, `AtkUp = 0.45 + 0.375 = 0.825`, `AtkAdd = 420`; **ATK = 2416.55**. A new 20% ATK buff gives **2635.35**, not 2899.86. Six authored ATK% additions of 9% give **54%**, not `1.09^6 − 1`.
 
@@ -128,11 +134,11 @@ M_stain = stain_base_multiplier × E(CI)  when Stain applies; otherwise 1
 D_cycle = B_reaction(level) × Q(CI) × C × F_def × F_res × eligible_reaction_factors
 ```
 
-Stain applies to **Lakshana/Psyche**, not Cosmos/Psyche. Its baseline multiplier is **1.2**; an evidenced enhancement may replace that base (Blackbird's frozen tooltip specifies 30%, hence a candidate base of 1.3). At baseline CI 108, `M_stain=1.29`; the 7.5% intensity tooltip is relative to the 1.2 base, not total damage gain. Keep it out of `M_bonus` and do not apply it twice. Its CI owner/capture policy remains a reviewed hypothesis (see the review), not an automatic highest-team-CI rule.
+[Stain](cycles-and-break.md#stain) applies to Lakshana and Psyche. The simulator reads the damage actor's live CI and applies one separate multiplier. At CI 108, `E(CI)=1.075` gives `M_stain=1.29` with the baseline 1.2 or `1.3975` with Blackbird's enhanced 1.3.
 
 Baseline reaction rules: Blossom and Nova cannot crit; Scorch uses fixed 50 and the owner's CD; Nova is Mental and bypasses DEF. Base damage is reaction- and level-specific, not ordinary ATK scaling. Select element, owner, CI, defense/resistance ignore and other factors under an explicit reaction policy. Do not automatically reuse ordinary DMG/elemental/Mental bonuses: the published reaction guide excludes console Mental bonus from Nova. Enhancement/final/special applicability needs owner evidence.
 
-The research helpers expose `hexed_fraction = 1.2 × E(CI) − 1`; treating it as a fraction of the triggering hit is a candidate, not native follow-up execution. Hexed needs its own packet/eligibility/rounding policy. Remora/Charge/Discord are not generic level-scaled damage packets. [Reaction harness](reaction-and-break-harness.md) defaults and caller-selected triggers do not establish these game mechanics.
+The research helpers expose `hexed_fraction = 1.2 × E(CI) − 1`. The [Hexed model](cycles-and-break.md#hexed) applies this baseline fraction to eligible applied HP loss and rounds the follow-up separately. Remora/Charge/Discord are not generic level-scaled damage packets. [Reaction harness](reaction-and-break-harness.md) defaults and caller-selected triggers do not establish these game mechanics.
 
 The floating CI/Stain/Hexed helpers reject negative or nonfinite CI and return checked results; an invalid intensity cannot become a neutral multiplier. Stain base multipliers must also be finite and nonnegative, and an overflowing factor is rejected.
 

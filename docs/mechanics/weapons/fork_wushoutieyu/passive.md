@@ -30,8 +30,6 @@ The effect of overlapping tag requirements remains unverified.
 
 > Increases Lakshana DMG by `{3}`. Increases the wearer's Redirect Skill and Ultimate DMG by `{0}` for `{1}`s after casting Ultimate. Increases the wearer’s Redirect Skill DMG by `{2}` per cast while active, up to 2 stacks.
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
-
 | Rank | buff_wushoutieyu_Up | buff_wushoutieyu_CD | buff_wushoutieyu_Up2 | buff_wushoutieyu_UpLakshana |
 | --- | --- | --- | --- | --- |
 | T1 | 10.00% | 10 s | 5.00% | 15.00% |

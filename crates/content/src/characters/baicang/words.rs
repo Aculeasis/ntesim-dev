@@ -35,6 +35,7 @@ pub(crate) fn on_connected_hit(ctx: &mut CastContext<'_>) -> Result<(), String> 
         | super::branches::BRANCH2_PACKET
         | super::branches::BRANCH1_1_PACKET
         | super::branches::BRANCH2_1_PACKET => None,
+        super::riposte::PACKET_ID => Some(super::awakenings::WordType::Bless),
         "GE_Player_Cang_SkillA_Damage"
         | "GE_Player_Cang_SkillA_Damage2"
         | super::etd::SKIA_PACKET
@@ -368,19 +369,22 @@ pub(crate) fn activate_single_word_in_domain(
                         ),
                     });
             }
-            // Damage at +1.2s to ALL living targets (AoE)
+            // The ground Word uses the same range as Such Crime, even if its mark died.
             let hit_time_us = time_us.saturating_add(1_200_000);
-            for t_idx in 0..ctx.targets.len() {
-                if ctx.targets[t_idx].hp_current > 0 {
-                    schedule_word_hit(
-                        ctx,
-                        command_index,
-                        WORD_B_PACKET,
-                        t_idx,
-                        hit_time_us,
-                        array_index,
-                    )?;
-                }
+            let targets = ctx.targets;
+            for recipient in std::iter::once(target_index)
+                .chain((0..targets.len()).filter(|&i| i != target_index))
+                .filter(|&i| targets[i].hp_current > 0)
+                .take(super::timing::SKILL_TARGET_CAP)
+            {
+                schedule_word_hit(
+                    ctx,
+                    command_index,
+                    WORD_B_PACKET,
+                    recipient,
+                    hit_time_us,
+                    array_index,
+                )?;
             }
 
             // A4: 5% MaxHP heal on completed activated Word

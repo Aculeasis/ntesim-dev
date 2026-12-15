@@ -351,7 +351,6 @@ pub(crate) fn on_vitals(
         clear_field(ctx, owner)?;
         let state = ctx.state.actors[owner].character.edgar_mut()?;
         state.keys_of_truth = 0;
-        state.dodge_immune_until_us = 0;
         if let Some(pool) = &mut state.pending_charge {
             pool.spend_up_to(ExactFraction::new(20, 1)?)?;
         }
@@ -473,7 +472,6 @@ pub(crate) fn transition(
         )?;
         let state = ctx.state.actors[owner].character.edgar_mut()?;
         state.charge_guards_world_us.clear();
-        state.dodge_immune_until_us = 0;
         ctx.state.actors[owner].character.reset_normal_chain();
         ctx.state.actors[owner].locked_until_us = ctx.state.current_time_us;
     }

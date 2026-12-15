@@ -14,9 +14,6 @@ pub(super) struct Parameters {
     pub(super) cosmos_cycle_atk_duration_us: u64,
 }
 
-// Global 2026-10-04 DT_Female051EffectFigure Female051_LV1/2/3/4_2/4_3/5.
-// Constant rows, consumed by the existing A1-A5 owner callbacks. The A5 20s
-// duration remains the accepted runtime model, not an inferred R3 curve binding.
 pub(super) const PARAMETERS: Parameters = Parameters {
     // Reaction_GuangLingXiang1_Recover_1051 and Female051_Pas2.
     charge_heal_base_atk: ExactFraction {

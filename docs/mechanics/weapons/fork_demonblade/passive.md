@@ -11,7 +11,7 @@ Support. All packets and targets share one 0.3-second cooldown per wearer.
 Same-time sibling packets settle before the proc. An eligible hit refreshes the
 whole stack group's 15-second world-time deadline, including at the cap.
 Switching preserves stacks and cooldown, and expiry precedes an equal-time
-hit. The native cue dispatch, exact refresh and expiry ordering, and the
+hit. Exact server dispatch, refresh and expiry ordering, and the
 connection between `BUFF_EVENT_FINISH` and field or defeat transitions remain
 unverified.
 
@@ -23,7 +23,7 @@ Global release availability remains unverified in the frozen catalog.
 
 **Cursed Blade - Soulbound**
 
-> Increases Crit Rate by `{0}`. Grants the wearer a `{1}` Crit DMG bonus for `{2}`s when they deal Incantation DMG. Stacks up to 1 times, with no more than 1 stack gained every 1s. Resets the duration when triggered again.
+> Increases Crit Rate by `{0}`. Grants the wearer a `{1}` Crit DMG bonus for `{2}`s when they deal Incantation DMG. Stacks up to 7 times, with no more than 1 stack gained every 0.3s. Resets the duration when triggered again.
 
 `DT_ForkUpgradeStarDataTable` selects `Buff_Fork_DemonBlade_Lv1` through
 `Buff_Fork_DemonBlade_Lv5` and binds these parameters to `CT_ForkBuff`.
@@ -55,14 +55,17 @@ stage 0 gives 37 base ATK and 9.60% Crit Rate.
 
 ## Client evidence
 
-The Global PC combat dossier (`pc140-566459-v2`) indexes the six buff
-defaults in `effect_parameters.jsonl`. Each equipped tier applies additive
+Each equipped tier applies additive
 `CritBase`, registers `GameplayCue.Common.Fork.DemonBlade`, and removes
 `Buff_Fork_DemonBlade_CritDmgUp` from the wearer on `BUFF_EVENT_FINISH`.
 The timed effect adds `CritDamageBase`, aggregates by target with a seven-stack
 cap, and reads its duration from `buff_DemonBlade_CD`. The decoded magnitude
 functions `Cau_Fork_DemonBlade` and `Cau_Fork_DemonBlade_CIrtDmg` select their
 curve magnitudes using the equipped tier class.
+
+The attack must deal Incantation damage while the instigator is off cooldown. On success the cue applies the Crit DMG stack and then the 0.3-second
+cooldown to the wearer. The cooldown is separate from the 15-second
+`buff_DemonBlade_CD` curve for the stacks.
 
 ## Checks and calculations
 

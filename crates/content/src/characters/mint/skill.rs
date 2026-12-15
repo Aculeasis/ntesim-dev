@@ -4,7 +4,7 @@ use crate::runtime_api::CastContext;
 pub(crate) struct State {
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
-    pub(crate) riposte_ready: bool,
+    pub(crate) riposte_until_world_us: u64,
     pub(crate) airborne: bool,
     pub(crate) entry_normal_pending: bool,
     pub(crate) a1_guard_until_us: Option<u64>,
@@ -145,7 +145,7 @@ pub(crate) fn on_field_exit(
 ) -> Result<(), String> {
     let actor = &mut ctx.state.actors[actor_index];
     if let crate::characters::RuntimeState::Mint(state) = &mut actor.character {
-        state.riposte_ready = false;
+        state.riposte_until_world_us = 0;
     }
     ctx.state
         .buffs
@@ -155,7 +155,7 @@ pub(crate) fn on_field_exit(
 
 impl crate::characters::OwnerState for State {
     fn reset_chain_effects(&mut self) {
-        self.riposte_ready = false;
+        self.riposte_until_world_us = 0;
         self.airborne = false;
         self.entry_normal_pending = false;
     }

@@ -195,8 +195,7 @@ pub(super) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                     event.owner,
                     ctx.request.aim_target(event.command),
                     |cast| {
-                        let group =
-                            cast.schedule_native_aoe_group(super::super::hold::EVADE5, now)?;
+                        let group = super::schedule_area(cast, super::super::hold::EVADE5)?;
                         cast.actor
                             .character
                             .mint_mut()?
@@ -221,7 +220,7 @@ pub(super) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
             super::stop(actor, ctx.queue, now, ctx.state.combat_stamina.as_mut())
         }
         Marker::Cooldown | Marker::SkillDisplay => {
-            Err("Mint Skill marker routed to hold state".into())
+            Err("Mint ability marker routed to hold state".into())
         }
         Marker::TenacityBegin | Marker::TenacityEnd => {
             Err("Mint tenacity routed to hold state".into())

@@ -66,8 +66,13 @@ pub(in crate::characters::haniel) fn riposte_available(
             .is_none_or(|(_, close)| now < close)
 }
 
-fn dodge_recovery(back: bool) -> u64 {
-    if back { 1_005_710 } else { 836_769 }
+fn dodge_recovery(back: bool, critical: bool) -> u64 {
+    match (back, critical) {
+        (false, false) => 370_901,
+        (true, false) => 384_428,
+        (false, true) => 836_769,
+        (true, true) => 1_005_710,
+    }
 }
 
 pub(crate) fn recovery(
@@ -105,7 +110,7 @@ pub(crate) fn recovery(
         Kind::Plunge => 175_616,
         Kind::Riposte => 957_007,
         Kind::Support => 1_177_904,
-        Kind::Dodge { back, .. } => dodge_recovery(back),
+        Kind::Dodge { back, critical } => dodge_recovery(back, critical),
     };
     let gate = match (action.kind, input) {
         (Kind::Normal(stage), "jump") => [208125, 522308, 439603, 758749, 831093][stage],
@@ -115,32 +120,17 @@ pub(crate) fn recovery(
         (Kind::Charge, "jump") => 1_220_839,
         (Kind::FastCharge, "jump") => 204_172,
         (Kind::Riposte, "jump" | SKILL) => 0,
-        (
-            Kind::Dodge {
-                back,
-                critical: true,
-            },
-            "jump",
-        ) => {
-            if back {
-                0
-            } else {
-                94_234
-            }
-        }
-        (
-            Kind::Dodge {
-                back,
-                critical: true,
-            },
-            SKILL,
-        ) => {
-            if back {
-                494_283
-            } else {
-                333_611
-            }
-        }
+        (Kind::Dodge { back, critical }, "jump") => match (back, critical) {
+            (false, false) => 119_728,
+            (true, false) => 169_636,
+            (false, true) => 94_234,
+            (true, true) => 0,
+        },
+        (Kind::Dodge { back, critical }, SKILL) => match (back, critical) {
+            (_, false) => 0,
+            (false, true) => 333_611,
+            (true, true) => 494_283,
+        },
         (_, "jump" | "dash" | "GA_Haniel_Melee" | SKILL | BURST) => normal_recovery,
         _ => return None,
     };
@@ -188,7 +178,7 @@ pub(crate) fn committed(
             charge: None,
         });
         actor.locked_until_us = now
-            .checked_add(dodge_recovery(back))
+            .checked_add(dodge_recovery(back, critical))
             .ok_or("Haniel Dodge recovery overflow")?;
     }
     Ok(())

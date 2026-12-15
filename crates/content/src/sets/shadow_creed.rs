@@ -31,9 +31,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
     let config = ctx.config;
-    if (ctx.config.character_id == "character:1070" && ctx.ability_id == "GA_Mitsuki_Skill")
-        || crate::registry::skill_gear_trigger_on_finish(ctx.request, ctx.config)
-    {
+    if ctx.config.character_id == "character:1070" && ctx.ability_id == "GA_Mitsuki_Skill" {
         return Ok(());
     }
     for proc in &config.gear_procs {

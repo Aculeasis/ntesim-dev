@@ -11,7 +11,7 @@ pub(crate) fn is_plunge_packet(packet: &str) -> bool {
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    ctx.scope_primary_aoe(PACKET)
+    ctx.scope_primary_capped_aoe_group(PACKET, 12).map(|_| ())
 }
 
 pub(crate) fn validate_plunge(

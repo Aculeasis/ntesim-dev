@@ -268,7 +268,7 @@ fn nanally_clock_aim_uses_one_recipient_and_can_cancel_before_its_marker() {
             .iter()
             .map(|hit| hit.time_us)
             .collect::<Vec<_>>(),
-        [1_016_958, 1_150_005]
+        [1_016_957, 1_150_004]
     );
     assert!(report.hit_receipts.iter().all(|hit| hit.target_index == 0
         && report.hit_metadata(hit).unwrap().packet.damage_effect_id

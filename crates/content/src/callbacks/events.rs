@@ -61,6 +61,7 @@ pub(crate) enum ContentEvent {
     JiuyuanForceGrow {
         actor_index: usize,
         command_index: usize,
+        targets: Vec<usize>,
     },
     JiuyuanSkillBullets {
         actor_index: usize,
@@ -225,10 +226,6 @@ pub(crate) enum ContentEvent {
         basic_attack_damage_bonus: Ratio,
         lakshana_damage_bonus: Ratio,
         duration_us: u64,
-    },
-    FarSideMoonSkillStack {
-        actor_index: usize,
-        stack_amount: Ratio,
     },
     DottedHorizonStack {
         actor_index: usize,

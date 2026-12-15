@@ -4,11 +4,10 @@
 
 ## Simulator behavior
 
-`weapons.forgotten_hp_threshold_v1` models the tooltip's strict thresholds
-using the wearer's current HP and effective Max HP at the affected stat read.
-Above half adds the equipped tier's ATK% to base ATK and below half adds DEF%
-to base DEF. Exact equality grants neither, including when a live Max HP
-change places the wearer at half. The same stat read applies to delayed and
+At **50% HP or higher**, the wearer gains the equipped tier's ATK% on base
+ATK. Below 50%, the wearer gains DEF% on base DEF instead. The simulator
+compares twice the wearer's current HP to effective Max HP at each stat
+read, including after a Max HP change. The same rule applies to delayed and
 off-field packets, ATK-based healing, and opt-in `before_defense` incoming
 damage. Externally mitigated incoming events use their authored amount. From
 1600 compiled DEF and 1000 base DEF, T1 below half raises DEF to 1800, so
@@ -16,15 +15,13 @@ damage. Externally mitigated incoming events use their authored amount. From
 
 ## Open questions
 
-The exports leave the cue's HP condition and update cadence unresolved.
+The order of simultaneous HP and Max HP notifications relative to damage remains unverified.
 
 ## Refinement scaling
 
 **Picture Frame**
 
 > Increases ATK by `{0}` when the wearer’s HP is above 50%; increases DEF by `{1}` when HP is below 50%.
-
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
 
 | Rank | buff_kudangao_Atk | buff_kudangao_Def |
 | --- | --- | --- |
@@ -53,42 +50,38 @@ level and stage. At Lv 1, the weapon has 31 Base ATK and 10% Max HP.
 
 ## Client evidence
 
-The Global PC 1.4.0 manifest in `bundle-v1/exports.zip` links all five
-`Buff_Fork_Dangao{tier}` parent buffs. Each emits its tier's
+Each rank emits its tier's
 `GameplayCue.Common.Fork.Kudangao.{tier}` cue and removes both of its child
 effects on finish. `Buff_Fork_Dangao_1_{tier}` adds `AtkUp` and
 `Buff_Fork_Dangao_2_{tier}` adds `DefUp`. Both children have infinite duration
 and a one-stack limit per source. Their `Cau_Fork_Dangao_1` and
 `Cau_Fork_Dangao_2` calculators use the wearer's active child class to select
-the corresponding `CT_ForkBuff` tier value. The parent has a duration-curve
-reference to `buff_haokewu_CD2` with its duration policy omitted, so that
-reference alone does not establish a timed proc.
+the corresponding `CT_ForkBuff` tier value. The parent inherits infinite duration from `Buff_Fork_Base`.
+
+The tier cues map to `GC_Buff_Fork_DanGao` and variants 1–4. Each
+`ExecuteUbergraph` checks the owner on activation and listens for
+`OnHPChange` and `OnHPMaxChange`. With nonzero Max HP, all five compare
+`GetHP() / GetHPMax() >= 0.5` using `GreaterEqual_DoubleDouble`. The true
+branch removes the DEF child and applies the ATK child. The false branch
+does the reverse. The English and Chinese `buff_fork_wuhuakuang_effect`
+tooltips both say “above 50%”. The simulator follows the bound comparison
+because it explicitly selects the ATK child at equality.
 
 ## Checks and calculations
 
-The [continuing script](../../../../examples/forgotten-hp-cycles.nte) uses
-legal A0 Haniel/The Forgotten and Iroi builds, six native Normal attacks
-(including the two automatic entries),
-three authored incoming events and two ordinary native Skill heals. HP,
-energy, buffs and cooldowns continue between the two healing cycles.
-Independent Rust numbers normalize MaxHP1000 and start HP 501: incoming 1
-reaches equality500, the next1 reaches 499, a native heal fills1000, then 501
-damage returns 499 before the second heal restores 1000 again. All five
-refinements retain the same strict gate.
+The [continuing script](../../../../examples/forgotten-hp-cycles.nte) pairs
+A0 Haniel and Iroi. In a normalized case with 1,000 Max HP, Haniel starts
+at 501 HP. Two losses of 1 HP take her to 500 and then 499. Iroi heals her
+to full, a loss of 501 returns her to 499, and a second heal fills her HP.
 
-With compiled/base ATK 1000 and native Normal1 ratio .419, initial T1..T5
-hits are **502.8/519.56/536.32/553.08/569.84**, versus 419 at equality/below.
-Iroi's Skill also supplies flat200 team ATK from her base 1000 for 20 s; the
-later high-HP T1 hit is `.419*(1000+200+200)` = **586.6**, not
-`.419*(1000+200)*1.20` =603.36. The low-HP hit within that team window is
-502.8, independent of refinement. The second Skill replaces its old grant;
-it does not stack another 200. Its live-ATK heal is `.943*1200` =1131.6 before
-rounding/clamping, enough to fill this controlled MaxHP.
+With 1,000 base and total ATK before buffs, Haniel's Normal 1 deals
+`0.419 × 1,000 × (1 + tier bonus)` at both 501 and 500 HP. This gives
+**502.8 / 519.56 / 536.32 / 553.08 / 569.84** at T1–T5. At 499 HP the
+same hit deals 419 at every tier.
 
-Native source execution and replay compare all ranks through full reports.
-Browser transport parity is checked at the affected integration boundary. Existing independent Rust checks retain DEF-layer
-numbers, missing base-DEF provenance rejection, odd/large HP thresholds,
-delayed off-field sampling. An incoming DEF
-regression exercises the transition from exactly half HP to below half between
-two authored contacts. The threshold read and owner action/heal policies
-remain disclosed simulator models.
+[Iroi's Skill](../../characters/iroi/actions.md#tap-skill) grants Haniel
+200 flat ATK for 20 s from Iroi's 1,000 base ATK. The high-HP T1 hit is
+`0.419 × (1,000 + 200 + 200) = 586.6`. The low-HP hit in that window is
+`0.419 × 1,200 = 502.8`. Recasting replaces the grant. Iroi excludes
+herself from it, so each level-one heal starts at `0.943 × 1,000 = 943`
+before healing modifiers and the missing-HP cap.

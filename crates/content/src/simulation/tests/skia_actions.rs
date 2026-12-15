@@ -36,7 +36,7 @@ pub(super) fn request() -> GameScenarioRequest {
 }
 
 #[test]
-fn skia_a3_single_locked_target_bonus_survives_an_unmarked_second_target() {
+fn skia_a3_gnaw_bonus_depends_on_living_locked_recipients() {
     let mut req = request();
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(3);
     req.actions = vec![make_action(
@@ -48,29 +48,28 @@ fn skia_a3_single_locked_target_bonus_survives_an_unmarked_second_target() {
         0,
     )];
     let single = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    let mut unmarked = req.targets[0].clone();
-    unmarked.target_index = 1;
-    req.targets.push(unmarked);
-    let multiple = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(multiple["execution_completed"], true);
-    assert_eq!(
-        serde_json::json!(formula_damage_total(&single)),
-        serde_json::json!(formula_damage_total(&multiple))
-    );
-    assert_eq!(
-        multiple["final_target_states"][1]["hp_current"],
-        req.targets[1].hp_current
-    );
-    for (single_hit, multiple_hit) in single["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .zip(multiple["hit_receipts"].as_array().unwrap())
-    {
-        assert_eq!(
-            single_hit["non_crit_damage"],
-            multiple_hit["non_crit_damage"]
-        );
+    let mut second = req.targets[0].clone();
+    second.target_index = 1;
+    req.targets.push(second);
+    let multiple = run_completed(&req);
+    // Skill.3 locks surviving recipients after damage. Gnaw uses +8% with
+    // one lock or +4% with two, applied to 594 × 0.5 per hit.
+    for (report, targets, gnaw) in [(&single, 1, "8019/25"), (&multiple, 2, "7722/25")] {
+        let hits = report["hit_receipts"].as_array().unwrap();
+        assert_eq!(hits.len(), 20 * targets);
+        for target in 0..targets {
+            let contacts: Vec<_> = hits
+                .iter()
+                .filter(|hit| hit["target_index"] == target)
+                .collect();
+            assert_eq!(contacts.len(), 20);
+            assert_eq!(contacts[5]["non_crit_damage"], "137/1");
+            assert!(
+                contacts[6..]
+                    .iter()
+                    .all(|hit| hit["non_crit_damage"] == gnaw)
+            );
+        }
     }
 }
 
@@ -101,7 +100,7 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
     //   Lv1: Skill1 = 0.300, Skill2 = 0.046, Skill3 = 0.254 (Sum = 1.500)
     //   Lv8: Skill1 = 0.514, Skill2 = 0.079, Skill3 = 0.435 (Sum = 2.570)
     //   Lv9 (A3 resonance): Skill1 = 0.555, Skill2 = 0.085, Skill3 = 0.470 (Sum = 2.775)
-    // The first connected Skill hit creates the lock. A3 adds 8% to later hits.
+    // The last direct hit creates the lock after damage.
     //
     // Damage at ATK=1000, DEF factor=0.5:
     //   Lv1, A0:
@@ -114,15 +113,11 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
     //     Skill2: 1000 * 0.079 * 0.5 = 79 / 2
     //     Skill3: 1000 * 0.435 * 0.5 = 435 / 2
     //     Total: 4 * 257 + 79/2 + 435/2 = 1285 / 1
-    //   Lv8, A3 (effective Lv9 with 27/25 A3 bonus):
-    //     First Skill1: 555 / 2. Three later Skill1 hits: 2997 / 10 each.
-    //     Skill2: 1000 * (17/200) * 0.5 * (27/25) = 459 / 10
-    //     Skill3: 1000 * (47/100) * 0.5 * (27/25) = 1269 / 5
-    //     Total: 555/2 + 3 * (2997/10) + 459/10 + 2538/10 = 14763 / 10
+    //   Lv8, A3 uses Lv9 with no lock bonus on the six direct contacts.
     for (level, awakening, s1, s2, s3, total) in [
         (1, 0, (150, 1), (23, 1), (127, 1), (750, 1)),
         (8, 0, (257, 1), (79, 2), (435, 2), (1285, 1)),
-        (8, 3, (2997, 10), (459, 10), (1269, 5), (14763, 10)),
+        (8, 3, (555, 2), (85, 2), (235, 1), (2775, 2)),
     ] {
         let mut req = request();
         req.actors[0].talent_levels = Some([1, level, 1]);
@@ -141,11 +136,7 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
         for i in 0..4 {
             assert_eq!(
                 report["hit_receipts"][i]["non_crit_damage"],
-                if i == 0 && awakening == 3 {
-                    json!("555/2")
-                } else {
-                    json!(format!("{}/{}", s1.0, s1.1))
-                }
+                json!(format!("{}/{}", s1.0, s1.1))
             );
             assert_eq!(
                 super::support::hit_metadata(&report, &report["hit_receipts"][i])["packet"]["native_damage_source_category"],
@@ -257,7 +248,7 @@ fn skia_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bonu
 }
 
 #[test]
-fn skia_a2_crit_rate_buff_on_skill_cast() {
+fn skia_a2_crit_rate_buff_begins_after_first_skill_hit() {
     let mut req = request();
     req.actors[0].talent_levels = Some([1, 8, 1]);
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(2);
@@ -276,7 +267,8 @@ fn skia_a2_crit_rate_buff_on_skill_cast() {
     req.relative_duration_us = 1_398_983;
     let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 6);
-    for i in 0..6 {
+    assert_eq!(report["hit_receipts"][0]["crit_rate"], json!("1/20"));
+    for i in 1..6 {
         assert_eq!(report["hit_receipts"][i]["crit_rate"], json!("3/20"));
     }
 }
@@ -312,9 +304,8 @@ fn skia_a2_crit_rate_buff_absent_below_effect2() {
 #[test]
 fn skia_a2_crit_rate_buff_expires_after_15s() {
     // per DT_SkiaEffectFigure.json Skia_Leve2Duaration = 15.0 -> 15_000_000 us.
-    // A second GA_Skia_Skill cast re-applies the buff at admission time, so the
-    // expiry boundary is probed with a GA_Skia_Melee hit instead: cast skill at
-    // t=0, then melee at t=16_000_000 (after expiry) reports base crit rate.
+    // The marker at 153991 us grants the bonus until 15153991 us.
+    // Probe with a Normal at 16 s to avoid reapplying the bonus.
     let mut req = request();
     req.actors[0].talent_levels = Some([1, 8, 1]);
     req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(2);
@@ -336,7 +327,8 @@ fn skia_a2_crit_rate_buff_expires_after_15s() {
     let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 21);
     let receipts = report["hit_receipts"].as_array().unwrap();
-    for hit in &receipts[..20] {
+    assert_eq!(receipts[0]["crit_rate"], json!("1/20"));
+    for hit in &receipts[1..20] {
         assert_eq!(hit["crit_rate"], json!("3/20"));
     }
     let last = receipts.last().unwrap();
@@ -866,13 +858,13 @@ fn skia_melee_exits_gnaw_before_the_first_contact() {
     );
     assert_eq!(
         report["final_target_states"][0]["statuses"][0]["expires_at_us"],
-        6_153_592
+        6_913_168
     );
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([4]).unwrap();
     let a4 = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         a4["final_target_states"][0]["statuses"][0]["expires_at_us"],
-        12_153_592
+        12_913_168
     );
 }
 
@@ -894,14 +886,14 @@ fn skia_suppression_reapplies_existing_remora_once_per_skill_lock() {
         .filter(|event| event["event_kind"] == "reaction_remora_applied")
         .collect();
     assert_eq!(remora.len(), 2);
-    let first_skill = report["hit_receipts"]
+    let lock_hit = report["hit_receipts"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Skia_Skill1_Damage")
+        .find(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Player_Skia_Skill3_Damage")
         .unwrap();
     assert_eq!(remora[1]["from_actor"], 1);
-    assert_eq!(remora[1]["time_us"], first_skill["time_us"]);
+    assert_eq!(remora[1]["time_us"], lock_hit["time_us"]);
 }
 
 #[test]

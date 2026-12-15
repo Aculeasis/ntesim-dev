@@ -374,12 +374,12 @@ fn forgotten_samples_the_off_field_wearers_live_hp_at_hit_delivery() {
 }
 
 #[test]
-fn forgotten_atk_branch_applies_above_half_on_atk_packets() {
+fn forgotten_atk_branch_applies_at_or_above_half_on_atk_packets() {
     // Hand-derived (T1 atk_bonus = 1/5, base-scaled per damage-and-stat-zones Â§1):
     // hp=1500/2000 -> ATK branch -> ATK_live = 1000 + 1000*1/5 = 1200.
-    // hp=1000/2000 -> equality -> no branch -> 1000.
+    // hp=1000/2000 -> equality -> ATK branch -> 1200.
     // hp=999/2000 -> DEF branch -> ATK-scaled packet untouched -> 1000.
-    for (hp, expected) in [(1500, 1200), (1000, 1000), (999, 1000)] {
+    for (hp, expected) in [(1500, 1200), (1000, 1200), (999, 1000)] {
         let mut scenario = request();
         if let GameActionCommand::InvokeAbility { scaling_stat, .. } = &mut scenario.actions[0] {
             *scaling_stat = crate::simulation::NativeScalingStat::Atk;

@@ -87,9 +87,9 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         coordinate,
     )?;
     let recipients = if ctx.ability_id == "GA_Kuhara_Skill" {
-        0..ctx.targets.len()
+        super::recipients(ctx, super::BOX_CAP)
     } else {
-        ctx.target_index..ctx.target_index + 1
+        vec![ctx.target_index]
     };
     for target_index in recipients {
         ctx.enqueue_content(
@@ -564,7 +564,11 @@ pub(crate) fn close(
     Ok(())
 }
 
-pub(crate) fn force_grow(ctx: &mut CallbackContext<'_>, actor_index: usize) -> Result<(), String> {
+pub(crate) fn force_grow(
+    ctx: &mut CallbackContext<'_>,
+    actor_index: usize,
+    targets: &[usize],
+) -> Result<(), String> {
     let now = ctx.state.current_time_us;
     let deadline = now.checked_add(25_000_000).ok_or("force grow overflow")?;
     let next_tick = now
@@ -573,7 +577,10 @@ pub(crate) fn force_grow(ctx: &mut CallbackContext<'_>, actor_index: usize) -> R
     let pacts = &mut ctx.state.actors[actor_index].character.jiuyuan_mut()?.pacts;
     let mut converted = Vec::new();
     for (&target_index, pact) in pacts.iter_mut() {
-        if pact.phase == PactPhase::Seed && ctx.state.targets[target_index].hp_current > 0 {
+        if pact.phase == PactPhase::Seed
+            && targets.contains(&target_index)
+            && ctx.state.targets[target_index].hp_current > 0
+        {
             pact.phase = PactPhase::Bud;
             pact.deadline_us = deadline;
             converted.push((target_index, pact.planted_us));

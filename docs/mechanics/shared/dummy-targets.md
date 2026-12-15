@@ -12,6 +12,14 @@ target lvl=80 hp=100000000 def=1080 resist%=0.2 boss=true;
 
 `boss` is an explicit eligibility assumption for character/gear effects. It never resolves an enemy identity. Multiple target declarations create multiple dummies; all are in range, subject only to each owner's recipient cap/distribution rule. Coordinates do not participate in this model: `pos` and structured `position_mm` inputs reject, and the UI displays no position map. Target level remains an explicit mechanic input, including Zero's level-gated execute condition. There are no concrete enemy catalogs, native profile or pack lookups, spawn/level arrays, enemy forms, enemy skills, scripted boss phases or automatic target presets. `type` and `pack` fields reject, including in legacy imported requests.
 
+## Recipient caps
+
+Damage boxes default to ten targets, even when they specify a radius. A local `MaxCount` overrides that limit. Spheres have separate limits.
+
+When a character uses the trace count as a recipient cap, it applies per request. A primary-first request takes the living aim, then living dummies in declaration order. With 13 dummies, cap 10 and aim t12, each request can hit t12 and t0–t8. Native handling of multiple traces on one recipient is unknown.
+
+Keep existing caps. Further distinctions that only affect groups above ten are low priority for typical DPS scenarios. The uncapped Support requests for Akane and Aurelia inherit box limits of ten in the client. Edgar and Daffodil use spheres with a limit of twelve. Exe's second Support spawn has a ten-target box separate from its clone requests. Revisit these cases if a rotation needs that many living targets. Single-target versus area damage still matters with two targets.
+
 ## Break and incoming damage
 
 `original_atk` optionally supplies a nonnegative integer initial dummy ATK for

@@ -129,18 +129,24 @@ fn automatic_support_unlocks_two_live_arc_cycles_with_exact_parent_and_refinemen
             assert!(hit["switch_origin"].is_null());
             // Independent oracle: 1000 ATK * [2,2.3,2.6,2.9,3.2]
             // * [1.20,1.24,1.28,1.32,1.36], separate from Break Intensity.
-            assert_eq!(hit["non_crit_damage"], json!(format!("{}/{}", expected, 1)));
+            let damage = if time >= 66_300_000 {
+                2000 + (tier - 1) * 300
+            } else {
+                expected
+            };
+            assert_eq!(hit["non_crit_damage"], json!(format!("{damage}/1")));
             assert!(
                 report["hit_receipts"]
                     .as_array()
                     .unwrap()
                     .iter()
                     .any(|trigger| {
-                        trigger["time_us"] == time && trigger["break_contribution"].is_object()
+                        trigger["time_us"] == time - 500_000
+                            && trigger["break_contribution"].is_object()
                     })
             );
         }
-        for time in [16_700_000, 46_700_000, 66_100_000] {
+        for time in [17_200_000, 47_200_000, 66_600_000] {
             assert_eq!(
                 hits.iter().filter(|hit| hit["time_us"] == time).count(),
                 4,
@@ -163,7 +169,7 @@ fn automatic_support_unlocks_two_live_arc_cycles_with_exact_parent_and_refinemen
         assert_eq!(hits.len(), eligible_breaks);
         assert!(
             hits.iter()
-                .all(|hit| is_live(hit["time_us"].as_u64().unwrap()))
+                .all(|hit| is_live(hit["time_us"].as_u64().unwrap() - 500_000))
         );
     }
 }

@@ -18,7 +18,7 @@ pub(crate) fn reaction(
         }
         let state = ctx.state.actors[owner].character.exe_mut()?;
         state.update_rating(world, config, 200);
-        if *result == ReactionResult::Nova && passive_unlocked(config, 2) {
+        if *result == ReactionResult::Nova && state.breakthrough >= 2 {
             let ss = RATING_TIERS[3] * 1_000_000;
             if state.rating_micro < ss {
                 state.rating_micro = ss;
@@ -84,7 +84,7 @@ pub(crate) fn observe_ally_hit(
     if hit.applied_hp_loss == 0
         || hit.actor_index == owner
         || ctx.state.actors[owner].hp == 0
-        || !passive_unlocked(&ctx.request.actors[owner], 4)
+        || ctx.state.actors[owner].character.exe()?.breakthrough < 4
     {
         return Ok(());
     }

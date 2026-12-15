@@ -54,7 +54,7 @@ pub(crate) fn hexed_modifiers(
         .iter()
         .zip(&state.actors)
         .filter(|(_, actor)| actor.hp > 0)
-        .find_map(|(config, _)| lookup_kit(&config.character_id)?.hexed_modifiers())
+        .find_map(|(config, _)| lookup_kit(&config.character_id)?.hexed_modifiers(config))
 }
 
 pub(crate) fn support_charge_actor(

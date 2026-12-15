@@ -160,7 +160,6 @@ impl FieldPolicy for Kit {
         now: u64,
         continue_redirect: bool,
     ) -> Result<(), String> {
-        runtime.character.daffodil_mut()?.dodge_immune_until_us = 0;
         if !continue_redirect {
             super::clock::stop(runtime, queue, now)?;
         }
@@ -243,9 +242,6 @@ impl EnergyPolicy for Kit {
 }
 
 impl CharacterKit for Kit {
-    fn incoming_damage_immune(&self, actor: &ActorRuntime, now: u64) -> bool {
-        super::clock::dodge_immune(actor, now)
-    }
     fn observes_vitals(&self, _request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
         true
     }

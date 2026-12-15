@@ -71,8 +71,13 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                 }
                 Notify::LucidShot(_) => {
                     let effect = super::super::branch::BRANCH5;
-                    let group = action.source.with_cast(ctx, action.owner, 0, |cast| {
-                        cast.schedule_native_aoe_group(effect, cast.time_us)
+                    let target = ctx.request.aim_target(action.command);
+                    let group = action.source.with_cast(ctx, action.owner, target, |cast| {
+                        cast.schedule_native_capped_aoe_packet(
+                            effect,
+                            cast.time_us,
+                            super::super::SHEEP_TARGET_CAP,
+                        )
                     })?;
                     let clock = ctx.state.actors[action.owner]
                         .character
@@ -179,8 +184,13 @@ fn actor(
         return Ok(());
     }
     let effect = skill::effect(kind);
-    let group = source.with_cast(ctx, owner, 0, |cast| {
-        cast.schedule_native_aoe_group(effect, cast.time_us)
+    let target = ctx.request.aim_target(source.command());
+    let cap = match kind {
+        ActorKind::NormalThree => 12,
+        _ => super::super::SHEEP_TARGET_CAP,
+    };
+    let group = source.with_cast(ctx, owner, target, |cast| {
+        cast.schedule_native_capped_aoe_packet(effect, cast.time_us, cap)
     })?;
     if profile::pause(effect).is_some() {
         ctx.state.actors[owner]
@@ -227,7 +237,7 @@ fn hit(ctx: &mut CallbackContext<'_>, action: &Action) -> Result<(), String> {
         if stage < 2 {
             cast.schedule_native_target_group(profile::EFFECTS[stage], target, cast.time_us)
         } else {
-            cast.schedule_native_aoe_group(profile::EFFECTS[stage], cast.time_us)
+            cast.schedule_native_capped_aoe_packet(profile::EFFECTS[stage], cast.time_us, 12)
         }
     })?;
     let clock = ctx.state.actors[action.owner]

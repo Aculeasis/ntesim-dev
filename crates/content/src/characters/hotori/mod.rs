@@ -27,6 +27,9 @@ pub(crate) fn initialize(
     Ok(())
 }
 
+// The final Skill sphere uses the same limit as the damage boxes.
+const TARGET_CAP: usize = 10;
+
 pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
     crate::runtime_api::SinglePacketSupport::new(
         "GA_Jin_QTE",
@@ -35,7 +38,8 @@ pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
         1_320_046,
         1_283_615,
         320_000,
-    );
+    )
+    .with_target_cap(TARGET_CAP);
 
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {

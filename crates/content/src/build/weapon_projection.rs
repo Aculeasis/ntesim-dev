@@ -7,7 +7,7 @@ pub(crate) struct StaticHpRequest<'a> {
     pub(crate) content_id: &'a str,
     pub(crate) weapon_id: &'a str,
     pub(crate) refinement: u32,
-    pub(crate) party: Option<&'a [GameActorConfig]>,
+    pub(crate) team_has_three_elements: bool,
 }
 
 pub(crate) struct StaticHpContribution {

@@ -2,11 +2,14 @@
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 
+pub(super) const SKILL_IMPACTS_US: [u64; 6] =
+    [153_592, 216_117, 296_382, 369_313, 871_421, 913_168];
+pub(super) const CRIT_RATE_MARKER_US: u64 = 153_991;
 const GNAW_PERIOD_US: u64 = 350_000;
 const ACTIVE_SKILL_MONTAGE: &str = "Skia_Skill_001";
 
 pub(crate) fn public_skill_timing() -> (u64, u64, u64) {
-    (1_335_873, 15_154_028, 153_592)
+    (1_335_873, 15_154_028, SKILL_IMPACTS_US[0])
 }
 
 pub(crate) fn skill_swap_progress(montage: &str) -> Option<u64> {
@@ -22,6 +25,7 @@ pub(crate) fn skill_swap_deadline(actor: &crate::simulation::state::ActorRuntime
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Boundary {
+    CritRate,
     Begin,
     Attack,
     End,
@@ -69,53 +73,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.ability_id != "GA_Skia_Skill" {
         return Ok(());
     }
-    let (recovery_us, cooldown_us, primary_us) = public_skill_timing();
-    let mut selected: Vec<u64> = ctx
-        .queue
-        .raw_iter()
-        .filter_map(|(_, event)| match &event.data {
-            GameEventData::HitDelivery {
-                command_index,
-                actor_index,
-                damage_effect_id,
-                ..
-            } if *command_index == ctx.command_index
-                && *actor_index == ctx.actor_index
-                && matches!(
-                    damage_effect_id.as_str(),
-                    "GE_Player_Skia_Skill1_Damage"
-                        | "GE_Player_Skia_Skill2_Damage"
-                        | "GE_Player_Skia_Skill3_Damage"
-                ) =>
-            {
-                Some(event.seq)
-            }
-            _ => None,
-        })
-        .collect();
-    selected.sort_unstable();
-    if selected.len() != 6 {
-        return Err("Skia entry state requires the six native Skill packets".into());
-    }
-    let offsets = [primary_us, 216_117, 296_382, 369_313, 871_421, 913_168];
-    let time_us = ctx.time_us;
-    ctx.queue.update_events_in_place(
-        |event| selected.contains(&event.seq),
-        |_, event| {
-            let pos = selected
-                .iter()
-                .position(|&s| s == event.seq)
-                .expect("selected matched seq");
-            time_us
-                .checked_add(offsets[pos])
-                .map(Some)
-                .ok_or_else(|| "Skia Skill impact overflow".to_owned())
-        },
-    )?;
-    ctx.actor.locked_until_us = ctx
-        .time_us
-        .checked_add(recovery_us)
-        .ok_or("Skia recovery overflow")?;
+    let (_, cooldown_us, _) = public_skill_timing();
     ctx.actor.ability_cooldowns.insert(
         "GA_Skia_Skill".into(),
         ctx.time_us
@@ -129,6 +87,18 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .ok_or("Skia generation overflow")?;
     state.gnaw_until_us = 0;
     state.gnaw_command = ctx.command_index;
+    if ctx.config.awakening.has_effect(2) {
+        schedule(
+            ctx.queue,
+            ctx.sequence,
+            ctx.actor_index,
+            state.gnaw_generation,
+            ctx.time_us
+                .checked_add(CRIT_RATE_MARKER_US)
+                .ok_or("Skia Skill.6 marker overflow")?,
+            Boundary::CritRate,
+        )?;
+    }
     schedule(
         ctx.queue,
         ctx.sequence,
@@ -151,8 +121,6 @@ pub(crate) fn event(
     let runtime = &mut ctx.state.actors[actor];
     let state = runtime.character.skia_mut()?;
     let command = state.gnaw_command;
-    let target_index = ctx.request.aim_target(command);
-    let marked_target_alive = ctx.state.targets[target_index].hp_current > 0;
     if runtime.hp == 0
         || generation != state.gnaw_generation
         || ctx.state.active_actor_index != actor
@@ -160,6 +128,27 @@ pub(crate) fn event(
         return Ok(());
     }
     match boundary {
+        Boundary::CritRate => {
+            use super::parameters::PARAMETERS;
+            use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
+
+            crate::simulation::state::apply_timed_buff(
+                &mut ctx.state.buffs,
+                crate::simulation::state::TimedBuffDeclaration::reset(
+                    "skia.a2_crit_rate",
+                    &ctx.request.actors[actor].character_id,
+                    BuffRecipient::SelfActor,
+                    PARAMETERS.a2_duration_us,
+                    BuffStackingScope::PerSource,
+                    std::collections::BTreeMap::from([(
+                        "crit_rate_bonus".into(),
+                        PARAMETERS.a2_crit_rate,
+                    )]),
+                ),
+                actor,
+                runtime.world_time_us,
+            )
+        }
         Boundary::Begin => {
             state.gnaw_until_us = now
                 .checked_add(5_000_000)
@@ -198,38 +187,21 @@ pub(crate) fn event(
             });
             Ok(())
         }
-        Boundary::Attack if state.gnaw_until_us > now && marked_target_alive => {
-            let config = &ctx.request.actors[actor];
-            let has_mark = crate::simulation::state::target_has_status(
-                &ctx.state.buffs,
-                actor,
-                &config.character_id,
-                target_index,
-                super::skill::FANG_LOCK,
-            );
-            if has_mark {
-                super::skill::schedule_shadow_atk(
+        Boundary::Attack if state.gnaw_until_us > now => {
+            let until = state.gnaw_until_us;
+            super::skill::schedule_shadow_atk(ctx, actor, command)?;
+            let next = now
+                .checked_add(GNAW_PERIOD_US)
+                .ok_or("Skia Gnaw attack overflow")?;
+            if next < until {
+                schedule(
                     ctx.queue,
                     ctx.sequence,
-                    ctx.request,
                     actor,
-                    target_index,
-                    now,
-                    command,
+                    generation,
+                    next,
+                    Boundary::Attack,
                 )?;
-                let next = now
-                    .checked_add(GNAW_PERIOD_US)
-                    .ok_or("Skia Gnaw attack overflow")?;
-                if next < state.gnaw_until_us {
-                    schedule(
-                        ctx.queue,
-                        ctx.sequence,
-                        actor,
-                        generation,
-                        next,
-                        Boundary::Attack,
-                    )?;
-                }
             }
             Ok(())
         }

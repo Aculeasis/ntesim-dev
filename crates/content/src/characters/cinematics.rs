@@ -37,11 +37,11 @@ pub(crate) fn binding(character: &str, ability: &str) -> Result<Release, String>
         "character:1054" => super::daffodil::CINEMATIC_RELEASE,
         "character:1021" => super::edgar::CINEMATIC_RELEASE,
         "character:1090" if ability == "GA_Elyms_UltraSkillB" => Release::Notify {
-            progress_us: 5_499_266,
+            progress_us: super::elyms::clock::profile::BURST_CINEMATIC_RELEASE,
             montage: "Elyms_UltraSkill2",
         },
         "character:1090" => Release::Notify {
-            progress_us: 5_499_266,
+            progress_us: super::elyms::clock::profile::BURST_CINEMATIC_RELEASE,
             montage: "Elyms_UltraSkill",
         },
         "character:1039" => super::fadia::CINEMATIC_RELEASE,
@@ -96,12 +96,12 @@ pub(crate) fn action_binding(
                     || damage_effect_id.starts_with("GE_Player_Elyms_UltraSkillB")
                 {
                     Some(Release::Notify {
-                        progress_us: 5_499_266,
+                        progress_us: super::elyms::clock::profile::BURST_CINEMATIC_RELEASE,
                         montage: "Elyms_UltraSkill2",
                     })
                 } else {
                     Some(Release::Notify {
-                        progress_us: 5_499_266,
+                        progress_us: super::elyms::clock::profile::BURST_CINEMATIC_RELEASE,
                         montage: "Elyms_UltraSkill",
                     })
                 }

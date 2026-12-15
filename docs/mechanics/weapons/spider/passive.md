@@ -6,13 +6,13 @@ and `upgradestar_pack_fork_spider`.
 
 ## Simulator behavior
 
-Each hit from an active wearer's admitted Normal Attack can earn a stack before damage calculation. The cooldown is 0.5 s and the cap is eight. The simulator keeps stacks for up to one hour as a bookkeeping limit and clears them on switch-out or consumption.
+Each connected hit from an active wearer's admitted Normal Attack can earn a stack. The simulator queues the stack after damage settlement, even if HP loss is zero. The cooldown is 0.5 s and the cap is eight. The simulator keeps stacks for up to one hour as a bookkeeping limit and clears them on switch-out or consumption.
 
 At Ultimate start the simulator captures the stacks and applies a single additive team ATK bonus (`AtkUp`) for ten seconds.
 
 ## Open questions
 
-Other native melee states, the inherited lifetime of `Save`, cue timing and overlap between successive applications remain unverified.
+Other native melee states, cue timing and overlap between successive applications remain unverified.
 
 ## Refinement scaling
 
@@ -60,12 +60,13 @@ Each refinement effect adds `Buff_Fork_Spider_Save` and the 0.5 s
 aggregates by source and caps at eight. The refinement effect removes `Save`
 at the start of switch-out.
 
-`Save` has a serialized duration curve and
-`NeverRefresh`, with the effective duration policy inherited.
+`Save` declares `NeverRefresh` and inherits infinite duration from `Buff_Fork_Sub_Base`. Its duration curve sets no deadline.
 
 On `BUFF_EVENT_Q_SKILL_BEGIN`, `Save` adds `Buff_Fork_Spider_Use`. `Use` carries
 the `GameplayCue.Common.Fork.spider` cue and removes `Save` on completion.
-The cue handler's exact application timing remains unverified.
+The authority branch of `GC_Buff_Fork_spider` reads the saved stack count
+and passes it as `nStackCount` to `AtkUp`. Exactly eight also grants
+`AtkUpMax`. The cue handler's exact application timing remains unverified.
 
 The native `Buff_Fork_Spider_AtkUp` and `_AtkUpMax` effects each use the
 same ten-second duration, aggregate by target, and have caps of eight and one,

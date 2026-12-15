@@ -31,7 +31,7 @@ fn akane_plain_skill_into_burst_respects_rotation_timing() {
 }
 
 #[test]
-fn akane_normal_chain_hitstop_cancel_and_melee4_delay_project_exact_times() {
+fn akane_normal_chain_hitstop_cancel_and_melee4_contact_project_exact_times() {
     let res = run_script(
         "options duration=10 iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
@@ -71,7 +71,7 @@ fn akane_normal_chain_hitstop_cancel_and_melee4_delay_project_exact_times() {
         hit_list[11]["damage_effect_id"],
         "GE_Player_Akane_Melee4_Damage"
     );
-    assert_eq!(hit_list[11]["time_us"], 2_642_014);
+    assert_eq!(hit_list[11]["time_us"], 2_612_014);
 
     // Grounded Jump cancels N1 inside its Break Jump window cleanly.
     let jump_cancel = run_script(

@@ -7,11 +7,11 @@ pub(crate) struct RuntimeState {
     pub(super) atk_percent_projection: std::sync::OnceLock<super::source_stats::AtkPercent>,
     pub(crate) good_boy: crate::weapons::good_boy::State,
     pub(crate) noros: crate::weapons::noros::State,
+    pub(crate) oraora: crate::weapons::oraora::State,
     pub(crate) mind_royale: crate::weapons::mind_royale::State,
     pub(crate) motor_candy: crate::weapons::motor_candy::State,
     pub(crate) demon_blade: crate::weapons::demon_blade::State,
     pub(crate) knight_candy: crate::weapons::knight_candy::State,
-    pub(crate) far_side_moon: crate::weapons::far_side_moon::State,
     pub(crate) moon: crate::weapons::moon::State,
     pub(crate) bopu: crate::weapons::bopu::State,
     pub(crate) spider: crate::weapons::spider::State,
@@ -188,10 +188,10 @@ impl RuntimeState {
         future(&mut self.bopu.ready_at_us, from, delta)?;
         future(&mut self.demon_blade.ready_at_us, from, delta)?;
         future(&mut self.knight_candy.ready_at_us, from, delta)?;
-        future(&mut self.far_side_moon.ready_at_us, from, delta)?;
         future(&mut self.mind_royale.ready_at_us, from, delta)?;
         future(&mut self.moon.ready_at_us, from, delta)?;
         future(&mut self.noros.ready_at_us, from, delta)?;
+        future(&mut self.oraora.ready_at_us, from, delta)?;
         future(&mut self.spider.ready_at_us, from, delta)?;
         future(&mut self.whale.ready_at_us, from, delta)?;
         future(&mut self.bit_game.off_field_ready_at_us, from, delta)?;

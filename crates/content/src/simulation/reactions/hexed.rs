@@ -248,18 +248,7 @@ pub(in crate::simulation) fn on_hp_damage(
         )?;
     }
     if vitals.hp() == 0 {
-        crate::registry::on_finish_target_defeated(
-            &mut crate::runtime_api::CallbackContext {
-                state: ctx.state,
-                request: ctx.request,
-                queue: ctx.queue,
-                sequence: ctx.sequence,
-                trace: ctx.trace,
-            },
-            actor_index,
-            target_index,
-        )?;
-        super::clear_target_statuses(&mut ctx.state.buffs, target_index);
+        super::damage::on_target_defeated(ctx, actor_index, target_index)?;
     }
     Ok(())
 }

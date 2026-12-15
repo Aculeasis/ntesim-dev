@@ -24,8 +24,6 @@ The executable target branch queries the actual recipient's live modeled Stain o
 
 > Increases ATK by `{0}` and Lakshana DMG to targets affected by Remora and Stain by `{1}` for `{2}`s after the wearer casts a Redirect Skill. Effect does not stack.
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
-
 | Rank | `buff_Kite_AtkUp` | `buff_Kite_Up` | `buff_Kite_CD` (seconds) |
 | --- | --- | --- | --- |
 | T1 | 10.00% | 10.00% | 15.00 |

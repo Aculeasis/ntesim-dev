@@ -14,7 +14,7 @@ All packets deal Incantation damage. The coefficients below are level 1; runtime
 | --- | ---: | ---: | ---: | ---: |
 | Normal 1 | 20.1% ATK | 1.254 | 2.095 | 0.248 |
 | Normal 2 | 57.7% ATK | 3.599 | 6.010 | 0.712 |
-| Normal 3, each of seven shots | 15.4% ATK | 0.963 | 1.608 | 0.191 |
+| Normal 3, each of two shots | 15.4% ATK | 0.963 | 1.608 | 0.191 |
 | Normal 4, first | 21.9% ATK | 1.364 | 2.278 | 0.270 |
 | Normal 4, second | 23.1% ATK | 1.440 | 2.405 | 0.285 |
 | Normal 4, third | 74.6% ATK | 4.659 | 7.780 | 0.922 |
@@ -29,11 +29,15 @@ All packets deal Incantation damage. The coefficients below are level 1; runtime
 | Tranquility (Sunya), five strikes per target | 100.0% DEF | 0 | 0 | 0.500 |
 | Tranquility (Sunya rebound), five strikes | 100.0% DEF | 0 | 0 | 0 |
 
-A full Normal chain gives **24.515 Ultimate Energy, 40.939 Esper Cycle, and 4.854 Break** before multipliers on a single surviving dummy. The client's displayed 33 Cycle agrees approximately with omitting the third Normal 4 packet. Its montage event, damage row, and coefficient are present, so the model uses that row's resource fields. Normals 1, 2 and 4 use the 12-target melee cap. Normals 3 and 5 and Aim use the designated recipient. Skill selects up to 20 living dummies, aimed target first.
+A full Normal chain lands eight hits for **315.7% ATK at level 1, 19.700 Ultimate Energy, 32.899 Esper Cycle, 3.899 Break and eight Karma** before multipliers or caps on a single surviving dummy. Normal 3 fires twice, once per `Melee.3` event. Including all three Normal 4 hits gives `2.095 + 6.010 + 2 × 1.608 + 2.278 + 2.405 + 7.780 + 9.115 = 32.899` Cycle, consistent with the displayed 33.
+
+Normals 1, 2 and 4 use the 12-target melee cap. Normals 3 and 5 and Aim use the designated recipient. Skill selects up to 20 living dummies, aimed target first.
+
+The damage effects' `InheritableAssetTags.CombinedTags` classify Skill2, Skill3 and both Sunya strikes as `State.Damage.Summon` alongside their Skill or Ultimate tags. Exe's A4 therefore adds 10 percentage points of damage bonus to those hits. The periodic Skill carrier has `State.Damage.Dot` and receives no summon bonus. Ignorance has `State.Damage.Melee` even though its damage source category is X.
 
 Karma is an integral pool from 0 to 20, initially zero unless authored. Each connected Normal or Plunge packet grants one stack. Aim grants two. The pool persists across switches and waits. Evil's Bane consumes it once and applies +2% final Skill damage per consumed stack (+3% with A2). The native `AdlerSkill_DamUp` calculator adds the A2 curve's 1 percentage point to the normal 2%. Each cast carries its own snapshot. The DoT uses live DEF, Critical DMG and target modifiers with fixed 50% Crit Rate. A new periodic carrier replaces the previous train. Installed ticks keep Adler as their source after switching and stop on his defeat or their target's defeat.
 
-Normal contacts select up to 12 living targets and Evil's Bane up to 20. Both prioritize the eligible aimed dummy and fill remaining slots in declaration order. The [target caps](../../../../crates/content/src/characters/adler/timing.rs) apply per packet. The [area checks](../../../../crates/content/src/simulation/tests/adler_actions.rs) verify resource settlement across two dummies.
+Ignorance uses the Normal talent. The [primary-first caps](../../shared/dummy-targets.md#recipient-caps) are 12 for Ignorance and Pristine Reflection and 10 for Revelation. Against 13 surviving dummies, Ignorance therefore grants 2.300 Ultimate Energy and one Karma while dealing 0.500 Break to each of 12 recipients.
 
 ## Timing
 
@@ -43,7 +47,7 @@ Authored times are rate-one montage projections in seconds. Cooldowns and period
 | --- | --- | ---: |
 | Normal 1 | 0.157023 | 1.080578 |
 | Normal 2 | 0.092509 | 0.867303 |
-| Normal 3 | Seven shots spaced between 0.117474 and 0.558760 | 1.384166 |
+| Normal 3 | 0.117474, 0.558760 | 1.384166 |
 | Normal 4 | 0.236220, 0.481731, 0.734005 | 1.397777 |
 | Normal 5 | 0.599557 | 1.002205 |
 | Liberation | 0.052044 | 0.500000 |
@@ -53,11 +57,15 @@ Authored times are rate-one montage projections in seconds. Cooldowns and period
 | Tranquility | First strikes at 2.185103. Rebound and selected A1/A5 callbacks at 2.343074. Swap at 3.034063. Cooldown 20 s from admission. | 3.082138 |
 | Pristine Reflection | 0.683333 after qualified entry | 1.040435 before connected hitstop |
 
-The DoT ticks at +1 through +10 World seconds from Skill2 arrival. Tranquility captures living targets at admission, with a rebound selected only for a sole living dummy. The rebound uses the projectile's `ReboundEffectContainer` row `UltraSkill_Damage1`.
+Evil's Bane starts its DoT when Skill2 arrives. The tooltip reads the 1 s `DT_AdlerEffectFigure/Adler_SkillDam_Period` curve. `GE_Player_Adler_Skill_Damage` multiplies that curve by `Period.Value = 0.99` and sets `bExecutePeriodicEffectOnApplication = false`. With a 10 s duration, ten ticks fall at 0.99 through 9.90 World seconds after arrival. For a cast at zero without pauses, the first tick lands at 1.673512 s, the last at 10.583512 s and the effect expires at 10.683512 s.
+
+A one-second interval would also yield ten ticks if the expiry instant were inclusive. The configured interval places the last tick 100 ms earlier, which can affect a buff expiring near that hit. Actual delivery times and any compensation for scheduling delays remain unmeasured.
+
+Tranquility captures living targets at admission, with a rebound selected only for a sole living dummy. The rebound uses the projectile's `ReboundEffectContainer` row `UltraSkill_Damage1`.
 
 ### Follow-up inputs and direct swap
 
-The December exports bind `GA_Adler_Melee` to `Adler_Melee_001..005`. At rate one, `BP_JumpSection` start plus `nFrame / 60` gives Normal advances at 0.298851, 0.217282, 0.750448 and 0.915867 s, after the outgoing contacts or launches. Normal 5 restarts at 1.002205 s. Approach, swap-entry and Branch selection are outside the grounded profile.
+At rate one, `BP_JumpSection` start plus `nFrame / 60` gives Normal advances at 0.298851, 0.217282, 0.750448 and 0.915867 s, after the outgoing contacts or launches. Normal 5 restarts at 1.002205 s. Approach, swap-entry and Branch selection are outside the grounded profile.
 
 `GA_Adler_UltraSkill` selects `Adler_UltralSkill` and sets `StartLimitChangePlayer` for `Default`. The cinematic release at 3.025935 and the `BP_CantChangePlayerNS` endpoint at 3.034063 precede the 3.082138 general input gate. Direct swap now uses the switch endpoint while the same-owner follow-up still uses ordinary recovery. Both Sunya volleys and the modeled awakening callbacks have settled by the switch endpoint. `GA_Adler_QTE` inherits the `QTE` start switch limit from `GA_QTEBase`; `Adler_QTE` supplies its own 1.003719 switch endpoint and 1.040435 general gate, with the existing 0.320000 connected dilation projection on both. The World switch cooldown and incoming Support qualification are checked separately at admission.
 
@@ -73,7 +81,7 @@ The Aim-shot loop has no earlier bound transition. The Aim-exit shot and ordinar
 
 | Progression | Executable rule |
 | --- | --- |
-| B2 Temperance | Each successful Scorch application or refresh rolls one target debuff independently. Each lasts 15 World seconds and refreshes only itself. Outcomes are −20% original ATK, −10 percentage points of Physical/Esper/Mental resistance, or +10 percentage points of incoming Break efficiency. Only a living Adler starts new rolls. Ticks do not reroll. Applied debuffs survive his switch or defeat until their own expiry or target defeat. Authored incoming damage is independent of dummy ATK. |
+| B2 Temperance | Each new Scorch application or ordinary refresh rolls one target debuff independently. Zankou's resonance refresh of an existing Scorch preserves the snapshot and skips the roll. Each lasts 15 World seconds and refreshes only itself. Outcomes are −20% original ATK, −10 percentage points of Physical/Esper/Mental resistance, or +10 percentage points of incoming Break efficiency. Only a living Adler starts new rolls. Ticks do not reroll. Applied debuffs survive his switch or defeat until their own expiry or target defeat. Authored incoming damage is independent of dummy ATK. |
 | B4 Righteous Heart | +20% of Adler's base DEF, including off field. |
 | A1 Form | Tranquility grants 20 Karma, capped at 20. |
 | A2 Sensation | Consumed Karma contributes 3% final Skill damage per stack. |
@@ -88,7 +96,7 @@ Blessing snapshots Adler's live DEF at the shield marker. Its capacity is the ro
 
 ## Limits
 
-- Normal hitstop and projectile travel remain outside this projection. Normal 3 shot spacing between two markers is modeled. The time at which native Sunya projectiles decide whether to rebound needs an in-game trace.
+- Normal hitstop and projectile travel remain outside this projection. The model uses launch markers for both Normal 3 shots. `BulletActor_AdlerUltraSkill.StageTargetTypeMap` uses `LockRange_Adler_UtraSkill_Search` with `MaxCount = 10` during tracking. Whether a Sunya can search again after ten targets and when it decides to rebound need an in-game trace. Tranquility follows the description's all-target scope.
 - Blessing uses one transferable pool. Native shield rounding, shield-efficiency composition, exact recipient handoff, and A4's overflow settlement need incoming-hit observations. The Shield cue reads its target ASC; native assignment of that target through switches remains unverified. R6 follows the active pool in the simulator.
 - Temperance uses uniform seeded outcomes. The client lists three candidates without weights. Native odds and cleanup on Scorch expiry need observation.
 - Skill keeps the selected three initial damage requests. The short description describes one area attack, while the montage and actor routes distinguish the two Skill3 requests and the Skill2 arrival. The exact delivery and contact order are unverified in-game.

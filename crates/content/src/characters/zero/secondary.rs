@@ -129,7 +129,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         ctx,
         (packet == RIPOSTE).then_some(super::timing::Kind::Riposte),
     )?;
-    ctx.scope_primary_aoe(packet)?;
+    ctx.scope_primary_capped_aoe_group(packet, super::TARGET_CAP)?;
     Ok(true)
 }
 

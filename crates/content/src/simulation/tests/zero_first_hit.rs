@@ -163,7 +163,7 @@ fn zero_skill_cannon_hits_all_dummies_and_a1_selects_only_the_first_eligible_tar
             report["halt_diagnostic"]
         );
         let hits = report["hit_receipts"].as_array().unwrap();
-        assert_eq!(hits.len(), 7);
+        assert_eq!(hits.len(), 13);
         let recipients = |effect: &str| {
             hits.iter()
                 .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == effect)

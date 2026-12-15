@@ -16,7 +16,7 @@ Its 24-point Chaos RES ignore **replaces** the baseline 12; it does not add to 3
 
 ## Open questions
 
-The modeled participation rule and clock still need native confirmation.
+Native event timing, the clock and reapplication during the powered window still need confirmation.
 
 ## Client evidence
 
@@ -33,12 +33,14 @@ The modeled participation rule and clock still need native confirmation.
   - `Chaos2_4_IgnoreChaos` = `[0.12]`
   - `Chaos2_4_IgnoreChaos2` = `[0.24]`
 
+Scorch and Nova qualify when the wearer is either the previous or current participant. The temporary Chaos Penetration bonus removes the permanent bonus on entry and restores it on exit, so the two cannot stack.
+
 The projector consumes only the three typed curve values. The existing gear validation boundary checks horizon plus duration before execution; the dispatcher prepares every participant's buff, assumptions and causal receipt before publishing any of them.
 
 [Rust implementation](../../../../crates/content/src/sets/diabolos)
 
 ## Checks and calculations
 
-The [Rust owner tests](../../../../crates/content/src/simulation/tests/diabolos.rs) isolate the RES zone with ATK 1000, coefficient 1, level-80 DEF factor 1/2 and original RES .20. Baseline `.20-.12=.08` gives **460**. During the window, `R=-.04` uses the selected `standard_rational` branch: `1-R/(1-R)=27/26`, giving exactly **6750/13**. Incorrectly summing to .36 would give 16500/29. Hits immediately before/at/after 20 s distinguish expiry; a second qualified Cycle at 10 s extends it to 30 s. Other checks cover incoming nonowner participation, both equipped participants, third-party exclusion, other elements/reactions, failed preparation and explicit-overlay missing/invalid parameters. Native/WASM/Worker compare legal four-piece sources over two continuing Nova and Scorch cycles with aggregation/replay.
+At 1000 ATK, coefficient 1, level 80 DEF factor 1/2 and 20% initial RES, baseline `0.20 − 0.12 = 0.08` gives **460** damage. Powered RES is −0.04, so `standard_rational` gives `1 − R/(1 − R) = 27/26` and **6750/13** damage. Stacking both bonuses to 36% would give 16500/29. The effect expires before a hit at 20 s unless refreshed. A qualifying Cycle at 10 s moves expiry to 30 s.
 
 For an ordinary Scorch tick from a level-80 Chaos owner with zero Cycle Intensity, the 2,700 base damage meets 1,080 DEF and 20% Chaos RES. With the powered set the tick deals `2700 × 1/2 × 27/26 = 18225/13` noncritical damage. The [Scorch check](../../../../crates/content/src/simulation/tests/diabolos.rs) verifies all 15 ticks against the damage owner's bonus.

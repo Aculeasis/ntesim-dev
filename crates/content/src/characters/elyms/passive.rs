@@ -11,6 +11,20 @@ use std::collections::BTreeMap;
 pub(crate) const CHARGE_ENHANCEMENT_BUFF_ID: &str = "elyms.passive1.charge_enhancement";
 const COSMOS_DMG_KEY: &str = "damage_bonus:ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS";
 
+fn relay_node_owners(ctx: &CallbackContext<'_>) -> Vec<usize> {
+    (0..ctx.request.actors.len())
+        .filter(|&i| {
+            let actor = &ctx.state.actors[i];
+            ctx.request.actors[i].character_id == "character:1090"
+                && actor.hp > 0
+                && actor
+                    .character
+                    .elyms()
+                    .is_ok_and(|state| state.passive1_unlocked)
+        })
+        .collect()
+}
+
 pub(crate) fn on_active_actor_energy_gain(
     ctx: &mut CallbackContext<'_>,
     recipient: usize,
@@ -18,12 +32,7 @@ pub(crate) fn on_active_actor_energy_gain(
     if recipient != ctx.state.active_actor_index || ctx.state.actors[recipient].hp == 0 {
         return Ok(());
     }
-    let owners: Vec<usize> = (0..ctx.request.actors.len())
-        .filter(|&i| {
-            ctx.request.actors[i].character_id == "character:1090" && ctx.state.actors[i].hp > 0
-        })
-        .collect();
-    for owner in owners {
+    for owner in relay_node_owners(ctx) {
         let mut decl = TimedBuffDeclaration::reset(
             CHARGE_ENHANCEMENT_BUFF_ID,
             "character:1090",
@@ -71,12 +80,7 @@ pub(crate) fn on_remora_created(
     let rel_now = ctx.state.mode_clock.relative_us();
     let abs_now = ctx.state.current_time_us;
     let command = crate::simulation::reactions::remora_command(ctx.state, target).unwrap_or(0);
-    let owners: Vec<usize> = (0..ctx.request.actors.len())
-        .filter(|&i| {
-            ctx.request.actors[i].character_id == "character:1090" && ctx.state.actors[i].hp > 0
-        })
-        .collect();
-    for owner in owners {
+    for owner in relay_node_owners(ctx) {
         let should_schedule = {
             let state = ctx.state.actors[owner].character.elyms_mut()?;
             if rel_now < state.passive1_remora_icd_until_rel_us {

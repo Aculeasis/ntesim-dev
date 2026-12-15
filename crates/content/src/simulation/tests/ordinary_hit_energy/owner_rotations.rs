@@ -403,7 +403,7 @@ fn shinku_empty_energy_rotation_spends_burst_and_continues() {
             &[(effect, rate_milli, 2)],
         );
     }
-    // Skill 2 at 30s (after 6s idle -> 3 Menacing Gaze Watch ticks [27,28,29s] fire as FollowupHit)
+    // Skill 2 at 30s consumes the three Menacing Gaze ticks before the cast.
     for (effect, rate_milli) in SKILL {
         push_packets(
             &mut expected_hits,
@@ -422,7 +422,7 @@ fn shinku_empty_energy_rotation_spends_burst_and_continues() {
         "GA_Shinku_UltraSkill",
         &BURST.map(|(effect, rate_milli)| (effect, rate_milli * 18, 20)),
     );
-    // Post-burst Tidal Assault at 39.2s (8s elapsed minus 2s Burst pause = 6s world idle -> 3 Watch ticks)
+    // Tidal Assault at 44.450242s follows 6.000245s of World time, enough for four ticks.
     for (idx, (effect, rate_milli)) in TIDAL_ASSAULT.into_iter().enumerate() {
         push_packets(
             &mut expected_hits,
@@ -433,7 +433,7 @@ fn shinku_empty_energy_rotation_spends_burst_and_continues() {
             push_packets(
                 &mut expected_hits,
                 "GA_Shinku_Melee",
-                &[("GE_Player_Shinku_Watch_Damage", 1714 * 3, 2)],
+                &[("GE_Player_Shinku_Watch_Damage", 1714 * 4, 2)],
             );
         }
     }
@@ -449,7 +449,7 @@ fn shinku_empty_energy_rotation_spends_burst_and_continues() {
     for (idx, val) in TIDAL_CHARGE.into_iter().enumerate() {
         charge.push(val);
         if idx == 1 {
-            charge.push(11_250);
+            charge.push(15_000);
         }
     }
     assert_eq!(charge.len(), 80);
@@ -479,9 +479,9 @@ fn shinku_empty_energy_rotation_spends_burst_and_continues() {
     assert_eq!(shinku_grants.len(), 67);
     // Total non-crit damage (/20):
     //   Pre-burst Normal (6*7238*10) + Skill (2*2056*10) + Watch#1 (5142*10)
-    //   + Burst (10285*18) + Tidal (5770*13) + Watch#2 (5142*10)
-    // = 434280 + 41120 + 51420 + 185130 + 75010 + 51420 = 838380 / 20 = 41919/1
-    assert_hit_oracle(&report, &expected_hits, (41_919, 1));
+    //   + Burst (10285*18) + Tidal (5770*13) + Watch#2 (6856*10)
+    // = 434280 + 41120 + 51420 + 185130 + 75010 + 68560 = 855520 / 20 = 42776/1
+    assert_hit_oracle(&report, &expected_hits, (42_776, 1));
     // Crimson Fury spends 60 Defiant Spirit directly from Shinku's 60-capacity Ultimate Energy bar.
     assert_eq!(report["final_actor_states"][0]["energy"], 0);
     assert_eq!(report["final_actor_states"][0]["granted_energy"], 129);
@@ -492,10 +492,10 @@ fn shinku_empty_energy_rotation_spends_burst_and_continues() {
         fraction(1, 4)
     );
     for recipient in 1..3 {
-        assert_eq!(report["final_actor_states"][recipient]["energy"], 90);
+        assert_eq!(report["final_actor_states"][recipient]["energy"], 93);
         assert_eq!(
             report["final_actor_states"][recipient]["charge_remainder"],
-            fraction(2247, 2500)
+            fraction(93, 625)
         );
     }
 }

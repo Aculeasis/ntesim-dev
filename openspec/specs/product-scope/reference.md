@@ -14,9 +14,11 @@ Use scenario conditions for proximity, interruptions and incoming damage. Exclud
 
 ## Rolling data policy
 
-Use current evidence for released characters and equipment. Client files, public descriptions, recordings, spreadsheets and independent calculations can support a finding. Record source links or local file and field references, with dates and versions when known. A missing build, region or retrieval date alone does not block research.
+Cite websites, videos and other external sources. For independent research, preserve the method, measurements, units and calculations. Include dates and versions when known. Missing metadata alone does not block research.
 
-Update the owning card when evidence changes. Explain material conflicts and uncertainty. Recency alone cannot resolve conflicting observations. Keep existing input identities and integrity checks for reproducibility. Research requires neither a frozen release date nor archived client packages, per-source hashes or historical replay.
+For data extracted directly from the client, omit citations and extraction history from documentation and code comments.
+
+Use current evidence for released characters and equipment. Recency alone cannot resolve conflicting observations. Keep existing input identities and integrity checks for reproducibility. Research requires neither a frozen release date nor archived client packages, per-source hashes or historical replay.
 
 ## Scope and priority
 

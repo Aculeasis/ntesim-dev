@@ -93,7 +93,8 @@ impl ActionPolicy for Kit {
             })
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
-        ctx.actor.character.lacrimosa_mut()?.bat_evade_until_us = 0;
+        let state = ctx.actor.character.lacrimosa_mut()?;
+        state.bat_evade_until_us = 0;
         Ok(())
     }
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
@@ -173,10 +174,8 @@ impl FieldPolicy for Kit {
         actor: usize,
         _continue_redirect: bool,
     ) -> Result<(), String> {
-        ctx.state.actors[actor]
-            .character
-            .lacrimosa_mut()?
-            .next_normal = None;
+        let state = ctx.state.actors[actor].character.lacrimosa_mut()?;
+        state.next_normal = None;
         super::bat_exit::on_exit(ctx, actor)?;
         super::gift::on_exit(&mut ctx.state.actors[actor], ctx.state.current_time_us)
     }

@@ -7,7 +7,6 @@ const ENTRY_US: u64 = 2_718_888;
 const INTERVAL_US: u64 = 200_000;
 const TICKS: u8 = 60;
 pub(super) const SWITCH_LOCK_US: u64 = 4_944_578;
-pub(super) const IMMUNITY_END_US: u64 = 4_802_493;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Form {
@@ -189,8 +188,6 @@ pub(super) fn end(actor: &mut ActorRuntime) {
 pub(crate) fn defeat(actor: &mut ActorRuntime) {
     end(actor);
     if let crate::characters::RuntimeState::Chaos(state) = &mut actor.character {
-        state.burst_immunity_until_us = 0;
-        state.verdict_immunity_until_us = 0;
         state.verdict = None;
         state.entry_normal_ready = false;
         state.riposte_ready = false;
@@ -228,10 +225,6 @@ pub(crate) fn switch_lock(actor: &ActorRuntime, ability: &str, now: u64) -> Opti
     };
     (ability == "switch_actor" && state.burst_switch_until_us > now)
         .then_some(actor.locked_until_us.max(state.burst_switch_until_us))
-}
-
-pub(crate) fn immune(actor: &ActorRuntime, now: u64) -> bool {
-    matches!(&actor.character, crate::characters::RuntimeState::Chaos(state) if state.burst_immunity_until_us > now || state.verdict_immunity_until_us > now)
 }
 
 impl Form {

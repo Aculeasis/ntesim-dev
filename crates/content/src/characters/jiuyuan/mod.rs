@@ -7,6 +7,16 @@ pub(crate) mod preview;
 pub(crate) mod resource;
 pub(crate) mod skill;
 
+const BOX_CAP: usize = 10;
+
+fn recipients(ctx: &crate::runtime_api::CastContext<'_>, cap: usize) -> Vec<usize> {
+    std::iter::once(ctx.target_index)
+        .chain((0..ctx.targets.len()).filter(|&index| index != ctx.target_index))
+        .filter(|&index| ctx.targets[index].hp_current > 0)
+        .take(cap)
+        .collect()
+}
+
 pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
     crate::runtime_api::SinglePacketSupport::new(
         "GA_Kuhara_QTE",
@@ -15,7 +25,8 @@ pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
         1_083_514,
         1_032_863,
         240_000,
-    );
+    )
+    .with_target_cap(BOX_CAP);
 
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {
@@ -37,8 +48,9 @@ pub(crate) fn buff_duration(ability: &str) -> Option<u64> {
 }
 
 // Common.EndAbilitySkill; retrieved configuration, selected timer model.
+const BURST_END_US: u64 = 5_599_441;
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::Notify {
-        progress_us: 5599441,
+        progress_us: BURST_END_US,
         montage: "Kuhara_UltraSkill",
     };

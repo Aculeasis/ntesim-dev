@@ -20,7 +20,7 @@ type Contact = (&'static str, u64);
 const NORMAL_HITS: [&[Contact]; 5] = [
     &[(NORMAL, 216_613)],
     &[(MELEE2, 116_545), (MELEE2, 383_324)],
-    &[(MELEE3, 416_884), (MELEE3, 466_360), (MELEE3, 516_811)],
+    &[(MELEE3, 399_953), (MELEE3, 450_032), (MELEE3, 516_811)],
     &[
         (MELEE4, 266_084),
         (MELEE4, 316_583),
@@ -183,19 +183,17 @@ pub(crate) fn held(
 }
 
 pub(crate) fn riposte(actor: &ActorRuntime) -> Option<NormalActionOverride> {
-    actor
-        .character
-        .exe()
-        .ok()?
-        .riposte_ready
-        .then_some(NormalActionOverride {
-            packet: RIPOSTE,
-            role: Some(InputActionRole::CriticalRiposte),
-            timing: Some((
-                timing::RIPOSTE_GATES.recovery,
-                RIPOSTE_SPAWN_TIME + RIPOSTE_FIRST_HIT,
-            )),
-        })
+    if actor.world_time_us >= actor.character.exe().ok()?.riposte_until_world_us {
+        return None;
+    }
+    Some(NormalActionOverride {
+        packet: RIPOSTE,
+        role: Some(InputActionRole::CriticalRiposte),
+        timing: Some((
+            timing::RIPOSTE_GATES.recovery,
+            RIPOSTE_SPAWN_TIME + RIPOSTE_FIRST_HIT,
+        )),
+    })
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -227,7 +225,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         state.normal_stage = 0;
         state.normal_started_us = None;
     }
-    state.riposte_ready = false;
+    state.riposte_until_world_us = 0;
     let landing = if kind == Kind::Plunge {
         ctx.request
             .plunge_inputs
@@ -256,6 +254,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             spawns = NORMAL_SPAWNS[stage];
         }
         Kind::Branch => {
+            spawns = &[(199_958, true)];
             let source = crate::runtime_api::OwnedAction::capture(ctx)?;
             ctx.cancel_primary_delivery()?;
             ctx.actor.locked_until_us = ctx
@@ -480,7 +479,7 @@ pub(crate) fn resource_on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), Strin
         )?;
     }
     if ctx.damage_effect_id == ECHO
-        && super::passive_unlocked(ctx.config, 4)
+        && state.breakthrough >= 4
         && let Some(&due) = ctx.actor.ability_cooldowns.get(SKILL)
         && let Some(reduced) = reduced_redirect_deadline(due, ctx.time_us)
     {
@@ -526,7 +525,7 @@ pub(crate) fn halt(
     now: u64,
 ) -> Result<(), String> {
     let state = actor.character.exe_mut()?;
-    state.riposte_ready = false;
+    state.riposte_until_world_us = 0;
     if let Some(action) = state.action.take() {
         timing::cancel(owner, action, queue, now);
     }

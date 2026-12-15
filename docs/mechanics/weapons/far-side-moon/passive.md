@@ -5,25 +5,19 @@ Akane Rin affects the Arc's appearance. Combat eligibility follows Group Two.
 
 ## Simulator behavior
 
-Category-A packets that cause positive HP loss grant one Redirect Skill
-stack in `ProcCallback`, up to four. The owner shares one 300 ms acquisition
-gate across all targets. Each qualified hit refreshes the shared five-second
-deadline, including at cap. Admitted Redirect Skills refresh a 15-second
-Basic Attack window before same-time hits. Lakshana damage gains its
-refinement bonus during overlap of both effects, regardless of category.
-Switching preserves both effects and the gate. World-time pauses extend
-live deadlines, and expiry precedes equal-time hits.
+The wearer always has the full Crit Rate and Redirect Skill bonuses. The first
+Skill gets the full bonus even after a long idle period. Basic Attacks do not
+build or refresh the Skill bonus.
 
-Rust models the published behavior with native categories E and A as proxies
-for the Skill and Melee tags. The shared stack deadline, its refresh at cap,
-world-time clocks, positive HP loss gate and equal-time ordering are model
-assumptions. At T1, a Lakshana Basic Attack with both effects active adds
-28% and 16% to the same damage bonus zone. With no other modifiers, its
-damage is 1.44 times the unbuffed packet.
+Each successful Redirect Skill admission grants the wearer a single 15-second
+window for Basic Attack and Lakshana damage. A recast refreshes the window
+before same-time hits. Switching preserves it. World pauses extend the deadline
+and expiry precedes equal-time hits.
 
-## Open questions
-
-The exports leave the cue logic and the initial application of `Effect_LakshanaUp` unresolved.
+Skill damage uses `State.Damage.Skill` and Basic Attack damage uses
+`State.Damage.Melee` or `State.Damage.Branch`. The simulator also accepts
+categories E and A respectively as proxies. During the window, all Lakshana
+hits gain the additional element bonus. The bonuses add in the same damage zone.
 
 ## Refinement scaling
 
@@ -31,19 +25,22 @@ Each Gravitide row in `DT_ForkUpgradeStarDataTable` binds the wearer-local
 `Buff_Fork_Prism_Lv1` through `Lv5` and selects four percent curves and a
 15-second duration from `CT_ForkBuff`.
 
-| Rank | Crit Rate | Redirect Skill at cap | Redirect Skill per stack | Basic Attack | Lakshana |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| T1 | 16% | 28% | 7% | 28% | 16% |
-| T2 | 20% | 35% | 8.75% | 35% | 20% |
-| T3 | 24% | 42% | 10.5% | 42% | 24% |
-| T4 | 28% | 49% | 12.25% | 49% | 28% |
-| T5 | 32% | 56% | 14% | 56% | 32% |
+| Rank | Crit Rate | Redirect Skill | Basic Attack | Lakshana |
+| --- | ---: | ---: | ---: | ---: |
+| T1 | 15% | 28% | 28% | 20% |
+| T2 | 18% | 35% | 35% | 25% |
+| T3 | 21% | 42% | 42% | 30% |
+| T4 | 24% | 49% | 49% | 35% |
+| T5 | 27% | 56% | 56% | 40% |
+
+Crit Rate and Lakshana DMG use separate curves for the wearer's tier.
+At T2, [linear interpolation](../../shared/weapon-refinement-values.md)
+gives 15% + (21% − 15%) / 2 = 18% Crit Rate and
+20% + (35% − 20%) / 3 = 25% Lakshana DMG.
 
 The curves appear in tooltip order as `buff_Prism_CritUp`,
 `buff_Prism_DamageUp1`, `buff_Prism_DamageUp2`, `buff_Prism_LakshanaUp` and
-`buff_Prism_DamageUp2_CD`. Rust gets each Redirect Skill stack by dividing
-`DamageUp1` by four. The raw `buff_Prism_DamageUp1_CD` curve has a constant
-five-second value and sits outside the tooltip's five parameters.
+`buff_Prism_DamageUp2_CD`.
 
 ## Base stats and scaling
 
@@ -63,36 +60,24 @@ is shown at its level cap.
 `DT_ForkItemData` binds `upgrade_pack_Fork_rank5_1` and
 `Breakthrough_pack_fork_prism`. `DT_ForkUpgradeData` and
 `DT_ForkBreakthroughData` select the level `AtkBase` and breakthrough
-`AtkBase` and `CritDamageBase` modifiers in `DT_ForkModifyData`. The
-80 level coefficients and all seven breakthrough rows agree with Rust.
-A wearer with 600 native Base ATK reaches 1,170 Base ATK and gains
+`AtkBase` and `CritDamageBase` modifiers in `DT_ForkModifyData`. A wearer with 600 native Base ATK reaches 1,170 Base ATK and gains
 48 percentage points of Crit DMG at level 80 with breakthrough 6.
 
-## Client evidence
+## Effect evidence
 
-The PC 1.4 English locale describes a permanent Redirect Skill bonus and
-15 seconds of Basic Attack and Lakshana bonuses after a Redirect Skill. In
-the serialized assets, every level buff adds `CritBase`, applies
-`Buff_Fork_Prism_Effect_DamageUp1` to the wearer on `BUFF_EVENT_BEGIN` and
-applies `Effect_DamageUp2` on `BUFF_EVENT_E_SKILL_BEGIN`. `DamageUp1` inherits
-infinite duration from `Buff_Fork_Sub_Base` despite its five-second duration
-magnitude. `DamageUp2` explicitly uses a 15-second timed policy. Each
-carrier has a target-aggregated stack limit of one. Their additive
-`DamageUpGeneralBase` modifiers check `State.Damage.Skill` and
-`State.Damage.Melee` respectively.
+The English and Chinese tooltips describe a permanent Redirect Skill bonus. The effect applies on entry, caps at one stack per target and inherits infinite duration despite its five-second magnitude. It checks `State.Damage.Skill`. Casting a Redirect Skill grants one 15-second Basic Attack bonus for `State.Damage.Melee` or `State.Damage.Branch`. Both bonuses add to general damage. The wearer gains Lakshana DMG only while both are active. Removing the rank buff clears all three effects.
 
-The level buffs declare `GameplayCue.Common.Fork.Prism` and remove all three
-carriers on finish. `Effect_LakshanaUp` modifies `DamageUpLakshanaBase`. The frozen assets establish the refinement magnitudes and
-15-second cast event, while the published Gravitide descriptions establish
-the four-stack hit effect and the requirement for both effects to gain the
-Lakshana bonus. [Prydwen Arc catalog](https://www.prydwen.gg/neverness-to-everness/arcs) and [GachaFans Arc entry](https://gachafans.com/nte/weapons/far-side-of-the-moon)
+The older four-hit buildup described by the following guides conflicts with both current descriptions and the permanent effect. The five-second magnitude does not set an expiry on an infinite effect. See the
+[Prydwen Arc catalog](https://www.prydwen.gg/neverness-to-everness/arcs)
+and [GachaFans Arc entry](https://gachafans.com/nte/weapons/far-side-of-the-moon).
 
 ## Checks and calculations
 
-The [Daffodil and Mint script](../../../../examples/prism-gravitide-cycles.nte)
-checks exact damage, Crit Rate, wearer ownership, energy and replay across
-all five ranks. Daffodil casts at 0 and 17 seconds with zero and two stacks
-respectively. The first 15-second window survives a switch and expires
-before the Basic Attack hit on its boundary. `far_side_moon.rs` checks the
-Lakshana bonus on synthetic packet delivery and both triggers in Akane
-Rin's native action sequence.
+At T1 with no other modifiers, the first non-Lakshana Skill deals 1.28 times
+its base damage. A Lakshana Skill hitting inside the window deals 1.48 times
+its base damage, including the opening cast. A Lakshana Basic Attack in the
+same window also gets 28% + 20%.
+
+In the [Daffodil and Mint rotation](../../../../examples/prism-gravitide-cycles.nte),
+Daffodil gets the full Skill bonus at both 0 s and 17 s. The first window
+survives a switch and expires before the Basic Attack at exactly 15 s.

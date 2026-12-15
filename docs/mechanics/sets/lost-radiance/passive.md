@@ -15,8 +15,7 @@ Another admitted Ultimate refreshes the window.
 
 ## Open questions
 
-Native callback timing and
-clock behavior remain unverified.
+The simulator grants the bonus before same-time hit delivery. Exact native dispatch order, refresh defaults and the duration clock remain unverified.
 
 ## Client evidence
 
@@ -31,5 +30,7 @@ clock behavior remain unverified.
 - **Curve Parameters from `CT_Equipmentbuff`**:
   - `Cosmos2_4_CD` = `[20.0]`
   - `Cosmos2_4_DefIgnore` = `[0.25]`
+
+`BuffEventEffectData` adds `Buff_Equipment_Cosmos2_4_Effect` on `BUFF_EVENT_Q_SKILL_BEGIN` with `BySelf=true`. This supports using the wearer's Ultimate admission. The child adds `DefIgnore` with a one-stack limit per source and carries `Event.Common.OnlyServer`. The explicit `NeverRefresh` policy belongs to the infinite parent. Reapplying the timed child resets its duration in the simulator.
 
 [Rust implementation](../../../../crates/content/src/sets/lost_radiance.rs)

@@ -42,7 +42,7 @@ All five `DT_ForkUpgradeStarDataTable.upgradestar_pack_fork_elyms` rows use the 
 
 ## Base stats and scaling
 
-The installed December Global client tables `DT_ForkUpgradeData`, `DT_ForkBreakthroughData` and `DT_ForkModifyData` supply the `Fork_rank5_1` level curve and `fork_elyms_rank5` breakthrough modifiers. Level 1 at stage 0 contributes 37 base ATK and 9.60% CRIT Rate. [Progression cross-check](https://gachafans.com/nte/weapons/echoes-on-hold)
+Level 1 at stage 0 contributes 37 base ATK and 9.60% CRIT Rate. [Progression cross-check](https://gachafans.com/nte/weapons/echoes-on-hold)
 
 | Breakthrough Stage | Max Level | Curve ATK at Max Level | Breakthrough ATK Add | CRIT Rate |
 | --- | ---: | ---: | ---: | ---: |
@@ -58,7 +58,7 @@ Level 80 at stage 6 contributes **570 base ATK** (416 + 154) and **24 percentage
 
 ## Client evidence
 
-The `Buff_Fork_Elyms_Lv1` through `Lv5` asset exports bind combat entry to `Effect_DefIgnore`, `Effect_DefIgnore2` and `Effect_Penetrate` and bind the Redirect event to `Effect_Penetrate`. The English localization supplies the three-hit Ultimate condition.
+Combat entry grants both DEF Ignore effects and Penetration. Redirect also grants Penetration. Ultimate start adds `Effect_Condition`. Its `GC_Buff_Fork_Elyms1` cue initializes a counter at zero and filters damage effects by `Ability.Player.Nanally.XieTongDamage`. Both [Remembrance variants](../../characters/elyms/action-damage.md) carry this Follow-up Attack tag. The first two qualifying callbacks increment the counter. The third applies both DEF Ignore effects and removes the condition.
 
 ## Checks and calculations
 

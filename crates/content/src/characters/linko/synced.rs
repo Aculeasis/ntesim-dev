@@ -9,7 +9,8 @@ use crate::simulation::metadata::{
 };
 use crate::simulation::state::ActorRuntime;
 use crate::simulation::{
-    GameActorConfig, GameAutonomousEventReceipt, GameCausalTrigger, GameScenarioRequest,
+    ExactFraction, GameActorConfig, GameAutonomousEventReceipt, GameCausalTrigger,
+    GameScenarioRequest,
 };
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
@@ -32,6 +33,14 @@ pub(crate) fn is_strike(effect: &str) -> bool {
 pub(crate) fn grants_cycle(effect: &str, group: Option<&str>) -> bool {
     // Only the Strike that detonates an Ambush mark receives a packet group.
     !is_strike(effect) || group.is_some()
+}
+
+fn box_targets(ctx: &CallbackContext<'_>, aim: usize) -> Vec<usize> {
+    std::iter::once(aim)
+        .chain((0..ctx.state.targets.len()).filter(|&i| i != aim))
+        .filter(|&i| ctx.state.targets[i].hp_current > 0)
+        .take(super::BOX_CAP)
+        .collect()
 }
 
 pub(crate) fn ally_element(
@@ -93,30 +102,27 @@ pub(super) fn strike(
         },
     )?;
     if xiaozhen {
-        for offset in [584_621, 738_523, 899_993] {
-            schedule(
-                ctx,
-                owner,
-                cause,
-                target,
-                XIAOZHEN_HIT,
-                coordinate,
-                Some(element.clone()),
-                now + offset,
-                None,
-            )?;
+        let recipients = box_targets(ctx, target);
+        for (effect, offset) in [
+            (XIAOZHEN_HIT, 584_621),
+            (XIAOZHEN_HIT, 738_523),
+            (XIAOZHEN_HIT, 899_993),
+            (XIAOZHEN_FINISH, 1_577_070),
+        ] {
+            for &recipient in &recipients {
+                schedule(
+                    ctx,
+                    owner,
+                    cause,
+                    recipient,
+                    effect,
+                    coordinate,
+                    Some(element.clone()),
+                    now + offset,
+                    None,
+                )?;
+            }
         }
-        schedule(
-            ctx,
-            owner,
-            cause,
-            target,
-            XIAOZHEN_FINISH,
-            coordinate,
-            Some(element),
-            now + 1_577_070,
-            None,
-        )?;
     } else {
         schedule(
             ctx,
@@ -382,7 +388,8 @@ pub(crate) fn observe_party_hit(
         ctx.state.actors[owner].character.linko_mut()?.mark = Some((target, now + 10_000_000));
         return Ok(());
     }
-    let own_sync = hit.actor_index == owner && is_strike(effect) && effect != XIAOZHEN_HIT;
+    let own_sync = hit.actor_index == owner && is_strike(effect);
+    let pulse_trigger = own_sync && effect != XIAOZHEN_HIT;
     let converted_support = hit.actor_index != owner && packet.tags.contains(SYNC_TAG);
     let own_strike = own_sync && effect == STRIKE;
     let redirect = packet.role == Some(InputActionRole::RedirectSkill) || effect == FIELD_PULSE_A4;
@@ -414,7 +421,7 @@ pub(crate) fn observe_party_hit(
             .is_some_and(|(marked, deadline)| marked == target && now < deadline)
     {
         state.mark = None;
-        state.gain_modulation(34);
+        state.gain_modulation(ExactFraction::new(34, 1)?)?;
         let xiaozhen = hit.actor_index == owner;
         let effect = if xiaozhen { XIAOZHEN_STRIKE } else { STRIKE };
         let cause = from_hit(
@@ -430,19 +437,27 @@ pub(crate) fn observe_party_hit(
         )?;
         let coordinate = crate::simulation::qte_coordinate(&ctx.request.actors[owner])? as usize;
         let group = crate::runtime_api::next_packet_group(owner, &mut ctx.state.actors[owner])?;
-        schedule(
-            ctx,
-            owner,
-            cause,
-            target,
-            effect,
-            coordinate,
-            Some(DamageElement::Nature),
-            ctx.state.current_time_us,
-            Some(group),
-        )?;
+        // FrontToLTE uses the event target. BackToLTE uses DamageRange_Female_QTE.
+        let recipients = if xiaozhen {
+            vec![target]
+        } else {
+            box_targets(ctx, target)
+        };
+        for recipient in recipients {
+            schedule(
+                ctx,
+                owner,
+                cause,
+                recipient,
+                effect,
+                coordinate,
+                Some(DamageElement::Nature),
+                ctx.state.current_time_us,
+                Some(group.clone()),
+            )?;
+        }
     }
-    if !(own_sync || applied_support) {
+    if !(own_sync || (converted_support && field_active)) {
         return Ok(());
     }
     if target_alive && let Some(element) = element {
@@ -452,36 +467,28 @@ pub(crate) fn observe_party_hit(
         let cause = from_hit(ctx, baicang, "GA_Cang_UltraSkill", hit_index, hits)?;
         crate::characters::baicang::words::on_linko_sync(ctx, baicang, cause, target)?;
     }
-    if field_active {
-        let coordinate = ctx.state.actors[owner].character.linko()?.field_talent;
-        let effect = if ctx.request.actors[owner].awakening.has_effect(4) {
-            FIELD_PULSE_A4
-        } else {
-            FIELD_PULSE
-        };
-        let cause = from_hit(
-            ctx,
-            owner,
-            if effect == FIELD_PULSE_A4 {
-                BURST
-            } else {
-                "GA_Radio072_UltraSkillLTE_AOE"
-            },
-            hit_index,
-            hits,
-        )?;
-        for target in 0..ctx.state.targets.len() {
-            if ctx.state.targets[target].hp_current > 0 {
+    if field_active && (pulse_trigger || applied_support) {
+        let state = ctx.state.actors[owner].character.linko_mut()?;
+        let time = ctx.state.current_time_us;
+        if time < state.pulse_ready_us {
+            return Ok(());
+        }
+        // GC_Linko_TriggerLTEAOE applies the base effect, then the cooldown
+        // (State.Common.IgnoreTimePause), then checks the additional A4 effect.
+        state.pulse_ready_us = time.saturating_add(600_000);
+        let coordinate = state.field_talent;
+        let extra = ctx.request.actors[owner].awakening.has_effect(4);
+        for (ability, effect) in [
+            ("GA_Radio072_UltraSkillLTE_AOE", FIELD_PULSE),
+            (BURST, FIELD_PULSE_A4),
+        ] {
+            if effect == FIELD_PULSE_A4 && !extra {
+                continue;
+            }
+            let cause = from_hit(ctx, owner, ability, hit_index, hits)?;
+            for target in box_targets(ctx, target) {
                 schedule(
-                    ctx,
-                    owner,
-                    cause,
-                    target,
-                    effect,
-                    coordinate,
-                    None,
-                    ctx.state.current_time_us,
-                    None,
+                    ctx, owner, cause, target, effect, coordinate, None, time, None,
                 )?;
             }
         }

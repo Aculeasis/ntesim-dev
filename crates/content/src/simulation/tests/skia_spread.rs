@@ -3,7 +3,7 @@ use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
 #[test]
-fn skia_spread_reaches_each_living_dummy_and_converge_stays_on_the_primary() {
+fn skia_spread_and_converge_reach_each_living_dummy() {
     for (level, spread, converge) in [(1, 2902, 699), (8, 4974, 1198), (9, 5371, 1294)] {
         for dead_primary in [false, true] {
             let source = format!(
@@ -54,13 +54,14 @@ fn skia_spread_reaches_each_living_dummy_and_converge_stays_on_the_primary() {
                         "GE_Player_Skia_UltraSkill2_Damage"
                     }
                 );
-                if !is_spread {
-                    assert_eq!(hit["target_index"], 0);
-                }
+                assert_eq!(
+                    hit["target_index"],
+                    spread_targets[index % spread_targets.len()]
+                );
                 let expected_time = if is_spread {
                     2_482_032
                 } else {
-                    [3_232_915, 3_336_980, 3_501_793][index - spread_targets.len()]
+                    [3_232_915, 3_336_980, 3_501_793][index / spread_targets.len() - 1]
                 };
                 assert_eq!(hit["time_us"], expected_time);
                 assert_eq!(
@@ -72,10 +73,7 @@ fn skia_spread_reaches_each_living_dummy_and_converge_stays_on_the_primary() {
                     ))
                 );
             }
-            assert_eq!(
-                hits.len(),
-                spread_targets.len() + if dead_primary { 0 } else { 3 }
-            );
+            assert_eq!(hits.len(), 4 * spread_targets.len());
             assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
             assert_eq!(report["final_actor_states"][0]["granted_energy"], 0);
         }

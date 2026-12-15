@@ -8,7 +8,7 @@ sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
 target hp=100000000 def=0 resist%=0;
 active nanally;
 
-# Fourteen separate native markers make independent ten-second stack attempts.
+# The 0.3 s cooldown filters closely spaced hits. Each stack lasts ten seconds.
 repeat 5 { nanally attack; wait(0.7); }
 mint swap; mint attack:5;
 
@@ -19,5 +19,5 @@ wait_until(11.75); zero swap; nanally swap; wait_until(14); repeat 5 { nanally a
 # The peer keeps an identical continuing chain off field.
 wait_until(27); mint swap; mint attack:5;
 
-# Every earlier stack has expired before the final chain rebuilds zero to ten.
+# Every earlier stack has expired before the final chain starts.
 wait_until(32.75); sakiri swap; nanally swap; wait_until(35); repeat 5 { nanally attack; wait(0.7); }

@@ -162,7 +162,7 @@ fn qualified_support_parry_spends_only_on_an_eligible_pre_marker_callback() {
     let finisher = effects(&report, 3, APPEAR_SUCCESS);
     assert_eq!(finisher.len(), 2);
     assert_eq!(finisher[0]["time_us"], 8_167_260);
-    assert_eq!(finisher[0]["non_crit_damage"], json!("97679/20"));
+    assert_eq!(finisher[0]["non_crit_damage"], json!("56551/20"));
     assert_eq!(
         super::support::hit_metadata(&report, &finisher[0])["packet"]["native_damage_source_category"],
         "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"

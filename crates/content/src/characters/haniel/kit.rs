@@ -1,5 +1,5 @@
 use crate::registry::traits::{ActionPolicy, CharacterKit, EnergyPolicy, FieldPolicy};
-use crate::runtime_api::{ActorHitContext, CastContext};
+use crate::runtime_api::{ActorHitContext, CastContext, DamageContext, HitModifiers};
 use crate::simulation::state::ActorRuntime;
 use crate::simulation::{GameActorConfig, GameScenarioRequest};
 
@@ -203,6 +203,21 @@ impl EnergyPolicy for Kit {
 }
 
 impl CharacterKit for Kit {
+    fn damage_bonus(
+        &self,
+        ctx: &DamageContext<'_>,
+        bonus: HitModifiers,
+    ) -> Result<HitModifiers, String> {
+        if ctx.damage_effect_id == super::hootie::EXTRA
+            && let Some(group) = ctx.packet_group_id
+            && let crate::characters::RuntimeState::Haniel(state) = &ctx.actor.character
+            && state.a4_extra_group.as_deref() == Some(group)
+        {
+            return bonus.add_damage(crate::simulation::ExactFraction::new(1, 1)?);
+        }
+        Ok(bonus)
+    }
+
     fn on_hit(&self, ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         super::clock::contact(ctx)
     }

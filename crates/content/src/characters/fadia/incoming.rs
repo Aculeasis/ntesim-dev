@@ -6,13 +6,7 @@ pub(crate) fn plan(
     damage: u64,
 ) -> Result<IncomingDamagePlan, String> {
     let mut plan = IncomingDamagePlan::single(target, damage);
-    if ctx.state.actors[target].hp == 0
-        || crate::registry::incoming_damage_immune(
-            &ctx.request.actors[target],
-            &ctx.state.actors[target],
-            ctx.state.current_time_us,
-        )
-    {
+    if ctx.state.actors[target].hp == 0 {
         return Ok(plan);
     }
     let owner = if ctx.request.actors[target].character_id == "character:1039" {

@@ -12,20 +12,27 @@ talent coefficients and raw resource values.
 
 | Action | Direct packets and recipients | Raw Ultimate energy | Esper Cycle | Break per target |
 | --- | --- | ---: | ---: | ---: |
-| Normal chain | Five stages with 1, 2, 3, 4 and 1 packets against the selected dummy | 16.299 | 27.100 | 3.302 |
+| Normal chain | Five stages with 1, 2, 3, 4 and 1 packets. The last three hits of stage four each reach up to 10 living dummies. Other hits use the selected dummy. | 16.299 | 27.100 | 3.302 |
 | Aim | One aimed shot | 1 | 1.7 | 0.2 |
-| Skill | One opener, four projectiles and one slam. The slam selects up to 10 living dummies. | 7.100 | 11.802 | 1.400 |
-| Burst | One opener, three shots, seven rapid hits and one slam. The slam selects up to 30 living dummies. | 0 | 0 | 1.500 |
-| Qualified Support (QTE) | One packet across living in-range dummies | 4.9 | 0 | 2.5 |
+| Skill | One opener, four projectiles and one slam, each reaching up to 10 living dummies | 7.100 | 11.802 | 1.400 |
+| Burst | One opener, three shots and seven rapid hits against up to 10 living dummies. The slam reaches up to 30. | 0 | 0 | 1.500 |
+| Qualified Support (QTE) | One packet across up to 10 living dummies | 4.9 | 0 | 2.5 |
 
-Totals assume all listed packets connect with an eligible target. Skill and
-Burst select living dummies at cast admission, starting with the primary
-target and then ascending target index. Their earlier stages have no target
-cap. Ordinary energy and Cycle use positive HP loss on the primary target.
+Totals assume all listed packets connect with the primary target. Area requests
+select living dummies at cast admission, starting with the primary target
+and then ascending target index. Ordinary energy and Cycle use positive HP loss on the primary target.
 QTE counts as one resource-granting packet across all targets it hits. Ordinary energy applies
 each living recipient's Charge Efficiency and carry, with a 1× share for
 Jiuyuan and 0.6× for each eligible ally. Cycle belongs to the attacker. Burst
 spends 100 Ultimate energy.
+
+Damage boxes use the default [ten-target limit](../../shared/dummy-targets.md#recipient-caps) unless overridden.
+
+- `GA_Kuhara_Melee` maps `Melee.4_1` through `4_3` to boxes after the separate opening projectile.
+- `Actor_Kuhara_SkillGather` uses `DamageRange_Kuhara_Skill1` at spawn. Four explosions use `DamageRange_Kuhara_Skill2`. `BulletActor_KuharaSkill6` sets `OverlapDamageMaxCount = 10`. `BulletActor_KuharaQTE` uses `DamageRange_Kuhara_QTE`.
+- `UltraSkill4` and A4 `BudBoomAOE` each override the limit to 30. Against 11 survivors, Burst deals `11 × 10 + 11 = 121` direct hits.
+
+`UseEventDataTarget` leaves projectile overlap eligibility uncertain. The model treats Normal projectiles as single-target and Skill and QTE explosions as area hits. All recipients share one hitstop per emission.
 
 Normal advances one stage per admitted input and loops after stage five.
 Another ability, field exit, interruption, or a gap greater than two seconds
@@ -36,6 +43,9 @@ zero unless set by `start_bullets`, persist through swaps and clear on defeat.
 Normal stages three and five each grant one at their montage markers
 (0.816364 s and 0.349995 s from the stage start). Skill grants four at 1.383303 s.
 A qualified QTE grants two once on its first positive hit.
+The English and Chinese descriptions tie the grant to a hit. The montage
+also sends `QTE.2` at 0.666354 s to apply the two-stack owner buff before
+the projectile request at 0.683165 s. The grant on a miss remains uncertain.
 The low-level powered branch requires a nonempty stock and spends it at
 admission, then delivers one shot per bullet at 0.25 s intervals against the
 selected target.
@@ -71,8 +81,9 @@ projectiles and multiple victims share one pause at each timestamp. Only later
 montage requests and recovery move. The general recovery gate is 1.449923 s
 with no connected pause and 1.654087 s with all four pause causes reached.
 The Jump and Move windows open at 1.466143 s and 1.800006 s of montage
-progress. The Skill section sets `StartLimitChangePlayer` without a confirmed
-matching release interval. Direct switch retains its 1.654087 s simulator
+progress. `GA_Kuhara_Skill` sets `StartBlockMovementSections`
+for Skill. Its inheritance chain leaves the switch restriction and release
+interval unconfirmed. Direct switch retains its 1.654087 s simulator
 fallback with all four pauses. Jump opens after ordinary recovery on the same
 clock, so it supplies no earlier switch deadline. The modeled projectile train
 has already been issued at that boundary and attached Pacts continue on their own clocks.
@@ -95,6 +106,14 @@ entry have distinct montage paths. Ordinary entry has no Jiuyuan action
 carrier in the simulation. See the
 [shared clock rules](../../shared/clocks-and-action-timing.md).
 
+## Incoming damage
+
+The [simulator ignores these client immunity windows](../../shared/incoming-damage-harness.md#scope-of-scripted-hits).
+
+`GA_Kuhara_Evade` and `GA_Kuhara_PerfectEvade` use the shared [Dodge windows](../../shared/incoming-damage-harness.md#immunity-and-field-exit), which can outlast the action. The model skips `PerfectEvadeAtk`, where `Melee.2` would grant `Buff_ExtremeEvade_Property_Long` until `Common.EndAbilitySkill` at 0.416257 s.
+
+QTE inherits `GA_QTEBase` immunity. Like `GA_Kuhara_UltraSkill`, it grants `Buff_UltraSkill_ImmuneDamage` from admission until replacement, field exit or `Common.EndAbilitySkill`. `EndAbilitySkill1` has no effect. Damage resumes at 5.599441 s for Burst and 1.100126 s for QTE, or `1.100126 + 0.3 × (1 − 0.2) = 1.340126 s` for a connected QTE.
+
 ## Rose Pact
 
 Normal's fifth stage, Skill contact and the second Blossom passive can plant
@@ -106,7 +125,8 @@ receive a Pact from a valid Normal or Skill contact.
   tick once per world second, starting one second after planting and including
   the phase endpoints. A complete natural Pact deals 30 ticks and then one
   `BudEnd` settlement.
-- **Burst settlement.** At 0.999811 s Burst converts existing Seeds to Buds and
+- **Burst settlement.** At 0.999811 s Burst converts existing Seeds on its
+  first 10 selected targets to Buds (`DamageRange_Kuhara_UltraSkill5`) and
   restarts their periodic cadence. Its final hit at 5.283316 s consumes each
   surviving target's own Bud. Each consumed Pact grants Jiuyuan 40 raw Ultimate
   energy through her Charge Efficiency and queues one `BudBoom` at 0.1 s with
@@ -120,23 +140,24 @@ receive a Pact from a valid Normal or Skill contact.
   attachment for a 0.2 s closing interval. A new Pact can replace it while
   closing, and the old cleanup leaves the new generation intact.
 
-Ticks and settlements use Jiuyuan's live ATK and Normal talent with
-Attachment damage classification. The fixed Blossom follow-up also counts
-as Attachment damage. [Reality Refuge](../../weapons/butterfly/passive.md)
-uses that classification.
+Pact ticks, timeout and Bud Boom use Jiuyuan's live ATK and Normal talent.
+All three qualify for the [Reality Refuge](../../weapons/butterfly/passive.md)
+Attachment bonus. The fixed Blossom follow-up receives only the Anima bonus.
+
+`Con_Kuhara_GuangLingReaction` and `Con_Kuhara_SeedReactionDmg` require an attachment. Only Seed, BudEnd and BudBoom carry `State.Damage.Attachment`. `Con_Kuhara_GuangLingReaction` applies `GE_Player_Kuhara_SeedReaction_Damage` with no dynamic tags. Its `InheritableAssetTags.CombinedTags` inherits only `State.Damage` and `Ability.Player.Kuhara` from `GE_Kuhara_DamageBase`. Both languages of `GA_Kuhara_Passive_2_des` and the separate `DT_SkillDamageData` row give 15% Anima damage.
 
 ## Passives, awakenings and resonance
 
 | Unlock | Combat model |
 | --- | --- |
 | Breakthrough 2 | A living Jiuyuan adds one original Vita Bud to each Blossom activation, bringing the activation to two and the party cap to six. |
-| Breakthrough 4 | A positive original or copied Pistil hit on a surviving target plants Jiuyuan's Seed or deals a separate 15% ATK Attachment hit if she already owns a Pact there. The follow-up preserves the Pact. |
+| Breakthrough 4 | A positive original or copied Pistil hit on a surviving target plants Jiuyuan's Seed or deals a separate 15% ATK Anima hit if she already owns a Pact there. The follow-up preserves the Pact. |
 | A1 | Adds 5% of base ATK per living target bound by her Pact, up to 15%. The bonus applies to her damage against any target. |
 | A2 | Doubles periodic Pact coefficients. Each Burst settlement heals living party members for 5% of the HP lost to that Pact's ticks and Pistil follow-ups so far, before healing modifiers. |
 | A3 | Adds four raw Break to each recipient of a Burst settlement. |
 | A4 | Multiplies active settlement damage by 1.5 and expands each consumed Pact's settlement to up to 30 living dummies. Burst refunds and A2 healing are calculated once per consumed Pact. |
 | A5 | Adds 8% damage against a target bearing Rose Pact, in the ordinary damage bonus zone. |
-| A6 | Unimplemented. The client defines a 200% ATK hit on a bound enemy's skill start with a five-second cooldown per source and target. Authored dummy attacks lack a distinct skill-start event. |
+| A6 | Unimplemented. The client defines a 200% ATK hit on a bound enemy's skill start with a five-second cooldown per source and target. Jiuyuan has no observer for the shared [attack-start event](../../shared/incoming-damage-harness.md#explicit-dummy-combat-observations). |
 | Resonance 3 | Three selected awakenings add one level to Normal, Skill and Burst. |
 | Resonance 6 | Six selected awakenings reduce Anima RES by 10 percentage points on targets carrying Jiuyuan's Pact. Closing one Pact removes its own reduction. |
 
@@ -165,6 +186,12 @@ selected awakenings.
 - Natural expiry ordering and A2's damage ledger are selected simulator
   rules. The native heal reads `GetHitActorsTotalDamage()`; the exact
   contents and reset behavior of that accumulator remain unverified.
+- The model exposes Pact bonuses on the planting hit. The Seed begin event
+  applies `Buff_Kuhara_Attachment_DelayAdd`, whose finish after 0.2 s adds
+  `Buff_Kuhara_Attachment`. Its cue handles Seed count and Anima resistance,
+  and `Con_Kuhara_GuangLingReaction` checks the attachment. Whether the
+  simulator should separate Seed and attachment during this interval remains
+  open, including the first hit and a Pistil arriving before 0.2 s.
 
 ## Sources and checks
 

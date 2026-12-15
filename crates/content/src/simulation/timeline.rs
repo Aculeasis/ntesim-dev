@@ -128,10 +128,10 @@ impl Recorder {
                 ("be_happy", gear.be_happy.ready_at_us),
                 ("bopu", gear.bopu.ready_at_us),
                 ("demon_blade", gear.demon_blade.ready_at_us),
-                ("far_side_moon", gear.far_side_moon.ready_at_us),
                 ("mind_royale", gear.mind_royale.ready_at_us),
                 ("moon", gear.moon.ready_at_us),
                 ("noros", gear.noros.ready_at_us),
+                ("oraora", gear.oraora.ready_at_us),
                 ("spider", gear.spider.ready_at_us),
                 ("whale", gear.whale.ready_at_us),
                 ("bit_game.off_field", gear.bit_game.off_field_ready_at_us),
@@ -224,17 +224,7 @@ impl Recorder {
                 slot,
                 atk: source_stats::live_atk(request, state, slot, &buffs, &general)?,
                 // A research build can lack the base DEF for a live percentage.
-                defense: if stats.base_def.is_none()
-                    && !crate::gear::source_stats::def_percent(
-                        config,
-                        state.team_has_three_elements()?,
-                    )?
-                    .is_zero()
-                {
-                    None
-                } else {
-                    source_stats::live_def(request, state, slot, &buffs)?
-                },
+                defense: source_stats::live_def(request, state, slot, &buffs)?,
                 crit_rate: adjusted(stats.crit_rate, "crit_rate_bonus")?
                     .add(crate::registry::crit_rate_bonus(&critical)?)?
                     .add(crate::gear::crit_rate_bonus(config, &buffs)?)?

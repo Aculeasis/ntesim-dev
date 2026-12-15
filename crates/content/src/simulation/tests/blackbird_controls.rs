@@ -364,7 +364,7 @@ fn blackbird_skill_to_tidings_consumes_permission_and_uses_shared_healing_once()
         *ability_id = "GA_BlackBird_Evolve_Skill".into();
         *damage_effect_id = "GE_Player_BlackBird_Evolve_Skill_Damage".into();
     }
-    req.actions = vec![burst(0), skill, evolve_melee(6_835_975)];
+    req.actions = vec![burst(0), skill, evolve_melee(6_954_775)];
     hold(&mut req, 2);
     req.parry_events = vec![GameActorParryEvent::At {
         timestamp_us: 5_900_000,

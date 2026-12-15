@@ -238,7 +238,7 @@ fn edgar_a5_hp_uses_base_percent_and_flat_before_one_settlement() {
 }
 
 #[test]
-fn native_primary_slots_do_not_reinterpret_gameplay_tags_as_ui_categories() {
+fn chaos_primary_slots_and_native_gameplay_tags() {
     let mut request = request();
     request.character_id = "character:1071".into();
     let report = project(ntesim_data::stat_projection::frozen_tables(), &request).unwrap();
@@ -248,11 +248,11 @@ fn native_primary_slots_do_not_reinterpret_gameplay_tags_as_ui_categories() {
     assert_eq!(ultimate["ui_primary_slot"], "burst");
     assert_eq!(
         skill["ability_metadata"]["gameplay_tag_names"][0]["value"],
-        "Ability.Melee"
+        "Ability.Skill"
     );
     assert_eq!(
         ultimate["ability_metadata"]["gameplay_tag_names"][0]["value"],
-        "Ability.Melee"
+        "Ability.UltraSkill"
     );
 }
 

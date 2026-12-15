@@ -22,7 +22,8 @@ pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
             1_000_094,
             1_033_039,
             320_000,
-        );
+        )
+        .with_target_cap(parameters::BOX_TARGET_CAP);
 
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {

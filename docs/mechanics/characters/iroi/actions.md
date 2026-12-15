@@ -6,14 +6,13 @@
 
 ## Normal chain and contact pauses
 
-`iroi.action_clock_v1` now executes the five Normal sections and their distinct
+`iroi.action_clock_v1` uses the five Normal sections and their distinct
 queued Basic, Skill, movement and ordinary ability gates. Contact adds its
 positive owner pause once per causal projectile across recipients; delayed
 stage 4/5 onset remains explicit. The durationless stage 3 rate adds no invented
 pause. At each hit, stages 1/2 select one living locked target with deterministic
-fallback, while the remaining explosion/actor packets reach all eligible
-stationary dummies. Resources remain per causal packet, including after the
-locked target dies.
+fallback. Each remaining packet reaches [up to 12 living dummies](action-damage.md#recipients).
+Resources remain per causal packet, including after the locked target dies.
 
 Stage 3 launches its actual finite actor at 268779 µs progress. Its first contact
 is 200000 µs later, with eight 100000 µs-spaced contacts; already launched contacts
@@ -21,18 +20,12 @@ continue through subsequent caster actions and ordinary field exit. Replacement
 removes only unborn montage notifications. Death prevents future actor contacts.
 A paid Dodge cancels the previous action override and keeps its own cost and recovery.
 
-Independent `simulation/tests/iroi_clock.rs` checks two exact queued chains:
-4379897 µs each after per-coordinate microsecond rounding, 32 packets/6064
-noncritical damage on one dummy or 80 deliveries/13954 across three, at 1000 ATK
-and half DEF. Both preserve 40.02 Moon with no resource reset. A third-section
+Each [queued chain](../../../../crates/content/src/simulation/tests/iroi_clock.rs) takes 4379897 µs after rounding each coordinate. At 1000 ATK and half DEF, two chains give 32 packets for 6064 noncritical damage on one dummy or 80 deliveries for 13954 across three. Both preserve 40.02 Moon with no resource reset. A third-section
 actor survives Skill cancellation and retains all eight 2058938..2758938 µs
 contacts. Death before its birth produces none; death after three contacts
 keeps exactly three. Normal 2 retargets 1 → 0 → 0 after its locked dummy dies,
 without becoming AoE. Paid Dodge's own 500000 µs recovery survives removal of
-the old Normal gate. Existing native CLI build/aggregation/replay coverage
-transports two continuing chains through the same engine.
-
-The [source tests](../../../../crates/content/src/simulation/tests/source_iroi.rs) also exercise Daydream, Lucid Dream, held Transform, Riposte, plunge and Regression.
+the old Normal gate. See [Iroi's action examples](../../../../crates/content/src/simulation/tests/source_iroi.rs).
 
 ## Tap Skill
 
@@ -53,8 +46,9 @@ interruption before that notify installs 3 seconds from cancellation instead.
 
 Healing is one actual application, granting 16 Moon once outside Dream even
 without a damage recipient or effective healing. It refreshes the self-excluded
-20 s flat-ATK grant `min(baseATK/5,500)` for living allies. Existing actual healing
-callbacks supply B4/A5; later recipients sample live stats after earlier callbacks.
+20 s flat-ATK grant `min(baseATK/5,500)` for living allies. At breakthrough 4 or
+higher the heal grants DEF ignore and the selected A5 bonus. Later recipients
+sample live stats after earlier callbacks.
 
 With A2 selected, a living Iroi can assist a living caster on a qualifying Redirect Skill, Ultimate or QTE. The [assist handler](../../../../crates/content/src/characters/iroi/clock/a2.rs) also accepts the Skill and Ultimate primary slots. Eligible casts share a five-second cooldown. The [Skill tests](../../../../crates/content/src/simulation/tests/iroi_clock/skill.rs) cover an A2 cast and its delivered assist.
 
@@ -66,16 +60,7 @@ it; absence of an eligible living target creates no delivery and no grant.
 All other packet policies retain positive applied HP loss. This resolves the
 source 10 Charge versus integer-HP rounding boundary as a selected inference.
 
-Independent Rust checks cover two continuing taps at 0 and 12249777 µs, with
-20 packets per dummy and 29.596 raw Charge, unchanged by recipient count.
-At 1000 ATK/half DEF, retained B4 gives exact two-tap damage 7038.05 per dummy.
-Syringe contacts 551115..1151115 µs keep their 100000 µs spacing; their overlapping
-pauses move Trumpet to 1057715 µs and ordinary recovery to 1449905 µs. Gun still
-contacts 1698827 µs and moves the next Normal hit to 1856572 µs. Tests distinguish
-zero versus positive integer carrier loss, exact cooldown versus one-microsecond
-early rejection, pre/post-notify interruption, retained born actors, healing
-without targets and A5 equal-time recipient causality. The existing CLI
-build/aggregation/replay boundary also transports two continuing native taps.
+Two taps at 0 and 12249777 µs give 20 packets per dummy and 29.596 raw Charge regardless of target count. At 1000 ATK and half DEF, B4 gives 7038.05 damage per dummy. Syringe contacts at 551115–1151115 µs keep their 100000 µs spacing. Overlapping pauses shift Trumpet to 1057715 µs and recovery to 1449905 µs. Gun lands at 1698827 µs and delays the next Normal hit to 1856572 µs.
 
 ## Burst
 

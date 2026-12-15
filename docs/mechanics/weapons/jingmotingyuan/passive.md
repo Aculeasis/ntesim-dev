@@ -45,7 +45,11 @@ Native impact, cancellation, candidate eligibility, shared cooldown across dupli
 
 ## Refinement scaling
 
-> Increases CRIT DMG by `{1}` for `{0}`s when the wearer's HP is reduced without taking damage, up to 1 stacks. Unlocks Arc: Silent Garden. Consumes `{2}` of current HP and randomly performs one of the following attacks (CD `{3}`s) in Arc: Silent Garden: Harsh Rebuke: Rains merciless rebukes like leaves in a storm, dealing 1 instances of Incantation DMG of `{4}` ATK. Incessant Nagging: Pierces targets with sharp, cutting words like thorns, dealing 1 instances of Incantation DMG of `{5}` ATK ; the final instance deals double damage.
+The tooltip puts the CRIT DMG increase `{1}` before the duration `{0}` in
+English. It allows up to four stacks. Silent Garden consumes `{2}` of current
+HP and has a `{3}` second cooldown. Harsh Rebuke deals five Incantation hits
+at `{4}` ATK each. Incessant Nagging deals six Incantation hits at `{5}` ATK,
+with the sixth hit dealing double damage.
 
 The refinement rows in `DT_ForkUpgradeStarDataTable` bind the values in
 `CT_ForkBuff` for T1 through T5.
@@ -84,13 +88,16 @@ base ATK and 4.80% CRIT Rate at level 1.
 
 ## Client evidence
 
-The passive tooltip requires HP loss without taking damage. In
-  the PC 1.4.0 build 566459 export, `Buff_Fork_serenity_1_2` aggregates by source
-  with a four-stack cap, reads `buff_tingyuan_CD`, and adds to `CritDamageBase`
-  through `Cau_Fork_serenity1_2`.
+The passive tooltip requires HP loss without taking damage. The CRIT DMG bonus caps at four stacks per source.
 
-The source bundles are `cache/acquisition/client-2026-10-16/bundle-v1/exports.zip`
-and `cache/acquisition/client-2026-10-16-expansion-v2/bundle-v2/exports.zip`.
+English and Chinese `buff_fork_jingmotingyuan_effect`
+strings agree on the stack cap, hit counts and doubled final hit.
+The equipment cue `GC_Buff_Fork_Serenity` listens via
+`AsyncTaskWaitApplyAbilityDamage` and applies `Buff_Fork_serenity_1_2` when
+the wearer is both instigator and damaged character. This excludes attacks
+from other characters. Which costs the native task delivers at zero HP loss
+remains unknown. The simulator requires a positive payment.
+
 Public sources also corroborate the tooltip's HP cost, cooldown and damage
 trains. [NTE.wiki](https://www.nte.wiki/arcs/camellia-society/),
 [NTE Build](https://www.ntebuild.com/arcs/camellia-society)
@@ -101,6 +108,11 @@ A character with 600 base ATK reaches 1,266 base ATK with the maxed weapon.
 The weapon adds 12 percentage points to CRIT Rate. Each active Silent Garden
 stack adds its tier's ratio to the wearer's additive CRIT DMG zone.
 
-`crates/content/src/simulation/tests/jingmotingyuan.rs` checks all five refinements against an independent damage oracle: ATK 1000, coefficient 1, DEF factor 1/2 and RES factor 4/5 give noncritical400. With initial additional CRIT DMG1, T1 stacks produce critical848/896/944/992; a fifth consumption refreshes at 992, and expiry returns 800. T5 four-stack damage is 1120. HP costs 50+100+200+100+100 from 1000 leave 450, independent of damage dealt. Shielded/off-field payment, zero/dead/clamped payment, incoming damage, action-tag rejection, serialization/replay, event budget and malformed input are separate counterexamples. `web/tests/weapon_worker_parity.test.mjs` compares complete native/WASM/Worker reports, aggregation and replay for source-projected T1–T5 builds; it does not duplicate mechanics arithmetic in JavaScript.
+With 1,000 ATK, coefficient 1, DEF factor 1/2 and RES factor 4/5, a noncritical hit deals 400. Starting at +100% CRIT DMG, one to four T1 stacks give 848/896/944/992 critical damage. A fifth payment refreshes at 992 and expiry returns damage to 800. Four T5 stacks give 1,120. Starting at 1,000 HP, payments of 50 + 100 + 200 + 100 + 100 leave 450 regardless of damage dealt.
 
-Arc checks cover both sampled outcomes at every refinement: noncritical T1 Harsh deals five times 96 (=480); Nagging deals five times 72 plus 144 (=504). T5 yields five times 160 (=800) versus five times 120 plus 240 (=840). From 1000 HP, consecutive costs at 0/25 seconds leave 950/902 HP (the second cost 47.5 rounds48). Cost-triggered T1 critical damage multiplies the same packet by 2.12, retaining its exact fraction until packet quantization. Additional checks cover all-target choice sharing, no stack at one HP, failed/dead/off-field/recovery admission, exact cooldown boundary, RNG isolation and source compilation. Native/WASM/actual Worker checks compare continuing Arc reports, trial aggregation and replay action labels for T1–T5.
+| Noncritical Arc damage | Harsh Rebuke | Incessant Nagging |
+| --- | ---: | ---: |
+| T1 | 5 × 96 = 480 | 5 × 72 + 144 = 504 |
+| T5 | 5 × 160 = 800 | 5 × 120 + 240 = 840 |
+
+From 1,000 HP, casts at 0 and 25 s leave 950 and 902 HP (47.5 rounds to 48). The T1 payment raises the same packet's critical multiplier to 2.12 before quantization. See [payment and Arc boundaries](../../../../crates/content/src/simulation/tests/jingmotingyuan.rs).

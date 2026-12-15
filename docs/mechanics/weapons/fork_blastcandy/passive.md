@@ -20,8 +20,6 @@ Native callback ordering, refresh and dispatch of `BUFF_EVENT_FINISH` remain unv
 
 > Increases ATK by `{0}` for `{1}`s after the wearer casts an Ultimate. Effect does not stack.
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
-
 | Rank | `buff_BlastCandy_AtkUp` | `buff_BlastCandy_CD` (seconds) |
 | --- | ---: | ---: |
 | T1 | 25% | 10 |
@@ -32,11 +30,7 @@ Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` a
 
 ## Base stats and scaling
 
-The equipped Arc adds its level's `Fork_rank52_1_lv*` ATK and the selected
-terminal `fork_BlastCandy_rank5_stage*` ATK to character base ATK. The terminal
-breakthrough also adds `CritBase` to CRIT Rate. The bindings come from
-`DT_ForkItemData`, `DT_ForkUpgradeData`, `DT_ForkBreakthroughData` and
-`DT_ForkModifyData`. Level 1 at stage 0 grants 33 ATK and 8.80% CRIT Rate.
+Level 1 at stage 0 grants 33 ATK and 8.80% CRIT Rate.
 
 | Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total Arc ATK at cap | CritBase |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -53,14 +47,16 @@ breakthrough also adds `CritBase` to CRIT Rate. The bindings come from
 Global version 1.4 offered Fluff of Fearlessness in Arc-light Trove II, a
 reward from Circle Bounty's Elite Hunter Supplies. [Official version 1.4 patch notes](https://nte.perfectworld.com/en/article/news/gamenews/20260929/264409.html)
 
-The PC 1.4 client exports bind each refinement to an equipped
-`Buff_Fork_BlastCandy_Lv1` through `Buff_Fork_BlastCandy_Lv5` listener. These
-listeners inherit an infinite duration from `Buff_Fork_Base`. They add
+All five ranks grant permanent listeners that add
 `Buff_Fork_BlastCandy_Effect` to the wearer on `BUFF_EVENT_Q_SKILL_BEGIN` and
 remove it on `BUFF_EVENT_FINISH`. The timed effect uses
 `CT_ForkBuff:buff_BlastCandy_CD`, aggregates by source with a one-stack cap,
 and adds `AtkUp`. Its decoded `Cau_Fork_BlastCandy` magnitude function checks
 the wearer's tier buff and returns the matching `buff_BlastCandy_AtkUp` value.
+
+English `ST_Buffdes:Buff_Fork_BlastCandy_Effect_des` gives 20 s.
+The timed effect's `buff_BlastCandy_CD` curve gives 10 seconds at every tier,
+consistent with the refinement tooltip and Chinese effect description.
 
 ## Checks and calculations
 

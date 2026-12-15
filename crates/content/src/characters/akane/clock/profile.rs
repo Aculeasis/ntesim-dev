@@ -5,8 +5,8 @@ pub(crate) const MELEE2_HITS: &[u64] = &[183_217, 353_334];
 pub(crate) const MELEE3_HITS: &[u64] = &[
     133_022, 393_471, 538_558, 812_638, 835_430, 849_551, 867_402,
 ];
-// DamageActorAkane_Melee4 configures DelayTriggerTime = 0.03s (30_000 us) on top of notify 589_367 us.
-pub(crate) const MELEE4_HITS: &[u64] = &[619_367];
+// Melee.4 delivers damage directly. Only Display.1 and Display.2 spawn the delayed actor.
+pub(crate) const MELEE4_HITS: &[u64] = &[589_367];
 
 pub(crate) const NORMAL_RECOVERY: [u64; 4] = [781_518, 491_588, 896_640, 747_497];
 

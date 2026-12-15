@@ -19,7 +19,7 @@ pub(crate) fn summon_instance(actor: &crate::simulation::state::ActorRuntime) ->
 pub(crate) struct Token {
     pub(crate) until: u64,
     pub(crate) source: Box<Source>,
-    pub(crate) doubled: bool,
+    pub(crate) a4_bonus: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -114,7 +114,7 @@ pub(crate) fn observe(
             None
         };
         if let Some(mut token) = token {
-            token.doubled &= owner == actor;
+            token.a4_bonus &= owner == actor;
             enqueue(
                 ctx,
                 Event::Extra {
@@ -185,7 +185,7 @@ pub(crate) fn apply(event: Event, ctx: &mut CallbackContext<'_>) -> Result<(), S
             if ctx.state.actors[owner].hp > 0 && ctx.state.targets[target].hp_current > 0 {
                 token
                     .source
-                    .emit(ctx, owner, EXTRA, Some(target), token.doubled)?;
+                    .emit(ctx, owner, EXTRA, Some(target), token.a4_bonus)?;
             }
         }
         Event::Ensemble {
@@ -220,7 +220,7 @@ pub(crate) fn apply(event: Event, ctx: &mut CallbackContext<'_>) -> Result<(), S
                         .checked_add(3_000_000)
                         .ok_or("Haniel token deadline overflow")?,
                     source,
-                    doubled: config.awakening.has_effect(4) && owner == trigger,
+                    a4_bonus: config.awakening.has_effect(4) && owner == trigger,
                 }));
             }
             source.emit(ctx, owner, ENSEMBLE, None, false)?;

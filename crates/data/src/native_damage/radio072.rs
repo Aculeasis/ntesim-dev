@@ -409,7 +409,7 @@ pub(super) const PACKETS: &[Packet] = &[
     },
     Packet {
         native_id: "GE_Player_Radio072_UltralSkillLTE_AOE_Damage",
-        ability_id: "GA_Radio072_UltraSkill",
+        ability_id: "GA_Radio072_UltraSkillLTE_AOE",
         damage_type: DamageType::Nature,
         source_category: SourceCategory::Q,
         atk: &[

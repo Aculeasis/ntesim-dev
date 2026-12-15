@@ -17,8 +17,6 @@ The native path that reads the wallet and applies or updates effect stacks remai
 Mammon's tooltip grants one Cosmos DMG stack per 100,000 Fons held, up to ten
 stacks. [NTE DB tooltip](https://nte-db.pages.dev/en/forks/fork_mamen/)
 
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
-
 | Refinement | Fons per stack (`buff_mamen_fons`) | Cosmos DMG per stack (`buff_mamen_CosmosUp`) |
 | --- | ---: | ---: |
 | T1 | 100,000 | 2.5% |

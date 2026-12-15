@@ -7,13 +7,20 @@ use crate::weapons::forgotten;
 use ntesim_core::buffs::dispatch::BuffManager;
 
 pub(crate) fn team_has_three_elements(request: &GameScenarioRequest) -> Result<bool, String> {
+    has_three_elements(
+        request
+            .actors
+            .iter()
+            .map(|actor| actor.character_id.as_str()),
+    )
+}
+
+pub(crate) fn has_three_elements<'a>(ids: impl Iterator<Item = &'a str>) -> Result<bool, String> {
     let mut first = None;
     let mut second = None;
     let mut three = false;
-    for actor in &request.actors {
-        let element = crate::registry::character_descriptor_by_id(&actor.character_id)?
-            .element
-            .as_str();
+    for id in ids {
+        let element = ntesim_data::character::definition(id)?.element;
         if first == Some(element) || second == Some(element) {
             continue;
         }
@@ -96,9 +103,9 @@ pub(crate) fn atk_percent(
     for bonus in bonuses.iter().copied() {
         let (ratio, applies) = match bonus {
             AtkContribution::Fixed(ratio) => (ratio, true),
-            AtkContribution::AboveHalfHp(ratio) => (
+            AtkContribution::AtLeastHalfHp(ratio) => (
                 ratio,
-                forgotten::compare_hp_to_half(actor, buffs, actor_index)?.is_gt(),
+                forgotten::compare_hp_to_half(actor, buffs, actor_index)?.is_ge(),
             ),
             AtkContribution::Shielded(ratio) => (
                 ratio,
@@ -125,7 +132,7 @@ pub(super) enum AtkPercent {
 #[derive(Clone, Copy, Debug)]
 pub(super) enum AtkContribution {
     Fixed(Ratio),
-    AboveHalfHp(Ratio),
+    AtLeastHalfHp(Ratio),
     Shielded(Ratio),
 }
 
@@ -146,7 +153,7 @@ impl AtkPercent {
                 Some(AtkContribution::Fixed(*atk_bonus))
             }
             GearProcConfig::ForgottenHpStats { atk_bonus, .. } => {
-                Some(AtkContribution::AboveHalfHp(*atk_bonus))
+                Some(AtkContribution::AtLeastHalfHp(*atk_bonus))
             }
             GearProcConfig::KoinoboriStats { atk_bonus, .. } if three_elements => {
                 Some(AtkContribution::Fixed(*atk_bonus))

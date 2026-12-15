@@ -12,17 +12,28 @@ See [Cycle execution](cycles-and-break.md) for the selected rules and [target Br
 
 These facts do not authorize automatic reaction admission, universal fixture bases or arbitrary layer coefficients. Formula composition belongs to [damage/stat zones](damage-and-stat-zones.md); explicit fixture behavior belongs to [reaction/Break harness](reaction-and-break-harness.md). Missing decisions/conflicts belong to [cycle/Break questions](cycles-and-break.md).
 
+The [shared reaction table](../../../crates/data/src/reaction_values.rs) stores unordered pairs and their default damage arrays. `Buff_Reaction_5_new_1036` shares the ordinary Scorch array. [Iroi's copied pistils](#copied-pistil-base-damage) use a separate row outside the shared JSON table.
+
+## Reaction coefficients and effects
+
+The six [reaction pairs](#reaction-result-classification) use `ReactionsEffectMaps`. English and Chinese `ST_ReactionDes` cover all six effects, Charge and Discord.
+
+- `HTReactionEffectOne_0`, `Three_0` and `Four_0` give `ReactionCoeff_4 = 600` for Blossom, Scorch and Nova. Hexed and Stain have `ReactionCoeff_3 = 5` and `ReactionCoeff_4 = 900`. The ratio 900/5 agrees with the 180 in [the selected CI formula](damage-and-stat-zones.md#4-esper-cycle-effects). The fields alone leave the native equation and stat capture open.
+- `HTReactionEffectOne_0.ChargeGEClass` selects `GE_Reaction_GuangLingXiang_Charge`. Its `ChargeExecution` overrides `PParameter1` with the 10-energy row. Duration is `1 × 0.8 s`, period is `1.5 × 0.8 s`, and the one-stack source aggregate has `NeverRefresh` and `NeverReset`. The separate `_ChargeCD` asset references Edgar's 30-second limit. Per-recipient cooldown and immediate grant remain [model choices](cycles-and-break.md#remora-and-charge).
+- `HTReactionEffectSix_0` selects `Buff_Reaction_3_new`, a five-second control carrier with stack limit five. The English Remora description mentions shorter duration on repeated applications. Chinese describes faster recovery from the slow. Neither supplies a shorter Charge window, so the simulator refreshes a single eligibility deadline.
+- Both Scorch and Nova configure `AnHunZhouConfigData.UnbalRatio = 0.15` alongside `ConfigUnbalValue = 1000` and coefficients 1, 0 and 10. These are Discord inputs with no verified native equation or mode selection. The [explicit target fraction](cycles-and-break.md#discord) still governs the gauge.
+
+## Copied pistil base damage
+
+`Buff_Reaction_1_New` requests `GA_Reaction_1_New`. Its `HTAbilitySpawnHTActor_0.SpawnActorsInfo.SpawnArray` entries 0 and 1 select `ActorReaction_1_Manager`. Entries 2 and 3 select `ActorReaction_1_Manager_1075` through conditions requiring Iroi's passive, alone or with Jiuyuan's. Their respective `DefaultDamageGE` fields select `GE_ActorReaction_1_Damage` and `GE_ActorReaction_1_1019_Damage`. Both have `State.Damage.Reaction` and zero `ChargeAdd`, `HeterochromeAdd` and `UnbalValue` in the associated damage rows. Mint's extension changes range only.
+
+Use the copied effect's `DT_ReactionDamageData.ReactionDamageArray` with the parent snapshot. The English and Chinese `Oneiror_SkillDes.GA_Oneiroi_Passive_1_des` describe 37.5%. The row agrees exactly in 14 bands. At levels 16–20 it stores 112 where `300 × 3/8 = 112.5`. At levels 41–45 it stores 637 where `1700 × 3/8 = 637.5`. With CI 600 and neutral mitigation the copied hits therefore deal 224 and 1,274. At level 80 the base remains 3,375.
+
+The managers have `ReadyToFireDelay` values of 0.2 and 3.2 seconds. The copy sets `TotalFireCount = 20` and `FireProjectileCoolDown = 0.49` seconds. These fields do not establish impact times. Keep the [Mirror Image](../characters/iroi/action-damage.md) description's three-second delay and half-second spacing until projectile scheduling and travel are known.
+
 ## Hexed follow-up eligibility
 
-The Global PC 1.4 snapshot (`PC_140`, logic `566459`, acquired October 16, 2026) joins these decoded objects through the `manifest.json` package paths in the two acquisition bundles.
-
-| Export | Field and observed result |
-| --- | --- |
-| `client-2026-10-16/bundle-v1/exports.zip`, `DT_ReactionData` and `GE_ActorReaction_1_Damage` | `Rows.REACTION_RESULT_TYPE_1.DefaultDamageGE` selects the base pistil effect. Its default object's `InheritableGameplayEffectTags.CombinedTags` and asset-tag component both contain `State.Damage.Reaction`. |
-| `client-2026-10-16-expansion-v2/bundle-v2/exports.zip`, `BP_HTAbilityDataAssetSet` and `buff_reaction_display2_new` | `HTReactionEffectTwo_0.Properties.MultiTargetGEClass` selects the Hexed status effect. `Default__buff_reaction_display2_new_C.Properties.ExtraDamageCoefficientForTarget2[0]` requires the target tag `Ability.Player.Buff.Reaction.LingZhou` and binds `Con_Reaction2_new_C` as its `ApplicationRequirement`. |
-| Same expansion bundle, `Con_Reaction2_new` | The default object's `Tag Container` is `["State.Damage.Reaction"]`. `CanApplyGameplayEffectContent.ScriptBytecode` checks the incoming gameplay effect for that tag at statements 151–231 and exits on a match, before `GetExecutionDamageType` at 274. |
-
-The source tag and damage element describe separate properties of the same packet. The configured predicate excludes a base Blossom pistil even when its element is Anima. The projectile's damage dispatch and the native execution that calls the copy predicate remain outside these exports. The live Iroi copy and Global 1.5 dispatch were not verified. The Chinese 1.0 report and the Traditional Chinese 1.5.4 summary both describe the base-pistil exclusion. [666bj mirror, §2.4](https://m.sdwyzx.com/view/1311.html) · [Esper Cycles 1.5.4](https://yuanaruru.com/nte-wiki/zh-tw/systems/esper-cycles/)
+The Hexed copy condition requires `Ability.Player.Buff.Reaction.LingZhou` on the target. It rejects incoming `State.Damage.Reaction` hits before checking their damage element. A base Blossom pistil carries that tag even when it deals Anima damage. Live projectile dispatch and Iroi's copy remain unverified. The Chinese 1.0 report and the Traditional Chinese 1.5.4 summary both describe the base-pistil exclusion. [666bj mirror, §2.4](https://m.sdwyzx.com/view/1311.html) · [Esper Cycles 1.5.4](https://yuanaruru.com/nte-wiki/zh-tw/systems/esper-cycles/)
 
 ## Hexed and Stain calculation helpers recovered, October 18
 
@@ -40,13 +51,13 @@ Both formulas are source-expression findings. They do not supersede the existing
 
 ## Global Break-base curve source
 
-The frozen global-common table (optional cached source `DT_GlobalCommonData`), original export SHA-256 `d15fecf599b4a51567972c3c759b63ce5ae1ec4d54c60cc5f8a9a5cef19c4386`, supplies `/rows/UnbaldamagePara`. Its 80 keys use constant interpolation/endpoints. Coordinates **1 / 20 / 40 / 60 / 80** contain **91 / 140 / 462 / 1,440 / 3,603**. The level-one sample agrees with the existing Break arithmetic example; agreement at that point does not validate a native consumer or lookup coordinate.
+`UnbaldamagePara` has 80 keys with constant interpolation and endpoints. Coordinates **1 / 20 / 40 / 60 / 80** contain **91 / 140 / 462 / 1,440 / 3,603**. The level-one sample agrees with the existing Break arithmetic example; agreement at that point does not validate a native consumer or lookup coordinate.
 
 This is a source-bound base-curve candidate, not native Break admission, contributor capture, BI/efficiency settlement or a recovery rule. With an explicitly selected base 3,603, cap 45, BI/bonus zero, attacker level 80, DEF 1,080 and RES 0.20, the existing formula gives **21,618** for one declared contribution. This independent arithmetic remains conditional on those inputs and the formula model. Acquisition preserves the source; [native cycle/Break questions](cycles-and-break.md) retain its application boundaries. No new raw table or runtime reader is needed to access this already committed curve.
 
 ## Reaction-result classification
 
-**Source facts for the inspected PC_140/logic-566459 client.** Native enum verification confirms all seven non-sentinel `EReactionResultType` labels. The preserved `DT_ReactionData` export, SHA-256 `cff5109a224e53a1cd26b00bb80fac8354ca7485b074fe31f396675f69498fdd`, binds `/0/Rows/REACTION_RESULT_TYPE_<n>` as follows:
+`EReactionResultType` defines seven non-sentinel results.
 
 | Result | First element | Second element | Configured `DefaultDamageGE` |
 | --- | --- | --- | --- |
@@ -63,7 +74,7 @@ The table exposes no result-0 row. Keep the serialized first/second element fiel
 
 ## Nova period, expiry and refresh boundary
 
-**Serialized source facts, not a native timeline.** Result 4 selects `Buff_Reaction_4_new`, export SHA-256 `422990b4fb0e01298e5c9de5fd92b39ec6ca3be25e6b1dcf22430bf9b5d01dc8`. The component `/5/Properties/InheritableGrantedTagsContainer` supplies `Ability.Player.Buff.Reaction.AnHun`; English locale SHA-256 `e2fcf52ad95ae25f7cf1432800c54ad2b3f1fab18a78f5e4a3f67e49ee1869e1`, `/0/Properties/ST_ReactionDes/Reaction_anhun`, names Nova. The adjacent `_des` text describes a five-second state followed by Mental damage.
+Result 4 (Nova) grants `Ability.Player.Buff.Reaction.AnHun`. The English tooltip describes a five-second state followed by Mental damage.
 
 The CDO's `/3/Properties` retains two distinct scalable bindings:
 
@@ -72,9 +83,9 @@ The CDO's `/3/Properties` retains two distinct scalable bindings:
 | `Period` | 1 | `Reaction_AnHun_BuffTime` | 5 | 5 |
 | `DurationMagnitude/ScalableFloatMagnitude` | 1.02 | `Reaction_AnHun_BuffTime` | 5 | 5.1 |
 
-The curve is `/0/Rows/Reaction_AnHun_BuffTime` in `DT_ReactionEffectFigure`, export SHA-256 `4cac2af2b8fc1164cd229f57dffbbdc4030d887bb01f67bf25ef9b9e33a094d1`; it has one key and constant endpoints. The carrier declares `HasDuration`, `bExecutePeriodicEffectOnApplication=false`, target aggregation and limit 1, and `Executions[0].CalculationClass=DamageExecutionCalculation`. FINISH requests `buff_reaction_display4_end`. These fields do not support silently replacing the period with the duration, or treating a presentation-end request as the damage producer.
+`Reaction_AnHun_BuffTime` has one key and constant endpoints. The carrier declares `HasDuration`, `bExecutePeriodicEffectOnApplication=false`, target aggregation and limit 1, and `Executions[0].CalculationClass=DamageExecutionCalculation`. FINISH requests `buff_reaction_display4_end`. These fields do not support silently replacing the period with the duration, or treating a presentation-end request as the damage producer.
 
-The expansion export `Buff_Reaction_4_new_server#/1`, SHA-256 `14c8eda638f61f425de3de4fb49fdbf17f386bb97ef13a37649969b2e6170ddb`, grants the same AnHun tag for the 5.1-second duration with `AggregateBySource` and limit 1. Its CDO has no serialized damage execution or period. The Global 1.4 PC_140 expansion also exports `/Game/Blueprints/Abilities/BP_HTAbilityDataAssetSet` from `pakchunk3-Windows_0_P.utoc`, SHA-256 `8e806b149d1637c2b937283d46a2c37330c9fded63e538860b09ef75db6459a3`. Its native object `HTReactionEffectFour_0` lists the damage carrier in `MultiTargetGEClass[0]` and the server carrier in `ServerMultiTargetGEClass[0]`. The export supplies this configuration link despite a root object parser warning. It leaves runtime construction, effect context and source comparison unresolved.
+The server effect grants the same AnHun tag for 5.1 s, capped at one per source. It has no damage execution or period. Nova lists separate damage and server effects in `MultiTargetGEClass` and `ServerMultiTargetGEClass`. Runtime construction, effect context and source comparison remain unresolved.
 
 **Observed combat.** In the Global 1.2 footage, consecutive applications attributed to Lacrimosa and Haniel show Mental damage of 39,600 and 29,773 on separate timers. Two applications attributed to Haniel with different incoming characters show the first packet of 42,000 during reapplication. The clip cuts before the second packet in that case. The CN 1.1 analysis explicitly names the calculation owner and distinguishes early damage from the last natural expiry. A May 21 player test also reports the second packet and Fadia's effect at the final expiry. These observations support the owner-scoped model independently of the carrier flags. [Global 1.2 footage](https://www.youtube.com/watch?v=1N8bmT5_by8&t=398s) · [CN 1.1 timing](https://www.bilibili.com/en/video/BV1E97868EJ7/?t=228) · [CN 1.1 final expiry](https://www.bilibili.com/en/video/BV1E97868EJ7/?t=372) · [Fadia test](https://forum.gamer.com.tw/C.php?bsn=80679&snA=2333)
 

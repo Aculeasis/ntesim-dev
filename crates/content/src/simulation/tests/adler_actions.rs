@@ -643,18 +643,18 @@ fn adler_normal_uses_native_talent_coefficients_and_resonance_bonus() {
 }
 
 #[test]
-fn adler_normal_chain_settles_thirteen_hits_and_loops_at_levels_one_and_eight() {
+fn adler_normal_chain_settles_eight_hits_and_loops_at_levels_one_and_eight() {
     for (level, awakening, expected_5_num, expected_5_den, expected_6_num, expected_6_den) in [
-        (1, 0, 3927, 2, 2064, 1),
-        (8, 0, 6731, 2, 7075, 2),
-        (8, 3, 7269, 2, 7641, 2),
+        (1, 0, 3157, 2, 1679, 1),
+        (8, 0, 5411, 2, 5755, 2),
+        (8, 3, 2922, 1, 3108, 1),
     ] {
         let mut req = request();
         req.actors[0].talent_levels = Some([level, 1, 1]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
         req.actions = NORMAL_STARTS[..5].iter().copied().map(normal).collect();
         let report = run_completed(&req);
-        assert_eq!(report["hits_settled"], 13);
+        assert_eq!(report["hits_settled"], 8);
         assert_eq!(
             serde_json::json!(formula_damage_total(&report)),
             json!(format!("{}/{}", expected_5_num, expected_5_den))
@@ -669,39 +669,39 @@ fn adler_normal_chain_settles_thirteen_hits_and_loops_at_levels_one_and_eight() 
             crate::simulation::tests::support::hit_metadata(&report, &receipts[1])["packet"]["damage_effect_id"],
             "GE_Player_Adler_Melee2_Damage"
         );
-        for item in &receipts[2..9] {
+        for item in &receipts[2..4] {
             assert_eq!(
                 crate::simulation::tests::support::hit_metadata(&report, item)["packet"]["damage_effect_id"],
                 "GE_Player_Adler_Melee3_Damage"
             );
         }
         assert_eq!(
-            crate::simulation::tests::support::hit_metadata(&report, &receipts[9])["packet"]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[4])["packet"]["damage_effect_id"],
             "GE_Player_Adler_Melee4_1_Damage"
         );
         assert_eq!(
-            crate::simulation::tests::support::hit_metadata(&report, &receipts[10])["packet"]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[5])["packet"]["damage_effect_id"],
             "GE_Player_Adler_Melee4_2_Damage"
         );
         assert_eq!(
-            crate::simulation::tests::support::hit_metadata(&report, &receipts[11])["packet"]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[6])["packet"]["damage_effect_id"],
             "GE_Player_Adler_Melee4_3_Damage"
         );
         assert_eq!(
-            crate::simulation::tests::support::hit_metadata(&report, &receipts[12])["packet"]["damage_effect_id"],
+            crate::simulation::tests::support::hit_metadata(&report, &receipts[7])["packet"]["damage_effect_id"],
             "GE_Player_Adler_Melee5_Damage"
         );
 
         req.actions.push(normal(NORMAL_STARTS[5]));
         let loop_report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(loop_report["execution_completed"], true);
-        assert_eq!(loop_report["hits_settled"], 14);
+        assert_eq!(loop_report["hits_settled"], 9);
         assert_eq!(
             serde_json::json!(formula_damage_total(&loop_report)),
             json!(format!("{}/{}", expected_6_num, expected_6_den))
         );
         assert_eq!(
-            crate::simulation::tests::support::json_hit_at(&loop_report, 13)["packet"]["damage_effect_id"],
+            crate::simulation::tests::support::json_hit_at(&loop_report, 8)["packet"]["damage_effect_id"],
             "GE_Player_Adler_Melee1_Damage"
         );
     }
@@ -726,8 +726,8 @@ fn adler_explicit_normal_chain_uses_authored_hit_and_recovery_times() {
     );
     let times: Vec<_> = report.hit_receipts.iter().map(|hit| hit.time_us).collect();
     assert_eq!(times[..2], [100, 250_100]);
-    assert_eq!(times[2..9], [500_100; 7]);
-    assert_eq!(times[9..], [750_100; 3]);
+    assert_eq!(times[2..4], [500_100; 2]);
+    assert_eq!(times[4..], [750_100; 3]);
 }
 
 #[test]
@@ -945,7 +945,7 @@ fn adler_source_normal_and_skill_settle_packet_resources_once_across_two_targets
         target hp=100000000 def=0 resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=1;
         active adler;
         adler attack[target=t1]:5;
-        if .adler.res.karma!=13 {let assertion_failure=1/0;}
+        if .adler.res.karma!=8 {let assertion_failure=1/0;}
         let skill_start=.time;
         adler skill[target=t1];
         if .adler.res.karma {let assertion_failure=1/0;}
@@ -969,14 +969,14 @@ fn adler_source_normal_and_skill_settle_packet_resources_once_across_two_targets
     );
     super::assert_native_replay(&result);
     let actor = &result.report.final_actor_states[0];
-    assert_eq!(actor.energy, 28);
+    assert_eq!(actor.energy, 23);
     assert_eq!(
         actor.charge_remainder,
-        Some(ExactFraction::new(103, 200).unwrap())
+        Some(ExactFraction::new(7, 10).unwrap())
     );
     let cycle = actor.cycle.as_ref().unwrap();
-    assert_eq!(cycle.current, 47);
-    assert_eq!(cycle.carry, ExactFraction::new(639, 1000).unwrap());
+    assert_eq!(cycle.current, 39);
+    assert_eq!(cycle.carry, ExactFraction::new(599, 1000).unwrap());
 
     // Target 1 sees only melee-area hits and Skill. Target 2 also receives
     // Normal 3 and 5, plus the same gauge loss from the area contacts.
@@ -984,7 +984,7 @@ fn adler_source_normal_and_skill_settle_packet_resources_once_across_two_targets
         .report
         .final_target_states
         .iter()
-        .zip([96_763, 94_346])
+        .zip([96_763, 95_301])
     {
         assert_eq!(
             state.break_state.as_ref().unwrap().gauge,
@@ -1028,11 +1028,11 @@ fn adler_source_normal_and_skill_settle_packet_resources_once_across_two_targets
     );
     assert_eq!(
         skill[6],
-        (skill_start + 1_683_512, "GE_Player_Adler_Skill_Damage")
+        (skill_start + 1_673_512, "GE_Player_Adler_Skill_Damage")
     );
     assert_eq!(
         skill[24],
-        (skill_start + 10_683_512, "GE_Player_Adler_Skill_Damage")
+        (skill_start + 10_583_512, "GE_Player_Adler_Skill_Damage")
     );
 }
 
@@ -1230,18 +1230,18 @@ fn adler_two_continuing_cycles_preserve_resources_and_state() {
     // 2 cycles, 60s each
     for cycle in 0..2 {
         let base_us = cycle * 60_000_000;
-        // 5 Normal chains (5 * 6.0317295s = 30.1586475s)
-        for chain in 0..5 {
-            let chain_start = base_us + chain * 6_031_729;
+        // Six chains and Skill generate 6 × 19.7 + 4 = 122.2 Energy.
+        for chain in 0..6 {
+            let chain_start = base_us + chain * NORMAL_STARTS[5];
             actions.extend(
                 NORMAL_STARTS[..5]
                     .iter()
                     .map(|offset| normal(chain_start + offset)),
             );
         }
-        // At 32s: Skill
+        // At 35s: Skill
         actions.push(def_action(
-            base_us + 32_000_000,
+            base_us + 35_000_000,
             "GA_Adler_Skill",
             "GE_Player_Adler_Skill2_Damage",
             Ratio {
@@ -1249,36 +1249,34 @@ fn adler_two_continuing_cycles_preserve_resources_and_state() {
                 denominator: 10,
             },
         ));
-        // At 34s: Burst (120 cost, 20s CD)
+        // At 37s: Burst (120 cost, 20s CD)
         actions.push(make_action(
-            base_us + 34_000_000,
+            base_us + 37_000_000,
             0,
             "GA_Adler_UltraSkill",
             "GE_Player_Adler_UltraSkill_Damage",
             120,
             20_000_000,
         ));
-        // Sixth Normal chain overlapping ticks at 40s
+        // Seventh Normal chain overlapping ticks at 43s
         actions.extend(
             NORMAL_STARTS[..5]
                 .iter()
-                .map(|offset| normal(base_us + 40_000_000 + offset)),
+                .map(|offset| normal(base_us + 43_000_000 + offset)),
         );
     }
     req.actions = actions;
     let report = run_completed(&req);
-    // 101 packets per cycle * 2 cycles = 202 hits!
-    assert_eq!(report["hits_settled"], 202);
+    // Each cycle has 7 × 8 normal hits, 13 Skill hits and 10 Burst hits.
+    assert_eq!(report["hits_settled"], 158);
     // Total energy spent: 120 * 2 = 240
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 240);
-    // Overflow cumulative = 37 (6 in period 1 + 31 in period 2)
-    assert_eq!(report["final_actor_states"][0]["overflow_energy"], 37);
-    // Retained energy = 25 (with 0.18 fractional carry)
-    assert_eq!(report["final_actor_states"][0]["energy"], 25);
-    // Final Karma = 13 (after consuming 20 at 92s, 6th chain adds 13)
+    // Overflow is 2 in the first cycle and 22 in the second.
+    assert_eq!(report["final_actor_states"][0]["overflow_energy"], 24);
+    // Two cycles generate 283.8 Energy, leaving 19.8 after cost and overflow.
+    assert_eq!(report["final_actor_states"][0]["energy"], 19);
+    // Only the last chain grants Karma after Skill.
     let state = &report["final_actor_states"][0];
-    let pool_summary = state["pool_summary"].as_object();
-    if let Some(karma) = pool_summary.and_then(|pool| pool.get("karma")) {
-        assert_eq!(karma["current"], 13);
-    }
+    assert_eq!(state["resources"]["adler.karma"]["current"], 8);
+    assert_eq!(state["charge_remainder"], "4/5");
 }

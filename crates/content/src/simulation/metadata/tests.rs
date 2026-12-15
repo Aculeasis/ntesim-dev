@@ -245,7 +245,7 @@ fn native_input_slot_and_combat_category_are_independent() {
     let metadata = resolve_action_metadata_with_owner("character:1071", &action).unwrap();
     assert_eq!(metadata.native_ability_index, Some(2));
     assert_eq!(metadata.primary_slot, Some(PrimaryActionSlot::Skill));
-    assert!(metadata.categories.contains(&ActionCategory::Melee));
+    assert!(metadata.categories.contains(&ActionCategory::Skill));
 
     let ultimate = ntesim_data::native_action_metadata::resolve_ability(
         "ntesim-current",
@@ -256,7 +256,7 @@ fn native_input_slot_and_combat_category_are_independent() {
     .unwrap();
     let metadata = resolve_action_metadata(&ultimate).unwrap();
     assert_eq!(metadata.primary_slot, Some(PrimaryActionSlot::Ultimate));
-    assert!(metadata.categories.contains(&ActionCategory::Melee));
+    assert!(metadata.categories.contains(&ActionCategory::UltraSkill));
 }
 
 #[test]

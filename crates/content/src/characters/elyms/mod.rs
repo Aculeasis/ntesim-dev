@@ -9,6 +9,8 @@ pub(crate) mod preview;
 pub(crate) mod secondary;
 pub(crate) mod skill;
 
+const BOX_CAP: usize = 10;
+
 pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
     crate::runtime_api::SinglePacketSupport::new(
         "GA_Elyms_QTE",
@@ -17,7 +19,8 @@ pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
         clock::profile::QTE_RECOVERY,
         clock::profile::QTE_SWITCH_LOCK,
         0,
-    );
+    )
+    .with_target_cap(BOX_CAP);
 
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {

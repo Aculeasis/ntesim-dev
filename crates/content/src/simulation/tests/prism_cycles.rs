@@ -65,10 +65,9 @@ const SKILL_BASE_DAMAGE: [(&str, u64); 7] = [
     ("GE_Player_Daffodill_Skill9_Damage", 337),
     ("GE_Player_Daffodill_Skill5_Damage", 498),
 ];
-/// Card table: DamageUp1 = DamageUp2 (Redirect Skill and Basic Attack zones)
-/// 28/35/42/49/56 percent; CritUp = LakshanaUp 16/20/24/28/32 percent.
+/// Skill and Basic Attack use the same tier values. Crit Rate scales independently.
 const DAMAGE_TIERS: [(u64, u64); 5] = [(7, 25), (7, 20), (21, 50), (49, 100), (14, 25)];
-const CRIT_TIERS: [(u64, u64); 5] = [(4, 25), (1, 5), (6, 25), (7, 25), (8, 25)];
+const CRIT_TIERS: [(u64, u64); 5] = [(3, 20), (9, 50), (21, 100), (6, 25), (27, 100)];
 /// Whole-scenario packet multisets for the ChargeAdd energy oracle.
 const WEARER_ENERGY_PACKETS: [(&str, u32); 20] = [
     ("GE_Player_Daffodill_Melee1_Damage", 3),
@@ -219,14 +218,7 @@ fn assert_skill_packets(report: &Value, tier: u32) {
         let effect = crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"].as_str().unwrap();
         let time = hit["time_us"].as_u64().unwrap();
         assert_eq!(hit["critical"], false);
-        let expected = if time < 17_000_000 {
-            ExactFraction::new(base_damage(&SKILL_BASE_DAMAGE, effect).into(), 1).unwrap()
-        } else {
-            zoned(
-                base_damage(&SKILL_BASE_DAMAGE, effect),
-                (zone.0, zone.1 * 2),
-            )
-        };
+        let expected = zoned(base_damage(&SKILL_BASE_DAMAGE, effect), zone);
         assert_eq!(
             exact(&hit["non_crit_damage"]),
             expected,
@@ -421,9 +413,8 @@ fn prism_continuing_cycles_refresh_and_expire_the_redirect_window_with_native_en
         assert!(
             crate::simulation::tests::support::final_buffs(&report)
                 .iter()
-                .all(|buff| buff["id"] != "far_side_moon.redirect_window"
-                    && buff["id"] != "far_side_moon.skill_stacks"),
-            "the refreshed window and stacks expired before the horizon"
+                .all(|buff| buff["id"] != "far_side_moon.redirect_window"),
+            "the refreshed window expired before the horizon"
         );
         let replay: GameScenarioRequest =
             serde_json::from_value(serde_json::to_value(&req).unwrap()).unwrap();

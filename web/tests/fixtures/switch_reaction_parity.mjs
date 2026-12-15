@@ -65,7 +65,7 @@ export function equippedCycleSources(tier) {
     tigerTally.replace('boss=true', 'boss=false'),
     marchingTime,
     beHappy,
-    beHappy.replace('target hp=2 ', 'target hp=5805 '),
+    beHappy.replace('target hp=2 ', 'target hp=22269 '),
     whale,
     whale.replaceAll(' break_gauge=1/2 max_break_gauge=1 broken_duration=6', ''),
     worldrain,

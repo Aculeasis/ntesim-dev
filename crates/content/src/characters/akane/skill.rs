@@ -1,4 +1,4 @@
-use super::parameters::PARAMETERS;
+use super::parameters::{BURST_STAGE1_TARGET_CAP, PARAMETERS, SKILL_HOLD_SECOND_TARGET_CAP};
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
 use crate::simulation::events::GameEventData;
@@ -25,6 +25,7 @@ pub(crate) enum Mode {
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
+    pub(crate) breakthrough: u32,
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
     pub(crate) string_energy: u8,
@@ -52,6 +53,15 @@ pub(crate) struct State {
 }
 
 impl State {
+    pub(super) fn melee_target_cap(&self, now_us: u64) -> usize {
+        // The direct box is capped. LogicObjTarget separately supplies mode relays.
+        if self.mode_active(now_us) {
+            usize::MAX
+        } else {
+            super::parameters::MELEE_TARGET_CAP
+        }
+    }
+
     pub(crate) fn overtone_active(&self, now_us: u64) -> bool {
         matches!(self.mode, Mode::Overtone { until_us, .. } if until_us > now_us)
     }
@@ -131,6 +141,11 @@ pub(crate) fn initialize(
         start_configured
     };
     let state = actor.character.akane_mut()?;
+    state.breakthrough = ntesim_data::skill_levels::breakthrough(
+        &config.character_id,
+        config.character_level,
+        config.character_max_level,
+    )?;
     state.string_energy = initial;
     super::clock::initialize(request, actor)?;
     Ok(())
@@ -407,6 +422,21 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
 }
 
+fn schedule_followup_aoe(
+    ctx: &mut CastContext<'_>,
+    effect: &str,
+    cap: usize,
+) -> Result<(), String> {
+    // Keep declaration order unless a living aim needs a reserved slot.
+    let mut living = ctx.targets.iter().filter(|target| target.hp_current > 0);
+    if ctx.targets.len() > cap && living.nth(cap).is_some() {
+        ctx.schedule_native_capped_aoe_packet(effect, ctx.hit_time_us, cap)?;
+    } else {
+        ctx.schedule_native_aoe_packet(effect, ctx.hit_time_us)?;
+    }
+    Ok(())
+}
+
 fn cast_normal(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
     if packet != "GE_Player_Akane_Melee1_Damage" {
         return Err("Akane Melee requires GE_Player_Akane_Melee1_Damage primary packet".into());
@@ -474,18 +504,20 @@ fn cast_normal(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
             ctx.schedule_native_aoe_group("GE_Player_Akane_Melee2_Damage", ctx.hit_time_us)?;
         }
         2 => {
+            let cap = ctx.actor.character.akane()?.melee_target_cap(ctx.time_us);
             ctx.replace_native_primary_packet("GE_Player_Akane_Melee3_Damage")?;
-            ctx.scope_primary_aoe_group("GE_Player_Akane_Melee3_Damage")?;
+            ctx.scope_primary_capped_aoe_group("GE_Player_Akane_Melee3_Damage", cap)?;
             for _ in 0..2 {
-                ctx.schedule_native_aoe_group("GE_Player_Akane_Melee3_Damage", ctx.hit_time_us)?;
+                schedule_followup_aoe(ctx, "GE_Player_Akane_Melee3_Damage", cap)?;
             }
             for _ in 0..4 {
-                ctx.schedule_native_aoe_group("GE_Player_Akane_Melee3_1_Damage", ctx.hit_time_us)?;
+                schedule_followup_aoe(ctx, "GE_Player_Akane_Melee3_1_Damage", cap)?;
             }
         }
         3 => {
+            let cap = ctx.actor.character.akane()?.melee_target_cap(ctx.time_us);
             ctx.replace_native_primary_packet("GE_Player_Akane_Melee4_Damage")?;
-            ctx.scope_primary_aoe_group("GE_Player_Akane_Melee4_Damage")?;
+            ctx.scope_primary_capped_aoe_group("GE_Player_Akane_Melee4_Damage", cap)?;
         }
         _ => unreachable!(),
     }
@@ -555,7 +587,11 @@ fn cast_skill(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
         if held_us >= PARAMETERS.hold_threshold_us {
             ctx.replace_native_primary_packet("GE_Player_Akane_Skill2_Damage")?;
             ctx.scope_primary_aoe_group("GE_Player_Akane_Skill2_Damage")?;
-            ctx.schedule_native_aoe_group("GE_Player_Akane_Skill2_Damage", ctx.hit_time_us)?;
+            schedule_followup_aoe(
+                ctx,
+                "GE_Player_Akane_Skill2_Damage",
+                SKILL_HOLD_SECOND_TARGET_CAP,
+            )?;
             let progress = { super::clock::profile::SKILL_HOLD_MODE_PROGRESS };
             push_event(
                 ctx,
@@ -612,9 +648,16 @@ fn cast_burst(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
                 "Akane Sonic Boom Stage 1 requires GE_Player_Akane_UltraSkill1_Damage".into(),
             );
         }
-        ctx.scope_primary_aoe_group("GE_Player_Akane_UltraSkill1_Damage")?;
+        ctx.scope_primary_capped_aoe_group(
+            "GE_Player_Akane_UltraSkill1_Damage",
+            BURST_STAGE1_TARGET_CAP,
+        )?;
         for _ in 0..9 {
-            ctx.schedule_native_aoe_group("GE_Player_Akane_UltraSkill1_Damage", ctx.hit_time_us)?;
+            schedule_followup_aoe(
+                ctx,
+                "GE_Player_Akane_UltraSkill1_Damage",
+                BURST_STAGE1_TARGET_CAP,
+            )?;
         }
         let state = ctx.actor.character.akane_mut()?;
         state.cadenza_started_us = ctx.time_us;

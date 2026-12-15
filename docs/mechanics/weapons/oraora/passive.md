@@ -1,29 +1,33 @@
 # Oraora!
 
-`weapon:fork_oulaquantao` is a Purple group-three Arc. The retired
-`DT_ForkItemData` row supplies the English identity and pack bindings.
+`weapon:fork_oulaquantao` is a Purple group-three Arc.
 
 ## Simulator behavior
 
-`weapons.oraora_v1` uses each connected native category-A packet per target
-as the stack trigger proxy. The wearer keeps stacks across swaps, including
-stacks earned through off-field delivery. Equal-time deliveries already
-queued use the stack count before their callbacks, exact expiry precedes
-damage, and further triggers at cap leave the ten deadlines intact.
+Each connected Melee packet can grant the wearer one stack after damage.
+All targets share one 0.3-second cooldown per wearer. The same packet rule
+determines whether existing stacks boost the damage and whether the hit
+can start the cooldown. The simulator falls back to native category A
+where the asset tags are unknown.
+
+Swapping preserves stacks and cooldown, including off-field grants. Already
+queued equal-time hits use the pre-callback count. Each stack expires after
+ten world seconds, before equal-time damage. At ten stacks an eligible
+attempt starts the cooldown without moving the deadlines.
 
 ## Open questions
 
-Live packet multiplicity, cap behavior, and field-state rules remain unverified.
-
-The compiled effects leave the native stack-admission hook unresolved.
+The cooldown carries `State.Common.IgnoreTimePause`. Its native relationship
+to cinematics and Time Stop remains unverified, so the simulator uses the
+[world clock](../../shared/clocks-and-action-timing.md) for this cooldown.
+Server dispatch, off-field delivery and stack replacement at cap still need
+live confirmation.
 
 ## Refinement scaling
 
 **Ora Puncher**
 
-> Increases the wearer's Basic Attack DMG by `{1}` for `{0}`s after each Basic Attack, up to 1 stacks. Each stack lasts independently.
-
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+> Increases the wearer's Basic Attack DMG by `{1}` for `{0}`s after each Basic Attack, up to 10 stacks. Each stack's duration is calculated independently, and is not reset when new stacks are gained.
 
 | Rank | buff_wujinjieti_CD | buff_wujinjieti_Up |
 | --- | --- | --- |
@@ -55,37 +59,22 @@ The 37.5% secondary stat joins the regular `AtkUp` sum applied to that base.
 
 ## Client evidence
 
-The PC 1.4.0 client exports bind each refinement to the wearer-only
-`Buff_Fork_JieTi_<tier>_1`. Its finish event removes one stack of
-`Buff_Fork_JieTi_1_3`. The tier effects inherit infinite duration from
-`Buff_Fork_Base` and serialize a ten-second magnitude using
-`buff_bogetedeliwu_CD`. The shared modifier has a ten-second duration from
-`buff_wujinjieti_CD`, a per-source cap of ten, a `SingleTimeGEComponent`, and
-the expiration policy `RemoveSingleStackAndRefreshDuration`. The tooltip
-specifies independent ten-second stack lifetimes. `Buff_Fork_JieTi_CD` specifies 0.3
-seconds and is checked by `Con_Fork_JieTi_1` in the separate
-`Buff_Fork_yaodao_Effect` export. The five Oraora! effects provide no binding
-to that cooldown.
+Each tier grants the wearer `Buff_Fork_JieTi_<tier>_1`. It inherits infinite duration from `Buff_Fork_Base` and removes `Buff_Fork_JieTi_1_3` on finish. The latter has a ten-second duration (`buff_wujinjieti_CD`), cap ten per source, `SingleTimeGEComponent` and `RemoveSingleStackAndRefreshDuration`. Both languages specify independent lifetimes.
 
-`Buff_Fork_JieTi_1_3` adds `DamageUpGeneralBase` for source tag
-`State.Damage.Melee`. `Cau_Fork_JieTi_1` checks the wearer's equipped tier
-effects and reads the matching `buff_wujinjieti_Up` ratio. Oraora! and Us. share
-the [packet eligibility rules](../fork_prokaryon/passive.md#native-buff-and-packet-eligibility)
-for this modifier. Each stack adds one tier ratio to the regular damage bonus.
+A `State.Damage.Melee` hit outside cooldown attempts to add a stack and starts the 0.3 s cooldown even at the stack cap.
+
+Each stack adds the equipped `buff_wujinjieti_Up` ratio via `Cau_Fork_JieTi_1` to `DamageUpGeneralBase` for `State.Damage.Melee`. [Us.](../fork_prokaryon/passive.md#native-buff-and-packet-eligibility) uses the same eligibility rule.
+
+### Xiaozhen's off-field hit
+
+Xiaozhen's category A hit carries `State.Damage` and `Ability.Player.Radio` but lacks `State.Damage.Melee`. This hit neither grants a stack nor receives a Basic Attack bonus
+from Oraora!, Us. or Ready-Ready.
 
 ## Checks and calculations
 
-The [continuing Nanally script](../../../../examples/oraora-puncher-cycles.nte)
-checks every refinement at 1000 ATK through three wearer chains starting at
-0, 14 and 35 seconds, two Mint chains and two automatic Supports. The 42
-wearer packets produce 30 independent ten-second admissions and 12 capped
-attempts. The first chain reaches ten at 5.217125 seconds. Five old stacks
-remain at 14.191054 seconds, the first hit of the second visit. By 15.709023
-seconds the second visit has only its first new stack. Both Support packets
-deal 2000 damage and grant no stacks. The independent ChargeAdd oracle gives
-Nanally `77 + 2979/5000` and Mint `61 + 1381/5000` energy, with zero spent.
+In [Nanally's rotation](../../../../examples/oraora-puncher-cycles.nte), Normal 3 hits at 232926, 316815 and 508139 µs. Without pauses, the later hits at +83889 and +275213 µs benefit from the first stack but cannot grant another until +300000 µs.
 
-At T1 and 1000 ATK, following one ordinary attack, Nanally's category-X
-plunge deals `1000 × .50 × 1.02 = 510` and keeps the existing stack count.
-Linko's category-A charged branch deals `1000 × 1.00 = 1000` and grants a
-stack through the category-A trigger proxy.
+At T1 and 1000 ATK, following one ordinary attack and a two-second wait,
+Nanally's category-X Melee plunge deals `1000 × .50 × 1.02 = 510` and then
+grants a second stack. Linko's category-A charged branch carries Skill
+instead of Melee. It deals `1000 × 1.00 = 1000` and grants no stack.

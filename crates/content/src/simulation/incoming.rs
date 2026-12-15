@@ -92,13 +92,8 @@ fn settle_living_share(
     let mut vitals = ctx.state.actors[actor_index]
         .restore_vitals(max_hp, now_us, None)
         .map_err(|error| format!("incoming actor restore failed: {error}"))?;
-    let immune = crate::registry::incoming_damage_immune(
-        &ctx.request.actors[actor_index],
-        &ctx.state.actors[actor_index],
-        now_us,
-    );
     let absorbed = vitals
-        .absorb_shields(if immune { 0 } else { delivered_damage })
+        .absorb_shields(delivered_damage)
         .map_err(|error| format!("incoming shield absorption failed: {error:?}"))?;
     let broken_shields = absorbed
         .iter()
@@ -111,11 +106,7 @@ fn settle_living_share(
         .map(|entry| entry.shield.clone())
         .collect::<Vec<_>>();
     let shield_absorbed = absorbed.iter().map(|entry| entry.amount).sum::<u64>();
-    let mut residual = if immune {
-        0
-    } else {
-        delivered_damage - shield_absorbed
-    };
+    let mut residual = delivered_damage - shield_absorbed;
     let absorbed_by_effects =
         absorb_broken_shield_overflow(ctx.request, ctx.state, &broken_shields, &mut residual)?;
     let resolution = crate::registry::settle_incoming_hp(
@@ -255,7 +246,8 @@ fn settle_share(
     if settled.actual_hp_loss > 0 {
         crate::gear::on_damage_received(ctx, actor_index, settled.actual_hp_loss)?;
     }
-    if settled.defeated {
+    // A hit on an already defeated recipient records overflow only.
+    if hp_before > 0 && settled.defeated {
         crate::registry::on_actor_defeated(ctx, actor_index)?;
     }
     Ok(receipt)

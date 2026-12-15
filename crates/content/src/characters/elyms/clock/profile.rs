@@ -24,7 +24,7 @@ pub(crate) const MELEE4_HITS: &[Hit] = &[
 ];
 pub(crate) const MELEE5_HITS: &[Hit] = &[("GE_Player_Elyms_Melee5_Damage", 605_117)];
 pub(crate) const MELEE5_ADDE_PROGRESS: u64 = 632_180;
-pub(crate) const NORMAL_RECOVERY: [u64; 5] = [657_555, 788_579, 2_018_442, 2_104_604, 1_305_152];
+pub(crate) const NORMAL_RECOVERY: [u64; 5] = [657_556, 788_580, 2_018_442, 2_104_604, 1_305_152];
 
 pub(crate) const MELEEB1_HITS: &[Hit] = &[
     ("GE_Player_Elyms_MeleeB1_Damage", 164_788),
@@ -85,6 +85,7 @@ pub(crate) const SKILL2_HITS: &[Hit] = &[
     ("GE_Player_Elyms_Skill2_Damage", 844_009),
     ("GE_Player_Elyms_Skill2_1_Damage", 1_186_104),
 ];
+pub(crate) const SKILL2_R3_MANAGE_PROGRESS: u64 = 604_148;
 pub(crate) const SKILL2_MANAGE_PROGRESS: u64 = 605_117;
 pub(crate) const SKILL2_SWITCH_LOCK: u64 = 1_648_661;
 pub(crate) const SKILL2_RECOVERY: u64 = 1_669_059;
@@ -97,11 +98,13 @@ pub(crate) const SKILL3_HITS: &[Hit] = &[
     ("GE_Player_Elyms_Skill3_Damage", 844_009),
     ("GE_Player_Elyms_Skill3_1_Damage", 1_186_104),
 ];
+pub(crate) const SKILL3_MANAGE_PROGRESS: u64 = 1_137_738;
 pub(crate) const SKILL3_EXTRA_HIT: u64 = 1_186_104;
 pub(crate) const SKILL3_SWITCH_LOCK: u64 = 1_647_832;
 pub(crate) const SKILL3_RECOVERY: u64 = 1_666_238;
 pub(crate) const REDIRECT_CINEMATIC_RELEASE: u64 = 1_719_655;
 
+pub(crate) const BURST_CINEMATIC_RELEASE: u64 = 5_499_266;
 pub(crate) const BURSTA_HITS: &[Hit] = &[
     ("GE_Player_Elyms_UltraSkillA1_Damage", 3_124_098),
     ("GE_Player_Elyms_UltraSkillA1_Damage", 3_328_750),

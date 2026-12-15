@@ -10,7 +10,7 @@
 
 ## Client assets and event bindings
 
-Source notation below names an asset stem and JSON export ordinal (`#/N/Properties` or a named Function's `ScriptBytecode`). Installed source reports PC_140 / logic 566459. Description references: [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/iroi). Specific current-page comparisons are identified in the findings below.
+See [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/iroi).
 
 ### Alternate actions and packet inputs
 
@@ -32,7 +32,7 @@ The existing `DT_SkillDamageData` rows establish native coefficients at talent l
 | Burst direct `Player_Oneiroi_UltraSkill_Damage` | Q | 3.000 / 5.141 / 5.553 | 0.000 / 0.000 / 1.500 |
 | Burst periodic `Player_Oneiroi_UltraSkill1_Damage` | Q | 0.250 / 0.428 / 0.463 | 0.000 / 0.000 / 0.125 |
 
-Critical Riposte uses GAName `GA_Oneiroi_PerfectEvade`, Support QTE uses `GA_Oneiroi_QTE`. The listed direct damage rows use NATURE (Anima). Skill executes a 9-packet train (1x Gun, 7x Syringe, 1x Trumpet), heals the team once, and grants 5% team DEF ignore for 20 s and Base ATK-scaled team ATK (cap 500, self-excluded). Burst delivers direct `UltraSkill_Damage` and settles post-cast party heal (`Oneiroi_UltraSkill_Treat`).
+Critical Riposte uses GAName `GA_Oneiroi_PerfectEvade`, Support QTE uses `GA_Oneiroi_QTE`. The listed direct damage rows use NATURE (Anima). [Tap Skill](actions.md#tap-skill) issues a small carrier and nine lamb packets, heals the party once and grants a self-excluded Base ATK bonus capped at 500. The DEF ignore requires Passive 2. [Burst](actions.md#burst) heals before the direct Ivory hit.
 
 ### Passives and reaction enhancements
 
@@ -40,8 +40,6 @@ Critical Riposte uses GAName `GA_Oneiroi_PerfectEvade`, Support QTE uses `GA_One
 - **Passive 2 (Breakthrough 4):** `GA_Oneiroi_Passive_2` binds `Buff_Oneiroi075_Passive2`.
 
 ### Awakenings
-
-Source descriptions and selected IDs: `1075AwakenEffect#/rows/1075/AwakenEffectStructList`. These summaries describe configured effects; delivered trigger, recipient and clock rules require the consumers identified below.
 
 - **A1:** Restores 3 Imagination per second while Iroi is off-field. Increases Imagination gain by +30% and grants Iroi maximum Imagination upon entering battle.
 - **A2:** Summons Morpheus, Icelos, or Phantasos at random when any ally casts a skill, performing 1 assist attack that deals DMG equal to 200% of Iroi's ATK, and restores all team members' HP by 120% of Iroi's ATK (CD: 5 s).
@@ -68,7 +66,7 @@ The expansion's **Player_075_Oneiroi#/19/Properties**, `OneiroiLogicObj`, explic
 
 The object names three ordinary AI lamb classes (gun, syringe, trumpet) separately from three Fantasy classes. `SkillLambMap` requests one/two/three Branch lamb entries at Branch.1/.2/.3; ordinary Skill.1/.2/.3 select gun/syringe/trumpet respectively. Awaken2 lists three candidate spawn classes; array length/order does not establish uniform RNG or three simultaneous attacks. It also configures **Awaken2CD=5**, **HPMult=0.1**, **Awaken1MoonMult=0.3**, **Awaken6Mul=1**, **Awaken6HeterochromeValue=50**, and **Awaken6ChargeValue=50**. Native admission/mutation/capture and revival handling remain open.
 
-The player export has three parser warnings; these are scoped observed logic fields, not a complete actor decode. At nominal full resource and uninterrupted configured drain, **100/8=12.5** provides a useful depletion constraint, not proof of the real clock, initial spend, threshold comparison or paused recovery. The [current guide](https://neverness.app), checked October 18, independently describes that maximum window and ATK-based awakening-2 healing, and distinguishes Ultimate pulses from DoT; use it as a description-level cross-check while retaining native dispatch and timing limits.
+At full resource, uninterrupted drain lasts **100 / 8 = 12.5 s**. The clock, entry cost, threshold comparison and recovery during pauses remain uncertain. The [current guide](https://neverness.app), checked October 18, independently describes that maximum window and ATK-based awakening-2 healing, and distinguishes Ultimate pulses from DoT; use it as a description-level cross-check while retaining native dispatch and timing limits.
 
 ### Flat ATK grants and caps
 
@@ -83,6 +81,8 @@ Saved description source: `guide_iroi.json`, `skills[4..5]` (the saved extractor
 Mirror Image describes one nonrecursive Vita Bud copy after three seconds, excluded from the normal Bud limit, firing 20 copied Pistils at 0.5-second intervals for 37.5% of the original Pistil damage. This conflicts with the saved extension-table description of copying after the original disappears; do not silently choose both triggers. Sympathetic Nerves describes healing granting the team 5% DEF Ignore for 20 s. The native manager must settle copy admission/limits/cadence and the healing callback must settle recipients/refresh; the separately recovered A5 flat-ATK carrier does not replace this base passive.
 
 ### Healing-to-team passive source chain
+
+`DT_CharacterAbilityConfig` row 1075 gives `GA_Oneiroi_Passive_2` a level-zero purchase at `RequireTupoLevel=4` under `PassiveAbilityList[1]`. `DT_CharacterAbilityEffectConfig.GameplayEffectToActivate` selects `Buff_Oneiroi075_Passive2`. Both the English and Chinese `Oneiror_SkillDes.GA_Oneiroi_star5_des` describe A5 as an extension to that passive. The `1075AwakenEffect` Effect5 marker enables the ATK child of the same treatment listener, so selecting A5 below breakthrough 4 grants neither child.
 
 `Buff_Oneiroi075_Passive2#/1/Properties/BuffEventEffectData/0` requests both `Buff_Oneiroi075_Passive2_DamUP` (one stack) and its separate LV4-named A5 ATK child on **TREATMENT**, with TriggerStackCount=1, BySelf=true and TargetTrigger=false. Its FINISH entry requests removal of both. The base child (`#/1`) binds additive **DefIgnore** to `Calc_Oneiroi_Passive2_DefIgnore`, duration `Calc_Oneiroi_Passive2_Time=20`; `/2` has CheckSourceDeath=false. The warning-free calculator (`#/2`) validates instigator ASC and returns **0.05** from the bound coordinate-zero figure row. It does not use the copied Chiz CDO curve or ClampValue vector.
 
@@ -111,7 +111,7 @@ Initial `Calc_Oneiroi_Skill_SheepCount_{Gun,Syringe,Trumpet}`, each warning-free
 
 ### Summoned Gun projectile packet identity
 
-The ProjectileBase/PrimitiveComponent repairs re-read nine saved Oneiroi actor exports, all now without object-read warnings and with raw identities unchanged. Source/file pairs are in ; exports are in that cache's `projectile-components/data/local_assets/`. Repaired CDO `/2/ProjectileFuncArray` binds these active ProjectileHitExplodeEffect containers:
+Each projectile explosion uses the following damage and [range bindings](action-damage.md#recipients).
 
 | Actor | Container ordinal | Selected damage class (`GE_Player_Oneiroi_` prefix) |
 | --- | ---: | --- |
@@ -154,7 +154,7 @@ Branch.3 contains separate Syringe/Trumpet entries with delays 0.42/0.3; do not 
 
 ### Lamb QTE subscription and extra-sheep carrier lifecycle
 
-Saved expansion **BP_sheep_gun/syringe/trumpet** each has complete functions **#/3..6**. On BeginPlay they call Actor's parent, get a player leader and its active **OneiroiLogicObj**, and under **IsAuthorityRole(sheep)** subscribe their AutoGenFunc to **OnTriggerQTEAbility**. The callback checks **AICharacter == self**, looks up **QTEAbilities[ReactionCharacterElementType]**, and only on a successful lookup requests **self ASC.K2_GiveAbilityAndActivateOnce(selected class,0,-1)**. Located CDO prefixes map **COSMOS → GA_Sheep_{Gun,Syringe,Trumpet}_QTE_Guang** and **INCANTATION → ..._QTE_Zhou**. These are source enum identities, not a new mapping of legacy reaction names. The native event producer, element selection, effective granted level and actual attack/reaction admission remain open. All three actor files retain five unrelated object-read warnings; their inherited CDO tails are not accepted AI defaults.
+On BeginPlay, each authoritative gun, syringe or trumpet sheep subscribes to the leader's `OnTriggerQTEAbility`. It responds only when `AICharacter == self` and `QTEAbilities` contains the reaction character's element. It grants and activates that ability once on itself. All three map `COSMOS` to `_QTE_Guang` and `INCANTATION` to `_QTE_Zhou`. The event producer, element selection, granted level and attack or reaction admission remain unresolved.
 
 BeginPlay separately checks the leader's **Buff_Oneiroi075_Level6_extra** and calls **leader.K2_ActivateGameEffectsWithClass(self, Buff_Oneiroi075_Level6_extra_sheep, BufferData(...))**. EndPlay calls **leader.K2_RemoveGameEffectsWithClass(extra_sheep,1,null)** and unregisters the QTE delegate from that leader's logic. There is no explicit authority predicate on these carrier add/remove branches. Preserve the receiver and self argument: the native activation API's recipient/source interpretation and whether that removal reverses the same grant are not recovered by assuming both calls act on one ASC.
 

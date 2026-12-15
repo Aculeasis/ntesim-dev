@@ -36,6 +36,7 @@ pub(super) fn cycle_milli(id: &str) -> Option<u64> {
         | "GE_Player_Shinku_UltraSkill3_Damage"
         | "GE_Player_Shinku_UltraSkill4_Damage"
         | "GE_Player_Shinku_UltraSkill5_Damage"
+        | "GE_Player_Shinku_UltraSkill7_Damage"
         | "GE_Player_Shinku_UltraSkill_Rage_Damage"
         | "GE_Player_Shinku_WatchEx_Damage" => 0,
         _ => return None,
@@ -371,6 +372,21 @@ pub(super) const PACKETS: &[Packet] = &[
         hp: &[],
         charge: 0,
         unbalance: 106000,
+        fixed_crit: 0,
+    },
+    Packet {
+        native_id: "GE_Player_Shinku_UltraSkill7_Damage",
+        ability_id: "GA_Shinku_UltraSkill",
+        damage_type: DamageType::Cosmos,
+        source_category: SourceCategory::Q,
+        atk: &[
+            3065000, 3310000, 3575000, 3861000, 4170000, 4503000, 4864000, 5253000, 5673000,
+            6127000, 6617000, 7146000, 7718000,
+        ],
+        def: &[],
+        hp: &[],
+        charge: 0,
+        unbalance: 766000,
         fixed_crit: 0,
     },
     Packet {

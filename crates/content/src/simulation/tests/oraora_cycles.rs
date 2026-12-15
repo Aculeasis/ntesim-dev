@@ -24,7 +24,8 @@ fn oraora_stacks_have_independent_deadlines_across_field_visits() {
         });
         let mut deadlines = VecDeque::new();
         let mut new_windows = 0;
-        let mut capped = 0;
+        let mut ready_at = 0;
+        let mut suppressed = 0;
         let mut supports = 0;
         let mut carried_into_return = false;
         for (hit, control) in hits.iter().zip(baseline) {
@@ -50,19 +51,23 @@ fn oraora_stacks_have_independent_deadlines_across_field_visits() {
                     if (14_000_000..15_000_000).contains(&time) {
                         carried_into_return |= live > 0;
                     }
-                    let grant = events.next().unwrap();
-                    assert_eq!(grant["time_us"], time);
-                    assert_eq!(grant["from_actor"], 0);
-                    if live == 10 {
-                        capped += 1;
-                        assert_eq!(grant["event_kind"], "oraora_stack_capped");
-                        assert_eq!(grant["data"]["stacks"], 10);
-                        assert!(grant["data"].get("expires_at_us").is_none());
+                    if time >= ready_at {
+                        ready_at = time + 300_000;
+                        let grant = events.next().unwrap();
+                        assert_eq!(grant["time_us"], time);
+                        assert_eq!(grant["from_actor"], 0);
+                        if live == 10 {
+                            assert_eq!(grant["event_kind"], "oraora_stack_capped");
+                            assert_eq!(grant["data"]["stacks"], 10);
+                            assert!(grant["data"].get("expires_at_us").is_none());
+                        } else {
+                            deadlines.push_back(time + 10_000_000);
+                            assert_eq!(grant["event_kind"], "oraora_basic_attack_stack");
+                            assert_eq!(grant["data"]["stacks"], deadlines.len());
+                            assert_eq!(grant["data"]["expires_at_us"], time + 10_000_000);
+                        }
                     } else {
-                        deadlines.push_back(time + 10_000_000);
-                        assert_eq!(grant["event_kind"], "oraora_basic_attack_stack");
-                        assert_eq!(grant["data"]["stacks"], deadlines.len());
-                        assert_eq!(grant["data"]["expires_at_us"], time + 10_000_000);
+                        suppressed += 1;
                     }
                     base.mul(ExactFraction::new(1000 + live as u128 * per_stack, 1000).unwrap())
                         .unwrap()
@@ -77,7 +82,7 @@ fn oraora_stacks_have_independent_deadlines_across_field_visits() {
         assert!(events.next().is_none());
         assert_eq!(supports, 2);
         assert!(new_windows >= 2);
-        assert!(capped > 0);
+        assert!(suppressed > 0);
         assert!(carried_into_return);
     }
 }
@@ -90,14 +95,14 @@ fn oraora_stack_damage_uses_native_tags_before_the_source_category() {
             "nanally attack; wait_until(2); nanally plunge[airtime=800ms,height_bonus%=0];",
             "GE_Player_Nanally_AirAttack1_Damage",
             510,
-            1,
+            2,
         ),
         (
             "linko",
             "linko attack; linko attack[hold=300ms];",
             "GE_Player_Radio072_Branch_Damage",
             1000,
-            2,
+            1,
         ),
     ] {
         let source = format!(

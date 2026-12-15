@@ -102,10 +102,8 @@ pub(crate) fn oversync_remaining_us(state: &State, now: u64) -> u64 {
 pub(crate) fn on_defeat(actor: &mut crate::simulation::state::ActorRuntime) {
     if let crate::characters::RuntimeState::Linko(state) = &mut actor.character {
         let generation = state.pulse_generation.wrapping_add(1);
-        *state = State {
-            pulse_generation: generation,
-            ..Default::default()
-        };
+        *state = State::default();
+        state.pulse_generation = generation;
     }
 }
 
@@ -133,7 +131,10 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.actor.character.reset_normal_chain();
         super::timing::bind(ctx, super::timing::Kind::Branch(input.duration_us))?;
         ctx.set_primary_timing(delay, recovery)?;
-        return ctx.replace_native_primary_packet(BRANCH);
+        ctx.replace_native_primary_packet(BRANCH)?;
+        return ctx
+            .scope_primary_capped_aoe_group(BRANCH, super::BOX_CAP)
+            .map(|_| ());
     }
     let state = ctx.actor.character.linko_mut()?;
     let stage = crate::characters::normal::after_gap(
@@ -178,8 +179,9 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if stage != 0 {
         ctx.replace_native_primary_packet(primary)?;
     }
+    ctx.scope_primary_capped_aoe_group(primary, super::BOX_CAP)?;
     for &(packet, delay) in children {
-        ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.time_us + delay)?;
+        ctx.schedule_native_capped_aoe_packet(packet, ctx.time_us + delay, super::BOX_CAP)?;
     }
     Ok(())
 }
@@ -210,11 +212,15 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         SKILL => cast_skill(ctx),
         BURST => cast_burst(ctx),
         "GA_Radio072_QTE" => {
-            if let Some(packet) = ctx.packet_metadata
-                && ctx.targets.len() > 1
-            {
-                ctx.cancel_primary_delivery()?;
-                ctx.schedule_native_aoe_packet(&packet.damage_effect_id, ctx.hit_time_us)?;
+            // A qualified switch has already expanded the shared Support packet.
+            if !matches!(
+                ctx.request.actions.get(ctx.command_index),
+                Some(GameActionCommand::SwitchActor { .. })
+            ) {
+                ctx.scope_primary_capped_aoe_group(
+                    super::SUPPORT.entry.damage_effect_id,
+                    super::BOX_CAP,
+                )?;
             }
             Ok(())
         }
@@ -238,8 +244,9 @@ fn cast_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let ready = skill_recovery(selected.filter(|&ally| ctx.team_hp_snapshot[ally].0 > 0));
     super::timing::bind(ctx, super::timing::Kind::Barrage)?;
     ctx.set_primary_timing(SKILL_ROCKETS[0].1, SKILL_SELECTION_US + ready)?;
+    ctx.scope_primary_capped_aoe_group(SKILL_ROCKETS[0].0, super::BOX_CAP)?;
     for (packet, delay) in SKILL_ROCKETS.into_iter().skip(1) {
-        ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.time_us + delay)?;
+        ctx.schedule_native_capped_aoe_packet(packet, ctx.time_us + delay, super::BOX_CAP)?;
     }
     schedule_sync(ctx, selected, true, ctx.time_us + SKILL_ROCKETS[3].1)
 }
@@ -295,14 +302,23 @@ fn cast_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
         schedule_sync(ctx, Some(selected), false, ctx.time_us + start)?;
     }
     for delay in BURST_WAVES_US {
-        ctx.schedule_native_aoe_packet(BURST_WAVE, ctx.time_us + selection_end + delay)?;
+        ctx.schedule_native_capped_aoe_packet(
+            BURST_WAVE,
+            ctx.time_us + selection_end + delay,
+            super::BOX_CAP,
+        )?;
     }
     let finisher = if ctx.config.awakening.has_effect(2) {
         FINISHER_A2
     } else {
         FINISHER
     };
-    ctx.schedule_native_aoe_packet(finisher, ctx.time_us + selection_end + BURST_FINISH_US)
+    ctx.schedule_native_capped_aoe_packet(
+        finisher,
+        ctx.time_us + selection_end + BURST_FINISH_US,
+        super::BOX_CAP,
+    )?;
+    Ok(())
 }
 
 fn cast_plunge(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -322,7 +338,8 @@ fn cast_plunge(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let factor = ExactFraction::new(1, 1)?.add(ExactFraction::from_ratio(flight.height_bonus)?)?;
     ctx.set_primary_timing(impact, recovery)?;
     ctx.scale_primary_coefficient(PLUNGE, factor)?;
-    ctx.scope_primary_aoe(PLUNGE)
+    ctx.scope_primary_capped_aoe_group(PLUNGE, super::BOX_CAP)
+        .map(|_| ())
 }
 
 pub(crate) fn validate_plunge(
@@ -343,9 +360,10 @@ fn cast_riposte(ctx: &mut CastContext<'_>) -> Result<(), String> {
     ctx.set_primary_timing(165_839, 1_333_560)?;
     ctx.cancel_primary_delivery()?;
     for delay in [165_839, 254_858, 500_775] {
-        ctx.schedule_native_aoe_packet(RIPOSTE_PACKET, ctx.time_us + delay)?;
+        ctx.schedule_native_capped_aoe_packet(RIPOSTE_PACKET, ctx.time_us + delay, super::BOX_CAP)?;
     }
-    ctx.schedule_native_aoe_packet(RIPOSTE_FINISH, ctx.time_us + 1_100_274)
+    ctx.schedule_native_capped_aoe_packet(RIPOSTE_FINISH, ctx.time_us + 1_100_274, super::BOX_CAP)?;
+    Ok(())
 }
 
 fn schedule_sync(
@@ -436,8 +454,9 @@ pub(crate) fn on_sync(
         } else {
             0
         };
-        let points = std::mem::take(&mut state.modulation);
-        state.skill_sync_damage_milli = 1500 + 4 * u64::from(points) + 250 * empty as u64;
+        let points = state.spend_modulation()?;
+        let mut bonus = ExactFraction::new(6 + empty as u128, 4)?
+            .add(points.mul(ExactFraction::new(1, 250)?)?)?;
         if ctx.request.actors[owner].awakening.has_effect(5)
             && selected
                 .map(|ally| super::synced::skill_reaction(ctx.request, ally))
@@ -445,10 +464,15 @@ pub(crate) fn on_sync(
                 .flatten()
                 .is_none()
         {
-            state.skill_sync_damage_milli += 500;
+            bonus = bonus.add(ExactFraction::new(1, 2)?)?;
         }
+        state.skill_sync_damage = Some(bonus);
     }
-    if ctx.state.targets[target].hp_current == 0 {
+    // If the barrage defeats the aimed target, only a borrowed ally strike
+    // loses its target. Xiaozhen's throw can still hit surviving dummies.
+    if ctx.state.targets[target].hp_current == 0
+        && (selected.is_some() || !ctx.state.targets.iter().any(|target| target.hp_current > 0))
+    {
         return Ok(());
     }
     let element = selected
@@ -480,28 +504,25 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         return Ok(());
     }
     super::timing::contact(ctx)?;
+    // Sync frequency is measured in ten-thousandths of a point.
     let amount = match ctx.damage_effect_id {
-        "GE_Player_Radio072_Melee1_Damage" => 5,
-        "GE_Player_Radio072_Melee2_Damage" => 2,
-        "GE_Player_Radio072_Melee3_Damage" => 4,
-        "GE_Player_Radio072_Melee4_1_Damage" => 1,
-        "GE_Player_Radio072_Melee4_2_Damage" => 3,
-        "GE_Player_Radio072_Melee4_3_Damage" => 1,
-        "GE_Player_Radio072_Melee4_Damage" => 4,
-        "GE_Player_Radio072_Melee5_Damage" => 8,
-        "GE_Player_Radio072_PerfectEvadeAttack_Damage"
-            if ctx.target_index == ctx.request.aim_target(ctx.command_index) =>
-        {
-            2
-        }
-        "GE_Player_Radio072_PerfectEvadeAttack_1_Damage"
-            if ctx.target_index == ctx.request.aim_target(ctx.command_index) =>
-        {
-            7
-        }
-        _ => 0,
+        "GE_Player_Radio072_Melee1_Damage" => 36_399,
+        "GE_Player_Radio072_Melee2_Damage" => 12_485,
+        "GE_Player_Radio072_Melee3_Damage" => 29_670,
+        "GE_Player_Radio072_Melee4_1_Damage" => 9_788,
+        "GE_Player_Radio072_Melee4_2_Damage" => 21_886,
+        "GE_Player_Radio072_Melee4_3_Damage" => 10_187,
+        "GE_Player_Radio072_Melee4_Damage" => 25_250,
+        "GE_Player_Radio072_Melee5_Damage" => 54_330,
+        RIPOSTE_PACKET | RIPOSTE_FINISH => 40_000,
+        _ => return Ok(()),
     };
-    ctx.actor.character.linko_mut()?.gain_modulation(amount);
+    let state = ctx.actor.character.linko_mut()?;
+    let contact = (ctx.command_index, ctx.time_us);
+    if state.modulation_contact != Some(contact) {
+        state.modulation_contact = Some(contact);
+        state.gain_modulation(ExactFraction::new(amount, 10_000)?)?;
+    }
     Ok(())
 }
 
@@ -511,6 +532,9 @@ pub(super) fn tune(
     target: usize,
     element: &DamageElement,
 ) -> Result<(), String> {
+    if !super::awakenings::passive_unlocked(&ctx.request.actors[owner], 4) {
+        return Ok(());
+    }
     let Some(element) = element.actor_element_name() else {
         return Ok(());
     };

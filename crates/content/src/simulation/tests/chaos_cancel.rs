@@ -140,7 +140,7 @@ fn chaos_combo_requires_real_hold_overlap_and_has_no_idle_or_unsupported_short_f
 }
 
 #[test]
-fn chaos_transformed_full_verdict_jump_clears_immunity_without_refunding_spent_crime() {
+fn chaos_transformed_full_verdict_jump_preserves_incoming_damage_and_spent_crime() {
     let mut req = request(true);
     held(&mut req, 9_703_042, 1_000_000);
     req.actions.push(jump(12_605_401)); // .632402 progress + two .185253 pauses.

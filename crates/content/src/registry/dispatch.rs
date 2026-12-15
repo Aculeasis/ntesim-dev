@@ -49,7 +49,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             Some(crate::simulation::GameActionCommand::SwitchActor { .. })
         )
     {
-        ctx.scope_primary_aoe(profile.entry.damage_effect_id)?;
+        ctx.scope_primary_capped_aoe_group(profile.entry.damage_effect_id, profile.target_cap)?;
         ctx.actor.single_support_contact = Some(ctx.command_index);
         if ctx.actor_index == ctx.active_actor_index {
             ctx.actor.single_support_start_us = Some(ctx.time_us);

@@ -14,6 +14,20 @@ pub(crate) mod riposte;
 pub(crate) mod skill;
 mod switch;
 
+// Player lambs, summoned sheep and Branch5 each apply this cap per request.
+const SHEEP_TARGET_CAP: usize = 10;
+
+fn sheep_targets(
+    state: &crate::simulation::state::GameSimulatorState,
+) -> impl Iterator<Item = usize> + '_ {
+    state
+        .targets
+        .iter()
+        .enumerate()
+        .filter_map(|(index, target)| (target.hp_current > 0).then_some(index))
+        .take(SHEEP_TARGET_CAP)
+}
+
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {
         "GA_Oneiroi_Melee" => Some("GE_Player_Oneiroi_Melee1_Damage"),

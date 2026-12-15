@@ -504,7 +504,11 @@ pub(super) fn admit_ability(
         sequence: seq,
     };
     if cmd.utility.is_none() {
-        crate::gear::on_cast(&mut cast_ctx)?;
+        if research_packet {
+            crate::gear::on_research_cast(&mut cast_ctx)?;
+        } else {
+            crate::gear::on_cast(&mut cast_ctx)?;
+        }
     }
     if !research_packet {
         crate::registry::on_cast(&mut cast_ctx)?;

@@ -14,15 +14,13 @@ The new DEF source reader shares the same gear percentage used by damage and the
 
 ## Open questions
 
-Native effect application and the treatment of defeated party members remain unverified.
+Whether the native team count includes defeated party members remains unverified.
 
 ## Refinement scaling
 
 **Tidal Ascension**
 
-> Grants the wearer `{0}` ATK, `{1}` DEF, and `{2}` HP when the team has at least 1 different Esper Types.
-
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
+> Grants the wearer `{0}` ATK, `{1}` DEF, and `{2}` HP when the team has at least 3 different Esper Types.
 
 | Rank | buff_koinobori_AtkUp | buff_koinobori_DefUp | buff_koinobori_HpMaxUp |
 | --- | --- | --- | --- |
@@ -34,10 +32,6 @@ Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` a
 
 ## Base stats and scaling
 
-The Arc adds its level's `Fork_rank4_1_lv*` ATK and the selected
-`fork_koinobori_rank4_stage*` ATK to character base ATK. The breakthrough
-also adds `CritBase` as Crit Rate. The bindings come from `DT_ForkItemData`,
-`DT_ForkUpgradeData`, `DT_ForkBreakthroughData` and `DT_ForkModifyData`.
 Level 1 at stage 0 grants 31 ATK and 8% Crit Rate.
 
 | Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total Arc ATK at cap | Crit Rate |
@@ -52,19 +46,20 @@ Level 1 at stage 0 grants 31 ATK and 8% Crit Rate.
 
 ## Client evidence
 
-The PC 1.4.0 build 566459 client exports link each refinement to its own
-`Buff_Fork_Koinobori_Lv1` through `Lv5` carrier. Each carrier declares the
-`GameplayCue.Common.Fork.koinobori` cue and removes `Buff_Fork_Koinobori_Effect`
-from the wearer on finish. The effect adds `AtkUp`, `DefUp` and `HPMaxUp` in
+Removing any rank buff clears the effect from its wearer. The effect adds `AtkUp`, `DefUp` and `HPMaxUp` in
 one stack per source. Its three `Cau_Fork_Koinobori_*` calculations read the
 wearer's carrier and evaluate the matching `CT_ForkBuff` curves above.
 Both the carriers and the effect inherit an infinite duration policy, leaving
 the serialized 20-second `buff_haokewu_CD2` magnitude unused for timing.
-The tooltip supplies the three-type threshold.
+`GC_Buff_Fork_Koinobori` sets `NeedChar`
+to 3. Its authority branch compares `GetTeamOwnDifferElementNum` with that
+threshold on activation and on character equip or unequip. It applies the
+effect at or above the threshold and removes it below. Both English and
+Chinese `buff_fork_koinobori_effect` agree.
 
 ## Checks and calculations
 
-[The public three-element source](../../../../examples/koinobori-shield-cycles.nte) admits two native Adler Skills and Normal chains separated by Mint field ownership. It preserves continuing HP, energy, periodic damage and cooldowns. Rust checks all five refinements, a legal two-type party, an off-field defeated ally, base-versus-compiled DEF, shield snapshots and actual A4 overflow. Native/WASM/actual Worker compare the source and supplemental explicit incoming-damage API fixtures, complete reports, aggregation and replay. The API fixtures use the existing declared incoming-damage model; no enemy damage or mitigation is inferred.
+In the [three-element rotation](../../../../examples/koinobori-shield-cycles.nte), Adler uses two Skills and Normal chains with Mint on field between them. HP, Energy, periodic damage and cooldowns persist. Incoming damage uses [explicit assumptions](../../shared/incoming-damage-harness.md).
 
 The Skill level 1 fixture uses 1,000 base DEF and Adler's B4 +20% base DEF.
 T1 gives 1,300 DEF, 2,040 Blessing capacity (`1000 + 0.8 × 1300`) and a 650 A4

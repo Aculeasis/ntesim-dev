@@ -1,5 +1,6 @@
 use crate::build::{
-    StaticHpContribution, StaticHpRequest, finish_weapon_projection, ratio, receipt,
+    StaticHpContribution, StaticHpRequest, StudioStaticHpEvidence, finish_weapon_projection, ratio,
+    receipt,
 };
 use crate::simulation::{GameActorConfig, GearProcConfig};
 use serde_json::{Value, json};
@@ -83,18 +84,7 @@ fn compile_native_weapon(
 pub(crate) fn static_hp(
     request: &StaticHpRequest<'_>,
 ) -> Result<Option<StaticHpContribution>, String> {
-    let Some(party) = request.party else {
-        return Ok(None);
-    };
-    let distinct_elements = party
-        .iter()
-        .map(|actor| {
-            Ok(ntesim_data::character::definition(&actor.character_id)?
-                .element
-                .key())
-        })
-        .collect::<Result<std::collections::BTreeSet<_>, String>>()?;
-    if distinct_elements.len() < 3 {
+    if !request.team_has_three_elements {
         return Ok(None);
     }
     let native_report = compile_native_weapon(
@@ -117,6 +107,9 @@ pub(crate) fn static_hp(
         native_report,
         settlement: "native derived HP plus base HP times the koinobori HP ratio when team has at least 3 distinct elements, rounded once to nearest integer, ties upward",
         with_awakening_settlement: "native build HP plus base HP times Koinobori team HP ratio and Edgar A5 HP ratio, rounded once to nearest integer, ties upward",
-        studio: None,
+        studio: Some(StudioStaticHpEvidence {
+            id: "koinobori_static_hp_projection",
+            settlement: "Three distinct party elements qualify the wearer for Koinobori HPMaxUp before rounding",
+        }),
     }))
 }

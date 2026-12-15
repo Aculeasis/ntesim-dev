@@ -3,8 +3,6 @@
 [Combat reference](action-damage.md) · [Evidence and version limits](../../shared/evidence-applicability.md)
 
 The simulator binds Zero to `character:1046` / `GA_Female046_*`.
-The installed Global client was read on November 30, 2026. The selected damage,
-energy and Break fields agree with the October 4 frozen 1046 rows.
 Some old localization entries under `Female_SkillDes` describe different
 passives. The relevant localization for the two implemented passive values is
 `Female051_SkillDes`. English and Chinese copies provide a public cross-check
@@ -16,8 +14,8 @@ of the descriptions. [English](https://www.kaiden.gg/nte/characters/zero/)
 | Ability ID | Gameplay Effect Class | Cat | Base Ratio (Lv 1/8/9) | ChargeAdd | Hetero | Unbalance | Description / Inferred Role |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `GA_Female046_Melee` | `GE_Player_Female046_Melee1_Damage` | A | 0.230 / 0.394 / 0.426 | 1.151 | 1.914 | 0.232 | Normal 1 |
-| `GA_Female046_Melee` | `GE_Player_Female046_Melee2_Damage` | A | 0.259 / 0.444 / 0.479 | 1.297 | 2.157 | 0.261 | Normal 2 hit 1 |
-| `GA_Female046_Melee` | `GE_Player_Female046_Melee2_1_Damage` | A | 0.224 / 0.384 / 0.415 | 1.122 | 1.865 | 0.226 | Normal 2 hit 2 |
+| `GA_Female046_Melee` | `GE_Player_Female046_Melee2_Damage` | A | 0.259 / 0.444 / 0.479 | 1.297 | 2.157 | 0.261 | Normal 2 later hit |
+| `GA_Female046_Melee` | `GE_Player_Female046_Melee2_1_Damage` | A | 0.224 / 0.384 / 0.415 | 1.122 | 1.865 | 0.226 | Normal 2 earlier hit |
 | `GA_Female046_Melee` | `GE_Player_Female046_Melee3_Damage` | A | 0.379 / 0.650 / 0.702 | 1.900 | 3.158 | 0.382 | Normal 3 hit 1 |
 | `GA_Female046_Melee` | `GE_Player_Female046_Melee4_Damage` | A | 0.064 / 0.110 / 0.118 | 0.319 | 0.530 | 0.064 | Normal 3 hit 2 |
 | `GA_Female046_Melee` | `GE_Player_Female046_Melee5_Damage` | A | 0.385 / 0.660 / 0.713 | 1.927 | 3.205 | 0.388 | Normal 3 hit 3 |
@@ -50,11 +48,33 @@ of the descriptions. [English](https://www.kaiden.gg/nte/characters/zero/)
 | `GA_Female046_UltraSkill_UnArmed` | `GE_Player_Female046_unarmed_UltraSkill2_Damage` | Q | 1.000 / 1.000 / 1.000 | 0.000 | 0.000 | 0.500 | Unarmed burst hit 2 |
 | `GA_Female046_UltraSkill_UnArmed` | `GE_Player_Female046_unarmed_UltraSkill3_Damage` | Q | 1.000 / 1.000 / 1.000 | 0.000 | 0.000 | 0.500 | Unarmed burst hit 3 |
 
+### Armed Normal and awakening bindings
+
+`DT_Character.1046` names `player_046_male`, `Female_base` and `Female_lv`.
+The armed 046 bindings retain the packet values above. In particular,
+`char_m_skill_melee2_Montage` requests `Melee.2_1` before `Melee.2`.
+The armed `SpawnActorMaps` on Melee is empty, and the fifth section requests
+`Melee.8` only. The older shared actor subobjects below do not establish
+additional Normal contacts.
+
+`1046AwakenEffect` binds A1–A6 and resonance 6 descriptions to
+`Female051_SkillDes`. English A1 says lower level while Chinese includes
+equal levels. The level predicates below support the latter. The resonance 6
+row selects `Buff_Female051_LevelExtra`, whose self QTE-begin event adds
+`Buff_Female051_LevelExtra1_1`. Its global component and `AtkUp` modifier use
+12% for 20 s. A5's separate QTE-begin carrier adds
+`Buff_Female051_Level5_1` with a literal 20 s duration and 10% `AtkUp`.
+Both effects have a one-stack limit. A qualifying incoming QTE at time zero
+on a 1,000 base ATK Zero with all six nodes thus adds 220 ATK to Zero
+and 120 ATK to a teammate with the same base.
+
 ### Extra-Skill level predicates and A4 consumer
 
 The installed client requests both `GE_Player_Female046_Skill_Kill_Damage_lv1` and `...lv2` from Skill.1, Skill.2, Skill.3 and the Skill.4 cannon actor. Each GE's `/2/Properties/ApplicationRequirements` selects `Con_FemaleSkill_LV1` / `LV2`; the names **Kill** do not imply an HP threshold or require a target death.
 
-On valid attacker/target ASCs, `Con_FemaleSkill_LV1:CanApplyGameplayEffectContent` (`#/2`, statements 197..1067) requires `Buff_Player_Female051_SkillDamageTrigger`. With Level 1 present and Level 6 absent it compares **attacker level >= target level**; otherwise it uses **attacker level > target level**. `Con_FemaleSkill_LV2` requires Level 6 and the same trigger marker; its Level 1 branch uses >= and the other branch uses >. Consequently equal-level A1+A6 can admit only the second predicate, while lower-level targets can make both predicates true at A6. Do not infer two settled extra hits: `Buff_Player_Female051_SkillDamageTrigger#/1` requests `Buff_Female051_Skill_BuffDelete` on SKILL_AFTER_DAMAGE and removes itself on SKILL_FINISH, so native effect-list/callback ordering and marker consumption still govern multiplicity. The normal Skill activates the trigger marker through its inherited activation component at every awakening count. Both child effects gate their `DefIgnore` modifier through `Con_FemaleSkill_LV1_1`, which checks for the A1 carrier. The simulator consumes its marker on the first eligible damaging hit and picks the 300% effect when A6 is selected. Native order and multiplicity when both requests pass remain open.
+Both extra hits require valid attacker and target ability components and the Skill trigger marker. The first requires a higher attacker level, accepting equality only with A1 and without A6. The second requires A6 and accepts equality with A1. Both need A1 for DEF Ignore. At equal levels A1+A6 admits only the second hit. Against lower-level targets both can qualify at A6.
+
+Ordinary Skill grants the marker at every awakening count. Its 1.25 s duration covers the cannon at 1.131924 s. After damage the marker requests deletion, and Skill end removes it. Native callback order could affect how many hits settle. The simulator consumes the marker on the first eligible connected hit and chooses the 300% effect with A6.
 
 `Buff_Female051_Level4#/1/Properties/CustomApplicationModifierInfos` places **Female_DamUp_LV4** on additive **DamageUpGeneralBase**. That calculator (`#/2`, statements 739..1094) reads owner GetAtkBase and computes `min(base ATK * Female051_LV4_1 * Female051_LV4_2, Female051_LV4_3)`, with saved rows **1, 0.001, 0.25**. This establishes the source stat/zone and cap for the reached consumer; no final-ATK multiplier or independent bonus zone is justified. At base ATK 100/250/1000 its successful magnitude is 0.10/0.25/0.25. Modifier eligibility/capture and historical 1009-versus-1046 description variants must remain explicit.
 
@@ -87,15 +107,13 @@ The armed/unarmed Melee actors explicitly select shared Female_Melee9_Damage and
 
 The corrected external-cue selection reads **12 female/male-folder candidates**, all warning-free, rather than treating the earlier folder whitelist as full-roster coverage. The actual carrier join is **Buff_Female046_PrisonAbility#/2 → GameplayCue.Display.Male.prison → Male_PrisonAbility#/6**. Its OnWhile **#/3 → graph#/1:498** caches **GetOwner as player** and requests **SwitchAnimationMode(1,0.2,false)**. Tick **#/4 → 197** repeats that request only if the current animation-mode byte differs from 1; OnRemove **#/2 → 661 → 10** resolves GetOwner again and requests mode0 with the same 0.2 argument. The numeric animation-mode values and blending input do not establish armed/unarmed ability arbitration, weapon loss or a damage clock. The Female_PrisonAbility name alone is not a substitute for this Male-tag join.
 
-The other candidates supply material/camera/animation and SetCustomTimeDilation requests, without a located Cosmos Cycle/R6 team-ATK producer. In particular their Female Skill1/SkillBoss/slomo tags are not admitted as this current 1046 kit merely by sharing a folder or name. Continue source-bound ability/carrier dependencies and the R6 event producer; do not convert cosmetic curves into action durations. Sources: `cue-zero-functions.txt` and `cue-supplemental-joins.json`.
+The other candidates supply material/camera/animation and SetCustomTimeDilation requests, without a located Cosmos Cycle/R6 team-ATK producer. In particular their Female Skill1/SkillBoss/slomo tags are not admitted as this current 1046 kit merely by sharing a folder or name. The [awakening carrier](#armed-normal-and-awakening-bindings) triggers R6. Cosmetic curves do not establish action durations. Sources: `cue-zero-functions.txt` and `cue-supplemental-joins.json`.
 
 ## Verification and provenance
 
 - [Consumed packet rows](../../../../crates/data/src/native_damage/female046.rs)
   and [owner parameters](../../../../crates/content/src/characters/zero/parameters.rs)
-  retain the exact scalars. The read-only installed-client export is cached
-  under `cache/acquisition/zero-current/`. The October client bundle has the
-  decoded modifier bindings for both Burst damage bonuses and the A2 and A5 carriers.
+  retain the exact scalars.
 - [Continuing rotation tests](../../../../crates/content/src/simulation/tests/ordinary_hit_energy/zero_continuation.rs),
   [Skill and first-hit tests](../../../../crates/content/src/simulation/tests/zero_first_hit.rs)
   and [Burst tests](../../../../crates/content/src/simulation/tests/zero_burst.rs)

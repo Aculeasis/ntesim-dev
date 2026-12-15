@@ -8,11 +8,11 @@ skia add weapon=fork_vine refine=1;
 target hp=100000000 def=0 resist%=0;
 target hp=1 def=0 resist%=0;
 target hp=2 def=0 resist%=0;
-target hp=4000 def=0 resist%=0;
+target hp=19000 def=0 resist%=0;
 active skia;
 
-# Only the spread hits every living dummy; the three converge bites and all
-# ordinary attacks stay on the primary. Simultaneous defeats grant one heal.
+# Each spread, converge bite and Normal hits every living dummy.
+# Simultaneous defeats grant one heal.
 skia burst;
 skia attack:30;
 

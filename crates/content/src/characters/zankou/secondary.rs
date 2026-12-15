@@ -133,7 +133,12 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>, kind: Kind) -> Result<(), String> 
             .add(crate::simulation::ExactFraction::from_ratio(height)?)?;
         ctx.scale_primary_coefficient(PLUNGE, factor)?;
     }
-    let group = ctx.scope_primary_aoe_group(effect)?;
+    let cap = if matches!(kind, Kind::Riposte) {
+        super::parameters::RIPOSTE_TARGET_CAP
+    } else {
+        super::parameters::BOX_TARGET_CAP
+    };
+    let group = ctx.scope_primary_capped_aoe_group(effect, cap)?;
     let state = ctx.actor.character.zankou_mut()?;
     state.normal_stage = 0;
     state.normal_started_us = None;

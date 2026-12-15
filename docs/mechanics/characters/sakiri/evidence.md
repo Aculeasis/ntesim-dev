@@ -11,7 +11,7 @@
 
 ## Client assets and event bindings
 
-Source notation below names an asset stem and JSON export ordinal (`#/N/Properties` or a named Function's `ScriptBytecode`). Installed source reports PC_140 / logic 566459. Description references: [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/sakiri). Specific current-page comparisons are identified in the findings below.
+See [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/sakiri).
 
 ### Alternate actions and packet inputs
 
@@ -38,8 +38,6 @@ Critical Riposte uses GAName `GA_Sagiri_ExtremEvadeAtk`, Support QTE uses `GA_Sa
 - **Passive 2 (Breakthrough 4):** `GA_Sagiri_Passive_2` binds `Buff_Sagiri003_Passive1`.
 
 ### Awakenings
-
-Source descriptions and selected IDs: `1003AwakenEffect#/rows/1003/AwakenEffectStructList`. These summaries describe configured effects; delivered trigger, recipient and clock rules require the consumers identified below.
 
 - **A1:** Extends the immovable effect inflicted by Feast of Gluttony to 6 s.
 - **A2:** Deals extra damage with Feast of Gluttony to airborne enemies, scaling with target's mass up to 600% ATK (`UltraSkill_Damage_LV2`).

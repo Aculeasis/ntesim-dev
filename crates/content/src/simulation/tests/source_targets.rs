@@ -220,10 +220,14 @@ fn source_aim_is_retained_by_skia_delayed_gnaw_and_its_command_identity() {
                 == "GE_Player_Skia_SkillShadowAtk_Damage"
         })
         .collect();
-    assert_eq!(shadows.len(), 28);
-    for hit in shadows {
-        assert_eq!(hit.target_index, 1);
-        assert_eq!(result.request.aim_targets[&hit.command_index.unwrap()], 1);
+    assert_eq!(shadows.len(), 56);
+    for pair in shadows.as_chunks::<2>().0 {
+        assert_eq!([pair[0].target_index, pair[1].target_index], [1, 0]);
+        assert_eq!(pair[0].time_us, pair[1].time_us);
+        assert_eq!(
+            result.request.aim_targets[&pair[0].command_index.unwrap()],
+            1
+        );
     }
     super::assert_native_replay(&result);
 }

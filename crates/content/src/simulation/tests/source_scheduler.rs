@@ -52,6 +52,23 @@ fn source_clock_relative_horizon_observes_twenty_seconds_of_actual_pause_without
     report.validate_clocks().unwrap();
 }
 
+fn delayed_attack(source: &str) -> PreparedSourceScenario {
+    let mut program =
+        PreparedSourceScenario::new(source, Default::default(), &ExecutionLimits::default())
+            .unwrap();
+    let descriptor = program.config.actors[0]
+        .projection
+        .public_actions
+        .get_mut("attack")
+        .unwrap();
+    let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut descriptor.command else {
+        panic!("expected a single Normal contact")
+    };
+    *hit_delay_us = 2_000_000;
+    program.request.action_timing = crate::simulation::GameActionTiming::Explicit;
+    program
+}
+
 #[test]
 fn source_victory_settles_delayed_contact_during_wait_and_energy_wait() {
     for wait in ["wait(10)", "wait_for_energy(120)"] {
@@ -61,17 +78,7 @@ fn source_victory_settles_delayed_contact_during_wait_and_energy_wait() {
             target hp=1 def=0 resist%=0; active sakiri;
             sakiri attack; {wait}; sakiri attack;"
         );
-        let mut program =
-            PreparedSourceScenario::new(&source, Default::default(), &Default::default()).unwrap();
-        let descriptor = program.config.actors[0]
-            .projection
-            .public_actions
-            .get_mut("attack")
-            .unwrap();
-        let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut descriptor.command else {
-            panic!("ordinary single-contact fixture")
-        };
-        *hit_delay_us = 2_000_000;
+        let program = delayed_attack(&source);
         let result = program.run(42).unwrap();
         assert!(
             result.report.success && result.report.execution_completed,
@@ -202,18 +209,7 @@ fn source_energy_gate_suspends_until_delayed_grants_then_rechecks_the_branch() {
         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
         target hp=100000000 def=0 resist%=0; active sakiri;
         sakiri attack; wait_for_energy(1); if .time==2 && .actor.energy>=1 {wait(0.3);} else {wait(9);}";
-    let mut program =
-        PreparedSourceScenario::new(source, Default::default(), &ExecutionLimits::default())
-            .unwrap();
-    let descriptor = program.config.actors[0]
-        .projection
-        .public_actions
-        .get_mut("attack")
-        .unwrap();
-    let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut descriptor.command else {
-        panic!("normal fixture")
-    };
-    *hit_delay_us = 2_000_000;
+    let program = delayed_attack(source);
     let result = program.run(42).unwrap();
     assert!(
         result.report.success && result.report.execution_completed,
@@ -221,7 +217,7 @@ fn source_energy_gate_suspends_until_delayed_grants_then_rechecks_the_branch() {
         result.diagnostic
     );
     let gate = &result.occurrences[1];
-    assert_eq!(gate.started_us, 977_307);
+    assert_eq!(gate.started_us, 800_000);
     assert_eq!(gate.completed_us, Some(2_000_000));
     let branch = &result.occurrences[2];
     assert_eq!(branch.started_us, 2_000_000);
@@ -236,7 +232,7 @@ fn source_energy_gate_suspends_until_delayed_grants_then_rechecks_the_branch() {
         .unwrap();
     assert_eq!(
         (interval.start_us, interval.end_us, interval.duration_us),
-        (977_307, 2_000_000, 1_022_693)
+        (800_000, 2_000_000, 1_200_000)
     );
     assert_eq!(interval.energy.as_ref().unwrap().required, 1);
     assert_eq!(interval.energy.as_ref().unwrap().available, 0);

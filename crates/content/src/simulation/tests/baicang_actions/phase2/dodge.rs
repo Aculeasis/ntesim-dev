@@ -34,7 +34,7 @@ fn ordinary_dodge_requires_stamina_and_fails_before_creating_a_derived_skill() {
 }
 
 #[test]
-fn dodge_immunity_is_half_open_and_does_not_arm_fatal_debt() {
+fn paid_dodge_keeps_declared_damage_and_does_not_arm_fatal_debt() {
     let mut req = phase2_request();
     req.actions.clear();
     dodge(&mut req);
@@ -52,13 +52,9 @@ fn dodge_immunity_is_half_open_and_does_not_arm_fatal_debt() {
         },
     ];
     let report = run(&req);
-    assert_eq!(
-        report["incoming_damage_receipts"][0]["prevented_hp_loss"],
-        500
-    );
-    assert_eq!(report["incoming_damage_receipts"][0]["hp_after"], 10000);
+    assert_eq!(report["incoming_damage_receipts"][0]["actual_hp_loss"], 500);
     assert_eq!(report["incoming_damage_receipts"][1]["actual_hp_loss"], 500);
-    assert_eq!(report["final_actor_states"][0]["hp"], 9500);
+    assert_eq!(report["final_actor_states"][0]["hp"], 9000);
     assert_eq!(report["combat_stamina"]["total_spent"], json!("15/1"));
     assert!(
         report["trace"]

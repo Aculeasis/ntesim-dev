@@ -12,6 +12,9 @@ pub(crate) mod timing;
 pub(crate) const SKILL_COOLDOWN_US: u64 = 16_000_000;
 pub(crate) const BURST_COOLDOWN_US: u64 = 15_000_000;
 
+const TARGET_CAP: usize = 10;
+const BURST_END_US: u64 = 4_167_317;
+
 fn breakthrough(config: &crate::simulation::GameActorConfig) -> Result<u64, String> {
     ntesim_data::skill_levels::breakthrough(
         &config.character_id,
@@ -47,6 +50,6 @@ pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::ActionCompletion;
 pub(crate) const AUTHORED_CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::Notify {
-        progress_us: 4_167_317,
+        progress_us: BURST_END_US,
         montage: "char_m_skill_utraskill_Montage",
     };

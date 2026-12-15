@@ -98,7 +98,7 @@ fn chaos_paid_front_dodge_and_two_ripostes_keep_real_time_single_permission_and_
     assert_eq!(actor["charge_remainder"], json!("2/5"));
     assert_eq!(actor["cycle"]["current"], 8);
     assert_eq!(actor["cycle"]["carry"], json!("4/5"));
-    assert_eq!(report["combat_stamina"]["current"], json!("70/1"));
+    assert_eq!(report["combat_stamina"]["current"], json!("100/1"));
     req.actions[1] = normal(998_283);
     assert_eq!(run(&req)["rejected_action"]["reason"]["until_us"], 998_284);
 }
@@ -152,7 +152,7 @@ fn chaos_riposte_miss_has_no_pause_or_resources_and_cannot_be_called_without_pai
     );
     assert_eq!(report["final_actor_states"][0]["energy"], 0);
     assert_eq!(crime(&report)["current"], json!("0/1"));
-    assert_eq!(report["combat_stamina"]["current"], json!("85/1"));
+    assert_eq!(report["combat_stamina"]["current"], json!("100/1"));
     req.actions = vec![make_action(0, 0, "GA_Chaos071_Melee", RIPOSTE, 0, 0)];
     assert!(
         run_game_scenario(&req, &ExecutionLimits::default())

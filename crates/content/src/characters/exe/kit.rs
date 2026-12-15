@@ -33,7 +33,7 @@ impl ActionPolicy for Kit {
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         let state = ctx.actor.character.exe_mut()?;
-        state.riposte_ready = true;
+        state.riposte_until_world_us = ctx.world_time_us.saturating_add(1_100_000);
         state.update_rating(ctx.world_time_us, ctx.config, 100);
         Ok(())
     }
@@ -181,6 +181,11 @@ impl CharacterKit for Kit {
         config: &GameActorConfig,
         actor: &mut ActorRuntime,
     ) -> Result<(), String> {
+        actor.character.exe_mut()?.breakthrough = ntesim_data::skill_levels::breakthrough(
+            &config.character_id,
+            config.character_level,
+            config.character_max_level,
+        )?;
         if config.awakening.has_resonance_3() {
             let multiplier = ExactFraction::from_ratio(actor.charge_multiplier)?
                 .add(ExactFraction::new(1, 4)?)?;

@@ -14,7 +14,7 @@ Aurelia's Skill and the profiled Akane, Chaos and Elyms Skills use their existin
 
 ## Open questions
 
-Successful admission approximates Skill finish on paths without a finish callback.
+Successful admission approximates Skill finish on paths without a finish callback. In that case the triggering Skill can benefit from the bonus from its first hit. A hit before a modeled finish receives no new bonus.
 
 ## Client evidence
 
@@ -27,6 +27,6 @@ Successful admission approximates Skill finish on paths without a finish callbac
 
 - Buff class `BlueprintGeneratedClass'Buff_Equipment_Atk_4_C'`.
 
-`Buff_Equipment_Atk_4` applies the timed child on `BUFF_EVENT_SKILL_REALFINISH`. Its child contributes `Attack2_4_AtkUp=.25` for `Attack2_4_CD=20` seconds.
+`Buff_Equipment_Atk_4` applies `Buff_Equipment_Atk_4_Effect` on `BUFF_EVENT_SKILL_REALFINISH` with `BySelf=true`. The child adds `AtkUp` for 20 s (`Attack2_4_AtkUp=.25`, `Attack2_4_CD=20`), capped at one stack per source. Only the infinite parent explicitly specifies `NeverRefresh`. Resetting the child's duration on reapplication remains an assumption. With 1,000 base ATK and no other bonuses, the two-piece bonus gives 1,100 ATK and the timed increase adds 250 for a total of 1,350.
 
 [Rust implementation](../../../../crates/content/src/sets/shadow_creed.rs)

@@ -56,7 +56,7 @@ pub(crate) fn observe_team_admission(
     let stream = format!("character:1075:{iroi_idx}:a2");
     if iroi_state.a2_rng.is_none() {
         iroi_state.a2_rng = Some(ntesim_core::kernel::rng::Rng::new(
-            request.seed,
+            state.seed,
             std::collections::BTreeMap::from([(stream.clone(), 1_075_002)]),
         )?);
     }
@@ -196,10 +196,7 @@ pub(super) fn creation(
         let hit_time = now
             .checked_add(i as u64 * interval)
             .ok_or("Iroi A2 hit timestamp overflow")?;
-        for target_index in 0..ctx.request.targets.len() {
-            if ctx.state.targets[target_index].hp_current == 0 {
-                continue;
-            }
+        for target_index in super::super::sheep_targets(ctx.state) {
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {
                 time_us: hit_time,

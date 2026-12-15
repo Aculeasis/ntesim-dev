@@ -107,8 +107,8 @@ fn iroi_healing_reads_live_atk_zones_and_weapon_stats_without_hp_or_damage_zones
 }
 
 #[test]
-fn iroi_healing_uses_the_same_strict_half_hp_weapon_predicate_as_damage() {
-    for (hp, gross) in [(10_001, 1075), (10_000, 943), (9999, 943)] {
+fn iroi_healing_uses_the_same_inclusive_half_hp_weapon_predicate_as_damage() {
+    for (hp, gross) in [(10_001, 1075), (10_000, 1075), (9999, 943)] {
         let mut req = request();
         req.actors[0].initial_hp_max = 20_000;
         req.actors[0].initial_hp = hp;

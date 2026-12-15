@@ -94,12 +94,12 @@ fn shinku_surging_crimson_a1_a2_a6_and_resonance_6() {
         .map(|h| h["rounded_damage"].as_u64().unwrap())
         .collect();
     // Passive 2 Wrathscale (BT >= 4) adds +50% DMG on UltraSkill1..5 vs non-boss dummy;
-    // at 23.250242s (14s world idle after 2s Burst + 7.250242s Time Stop, after 13s Surging Crimson ends),
+    // at 23.250242s (14s world idle after 2s Burst + 7.249997s Time Stop, after 13s Surging Crimson ends),
     // Menacing Gaze (A4 cap 16 -> 12 stacks accumulated) fires Watch_Damage on the Melee hit.
     assert_eq!(
         damages_a6,
         vec![
-            462, 462, 107, 368, 971, 1311, 601, 601, 601, 601, 601, 1573, 464, 520, 10592
+            462, 462, 107, 368, 971, 1311, 601, 601, 601, 601, 601, 1573, 464, 520, 11555
         ]
     );
     let packet_ids: Vec<&str> = report_a6["hit_receipts"]

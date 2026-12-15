@@ -6,6 +6,8 @@ use crate::execution::CausalPriority;
 use crate::runtime_api::{CallbackContext, CastContext, OwnedAction};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 
+const XIETONG_A_CAP: usize = 10;
+
 pub(crate) const XIETONG_A: &str = "GE_Player_Elyms_XieTongSkillA1_Damage";
 pub(crate) const XIETONG_B: &str = "GE_Player_Elyms_XieTongSkillB1_Damage";
 
@@ -211,7 +213,7 @@ pub(crate) fn on_tick(
             if is_st {
                 cast.schedule_native_target_group(packet, primary_target, time_us)?;
             } else {
-                cast.schedule_native_aoe_group(packet, time_us)?;
+                cast.schedule_native_autonomous_capped_aoe_packet(packet, time_us, XIETONG_A_CAP)?;
             }
         }
         Ok(())

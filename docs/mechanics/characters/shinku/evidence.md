@@ -10,7 +10,7 @@
 
 ## Client assets and event bindings
 
-Source notation below names an asset stem and JSON export ordinal (`#/N/Properties` or a named Function's `ScriptBytecode`). Installed source reports PC_140 / logic 566459. Description references: [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/shinku). Specific current-page comparisons are identified in the findings below.
+See [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/shinku).
 
 ### Alternate actions and packet inputs
 
@@ -42,8 +42,6 @@ Critical Riposte uses GAName `GA_Shinku_Skill` (Normal) or `GA_Shinku_Melee` (Ra
 - **Passive 2 (Breakthrough 4):** `GA_Shinku_Passive_2` binds `Buff_Shinku076_Passive2`.
 
 ### Awakenings
-
-Source descriptions and selected IDs: `1076AwakenEffect#/rows/1076/AwakenEffectStructList`. These summaries describe configured effects; delivered trigger, recipient and clock rules require the consumers identified below.
 
 - **A1:** Shinku's damage ignores 12% of the target's DEF (`TargetDefIgnore = 0.12`).
 - **A2:** Reduces the target's Cosmos Resistance by 10% for 20 s after the Ultimate hits.
@@ -77,6 +75,10 @@ Configured mesh-state events are `Ability.Player.Shinku.Rage` and `...RageMove`.
 ### Rage healing basis
 
 `GE_Player_Shinku_Skill1_Rage_Recover#/1` selects `CustomReplyHealthExecution`, supplying a Source/snapshot SkillCoefficient custom magnitude from `Calc_Shinku_Recover`. The latter (`#/2`, warning-free) returns `instigator GetAtkBase * DT_ShinkuEffectFigure#/rows/Shinku_DmgRecoverHpL5`, evaluated at coordinate 0, whose value is **3**. With base ATK 1000 and final ATK 1500 the supplied heal magnitude is **3000**, before native healing modifiers/clamp; it is not 4500 and does not read recipient MaxHP. Native execution recipient, A5 event admission, actual application frequency and rounding remain open.
+
+The second Scarlet Descent strike checks A5 on the attacker and grants a non-refreshing 0.3 s effect that requests a self-heal on entry. The simulator still uses one heal per admitted Scarlet Descent at its coincident impact time. Native application on a miss or repeated application across recipients remains uncertain.
+
+`GE_Player_Shinku_Watch_Damage` has a separate `Con_Shinku_CheckAddWatchEx` path. On a valid target it checks `Buff_Shinku_WatchDamageCD` before requesting that 1.8 s carrier and the conditional bonus effect. The simulator consumes one stored stack count on contact. Native arbitration when the target already has the carrier remains unresolved.
 
 ### Located target-state selectors and Rage movement gate
 
@@ -141,9 +143,9 @@ OnRemove **#/2 → 3720** restores movement/animation state and ends valid **Rag
 
 ### Charge AoE cue-removal request and hit-break animation
 
-**Buff_Shinku_ReactionAOE#/1 → GC_Shinku_ReactionAOE** supplies **OnRemoveEvent#/2 → graph#/1:10**, rather than an OnWhile damage call. It casts MyTarget to player, builds a container with **DamageRange_Shinku_ReactionAOE** and CDO **GE_Player_Shinku_ReactionAOE_Damage**, makes event data with Instigator=Target=that player, obtains **GA_Shinku_Melee level** through that player's net ID, then calls **MakeEffectContainerSpecFromContainer → ApplyEffectContainerSpec** on its ASC. No explicit role/positive-damage/removal-reason gate appears. The range (`#/1`) declares HalfSize(1500,1500,1500), MaxCount 30 and BindSocketName=BlueprintType_713277695; these do not override the all-in-range scenario's recipient policy. The carrier has HasDuration 0.5, target cap 1, NeverRefresh/NeverReset; BEGIN independently requests Reaction_AtkUp with server/standalone admission. Native producer, removal delivery, recipient resolution and energy/damage settlement remain separate from this request.
+Removing the 0.5 s effect requests AoE damage at the player's Normal talent level. The player supplies both instigator and event target. There is no explicit role, positive damage or removal reason check. The [recipient policy](action-damage.md#recipients) caps the 1500-unit half-extent box at 30 targets in declaration order. The effect caps at one per target and cannot refresh or reset. Entry separately requests Reaction ATK Up on the server or in standalone play. The native trigger, removal delivery, recipient selection and damage or Energy settlement remain uncertain.
 
-**WatchEvadeAtk_HitBroken#/2 → GC_Shinku_WatchEvadeAtk_HitBroken** instead rotates a MonsterCharacterBase target toward incoming EffectContext instigator and plays ArmorBrokenMontage at section Default. A native timer input 3 then tests **IsBalancedingState**: true ends the task; otherwise it plays **EndWeak** if montage section index 2 has that name, or stops the montage. OnRemove ends a valid task. This callback contains no explicit native balance/Break-resource write or GE removal. It is not evidence for a universal three-second Break duration, despite the Slomo tag/name. All cited cue reads are warning-free; sources: , `sakiri-shinku-cue-carriers.txt`, `roster-cue-halo-extraction.json` and `cue-supplemental-joins.json`.
+**WatchEvadeAtk_HitBroken#/2 → GC_Shinku_WatchEvadeAtk_HitBroken** instead rotates a MonsterCharacterBase target toward incoming EffectContext instigator and plays ArmorBrokenMontage at section Default. A native timer input 3 then tests **IsBalancedingState**: true ends the task; otherwise it plays **EndWeak** if montage section index 2 has that name, or stops the montage. OnRemove ends a valid task. This callback contains no explicit native balance/Break-resource write or GE removal. It is not evidence for a universal three-second Break duration, despite the Slomo tag/name.
 
 ### Evade-hit slow cue clock inputs
 

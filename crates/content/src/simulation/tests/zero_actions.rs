@@ -419,6 +419,7 @@ fn zero_secondary_actions_use_one_area_packet_and_native_resources() {
             "39/40",
         ),
         ("GE_Player_Female046_Melee1_Damage", 0, 1_710_271, "23/100"),
+        ("GE_Player_Female046_Melee1_Damage", 1, 1_710_271, "23/100"),
     ];
     assert_eq!(hits.len(), expected.len());
     for (hit, (effect, target, time, rate)) in hits.iter().zip(expected) {
@@ -443,7 +444,7 @@ fn zero_secondary_actions_use_one_area_packet_and_native_resources() {
     );
     assert_eq!(
         report["final_target_states"][1]["break_state"]["gauge"],
-        "34/5"
+        "821/125"
     );
 
     let early_jump = crate::simulation::PreparedSourceScenario::new(

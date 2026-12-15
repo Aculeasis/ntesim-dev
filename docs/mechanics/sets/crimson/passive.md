@@ -10,13 +10,13 @@
 
 ## Simulator behavior
 
-After a team Incantation hit removes target HP, every living wearer gains one stack, including off-field wearers. The triggering hit uses the previous stack count.
+After a living team member deals Incantation damage that removes target HP, every living wearer gains one stack, including off-field wearers. The triggering hit uses the previous stack count.
 
 Each stack adds 6% of the wearer's base ATK for 10 seconds. Stacks expire independently. At six stacks the next grant renews the earliest expiry.
 
 ## Open questions
 
-Native refresh and expiry rules remain unverified.
+Native refresh and expiry rules remain unverified. A hit whose damage element differs from the attacker’s element would help resolve the trigger discrepancy below.
 
 ## Client evidence
 
@@ -34,6 +34,8 @@ Native refresh and expiry rules remain unverified.
   - `Incantation_4_2` = `[6.0]`
   - `Incantation_4_3` = `[10.0]`
 
-The child effect `Buff_Equipment_Incantation_4_1` aggregates by source and caps at six.
+The attack callback checks the attacker's character element for Incantation and grants the wearer up to six ATK stacks per source.
+
+Both English and Chinese `ST_Equipment.Incantation_4` specify the damage element. The simulator follows that wording for mixed-element packets because the native attack listener’s filtering and the getter’s behavior during such hits remain unknown.
 
 [Rust implementation](../../../../crates/content/src/sets/crimson)

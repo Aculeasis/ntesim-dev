@@ -13,14 +13,18 @@ model assumptions.
 ## Open questions
 
 The native event's delivery to off-field wearers on teammate defeats remains unverified.
+All five tier buffs use
+`BUFF_EVENT_KILL_ALL_PLAYER` with `BySelf` for the heal and cooldown.
+This identifies the recipient, but leaves defeat attribution open. The
+separate `GC_Buff_Fork_Whale` cue checks the damaged character's HP and
+Broken state. The tier buffs do not register that cue, so its checks do
+not establish a second heal trigger.
 
 ## Refinement scaling
 
 **Deep Blue Sorrow**
 
 > Increases ATK by `{0}`. Increases the wearer's damage to Broken enemies by `{1}`. Restores `{2}` HP to the wearer if a Broken enemy is defeated. Triggers at most 1 every `{3}`s.
-
-Parameters across refinement ranks T1 to T5 from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`:
 
 | Rank | buff_Whale_AtkUp | buff_Whale_Up | buff_Whale_Hp | buff_Whale_CD (s) |
 | --- | --- | --- | --- | --- |
@@ -49,8 +53,7 @@ cap and the stage's additive `AtkBase` and `AtkUp` in `DT_ForkModifyData`.
 
 ## Client evidence
 
-The PC 1.4.0/566459 client exports bind each refinement to
-`Buff_Fork_Whale_Lv1` through `Lv5`. The buffs add `AtkUp` and conditionally
+All five ranks add `AtkUp` and conditionally
 add `DamageUpGeneralBase`. The calculation assets select the respective tier
 from the wearer's buff and read the matching curve. `Con_Equipment_Chaos_4`
 checks that the target's `GetBalancedState()` returns 1 for the damage bonus.
@@ -60,8 +63,7 @@ and cooldown to self. `Con_Fork_Whale` checks the same target state and
 requires the source to have no `Buff_Fork_Whale_CD`. The instant
 `Buff_Fork_Whale_Heal` uses `MaxHPRecoverHPExecution` and the
 `buff_Whale_Hp` coefficient. The cooldown uses `buff_Whale_CD`, with one
-stack per source and no duration refresh. These bindings come from
-`client-2026-10-16/bundle-v1/exports.zip`. [The public Arc catalog corroborates the stats and tooltip.](https://www.prydwen.gg/neverness-to-everness/arcs)
+stack per source and no duration refresh. [The public Arc catalog corroborates the stats and tooltip.](https://www.prydwen.gg/neverness-to-everness/arcs)
 
 ## Checks and calculations
 
@@ -95,4 +97,4 @@ without gauges still defeats ordinary targets but grants no Broken bonus or
 healing. Native live source and JSON request replay retain the complete reports
 across all refinements. The existing unit boundary
 retains live Max HP/healing modifiers, overflow, other-killer and dead-wearer
-checks. This validates the disclosed `weapons.
+checks.

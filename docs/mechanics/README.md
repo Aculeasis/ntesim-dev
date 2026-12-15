@@ -17,12 +17,12 @@ Start with the mechanic that triggered the event. A character card describes the
 
 ## Responsibility and authority
 
-Record what a reader cannot recover from Rust alone. Cite the source, version, fields and units. Explain conflicting observations, the chosen interpretation, uncertain fallbacks and what would change them. Preserve independent calculations and source measurements needed to check the model. See [Call of the Twisted City](weapons/castle/passive.md).
+Record what a reader cannot recover from Rust alone. Follow the [source policy](../../openspec/specs/product-scope/reference.md#rolling-data-policy). Explain conflicting observations, the chosen interpretation, uncertain fallbacks and what would change them. See [Call of the Twisted City](weapons/castle/passive.md).
 
 Keep executable values in Rust. Link to the relevant rule, script or test when it helps reproduce a result. Skip transcriptions of code, test lists and pass counts. A correction that implements an already documented rule needs no card edit.
 
 ## Reading the evidence
 
-Use the [scope policy](../../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary) for relevance, the [rolling data policy](../../openspec/specs/product-scope/reference.md#rolling-data-policy) for version labels and [evidence applicability](shared/evidence-applicability.md) for source limits. A cutoff and source hashes identify the reviewed inputs. Check the revision and version of leads such as [NTE_Assets](https://github.com/Waifus-Grace/NTE_Assets) against the owner card. The [Drive Calculator reference](../DRIVE_CALCULATOR_RESEARCH.md) explains replay and measurement limits.
+Use the [scope policy](../../openspec/specs/product-scope/reference.md#dps-relevance-and-modeling-boundary) for relevance and [evidence applicability](shared/evidence-applicability.md) for source limits. Check the revision of external leads such as [NTE_Assets](https://github.com/Waifus-Grace/NTE_Assets). The [Drive Calculator reference](../DRIVE_CALCULATOR_RESEARCH.md) explains replay and measurement limits.
 
 Frozen source bytes and saved `reviews/` receipts describe their recorded inputs and tree. Keep them intact and explain any difference from the current model in the card. Read assets and third-party material without executing their code. Original exports and generated receipts stay in `cache/`. See [retained inputs](../../openspec/specs/data-packages/reference.md) and [Adding a mechanic](../DEVELOPMENT.md#adding-a-mechanic) for the path from evidence to implementation and independent tests.

@@ -4,7 +4,7 @@
 
 [Damage](#hit-coefficients) · [Timing](#montage-and-trigger-actor-evidence) · [Effects](#selected-combat-model) · [Costs and resources](#resource-table-bindings)
 
-Exe (`character:1074`) is an S-rank Chaos character with Plasma Arc compatibility. The December 2 Global 1.5 client supplies the numerical coordinates below, with Remote Control resource gains updated from the December 15 hotfix. The official release notice establishes availability, and the published kit cross-checks the action names, element, equipment group and skill descriptions. The retained exports are acquisition evidence under `cache/`. [Release notice](https://nte.perfectworld.com/en/article/news/gamenews/20261201/265321.html) · [Global 1.5 kit](https://nte-db.pages.dev/en/characters/1074/) · [Plasma and skill cross-check](https://www.icy-veins.com/neverness-to-everness/exe-profile-skills)
+Exe (`character:1074`) is an S-rank Chaos character with Plasma Arc compatibility. Global 1.5 introduced Exe on December 2. [Release notice](https://nte.perfectworld.com/en/article/news/gamenews/20261201/265321.html) · [Global 1.5 kit](https://nte-db.pages.dev/en/characters/1074/) · [Plasma and skill cross-check](https://www.icy-veins.com/neverness-to-everness/exe-profile-skills)
 
 ## Selected combat model
 
@@ -26,7 +26,9 @@ Mesh Collision opens Shader Compile for 15 World seconds at the 2.192948 s marke
 | Remote Control or Critical Riposte | 1 | 3 |
 | Mesh Collision | 10 | 10 |
 
-An Echo attacks once after 0.3 s of autonomous activity and expires after 1.5 s of object lifetime. With Burst Overclock unlocked, a damaging Echo attack cuts one second from the Redirect cooldown when at least two seconds remain. The [event handlers](../../../../crates/content/src/characters/exe/events.rs) preserve each Echo's initiating source.
+An Echo attacks once after 0.3 s of autonomous activity. The model uses the trigger table's 1.5 s duration for object lifetime. `DamageTrigger_Exe_Clone1.InitialLifeSpan` also supplies 0.8 s, inherited by the other clones. Which timer controls native EndPlay and the A5 shockwave remains unresolved. With Burst Overclock unlocked, a damaging Echo attack cuts one second from the Redirect cooldown when at least two seconds remain. The [event handlers](../../../../crates/content/src/characters/exe/events.rs) preserve each Echo's initiating source.
+
+The `DamageRange_Exe_*` boxes inherit `MaxCount = 10` from `BP_PlayerType_DamageBoxBase`. The conversion from trace results to distinct recipients is unresolved. The model can exceed ten targets on area hits. Network Penetration retains its single locked victim. `LockRange_Exe_BranchKill` uses current health and a `Buff_Exe_BranchMark` condition. `GC_Exe_BranchCheck.BossHealthPercentThreshold` is 0.05. The ordinary 15% threshold comes from the skill description. The 0.5 s period on `Buff_Exe_BranchCheck` leaves the exact mark sample uncertain.
 
 ### Awakenings
 
@@ -46,6 +48,8 @@ An Echo attacks once after 0.3 s of autonomous activity and expires after 1.5 s 
 ## Progression and costs
 
 `DT_CharacterAbilityConfig[1074]` orders `GA_Exe_Melee`, `GA_Exe_Skill`, `GA_Exe_UltraSkill` and `GA_Exe_QTE` at native indices 1–4. Talent improvements from visible levels 2–10 require breakthrough stages 2/3/3/4/4/5/5/6/6. Extra Score unlocks at stage 2, Burst Overclock at stage 4, and the Quantization Algorithm trait has no such milestone. `1074AwakenEffect` applies +1 talent at the three-awakening milestone to Basic Attack, Redirect and Ultimate.
+
+The two `PassiveAbilityList[1]` entries use `LevelsCostItems.RequireTupoLevel`. Passives and Echo talent purchases share the [effective breakthrough stage](../../../../crates/data/src/skill_levels.rs). For a request without a cap, level 31 already implies stage 2 and level 51 implies stage 4. An explicit cap still selects its own stage.
 
 | Coordinate | HP | ATK | DEF | Ultimate capacity |
 | --- | ---: | ---: | ---: | ---: |
@@ -72,7 +76,7 @@ These are sums of the `Exe_base`, `Exe_lv_80` and `Exe_stage_6` rows in `DT_Play
 | Skill / Skill1 | 36.5% / 60.5% | 73% / 120.9% | 0.113 / 0.187 |
 | UltraSkill1 / UltraSkill2 | 22.4% / 48.5% | 44.8% / 97% | 0.096 / 0.208 |
 | QTE / QTE1 | 20% / 200% | 40% / 399.8% | 0.25 / 2.5 |
-| CloneAtk / CloneBoom | 77.6% / 12.9% | 155.1% / 25.9% | 0 / 0 |
+| CloneAtk / CloneBoom | 77.6% / 12.9% | 155.1% / 25.8% | 0 / 0 |
 
 The QTE has two candidate effect rows. The QTE montage dispatches `Event.Montage.Player.QTE.2` at about 0.900 seconds. The reached `GA_Exe_QTE` spawn container for `Exe_QTE1` is the large hit identified in the release tooltip and includes `GE_Player_Exe_Melee4_Float`. The dummy records the launch result or control immunity at the hit without adding target movement. The presence of the small QTE effect and its trigger actor alone does not establish a second reached event. Echo and A5 shockwave scale from Basic Attack regardless of which action creates the Echo.
 
@@ -80,7 +84,9 @@ The QTE has two candidate effect rows. The QTE montage dispatches `Event.Montage
 
 `DT_ExeEffectFigure` gives 100 maximum Frames, a raw spend of −10 per Echo, and Rating thresholds 0/100/300/500/3000/5000 for B/A/S/SS/SSS/Omega. `DT_ExeEffectFigure_RankMult` gives Frame multipliers 1/1.2/1.5/1.8/2/3. The Frame and Score tables address the individual `GE_Player_Exe_*_Damage` rows. For example, Melee1 configures 0.4 Frame and 5 Rating, a CloneAtk hit configures 3 Frames and 50 Rating, and CloneBoom configures zero Frames and 10 Rating. Ordinary Critical Dodge, Parry Attack and team cycle reaction score values are 100, 200 and 200. The shared team notification covers pair reactions admitted by switches and direct character producers. The score row gives no separate dispatch evidence for Charge or Discord. The incoming hit row gives −50 with a one-second interval. The rate table's 5/10/30/100/300/200 values and general decay inputs need their reached timer binding before they establish effective rates.
 
-The December 15 client changes `GE_Player_Exe_QTE1_Damage` in `DT_ExeEffectFigure_Frame` from 3 to 11 and in `DT_ExeEffectFigure_Score` from 100 to 300. The montage and `GA_Exe_QTE` still select one large hit. The hotfix notice mentions chance, but these curves specify amounts and the inspected assets supply no separate probability. The model credits the group once across all targets.
+`player_074_exe.ExeLogicObj_0` binds `ExeFrameMaps` and `ExeQualityScoreMaps` by damage effect. `ExeQualityScoreDecayPerSecond` selects `DT_ExeEffectFigure_ScoreDecay.Exe_ScoreDecay` despite the separate scalar row of 10. The curve selection supports the tier values. Continuous settlement between events remains an assumption.
+
+QTE's single large hit grants 11 Frames and 300 Score once across all targets. The hotfix notice mentions chance, but the curves specify amounts and give no separate probability.
 
 The updated English and Chinese `GA_Exe_Passive_1_des` still specify that any teammate's Nova raises Rating below SS to SS. The order relative to the ordinary reaction grant remains a modeling assumption. With three awakenings preventing decay and zero initial resources, Nova gives max(200, 500) = 500 Rating. Remote Control then grants 11 × 1.8 = 19.8 Frames and raises Rating to 500 + 300 = 800.
 
@@ -104,13 +110,25 @@ Burst Overclock grants 2.5 percentage points of damage bonus to Exe per qualifyi
 | Mesh Collision |  | 5.000688 | 5.000688 | 5.000688 | 5.000707 |
 | Remote Control |  | 1.400119 | 1.400119 | 1.400119 | 1.400061 |
 
-Zero-Latency Response has separate zero-progress Jump and Redirect windows. Its transition to Melee1 uses the 0.366790-second section gate and the serialized 0.01-second delay. The opening `Melee.2` marker applies incoming-hit protection. The protection effect removes itself on role change, and the ability removes it on exit. Its immunity tags govern incoming hits. Voluntary Jump and Redirect use their own cancel notify. The normal hit-pause effect has a 0.066666-second attacker dilation setting at rate 0.001. The current model uses rate-one action progress until the hit-pause and transition projection are bound.
+Normal 3 dispatches `Melee.3` at 0.39995277, 0.45003235 and 0.5168108 s in `Exe_Melee_003`. These give 399,953, 450,032 and 516,811 µs after rounding. `Exe_Branch` requests `Exe.Clone8` at 0.19995812 s. Its `GA_Exe_Melee` spawn container uses `ExeCanSpawnCloneEx`, which checks Shader Compile and at least 10 Frames. At rate one the Echo attacks at 0.499958 s, before `Branch.1` at 0.515942 s.
+
+Zero-Latency Response has separate zero-progress Jump and Redirect windows. Its transition to Melee1 uses the 0.366790-second section gate and the serialized 0.01-second delay. Its damage effect has a 0.066666-second attacker dilation setting at rate 0.001. The current model uses rate-one action progress until the hit-pause and transition projection are bound.
+
+### Incoming damage
+
+The [simulator ignores these client immunity windows](../../shared/incoming-damage-harness.md#scope-of-scripted-hits).
+
+`GA_Exe_Evade` and `GA_Exe_PerfectEvade` use the shared [Dodge windows](../../shared/incoming-damage-harness.md#immunity-and-field-exit). Neither ability removes the timed property on exit, so cancelling Riposte can leave Critical Dodge protection active.
+
+The opening `Melee.2` of `Exe_PerfectEvadeAtk` grants the separate one-second `Buff_ExtremeEvade_Property_Long`. Its ability removes it at `Common.EndAbilitySkill` after 0.824434 s of Riposte progress. Redirect, Mesh Collision and Remote Control activate `Buff_UltraSkill_ImmuneDamage` with infinite duration. Their `HTGAComponent_AddOrRemoveGE` instances bind removal to the same event at 1.700572, 5.000707 and 1.400243 s respectively. Remote Control inherits this component from `GA_QTEBase`. Its `EndAbilitySkill1` at 1.300088 s has a different tag. Protection ends at the removal event or earlier ability exit. A continuing Redirect retains its own progress across a switch. Scripted damage and interruption pressure remain independent of these windows.
+
+### Follow-up and trigger timing
 
 The `Atk` montage of `GA_Exe_PerfectEvade` spawns `Exe_PerfectEvadeAtk` from `Melee.1` at 0.166667 seconds. The spawned source requests two contacts after 0.100 and 0.200 autonomous seconds with the originating Exe and talent. Under rate-one progress the contacts occur at 0.266667 and 0.366667 seconds. Jump, Redirect or a modeled interruption can cancel a pending spawn. Once spawned, the trigger resolves independently in the current model while Exe is alive. The same montage can request the ordinary Clone2 at 0.217244 seconds or two Shader-only Clone7 spawns at 0.016758 and 0.417004 seconds. A change to Melee1 at the modeled section transition skips the late Clone7 marker.
 
-Both directional Critical Dodge routes carry a 0.033 s transition delay into `Atk`. The simulator uses directionless Dash and one-shot Riposte selection. Direction-specific follow-ups, native buffering and alternate appearance paths remain unbound.
+Both directional Critical Dodge routes carry a 0.033 s transition delay into `Atk`. `Buff_ExtremeEvade` also grants `Buff_ExtremeEvade_Detection` on begin. The `Melee1` and `MeleePre` custom transitions into `Atk` check that effect, which lasts 1.1 World seconds. Entering `Atk` removes it through `GA_Exe_PerfectEvade.JumpSectionRemoveGEMap`. The simulator starts the one-shot window at the authored Critical Dodge. Direction-specific follow-ups, native buffering and alternate appearance paths remain unbound.
 
-Remote Control has an explicit initial switch lock until 1.189169 seconds. The older shared `GA_QTEBase` export also starts a switch restriction in the QTE section. Mesh Collision's switch lock ends at 4.660960 seconds and its pause component releases on `Common.EndAbilitySkill` at 5.000707. Release therefore constrains a switch beyond the end of the montage switch lock. The team switch cooldown and incoming QTE qualification apply separately.
+Remote Control has an explicit initial switch lock until 1.189169 seconds. The inherited `GA_QTEBase.StartLimitChangePlayer` also names the QTE section. Mesh Collision's switch lock ends at 4.660960 seconds and its pause component releases on `Common.EndAbilitySkill` at 5.000707. Release therefore constrains a switch beyond the end of the montage switch lock. The team switch cooldown and incoming QTE qualification apply separately.
 
 The Data Exfiltration montage and the reached Skill parent settings supply no explicit early switch opening. The release recording shows Redirect already on cooldown around 7:17.61 and Blackbird active around 7:18.31. This establishes that an early switch occurs in that rotation. The observed 0.70-second interval leaves the first legal press unresolved. The second series has separate `Skill.2` montage requests from 0.833412 to 0.933521 seconds. Their fate across a switch before those markers remains unresolved, including whether the outgoing montage continues to dispatch them. Source timing provisionally borrows the 1.250056-second Jump opening on the Skill clock and retains the original cast's scheduled work. Full recovery uses 1.702829 seconds. [Release recording](https://www.youtube.com/watch?v=IRFK2-iQ_MY&t=437s) · [Follow-up input policy](../../shared/action-timing.md#follow-up-inputs)
 
@@ -120,4 +138,4 @@ For each numbered `Exe_CloneAtk1..9` configuration, `DamageTriggerActorDataTable
 
 Normals 3 and 4 each have two distinct Shader-only Echo markers. In Normal 5, Clone7 at 0.099790 seconds uses the ordinary spawn condition and Clone8 at 0.516437 seconds requires Shader Compile. Redirect commits its cooldown at the 0.050195-second montage marker. An interruption before that marker cancels the cooldown event.
 
-The five grounded Normal sections have exclusive hold position bounds (0.2, 1.0), (0.55, 1.0), (0.7, 1.5), (1.3, 2.0) and (0.6, 1.2) seconds, respectively, in their `JumpSection_HoldTriggerCheck` entries. The simulator opens each at the next representable microsecond. The released client exposes a 0.05 second hold check. Sequential taps use the next-section window with a conservative transition point after the last scheduled direct hit. The general ability and movement notify coordinates in the table are inputs to the modeled follow-ups. Native movement versus dodge eligibility, queued press behavior and earlier direct switches after the Normals, Network Penetration, Zero-Latency Response and Vertical Breach remain unresolved. Their direct switches use the outgoing action's completion. The rate-one model uses the listed end markers for recovery.
+The five grounded Normal sections have exclusive hold position bounds (0.2, 1.0), (0.55, 1.0), (0.7, 1.5), (1.3, 2.0) and (0.6, 1.2) seconds, respectively, in their `JumpSection_HoldTriggerCheck` entries. The simulator opens each at the next representable microsecond. The 0.05 s minimum hold is provisional. The serialized `TriggerCheckDuration` belongs to the separate `Play` to `Branch` custom check. Sequential taps use the next-section window with a conservative transition point at or just after the last scheduled direct hit. The general ability and movement notify coordinates in the table are inputs to the modeled follow-ups. Native movement versus dodge eligibility, queued press behavior and earlier direct switches after the Normals, Network Penetration, Zero-Latency Response and Vertical Breach remain unresolved. Their direct switches use the outgoing action's completion. The rate-one model uses the listed end markers for recovery.

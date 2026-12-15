@@ -27,8 +27,9 @@ pub(crate) fn buff_duration(
 pub(crate) mod clock;
 
 // Common.EndAbilitySkill; retrieved configuration, selected timer model.
+const BURST_END_US: u64 = 3_903_489;
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =
     super::cinematics::Release::Notify {
-        progress_us: 3903489,
+        progress_us: BURST_END_US,
         montage: "Mint_UltraSkill",
     };

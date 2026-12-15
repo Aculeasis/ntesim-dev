@@ -108,12 +108,13 @@ impl TeamFieldState {
         })
     }
 
+    /// The last active slot remains addressable after a wipe. Use is_on_field for ownership.
     pub fn active_actor(&self) -> usize {
         self.active_actor_index
     }
 
     pub fn is_on_field(&self, actor_index: usize) -> bool {
-        self.active_actor_index == actor_index
+        self.active_actor_index == actor_index && self.is_alive(actor_index)
     }
 
     pub fn is_alive(&self, actor_index: usize) -> bool {
@@ -177,12 +178,22 @@ impl TeamFieldState {
                 max: self.team_size.saturating_sub(1),
             });
         }
+        if let Some(last) = self.switch_history.last()
+            && now_us < last.timestamp_us
+        {
+            return Err(LifecycleError::TimeReversal {
+                last_us: last.timestamp_us,
+                now_us,
+            });
+        }
         self.vitality[actor_index] = ActorVitality::Dead;
         if self.active_actor_index == actor_index {
             let next_alive =
                 (0..self.team_size).find(|&i| self.vitality[i] == ActorVitality::Alive);
             if let Some(next) = next_alive {
                 self.active_actor_index = next;
+                // Keep the history floor without starting a new switch cooldown.
+                self.switch_locked_until_us = self.switch_locked_until_us.max(now_us);
                 let record = SwitchRecord {
                     from_index: actor_index,
                     to_index: next,

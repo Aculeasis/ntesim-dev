@@ -13,6 +13,12 @@ impl ActionPolicy for Kit {
         ability: &str,
         now: u64,
     ) -> Option<u64> {
+        if ability == "dash"
+            && let crate::characters::RuntimeState::Skia(state) = &actor.character
+            && now < state.gnaw_until_us
+        {
+            return Some(actor.locked_until_us.max(state.gnaw_until_us));
+        }
         if !request.uses_source_timing() {
             return None;
         }

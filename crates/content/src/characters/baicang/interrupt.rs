@@ -116,7 +116,9 @@ pub(crate) fn apply(
     state.normal_started_us = None;
     state.riposte_ready = false;
     state.heavy_dodge_until_us = 0;
-    state.derived_skill_stage_expires_at_us = derived_end;
+    if state.derived_skill_stage_expires_at_us > now {
+        state.derived_skill_stage_expires_at_us = derived_end;
+    }
     if field_cancelled {
         state.domain_generation = field_generation;
         state.domain_until_us = now;

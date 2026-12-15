@@ -20,7 +20,7 @@ Callback order, world-clock mapping and off-field attribution remain modeled.
 
 **Knight's Candy**
 
-> Increases wearer's CRIT DMG by `{0}` for `{1}`s after landing a critical hit, up to 1 stacks. Resets the duration when triggered again.
+> Increases wearer's CRIT DMG by `{0}` for `{1}`s after landing a critical hit, up to 10 stacks. Resets the duration when triggered again.
 
 `DT_ForkUpgradeStarDataTable` binds `Buff_Fork_KnightCandy_Lv1` through `Lv5`
 and the two curves in `CT_ForkBuff`.
@@ -52,12 +52,13 @@ each stage at its level cap.
 
 ## Client evidence
 
-All five PC_140 / logic 566459 buff assets route `BUFF_EVENT_CRIT` to the
+All five ranks route `BUFF_EVENT_CRIT` to the
 wearer through `Con_Fork_KnightCandy`. The condition checks that the wearer
 has no `Buff_Fork_KnightCandy_CD` marker. The event applies that marker for
 0.3 seconds and adds `Buff_Fork_KnightCandy_Effect`, a source-stacked,
 ten-stack additive `CritDamageBase` modifier. `Cau_Fork_KnightCandy` selects
-the curve value using the wearer's refinement buff.
+the curve value using the wearer's refinement buff. `StackLimitCount` caps stacks at ten, matching
+both the English and Chinese `buff_fork_KnightCandy_effect` strings.
 
 ## Checks and calculations
 

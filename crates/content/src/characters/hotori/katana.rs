@@ -258,12 +258,12 @@ fn cast_stage(ctx: &mut CastContext<'_>, index: usize, mode_generation: u64) -> 
     let packet = stage.hits[0].0;
     let owner = ctx.actor_index;
     let now_us = ctx.time_us;
-    ctx.scope_primary_aoe(packet)?;
+    ctx.scope_primary_capped_aoe_group(packet, super::TARGET_CAP)?;
     for (effect, offset_us) in &stage.hits[1..] {
         let time_us = now_us
             .checked_add(*offset_us)
             .ok_or("Hotori Katana hit deadline overflow")?;
-        ctx.schedule_native_aoe_group(effect, time_us)?;
+        ctx.schedule_native_capped_aoe_packet(effect, time_us, super::TARGET_CAP)?;
     }
     let marker_us = now_us
         .checked_add(stage.marker_us)
@@ -314,7 +314,7 @@ fn cast_finisher(
             "Hotori Katana finisher {packet} does not match breakthrough {breakthrough}"
         ));
     }
-    ctx.scope_primary_aoe(packet)?;
+    ctx.scope_primary_capped_aoe_group(packet, super::TARGET_CAP)?;
     let held_us = ctx
         .request
         .hold_inputs

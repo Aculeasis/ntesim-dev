@@ -84,7 +84,10 @@ fn normal_chain_uses_native_damage_charge_cycle_and_break() {
     assert_eq!(owner["charge_remainder"], "301/500");
     assert_eq!(owner["cycle"]["current"], 35);
     assert_eq!(owner["cycle"]["carry"], "903/1000");
-    assert_eq!(owner["resources"]["linko.modulation"]["current"], 34);
+    assert_eq!(
+        owner["fractional_resources"]["linko.modulation"]["current"],
+        "63307/2500"
+    );
 }
 
 #[test]
@@ -151,8 +154,8 @@ fn solo_skill_always_chooses_xiaozhen_and_spends_modulation() {
     assert_eq!(xiaozhen[3]["time_us"], 2_860_495);
     assert_eq!(xiaozhen[3]["scaling_rate"], "1/1");
     assert_eq!(
-        report["final_actor_states"][0]["resources"]["linko.modulation"]["current"],
-        0
+        report["final_actor_states"][0]["fractional_resources"]["linko.modulation"]["current"],
+        "0/1"
     );
     assert_eq!(report["final_actor_states"][0]["cycle"]["current"], 19);
 }
@@ -248,7 +251,13 @@ fn a5_skill_triggers_adjacent_cycle_and_a6_allows_selected_support_charge() {
     let report = run(&req);
     let hits = actions(&report);
     assert_eq!(hits[0]["crit_rate"], "0/1");
-    assert_eq!(hits[4]["crit_rate"], "1/4");
+    let strikes: Vec<_> = hits
+        .iter()
+        .filter(|hit| hit_metadata(&report, hit)["packet"]["damage_effect_id"] == STRIKE)
+        .collect();
+    assert_eq!(strikes.len(), 1);
+    assert_eq!(strikes[0]["target_index"], 1);
+    assert_eq!(strikes[0]["crit_rate"], "1/4");
     assert!(
         report["trace"]
             .as_array()

@@ -8,15 +8,16 @@ pub(crate) fn cancel_after_defeat(effect: &str) -> bool {
 }
 
 pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> {
-    matches!(&actor.character, super::super::RuntimeState::Mint(state) if state.riposte_ready)
-        .then_some(NormalActionOverride {
-            packet: PACKET,
-            role: Some(InputActionRole::CriticalRiposte),
-            // Rate-one source .22721595 impact and .44350475 recovery;
-            // one connected .3*(1-.01) hitstop -> recovery .44350475 + .297 = .74050475s
-            // rounded upward to microseconds.
-            timing: Some((740_505, 227_216)),
-        })
+    matches!(&actor.character, super::super::RuntimeState::Mint(state)
+        if actor.world_time_us < state.riposte_until_world_us)
+    .then_some(NormalActionOverride {
+        packet: PACKET,
+        role: Some(InputActionRole::CriticalRiposte),
+        // Rate-one source .22721595 impact and .44350475 recovery;
+        // one connected .3*(1-.01) hitstop -> recovery .44350475 + .297 = .74050475s
+        // rounded upward to microseconds.
+        timing: Some((740_505, 227_216)),
+    })
 }
 
 pub(crate) fn validate(actor: &ActorRuntime, ability: &str, packet: &str) -> Result<(), String> {

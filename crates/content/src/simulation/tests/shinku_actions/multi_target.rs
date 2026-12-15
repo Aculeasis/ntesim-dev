@@ -2,6 +2,50 @@ use super::*;
 use crate::simulation::tests::support::run_completed;
 
 #[test]
+fn crimson_fury_uses_the_boss_entry_for_every_target_when_aimed_at_a_boss() {
+    let mut req = request();
+    let mut other = req.targets[0].clone();
+    other.target_index = 1;
+    req.targets.push(other);
+    req.targets[0].is_boss = true;
+    req.actions = vec![make_action(
+        0,
+        0,
+        "GA_Shinku_UltraSkill",
+        "GE_Player_Shinku_UltraSkill1_Damage",
+        0,
+        20_000_000,
+    )];
+    let report = run_completed(&req);
+    let hits = report["hit_receipts"].as_array().unwrap();
+    assert_eq!(hits.len(), 14);
+    for (target, numerator) in [(0, 13), (1, 18)] {
+        let received: Vec<_> = hits
+            .iter()
+            .filter(|h| h["target_index"] == target)
+            .collect();
+        assert_eq!(received.len(), 7);
+        // Both targets receive Surging Crimson. Only the ordinary target gets Wrathscale.
+        for (hit, (id, rate)) in received.iter().zip([
+            (1, 185),
+            (3, 550),
+            (3, 550),
+            (3, 550),
+            (3, 550),
+            (3, 550),
+            (7, 3065),
+        ]) {
+            let metadata = crate::simulation::tests::support::hit_metadata(&report, hit);
+            assert_eq!(
+                metadata["packet"]["damage_effect_id"],
+                format!("GE_Player_Shinku_UltraSkill{id}_Damage")
+            );
+            assert_eq!(hit["non_crit_damage"], fraction_json(rate * numerator, 20));
+        }
+    }
+}
+
+#[test]
 fn shinku_multi_target_skill_and_burst_delivery() {
     let mut req = request();
     req.actors[0].initial_energy = 60;

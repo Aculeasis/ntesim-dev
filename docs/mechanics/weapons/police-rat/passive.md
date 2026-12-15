@@ -16,13 +16,11 @@ Native recipient selection, damage element behavior and stat capture remain unve
 
 Cooldown propagation between multiple wearers remains unverified.
 
-The acquired assets leave the full montage-to-packet link, native cadence and hit count unresolved.
+The summon’s choice of attack, native cadence and hit count remain unresolved.
 
 ## Refinement scaling
 
-> Increases ATK by `{0}`. Increases damage dealt to Bosses by `{1}`. Unlocks Arc: Officer Whisker. Arc: Officer Whisker — Summons Officer Whisker to assist in combat. Officer Whisker continuously attacks enemies, dealing `{2}` of the wearer's ATK as damage per hit. Lasts 1s. Cooldown: `{3}`s.
-
-The retired tables and the raw export agree on the ordered refinement bindings in `DT_ForkUpgradeStarDataTable` and their values in `CT_ForkBuff`.
+> Increases ATK by `{0}`. Increases damage dealt to Bosses by `{1}`. Unlocks Arc: Officer Whisker. Arc: Officer Whisker — Summons Officer Whisker to assist in combat. Officer Whisker continuously attacks enemies, dealing `{2}` of the wearer's ATK as damage per hit. Lasts 30s. Cooldown: `{3}`s.
 
 | Rank | `buff_PoliceRat_AtkUp` | `buff_PoliceRat_Up` | `buff_PoliceRat_SkillDamage` | `buff_Rat_CD` (s) |
 | --- | --- | --- | --- | --- |
@@ -34,7 +32,7 @@ The retired tables and the raw export agree on the ordered refinement bindings i
 
 ## Base stats and scaling
 
-Level 1 starts at 33 base weapon ATK with an 11% ATK secondary stat. `DT_ForkUpgradeData` links `upgrade_pack_Fork_rank52_1` to its level modifiers, and `DT_ForkBreakthroughData` supplies the caps and stage modifiers. The retired tables and raw October 16 client export agree with Rust for all 80 `DT_ForkModifyData` level modifiers and all seven stages.
+Level 1 starts at 33 base weapon ATK with an 11% ATK secondary stat.
 
 | Stage | Level cap | Level ATK at cap | Stage ATK | Base weapon ATK at cap | ATK secondary |
 | --- | --- | --- | --- | --- | --- |
@@ -48,10 +46,8 @@ Level 1 starts at 33 base weapon ATK with an 11% ATK secondary stat. `DT_ForkUpg
 
 ## Client evidence
 
-The two client exports support the T2 and T4 coefficients of 125% and 175%. NTEGame lists those same values, and Prydwen lists 120% and 180%. [NTEGame](https://www.ntegame.com/arcs/Hethereaus_Keeper_5_fork_PoliceRat/), [Prydwen](https://www.prydwen.gg/neverness-to-everness/arcs)
+The model uses T2 and T4 coefficients of 125% and 175%, matching NTEGame. Prydwen lists 120% and 180%. [NTEGame](https://www.ntegame.com/arcs/Hethereaus_Keeper_5_fork_PoliceRat/), [Prydwen](https://www.prydwen.gg/neverness-to-everness/arcs)
 
-`Buff_Fork_Rat_Skill_Lv1` through `Lv5` add `AtkUp` through `Cau_Fork_Rat` and conditionally add `DamageUpGeneralBase` through `Cau_Fork_Rat_BossUp`. The calculators select the refinement curve keys by the equipped tier buff. `Con_IsBoss` calls native `IsBossCharacter`.
+The wearer's tier sets the ATK and Boss damage bonuses. Their infinite duration overrides the unused 10 s magnitude. The summon uses input 18, a shared cooldown and a separate 30 s lifetime, matching both tooltip languages.
 
-The tier buffs grant `GA_ForkTrigger_Rat` on input ID 18. The ability reads `buff_Rat_CD` and uses `GE_ShareCoolDown_rat`. The summon manager applies the 30 s `Buff_Fork_Rat_Skill_ShowTime`. The tier buffs also serialize a 10 s `buff_bogetedeliwu_CD` duration magnitude with the duration policy omitted. The tooltip describes unconditional stat bonuses and assigns the summon its own 30 s duration. The shared cooldown asset uses a global component.
-
-The manager's Blueprint calls `SummonAI`, and `Fork_mon_34_Yellow_BP` has three montage paths. `DT_SkillDamageData` records the related `GE_mon_034_Dmg_BP_fork` row as `DAMAGE_TYPE_NORMAL` and category `F` with empty scaling arrays.
+Both projectiles deal Normal category F damage tagged `State.Damage.Summon` on timed explosion. Their scaling arrays are empty, so the coefficient comes from the wearer's refinement tier. Live attack selection remains uncertain.

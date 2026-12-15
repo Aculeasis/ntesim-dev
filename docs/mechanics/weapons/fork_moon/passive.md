@@ -14,7 +14,7 @@ release availability remains unverified in the frozen catalog.
 
 ## Open questions
 
-The native cue dispatch, stack refresh and expiry ordering, and which events end the tier buff remain unverified.
+Native event delivery, stack refresh and expiry ordering, and which events end the tier buff remain unverified.
 
 ## Refinement scaling
 
@@ -50,13 +50,22 @@ additive `AtkBase` modifiers in `DT_ForkModifyData`. The stage also adds
 
 ## Client evidence
 
-The PC 1.4.0 build 566459 exports show that all five tier buffs add
+All five tier buffs add
 `DamageUpPsycheBase`, register `GameplayCue.Common.Fork.Moon`, and remove
 up to 10 wearer stacks of `Buff_Fork_Moon_Effect` when the tier buff ends.
 The timed effect adds `CritDamageBase`, aggregates by target, and caps at 10.
 The two `Cau_Fork_moon` magnitude calculations select their curve values by
 the applied tier buff. The separate `Buff_Fork_Moon_CD` cooldown marker in the
 expansion export lasts 0.1 seconds, caps at one per source, and never refreshes.
+
+`GC_Buff_Fork_Moon` binds
+`AsyncTaskCharacterAttacked` to the wearer. Its event graph checks that
+the instigator lacks `Buff_Fork_Moon_CD` and that `GetGEDamageType` on
+the damage effect returns 5 (`DAMAGE_TYPE_PSYCHE`). It applies the stack
+and then the cooldown to the wearer. This branch has no critical-hit
+requirement. The stack effect reads `buff_moon_CD` for its five-second
+lifetime. The separate cooldown marker controls how often a hit can grant
+a stack.
 
 ## Checks and calculations
 

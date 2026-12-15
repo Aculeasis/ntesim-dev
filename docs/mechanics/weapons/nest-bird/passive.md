@@ -5,9 +5,7 @@
 ## Simulator behavior
 
 `weapons.nest_bird_v2` uses damage source category Q for the Ultimate gate.
-The `DT_SkillDamageData` category agreed with the serialized tag for all 143
-matching effect assets checked for Sakiri, Skia, Zankou, Blackbird and Chiz,
-including Zankou's Bloodfeast and Vile Ash. Each connected eligible
+For example, Zankou's Ultimate DoT has category Q and `State.Damage.UltraSkill`, while his ordinary DoT has category A and `State.Damage.Melee`. Each connected eligible
 packet marks its actual target after damage settles, including off-field Vile
 Ash ticks. The model tracks one stack per wearer and target, with reapplication
 resetting the 20-second expiry. It reports the outgoing reduction as mark
@@ -31,8 +29,12 @@ does not stack.
 The tooltip comes from `DT_ForkUpgradeStarDataTable`. Damage reduction and
 duration use [typed sparse curves](../../../../crates/data/src/weapon_curves/mod.rs).
 `buff_NestBird_down` retains signed native ratios which the owner explicitly
-converts to positive reduction magnitudes. `buff_NestBird_CD1` retains keys at
-T1 and T5. T2–T4 use the T1 key through constant interpolation.
+converts to positive reduction magnitudes. `CT_ForkBuff` uses
+linear interpolation. At T3, the T2 and T5 keys for `buff_NestBird_down` give
+`−0.21 + (−0.30 + 0.21) / 3 = −0.24`. The T1 and T5 keys for
+`buff_NestBird_CD1` both give 20 seconds, so the
+[typed duration curve](../../shared/weapon-refinement-values.md) can use
+constant interpolation between them.
 
 | Rank | Outgoing damage reduction | Mark duration |
 | --- | --- | --- |
@@ -61,24 +63,10 @@ ATK. The table shows each stage at its own level cap.
 For a character with 600 Base ATK, the maxed weapon gives 1,112 combined Base
 ATK and contributes 27.50 percentage points to the ATK bonus pool.
 
-## Client evidence
+## Mark replacement
 
-The PC 1.4.0 build 566459 exports bind each `Buff_Fork_NestBird_Lv1` through
-`Lv5` carrier to two `BUFF_EVENT_SKILL_AFTER_HIT` operations on the hit target.
-They remove and then add `Buff_Fork_NestBird_Effect`. Both use
-`Con_UltraSkilCheck`, which checks the `State.Damage.UltraSkill` asset tag on the
-instigator's current damage effect. The marked effect uses `buff_NestBird_CD1`,
-aggregates by target with a stack cap of one, and adds the signed
-`buff_NestBird_down` value to the target's `DamageUpGeneralBase`.
-`Cau_Fork_NestBird` selects the curve rank from the instigator's tier carrier.
+The hit condition checks `State.Damage.UltraSkill`. Each qualifying hit removes the old mark before applying the new one. The mark caps at one per target and adds the instigator's signed tier modifier to the target's general damage bonus.
 
 ## Checks and calculations
 
-The [Vile Ash tests](../../../../crates/content/src/simulation/tests/zankou_dot.rs)
-check all five ratios on two dummies during off-field ticks. The
-[continuing-cycle test](../../../../crates/content/src/simulation/tests/nest_bird_cycles.rs)
-uses [the shared script](../../../../examples/nestbird-gaze-cycles.nte) with an
-A4 Zankou wearer, two Bloodfeast casts, an interleaved 30-input melee chain and
-a swap to Mint. It checks 29 ticks per target per cast, 240 energy spent, charge
-and fractional carry from melee packets and Mint Support, deterministic replay
-and both marks expiring at 109.868376 s without changing settled damage.
+In the [A4 Zankou rotation](../../../../examples/nestbird-gaze-cycles.nte), two Bloodfeast casts spend 240 Energy and deal 29 [Vile Ash ticks](../../../../crates/content/src/simulation/tests/zankou_dot.rs) per target per cast, including off-field ticks on both dummies. The intervening 30 melee inputs and Mint Support supply [Charge and fractional carry](../../../../crates/content/src/simulation/tests/nest_bird_cycles.rs). Both marks expire at 109.868376 s without changing settled damage.

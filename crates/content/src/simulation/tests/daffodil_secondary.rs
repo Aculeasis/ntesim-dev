@@ -111,18 +111,18 @@ fn daffodil_dodge_requires_the_declared_paid_profile_and_non_normal_action_consu
     );
 }
 #[test]
-fn daffodil_dodge_immunity_keeps_its_world_deadline_after_starting_skill() {
-    for (critical, skill_us, expires_us) in [(false, 0, 350_000), (true, 333_754, 800_000)] {
+fn daffodil_skill_after_dodge_keeps_both_declared_hits() {
+    for (critical, skill_us, second_hit_us) in [(false, 0, 350_000), (true, 333_754, 800_000)] {
         let mut req = request(1);
         req.actions = vec![dash(0, critical), skill(skill_us)];
         req.incoming_damage_events = vec![
             GameActorDamageEvent {
-                timestamp_us: expires_us - 1,
+                timestamp_us: second_hit_us - 1,
                 actor_index: 0,
                 delivered_damage: 23,
             },
             GameActorDamageEvent {
-                timestamp_us: expires_us,
+                timestamp_us: second_hit_us,
                 actor_index: 0,
                 delivered_damage: 17,
             },
@@ -130,7 +130,7 @@ fn daffodil_dodge_immunity_keeps_its_world_deadline_after_starting_skill() {
         let report = run_completed(&req);
         assert_eq!(
             report["final_actor_states"][0]["hp"],
-            req.actors[0].initial_hp - 17
+            req.actors[0].initial_hp - 40
         );
     }
 }

@@ -20,41 +20,55 @@ Totals are for one recipient per packet. [Typed damage rows](../../../../crates/
 
 With the ordinary hit model, positive HP loss from a Normal, Skill or Gnaw packet uses the raw Energy value. Skia receives 100% and each eligible ally receives 60% before their own Charge Efficiency and fractional carry. The QTE row's 6.700 is a data value. Its native energy trigger and recipient remain unverified. Shared Cycle settlement uses the listed native values and the owner's Cycle efficiency. Break applies to each hit recipient through the shared Break gauge rules. The Pack costs 100 Ultimate Energy.
 
+## Target selection
+
+Normal, Skill, Gnaw and Burst use the [primary-first box limit](../../shared/dummy-targets.md#recipient-caps). QTE uses the same order with a sphere capped at 15. A multi-target hit grants one ordinary Energy opportunity.
+
+`GA_Skia_Melee.EffectContainerMap` uses `DamageRange_Skia_Melee` and `Melee3_New`. The Melee.7 and Melee.9 events instead use `SpawnActorMaps` and the Melee7 and Melee9 boxes. Both corresponding `DamageTriggerActorDataTable` rows trigger once on spawn without delay. Skill.1 and Skill.2 use Skill1 boxes, Skill.3 uses Skill3, and `Buff_Skia_ShadowAtk` requests a ShadowAtk box each period. The standing montage never sends Skill.5, so its mapped trigger actor contributes no extra hits. The Pack's spread and each converge use separate UltraSkill1 and UltraSkill2 requests. Both English and Chinese `GA_Skia_UtraSkill_des` describe area damage even when shadows converge on a single location.
+
 ## Actions and clocks
 
-- **Normal.** The five-input chain loops. Field exit, another ability and more than 2 seconds between Normal inputs reset it. Source timing also resets the chain after a grounded section window closes or a Dash is admitted. Each stage settles its packets together on the selected dummy under the current contact model.
-- **Shadow Hound Chase.** The current stationary model selects one target. The Skill contacts are at 0.153592, 0.216117, 0.296382, 0.369313, 0.871421 and 0.913168 seconds after cast. The separate cooldown marker starts a 15-second cooldown at 0.154028 seconds. Ordinary recovery is 1.335873 seconds. The first connected Skill1 contact on the living dummy establishes a three-fang lock for 6 World seconds or 12 with A4. This uses the Tailed duration as the lock lifetime approximation. The client treats Tailed and individual fang lifetime as distinct mechanics.
-- **Gnaw.** The Skill's control marker at 1.048984 seconds grants up to 5 World seconds of Gnaw. The selected living dummy with a lock is treated as continuously in contact. The first hit comes 0.35 seconds after entry, then every 0.35 seconds while control and the lock last. The hits preserve the lock. A full window with continuous contact yields 14 hits. Normal, QTE, Burst, field exit or defeat terminate the control path. An eligible teammate entry can inspect Gnaw before field exit clears it.
-- **The Pack.** The cast spends 100 Ultimate Energy. Spread reaches all living dummies. The three converge packets currently use the selected dummy. Source hit times are 2.482032, 3.232915, 3.336980 and 3.501793 seconds after cast. Recovery ends at 4.166666 seconds and cooldown is 15 seconds. The 15-World-second damage window for fang attacks starts on commitment.
-- **Arrest Warrant.** The QTE hit is at 1.077783 montage seconds. Its distinct [input and switch gates](#follow-up-inputs) project the source contact pause. Native Skill, converge and QTE recipient caps remain unresolved.
+- **Normal.** The five-input chain loops. Field exit, another ability and more than 2 seconds between Normal inputs reset it. Source timing also resets the chain after a grounded section window closes or a Dash is admitted. Source timing uses the montage event coordinates below. Explicit research timing keeps the supplied impact for the whole stage.
+- **Shadow Hound Chase.** The Skill contacts are at 0.153592, 0.216117, 0.296382, 0.369313, 0.871421 and 0.913168 seconds after cast. The separate cooldown marker starts a 15-second cooldown at 0.154028 seconds. Ordinary recovery is 1.335873 seconds. The Skill.3 effect list places three `Buff_Skia_ShadowBase` applications after the damage effect. Each surviving recipient that lost HP gains a three-fang lock at that last contact. The model approximates its lifetime with the Tailed duration of 6 World seconds or 12 with A4. Skill.4 separately applies `Buff_Skia_ShadowControl2` for Tailed. Individual native fangs use a custom duration, a three-stack target cap, no refresh on stack addition and duration refresh on expiration. Their actual attack and removal callbacks remain unresolved.
+- **Gnaw.** The Skill's control marker at 1.048984 seconds grants up to 5 World seconds of Gnaw. Living locked dummies are treated as continuously in contact. The first hit comes 0.35 seconds after entry, then every 0.35 seconds while control and the lock last. The hits preserve the lock. A full window with continuous contact yields 14 hits per recipient. For example, two survivors take 28 Gnaw hits across 14 requests, the last at 1.048984 + 14 × 0.35 = 5.948984 seconds. Normal, QTE, Burst, field exit or defeat terminate the control path. An eligible teammate entry can inspect Gnaw before field exit clears it.
+- **The Pack.** The cast spends 100 Ultimate Energy. Source hit times are 2.482032, 3.232915, 3.336980 and 3.501793 seconds after cast. Recovery ends at 4.166666 seconds and cooldown is 15 seconds. UltraSkill.3 opens the 15-World-second damage window for fang attacks at commitment. The World clock already excludes cinematic pauses. With only the 4.162118-second release pause, the window expires at 19.162118 seconds elapsed.
+- **Arrest Warrant.** The QTE hit is at 1.077783 montage seconds. Its distinct [input and switch gates](#follow-up-inputs) project the source contact pause.
 
 ## Follow-up inputs
 
-The October PC_140 bundle and the December 4 local montage export agree for the default grounded Normal sections. `GA_Skia_Melee` selects `Melee1` on its default route and binds the remaining four sections by name. Source timing projects `BP_JumpSection` as its marker plus `nFrame` at 60 fps, with the notify end exclusive. These are nominal montage deadlines. Native queue acceptance and grounded Normal hitstop during playback still need a contact model with separate packet times.
+Grounded Normals start with `Melee1`. Each transition uses the `BP_JumpSection` marker plus `nFrame` at 60 fps, excluding the notify end. Contacts use `BP_SendGamePlayEvent` at nominal montage time. Native queue acceptance and contact pause projection for these sections remain unresolved.
 
-| Outgoing section | Next grounded combo starts (µs) | Combo window ends (µs) | AnySkill for Skill, Burst or a Normal restart (µs) |
-| --- | ---: | ---: | ---: |
-| Melee1 | 299696 | 1023111 | 1017045 |
-| Melee2 | 665497 | 1276853 | 1266681 |
-| Melee3 | 846395 | 1335521 | 1333000 |
-| Melee4 | 867857 | 1504608 | 1499692 |
-| Melee5 | — | — | 998486 |
+| Outgoing section | Contacts (µs) | Next grounded combo starts (µs) | Combo window ends (µs) | AnySkill for Skill, Burst or a Normal restart (µs) |
+| --- | ---: | ---: | ---: | ---: |
+| Melee1 | 183333 | 299696 | 1023111 | 1017045 |
+| Melee2 | 150000, 400000, 516667 | 665497 | 1276853 | 1266681 |
+| Melee3 | 149453, 683333 | 846395 | 1335521 | 1333000 |
+| Melee4 | 466913 | 867857 | 1504608 | 1499692 |
+| Melee5 | 150000, 561513 | — | — | 998486 |
 
 Direct switch and generic Dash after these grounded Normals keep the existing 800000 µs completion fallback. The section assets show neither an independent switch release nor an explicit Dash transition. Switch cooldown and incoming QTE qualification still apply. Grounded `BreakSkill_Jump` markers are separate from the combo and AnySkill windows. Skia's public input model has no Jump or plunge admission.
 
-`GA_Skia_Skill` binds `Skia_Skill_001` to Default and separately selects an under-roof section. The two sections share the 1.335873 AnySkill coordinate and differ in their Jump windows. Standing Skill keeps its 1.335873-second ability recovery and provisionally opens a switch at its 938082 µs Jump marker on the same modeled clock. The separate under-roof profile retains its prior policy. All six modeled standing contacts precede the provisional gate. Established Gnaw state remains available to entry selection before field exit. The native shadow carrier removes itself on role change and ordinary Evade, Skill and Jump are restricted while it is active. The Skill1 and Skill2 effects request delayed pauses and Gnaw has its own contact pause. Combining those requests with each montage contact and projecting their clocks is unresolved, so no additional delay is applied here.
+`GA_Skia_Skill` binds `Skia_Skill_001` to Default and separately selects an under-roof section. The two sections share the 1.335873 AnySkill coordinate and differ in their Jump windows. Standing Skill keeps its 1.335873-second ability recovery and provisionally opens a switch at its 938082 µs Jump marker on the same modeled clock. The separate under-roof profile retains its prior policy. All six modeled standing contacts precede the provisional gate. Established Gnaw state remains available to entry selection before field exit. The native shadow carrier removes itself on role change. Its `State.Property.CantUseEvade` prevents Dash admission until Gnaw ends, 6.048984 seconds after cast without interruption or pauses. Skill and Jump are also restricted during Gnaw. The Skill1 and Skill2 effects request delayed pauses and Gnaw has its own contact pause. Combining those requests with each montage contact and projecting their clocks is unresolved, so no additional delay is applied here.
 
 `GA_Skia_QTE` uses `Skia_QTE1` and inherits the QTE switch limit. The `BP_CantChangePlayerNS` interval and later AnySkill marker supply its distinct deadlines. `GE_Player_Skia_QTE1_Damage` supplies 0.4 seconds of owner dilation at 20% speed, which costs 0.320 seconds of progress. Both deadlines occur after the end of the pause. Source timing and its replay project both deadlines after the connected contact. Explicit caller timing uses the configured deadlines directly.
 
 `GA_Skia_UltraSkill` starts with a switch limit and a montage prohibition through 4.154755, then separately releases the cinematic at 4.162118. The implementation retains 4.166666 as its ordinary recovery and direct switch fallback. The native switch limit's full cleanup is unresolved. The modeled four Burst contacts are already delivered by these boundaries. The Burst's fang bonus and previously established target locks survive field exit on their existing World timers.
 
-The ordinary front and back Evade montages open Skill at frame zero. Source timing uses that gate for a ready Skill after an ordinary Dash outside Gnaw. A paid Dash retains its committed cost and cooldown. Back Evade's Normal transition selects `MeleePre`. The perfect-evade montages select `Atk` with their own section windows. Those transitions are distinct from the generic 500000 µs Dash recovery. Which route is entered during the native shadow state, and when its exit damage and control carriers survive Dash or switch, remain outside the modeled sequence. Appear, AppearMelee, parry entry and airborne landing have separate selectors. The model currently uses the default grounded Normal when no automatic QTE is dispatched.
+The ordinary front and back Evade montages open Skill at frame zero. Source timing uses that gate for a ready Skill after an ordinary Dash outside Gnaw. A paid Dash retains its committed cost and cooldown. Back Evade's Normal transition selects `MeleePre`. The perfect-evade montages select `Atk` with their own section windows. Those transitions are distinct from the generic 500000 µs Dash recovery. The native shadow exit routes and their possible follow-up damage remain outside the modeled sequence. Appear, AppearMelee, parry entry and airborne landing have separate selectors. The model currently uses the default grounded Normal when no automatic QTE is dispatched.
+
+## Declared incoming damage
+
+The [simulator ignores these client immunity windows](../../shared/incoming-damage-harness.md#scope-of-scripted-hits).
+
+`GA_Skia_Evade` and `GA_Skia_PerfectEvade` use the shared [Dodge windows](../../shared/incoming-damage-harness.md#immunity-and-field-exit). The modeled Dash excludes the counter section, which grants the long effect at entry and sends `Common.EndAbilitySkill` at 0.928867 s.
+
+`GA_Skia_UltraSkill` adds `Buff_FemaleUltraSkill_ImmunDam`, which inherits immunity from `Buff_UltraSkill_ImmuneDamage`. The component removes it on `Common.EndAbilitySkill` at 4.162118 seconds or ability end. Damage can therefore land before the 4.166666-second recovery ends.
+
+`GA_Skia_QTE` inherits an activation grant and end removal from `GA_QTEBase.HTGAComponent_AddOrRemoveGE_0`, but explicitly requests removal of the same buff on activation. Native operation order is unresolved. The inherited end tag matches the 1.554192-second event, separate from `EndAbilitySkill1` at 1.269817 seconds. Gnaw's conditional protection also remains unresolved because [declared damage](../../shared/incoming-damage-harness.md) lacks the ground-attack distinction.
 
 ## Relative combat timer binding
 
 `GA_Skia_UltraSkill` binds cinematic release to `Event.Montage.Player.Common.EndAbilitySkill` at 4.162118 seconds in `Skia_UltraSkill`. The release is independent of normal recovery and the fang damage window. See [shared clock rules](../../shared/clocks-and-action-timing.md).
-
-Source inputs are the installed client's `Skia_SkillDes`, `DT_CharacterAbilityConfig`, `DT_CharacterAbilityEffectConfig`, `1008AwakenEffect`, `DT_SkiaEffectFigure`, `DT_SkillDamageData`, `DT_ReactionExtendDataTable`, `CoolDwonCurveTable`, the Skill, QTE and Burst montages, and the named ability and effect assets.
 
 ## Passives, awakenings and resonance
 
@@ -63,15 +77,13 @@ Source inputs are the installed client's `Skia_SkillDes`, `DT_CharacterAbilityCo
 | Suppression | At breakthrough 2, the modeled Skill lock reapplies Remora once to a target already under Remora. The three fangs count as one application. |
 | Apprehension | At breakthrough 4, adds 10% damage to Gnaw hits for 15 World seconds after Burst. The Pack supplies a separate 10% damage bonus in the same window. |
 | A1 | +60 percentage points to the ordinary Fang Thrust auto-attack ratio in client data. Ordinary fang dispatch is pending. |
-| A2 | +10% Crit Rate for 15 seconds after Skill. The client's +50% interruption resistance is outside the stationary damage model. |
+| A2 | +10 percentage points of Crit Rate for 15 World seconds from the Skill.6 marker. `Buff_Skia008_Level2_2` checks A2 and applies `Buff_Skia008_Level2_1`. Its nominal 153991 µs start follows the first hit by 399 µs, so only the remaining five direct hits gain the bonus. Native same-frame ordering is unconfirmed. The client's +50% interruption resistance is outside the stationary damage model. |
 | A3 | +4% damage against a locked dummy and another +4% when exactly one dummy is locked by Skia. The hit establishing the lock receives neither modifier. |
 | A4 | Extends the modeled lock from 6 to 12 seconds. Attachment damage gains 2% per whole second of native attachment time up to 40%. That component is pending until ordinary attachment dispatch and its timer are modeled. |
 | A5 | The client adds 50 mass and reduces movement speed by 20% per fang. Stationary dummies have no mass or movement effects on damage. |
 | A6 | Adds 20 percentage points to the Gnaw contact ratio. |
 | Resonance at 3 | Adds one talent level to Normal, Skill and Burst. |
 | Resonance at 6 | Removes two percentage points of Lakshana RES per fang. The modeled Skill lock contains three, for a six-point reduction. |
-
-The [Gnaw and continuing-cycle checks](../../../../crates/content/src/simulation/tests/skia_actions.rs) keep the control window, target lock and Skill cooldown separate. At five seconds Gnaw stops even if the lock is live. [Spread and converge](../../../../crates/content/src/simulation/tests/skia_spread.rs) use separate recipient lists.
 
 ## Unresolved execution
 

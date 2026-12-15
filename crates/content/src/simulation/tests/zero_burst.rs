@@ -453,9 +453,9 @@ fn zero_a3_crit_adds_per_burst_packet_and_does_not_leak_to_skill_or_normal() {
                 .map(|hit| hit["target_index"].as_u64().unwrap())
                 .collect::<Vec<_>>(),
             if ability_id == "GA_Female046_Skill" {
-                vec![0, 0, 0, 0, 1]
+                vec![0, 1, 0, 1, 0, 1, 0, 1]
             } else {
-                vec![0]
+                vec![0, 1]
             }
         );
     }

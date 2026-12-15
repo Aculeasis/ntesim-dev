@@ -662,11 +662,11 @@ pub(super) const CURVES: &[Curve] = &[
     Curve {
         native_id: "buff_Prism_CritUp",
         keys: &[
-            key(1, 1600),
-            key(2, 2000),
-            key(3, 2400),
-            key(4, 2800),
-            key(5, 3200),
+            key(1, 1500),
+            key(2, 1800),
+            key(3, 2100),
+            key(4, 2400),
+            key(5, 2700),
         ],
     },
     Curve {
@@ -696,11 +696,11 @@ pub(super) const CURVES: &[Curve] = &[
     Curve {
         native_id: "buff_Prism_LakshanaUp",
         keys: &[
-            key(1, 1600),
-            key(2, 2000),
-            key(3, 2400),
-            key(4, 2800),
-            key(5, 3200),
+            key(1, 2000),
+            key(2, 2500),
+            key(3, 3000),
+            key(4, 3500),
+            key(5, 4000),
         ],
     },
     Curve {

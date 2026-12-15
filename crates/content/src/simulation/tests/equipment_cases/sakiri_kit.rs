@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn sakiri_kit_execution_attacks_skills_a3_a5_cooldown_reset_and_damage_bonus() {
+fn sakiri_air_skill_a5_refills_energy_and_resets_cooldown_under_impish_trick() {
     let limits = ExecutionLimits::default();
     let mut req = research_request();
     req.stochastic_crit = None;
@@ -20,6 +20,7 @@ fn sakiri_kit_execution_attacks_skills_a3_a5_cooldown_reset_and_damage_bonus() {
     };
     // Target remains airborne through the Skill's delayed hit at 2.1s.
     req.targets[0].airborne_until_us = 2_500_000;
+    req.targets[0].control_immune = false;
 
     req.action_metadata.clear();
     req.actions = vec![
@@ -53,7 +54,7 @@ fn sakiri_kit_execution_attacks_skills_a3_a5_cooldown_reset_and_damage_bonus() {
             timestamp_us: 2_000_000,
             actor_index: 0,
             ability_id: "GA_Sagiri_Skill".into(),
-            damage_effect_id: "GE_Player_Sagiri_Skill1_Damage".into(),
+            damage_effect_id: "GE_Player_Sagiri_Skill3_Damage".into(),
             array_index: 0,
             atk_rate: Ratio::one(),
             scaling_stat: crate::simulation::NativeScalingStat::Atk,
@@ -91,16 +92,12 @@ fn sakiri_kit_execution_attacks_skills_a3_a5_cooldown_reset_and_damage_bonus() {
     let actor0 = &report["final_actor_states"][0];
     assert_eq!(actor0["energy_conserved"], true);
     assert_eq!(actor0["initial_energy"], 100);
-    assert_eq!(actor0["granted_energy"], 108); // 100 by A5 reset + 8 by ordinary hit grants
+    assert_eq!(actor0["granted_energy"], 106); // 2 before Burst, 100 through Float, 4 from Skill5 with carry
     assert_eq!(actor0["spent_energy"], 200);
     assert_eq!(actor0["energy"], 0);
 
-    // Damage check:
-    // Base hit: 1000 ATK * 1.0 rate * 0.5 def mitigation * 0.8 res factor = 400
-    // Hit 1 (Melee at 0.1s): 400 dmg (Melee has no A3 bonus)
-    // Hit 2 (Ultra 1 at 1.1s): A3 activates on Ultra cast (+6% = 1.06) -> 400 * 1.06 = 424 dmg
-    // Hit 3 (Skill at 2.1s): A3 is active (+6% = 1.06) -> 400 * 1.06 = 424 dmg
-    // Hit 4 (Ultra 2 at 3.1s): A3 is active (+6% = 1.06) -> 400 * 1.06 = 424 dmg
+    // The first Burst hit applies Impish Trick. The DEF multiplier then
+    // changes from 1/2 to 10/19, including on the two Air Skill children.
     let damages: Vec<u64> = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -110,7 +107,7 @@ fn sakiri_kit_execution_attacks_skills_a3_a5_cooldown_reset_and_damage_bonus() {
     assert_eq!(
         damages,
         vec![
-            400, 400, 480, 480, 480, 480, 1200, 400, 929, 400, 480, 480, 480, 480, 1200,
+            400, 400, 505, 505, 505, 505, 1263, 421, 804, 380, 421, 505, 505, 505, 505, 1263,
         ]
     );
 
@@ -120,8 +117,18 @@ fn sakiri_kit_execution_attacks_skills_a3_a5_cooldown_reset_and_damage_bonus() {
         .iter()
         .find(|e| e["event_kind"] == "sakiri_a5_reset")
         .expect("sakiri_a5_reset event should be present");
-    // The A5 reset tops up the 3 units already granted by the Skill1 ordinary hit.
-    assert_eq!(a5_event["data"]["amount"], 97);
+    // The A5 reset tops up the 10 units granted by Skill3 and Skill4.
+    assert_eq!(a5_event["data"]["amount"], 90);
+    // 2.014 + 4.159 + 6.681 leaves 0.854 carry, untouched by the flat refill.
+    assert_eq!(
+        a5_event["energy_change"],
+        serde_json::json!({
+            "source": "sakiri_a5", "source_actor_index": 0, "recipient_actor_index": 0,
+            "energy_before": 10, "gross": 90, "retained": 90, "overflow": 0, "energy_after": 100,
+            "charge_remainder_before": "427/500",
+            "charge_remainder_after": "427/500",
+        })
+    );
     assert_eq!(a5_event["data"]["ability_id"], "GA_Sagiri_UltraSkill");
     assert_eq!(a5_event["time_us"], 2_100_000);
 
@@ -137,8 +144,8 @@ fn sakiri_kit_execution_attacks_skills_a3_a5_cooldown_reset_and_damage_bonus() {
     landed.relative_duration_us = 3_000_000;
     let landed_report = run_game_scenario(&landed, &limits).unwrap();
     assert_eq!(landed_report["execution_completed"], true);
-    // No A5 reset here, but the ordinary Melee/Skill hits still grant 2 + 3 + 6 units.
-    assert_eq!(landed_report["final_actor_states"][0]["granted_energy"], 11);
+    // No A5 reset here, but the ordinary Melee/Skill hits still grant 2 + 4 + 6 + 4 units.
+    assert_eq!(landed_report["final_actor_states"][0]["granted_energy"], 16);
     assert!(
         !landed_report["trace"]
             .as_array()

@@ -3,7 +3,7 @@ mod delivery;
 mod gates;
 mod observation;
 
-use crate::execution::ExecutionLimits;
+use crate::execution::{CausalPriority, ExecutionLimits};
 use crate::rng::Rng;
 use crate::simulation::GameScenarioRequest;
 use crate::simulation::state::GameSimulatorState;
@@ -232,6 +232,14 @@ impl PreparedExecution {
             let clips_input = request.stop == crate::simulation::GameStopPolicy::Time
                 && head.time_us == bound
                 && matches!(head.kind, HeadKind::Admission | HeadKind::EnergyWait { .. });
+            if clips_input && head.priority == CausalPriority::ActionAdmission {
+                // A scheduled input must not hide an already-issued hit or its
+                // children at the endpoint. Keep the input pending for reporting.
+                let mut input = self.queue.pop().expect("clipped admission");
+                input.priority = CausalPriority::Observation;
+                self.queue.push(input);
+                continue;
+            }
             if head.time_us > bound || clips_input {
                 self.advance_clock(request, bound)?;
                 self.stop_at_horizon(request, head);

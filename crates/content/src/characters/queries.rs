@@ -252,9 +252,7 @@ impl RuntimeState {
         config: &crate::simulation::GameActorConfig,
     ) -> Result<BigRational, String> {
         match self {
-            Self::Linko(state) if name == "modulation" => wide_fraction(
-                crate::simulation::ExactFraction::new(u128::from(state.modulation), 1)?,
-            ),
+            Self::Linko(state) if name == "modulation" => wide_fraction(state.modulation()),
             Self::Edgar(state) if name == "keys" => wide_fraction(
                 crate::simulation::ExactFraction::new(u128::from(state.keys_of_truth), 1)?,
             ),

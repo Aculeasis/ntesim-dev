@@ -75,8 +75,9 @@ fn zero_burst_delivery_and_recipient_limits_under_dummy_model() {
                 == "GA_Female046_Melee"
         })
         .collect();
-    assert_eq!(melee_hits.len(), 1);
+    assert_eq!(melee_hits.len(), 2);
     assert_eq!(melee_hits[0]["target_index"], 0);
+    assert_eq!(melee_hits[1]["target_index"], 2);
 
     let skill_hits: Vec<_> = receipts
         .iter()
@@ -85,9 +86,11 @@ fn zero_burst_delivery_and_recipient_limits_under_dummy_model() {
                 == "GA_Female046_Skill"
         })
         .collect();
-    assert_eq!(skill_hits.len(), 5);
-    assert!(skill_hits[..4].iter().all(|hit| hit["target_index"] == 0));
-    assert_eq!(skill_hits[4]["target_index"], 2);
+    assert_eq!(skill_hits.len(), 8);
+    for pair in skill_hits.as_chunks::<2>().0 {
+        assert_eq!(pair[0]["target_index"], 0);
+        assert_eq!(pair[1]["target_index"], 2);
+    }
 
     let burst_hits: Vec<_> = receipts
         .iter()

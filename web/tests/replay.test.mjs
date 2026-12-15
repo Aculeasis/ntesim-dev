@@ -402,13 +402,19 @@ assert.ok(jiuyuanCompiled);
 const jiuyuanExecution = engine.runSourceSample({ compiled: jiuyuanCompiled, seed: 42 });
 const jiuyuanReport = jiuyuanExecution.report;
 assert.equal(jiuyuanReport.execution_completed, true, jiuyuanReport.halt_diagnostic);
-for (const effect of ['GE_Player_Kuhara_SeedReaction_Damage', 'GE_Player_Kuhara_BudBoom_Damage']) {
+for (const [effect, tags] of [
+  ['GE_Player_Kuhara_SeedReaction_Damage', ['State.Damage']],
+  [
+    'GE_Player_Kuhara_BudBoom_Damage',
+    ['State.Damage', 'State.Damage.Attachment', 'ntesim.damage.attachment'],
+  ],
+]) {
   const hit = jiuyuanReport.hit_receipts.find(
     (hit) => jiuyuanReport.metadata_catalog[hit.metadata_id].packet.damage_effect_id === effect,
   );
   assert.ok(hit, effect);
   const { packet } = jiuyuanReport.metadata_catalog[hit.metadata_id];
-  assert.ok(packet.semantic_tags.includes('ntesim.damage.attachment'), effect);
+  assert.deepEqual(packet.semantic_tags, tags, effect);
   assert.equal(packet.semantic_provenance?.kind, 'modeled', effect);
 }
 const followup = jiuyuanReport.hit_receipts.find(

@@ -14,7 +14,7 @@
 
 ## Open questions
 
-Native callback dispatch and exact clock behavior remain unverified.
+The listener is visible in the client. Native broadcast timing, refresh defaults and the exact clock remain unverified.
 
 ## Client evidence
 
@@ -28,6 +28,8 @@ Native callback dispatch and exact clock behavior remain unverified.
 - Buff class `BlueprintGeneratedClass'Buff_Equipment_Lakshana2_4_C'`.
 
 `Buff_Equipment_Lakshana2_4` supplies an infinite additive `CritBase` modifier from `Lakshana_4_1=.14`. Its timed child `Buff_Equipment_Lakshana2_4_2` independently adds `Lakshana_4_2=.14` to the same attribute for `Lakshana_4_CD=20` seconds. The October 16 English client string and the Chinese source both describe the second increase as additional.
+
+The wearer listens for Stain (Psyche and Lakshana) and Remora (Lakshana and Cosmos). Either grants the wearer one stack without checking whether they participated in the reaction. This supports off-field activation.
 
 [Rust implementation](../../../../crates/content/src/sets/street_boxer)
 

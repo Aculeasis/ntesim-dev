@@ -13,11 +13,11 @@ The roster count, living-carrier rule and capture timing are simulator choices.
 
 ## Open questions
 
-The exports leave the server-side team grant, refresh and death behavior unresolved.
+Native handling of defeated slots and competing carriers remains unresolved.
 
 ## Refinement scaling
 
-> Increases Break Intensity by `{0}` for all characters of the same Esper Type as the wearer (including the wearer) when the team has 1 or more such characters. This effect does not stack.
+> Increases Break Intensity by `{0}` for all characters of the same Esper Type as the wearer (including the wearer) when the team has 3 or more such characters. This effect does not stack.
 
 `DT_ForkUpgradeStarDataTable` binds `Buff_Fork_Tuansanlang2_Lv1` through `Lv5`
 and the point-valued `CT_ForkBuff` curve `buff_tuansanlang_Unbal`.
@@ -32,10 +32,7 @@ and the point-valued `CT_ForkBuff` curve `buff_tuansanlang_Unbal`.
 
 ## Base stats and scaling
 
-The Global PC 1.4.0/566459 `DT_ForkItemData` row binds
-`upgrade_pack_Fork_rank4_1` and `Breakthrough_pack_fork_tuansanlang`.
-`DT_ForkUpgradeData` and `DT_ForkBreakthroughData` select the level and stage
-modifier rows in `DT_ForkModifyData`. At level 1 the Arc gives 31 base ATK and
+At level 1 the Arc gives 31 base ATK and
 48 Break Intensity points (`UnbalIntensityBase`).
 
 | Stage | Level cap | Level ATK at cap | Breakthrough ATK | Total base ATK at cap | Break Intensity points |
@@ -50,13 +47,22 @@ modifier rows in `DT_ForkModifyData`. At level 1 the Arc gives 31 base ATK and
 
 ## Client evidence
 
-The exports in `client-2026-10-16/bundle-v1/exports.zip` show that the shared
-`Buff_Fork_Tuansanlang2_Effect` adds to `UnbalIntensityBase` and has a one-stack
+The shared `Buff_Fork_Tuansanlang2_Effect` adds to `UnbalIntensityBase` and has a one-stack
 limit per target. Its calculator, `Cau_Fork_Tuansanlang2`, checks active rank
 markers from Lv5 down to Lv1 on the supplied actor's ability system and reads
 the corresponding curve value. Each rank marker removes the shared effect
 on finish. The markers and shared effect reference the
 `buff_haokewu_CD2` duration magnitude with no serialized duration policy.
+
+English and Chinese `buff_fork_tuansanlang_effect` count the wearer toward the three required characters.
+The bound `GC_Buff_Fork_Tuansanlang2` checks
+`GetTeamOwnSameElementNum >= NeedChar`, with `NeedChar = 3`, on activation
+and on equipment changes. Its authority branch uses `GetEquippedPlayers`.
+`AddPassiveBuffer` removes the old effect and reapplies it to matching
+elements, with the carrier as source. The rank and child inherit infinite
+duration from `Buff_Fork_Base` and `Buff_Fork_Sub_Base`. The child's
+`DeathCanBeAdded` flag alone cannot establish how the roster query counts
+defeated members or which source wins.
 
 ## Checks and calculations
 

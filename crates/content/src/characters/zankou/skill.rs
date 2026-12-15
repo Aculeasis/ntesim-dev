@@ -86,7 +86,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 pub(crate) fn validate_unmodeled_scorch_dot_delivery(
     actor: &crate::simulation::state::ActorRuntime,
 ) -> Result<(), String> {
-    if actor.hp > 0 {
+    if actor.hp > 0 && actor.character.zankou()?.silent_sunset {
         return Err(
             "unsupported reached Zankou Passive1 dependency: DoT delivery on a Scorch target requires source-bound Scorch refresh and damage payload".into(),
         );

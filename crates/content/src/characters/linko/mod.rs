@@ -6,6 +6,8 @@ pub(crate) mod skill;
 pub(crate) mod synced;
 pub(crate) mod timing;
 
+const BOX_CAP: usize = 10;
+
 pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
     crate::runtime_api::SinglePacketSupport::new(
         "GA_Radio072_QTE",
@@ -14,7 +16,8 @@ pub(crate) const SUPPORT: crate::runtime_api::SinglePacketSupport =
         1_044_023,
         1_015_911,
         120_000,
-    );
+    )
+    .with_target_cap(BOX_CAP);
 
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {

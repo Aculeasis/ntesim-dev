@@ -40,7 +40,7 @@ pub(super) const NORMAL: [&[Hit]; 5] = [
         ("GE_Player_Nanally_Melee10_Damage", 801_464),
     ],
 ];
-pub(super) const AIM: &[Hit] = &[("GE_Player_Nanally_BranchPraojectile_Damage", 16_958)];
+pub(super) const AIM: &[Hit] = &[("GE_Player_Nanally_BranchPraojectile_Damage", 16_957)];
 pub(super) const HEAVY: [&[Hit]; 3] = [
     &[
         ("GE_Player_Nanally_ExtraAtk1_Damage", 460_519),

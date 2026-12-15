@@ -1,7 +1,5 @@
-//! Only character identity/aliases, damage element, weapon group consumed by the simulator. No item, audio, world or UI asset dump.
-//! Global DT_Character metadata was checked against the cached source for all
-//! the released identities. Preserve Daffodill/Crimson/Akane Rin/Elyms as distinct script aliases;
-//! every other native name duplicates the registry slug or is blank (Zankou).
+//! Supported character identities, canonical script slugs, elements, weapon groups and base stats.
+//! The DSL requires the registry slug even when the display name differs.
 use super::values::Base;
 use serde_json::{Value, json};
 

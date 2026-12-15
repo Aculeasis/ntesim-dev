@@ -1,8 +1,6 @@
 # Us.
 
-`weapon:fork_Prokaryon` is a Blue group-three Arc. The retired
-`DT_ForkItemData` row supplies the English identity and pack bindings. The
-PC 1.4.0 client export did not decode that item table's rows.
+`weapon:fork_Prokaryon` is a Blue group-three Arc.
 
 ## Simulator behavior
 
@@ -13,8 +11,10 @@ Native category X carries `State.Damage.Melee` on Nanally, Hathor, Aurelia and
 Exe's plunges. Aurelia's two category-Z perfect-dodge bullets carry the same
 tag. Linko's charged branch carries `State.Damage.Skill`, and Exe's
 Echo attack and explosion carry `State.Damage.Summon`. All three have category A
-and lack `State.Damage.Melee`. Unknown or missing categories stop
-passive evaluation. Duplicate configured passives fail validation.
+and lack `State.Damage.Melee`. Linko's Xiaozhen pulse also fails this
+tag check despite category A. Unknown or missing categories stop evaluation
+when the simulator must fall back to category. Duplicate configured
+passives fail validation.
 
 ## Open questions
 
@@ -67,6 +67,9 @@ wearer's installed buff classes from T5 down to T1 and reads the matching
 `buff_Prokaryon_Up` value. The buffs inherit infinite duration and a one-stack
 limit from `Buff_Fork_Base`. The serialized `buff_bogetedeliwu_CD` duration
 magnitude is inactive under that duration policy.
+
+[Xiaozhen's off-field hit](../oraora/passive.md#xiaozhens-off-field-hit) lacks the required tag. With 1,000 ATK and no other
+modifiers, the level-one pulse deals `1000 × 0.50 = 500` at every tier.
 
 ## Checks and calculations
 
