@@ -461,7 +461,7 @@ pub(crate) fn resource_on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), Strin
         REDIRECT | REDIRECT_END => (167, 50),
         ULTIMATE => (100, 25),
         ULTIMATE_END => (120, 30),
-        QTE => (300, 100),
+        QTE => (1_100, 300),
         ECHO => (300, 50),
         SHOCKWAVE => (0, 10),
         _ => return Ok(()),

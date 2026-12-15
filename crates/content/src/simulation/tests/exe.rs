@@ -336,6 +336,29 @@ fn exe_replay_rejects_direct_branch_and_riposte_packets() {
 }
 
 #[test]
+fn exe_nova_sets_ss_before_remote_control_grants_resources_once_across_targets() {
+    // Three awakenings prevent decay between Nova and the QTE hit. SS gives 11 × 1.8 Frames.
+    let result = run("options duration=4 crit=fixed;
+        blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        exe char lvl=80/80 awakening=3 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0;
+        target hp=100000000 def=0 resist%=0;
+        active blackbird;
+        exe swap;
+        wait_until(1.05);
+        if .exe.res.frames != 19.8 || .exe.res.rating != 800 { let failure=1/0; }");
+    let report = &result.report;
+    assert_eq!(
+        report
+            .hit_receipts
+            .iter()
+            .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == exe::QTE)
+            .count(),
+        2
+    );
+}
+
+#[test]
 fn exe_gets_one_rating_grant_for_each_blossom_path() {
     for (owner, awakening, rotation) in [
         ("linko", 0, "zero swap;"),
