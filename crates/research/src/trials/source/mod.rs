@@ -195,6 +195,14 @@ fn exact_mean(
 
 pub fn batch(source: &str, request: &Request) -> Result<Batch, String> {
     let program = request.prepare(source)?;
+    batch_prepared(source, request, &program)
+}
+
+fn batch_prepared(
+    source: &str,
+    request: &Request,
+    program: &PreparedSourceScenario,
+) -> Result<Batch, String> {
     let mut result = Batch {
         schema_version: 1, experiment_version: VERSION.into(),
         engine_version: ENGINE_VERSION.into(), engine_source_sha256: ENGINE_SOURCE_SHA256.into(),
@@ -210,7 +218,7 @@ pub fn batch(source: &str, request: &Request) -> Result<Batch, String> {
                 Some("total event budget cannot admit another complete trial".into());
             break;
         }
-        let (row, events) = run_trial(&program, *seed, request);
+        let (row, events) = run_trial(program, *seed, request);
         result.events_charged += events;
         let size = encode(&row)?.len();
         if result.retained_receipt_bytes + size > request.max_receipt_bytes {

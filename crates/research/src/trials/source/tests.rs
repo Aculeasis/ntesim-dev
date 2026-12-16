@@ -314,3 +314,56 @@ fn comparisons_bind_authored_incoming_laws_even_when_the_initial_samples_match()
     let other_seed = script.replace("duration=10", "duration=10 seed=999");
     assert!(compare(&script, &other_seed, &request).unwrap().complete);
 }
+
+#[test]
+fn comparison_reserves_each_trial_once_against_the_remaining_budget() {
+    let left = source("mint attack:8;");
+    let right = source("mint attack;");
+    let mut request = request();
+    request.seeds = vec![42];
+    let baseline = batch(&left, &request).unwrap();
+    let candidate = batch(&right, &request).unwrap();
+    assert!(baseline.retained_receipt_bytes > candidate.retained_receipt_bytes);
+    request.max_total_events = baseline.events_charged + request.max_events_per_run;
+    request.max_receipt_bytes = baseline.retained_receipt_bytes + candidate.retained_receipt_bytes;
+    let paired = compare(&left, &right, &request).unwrap();
+    assert!(paired.complete && paired.pairs[0].eligible);
+    assert_eq!(
+        paired.candidate.request.max_total_events,
+        request.max_events_per_run
+    );
+    assert_eq!(
+        paired.candidate.request.max_receipt_bytes,
+        candidate.retained_receipt_bytes
+    );
+
+    request.max_total_events -= 1;
+    let partial = compare(&left, &right, &request).unwrap();
+    assert!(partial.baseline.complete);
+    assert!(!partial.complete && partial.candidate.runs.is_empty());
+    assert_eq!(partial.candidate.events_charged, 0);
+    assert!(!partial.pairs[0].eligible && partial.mean_damage_delta.is_none());
+
+    request.max_total_events += 1;
+    request.max_receipt_bytes = baseline.retained_receipt_bytes;
+    let exhausted = compare(&left, &right, &request).unwrap();
+    assert!(exhausted.baseline.complete);
+    assert_eq!(exhausted.candidate.request.max_receipt_bytes, 0);
+    assert_eq!(exhausted.candidate.events_charged, candidate.events_charged);
+    assert!(exhausted.candidate.runs.is_empty() && !exhausted.complete);
+    assert!(exhausted.candidate.halt_diagnostic.is_some());
+}
+
+#[test]
+fn a_positive_budget_too_small_for_either_arm_is_an_incomplete_comparison() {
+    let script = source("mint attack;");
+    let mut request = request();
+    request.max_total_events = 1;
+    request.max_receipt_bytes = 1;
+    let partial = compare(&script, &script, &request).unwrap();
+    assert!(
+        !partial.complete && partial.baseline.runs.is_empty() && partial.candidate.runs.is_empty()
+    );
+    request.max_total_events = 0;
+    assert!(compare(&script, &script, &request).is_err());
+}

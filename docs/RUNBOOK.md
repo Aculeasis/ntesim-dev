@@ -37,7 +37,7 @@ target/debug/ntesim batch-script examples/mint-native-cycles-r1.nte examples/nat
 target/debug/ntesim compare-scripts examples/mint-native-cycles-r1.nte examples/mint-native-cycles.nte examples/native-source-experiment.json
 ```
 
-Each explicit seed starts fresh. Comparisons pair equal seeds and require common targets, stop, incoming damage, initial party resources and critical policy. Both arms share event and receipt budgets. Reserve each trial's event allowance before starting it.
+Each explicit seed starts fresh. Comparisons pair equal seeds and require common targets, stop, incoming damage, initial party resources and critical policy. The baseline runs first. The candidate receives the remaining event and receipt budgets after deducting events charged and receipt bytes retained by the baseline. Reserve each trial's event allowance before starting it.
 
 Mean DPS averages exact per-trial rates over actual relative combat time. Failed, ineligible or unretained trials withhold both means. Overflow of a `u128` rational nulls only the affected mean or delta. Inspect `halt_diagnostic` and retained runs on exit 2. Deltas are candidate minus baseline, with signed fraction terms encoded as decimal strings.
 

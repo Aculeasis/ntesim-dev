@@ -55,15 +55,13 @@ pub fn compare(baseline: &str, candidate: &str, request: &Request) -> Result<Com
     if context(&left)? != context(&right)? {
         return Err("comparison dummy/stop/combat assumption contexts differ".into());
     }
-    let mut left_request = request.clone();
-    // One combined budget, including trials that fail or do not retain a receipt.
-    left_request.max_total_events = request.max_total_events / 2;
-    left_request.max_receipt_bytes = request.max_receipt_bytes / 2;
-    let baseline_report = batch(baseline, &left_request)?;
+    // Both programs were prepared with the validated per-run limit. The
+    // remaining shared allowance can legitimately reach zero between arms.
+    let baseline_report = batch_prepared(baseline, request, &left)?;
     let mut right_request = request.clone();
     right_request.max_total_events -= baseline_report.events_charged;
     right_request.max_receipt_bytes -= baseline_report.retained_receipt_bytes;
-    let candidate_report = batch(candidate, &right_request)?;
+    let candidate_report = batch_prepared(candidate, &right_request, &right)?;
     let mut halt_diagnostic = None;
     let mut delta = |metric: &str, candidate, baseline| {
         let error = match (candidate, baseline) {
