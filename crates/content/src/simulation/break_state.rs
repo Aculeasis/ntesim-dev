@@ -282,7 +282,7 @@ pub(crate) fn apply_unbalance(
 
     // A zero starting gauge can enter Broken but has not lost any gauge.
     // Grant before the new generation captures its contributors' live BI.
-    if !before.is_zero() {
+    if before != after {
         crate::weapons::dustbin::on_break_reduced(request, state, actor_index, trace)?;
     }
     enter_broken_if_depleted(
@@ -445,6 +445,11 @@ pub(crate) fn apply_discord_gauge_loss(
             ..Default::default()
         }),
     });
+    // Only the attributed Discord loss counts, excluding any earlier cap change.
+    // As with a direct hit, the triggering Break captures the new intensity.
+    if before != after {
+        crate::weapons::dustbin::on_break_reduced(request, state, actor_index, trace)?;
+    }
     if after.is_zero() {
         enter_broken_if_depleted(
             request,

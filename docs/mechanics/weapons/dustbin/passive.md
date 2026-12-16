@@ -7,7 +7,9 @@ Its passive is Decomposer.
 
 `weapons.dustbin_v1` grants Break Intensity on positive gauge loss attributed to
 the wearer, including partial depletion and delivered off-field packets. The
-10-second BI buff and 20-second cooldown use half-open deadlines on the
+simulator credits [Discord](../../shared/cycles-and-break.md#discord) gauge loss
+to the applying reaction's owner. A change to the gauge cap alone grants nothing.
+The 10-second BI buff and 20-second cooldown use half-open deadlines on the
 [World clock](../../shared/clocks-and-action-timing.md#1-multi-clock-hierarchy)
 and persist through switches. Accepted pending reductions retain
 their source attribution. The grant occurs after the gauge decreases and before
@@ -16,6 +18,7 @@ benefit on the triggering Break.
 
 ## Open questions
 
+Whether Discord emits the native gauge reduction event remains unverified.
 Native event timing, carrier removal and revival behavior, and Global release availability remain unverified in live play.
 
 ## Refinement scaling

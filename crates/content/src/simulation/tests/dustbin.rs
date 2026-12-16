@@ -469,3 +469,58 @@ fn dustbin_no_bar_zero_efficiency_dead_target_and_zero_start_do_not_trigger() {
         );
     }
 }
+
+#[test]
+fn dustbin_uses_the_discord_gauge_owner_before_capturing_break_intensity() {
+    for (winner, fraction, grant) in [
+        ("fadia", "0.1", true),
+        ("fadia", "1", true),
+        ("lacrimosa", "1", false),
+    ] {
+        let run = super::support::run_completed_source(&format!(
+            "options duration=2000001us crit=fixed;
+            sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+            lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+            fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            {winner} add stats ci=600; fadia add weapon=fork_dustbin refine=1;
+            target hp=100000000 def=1080 resist%=0.2 original_atk=1000
+                break_gauge=100 max_break_gauge=100 broken_duration=5 discord_fraction%={fraction};
+            active sakiri; lacrimosa swap; wait_until(2); fadia swap; wait(1);"
+        ));
+        let report = &run.report;
+        let mut events = report.trace.iter().filter(|e| {
+            matches!(
+                e.event_kind.as_str(),
+                "target_discord_gauge_reduced"
+                    | "dustbin_break_intensity_granted"
+                    | "target_broken"
+            )
+        });
+        assert_eq!(
+            events.next().unwrap().event_kind,
+            "target_discord_gauge_reduced"
+        );
+        if grant {
+            assert_eq!(
+                events.next().map(|e| (e.event_kind.as_str(), e.to_actor)),
+                Some(("dustbin_break_intensity_granted", Some(2)))
+            );
+        }
+        let contribution = report
+            .hit_receipts
+            .iter()
+            .filter(|hit| hit.actor_index == 2)
+            .find_map(|hit| hit.break_contribution.as_ref());
+        if fraction == "1" {
+            assert_eq!(events.next().unwrap().event_kind, "target_broken");
+            // Lv. 80 Dustbin provides 96 BI. A fresh T1 proc adds 60.
+            assert_eq!(
+                contribution.unwrap().intensity,
+                ExactFraction::new(if grant { 156 } else { 96 }, 1).unwrap()
+            );
+        } else {
+            assert!(contribution.is_none());
+        }
+        assert!(events.next().is_none());
+    }
+}
