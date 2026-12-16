@@ -1,7 +1,8 @@
-import type { ActiveBuffRef, BuffCatalogEntry, StateFrame } from '../contracts/timeline';
-import type { ActorState, ScenarioReport } from '../contracts/report';
+import type { StateFrame } from '../contracts/timeline';
+import type { ScenarioReport } from '../contracts/report';
+import { assertIdleGapReconciliation } from './timeline-idle';
 import { sameObservation } from './identity';
-import { ClockIndex } from './clocks';
+import type { ClockIndex } from './clocks';
 import { exactFraction, validateNonnegativeObservation as finite } from './validation-support';
 import {
   actorDeltaHasChanges,
@@ -10,7 +11,6 @@ import {
   applyActorDelta,
   applyBuffDiff,
   assertTimelineInt,
-  reconstructTargetStatuses,
   validateBalance,
   validateBuffCatalog,
   validateBuffRef,
@@ -19,99 +19,33 @@ import {
   validateUniqueBuffs,
 } from './timeline-fold';
 
-function assertIdleGapReconciliation(
-  foldedActors: ActorState[],
-  foldedTargets: ScenarioReport['final_target_states'],
-  foldedBuffs: ActiveBuffRef[],
-  catalog: BuffCatalogEntry[],
-  finalTimeUs: number,
-  hpMaxChanged: Set<number>,
-  report: ScenarioReport,
-) {
-  for (let i = 0; i < foldedActors.length; i++) {
-    const folded = foldedActors[i],
-      final = report.final_actor_states[i];
-    for (const key of [
-      'slot',
-      'character_id',
-      'attack_mode',
-      'energy',
-      'energy_capacity',
-      'energy_conserved',
-      'initial_energy',
-      'granted_energy',
-      'spent_energy',
-      'overflow_energy',
-      'charge_remainder',
-      'cycle',
-      'resources',
-    ] as const) {
-      if (
-        final.fractional_resources?.['hotori.timepiece'] &&
-        ['energy', 'granted_energy', 'overflow_energy'].includes(key)
-      )
-        continue;
-      if (!sameObservation(folded[key], final[key]))
-        throw new Error('Folded timeline actor non-expiry state differs from final state.');
+// Include automatic returns and switches that do not hand off control.
+function fieldSegments(report: ScenarioReport, clocks: ClockIndex) {
+  const segments: { slot: number; start: number; end: number }[] = [];
+  const totals = report.final_actor_states.map(() => ({ absolute: 0, relative: 0 }));
+  let slot = report.state_timeline[0].active_actor_index,
+    start = 0;
+  for (const frame of report.state_timeline) {
+    if (frame.active_actor_index === slot && frame.boundary.kind !== 'final') continue;
+    const end = frame.time_us;
+    if (end > start) {
+      segments.push({ slot, start, end });
+      totals[slot].absolute += end - start;
+      totals[slot].relative += clocks.relativeAt(end) - clocks.relativeAt(start);
     }
-    const { ['hotori.timepiece']: _f, ...foldedFrac } = folded.fractional_resources ?? {};
-    const { ['hotori.timepiece']: _l, ...finalFrac } = final.fractional_resources ?? {};
-    if (!sameObservation(foldedFrac, finalFrac))
-      throw new Error('Folded timeline fractional resources differ from final state.');
-    const survivingShields = (folded.active_shields ?? []).filter(
-      (s) => s.expires_at_us > finalTimeUs,
-    );
-    if (!sameObservation(survivingShields, final.active_shields ?? []))
-      throw new Error('Folded timeline shields differ from final actor state.');
-    const ffStacks = foldedBuffs
-      .filter((r) => {
-        const def = catalog[r.buff_def_id];
-        return (
-          def.id === 'fireflies.crit_damage' &&
-          def.source === 'set:fireflies' &&
-          def.owner_actor === folded.slot &&
-          def.recipient.type === 'specific_actor' &&
-          def.recipient.target === folded.slot
-        );
-      })
-      .map((r) => {
-        if (r.duration.kind !== 'timed') throw new Error('Fireflies stacks must be timed.');
-        const bonus = catalog[r.buff_def_id].stat_modifiers.crit_damage_bonus;
-        if (!bonus) throw new Error('Fireflies stack lacks critical damage value.');
-        return {
-          stacks: r.stacks,
-          expires_at_us: r.duration.expires_at_us,
-          crit_damage_bonus: bonus,
-        };
-      });
-    const ffTotal = ffStacks.reduce((sum, s) => sum + s.stacks, 0);
-    const activeFf = ffStacks.map(({ expires_at_us, crit_damage_bonus }) => ({
-      expires_at_us,
-      crit_damage_bonus,
-    }));
-    if (
-      ffTotal !== final.fireflies_stacks ||
-      !sameObservation(activeFf, final.active_fireflies_stacks)
-    )
-      throw new Error('Folded timeline Fireflies stacks differ from final actor state.');
-    if (hpMaxChanged.has(folded.slot)) {
-      if (final.hp_max > folded.hp_max || final.hp > folded.hp || final.hp > final.hp_max)
-        throw new Error('Folded timeline HP clamp after buff expiry does not reconcile.');
-    } else if (folded.hp !== final.hp || folded.hp_max !== final.hp_max) {
-      throw new Error('Folded timeline actor HP differs from final actor state.');
-    }
+    slot = frame.active_actor_index;
+    start = end;
   }
-  for (let j = 0; j < foldedTargets.length; j++) {
-    const candidate = structuredClone(foldedTargets[j]);
-    const statuses = reconstructTargetStatuses(foldedBuffs, catalog, j);
-    if (statuses.length > 0) candidate.statuses = statuses;
-    else delete candidate.statuses;
-    if (!sameObservation(candidate, report.final_target_states[j]))
-      throw new Error('Folded timeline target state differs from final target state.');
-  }
+  if (!sameObservation(totals, report.field_times))
+    throw new Error('Field durations differ from the state timeline.');
+  return segments;
 }
 
-export function validateStateTimeline(report: ScenarioReport) {
+export function validateStateTimeline(
+  initialActor: number,
+  report: ScenarioReport,
+  clocks: ClockIndex,
+) {
   const frames: StateFrame[] = report.state_timeline;
   if (!Array.isArray(frames) || frames.length < 2)
     throw new Error('State timeline requires initial and final boundary frames.');
@@ -120,7 +54,6 @@ export function validateStateTimeline(report: ScenarioReport) {
   const catalog = validateBuffCatalog(report, nActors, nTargets);
   const first = frames[0],
     last = frames[frames.length - 1];
-  const clocks = new ClockIndex(report);
   if (!Array.isArray(first.timers) || !Array.isArray(last.timers))
     throw new Error('Initial and final frames require native timer snapshots.');
   if (!Array.isArray(first.buffs) || !Array.isArray(report.final_buff_state.instances))
@@ -129,6 +62,7 @@ export function validateStateTimeline(report: ScenarioReport) {
   if (
     first.boundary.kind !== 'initial' ||
     first.time_us !== 0 ||
+    first.active_actor_index !== initialActor ||
     first.buff_diff ||
     last.boundary.kind !== 'final' ||
     last.time_us !== report.absolute_elapsed_us ||
@@ -142,6 +76,7 @@ export function validateStateTimeline(report: ScenarioReport) {
     (last.actors?.length ?? 0) !== 0 ||
     (last.targets?.length ?? 0) !== 0 ||
     last.active_actor_index !== report.final_buff_state.active_actor_index ||
+    last.active_actor_index !== frames[frames.length - 2].active_actor_index ||
     last.hits_end !== report.hit_receipts.length ||
     last.healing_end !== report.healing_receipts.length ||
     last.trace_end !== report.trace.length
@@ -173,6 +108,7 @@ export function validateStateTimeline(report: ScenarioReport) {
   let lastNonFinalTimeUs = first.time_us,
     prevTime = 0,
     ordinal = 0,
+    branchIndex = 0,
     ends = [0, 0, 0] as [number, number, number];
   const lastIdx = frames.length - 1;
 
@@ -304,6 +240,26 @@ export function validateStateTimeline(report: ScenarioReport) {
       )
         throw new Error('State timeline healing settlement does not reconcile.');
     }
+    if (report.live_branch_receipts?.length) {
+      for (let i = ends[2]; i < frame.trace_end; i++) {
+        const marker = report.trace[i];
+        if (marker.event_kind !== 'live_branch') continue;
+        const receipt = report.live_branch_receipts[branchIndex++];
+        const { condition } = receipt;
+        const value =
+          condition.kind === 'target_hp_below'
+            ? foldedTargets[condition.target_index]?.hp_current
+            : foldedActors[frame.active_actor_index]?.energy;
+        if (
+          frame.boundary.kind !== 'event' ||
+          marker.time_us !== frame.time_us ||
+          marker.active_actor !== frame.active_actor_index ||
+          marker.active_actor !== frames[idx - 1].active_actor_index ||
+          value !== receipt.observed_value
+        )
+          throw new Error('Live branch observation differs from its state frame.');
+      }
+    }
     ends = [frame.hits_end, frame.healing_end, frame.trace_end];
     prevTime = frame.time_us;
   }
@@ -332,4 +288,5 @@ export function validateStateTimeline(report: ScenarioReport) {
       report,
     );
   }
+  return fieldSegments(report, clocks);
 }

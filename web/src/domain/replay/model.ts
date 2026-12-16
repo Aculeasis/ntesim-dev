@@ -1,28 +1,25 @@
 import type { LiveProgramDeclarations, ScenarioRequest } from '../contracts/scenario';
 import type { ScenarioReport } from '../contracts/report';
-import { replayEvents, fieldSegments, type ReplayEvent } from './events';
+import { replayEvents, type ReplayEvent } from './events';
 import { validateObservations } from '../reports/validation';
 import { actorSummaryFromDelta, applyActorDelta, applyBuffDiff } from '../reports/timeline-fold';
-import { ClockIndex } from '../reports/clocks';
 
 export function createReplay(
   request: ScenarioRequest,
   report: ScenarioReport,
   liveProgram?: LiveProgramDeclarations,
 ) {
-  const admissions = validateObservations(
+  const { admissions, clocks, segments } = validateObservations(
     request,
     report,
     liveProgram?.branches,
     liveProgram?.energy_waits,
   );
-  const clocks = new ClockIndex(report);
   const initial = report.state_timeline[0];
   if (!initial || initial.boundary.kind !== 'initial')
     throw new Error('Missing recorded initial state.');
   const events = replayEvents(report, admissions),
-    horizon = report.absolute_elapsed_us,
-    segments = fieldSegments(request, events, horizon);
+    horizon = report.absolute_elapsed_us;
   const start = () => {
     const native = {
       time_us: initial.time_us,

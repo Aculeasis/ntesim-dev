@@ -1,16 +1,7 @@
 import type { ScenarioReport } from '../contracts/report';
-import type { ScenarioRequest } from '../contracts/scenario';
 import type { LiveBranch, LiveEnergyWait } from '../contracts/scenario';
 
-function activeActorAtBoundary(request: ScenarioRequest, actionIndex: number) {
-  let active = request.active_actor_index;
-  for (const action of request.actions.slice(0, actionIndex))
-    if (action.kind === 'switch_actor') active = action.target_actor_index;
-  return active;
-}
-
 export function validateLiveBranchReceipts(
-  request: ScenarioRequest,
   branches: LiveBranch[],
   energyWaits: LiveEnergyWait[],
   report: ScenarioReport,
@@ -52,9 +43,6 @@ export function validateLiveBranchReceipts(
       receipt.after_action_index !== branch.after_action_index ||
       receipt.source_line !== branch.source_line ||
       receipt.source_column !== branch.source_column ||
-      (expectedCondition.kind === 'active_actor_energy_below' &&
-        receipt.observer_actor_index !==
-          activeActorAtBoundary(request, branch.after_action_index)) ||
       receipt.selected_wait_us !==
         (receipt.observed_value < expectedCondition.threshold
           ? branch.wait_if_below_us

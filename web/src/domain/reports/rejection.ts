@@ -7,9 +7,8 @@ export function validateRejectedAction(request: ScenarioRequest, report: Scenari
   if (!rejected) return;
   const command = request.actions[rejected.command_index];
   const actor = request.actors.find((actor) => actor.slot === rejected.actor_index);
-  const active =
-    report.trace.filter((event) => event.event_kind === 'switch_actor').at(-1)?.active_actor ??
-    request.active_actor_index;
+  // Automatic field changes can occur after the last commanded switch.
+  const active = report.final_buff_state.active_actor_index;
   if (
     report.success ||
     report.execution_completed ||

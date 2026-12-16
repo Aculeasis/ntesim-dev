@@ -132,17 +132,10 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
     energyWaitReceipts = report.live_energy_wait_receipts ?? [],
     resumedEnergyWaitReceipts = energyWaitReceipts.filter(
       (receipt) => receipt.resumed_time_us !== null,
-    ),
-    hasTargetHpBranch = branchReceipts.some(
-      (receipt) => receipt.condition.kind === 'target_hp_below',
-    ),
-    targetHp = hasTargetHpBranch
-      ? new Map(request.targets.map((target) => [target.target_index, target.hp_current]))
-      : undefined;
+    );
   let branchMarkerIndex = 0,
     energyWaitStartMarkerIndex = 0,
-    energyWaitResumeMarkerIndex = 0,
-    hitMarkerIndex = 0;
+    energyWaitResumeMarkerIndex = 0;
   let pendingEnergyWait: (typeof energyWaitReceipts)[number] | undefined;
   for (const event of report.trace) {
     const hasEnergyReceipt = Boolean(event.energy_change || event.energy_fanout);
@@ -155,17 +148,20 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
         event.phase !== 'Observation' ||
         hasEnergyReceipt ||
         event.time_us !== receipt.time_us ||
-        event.active_actor !== receipt.observer_actor_index
+        event.active_actor !== receipt.observer_actor_index ||
+        event.data?.condition !== receipt.condition.kind ||
+        event.data.amount !== receipt.observed_value ||
+        event.data.threshold !== receipt.condition.threshold ||
+        event.data.delay_us !== receipt.selected_wait_us ||
+        (receipt.condition.kind === 'target_hp_below'
+          ? event.data.target_index !== receipt.condition.target_index
+          : event.from_actor !== receipt.observer_actor_index)
       )
         throw new Error('Live branch receipt differs from its observation trace.');
       if (receipt.condition.kind === 'active_actor_energy_below') {
         const actor = pools.get(event.active_actor);
         if (!actor || (!actor.timepiece && receipt.observed_value !== actor.energy))
           throw new Error('Live energy branch observation differs from the typed energy ledger.');
-      } else {
-        const hp = targetHp?.get(receipt.condition.target_index);
-        if (hp === undefined || receipt.observed_value !== hp)
-          throw new Error('Live target HP observation differs from the hit receipt ledger.');
       }
     } else if (event.event_kind === 'live_energy_wait_started') {
       if (pendingEnergyWait)
@@ -197,15 +193,6 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
       )
         throw new Error('Live energy wait resume receipt differs from its trace observation.');
       pendingEnergyWait = undefined;
-    } else if (
-      hasTargetHpBranch &&
-      ['hit_damage', 'break_damage', 'reaction_damage'].includes(event.event_kind)
-    ) {
-      const hit = report.hit_receipts[hitMarkerIndex++],
-        hp = hit && targetHp?.get(hit.target_index);
-      if (!hit || hit.time_us !== event.time_us || hp === undefined)
-        throw new Error('Target HP branch cannot be reconciled with ordered hit markers.');
-      targetHp!.set(hit.target_index, hp - hit.applied_hp_loss);
     }
     const change = event.energy_change;
     if (event.event_kind === 'invoke_ability' || event.event_kind === 'utility_ability') {
@@ -309,8 +296,6 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
     throw new Error('Live energy wait start markers do not match receipt count.');
   if (energyWaitResumeMarkerIndex !== resumedEnergyWaitReceipts.length)
     throw new Error('Live energy wait resume markers do not match receipt count.');
-  if (hasTargetHpBranch && hitMarkerIndex !== report.hit_receipts.length)
-    throw new Error('Target HP branch hit markers do not match hit receipt count.');
   for (const occurrence of occurrences.values()) {
     if (occurrence.remaining) throw new Error('Missing admitted energy cost observation.');
   }

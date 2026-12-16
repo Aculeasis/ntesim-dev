@@ -20,6 +20,7 @@ import { eventLocation } from '../src/domain/replay/source.ts';
 import { applyActorDelta, applyBuffDiff } from '../src/domain/reports/timeline-fold.ts';
 import { SCRIPT_PRESETS } from '../src/domain/presets';
 import { checkReplayClocks } from './replay-clock-cases.mjs';
+import { checkReplayPrograms } from './replay-program-cases.mjs';
 import {
   checkJumpControl,
   checkSharedSwitch,
@@ -161,10 +162,8 @@ for (const preset of ['s1', 's2', 's3'])
           state.damage,
           Number(receipts.reduce((sum, hit) => sum + BigInt(hit.rounded_damage), 0n)),
         );
-        const switches = report.trace.filter(
-          (e) => e.event_kind === 'switch_actor' && e.time_us <= t,
-        );
-        assert.equal(state.active, switches.at(-1)?.active_actor ?? request.active_actor_index);
+        const frame = report.state_timeline.findLast((entry) => entry.time_us <= t);
+        assert.equal(state.active, frame.active_actor_index);
         replay.stateAt(report.absolute_elapsed_us);
         assert.deepEqual(replay.stateAt(time), state);
       }
@@ -494,6 +493,7 @@ assert.match(markup, /width:40%/);
 assert.match(markup, /width:60%/);
 checkReplayStateValidation(request, report);
 checkReplayClocks(engine, report);
+checkReplayPrograms(engine);
 console.log(
   `Replay: ${reports} actual WASM reports, exact receipt ownership, simultaneous event stepping, rewind, energy/overflow, target HP, field time and immutable reports passed`,
 );

@@ -9,11 +9,14 @@ interface TargetVitals {
   nextChange: number;
 }
 
-function settleStructuralChanges(target: TargetVitals, until: number) {
+function settleStructuralChanges(target: TargetVitals, until: number, observed?: number) {
   while (target.nextChange < target.changes.length) {
     const change = target.changes[target.nextChange];
     // At a shared timestamp, the pre-change pool tells us which hits have settled.
-    if (change.time_us > until || (change.time_us === until && change.hp_before !== target.hp))
+    if (
+      change.time_us > until ||
+      (change.time_us === until && (change.hp_before !== target.hp || observed === target.hp))
+    )
       break;
     if (change.max_hp_before !== target.max || change.hp_before !== target.hp)
       throw new Error('Target structural HP change does not reconcile with the HP ledger.');
@@ -57,7 +60,35 @@ export function createTargetVitalsValidator(request: ScenarioRequest, report: Sc
     previousChangeTime = change.time_us;
     target.changes.push(change);
   }
-  let previousTime = 0;
+  const branches = report.live_branch_receipts ?? [];
+  const observeHp = branches.some((receipt) => receipt.condition.kind === 'target_hp_below');
+  let previousTime = 0,
+    traceIndex = 0,
+    branchIndex = 0,
+    hitIndex = 0;
+  // Walk observations between successive damage markers using the same HP ledger
+  // as final reconciliation. Admissions can follow a branch at the same time.
+  function advanceTrace(hit?: HitReceipt) {
+    if (!observeHp) return;
+    while (traceIndex < report.trace.length) {
+      const event = report.trace[traceIndex++];
+      if (event.event_kind === 'live_branch') {
+        const receipt = branches[branchIndex++];
+        if (receipt?.condition.kind !== 'target_hp_below') continue;
+        const target = targets.get(receipt.condition.target_index);
+        if (target) settleStructuralChanges(target, event.time_us, receipt.observed_value);
+        if (!target || target.hp !== receipt.observed_value)
+          throw new Error('Live target HP observation differs from the settlement ledger.');
+      } else if (
+        ['hit_damage', 'break_damage', 'reaction_damage', 'hp_finish'].includes(event.event_kind)
+      ) {
+        if (!hit || event.hit_index !== hitIndex++ || hit.time_us !== event.time_us)
+          throw new Error('Target HP branch differs from ordered hit markers.');
+        return;
+      }
+    }
+    if (hit) throw new Error('Target HP branch is missing a hit marker.');
+  }
   return {
     settle(hit: HitReceipt, damage: { numerator: bigint; denominator: bigint }) {
       const target = targets.get(hit.target_index);
@@ -71,6 +102,7 @@ export function createTargetVitalsValidator(request: ScenarioRequest, report: Sc
         damage.denominator <= 0n
       )
         throw new Error('Invalid target HP settlement receipt or delivery order.');
+      advanceTrace(hit);
       settleStructuralChanges(target, hit.time_us);
       if (
         (typeof hit.rounded_damage === 'number' && !Number.isSafeInteger(hit.rounded_damage)) ||
@@ -94,6 +126,7 @@ export function createTargetVitalsValidator(request: ScenarioRequest, report: Sc
       return rounded;
     },
     finish(states: ScenarioReport['final_target_states']) {
+      advanceTrace();
       for (const state of states) {
         const target = targets.get(state.target_index);
         if (target) settleStructuralChanges(target, Infinity);

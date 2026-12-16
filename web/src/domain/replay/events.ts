@@ -1,6 +1,5 @@
 import { tr } from '../locale';
 import { ACTION_LABELS } from '../contracts/action-role';
-import type { ScenarioRequest } from '../contracts/scenario';
 import type {
   ActionMetadataReceipt,
   EnergyFanout,
@@ -139,17 +138,4 @@ export function replayEvents(
     hitsEnd = frame.hits_end;
   }
   return events;
-}
-
-export function fieldSegments(request: ScenarioRequest, events: ReplayEvent[], horizon: number) {
-  const segments: { slot: number; start: number; end: number }[] = [];
-  let active = request.active_actor_index,
-    start = 0;
-  for (const e of events.filter((e) => e.kind === 'switch_actor')) {
-    if (e.time > start) segments.push({ slot: active, start, end: e.time });
-    active = e.trace!.active_actor;
-    start = e.time;
-  }
-  if (start < horizon) segments.push({ slot: active, start, end: horizon });
-  return segments;
 }

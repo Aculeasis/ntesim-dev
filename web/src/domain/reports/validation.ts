@@ -44,7 +44,7 @@ export function validateObservations(
     report.seed !== request.seed
   )
     throw new Error('Report identity differs from the declared scenario.');
-  validateLiveBranchReceipts(request, liveBranches, liveEnergyWaits, report);
+  validateLiveBranchReceipts(liveBranches, liveEnergyWaits, report);
   if (report.evidence_catalog !== undefined && !Array.isArray(report.evidence_catalog))
     throw new Error('Invalid native action or packet evidence catalog.');
   const evidenceCatalog = report.evidence_catalog ?? [];
@@ -157,6 +157,6 @@ export function validateObservations(
   validateTraceTimes(report);
   const admissions = validateEnergy(request, report);
   validateRejectedAction(request, report);
-  validateStateTimeline(report);
-  return admissions;
+  const segments = validateStateTimeline(request.active_actor_index, report, clocks);
+  return { admissions, clocks, segments };
 }
