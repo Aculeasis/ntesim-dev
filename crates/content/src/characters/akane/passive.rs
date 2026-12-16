@@ -129,18 +129,18 @@ pub(crate) fn on_tick(
     generation: u64,
 ) -> Result<(), String> {
     let now = ctx.state.current_time_us;
-    if ctx.state.actors[owner].hp == 0 {
-        return Ok(());
-    }
+    let alive = ctx.state.actors[owner].hp > 0;
     let (mode, mode_cmd, next_tick) = {
         let state = ctx.state.actors[owner].character.akane_mut()?;
-        if !state.perfect_pitch_unlocked
-            || state.mode_generation != generation
-            || !state.mode_active(now)
-        {
+        if state.mode_generation != generation {
             return Ok(());
         }
+        // A missed tick is no longer pending. A fresh Remora after revival
+        // must be able to schedule another interval for the same mode.
         state.perfect_pitch_next_tick_us = None;
+        if !alive || !state.perfect_pitch_unlocked || !state.mode_active(now) {
+            return Ok(());
+        }
         let next = now
             .checked_add(PARAMETERS.perfect_pitch_tick_us)
             .ok_or("Akane Perfect Pitch tick deadline overflow")?;

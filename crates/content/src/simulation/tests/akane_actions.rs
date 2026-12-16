@@ -816,3 +816,43 @@ fn akane_overtone_damage_bonus_expires_on_world_pause_boundary() {
     );
     assert_eq!(last_with_pause.non_crit_damage, plain_melee.non_crit_damage);
 }
+
+#[test]
+fn fresh_remora_can_schedule_perfect_pitch_after_a_missed_tick() {
+    // At 2s the switch unlocks Perfect Pitch and starts Elyms's delayed
+    // enhancement. Akane falls before the first tick at 5s. Only a fresh
+    // Remora while she is alive can schedule the next three-second interval.
+    for (revive, expected) in [(13_504_746, vec![16_504_747]), (13_504_747, vec![])] {
+        let result = crate::simulation::tests::support::run_completed_source(&format!(
+            "options stop=victory crit=fixed;
+            akane char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
+            elyms char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
+            target hp=1000000000 def=0 resist%=0; incoming akane at=4.5 damage=1000000;
+            active akane; akane skill; wait_until(2); elyms swap;
+            wait_until(4); set elyms.res.cycle=0; iroi swap;
+            wait_until(6); iroi burst; wait_until({revive}us);
+            set iroi.res.cycle=0; akane swap; wait_until(18);"
+        ));
+        let report = &result.report;
+        assert!(report.incoming_damage_receipts[0].defeated);
+        assert!(report.final_actor_states[0].hp > 0);
+        assert!(
+            report
+                .trace
+                .iter()
+                .any(|e| e.event_kind == "elyms_remora_enhancement" && e.time_us == 13_504_747)
+        );
+        let procs: Vec<_> = report
+            .hit_receipts
+            .iter()
+            .filter(|hit| {
+                report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                    == "GE_Reaction_3_new_1057_Damage"
+            })
+            .map(|hit| hit.time_us)
+            .collect();
+        assert_eq!(procs, expected);
+        crate::simulation::tests::assert_native_replay(&result);
+    }
+}
