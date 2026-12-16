@@ -141,7 +141,6 @@ pub(crate) fn on_field_exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Resu
     let state = ctx.state.actors[owner].character.shinku_mut()?;
     state.action = None;
     state.surging_crimson_until_us = 0;
-    state.skill_rage_ready_us = 0;
     state.scarlet_descent_casts = 0;
     state.crimson_judgment_stacks = 0;
     if let Some(pool) = &mut state.fading_reason {

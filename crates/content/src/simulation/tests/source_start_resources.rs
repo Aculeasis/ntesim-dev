@@ -176,6 +176,25 @@ fn source_chiz_start_stocks_and_time_refill() {
 }
 
 #[test]
+fn source_chiz_empty_skill_waits_only_for_the_next_stock() {
+    let result = run("options duration=12 crit=fixed;
+        chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_skill_stocks=1;
+        target hp=100000000 def=0 resist%=0; active chiz;
+        wait(0.5);
+        if !.chiz.skill.ready || .chiz.skill.cd {let fail=1/0;}
+        chiz skill;
+        if .chiz.skill.ready || .chiz.skill.cd+.time!=3 {let fail=1/0;}
+        wait(.chiz.skill.cd-0.000001);
+        if .chiz.skill.ready || .chiz.skill.cd!=0.000001 {let fail=1/0;}
+        wait(0.000001);
+        if !.chiz.skill.ready || .chiz.skill.cd {let fail=1/0;}
+        chiz skill;
+        if .chiz.skill.ready || .chiz.skill.cd+.time!=6 {let fail=1/0;}");
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    assert_replay(&result);
+}
+
+#[test]
 fn source_chiz_start_stocks_validation() {
     for valid in [
         "start_skill_stocks=0",

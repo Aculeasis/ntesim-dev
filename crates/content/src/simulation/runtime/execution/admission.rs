@@ -54,10 +54,7 @@ impl PreparedExecution {
     ) -> Result<bool, String> {
         let old_actor = self.state.active_actor_index;
         use crate::runtime_api::SwitchPlan;
-        let plan = match crate::registry::lookup_kit(&request.actors[old_actor].character_id) {
-            Some(kit) => kit.switch_plan(request, &self.state, old_actor, target_actor_index)?,
-            None => SwitchPlan::Ordinary,
-        };
+        let plan = crate::registry::switch_plan(request, &self.state, target_actor_index)?;
         let revive = match plan {
             SwitchPlan::Ordinary => None,
             SwitchPlan::Restore(restore) => Some(restore),

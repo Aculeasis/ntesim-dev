@@ -69,3 +69,26 @@ fn fadia_interrupt_retains_the_actual_remaining_curve_instead_of_a_flat_loss_app
     assert_eq!(early["execution_completed"], false);
     assert_eq!(early["rejected_action"]["reason"]["until_us"], 1658290);
 }
+
+#[test]
+fn fadia_skill_interruption_uses_the_cancel_timer_only_before_the_notify() {
+    for (interrupt, deadline) in [("0.198375", "3.198375"), ("0.198377", "16.198376")] {
+        let result = super::support::run_source(&format!(
+            "options duration=20 crit=fixed;
+            fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            target hp=100000000 def=0 resist%=0; active fadia;
+            interrupt fadia at={interrupt};
+            fadia skill;
+            if .fadia.skill.ready || .time+.fadia.skill.cd!={deadline} {{let fail=1/0;}}
+            wait(.fadia.skill.cd);
+            if !.fadia.skill.ready {{let fail=1/0;}}
+            fadia skill;"
+        ));
+        assert!(
+            result.report.success,
+            "{interrupt}: {:?}",
+            result.diagnostic
+        );
+        super::assert_native_replay(&result);
+    }
+}

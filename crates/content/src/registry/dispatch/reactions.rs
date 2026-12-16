@@ -13,6 +13,18 @@ pub(crate) use crate::characters::zero::callback::on_charge_grant;
 
 use super::*;
 
+pub(crate) fn switch_plan(
+    request: &GameScenarioRequest,
+    state: &GameSimulatorState,
+    incoming: usize,
+) -> Result<crate::runtime_api::SwitchPlan, String> {
+    let old = state.active_actor_index;
+    match lookup_kit(&request.actors[old].character_id) {
+        Some(kit) => kit.switch_plan(request, state, old, incoming),
+        None => Ok(crate::runtime_api::SwitchPlan::Ordinary),
+    }
+}
+
 pub(crate) fn classify_party_support(
     request: &GameScenarioRequest,
     state: &GameSimulatorState,

@@ -165,7 +165,7 @@ fn shinku_charge_team_can_cast_five_scarlet_descents_during_one_stance() {
         # Elyms refreshes Remora for Iroi's copied pistils after the original Bud ends.
         repeat 5 {
             while !.shinku.skill.ready && .shinku.surging_crimson.active {
-                if .shinku.res.fading_reason==12 { wait(0.01); } else { shinku attack; }
+                shinku attack;
             }
             if !.shinku.surging_crimson.active {let fail=1/0;}
             shinku skill;
@@ -194,6 +194,56 @@ fn shinku_charge_team_can_cast_five_scarlet_descents_during_one_stance() {
     );
     assert!(result.report.success, "{:?}", result.diagnostic);
     super::super::assert_native_replay(&result);
+}
+
+#[test]
+fn shinku_descent_can_repeat_before_three_seconds_but_never_a_sixth_time() {
+    let script = "options duration=35 crit=fixed;
+        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60;
+        target hp=100000000 def=0 resist%=0; active shinku;
+        shinku skill;
+        if .shinku.skill.ready || .shinku.skill.cd+.time!=3 {let fail=1/0;}
+        set shinku.res.menacing_gaze = 8;
+        shinku burst;
+        repeat 5 {
+            if !.shinku.skill.ready || .shinku.skill.cd {let fail=1/0;}
+            let last=.time;
+            shinku skill;
+            if .shinku.res.fading_reason || .shinku.skill.ready || .shinku.skill.cd {let fail=1/0;}
+            set shinku.res.menacing_gaze = 4;
+            shinku attack;
+            if .time-last>=3 || .shinku.res.fading_reason!=12 {let fail=1/0;}
+        }
+        if !.shinku.surging_crimson.active || .shinku.res.crimson_judgment!=3
+            || .shinku.skill.ready || .shinku.skill.cd {let fail=1/0;}";
+    let result = dsl_run(script);
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    super::super::assert_native_replay(&result);
+    let rejected = dsl_run(&format!("{script} shinku skill;"));
+    let diag = rejected.diagnostic.expect("sixth Descent rejected");
+    assert!(diag.message.contains("maximum 5 casts"), "{diag:?}");
+}
+
+#[test]
+fn shinku_source_replay_rejects_scarlet_descent_outside_the_stance() {
+    let result = dsl_run(
+        "options duration=30 crit=fixed;
+        shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active shinku;
+        shinku skill;
+        set shinku.res.menacing_gaze = 8;
+        shinku burst;
+        shinku skill;",
+    );
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    let mut request = result.request;
+    let mut descent = request.actions.last().unwrap().clone();
+    descent.set_timestamp_us(0);
+    request.actions[0] = descent;
+    let replay =
+        crate::simulation::run_game_scenario_report(&request, &Default::default()).unwrap();
+    assert_eq!(replay.rejected_action.unwrap().command_index, 0);
+    assert!(replay.halt_diagnostic.unwrap().contains("current stance"));
 }
 
 #[test]
@@ -226,7 +276,7 @@ fn shinku_fourth_descent_cannot_refill_a_spent_judgment() {
 }
 
 #[test]
-fn shinku_tidal_assault_scarlet_descent_cd_and_verdict_end_of_stance() {
+fn shinku_tidal_assault_scarlet_descent_cost_and_verdict_end_of_stance() {
     let result = dsl_run(
         "options duration=25 crit=fixed;
         shinku char lvl=80/80 awakening=5 talent=8,8,8 qte=8 start_energy=60;
@@ -239,8 +289,11 @@ fn shinku_tidal_assault_scarlet_descent_cd_and_verdict_end_of_stance() {
         if .shinku.res.fading_reason!=12 {let assertion_failure=1/0;}
         shinku skill;
         if .shinku.res.fading_reason!=0 || .shinku.res.crimson_judgment!=1 {let assertion_failure=1/0;}
-        // Wait inside Surging Crimson until <= 4s remain, then consume Crimson Judgment & cast Verdict.
-        if .shinku.mods.surging_crimson > 4 { wait(.shinku.mods.surging_crimson - 4); }
+        if .shinku.burst.ready || .shinku.burst.cd!=.shinku.mods.surging_crimson-4 {let fail=1/0;}
+        wait(.shinku.burst.cd-0.000001);
+        if .shinku.burst.ready || .shinku.burst.cd!=0.000001 {let fail=1/0;}
+        wait(0.000001);
+        if !.shinku.burst.ready || .shinku.burst.cd {let fail=1/0;}
         shinku burst;
         if .shinku.res.crimson_judgment!=0 || !.shinku.surging_crimson.active {let assertion_failure=1/0;}
         shinku burst;
@@ -264,8 +317,8 @@ fn shinku_tidal_assault_scarlet_descent_cd_and_verdict_end_of_stance() {
     assert_eq!(verdict_flurry["scaling_rate"], json!("37/100"));
     assert_eq!(verdict_flurry["non_crit_damage"], json!("741258/1375"));
 
-    // Verify Scarlet Descent rejects within 3.0s cooldown.
-    let cd_reject = dsl_run(
+    // The second input lacks Fading Reason even though no timer is running.
+    let resource_reject = dsl_run(
         "options duration=10 crit=fixed;
         shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=60;
         target hp=100000000 def=0 resist%=0;
@@ -273,13 +326,14 @@ fn shinku_tidal_assault_scarlet_descent_cd_and_verdict_end_of_stance() {
         shinku burst;
         shinku attack:5;
         shinku skill;
+        if .shinku.skill.ready || .shinku.skill.cd {let fail=1/0;}
         shinku skill;",
     );
-    assert!(!cd_reject.report.execution_completed);
-    let diag = cd_reject
+    assert!(!resource_reject.report.execution_completed);
+    let diag = resource_reject
         .diagnostic
-        .expect("Scarlet Descent cooldown rejection");
-    assert!(diag.message.contains("cooldown"), "{diag:?}");
+        .expect("Scarlet Descent resource rejection");
+    assert!(diag.message.contains("12 Fading Reason"), "{diag:?}");
 }
 
 #[test]

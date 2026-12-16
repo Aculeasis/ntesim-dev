@@ -68,6 +68,9 @@ impl ActionPolicy for Kit {
             .or_else(|| super::pressed::held::switch_recovery(request, actor, ability))
             .or_else(|| super::cancel::recovery(request, actor, ability, now))
     }
+    fn preserves_cooldown(&self, ability: &str, _effect: &str) -> bool {
+        ability == super::pressed::ABILITY
+    }
     fn resource_admission_failure(
         &self,
         request: &GameScenarioRequest,

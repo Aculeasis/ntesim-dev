@@ -8,9 +8,7 @@ use std::collections::BTreeSet;
 pub(crate) struct State {
     pub(crate) breakthrough: u8,
     pub(crate) fading_reason: Option<ExactPool>,
-    pub(crate) paid_burst_until_us: u64,
     pub(crate) surging_crimson_until_us: u64,
-    pub(crate) skill_rage_ready_us: u64,
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
     pub(crate) action: Option<super::timing::Action>,
@@ -26,6 +24,10 @@ pub(crate) struct State {
 }
 
 impl State {
+    pub(crate) fn followup_unlock_us(&self) -> u64 {
+        self.surging_crimson_until_us.saturating_sub(4_000_000)
+    }
+
     pub(crate) fn fading_reason_amount(&self) -> ExactFraction {
         self.fading_reason
             .as_ref()
@@ -198,8 +200,6 @@ impl crate::characters::OwnerState for State {
 
         if world {
             future(&mut self.surging_crimson_until_us, from, delta)?;
-            future(&mut self.paid_burst_until_us, from, delta)?;
-            future(&mut self.skill_rage_ready_us, from, delta)?;
             future(&mut self.passive1_aoe_icd_until_us, from, delta)?;
             future(&mut self.watch_next_tick_us, from, delta)?;
         }

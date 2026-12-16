@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) mod held;
 mod profile;
 
-const ABILITY: &str = "GA_Chiichan073_Skill";
+pub(super) const ABILITY: &str = "GA_Chiichan073_Skill";
 const COIN: &str = "GE_Player_Chiichan073_Skill1_CoinDamage";
 const REFILL_US: u64 = 3_000_000;
 
@@ -366,12 +366,13 @@ pub(crate) fn admission_failure(
         "Chiz Skill has insufficient stocks: required{required}, available{}",
         pressed.stocks.current()
     );
-    Some(crate::simulation::rejection::AdmissionFailure {
-        reason: crate::simulation::GameAdmissionReason::Other {
+    let reason = match (required, pressed.next_refill) {
+        (1, Some(until_us)) => crate::simulation::GameAdmissionReason::Cooldown { until_us },
+        _ => crate::simulation::GameAdmissionReason::Other {
             message: message.clone(),
         },
-        message,
-    })
+    };
+    Some(crate::simulation::rejection::AdmissionFailure { reason, message })
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -427,10 +428,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     state.active = Some(ctx.command_index);
     emit_stage(ctx, stage, hold, inherited)?;
     super::market::capture(ctx)?;
-    // Generic admission's historical cooldown does not replace the stock ledger.
-    ctx.actor
-        .ability_cooldowns
-        .insert(ABILITY.into(), ctx.time_us);
     let capture = ctx
         .time_us
         .checked_add(200_000)

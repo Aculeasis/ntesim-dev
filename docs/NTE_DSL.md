@@ -435,8 +435,8 @@ Replace `name` with the character ID, for example `.mint.skill.ready`. You can r
 | `.name.onfield` | Whether the character currently controls the field. |
 | `.name.hp`, `.name.hpmax`, `.name.hpratio` | Current HP, effective maximum and fraction of that maximum. |
 | `.name.energy`, `.name.energymax` | Current balance and capacity. For Shinku these refer to Defiant Spirit. |
-| `.name.skill.ready`, `.name.burst.ready` | Cooldown, resource and mode readiness of the current move. |
-| `.name.skill.cd`, `.name.burst.cd` | Remaining cooldown of the selected variant. |
+| `.name.skill.ready`, `.name.burst.ready` | Cooldown, resource and mode readiness of the current tap. A hold can require additional stocks. |
+| `.name.skill.cd`, `.name.burst.cd` | Seconds until the selected variant’s cooldown or timed lock ends, including the next refill when out of stocks. Zero can still mean a resource or mode requirement is unmet. |
 | `.name.support.ready` | Support available on the next legal switch against the first living dummy. A targeted switch checks its own target. |
 | `.name.arc.ready` | Readiness of the next weapon activation. Zero if the equipment has no supported Arc. |
 | `.name.normal` | Next Normal input, starting at 1 for a fresh chain. The current form determines the sequence. |

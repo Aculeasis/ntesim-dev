@@ -132,13 +132,8 @@ fn chiz_spends_initial_three_stocks_and_only_real_refill_releases_the_fourth_and
     let failed = run(&req);
     assert_eq!(failed["execution_completed"], false);
     assert_eq!(failed["rejected_action"]["command_index"], 4);
-    assert_eq!(failed["rejected_action"]["reason"]["kind"], "other");
-    assert!(
-        failed["rejected_action"]["reason"]["message"]
-            .as_str()
-            .unwrap()
-            .contains("insufficient stocks")
-    );
+    assert_eq!(failed["rejected_action"]["reason"]["kind"], "cooldown");
+    assert_eq!(failed["rejected_action"]["reason"]["until_us"], 6_000_000);
     *req.actions.last_mut().unwrap() = press(6_000_000);
     req.relative_duration_us = 7_500_000;
     let report = run(&req);

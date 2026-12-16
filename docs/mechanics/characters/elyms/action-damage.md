@@ -90,7 +90,7 @@ The current `DT_SkillDamageData` rows use `DamageTypeEX = DAMAGE_TYPE_COSMOS` an
 
 - **Cooldowns (`CoolDwonCurveTable`):**
   - `GA_Elyms_Skill = 16.0s` (Lv1..7). Only base `Skill1` (*The Ones Who Left*) pays this cooldown (`CoolDown.Player.Skill.ShortPress`). Both `Buff_Elyms_PowerE1Dur` and `Buff_Elyms_PowerE2Dur` set `bIgnoreCoolDown = true` on `GA_Elyms_Skill` via `HTAssignAbilityExtraInfoGEComponent`, so `Skill2` (*Intermittent Existence*) and `Skill3` (*Goodbye to You*) ignore and do not wait on the 16 s cooldown.
-  - `GA_Elyms_UltraSkill = 20.0s`, `GA_Elyms_UltraSkillB = 20.0s`.
+  - Both `GA_Elyms_UltraSkill` and `GA_Elyms_UltraSkillB` bind the same 20 s `GA_Elyms_UltraSkill` row and `CoolDown.Player.UltraSkill.F` tag. The separate `GA_Elyms_UltraSkillB` row is unused by these variants.
 - **Costs (`DT_GameplayAbilityCostData`):**
   - `GA_Elyms_Evade` uses the [shared stamina rules](../../shared/energy-and-gauges.md#account-stamina) and `HTGAComponent_EvadeCoolDown`. Both successful jumps require `Buff_ExtremeEvade`. At unit cost, a paid Critical Dodge takes stamina from 20 to 5 and back to 20.
   - `GA_Elyms_UltraSkill` / `GA_Elyms_UltraSkillB`: `GACost = 100.0` Ultimate Energy.

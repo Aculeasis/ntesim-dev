@@ -5,6 +5,35 @@ use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
 
 pub(crate) struct Kit;
 
+// Surging Crimson replaces each button even before its gauge or phase is ready.
+fn stance_input(
+    state: &super::awakenings::State,
+    ability: &str,
+    now: u64,
+) -> Option<(&'static str, u64)> {
+    if state.surging_crimson_until_us <= now {
+        return None;
+    }
+    match ability {
+        "GA_Shinku_Skill" => Some((
+            "GE_Player_Shinku_Skill1_Rage_Damage",
+            super::parameters::PARAMETERS.skill_rage_recovery_us,
+        )),
+        "GA_Shinku_UltraSkill" if state.crimson_judgment_stacks > 0 => Some((
+            "GE_Player_Shinku_UltraSkillPre_Rage_Damage",
+            super::timing::Montage::Judgment {
+                combo: state.crimson_judgment_combo,
+            }
+            .recovery(),
+        )),
+        "GA_Shinku_UltraSkill" => Some((
+            "GE_Player_Shinku_UltraSkill_Rage_Damage",
+            super::parameters::PARAMETERS.verdict_recovery_us,
+        )),
+        _ => None,
+    }
+}
+
 impl ActionPolicy for Kit {
     fn inputs(&self) -> crate::registry::traits::InputBindings {
         crate::registry::traits::InputBindings {
@@ -41,41 +70,16 @@ impl ActionPolicy for Kit {
         command: &mut crate::runtime_api::SourceAbility<'_>,
     ) -> Result<(), String> {
         if let Ok(state) = actor.character.shinku() {
-            let in_rage = state.surging_crimson_until_us > command.timestamp_us;
             if command.ability_id == "GA_Shinku_Melee" {
                 command.recovery_us =
                     super::timing::Montage::normal(state, command.timestamp_us).recovery();
-            } else if in_rage {
-                if command.ability_id == "GA_Shinku_Skill"
-                    && state.has_full_fading_reason()
-                    && state.scarlet_descent_casts < 5
-                    && state.skill_rage_ready_us <= command.timestamp_us
-                {
-                    command.damage_effect_id = "GE_Player_Shinku_Skill1_Rage_Damage";
-                    command.cooldown_us = 0;
-                    command.energy_cost = 0;
-                    command.recovery_us = super::parameters::PARAMETERS.skill_rage_recovery_us;
-                } else if command.ability_id == "GA_Shinku_UltraSkill"
-                    && state
-                        .surging_crimson_until_us
-                        .saturating_sub(command.timestamp_us)
-                        <= 4_000_000
-                {
-                    if state.crimson_judgment_stacks > 0 {
-                        command.damage_effect_id = "GE_Player_Shinku_UltraSkillPre_Rage_Damage";
-                        command.cooldown_us = 0;
-                        command.energy_cost = 0;
-                        command.recovery_us = super::timing::Montage::Judgment {
-                            combo: state.crimson_judgment_combo,
-                        }
-                        .recovery();
-                    } else {
-                        command.damage_effect_id = "GE_Player_Shinku_UltraSkill_Rage_Damage";
-                        command.cooldown_us = 0;
-                        command.energy_cost = 0;
-                        command.recovery_us = super::parameters::PARAMETERS.verdict_recovery_us;
-                    }
-                }
+            } else if let Some((effect, recovery)) =
+                stance_input(state, command.ability_id, command.timestamp_us)
+            {
+                command.damage_effect_id = effect;
+                command.cooldown_us = 0;
+                command.energy_cost = 0;
+                command.recovery_us = recovery;
             }
         }
         Ok(())
@@ -90,58 +94,35 @@ impl ActionPolicy for Kit {
         _stamina: Option<&crate::simulation::CombatStaminaReport>,
     ) -> Option<crate::simulation::rejection::AdmissionFailure> {
         let state = actor.character.shinku().ok()?;
-        let in_rage = state.surging_crimson_until_us > now;
-        if let Some(crate::simulation::GameActionCommand::InvokeAbility {
-            damage_effect_id, ..
-        }) = request.actions.get(command)
-            && super::skill::is_burst_followup(damage_effect_id)
+        // Replayed source commands carry their selected packet. A stale packet
+        // must not bypass the live gauge or spend the wrong Burst deadline.
+        let message = if request.uses_source_timing()
+            && matches!(ability, "GA_Shinku_Skill" | "GA_Shinku_UltraSkill")
+            && let Some(crate::simulation::GameActionCommand::InvokeAbility {
+                damage_effect_id,
+                ..
+            }) = request.actions.get(command)
+            && Some(damage_effect_id.as_str())
+                != stance_input(state, ability, now)
+                    .map(|(effect, _)| effect)
+                    .or_else(|| super::primary_packet(ability))
         {
+            "Shinku input does not match the current stance or Judgment stacks"
+        } else if ability != "GA_Shinku_Skill" || state.surging_crimson_until_us <= now {
             return None;
-        }
-        if in_rage {
-            if ability == "GA_Shinku_Skill" {
-                if state.skill_rage_ready_us > now {
-                    return Some(crate::simulation::rejection::AdmissionFailure {
-                        reason: crate::simulation::GameAdmissionReason::Cooldown {
-                            until_us: state.skill_rage_ready_us,
-                        },
-                        message: format!(
-                            "Shinku Scarlet Descent is on cooldown until {}us",
-                            state.skill_rage_ready_us
-                        ),
-                    });
-                }
-                if !state.has_full_fading_reason() {
-                    return Some(crate::simulation::rejection::AdmissionFailure {
-                        reason: crate::simulation::GameAdmissionReason::Other {
-                            message: "Shinku Scarlet Descent requires 12 Fading Reason".into(),
-                        },
-                        message: "Shinku Scarlet Descent requires 12 Fading Reason".into(),
-                    });
-                }
-                if state.scarlet_descent_casts >= 5 {
-                    return Some(crate::simulation::rejection::AdmissionFailure {
-                        reason: crate::simulation::GameAdmissionReason::Other {
-                            message: "Shinku Scarlet Descent maximum 5 casts per stance reached"
-                                .into(),
-                        },
-                        message: "Shinku Scarlet Descent maximum 5 casts per stance reached".into(),
-                    });
-                }
-            } else if ability == "GA_Shinku_UltraSkill" {
-                let remaining = state.surging_crimson_until_us.saturating_sub(now);
-                if remaining > 4_000_000 {
-                    let ready_at = state.surging_crimson_until_us - 4_000_000;
-                    return Some(crate::simulation::rejection::AdmissionFailure {
-                        reason: crate::simulation::GameAdmissionReason::Cooldown {
-                            until_us: ready_at,
-                        },
-                        message: format!("Shinku Crimson Judgment is locked until {ready_at}us"),
-                    });
-                }
-            }
-        }
-        None
+        } else if state.scarlet_descent_casts >= 5 {
+            "Shinku Scarlet Descent maximum 5 casts per stance reached"
+        } else if !state.has_full_fading_reason() {
+            "Shinku Scarlet Descent requires 12 Fading Reason"
+        } else {
+            return None;
+        };
+        Some(crate::simulation::rejection::AdmissionFailure {
+            reason: crate::simulation::GameAdmissionReason::Other {
+                message: message.into(),
+            },
+            message: message.into(),
+        })
     }
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         super::passive::on_critical_dodge(ctx)
@@ -150,18 +131,10 @@ impl ActionPolicy for Kit {
         super::primary_packet(ability)
     }
     fn cooldown_override(&self, actor: &ActorRuntime, ability: &str, effect: &str) -> Option<u64> {
-        if ability != "GA_Shinku_UltraSkill" {
-            return None;
+        if ability == "GA_Shinku_UltraSkill" && super::skill::is_burst_followup(effect) {
+            return Some(actor.character.shinku().ok()?.followup_unlock_us());
         }
-        if super::skill::is_burst_followup(effect) {
-            Some(0)
-        } else {
-            actor
-                .character
-                .shinku()
-                .ok()
-                .map(|state| state.paid_burst_until_us)
-        }
+        None
     }
     fn preserves_cooldown(&self, _ability: &str, effect: &str) -> bool {
         super::skill::is_burst_followup(effect)
@@ -224,7 +197,6 @@ impl FieldPolicy for Kit {
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         if let Ok(state) = actor.character.shinku_mut() {
             state.surging_crimson_until_us = 0;
-            state.skill_rage_ready_us = 0;
             state.normal_stage = 0;
             state.normal_started_us = None;
             state.action = None;

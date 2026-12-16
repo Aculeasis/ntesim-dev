@@ -130,9 +130,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         action.owner,
         action.recovery,
     )?);
-    ctx.actor
-        .ability_cooldowns
-        .insert(ABILITY.into(), ctx.time_us);
     ctx.queue.retain(|event|!matches!(&event.data,GameEventData::HitDelivery {command_index,actor_index,..} if *command_index==ctx.command_index && *actor_index==ctx.actor_index));
     if let Some(due) = due {
         enqueue(

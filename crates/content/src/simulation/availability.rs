@@ -54,6 +54,22 @@ pub(super) fn ability(
                 .unwrap_or(0)
         })
         .saturating_sub(state.current_time_us);
+    let failure = crate::registry::resource_admission_failure(
+        request,
+        request.actions.len(),
+        config,
+        actor,
+        ability_id,
+        state.current_time_us,
+        state.combat_stamina.as_ref(),
+    );
+    // A depleted stock can have a refill deadline without a per-cast timer.
+    let cooldown_us = match failure.as_ref().map(|failure| &failure.reason) {
+        Some(super::GameAdmissionReason::Cooldown { until_us }) => {
+            cooldown_us.max(until_us.saturating_sub(state.current_time_us))
+        }
+        _ => cooldown_us,
+    };
     let ready = actor.hp > 0
         && cooldown_us == 0
         && (actor.owner_energy().is_some() || actor.energy.current() >= energy_cost)
@@ -73,15 +89,6 @@ pub(super) fn ability(
             state.current_time_us,
         )
         .is_ok()
-        && crate::registry::resource_admission_failure(
-            request,
-            request.actions.len(),
-            config,
-            actor,
-            ability_id,
-            state.current_time_us,
-            state.combat_stamina.as_ref(),
-        )
-        .is_none();
+        && failure.is_none();
     AbilityAvailability { ready, cooldown_us }
 }

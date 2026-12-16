@@ -208,6 +208,8 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         contacts: Default::default(),
     });
     if skill {
+        // The montage marker or an earlier interruption owns the deadline.
+        ctx.actor.ability_cooldowns.remove("GA_Fadia_Skill");
         for boundary in [Boundary::SkillCooldown, Boundary::SkillMark] {
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {

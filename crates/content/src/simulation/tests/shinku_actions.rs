@@ -832,51 +832,52 @@ fn shinku_crimson_judgment_and_dragonflame_inputs_deliver_one_talent_scaled_pack
     }
 
     let mut sequence = request();
-    sequence.actions = vec![
-        make_action(
+    sequence.actions = vec![make_action(
+        0,
+        0,
+        "GA_Shinku_UltraSkill",
+        "GE_Player_Shinku_UltraSkill1_Damage",
+        60,
+        20_000_000,
+    )];
+    for stage in 0..5 {
+        sequence.actions.push(make_action(
+            1_000_000 + stage * 400_000,
+            0,
+            "GA_Shinku_Melee",
+            "GE_Player_Shinku_Melee1_1_Damage",
             0,
             0,
-            "GA_Shinku_UltraSkill",
-            "GE_Player_Shinku_UltraSkill1_Damage",
-            60,
-            0,
-        ),
-        make_action(
-            1_000_000,
-            0,
-            "GA_Shinku_UltraSkill",
-            "GE_Player_Shinku_UltraSkillPre_Rage_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            2_000_000,
-            0,
-            "GA_Shinku_UltraSkill",
-            "GE_Player_Shinku_UltraSkill_Rage_Damage",
-            0,
-            0,
-        ),
-    ];
+        ));
+    }
+    sequence.actions.push(make_action(
+        3_000_000,
+        0,
+        "GA_Shinku_Skill",
+        "GE_Player_Shinku_Skill1_Rage_Damage",
+        0,
+        0,
+    ));
+    for (time, (packet, _)) in [10_000_000, 11_000_000].into_iter().zip(packets) {
+        sequence
+            .actions
+            .push(make_action(time, 0, "GA_Shinku_UltraSkill", packet, 0, 0));
+    }
     let report = run_completed(&sequence);
-    assert_eq!(report["hits_settled"], 11);
-    assert_eq!(
-        crate::simulation::tests::support::json_hit_at(&report, 9)["packet"]["damage_effect_id"],
-        "GE_Player_Shinku_UltraSkillPre_Rage_Damage"
-    );
-    // Surging Crimson (+30%) + Passive 2 non-boss (+50%) = +80% (9/5), over 1/2 DEF = 9/10.
-    assert_eq!(
-        report["hit_receipts"][9]["non_crit_damage"],
-        fraction_json(600 * 9, 10)
-    );
-    assert_eq!(
-        crate::simulation::tests::support::json_hit_at(&report, 10)["packet"]["damage_effect_id"],
-        "GE_Player_Shinku_UltraSkill_Rage_Damage"
-    );
-    assert_eq!(
-        report["hit_receipts"][10]["non_crit_damage"],
-        fraction_json(200 * 9, 10)
-    );
+    // Surging Crimson (+30%) + Passive 2 non-boss (+50%) over 1/2 DEF.
+    for ((packet, rates), expected) in packets.into_iter().zip([4, 10]) {
+        let mut count = 0;
+        for hit in report["hit_receipts"].as_array().unwrap() {
+            if super::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == packet {
+                count += 1;
+                assert_eq!(
+                    hit["non_crit_damage"],
+                    fraction_json(u128::from(rates[0]) * 9, 10)
+                );
+            }
+        }
+        assert_eq!(count, expected, "{packet}");
+    }
     assert_eq!(report["final_actor_states"][0]["energy"], 0);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 60);
 }
@@ -947,7 +948,7 @@ fn shinku_surging_crimson_full_rotation_loop() {
         0,
     ));
 
-    // 2. 3 rounds of (5 Tidal Assault stages -> build >=12 Fading Reason -> Scarlet Descent, >=3.0s CD apart)
+    // 2. 3 rounds of (5 Tidal Assault stages -> build >=12 Fading Reason -> Scarlet Descent)
     for round in 0..3 {
         let base_us = 1_000_000 + round * 3_500_000;
         for stage in 0..5 {
@@ -1017,7 +1018,7 @@ fn shinku_surging_crimson_full_rotation_loop() {
 }
 
 #[test]
-fn shinku_a6_boosts_only_rage_skill_and_rage_burst_packets_and_skill_uses_3s_cd() {
+fn shinku_a6_boosts_only_rage_skill_and_rage_burst_packets_and_ordinary_skill_uses_3s_cd() {
     assert!(crate::characters::shinku::buff_duration("GA_Shinku_Skill").is_none());
     assert_eq!(
         crate::characters::shinku::buff_duration("GA_Shinku_UltraSkill"),

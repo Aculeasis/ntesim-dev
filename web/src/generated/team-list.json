@@ -4,8 +4,8 @@
   "relative_duration_us": 120000000,
   "schema_version": 1,
   "engine_version": "0.1.0",
-  "engine_source_sha256": "549e44fced42b05f3ba915392a48e364678bfc2059fe3bcfbc94015bb6d95425",
-  "wasm_sha256": "9372fa76356d6fe30897f19124bd0e82a10eaa3402e7deb093bc7b99c81b26ca",
+  "engine_source_sha256": "1ec5c3a662c5a847203ee398bb12233d4ac9b0d9ac536919a8561ea0a919334c",
+  "wasm_sha256": "bebe276ab7a1f5912f887b6a3af2c23b0c69a1eb777cf4f91898ea6c47cf0c9f",
   "generator_sha256": "0bfb325cd91baad756083939cfd11daaf19a504d05a8a751e088f07f3d0021d0",
   "entries": [
     {
@@ -1528,7 +1528,7 @@
     {
       "id": "shinku-charge",
       "label": "Shinku · Charge",
-      "dps": { "status": "ready", "mean": 35863 },
+      "dps": { "status": "ready", "mean": 34224 },
       "quality": "modeled",
       "source_sha256": "5ce714c0711fd737b6379258498678ece538633c60b6120203e49d97b05fdaaa",
       "actors": [
@@ -1606,7 +1606,7 @@
     {
       "id": "shinku-elyms",
       "label": "Shinku · Charge / Akane Rin / Elyms",
-      "dps": { "status": "ready", "mean": 69042 },
+      "dps": { "status": "ready", "mean": 71126 },
       "quality": "modeled",
       "source_sha256": "a6846ae7d42807fbe07ef3b075b3c304cc6403d3735cca71b362b3d5cc0bf789",
       "actors": [
@@ -1679,9 +1679,9 @@
     {
       "id": "shinku-standard-charge",
       "label": "Shinku · Charge / Non-limited Supports",
-      "dps": { "status": "ready", "mean": 33442 },
+      "dps": { "status": "ready", "mean": 33600 },
       "quality": "modeled",
-      "source_sha256": "42f44075e8405d25ecd1f9b336a49a773601ec5e5c169465c9bd8355827996af",
+      "source_sha256": "5f0be3aa7b4fd52e3504bb649cdccc531836be0e89800f74fed7d3642815d8d9",
       "actors": [
         {
           "character_id": "character:1076",

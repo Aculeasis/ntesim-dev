@@ -384,6 +384,22 @@ fn linko_source_normal_four_separates_combo_recovery_and_jump() {
 }
 
 #[test]
+fn linko_a3_oversync_resets_the_running_barrage_cooldown() {
+    let result = run_source(
+        "options duration=30 crit=fixed;
+        linko char lvl=80/80 awakening=[3] talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active linko;
+        linko skill;
+        if .linko.skill.ready || !.linko.skill.cd {let fail=1/0;}
+        linko burst;
+        if !.linko.skill.ready || .linko.skill.cd {let fail=1/0;}
+        linko skill;",
+    );
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn linko_source_barrage_jump_keeps_only_the_released_rocket() {
     let result = run_source(
         "options duration=4 crit=fixed;

@@ -238,9 +238,32 @@ fn source_iroi_qualified_sheep_support_on_switch_to_regressed_ally() {
     let script = "options duration=15 crit=fixed;
         iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0 start_cycle=100;
         zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
         target hp=100000000 def=1080 resist%=0;
         active iroi;
-        iroi skill[hold=400ms]; wait(1); zero swap; wait(2);";
+        iroi skill[hold=400ms]; wait(1);
+        if !.zero.support.ready {let fail=1/0;}
+        let used=.time;
+        zero swap;
+        set iroi.res.cycle = 100;
+        wait_until(used+0.999999);
+        if .zero.support.ready {let fail=1/0;}
+        wait(0.000001);
+        set iroi.res.cycle = 99;
+        if .zero.support.ready {let fail=1/0;}
+        set iroi.res.cycle = 100;
+        if !.zero.support.ready {let fail=1/0;}
+        zero swap;
+        set iroi.res.cycle = 100;
+        if .zero.support.ready || !.daffodil.support.ready {let fail=1/0;}
+        let second=.time;
+        daffodil swap;
+        set iroi.res.cycle = 100;
+        wait_until(second+5.999999);
+        if !.zero.support.ready || .daffodil.support.ready {let fail=1/0;}
+        wait(0.000001);
+        if !.daffodil.support.ready {let fail=1/0;}
+        daffodil swap;";
     let result = run(script);
     completed(&result);
 
@@ -342,7 +365,10 @@ fn source_iroi_ivory_revival_on_switch_in_ivory_dream() {
         target hp=100000000 def=1080 resist%=0;
         active iroi;
         iroi skill[hold=400ms]; wait(1); iroi burst;
-        wait_until(17.6); zero swap; wait(12);";
+        wait_until(17.6);
+        set iroi.res.cycle = 100;
+        repeat 2 { if !.zero.support.ready {let fail=1/0;} }
+        zero swap; wait(12);";
     let result = run(script);
     completed(&result);
 

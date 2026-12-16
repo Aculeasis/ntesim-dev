@@ -194,10 +194,6 @@ fn cast_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
         if let Some(pool) = &mut shinku.fading_reason {
             pool.spend_up_to(fading_cost)?;
         }
-        shinku.skill_rage_ready_us = ctx
-            .time_us
-            .checked_add(PARAMETERS.skill_rage_cooldown_us)
-            .ok_or("Shinku Scarlet Descent cooldown overflow")?;
         shinku.scarlet_descent_casts += 1;
         // The first three casts each unlock one Judgment for this stance.
         if shinku.scarlet_descent_casts <= 3 {
@@ -259,7 +255,7 @@ fn cast_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .shinku()
             .map(|s| {
                 s.surging_crimson_until_us > ctx.time_us
-                    && s.surging_crimson_until_us.saturating_sub(ctx.time_us) <= 4_000_000
+                    && ctx.time_us >= s.followup_unlock_us()
                     && s.crimson_judgment_stacks > 0
             })
             .unwrap_or(false);
@@ -299,7 +295,7 @@ fn cast_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .shinku()
             .map(|s| {
                 s.surging_crimson_until_us > ctx.time_us
-                    && s.surging_crimson_until_us.saturating_sub(ctx.time_us) <= 4_000_000
+                    && ctx.time_us >= s.followup_unlock_us()
                     && s.crimson_judgment_stacks == 0
             })
             .unwrap_or(false);
@@ -388,22 +384,14 @@ fn cast_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
             }
         }
         let fading_max = ExactFraction::new(PARAMETERS.fading_reason_max.into(), 1)?;
-        let paid_burst_until_us = ctx
-            .actor
-            .ability_cooldowns
-            .get(ability_id)
-            .copied()
-            .ok_or("Shinku Burst admission did not commit a cooldown")?;
         let shinku = ctx.actor.character.shinku_mut()?;
         if let Some(pool) = &mut shinku.fading_reason {
             pool.spend_up_to(fading_max)?;
         }
-        shinku.paid_burst_until_us = paid_burst_until_us;
         shinku.surging_crimson_until_us = ctx
             .time_us
             .checked_add(PARAMETERS.rage_duration_us)
             .ok_or("Shinku surging_crimson deadline overflow")?;
-        shinku.skill_rage_ready_us = 0;
         shinku.scarlet_descent_casts = 0;
         shinku.crimson_judgment_stacks = 0;
         shinku.crimson_judgment_combo = false;
@@ -428,7 +416,6 @@ pub(crate) fn end_verdict_rage(ctx: &mut CallbackContext<'_>, owner: usize) -> R
     passive::remove_a5_def_buff(&mut ctx.state.buffs, owner);
     let shinku = ctx.state.actors[owner].character.shinku_mut()?;
     shinku.surging_crimson_until_us = 0;
-    shinku.skill_rage_ready_us = 0;
     shinku.crimson_judgment_stacks = 0;
     shinku.scarlet_descent_casts = 0;
     if let Some(pool) = &mut shinku.fading_reason {

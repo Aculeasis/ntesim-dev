@@ -108,9 +108,9 @@ fn source_zankou_live_permissions_and_readiness_drive_two_complete_legal_rotatio
             zankou skill;
             if !.zankou.bloodfeast.active || !.zankou.burst.ready {let assertion_failure=1/0;}
             zankou burst;
-            if !.zankou.free_inferno.active || !.zankou.burst.ready || .zankou.mods.free_inferno<=0 {let assertion_failure=1/0;}
+            if !.zankou.free_inferno.active || !.zankou.burst.ready || .zankou.burst.cd || .zankou.mods.free_inferno<=0 {let assertion_failure=1/0;}
             zankou burst;
-            if .zankou.free_inferno.active || .zankou.burst.ready {let assertion_failure=1/0;}
+            if .zankou.free_inferno.active || .zankou.burst.ready || .zankou.burst.cd<=0 {let assertion_failure=1/0;}
             zankou attack:20;
         }";
     let result = run(source);
@@ -239,7 +239,7 @@ fn source_blackbird_selects_transformed_plunge_skill_and_finisher_over_two_cycle
         repeat 2 {
             if !.blackbird.burst.ready {let assertion_failure=1/0;}
             blackbird burst;
-            if !.blackbird.transformed.active || .blackbird.skill.ready {let assertion_failure=1/0;}
+            if !.blackbird.transformed.active || .blackbird.skill.ready || .blackbird.skill.cd || .blackbird.burst.cd {let assertion_failure=1/0;}
             blackbird plunge[airtime=600ms,height_bonus%=1/2];
             blackbird attack:5;
             if !.blackbird.skill.ready {let assertion_failure=1/0;}
@@ -578,7 +578,7 @@ fn source_mint_riposte_guard_reads_its_native_cooldown_reset_gate() {
         repeat 2 {
             mint skill[window=dash];
             mint dash[critical=true]; mint attack;
-            if !.mint.riposte_guard.active || .mint.mods.riposte_guard<=0 {let assertion_failure=1/0;}
+            if !.mint.skill.ready || .mint.skill.cd || !.mint.riposte_guard.active || .mint.mods.riposte_guard<=0 {let assertion_failure=1/0;}
             wait(.mint.mods.riposte_guard);
             if .mint.riposte_guard.active || .mint.mods.riposte_guard {let assertion_failure=1/0;}
         }",

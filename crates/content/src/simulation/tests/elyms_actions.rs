@@ -13,13 +13,13 @@ fn elyms_combat_start_skill1_then_power_e1_redirect_and_selective_cooldown_bypas
          active elyms;\n\
          if .elyms.res.connection != 0 || .elyms.power_e1.active != 0 || .elyms.power_e2.active != 0 { let fail = 1 / 0; }\n\
          elyms skill;\n\
-         if .elyms.res.connection != 0 || .elyms.power_e1.active != 1 || .elyms.power_e2.active != 0 || .elyms.skill.ready != 1 { let fail = 1 / 0; }\n\
+         if .elyms.res.connection != 0 || .elyms.power_e1.active != 1 || .elyms.power_e2.active != 0 || .elyms.skill.ready != 1 || .elyms.skill.cd { let fail = 1 / 0; }\n\
          elyms skill;\n\
-         if .elyms.res.connection != 1 || .elyms.res.optical_illusion != 1 || .elyms.power_e1.active != 0 || .elyms.skill.ready != 0 { let fail = 1 / 0; }\n\
+         if .elyms.res.connection != 1 || .elyms.res.optical_illusion != 1 || .elyms.power_e1.active != 0 || .elyms.skill.ready != 0 || .elyms.skill.cd + .time != 16 { let fail = 1 / 0; }\n\
          elyms attack:3;\n\
-         if .elyms.power_e2.active != 1 { let fail = 1 / 0; }\n\
+         if .elyms.power_e2.active != 1 || !.elyms.skill.ready || .elyms.skill.cd { let fail = 1 / 0; }\n\
          elyms skill;\n\
-         if .elyms.res.connection != 2 || .elyms.res.optical_illusion != 0 || .elyms.res.consumed_stacks != 1 || .elyms.power_e2.active != 0 || .elyms.skill.ready != 0 { let fail = 1 / 0; }\n",
+         if .elyms.res.connection != 2 || .elyms.res.optical_illusion != 0 || .elyms.res.consumed_stacks != 1 || .elyms.power_e2.active != 0 || .elyms.skill.ready != 0 || .elyms.skill.cd + .time != 16 { let fail = 1 / 0; }\n",
     );
     assert!(res.report.execution_completed, "{:?}", res.diagnostic);
     let json = serde_json::to_value(&res.report).unwrap();

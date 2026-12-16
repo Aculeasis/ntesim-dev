@@ -161,6 +161,60 @@ fn source_initial_readiness_agrees_with_native_admission_for_all_released_owners
 }
 
 #[test]
+fn source_recast_queries_match_the_next_input_for_every_owner() {
+    use crate::simulation::GameAdmissionReason;
+
+    for owner in crate::registry::character_descriptors().unwrap() {
+        let name = owner.slug;
+        // The Nightmare HP change on Lacrimosa A5 is explicitly unsupported.
+        let upgraded = if name == "lacrimosa" {
+            "[1,2,3,4,6]"
+        } else {
+            "6"
+        };
+        for awakening in ["0", upgraded] {
+            for action in ["skill", "burst"] {
+                // Settle both runs at the same recovery boundary. Without the
+                // wait an immediate follow-up may use an earlier cancel window.
+                let prefix = format!(
+                    "options duration=45 crit=fixed;
+                    {name} char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1;
+                    target hp=100000000 def=0 resist%=0 original_atk=1000; active {name};
+                    {name} {action}; wait(0);"
+                );
+                let actual = run(&format!("{prefix} {name} {action};"));
+                let label = format!("{name} A{awakening} {action}");
+                let ready = u8::from(actual.report.success);
+                let observed = run(&format!(
+                    "{prefix} if .{name}.{action}.ready!={ready} {{let fail=1/0;}}
+                     wait(.{name}.{action}.cd);"
+                ));
+                assert!(
+                    observed.report.success,
+                    "{label}: {:?} vs {:?}",
+                    observed.diagnostic, actual.diagnostic
+                );
+                let wait = observed.occurrences.last().unwrap();
+                let deadline = match &actual.report.rejected_action {
+                    Some(rejected) => {
+                        assert_eq!(rejected.time_us, wait.started_us, "{label}");
+                        match rejected.reason {
+                            GameAdmissionReason::Cooldown { until_us } => until_us,
+                            _ => rejected.time_us,
+                        }
+                    }
+                    None => {
+                        assert!(actual.report.success, "{label}: {:?}", actual.diagnostic);
+                        wait.started_us
+                    }
+                };
+                assert_eq!(wait.completed_us, Some(deadline), "{label}");
+            }
+        }
+    }
+}
+
+#[test]
 fn source_support_readiness_matches_the_actual_entry_for_all_released_owners() {
     use ntesim_data::character::Element;
     let mut mismatches = Vec::new();
