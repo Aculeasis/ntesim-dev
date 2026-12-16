@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 pub const VERSION: &str = "research-game-seed-batch-v1";
 const MAX_SEEDS: usize = 1000;
 const MAX_TIMINGS: usize = 3;
-const MAX_TOTAL_EVENTS: u64 = 1_000_000;
+pub(crate) const MAX_TOTAL_EVENTS: u64 = 1_000_000;
 const MAX_RECEIPT_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

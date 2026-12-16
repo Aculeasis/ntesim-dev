@@ -59,6 +59,25 @@ fn fixture_data() -> (Value, &'static str) {
 }
 
 #[test]
+fn thousand_seed_finalist_fits_all_default_timings_in_the_batch_budget() {
+    let mut request: FinalistValidationRequest = serde_json::from_str(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/validate-finalist.json"
+    )))
+    .unwrap();
+    request.seeds = (42..1042).collect();
+    request.timing_multipliers = default_timing_multipliers();
+    let batch = evaluation::finalist_batch(&request);
+    assert_eq!(batch.seeds, request.seeds);
+    assert_eq!(batch.timing_multipliers.len(), 3);
+    assert_eq!(batch.max_total_events, 1_000_000);
+    assert_eq!(batch.max_events_per_run, 333);
+
+    request.timing_multipliers.pop();
+    assert_eq!(evaluation::finalist_batch(&request).max_events_per_run, 500);
+}
+
+#[test]
 fn finalist_evaluation_verifies_sustainability_timing_and_classification() {
     let (coverage, variants_csv) = fixture_data();
 

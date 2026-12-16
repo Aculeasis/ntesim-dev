@@ -1,5 +1,19 @@
 use super::*;
 
+pub(super) fn finalist_batch(request: &FinalistValidationRequest) -> game_batch::Request {
+    // Both counts are validated before the batch reserves work for every trial.
+    let runs = (request.seeds.len() * request.timing_multipliers.len()) as u64;
+    game_batch::Request {
+        schema_version: 1,
+        seeds: request.seeds.clone(),
+        timing_policy: TimingPolicy::ScaleRecoveryAndHitDelayV1,
+        timing_multipliers: request.timing_multipliers.clone(),
+        max_events_per_run: 500.min(game_batch::MAX_TOTAL_EVENTS / runs),
+        max_total_events: game_batch::MAX_TOTAL_EVENTS,
+        max_run_receipt_bytes: 32 * 1024 * 1024,
+    }
+}
+
 pub fn evaluate_finalist(
     coverage: &Value,
     variants_csv: &str,
@@ -87,15 +101,7 @@ pub fn evaluate_finalist(
     // A single fixed opening cannot establish continuing-cycle sustainability.
     let resource_sustainable = false;
 
-    let batch_req = game_batch::Request {
-        schema_version: 1,
-        seeds: request.seeds.clone(),
-        timing_policy: TimingPolicy::ScaleRecoveryAndHitDelayV1,
-        timing_multipliers: request.timing_multipliers.clone(),
-        max_events_per_run: 500,
-        max_total_events: 1_000_000,
-        max_run_receipt_bytes: 32 * 1024 * 1024,
-    };
+    let batch_req = finalist_batch(request);
 
     let scenario_bytes = serde_json::to_vec(&scenario).map_err(|e| e.to_string())?;
     let batch_req_bytes = serde_json::to_vec(&batch_req).map_err(|e| e.to_string())?;
