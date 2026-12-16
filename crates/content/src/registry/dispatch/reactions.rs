@@ -18,11 +18,17 @@ pub(crate) fn switch_plan(
     state: &GameSimulatorState,
     incoming: usize,
 ) -> Result<crate::runtime_api::SwitchPlan, String> {
-    let old = state.active_actor_index;
-    match lookup_kit(&request.actors[old].character_id) {
-        Some(kit) => kit.switch_plan(request, state, old, incoming),
-        None => Ok(crate::runtime_api::SwitchPlan::Ordinary),
+    use crate::runtime_api::SwitchPlan;
+    for (owner, actor) in state.actors.iter().enumerate() {
+        let Some(kit) = actor.character.kit() else {
+            continue;
+        };
+        match kit.switch_plan(request, state, owner, incoming)? {
+            SwitchPlan::Ordinary => {}
+            plan => return Ok(plan),
+        }
     }
+    Ok(SwitchPlan::Ordinary)
 }
 
 pub(crate) fn classify_party_support(

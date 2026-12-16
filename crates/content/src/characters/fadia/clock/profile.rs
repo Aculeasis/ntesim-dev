@@ -204,9 +204,9 @@ pub(super) fn select(ctx: &mut crate::runtime_api::CastContext<'_>) -> Result<Pl
         return Ok(plan);
     }
     // Admission captured vitals before any gear request or self heal.
-    let (hp, max_hp) = ctx.team_hp_snapshot[ctx.actor_index];
-    let enhanced_burst =
-        max_hp.saturating_sub(hp) > super::super::effects::threshold(ctx.config.character_level);
+    let hp = ctx.team_hp_snapshot[ctx.actor_index];
+    let enhanced_burst = hp.max.saturating_sub(hp.current)
+        > super::super::effects::threshold(ctx.config.character_level);
     let state = ctx.actor.character.fadia_mut()?;
     state.normal_stage = crate::characters::normal::after_gap(
         state.normal_stage,

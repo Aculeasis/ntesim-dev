@@ -82,6 +82,17 @@ pub(crate) fn push_lamb_ai(
     )
 }
 
+/// Voluntary Regression retains the ally's HP while the lamb replaces its body.
+pub(crate) fn body_present(
+    state: &crate::simulation::state::GameSimulatorState,
+    recipient: usize,
+) -> bool {
+    !state.actors.iter().any(|actor| {
+        matches!(&actor.character, crate::characters::RuntimeState::Iroi(iroi)
+            if iroi.regressed_allies.contains_key(&recipient))
+    })
+}
+
 pub(crate) fn voluntary_regress_all_allies(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let iroi_idx = ctx.actor_index;
     let mut others: Vec<usize> = (0..ctx.request.actors.len())
@@ -378,14 +389,15 @@ pub(crate) fn revive_regression(
     // Settle restored HP and resources
     // With A6: 100% own MaxHP + 50 Cycle + 50 conventional Ultimate Energy directly
     // Without A6: 10% own current MaxHP (rounded once, at least 1)
-    let max_hp = state.actors[target_ally_index].hp_max;
+    let max_hp = crate::simulation::state::HpMaxModifiers::new(&state.buffs)
+        .for_actor(target_ally_index, &state.actors[target_ally_index])?;
     if a6 {
         let ally = &mut state.actors[target_ally_index];
         ally.hp = max_hp;
         ally.cycle_ledger.grant_direct(&mut ally.cycle, 50)?;
         ally.restore_energy(50)?;
     } else {
-        let hp_10 = (max_hp as f64 * 0.1).round() as u64;
+        let hp_10 = ExactFraction::new(u128::from(max_hp), 10)?.round_u64()?;
         state.actors[target_ally_index].hp = hp_10.max(1);
     }
 

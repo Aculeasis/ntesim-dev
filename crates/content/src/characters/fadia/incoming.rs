@@ -6,7 +6,10 @@ pub(crate) fn plan(
     damage: u64,
 ) -> Result<IncomingDamagePlan, String> {
     let mut plan = IncomingDamagePlan::single(target, damage);
-    if ctx.state.actors[target].hp == 0 {
+    let available = |index: usize| {
+        ctx.state.actors[index].hp > 0 && crate::registry::body_present(ctx.state, index)
+    };
+    if !available(target) {
         return Ok(plan);
     }
     let owner = if ctx.request.actors[target].character_id == "character:1039" {
@@ -18,6 +21,7 @@ pub(crate) fn plan(
             .enumerate()
             .find(|(index, config)| {
                 config.character_id == "character:1039" && ctx.state.actors[*index].hp > 1
+                    && available(*index)
                     && !matches!(&ctx.state.actors[*index].character, crate::characters::RuntimeState::Fadia(s) if s.out_of_combat)
             })
             .map(|(index, _)| index)
@@ -29,12 +33,8 @@ pub(crate) fn plan(
     {
         return Ok(plan);
     }
-    let others: Vec<_> = ctx
-        .state
-        .actors
-        .iter()
-        .enumerate()
-        .filter_map(|(index, actor)| (index != owner && actor.hp > 0).then_some(index))
+    let others: Vec<_> = (0..ctx.state.actors.len())
+        .filter(|&index| index != owner && available(index))
         .collect();
     if others.is_empty() {
         return Ok(plan);

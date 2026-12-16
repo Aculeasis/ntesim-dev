@@ -167,7 +167,10 @@ pub(crate) fn skill_heal(
     }
     let mut candidates = Vec::new();
     for (index, actor) in ctx.state.actors.iter().enumerate() {
-        if actor.hp > 0 && actor.hp < max_hp(ctx, index)? {
+        if actor.hp > 0
+            && crate::registry::body_present(ctx.state, index)
+            && actor.hp < max_hp(ctx, index)?
+        {
             candidates.push((actor.hp, index));
         }
     }

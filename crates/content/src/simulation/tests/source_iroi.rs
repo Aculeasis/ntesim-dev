@@ -1,3 +1,5 @@
+mod regression;
+
 use crate::simulation::{GameActionCommand, GameCausalTrigger, PreparedSourceScenario};
 
 use crate::simulation::tests::support::run_exported_value as run;

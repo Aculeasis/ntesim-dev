@@ -177,10 +177,10 @@ impl FieldPolicy for Kit {
         &self,
         request: &GameScenarioRequest,
         state: &crate::simulation::state::GameSimulatorState,
-        old: usize,
+        owner: usize,
         new: usize,
     ) -> Result<crate::runtime_api::SwitchPlan, String> {
-        super::switch::plan(request, state, old, new)
+        super::switch::plan(request, state, owner, new)
     }
 }
 

@@ -196,7 +196,7 @@ fn dispatch_finite(
     let hit_time_us = now_us
         .checked_add(record.hit_delay_us)
         .ok_or("replayed hit delivery deadline overflow")?;
-    let mut team_hp_buf = [(0u64, 0u64); 4];
+    let mut team_hp_buf = [crate::runtime_api::TeamMemberHp::default(); 4];
     let team_hp_len = team_hp_snapshot(ctx.state, &mut team_hp_buf)?;
     let team_hp_snapshot = &team_hp_buf[..team_hp_len];
     let mut metadata = record.metadata.clone();

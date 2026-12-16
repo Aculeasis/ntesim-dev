@@ -11,17 +11,26 @@ use ntesim_data::reaction_values::ReactionResult;
 pub(super) fn plan(
     request: &GameScenarioRequest,
     state: &GameSimulatorState,
-    old_actor: usize,
+    owner: usize,
     target_actor_index: usize,
 ) -> Result<SwitchPlan, String> {
     let now = state.current_time_us;
-    let actor = &state.actors[old_actor];
+    let actor = &state.actors[owner];
     let Ok(iroi_state) = actor.character.iroi() else {
         return Ok(SwitchPlan::Ordinary);
     };
     let Some(&lamb_type) = iroi_state.regressed_allies.get(&target_actor_index) else {
         return Ok(SwitchPlan::Ordinary);
     };
+    if owner != state.active_actor_index || actor.hp == 0 {
+        let message = "Only a living, active Iroi can select an ally in Regression.";
+        return Ok(SwitchPlan::Rejected(AdmissionFailure {
+            reason: crate::simulation::GameAdmissionReason::Other {
+                message: message.into(),
+            },
+            message: message.into(),
+        }));
+    }
     if iroi_state.dream_active && iroi_state.dream_is_ivory && !iroi_state.revive_used_in_dream {
         return Ok(SwitchPlan::Restore(super::regression::revive_regression));
     }
@@ -40,12 +49,12 @@ pub(super) fn plan(
             message: format!("SWITCH_ON_COOLDOWN: switch on cooldown until {until_us}"),
         }));
     }
-    if state.actors[old_actor].cycle.current() < 100 {
+    if actor.cycle.current() < 100 {
         return Ok(SwitchPlan::Rejected(AdmissionFailure {
             reason: crate::simulation::GameAdmissionReason::Other {
                 message: format!(
                     "INSUFFICIENT_CYCLE: Iroi requires 100 Cycle for sheep Support (available: {})",
-                    state.actors[old_actor].cycle.current()
+                    actor.cycle.current()
                 ),
             },
             message: "INSUFFICIENT_CYCLE: Iroi requires 100 Cycle for sheep Support".into(),

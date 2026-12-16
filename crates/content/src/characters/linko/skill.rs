@@ -241,7 +241,7 @@ fn cast_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .get(&ctx.command_index)
         .map(|options| options[0])
         .unwrap_or_else(|| (0..ctx.request.actors.len()).find(|&ally| ally != ctx.actor_index));
-    let ready = skill_recovery(selected.filter(|&ally| ctx.team_hp_snapshot[ally].0 > 0));
+    let ready = skill_recovery(selected.filter(|&ally| ctx.team_hp_snapshot[ally].current > 0));
     super::timing::bind(ctx, super::timing::Kind::Barrage)?;
     ctx.set_primary_timing(SKILL_ROCKETS[0].1, SKILL_SELECTION_US + ready)?;
     ctx.scope_primary_capped_aoe_group(SKILL_ROCKETS[0].0, super::BOX_CAP)?;
@@ -264,7 +264,7 @@ fn cast_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let living: Vec<_> = selected
         .into_iter()
         .flatten()
-        .filter(|&ally| ctx.team_hp_snapshot[ally].0 > 0)
+        .filter(|&ally| ctx.team_hp_snapshot[ally].current > 0)
         .collect();
     let selection_end = BURST_OPEN_US + living.len() as u64 * ALLY_STRIKE_RELEASE_US;
     super::timing::bind(ctx, super::timing::Kind::Burst(selection_end))?;

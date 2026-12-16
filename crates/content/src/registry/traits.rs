@@ -492,11 +492,12 @@ pub(crate) trait FieldPolicy {
     ) -> Result<Option<crate::simulation::GameActorInterruptReceipt>, String> {
         Ok(None)
     }
+    /// A party member can restrict entry even while another actor is active.
     fn switch_plan(
         &self,
         _request: &GameScenarioRequest,
         _state: &crate::simulation::state::GameSimulatorState,
-        _old: usize,
+        _owner: usize,
         _new: usize,
     ) -> Result<crate::runtime_api::SwitchPlan, String> {
         Ok(crate::runtime_api::SwitchPlan::Ordinary)

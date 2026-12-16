@@ -32,7 +32,7 @@ pub(crate) fn on_blessing_cast(ctx: &mut CastContext<'_>) -> Result<(), String> 
         .team_hp_snapshot
         .iter()
         .enumerate()
-        .filter_map(|(index, (hp, _))| (*hp > 0).then_some(index))
+        .filter_map(|(index, hp)| (hp.current > 0).then_some(index))
         .collect();
     let amount = blessing_amount(
         ctx.request,

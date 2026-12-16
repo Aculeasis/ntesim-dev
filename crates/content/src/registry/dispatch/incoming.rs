@@ -1,4 +1,5 @@
 use super::*;
+pub(crate) use crate::characters::iroi::regression::body_present;
 
 pub(crate) fn settle_incoming_hp(
     mut ctx: crate::runtime_api::IncomingHpContext<'_>,

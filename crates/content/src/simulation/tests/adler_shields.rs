@@ -203,11 +203,8 @@ fn adler_blessing_snapshots_live_def_at_its_native_marker() {
             ),
         )
         .unwrap();
-    let team_hp_snapshot = state
-        .actors
-        .iter()
-        .map(|actor| (actor.hp, actor.hp_max))
-        .collect::<Vec<_>>();
+    let mut team_hp = [crate::runtime_api::TeamMemberHp::default(); 4];
+    let count = crate::simulation::admission::team_hp_snapshot(&state, &mut team_hp).unwrap();
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
     {
@@ -238,7 +235,7 @@ fn adler_blessing_snapshots_live_def_at_its_native_marker() {
             buffs: &mut state.buffs,
             actor: &mut state.actors[0],
             stamina: state.combat_stamina.as_mut(),
-            team_hp_snapshot: &team_hp_snapshot,
+            team_hp_snapshot: &team_hp[..count],
             targets: &state.targets,
             queue: &mut queue,
             sequence: &mut sequence,

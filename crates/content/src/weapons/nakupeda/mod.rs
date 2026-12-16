@@ -125,7 +125,7 @@ pub(crate) fn on_cast(ctx: &mut crate::runtime_api::CastContext<'_>) -> Result<(
                 .team_hp_snapshot
                 .iter()
                 .enumerate()
-                .filter_map(|(index, (hp, _))| (*hp > 0).then_some(index))
+                .filter_map(|(index, hp)| hp.can_receive_healing().then_some(index))
                 .collect::<Vec<_>>();
             (living, team_heal_ratio)
         }
@@ -134,7 +134,7 @@ pub(crate) fn on_cast(ctx: &mut crate::runtime_api::CastContext<'_>) -> Result<(
     let bases = recipients
         .iter()
         .map(|recipient| {
-            let max_hp = ctx.team_hp_snapshot[*recipient].1;
+            let max_hp = ctx.team_hp_snapshot[*recipient].max;
             ExactFraction::new(max_hp.into(), 1)?.mul(ExactFraction::from_ratio(ratio)?)
         })
         .collect::<Result<Vec<_>, String>>()?;
@@ -157,10 +157,11 @@ pub(crate) fn on_cast(ctx: &mut crate::runtime_api::CastContext<'_>) -> Result<(
     Ok(())
 }
 
-pub(crate) fn lowest_hp_recipient(team: &[(u64, u64)]) -> Option<usize> {
+pub(crate) fn lowest_hp_recipient(team: &[crate::runtime_api::TeamMemberHp]) -> Option<usize> {
     let mut lowest: Option<(usize, u64, u64)> = None;
-    for (index, (hp, max)) in team.iter().copied().enumerate() {
-        if hp > 0
+    for (index, member) in team.iter().copied().enumerate() {
+        let (hp, max) = (member.current, member.max);
+        if member.can_receive_healing()
             && lowest.is_none_or(|(_, best_hp, best_max)| {
                 u128::from(hp) * u128::from(best_max) < u128::from(best_hp) * u128::from(max)
             })

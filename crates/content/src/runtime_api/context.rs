@@ -47,6 +47,21 @@ fn enqueue_content(
     });
     Ok(())
 }
+
+/// Regression preserves party HP and passives without exposing a healing target.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct TeamMemberHp {
+    pub current: u64,
+    pub max: u64,
+    pub body_present: bool,
+}
+
+impl TeamMemberHp {
+    pub(crate) fn can_receive_healing(self) -> bool {
+        self.current > 0 && self.body_present
+    }
+}
+
 pub struct CastContext<'a> {
     pub(crate) world_time_us: u64,
     pub(crate) origins: &'a mut crate::simulation::Origins,
@@ -67,7 +82,7 @@ pub struct CastContext<'a> {
     pub(crate) buffs: &'a mut ntesim_core::buffs::dispatch::BuffManager,
     pub(crate) actor: &'a mut ActorRuntime,
     pub(crate) stamina: Option<&'a mut crate::simulation::CombatStaminaReport>,
-    pub(crate) team_hp_snapshot: &'a [(u64, u64)],
+    pub(crate) team_hp_snapshot: &'a [TeamMemberHp],
     pub(crate) targets: &'a [crate::simulation::state::TargetRuntime],
     pub(crate) queue: &'a mut BinaryHeap,
     pub(crate) sequence: &'a mut u64,

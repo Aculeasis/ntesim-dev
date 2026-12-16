@@ -7,6 +7,22 @@ impl CallbackContext<'_> {
         recipient_actor: usize,
         base_heal: ExactFraction,
     ) -> Result<HealingSettlement, String> {
+        let recipient = self
+            .state
+            .actors
+            .get(recipient_actor)
+            .ok_or("healing recipient actor is out of bounds")?;
+        let before_hp = recipient.hp;
+        if !crate::registry::body_present(self.state, recipient_actor) {
+            // A stored HP balance is not a healing target, even for an overheal.
+            return Ok(HealingSettlement {
+                gross: 0,
+                applied: 0,
+                excess: 0,
+                before_hp,
+                after_hp: before_hp,
+            });
+        }
         let (healing_bonus, incoming_healing_bonus) =
             self.live_healing_bonuses(source_actor, recipient_actor)?;
         let gross = ntesim_core::combat::exact::exact_healing(
@@ -15,12 +31,6 @@ impl CallbackContext<'_> {
             incoming_healing_bonus,
         )?
         .round_u64()?;
-        let recipient = self
-            .state
-            .actors
-            .get(recipient_actor)
-            .ok_or("healing recipient actor is out of bounds")?;
-        let before_hp = recipient.hp;
         if before_hp == 0 {
             self.state
                 .healing_receipts

@@ -146,6 +146,7 @@ fn settle_living_share(
     })
 }
 
+#[derive(Default)]
 struct IncomingShareResolution {
     actual_hp_loss: u64,
     absorbed_by_shields: Vec<super::GameShieldAbsorptionReceipt>,
@@ -178,6 +179,9 @@ fn settle_share(
             overflow: delivered_damage,
             defeated: true,
         }
+    } else if !crate::registry::body_present(ctx.state, actor_index) {
+        // Preserve the authored receipt without spending shields or HP.
+        IncomingShareResolution::default()
     } else {
         settle_living_share(ctx, share, max_hp, hp_before)?
     };

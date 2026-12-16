@@ -429,7 +429,7 @@ pub(super) fn admit_ability(
     {
         return Ok(Some(failure));
     }
-    let mut team_hp_buf = [(0u64, 0u64); 4];
+    let mut team_hp_buf = [crate::runtime_api::TeamMemberHp::default(); 4];
     let team_hp_len = team_hp_snapshot(state, &mut team_hp_buf)?;
     let team_hp_snapshot = &team_hp_buf[..team_hp_len];
 
@@ -636,12 +636,16 @@ fn validate_packet(
 
 pub(crate) fn team_hp_snapshot(
     state: &super::state::GameSimulatorState,
-    out: &mut [(u64, u64); 4],
+    out: &mut [crate::runtime_api::TeamMemberHp; 4],
 ) -> Result<usize, String> {
     let count = state.actors.len().min(4);
     let max_hp = super::state::HpMaxModifiers::new(&state.buffs);
     for (index, actor) in state.actors.iter().enumerate().take(count) {
-        out[index] = (actor.hp, max_hp.for_actor(index, actor)?);
+        out[index] = crate::runtime_api::TeamMemberHp {
+            current: actor.hp,
+            max: max_hp.for_actor(index, actor)?,
+            body_present: crate::registry::body_present(state, index),
+        };
     }
     Ok(count)
 }

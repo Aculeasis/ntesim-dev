@@ -399,27 +399,22 @@ fn nakupeda_owner_defeat_cancels_settlement_after_audited_selection() {
 
 #[test]
 fn nakupeda_lowest_hp_uses_exact_fractions_and_keeps_first_tied_slot() {
+    let hp = |current, max| crate::runtime_api::TeamMemberHp {
+        current,
+        max,
+        body_present: true,
+    };
+    use crate::weapons::nakupeda::lowest_hp_recipient;
     assert_eq!(
-        crate::weapons::nakupeda::lowest_hp_recipient(&[
-            (200, 1000),
-            (400, 2000),
-            (0, 1),
-            (800, 1000),
-        ]),
+        lowest_hp_recipient(&[hp(200, 1000), hp(400, 2000), hp(0, 1), hp(800, 1000)]),
         Some(0)
     );
+    assert_eq!(lowest_hp_recipient(&[hp(200, 1000), hp(99, 1000)]), Some(1));
     assert_eq!(
-        crate::weapons::nakupeda::lowest_hp_recipient(&[(200, 1000), (99, 1000)]),
+        lowest_hp_recipient(&[hp(0, 1000), hp(1, 1000), hp(2, 2000)]),
         Some(1)
     );
-    assert_eq!(
-        crate::weapons::nakupeda::lowest_hp_recipient(&[(0, 1000), (1, 1000), (2, 2000)]),
-        Some(1)
-    );
-    assert_eq!(
-        crate::weapons::nakupeda::lowest_hp_recipient(&[(0, 1000), (0, 1000)]),
-        None
-    );
+    assert_eq!(lowest_hp_recipient(&[hp(0, 1000), hp(0, 1000)]), None);
 }
 
 #[test]
