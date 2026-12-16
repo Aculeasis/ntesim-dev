@@ -239,12 +239,11 @@ impl BatchReceipts {
             execution.state.actors.len(),
             &field_times,
         )?;
-        if absolute_elapsed_us == 0
-            || execution.state.mode_clock.absolute_us() != absolute_elapsed_us
+        if execution.state.mode_clock.absolute_us() != absolute_elapsed_us
             || execution.state.actors.len() != request.actors.len()
             || execution.state.targets.len() != request.targets.len()
         {
-            return Err("missing actor states or positive execution duration".into());
+            return Err("missing actor states or inconsistent execution duration".into());
         }
         let final_energy = execution.state.actors.iter().enumerate().map(|(slot, actor)| {
             if let Some(pool)=actor.owner_energy() {

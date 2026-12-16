@@ -71,7 +71,7 @@ impl DamageTotals {
     ) -> Result<CompletedSourceTrial, String> {
         let absolute_elapsed_us = trial.absolute_elapsed_us;
         self.fit_bins(absolute_elapsed_us)?;
-        let count = absolute_elapsed_us.div_ceil(self.bucket_us) as usize;
+        let count = (absolute_elapsed_us.div_ceil(self.bucket_us) as usize).max(1);
         if self.bins.len() > count {
             let last = self.bins.pop().expect("elapsed boundary bin");
             add_damage(&mut self.bins[count - 1], last)?;

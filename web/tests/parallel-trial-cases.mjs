@@ -285,6 +285,30 @@ export async function checkBufferedCancellation(controller, delivery, source, se
   }
 }
 
+export async function checkInstantReport(controller, engine) {
+  const source = `options stop=victory iteration=51 seed=42 crit=fixed;
+    shinku char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=60;
+    target hp=1 def=0 resist%=0; active shinku; shinku burst;`;
+  const result = await controller.execute('SIMULATE_NTE', { source });
+  assert.equal(result.report.absolute_elapsed_us, 0);
+  assert.ok(result.report.total_damage_dealt > 0);
+  assert.equal(result.samples.length, 51);
+  for (const sample of result.samples) {
+    assert.equal(sample.damage, result.report.total_damage_dealt);
+    for (const metric of ['dps', 'eps', 'granted_eps', 'hps', 'shp']) {
+      assert.deepEqual(sample[metric], { relative: null, absolute: null });
+    }
+  }
+  assert.deepEqual(result.aggregate.timeline, []);
+  const text = serializeReportBundle(
+    { source, result, status: 'complete', failure: null, failedTrial: null },
+    true,
+  );
+  const restored = await importReportFile(new File([text], 'instant.json'), engine);
+  assert.deepEqual(restored.result.samples, result.samples);
+  assert.deepEqual(restored.result.aggregate, result.aggregate);
+}
+
 export async function checkSharedSwitchReport(controller, engine, source) {
   // The Worker aggregates binary chunks. Compare with the JSON report path,
   // then restore the delivered means and the underlying damage shares.

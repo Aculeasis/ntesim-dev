@@ -1,6 +1,84 @@
 use super::*;
 
 #[test]
+fn instantaneous_completions_keep_receipts_without_rates() {
+    for action in ["wait(0);", "shinku burst;"] {
+        let source = format!(
+            "options stop=victory iteration=2 seed=42 crit=fixed;
+             shinku char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=60;
+             target hp=1 def=0 resist%=0; active shinku; {action}"
+        );
+        let program =
+            PreparedSourceScenario::new(&source, Default::default(), &Default::default()).unwrap();
+        let request = program.export().request;
+        let execution = program.run_sample(42).unwrap();
+        assert!(crate::trials::source::completed(&execution));
+        assert!(!crate::trials::source::eligible(&execution));
+        assert_eq!(execution.report.absolute_elapsed_us, 0);
+        assert_eq!(
+            execution.report.total_damage_dealt > 0.,
+            action == "shinku burst;"
+        );
+        let detailed = observe(&request, &execution.report, true).unwrap();
+        let compact = observe_batch(completed_batch(&program, 42));
+        assert_eq!(
+            serde_json::to_value(&detailed).unwrap(),
+            serde_json::to_value(&compact).unwrap()
+        );
+        assert_eq!(
+            compact.bins,
+            [execution.report.total_damage_exact.numerator]
+        );
+        let mut collector = Collector::new(request, 2).unwrap();
+        collector.add_observation(detailed).unwrap();
+        collector
+            .add_observation(observe_batch(completed_batch(&program, 43)))
+            .unwrap();
+        let aggregate = collector.snapshot(0.).unwrap();
+        assert!(aggregate.timeline.is_empty());
+        assert!(!aggregate.game_dps_computed);
+        assert_eq!(
+            aggregate.metrics.damage.mean,
+            execution.report.total_damage_dealt
+        );
+        for pair in [
+            aggregate.metrics.dps,
+            aggregate.metrics.eps,
+            aggregate.metrics.granted_eps,
+            aggregate.metrics.hps,
+            aggregate.metrics.shp,
+        ] {
+            assert!(pair.relative.is_none() && pair.absolute.is_none());
+        }
+    }
+}
+
+#[test]
+fn mixed_durations_include_instant_damage_in_the_first_bucket() {
+    let source = "options stop=victory iteration=2 seed=44 crit=random;
+        shinku char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=60;
+        target hp=11777 def=0 resist%=0; active shinku; shinku burst;";
+    let program =
+        PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
+    let mut collector = Collector::new(program.export().request, 2).unwrap();
+    let positive = program.run_sample(44).unwrap();
+    let instant = completed_batch(&program, 45);
+    // Both seeds deal all their damage on entry. Only the critical roll
+    // defeats the target before the cinematic has elapsed.
+    assert!(positive.report.absolute_elapsed_us > 0);
+    assert_eq!(instant.absolute_elapsed_us, 0);
+    let mean = (positive.report.total_damage_dealt + instant.total_damage as f64) / 2.;
+    collector.add(&positive.report).unwrap();
+    collector.add_observation(observe_batch(instant)).unwrap();
+    let summary = collector.snapshot(0.).unwrap();
+    assert!(summary.metrics.dps.relative.is_none());
+    assert!(summary.metrics.dps.absolute.is_none());
+    assert_eq!(summary.metrics.damage.mean, mean);
+    assert_eq!(summary.timeline[0].cumulative.mean, mean);
+    assert_eq!(summary.timeline.last().unwrap().cumulative.mean, mean);
+}
+
+#[test]
 fn relative_damage_rates_keep_absolute_support_and_undefined_seeds_unavailable() {
     let source = "options duration=120 iteration=2 seed=42 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; target hp=1000000000 def=0 resist%=0; active hotori; hotori burst; wait(140);";
     let program =

@@ -66,7 +66,8 @@ impl Measurements {
         let rates = |total: f64| TimeBasisPair {
             relative: (self.relative_elapsed_us > 0)
                 .then(|| total / (self.relative_elapsed_us as f64 / 1e6)),
-            absolute: Some(total / (self.absolute_elapsed_us as f64 / 1e6)),
+            absolute: (self.absolute_elapsed_us > 0)
+                .then(|| total / (self.absolute_elapsed_us as f64 / 1e6)),
         };
         Sample {
             seed: self.seed,
@@ -258,8 +259,7 @@ pub fn observe(
         report.validate_state_timeline()?;
         report.damage_analysis()?;
     }
-    if report.absolute_elapsed_us == 0
-        || report.final_actor_states.len() != request.actors.len()
+    if report.final_actor_states.len() != request.actors.len()
         || report.final_target_states.len() != request.targets.len()
         || report
             .final_target_states
@@ -267,10 +267,10 @@ pub fn observe(
             .enumerate()
             .any(|(i, target)| target.target_index != i)
     {
-        return Err("missing actor states or positive execution duration".into());
+        return Err("missing or inconsistent actor/target states".into());
     }
     let bucket_us = damage_bucket_us(report.absolute_elapsed_us)?;
-    let bins_count = report.absolute_elapsed_us.div_ceil(bucket_us) as usize;
+    let bins_count = (report.absolute_elapsed_us.div_ceil(bucket_us) as usize).max(1);
     let damage = accumulate_hits(report, bucket_us, bins_count)?;
     let mut energy_acc: ntesim_core::FastHashMap<
         (usize, ntesim_content::simulation::GameEnergySource, &str),
@@ -448,9 +448,6 @@ pub(super) fn calculate_available_shield_hp(
     request: &GameScenarioRequest,
     report: &GameScenarioReport,
 ) -> Result<ntesim_contracts::TimeBasisPair<f64>, String> {
-    if report.absolute_elapsed_us == 0 {
-        return Err("elapsed duration must be positive".into());
-    }
     let initial_frame = report
         .state_timeline
         .first()
@@ -555,7 +552,8 @@ pub(super) fn calculate_available_shield_hp(
         } else {
             None
         },
-        absolute: Some(total_hp_us as f64 / report.absolute_elapsed_us as f64),
+        absolute: (report.absolute_elapsed_us > 0)
+            .then(|| total_hp_us as f64 / report.absolute_elapsed_us as f64),
     })
 }
 

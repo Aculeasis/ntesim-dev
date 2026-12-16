@@ -160,7 +160,8 @@ export function validateReportBundle(
       0,
     ) / 1e6;
   const timeline = array(aggregate.timeline);
-  if (!timeline.length || record(timeline[timeline.length - 1]).time !== extent) throw invalid();
+  if (extent === 0 && timeline.length) throw invalid();
+  if (extent > 0 && record(timeline.at(-1)).time !== extent) throw invalid();
   for (const key of [
     'hit_receipts',
     'healing_receipts',

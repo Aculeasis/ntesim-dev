@@ -168,6 +168,10 @@ impl Collector {
             .iter()
             .map(|row| row.sample.absolute_seconds())
             .fold(0.0, f64::max);
+        // An instantaneous completion has no positive-width rate interval.
+        if max_duration == 0. {
+            return Vec::new();
+        }
         let bucket_seconds = self.bucket_us as f64 / 1e6;
         let mut cumulative = vec![0_u128; n];
         (0..self.bins_count)
