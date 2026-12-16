@@ -344,13 +344,30 @@ pub(crate) fn revive_regression(
     iroi.regressed_triggers.remove(&target_ally_index);
     iroi.lamb_cooldowns.remove(&(target_ally_index, 1));
     iroi.lamb_cooldowns.remove(&(target_ally_index, 2));
-    queue.retain_raw(|_, event| {
-        !matches!(
-            &event.data,
-            GameEventData::Content(crate::callbacks::ContentEvent::IroiClock(
-                super::clock::Event::LambAi { owner, ally_index, .. }
-            )) if *owner == iroi_actor_index && *ally_index == target_ally_index
-        )
+    // Dead owners normally keep their unavailable-hit receipts at delivery.
+    // Before restoring a defeated body, discard only the packets that its
+    // own policy canceled. Voluntary Regression never invokes that rule.
+    let was_defeated = state.actors[target_ally_index].hp == 0;
+    let cancelled = |actor: usize, effect: &str| {
+        was_defeated
+            && actor == target_ally_index
+            && crate::registry::cancel_owned_packet_after_defeat(&request.actors[actor], effect)
+    };
+    queue.retain_raw(|_, event| match &event.data {
+        GameEventData::Content(crate::callbacks::ContentEvent::IroiClock(
+            super::clock::Event::LambAi {
+                owner, ally_index, ..
+            },
+        )) => *owner != iroi_actor_index || *ally_index != target_ally_index,
+        GameEventData::HitDelivery {
+            actor_index,
+            damage_effect_id,
+            ..
+        } => !cancelled(*actor_index, damage_effect_id),
+        GameEventData::FollowupHit { packet, .. } => {
+            !cancelled(packet.actor_index, &packet.damage_effect_id)
+        }
+        _ => true,
     });
 
     // Settle restored HP and resources

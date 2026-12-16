@@ -117,12 +117,26 @@ impl FieldPolicy for Kit {
     fn leave_actor(
         &self,
         runtime: &mut ActorRuntime,
-        _owner: usize,
-        _queue: &mut crate::simulation::timer_queue::EventQueue,
+        owner: usize,
+        queue: &mut crate::simulation::timer_queue::EventQueue,
         _now: u64,
         _continue_redirect: bool,
     ) -> Result<(), String> {
         runtime.character.baicang_mut()?.entry_jump_pending = false;
+        if runtime.hp == 0 {
+            use crate::callbacks::ContentEvent;
+            use crate::simulation::events::GameEventData;
+            queue.retain_raw(|_, event| {
+                !matches!(
+                    &event.data,
+                    GameEventData::Content(
+                        ContentEvent::BaicangWordHeal { actor_index, .. }
+                        | ContentEvent::BaicangWordSilenceA1 { actor_index }
+                        | ContentEvent::BaicangWordObjurgateA1 { actor_index }
+                    ) if *actor_index == owner
+                )
+            });
+        }
         Ok(())
     }
     fn on_party_entry(
@@ -149,7 +163,11 @@ impl FieldPolicy for Kit {
     }
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         if let crate::characters::RuntimeState::Baicang(state) = &mut actor.character {
+            // Stale field events can still be queued when Ivory Dream revives
+            // the owner. Never reuse their generation for the next cast.
+            let generation = state.domain_generation.saturating_add(1);
             *state = Default::default();
+            state.domain_generation = generation;
         }
     }
 }
@@ -259,6 +277,15 @@ impl CharacterKit for Kit {
     }
     fn cast_buff_duration(&self, config: &GameActorConfig, ability: &str) -> Option<u64> {
         super::buff_duration(&config.awakening, ability)
+    }
+    fn cancel_after_defeat(&self, effect_id: &str) -> bool {
+        use super::words::{
+            WORD_A_PACKET, WORD_B_PACKET, WORD_C_INITIAL_PACKET, WORD_C_MISSILE_PACKET,
+        };
+        matches!(
+            effect_id,
+            WORD_A_PACKET | WORD_B_PACKET | WORD_C_INITIAL_PACKET | WORD_C_MISSILE_PACKET
+        )
     }
     fn recipient_modifiers(
         &self,

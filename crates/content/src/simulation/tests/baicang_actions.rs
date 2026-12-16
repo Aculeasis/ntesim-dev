@@ -736,3 +736,59 @@ fn baicang_fourth_normal_settles_all_three_packets_at_purchased_talent() {
 mod continuation;
 mod multi_target;
 mod phase2;
+
+#[test]
+fn revived_baicang_starts_a_distinct_domain_before_the_previous_tick() {
+    use crate::simulation::tests::support::switch;
+    let mut req = crate::dsl::compiler::compile_scenario(
+        "options duration=12 crit=fixed;
+        baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000 start_energy=120;
+        iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100 start_moon=100;
+        target hp=100000000 def=0 resist%=0;
+        incoming baicang at=500ms damage=1000; incoming baicang at=510ms damage=1;
+        active baicang;",
+        Default::default(),
+    )
+    .unwrap()
+    .request;
+    // A native request can recast before the old field's next scheduled tick.
+    let cast = |t| {
+        make_action(
+            t,
+            0,
+            "GA_Cang_UltraSkill",
+            "GE_Player_Cang_UltraSkill2_Damage",
+            0,
+            0,
+        )
+    };
+    req.actions = vec![
+        cast(0),
+        switch(3_000_000, 1),
+        make_action(
+            3_500_000,
+            1,
+            "GA_Oneiroi_UltraSkill",
+            "GE_Player_Oneiroi_UltraSkill_Damage",
+            0,
+            0,
+        ),
+        switch(8_000_000, 0),
+        cast(8_100_000),
+    ];
+    let report =
+        crate::simulation::run_game_scenario_report(&req, &ExecutionLimits::default()).unwrap();
+    assert!(report.execution_completed, "{:?}", report.halt_diagnostic);
+    assert!(report.incoming_damage_receipts[1].defeated);
+    let ticks = report
+        .hit_receipts
+        .iter()
+        .filter(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == "GE_Player_Cang_UltraSkill_Damage"
+        })
+        .map(|hit| (hit.time_us, hit.command_index))
+        .collect::<Vec<_>>();
+    assert_eq!(ticks.first(), Some(&(12_954_959, Some(4))));
+    assert!(ticks.iter().all(|(_, command)| *command == Some(4)));
+}

@@ -341,3 +341,95 @@ fn fatal_debt_lamb_uses_the_settled_event_ordinal_on_replay() {
         }
     }
 }
+
+#[test]
+fn ivory_revival_does_not_restore_deliveries_canceled_by_defeat() {
+    for (who, cast, death, restore, packet, count) in [
+        (
+            "zero",
+            "wait_until(7); zero skill; hotori swap; set hotori.res.cycle=0;",
+            "3595253us",
+            "7.7",
+            "GE_Player_Female046_Skill4_Damage",
+            1,
+        ),
+        (
+            "elyms",
+            "elyms burst; wait_until(12); set elyms.res.cycle=0;",
+            "2497487us",
+            "12.15",
+            "GE_Player_Elyms_XieTongSkillA1_Damage",
+            4,
+        ),
+    ] {
+        let team = format!(
+            "{IROI}
+            {who} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+            hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;"
+        );
+        for (incoming, expected) in [
+            (String::new(), count),
+            (format!("incoming {who} at={death} damage=99999;"), 0),
+        ] {
+            let result = run(&party(
+                &team,
+                &incoming,
+                &format!(
+                    "iroi burst; wait_until(5); {who} swap; {cast} iroi swap;
+                 wait_until({restore}); set iroi.res.cycle=0; {who} swap; wait(2);"
+                ),
+            ));
+            completed(&result);
+            let report = &result.report;
+            assert_eq!(report.final_buff_state.active_actor_index, 1);
+            assert!(report.final_actor_states[1].hp > 0);
+            assert_eq!(
+                report
+                    .hit_receipts
+                    .iter()
+                    .filter(
+                        |hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == packet
+                    )
+                    .count(),
+                expected,
+                "{who} {incoming}"
+            );
+            assert_native_replay(&result);
+        }
+    }
+}
+
+#[test]
+fn baicang_defeat_cancels_bless_damage_and_healing_even_before_revival() {
+    for restore in ["", "set iroi.res.cycle=0; baicang swap;"] {
+        let result = run(&party(
+            &format!(
+                "{IROI} baicang char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=120;"
+            ),
+            "incoming baicang at=6.1 damage=99999; incoming baicang at=6.1 damage=99999;",
+            &format!(
+                "iroi burst; wait_until(5); baicang swap; baicang attack:3;
+                wait_until(10); baicang burst; iroi swap; wait_until(13.1); {restore} wait(2);"
+            ),
+        ));
+        completed(&result);
+        let report = &result.report;
+        assert!(report.incoming_damage_receipts[1].defeated);
+        assert_eq!(report.final_actor_states[1].hp > 0, !restore.is_empty());
+        assert!(!report.hit_receipts.iter().any(|hit| {
+            report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                .starts_with("GE_Player_Cang_WorldC")
+        }));
+        assert!(
+            !report
+                .trace
+                .iter()
+                .any(|e| e.event_kind == "baicang_word_heal")
+        );
+        assert_native_replay(&result);
+    }
+}
