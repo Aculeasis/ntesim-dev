@@ -84,3 +84,40 @@ fn adler_replay_captures_fresh_karma_and_preserves_the_old_spread() {
     );
     super::super::assert_native_replay(&result);
 }
+
+#[test]
+fn linko_replay_strikes_share_the_barrage_clock_without_a_second_selection_pause() {
+    for (partner, offsets) in [
+        ("hotori", &[1_600_826][..]),
+        (
+            "xiaozhen",
+            &[1_368_046, 1_521_948, 1_683_418, 2_360_495][..],
+        ),
+    ] {
+        let result = run_completed_source(&format!(
+            "options duration=42 crit=fixed;
+            hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            linko char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            target hp=1000000000 def=0 resist%=0; active hotori;
+            hotori skill; wait_until(2); linko swap; linko skill[sync=\"{partner}\"];
+            wait_until(7); hotori swap; wait_until(18); hotori burst; wait(16);
+            linko swap; linko attack; wait(50);"
+        ));
+        let report = &result.report;
+        let dispatch = 22_216_431;
+        let strikes: Vec<_> = report
+            .hit_receipts
+            .iter()
+            .filter(|h| h.actor_index == 1 && h.time_us >= dispatch)
+            .filter(|h| {
+                let packet = &report.hit_metadata(h).unwrap().packet;
+                packet.damage_effect_id == "GE_Player_Radio072_LTE_Damage"
+                    || packet.damage_effect_id.contains("ThrowXiaozhen")
+            })
+            .map(|h| h.time_us - dispatch)
+            .collect();
+        assert_eq!(strikes, offsets, "{partner}");
+        assert_eq!(report.timer_pauses.as_ref().unwrap().len(), 3);
+        super::super::assert_native_replay(&result);
+    }
+}

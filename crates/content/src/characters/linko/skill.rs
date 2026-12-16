@@ -242,7 +242,13 @@ fn cast_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .map(|options| options[0])
         .unwrap_or_else(|| (0..ctx.request.actors.len()).find(|&ally| ally != ctx.actor_index));
     let ready = skill_recovery(selected.filter(|&ally| ctx.team_hp_snapshot[ally].current > 0));
-    super::timing::bind(ctx, super::timing::Kind::Barrage)?;
+    if !ctx
+        .queue
+        .cast_id(ctx.actor_index, ctx.command_index)
+        .playback
+    {
+        super::timing::bind(ctx, super::timing::Kind::Barrage)?;
+    }
     ctx.set_primary_timing(SKILL_ROCKETS[0].1, SKILL_SELECTION_US + ready)?;
     ctx.scope_primary_capped_aoe_group(SKILL_ROCKETS[0].0, super::BOX_CAP)?;
     for (packet, delay) in SKILL_ROCKETS.into_iter().skip(1) {
@@ -427,7 +433,10 @@ pub(crate) fn on_sync(
     } else {
         selected
     };
-    if from_skill {
+    // Selection during playback spends live Modulation, but has no player
+    // recovery or cinematic of its own inside World's Tide.
+    let real_selection = from_skill && !ctx.queue.cast_id(owner, command).playback;
+    if real_selection {
         let release = ctx.state.current_time_us + skill_release(selected);
         ctx.state.actors[owner].character.linko_mut()?.action = None;
         ctx.state.actors[owner].locked_until_us =
@@ -447,6 +456,8 @@ pub(crate) fn on_sync(
                 "Ally Synced Strike: modeled from Linko's QTE Common.EndAbilitySkill".into()
             },
         )?;
+    }
+    if from_skill {
         let state = ctx.state.actors[owner].character.linko_mut()?;
         state.skill_partner = selected;
         let empty = if selected.is_none() {
@@ -488,7 +499,7 @@ pub(crate) fn on_sync(
         selected.is_none(),
         ALLY_STRIKE_IMPACT_US,
     )?;
-    if from_skill && selected.is_none() {
+    if real_selection && selected.is_none() {
         super::timing::bind_xiaozhen(ctx, owner, origin)?;
     }
     let state = ctx.state.actors[owner].character.linko_mut()?;

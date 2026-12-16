@@ -226,8 +226,11 @@ fn schedule(
             metadata,
         },
     };
-    if let Some(action) = ctx.state.origins.triggering_action(command) {
-        // The Strike has its own receipt but advances on the casting animation's clock.
+    // A Strike has its own receipt but advances on the casting animation's
+    // clock. During playback the queue already supplies that virtual clock.
+    if let Some(action) = ctx.state.origins.triggering_action(command)
+        && !ctx.queue.cast_id(owner, action).playback
+    {
         let clock = crate::simulation::timer_policy::action(owner, action, false);
         ctx.queue.push_on(clock, delivery);
     } else {

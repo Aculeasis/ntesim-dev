@@ -89,7 +89,7 @@ fn projected_time(now_us: u64, elapsed_us: u64, deadline: u64) -> u64 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct CastId {
     pub(crate) command_index: usize,
-    playback: bool,
+    pub(crate) playback: bool,
 }
 
 #[derive(Clone, Debug)]

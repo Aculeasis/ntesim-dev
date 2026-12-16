@@ -21,6 +21,9 @@ uses Anima. All Synced Strikes count as follow-up damage.
   to release the pause, using Linko's own Synced Strike montage as a proxy.
   The remaining recovery advances the battle timer. A connected Xiaozhen
   finisher adds 0.1485 s to both the selected release and recovery deadlines.
+  During [Hotori's playback](../hotori/time-stop-resource-and-cooldown.md),
+  selection spends live Modulation and the strikes follow the replayed
+  barrage within Time Stop. Playback adds no selection pause or input lock.
 - `linko burst[sync="sakiri,zero,nanally"]` calls up to three distinct
   teammates in the given order. Omission uses team order. An empty list or a
   solo team goes from the opening directly into the finisher. Each ally strike
