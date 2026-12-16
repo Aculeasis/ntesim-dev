@@ -227,6 +227,38 @@ fn quiet_manor_multi_hit_normal_input_grants_single_stack() {
 }
 
 #[test]
+fn quiet_manor_requires_a_normal_input_even_when_a_passive_uses_normal_metadata() {
+    let result = super::support::run_source(
+        "options duration=12 seed=42;
+         mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+         linko char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+         linko add cartridge=quietmanor count=4;
+         target lvl=80 hp=100000000 resist%=0.2;
+         active mint;
+         mint skill; mint attack:4; wait_until(9);
+         linko attack[hold=300ms]; wait(8);",
+    );
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    let mut hits = result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|h| h.actor_index == 1);
+    let rush = hits.next().unwrap();
+    assert!(rush.autonomous_event_index.is_some() && rush.applied_hp_loss > 0);
+    let held = hits.next().unwrap();
+    assert!(held.command_index.is_some() && held.applied_hp_loss > 0);
+    let grants = result
+        .report
+        .trace
+        .iter()
+        .filter(|e| e.event_kind == "quiet_manor_mental_stack")
+        .map(|e| e.time_us)
+        .collect::<Vec<_>>();
+    assert_eq!(grants, [held.time_us]);
+}
+
+#[test]
 fn quiet_manor_live_stacks_do_not_buff_psyche_packets() {
     // Simulation-level Mental/Psyche zone isolation with live stacks active:
     // the Mental zone (static 1/10 + live 3/25 stacks) must not enter Psyche

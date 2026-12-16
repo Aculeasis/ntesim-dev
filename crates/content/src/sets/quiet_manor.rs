@@ -30,11 +30,13 @@ pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
             duration_us,
             max_stacks,
         } = proc
+            // Spectral Rush shares Linko's Normal metadata but has no Normal input.
+            && let (Some(command), _) = ctx.origins.identify(ctx.request, ctx.command_index)?
             && ctx
                 .actor
                 .equipment
                 .quiet_manor_attacks
-                .insert(ctx.command_index)
+                .insert(command)
         {
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {
