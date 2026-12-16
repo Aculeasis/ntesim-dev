@@ -147,7 +147,15 @@ fn source_delayed_press_uses_settled_state_and_stops_before_admission() {
 
 #[test]
 fn source_delay_requires_a_following_input_and_wait_keeps_its_idle_tail() {
-    for suffix in ["", "wait(1);", "let x=.time; mint attack;"] {
+    for suffix in [
+        "",
+        "wait(1);",
+        "let x=.time; mint attack;",
+        "for let i=0; i<1; i=i+1 {mint attack;}",
+        "repeat floor(.time) {} mint attack;",
+        "for i in 0..floor(.time) {} mint attack;",
+        "for i in floor(.time)..0 {} mint attack;",
+    ] {
         let result = run(&format!("mint attack; delay(20ms); {suffix}"));
         assert!(!result.report.execution_completed, "{suffix}");
         let diagnostic = result.diagnostic.as_ref().unwrap();
@@ -159,6 +167,28 @@ fn source_delay_requires_a_following_input_and_wait_keeps_its_idle_tail() {
         );
         super::assert_native_replay(&result);
     }
+    for ending in ["", "continue;"] {
+        let result = run(&format!(
+            "let x=0; for let i=0; x<1; x=x+1 {{delay(20ms); {ending}}} mint attack;"
+        ));
+        assert!(!result.report.execution_completed);
+        assert!(result.request.actions.is_empty());
+        assert_eq!(
+            result.diagnostic.as_ref().unwrap().loc,
+            result.occurrences[0].loc
+        );
+        super::assert_native_replay(&result);
+    }
+    for pass in [
+        "delay(20ms); repeat (0 && .time) {}",
+        "delay(20ms); for i in 0..(0 && .time) {}",
+        "for let i=0; i<1; i=i+1 {delay(20ms); break;}",
+    ] {
+        let result = run(&format!("{pass} mint attack;"));
+        assert!(result.report.execution_completed, "{pass}");
+        assert_eq!(result.request.actions[0].timestamp_us(), 20_000);
+        super::assert_native_replay(&result);
+    }
     let baseline = run("mint attack;");
     let waited = run("mint attack; wait(2s);");
     assert_eq!(
@@ -166,6 +196,24 @@ fn source_delay_requires_a_following_input_and_wait_keeps_its_idle_tail() {
         baseline.report.absolute_elapsed_us + 2_000_000
     );
     super::assert_native_replay(&waited);
+}
+
+#[test]
+fn live_field_diagnostics_identify_the_unsupported_path_in_editor_coordinates() {
+    for field in [".not_a_field", ".mint.no_such_resource"] {
+        let source = format!("# 🧪\r\n{PREFIX}\r\nwait({field});");
+        let result = run_script(&source);
+        let diagnostic = result.diagnostic.as_ref().unwrap();
+        assert!(diagnostic.message.contains(field));
+        assert_eq!((diagnostic.loc.line, diagnostic.loc.column), (3, 6));
+        let offset = source.find(field).unwrap();
+        assert_eq!(
+            diagnostic.loc.offset,
+            source[..offset].encode_utf16().count()
+        );
+        assert_eq!(diagnostic.loc.length, field.len());
+        super::assert_native_replay(&result);
+    }
 }
 
 #[test]

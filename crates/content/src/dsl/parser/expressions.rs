@@ -207,9 +207,12 @@ impl Parser {
                 while self.match_token(&TokenKind::Dot) {
                     parts.push(self.expect_ident()?);
                 }
+                let mut loc = tok.loc;
+                let end = &self.tokens[self.pos - 1].loc;
+                loc.length = end.offset + end.length - loc.offset;
                 Ok(Expression {
                     kind: ExpressionKind::FieldAccess(parts),
-                    loc: tok.loc,
+                    loc,
                 })
             }
             TokenKind::Ident(name) => {

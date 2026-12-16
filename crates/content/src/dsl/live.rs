@@ -44,6 +44,21 @@ struct Variable {
     constant: bool,
 }
 
+// A lexical expression can short-circuit before reaching a combat observation.
+#[derive(Default)]
+struct FieldProbe(std::cell::Cell<bool>);
+
+impl ExpressionContext for FieldProbe {
+    fn identifier(&self, name: &str) -> Result<Value, String> {
+        evaluate::EmptyContext.identifier(name)
+    }
+
+    fn field(&self, parts: &[String]) -> Result<Value, String> {
+        self.0.set(true);
+        evaluate::EmptyContext.field(parts)
+    }
+}
+
 struct Context<'a, H> {
     scopes: &'a [BTreeMap<String, Variable>],
     host: &'a H,
@@ -278,12 +293,24 @@ impl<'a> Rotation<'a> {
             .map_err(|message| Self::error(message, &expr.loc))
     }
 
-    fn count(
+    fn boundary_value(
         &mut self,
         expr: &Expression,
         host: &impl ExpressionContext,
-    ) -> Result<u64, EvaluationError> {
-        self.eval(expr, host)?
+    ) -> Result<Value, EvaluationError> {
+        if self.pending_delay.is_none() {
+            return self.eval(expr, host);
+        }
+        let probe = FieldProbe::default();
+        let result = self.eval(expr, &probe);
+        if probe.0.get() {
+            self.require_delay_input()?;
+        }
+        result
+    }
+
+    fn count(value: Value, expr: &Expression) -> Result<u64, EvaluationError> {
+        value
             .number()
             .and_then(number::ExactNumber::to_safe_integer)
             .map_err(|message| Self::error(message, &expr.loc))
@@ -329,6 +356,7 @@ impl<'a> Rotation<'a> {
             ),
             Loop::For(loop_, first) => {
                 if !first {
+                    self.require_delay_input()?;
                     let value = self.eval(&loop_.update_expr, host)?;
                     self.assign(&loop_.update_var, value, loc)?;
                 }
@@ -378,6 +406,7 @@ impl<'a> Rotation<'a> {
             StatementKind::Set { .. }
                 | StatementKind::Variable { .. }
                 | StatementKind::Assignment { .. }
+                | StatementKind::For(_)
         ) || (matches!(statement.kind, StatementKind::Expression(_))
             && !is_delay_statement(statement))
         {
@@ -445,7 +474,7 @@ impl<'a> Rotation<'a> {
                 self.block(branch);
             }
             StatementKind::Repeat { count, body } => {
-                let count = self.count(count, host)?;
+                let count = Self::count(self.boundary_value(count, host)?, count)?;
                 self.frames.push(Frame::Loop {
                     kind: Loop::Repeat(count, body),
                     loc,
@@ -470,7 +499,7 @@ impl<'a> Rotation<'a> {
             }
             StatementKind::RangeFor(loop_) => {
                 let mut bound = |expr: &Expression| {
-                    self.eval(expr, host)?
+                    self.boundary_value(expr, host)?
                         .number()
                         .and_then(ExactNumber::to_signed_safe_integer)
                         .map_err(|message| Self::error(message, &expr.loc))
@@ -536,7 +565,7 @@ impl<'a> Rotation<'a> {
                     let count = action
                         .count
                         .as_ref()
-                        .map_or(Ok(1), |expr| self.count(expr, host))?;
+                        .map_or(Ok(1), |expr| Self::count(self.eval(expr, host)?, expr))?;
                     if count == 0 {
                         return Err(Self::error(
                             "Action repeater must be positive.",

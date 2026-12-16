@@ -577,10 +577,7 @@ fn source_window_identifiers_and_owners_validate_even_in_unvisited_branches() {
             .skip(error.loc.offset)
             .take(error.loc.length)
             .collect();
-        assert_eq!(
-            String::from_utf16(&span).unwrap(),
-            if value == ".time" { "." } else { value }
-        );
+        assert_eq!(String::from_utf16(&span).unwrap(), value);
     }
     let source = source("if 0 {blackbird attack[window=hold];}").replace("blackbird", "mint");
     assert!(PreparedSourceScenario::new(&source, Default::default(), &Default::default()).is_err());
