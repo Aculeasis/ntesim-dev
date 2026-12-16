@@ -1,6 +1,7 @@
 use super::parameters::PARAMETERS;
 use crate::runtime_api::DamageContext;
 use crate::simulation::ExactFraction;
+use crate::simulation::timer_queue::CastId;
 
 fn is_burst_packet(effect_id: &str) -> bool {
     matches!(
@@ -14,7 +15,7 @@ fn is_burst_packet(effect_id: &str) -> bool {
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
-    pub(crate) skill_extra_hits: std::collections::BTreeSet<usize>,
+    pub(crate) skill_extra_hits: std::collections::BTreeSet<CastId>,
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
     pub(super) action: Option<super::timing::Action>,

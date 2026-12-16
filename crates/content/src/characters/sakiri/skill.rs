@@ -197,7 +197,7 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
             .character
             .sakiri_mut()?
             .a5_reset_commands
-            .insert(ctx.command_index)
+            .insert(ctx.queue.cast_id(ctx.actor_index, ctx.command_index))
     {
         return Ok(());
     }

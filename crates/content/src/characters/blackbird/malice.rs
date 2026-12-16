@@ -54,12 +54,13 @@ pub(crate) fn summary(
 }
 
 pub(crate) fn on_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    let cast = ctx.queue.cast_id(ctx.actor_index, ctx.command_index);
     let state = ctx.actor.character.blackbird_mut()?;
     if let Some(pool) = &mut state.malice
-        && !state.malice_skill_casts.contains(&ctx.command_index)
+        && !state.malice_skill_casts.contains(&cast)
     {
         pool.grant(ExactFraction::new(40, 1)?)?;
-        state.malice_skill_casts.insert(ctx.command_index);
+        state.malice_skill_casts.insert(cast);
     }
     Ok(())
 }

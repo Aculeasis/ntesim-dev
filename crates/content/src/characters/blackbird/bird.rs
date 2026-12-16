@@ -1,6 +1,7 @@
 //! One source/cast controller, with target marks and a shared count/deadline.
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
 use crate::simulation::hit_history::SettledHit;
+use crate::simulation::timer_queue::CastId;
 use crate::simulation::{
     GameCausalTrigger,
     events::{GameEventData, ScheduledGameEvent},
@@ -13,13 +14,13 @@ pub(crate) const PACKET: &str = "GE_Player_BlackBird_SkillAssist_Damage";
 
 pub(crate) fn summon_instance(actor: &crate::simulation::state::ActorRuntime) -> Option<u64> {
     let bird = &actor.character.blackbird().ok()?.bird;
-    bird.command.map(|_| bird.generation)
+    bird.cast.map(|_| bird.generation)
 }
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Controller {
     generation: u64,
-    command: Option<usize>,
+    cast: Option<CastId>,
     coordinate: usize,
     marks: BTreeMap<usize, u64>,
     accepted: u8,
@@ -28,8 +29,9 @@ pub(crate) struct Controller {
 }
 
 pub(crate) fn on_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    let cast = ctx.queue.cast_id(ctx.actor_index, ctx.command_index);
     let bird = &mut ctx.actor.character.blackbird_mut()?.bird;
-    if bird.command == Some(ctx.command_index) {
+    if bird.cast == Some(cast) {
         return Ok(());
     }
     *bird = Controller {
@@ -37,7 +39,7 @@ pub(crate) fn on_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .generation
             .checked_add(1)
             .ok_or("Blackbird bird generation overflow")?,
-        command: Some(ctx.command_index),
+        cast: Some(cast),
         coordinate: ctx
             .native_array_index
             .ok_or("Blackbird bird requires invested Skill coordinate")?,
@@ -54,8 +56,9 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     {
         return Ok(());
     }
+    let cast = ctx.queue.cast_id(ctx.actor_index, ctx.command_index);
     let bird = &mut ctx.actor.character.blackbird_mut()?.bird;
-    if bird.command == Some(ctx.command_index) {
+    if bird.cast == Some(cast) {
         bird.marks.insert(
             ctx.target_index,
             ctx.time_us
@@ -89,7 +92,7 @@ pub(crate) fn observe(
         return Ok(());
     }
     let bird = &mut ctx.state.actors[owner].character.blackbird_mut()?.bird;
-    let Some(command) = bird.command else {
+    let Some(cast) = bird.cast else {
         return Ok(());
     };
     if bird.accepted >= 5
@@ -121,7 +124,7 @@ pub(crate) fn observe(
             ability_id: ABILITY.into(),
             time_us: now,
             trigger: GameCausalTrigger::CoordinatedHit {
-                cast_command_index: command,
+                cast_command_index: cast.command_index,
                 hit_index: index,
             },
             recipient_healing: None,

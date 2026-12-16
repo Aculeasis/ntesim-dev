@@ -45,7 +45,10 @@ pub(crate) fn on_connected_hit(ctx: &mut CastContext<'_>) -> Result<(), String> 
         _ => return Ok(()),
     };
     let state = ctx.actor.character.baicang_mut()?;
-    if !state.connected_commands.insert(ctx.command_index) {
+    if !state
+        .connected_commands
+        .insert(ctx.queue.cast_id(ctx.actor_index, ctx.command_index))
+    {
         return Ok(());
     }
     let kind = match kind {

@@ -84,6 +84,14 @@ fn projected_time(now_us: u64, elapsed_us: u64, deadline: u64) -> u64 {
     now_us.saturating_add(deadline.saturating_sub(elapsed_us))
 }
 
+/// Command indices identify the authored input. Its one possible playback
+/// shares that provenance but starts a fresh cast for owner effects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct CastId {
+    pub(crate) command_index: usize,
+    playback: bool,
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct EventQueue {
     now_us: u64,
@@ -181,6 +189,18 @@ impl EventQueue {
             }
         });
         self.push_on(domain, event);
+    }
+    pub(crate) fn cast_id(&self, owner: usize, command_index: usize) -> CastId {
+        let playback = self
+            .replay_context
+            .or(self.event_replay_context)
+            .is_some_and(|context| {
+                context.owner == owner && context.generation == command_index as u64
+            });
+        CastId {
+            command_index,
+            playback,
+        }
     }
     pub(crate) fn begin_replay(
         &mut self,

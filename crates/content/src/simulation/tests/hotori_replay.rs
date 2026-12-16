@@ -616,7 +616,8 @@ fn hotori_replayed_support_does_not_arm_akanes_next_field_entry() {
         akane char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
         target hp=1000000000 def=0 resist%=0; active hotori;
         hotori skill; wait_until(2); akane swap; wait_until(5); hotori swap;
-        wait_until(25); hotori burst; wait(16); akane attack;";
+        wait_until(25); hotori burst; wait(16);
+        if .akane.res.string != 8 { let fail = 1 / 0; } akane attack;";
     let result = super::support::run_source(source);
     super::support::assert_completed_source(&result);
     assert_eq!(
@@ -639,4 +640,122 @@ fn hotori_replayed_support_does_not_arm_akanes_next_field_entry() {
     // Ordinary Normal 1, without a new qualifying Support.
     assert_eq!(first.time_us - start, 133_639);
     super::assert_native_replay(&result);
+}
+
+#[test]
+fn hotori_replayed_zero_skill_consumes_one_extra_hit_per_cast() {
+    let result = super::support::run_completed_source(
+        "options duration=45 crit=fixed;
+        hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        zero char lvl=80/80 awakening=6 talent=8,8,8 qte=8;
+        target lvl=80 hp=1000000000 def=0 resist%=0; target lvl=80 hp=1000000000 def=0 resist%=0;
+        active hotori; hotori skill; wait_until(2); zero swap; zero skill;
+        wait_until(7); hotori swap; wait_until(26); hotori burst; wait(50);",
+    );
+    let report = &result.report;
+    let extras: Vec<_> = report
+        .hit_receipts
+        .iter()
+        .filter(|hit| {
+            report.metadata_catalog[hit.metadata_id]
+                .packet
+                .damage_effect_id
+                == "GE_Player_Female046_Skill_Kill_Damage_lv2"
+        })
+        .collect();
+    assert_eq!(extras.len(), 2);
+    assert_eq!(extras[0].command_index, extras[1].command_index);
+    assert!(extras[0].time_us < 26_000_000 && extras[1].time_us > 26_000_000);
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn hotori_replayed_support_renews_a_word_and_pays_the_malice_marker() {
+    for (outgoing, owner, query) in [
+        ("mint", "baicang", ".baicang.res.words != 1"),
+        ("lacrimosa", "blackbird", ".blackbird.res.malice != 60"),
+    ] {
+        // The first Word has expired. Malice starts at 20 and each Support grants 20.
+        let result=super::support::run_completed_source(&format!(
+            "options duration=55 crit=fixed;
+            hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            {outgoing} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
+            {owner} char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            target hp=1000000000 def=0 resist%=0; target hp=1000000000 def=0 resist%=0;
+            active hotori; hotori skill; wait_until(2); {outgoing} swap; wait_until(4); {owner} swap;
+            wait_until(7); hotori swap; wait_until(26); hotori burst; wait(16);
+            if {query} {{ let fail=1/0; }} wait(60);"
+        ));
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn hotori_replayed_blackbird_skill_rearms_the_controller_and_grants_malice() {
+    let result = super::support::run_completed_source(
+        "options duration=80 crit=fixed;
+        hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        target hp=1000000000 def=0 resist%=0; active hotori; hotori skill; wait_until(2);
+        blackbird swap; blackbird skill; wait_until(5); mint swap;
+        repeat 5 { mint attack; wait(2); }
+        wait_until(25); hotori swap; wait_until(26); hotori burst; wait(16); mint swap;
+        repeat 6 { mint attack; wait(2); } wait(80);",
+    );
+    let report = &result.report;
+    let mut birds = [0usize; 2];
+    for hit in &report.hit_receipts {
+        if report.metadata_catalog[hit.metadata_id]
+            .packet
+            .damage_effect_id
+            == "GE_Player_BlackBird_SkillAssist_Damage"
+        {
+            birds[usize::from(hit.time_us > 26_000_000)] += 1;
+        }
+    }
+    assert_eq!(birds, [5, 3]);
+    let ntesim_core::kernel::state::ResourcePoolSummary::Exact(malice) =
+        &report.final_actor_states[1].fractional_resources["blackbird.malice"]
+    else {
+        panic!("Blackbird requires an exact Malice pool");
+    };
+    assert_eq!(malice.granted, ExactFraction::new(100, 1).unwrap());
+    assert_eq!(malice.overflow, ExactFraction::new(40, 1).unwrap());
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn hotori_replayed_sakiri_float_resets_once_even_with_two_targets() {
+    let mut req = request();
+    let mut sakiri = super::sakiri_actions::request().actors.remove(0);
+    sakiri.slot = 1;
+    sakiri.awakening = ntesim_data::AwakeningSelection::prefix(5);
+    req.actors.push(sakiri);
+    req.targets[0].control_immune = false;
+    req.targets[0].airborne_until_us = 45_000_000;
+    req.targets.push(GameTargetConfig {
+        target_index: 1,
+        ..req.targets[0].clone()
+    });
+    req.actions = vec![
+        hotori_skill(SKILL_TIME_US),
+        switch(SWITCH_TO_ALLY_US, 1),
+        actor_ability(
+            13_000_000,
+            1,
+            "GA_Sagiri_Skill",
+            "GE_Player_Sagiri_Skill3_Damage",
+        ),
+        switch(SWITCH_TO_HOTORI_US, 0),
+        hotori_burst(BURST_TIME_US),
+    ];
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        report["execution_completed"], true,
+        "{}",
+        report["halt_diagnostic"]
+    );
+    assert_eq!(trace_events(&report, "hotori_replay_dispatch").len(), 1);
+    assert_eq!(trace_events(&report, "sakiri_a5_reset").len(), 2);
 }

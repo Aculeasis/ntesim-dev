@@ -1,6 +1,7 @@
 use crate::runtime_api::DamageContext;
 use crate::runtime_api::{HitModifiers, RecipientContext};
 use crate::simulation::ExactFraction;
+use crate::simulation::timer_queue::CastId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WordType {
@@ -44,7 +45,7 @@ pub(crate) struct State {
     pub(crate) derived_skill_stage_expires_at_us: u64,
     pub(crate) riposte_ready: bool,
     pub(crate) skill_stacks_by_command: std::collections::BTreeMap<usize, u32>,
-    pub(crate) connected_commands: std::collections::BTreeSet<usize>,
+    pub(crate) connected_commands: std::collections::BTreeSet<CastId>,
 }
 
 pub(crate) fn source_atk_percent(

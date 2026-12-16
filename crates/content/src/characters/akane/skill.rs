@@ -4,6 +4,7 @@ use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
 use crate::simulation::events::GameEventData;
 use crate::simulation::rejection::AdmissionFailure;
 use crate::simulation::state::ActorRuntime;
+use crate::simulation::timer_queue::CastId;
 use crate::simulation::{GameActionCommand, GameAdmissionReason, GameScenarioRequest};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -29,8 +30,8 @@ pub(crate) struct State {
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
     pub(crate) string_energy: u8,
-    pub(crate) string_awarded_commands: BTreeSet<usize>,
-    pub(crate) synced_settled_commands: BTreeSet<usize>,
+    pub(crate) string_awarded_commands: BTreeSet<CastId>,
+    pub(crate) synced_settled_commands: BTreeSet<CastId>,
     pub(crate) mode: Mode,
     pub(crate) mode_generation: u64,
     pub(crate) rhythm_wave_ready_at_us: u64,
@@ -700,11 +701,10 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         "GE_Player_Akane_Skill2_Damage" => 6,
         "GE_Player_Akane_UpgradeSkill_Damage" => {
             let config = ctx.config;
-            let _req = ctx.request;
-            let cmd = ctx.command_index;
+            let cast = ctx.queue.cast_id(ctx.actor_index, ctx.command_index);
             let r6 = config.awakening.has_resonance_6();
             let state = ctx.actor.character.akane_mut()?;
-            if state.synced_settled_commands.insert(cmd) {
+            if state.synced_settled_commands.insert(cast) {
                 state.string_energy = state
                     .string_energy
                     .saturating_sub(PARAMETERS.max_string_energy);
@@ -721,7 +721,10 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     };
     if gain > 0 {
         let state = ctx.actor.character.akane_mut()?;
-        if state.string_awarded_commands.insert(ctx.command_index) {
+        if state
+            .string_awarded_commands
+            .insert(ctx.queue.cast_id(ctx.actor_index, ctx.command_index))
+        {
             state.string_energy = state
                 .string_energy
                 .saturating_add(gain)

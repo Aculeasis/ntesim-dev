@@ -265,7 +265,7 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
     {
         return Ok(());
     }
-    let key = ctx.command_index;
+    let key = ctx.queue.cast_id(ctx.actor_index, ctx.command_index);
     if ctx
         .actor
         .character

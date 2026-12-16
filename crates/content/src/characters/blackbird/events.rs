@@ -166,7 +166,8 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                 return Ok(());
             }
             let state = actor.character.blackbird_mut()?;
-            if state.qte_malice_commands.contains(&command_index) {
+            let cast = ctx.queue.cast_id(actor_index, command_index);
+            if state.qte_malice_commands.contains(&cast) {
                 return Ok(());
             }
             let pool = state
@@ -174,7 +175,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                 .as_mut()
                 .ok_or("Blackbird QTE marker has no exact Malice pool")?;
             let (applied, overflow) = pool.grant(crate::simulation::ExactFraction::new(20, 1)?)?;
-            state.qte_malice_commands.insert(command_index);
+            state.qte_malice_commands.insert(cast);
             ctx.trace.detail(|| crate::simulation::GameEventReceipt {
                 time_us: ctx.state.current_time_us,
                 phase: "BuffTickOrExpiry".into(),

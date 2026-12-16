@@ -1,4 +1,5 @@
 use crate::runtime_api::CastContext;
+use crate::simulation::timer_queue::CastId;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
@@ -11,13 +12,13 @@ pub(crate) struct State {
     pub(crate) nova: std::collections::BTreeMap<(usize, u64), super::nova::Accumulator>,
     pub(crate) malice: Option<ntesim_core::kernel::state::ExactPool>,
     pub(crate) malice_packets: std::collections::BTreeSet<String>,
-    pub(crate) malice_skill_casts: std::collections::BTreeSet<usize>,
+    pub(crate) malice_skill_casts: std::collections::BTreeSet<CastId>,
     pub(crate) malice_extras: std::collections::BTreeMap<String, super::malice::PendingExtra>,
     pub(crate) bird: super::bird::Controller,
     pub(crate) clock: super::clock::State,
     pub(crate) riposte_ready: bool,
     pub(crate) qte_switch_until_us: u64,
-    pub(crate) qte_malice_commands: std::collections::BTreeSet<usize>,
+    pub(crate) qte_malice_commands: std::collections::BTreeSet<CastId>,
     pub(crate) form: Option<super::form::Form>,
     pub(crate) form_generation: u64,
     pub(crate) out_of_combat: bool,
