@@ -1,5 +1,81 @@
 use super::*;
 
+fn adler_recast_ticks(followup: &str) -> [Vec<(u64, usize, u64)>; 2] {
+    let targets = "target hp=1000000000 def=0 resist%=0;".repeat(21);
+    let result = crate::simulation::tests::support::run_completed_source(&format!(
+        "options duration=21 crit=fixed;
+         adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_karma=20;
+         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+         {targets} active adler;
+         adler skill; wait_until(8); zankou swap; zankou skill; zankou attack;
+         wait_until(14); adler swap; wait_until(16.1); adler skill;
+         {followup} wait_until(21);"
+    ));
+    super::assert_native_replay(&result);
+    let report = result.report;
+    let mut ticks = [Vec::new(), Vec::new()];
+    for hit in &report.hit_receipts {
+        if hit.time_us > 17_000_000
+            && matches!(hit.target_index, 0 | 20)
+            && report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == "GE_Player_Adler_Skill_Damage"
+        {
+            assert_eq!(hit.actor_index, 0);
+            ticks[usize::from(hit.target_index == 20)].push((
+                hit.time_us,
+                hit.command_index.unwrap(),
+                hit.rounded_damage,
+            ));
+        }
+    }
+    ticks
+}
+
+#[test]
+fn adler_recast_replaces_only_the_twenty_direct_recipients() {
+    let [direct, spread] = adler_recast_ticks("");
+    assert_eq!(spread, [(17_513_512, 0, 334), (18_503_512, 0, 334)]);
+    assert_eq!(
+        direct,
+        (1..=4)
+            .map(|n| (16_783_512 + n * 990_000, 8, 239))
+            .collect::<Vec<_>>()
+    );
+    // After the first spread expires, a new recipient joins the new donor's phase.
+    let [_, renewed] =
+        adler_recast_ticks("wait_until(19); zankou swap; zankou skill; zankou attack;");
+    assert_eq!(renewed, [spread.as_slice(), &direct[3..]].concat());
+}
+
+#[test]
+fn spread_copies_the_old_adler_cast_and_karma_but_keeps_live_recipients_phase() {
+    // t20 has delivered its last queued tick. Its first spread expires at 19.168823s.
+    let run = |start| {
+        adler_recast_ticks(&format!(
+            "wait_until({start}us); zankou swap; zankou skill; zankou attack[target=t20];"
+        ))
+    };
+    let [direct, spread] = run(17_999_999);
+    assert_eq!(
+        direct,
+        [
+            (17_773_512, 8, 239),
+            (18_763_512, 8, 239),
+            (19_753_512, 0, 334),
+            (20_743_512, 0, 334)
+        ]
+    );
+    assert_eq!(
+        spread,
+        (17..=20)
+            .map(|n| (683_512 + n * 990_000, 0, 334))
+            .collect::<Vec<_>>()
+    );
+    let expired = adler_recast_ticks("");
+    assert_eq!(run(18_000_000), expired);
+    assert_eq!(run(18_000_001), expired);
+}
+
 #[test]
 fn qualifying_illusion_spread_caps_both_independent_trains_and_preserves_vile_ash_phase() {
     let rotation =

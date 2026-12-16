@@ -100,6 +100,19 @@ impl ActionPolicy for Kit {
 }
 
 impl FieldPolicy for Kit {
+    fn leave_actor(
+        &self,
+        actor: &mut ActorRuntime,
+        owner: usize,
+        queue: &mut crate::simulation::timer_queue::EventQueue,
+        _now: u64,
+        _continue_redirect: bool,
+    ) -> Result<(), String> {
+        if actor.hp == 0 {
+            super::skill::clear_trains(actor, owner, queue)?;
+        }
+        Ok(())
+    }
     fn before_field_entry(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
@@ -154,14 +167,14 @@ impl CharacterKit for Kit {
     }
     fn dot_spread_donors(
         &self,
-        owner: usize,
+        _owner: usize,
         actor: &ActorRuntime,
         target: usize,
         now: u64,
         donors: &mut Vec<crate::registry::DotSpreadDonor>,
     ) {
-        if super::skill::spread_source(actor, target, now) {
-            donors.push(crate::registry::DotSpreadDonor::Adler(owner));
+        if let Some(train) = super::skill::spread_source(actor, target, now) {
+            donors.push(crate::registry::DotSpreadDonor::Adler(train.clone()));
         }
     }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {

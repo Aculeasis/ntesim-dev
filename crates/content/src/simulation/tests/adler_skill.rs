@@ -280,6 +280,30 @@ fn adler_skill_ticks_continue_off_field_and_stop_after_owner_or_target_defeat() 
 }
 
 #[test]
+fn adler_defeat_ends_the_train_even_when_iroi_revives_him_before_the_next_tick() {
+    for (death, expected) in [(2_663_511, 1), (2_663_512, 1), (2_663_513, 2)] {
+        let result = super::support::run_completed_source(&format!(
+            "options stop=victory crit=fixed;
+             adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+             iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
+             target hp=1000000000 def=0 resist%=0;
+             active adler; incoming adler at={death}us damage=1000000;
+             adler skill; wait_until(2); iroi swap; iroi burst; wait(1);
+             set iroi.res.cycle=0; adler swap; wait_until(15);"
+        ));
+        super::assert_native_replay(&result);
+        let report = result.report;
+        assert!(report.incoming_damage_receipts[0].defeated);
+        assert!(report.final_actor_states[0].hp > 0);
+        let ticks = report.hit_receipts.iter().filter(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == "GE_Player_Adler_Skill_Damage"
+        });
+        assert_eq!(ticks.count(), expected, "defeat at {death}");
+    }
+}
+
+#[test]
 fn adler_skill_train_keeps_unexpired_ticks_pending_at_a_short_horizon() {
     let mut req = request();
     req.actions = vec![def_action(

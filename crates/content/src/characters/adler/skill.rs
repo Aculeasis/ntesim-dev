@@ -2,6 +2,7 @@ use super::timing;
 use crate::runtime_api::CastContext;
 use crate::simulation::ExactFraction;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
+use crate::simulation::timer_queue::EventQueue;
 use ntesim_core::execution::CausalPriority;
 
 const SKILL: &str = "GA_Adler_Skill";
@@ -187,11 +188,10 @@ struct SkillTrain {
     metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct InstalledTrain {
-    generation: u64,
+#[derive(Debug)]
+struct CastSnapshot {
+    actor_index: usize,
     command_index: usize,
-    started_world_us: u64,
     atk_rate: ntesim_core::formula::Ratio,
     scaling_stat: crate::simulation::NativeScalingStat,
     metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
@@ -283,41 +283,49 @@ pub(crate) fn apply_marker(
                 .checked_add(super::values::SKILL_TRAIN_DURATION_US)
                 .ok_or("Adler Skill train end overflow")?;
             let state = actor.character.adler_mut()?;
-            if state
-                .skill_train
-                .as_ref()
-                .is_some_and(|active| active.generation > train.generation)
-            {
-                return Ok(());
-            }
-            let installed = std::sync::Arc::new(InstalledTrain {
-                generation: train.generation,
+            let snapshot = std::sync::Arc::new(CastSnapshot {
+                actor_index,
                 command_index,
-                started_world_us: ctx.state.mode_clock.relative_us(),
                 atk_rate: train.atk_rate,
                 scaling_stat: train.scaling_stat,
                 metadata: train.metadata,
             });
-            let targets = train
-                .targets
-                .into_iter()
-                .filter(|&target| ctx.state.targets[target].hp_current > 0)
-                .collect::<Vec<_>>();
-            state.skill_train = Some(installed.clone());
-            state.skill_deadlines = targets
-                .iter()
-                .map(|&target| (target, end_time_us))
-                .collect();
-            for target_index in targets {
-                schedule_tick(
-                    ctx,
-                    first_tick_us,
-                    SkillTick {
-                        actor_index,
-                        target_index,
-                        train: installed.clone(),
-                    },
-                )?;
+            // A spread can leave an older cast ticking outside this cast's cap.
+            let mut replaced_pending = false;
+            for target_index in train.targets {
+                if ctx.state.targets[target_index].hp_current == 0 {
+                    continue;
+                }
+                if let Some(previous) = state.skill_trains.get(&target_index) {
+                    if previous.generation >= train.generation {
+                        continue;
+                    }
+                    replaced_pending |= previous.tick_pending;
+                }
+                let mut attachment = Attachment {
+                    snapshot: snapshot.clone(),
+                    generation: train.generation,
+                    started_world_us: ctx.state.mode_clock.relative_us(),
+                    deadline_us: end_time_us,
+                    tick_pending: false,
+                };
+                attachment.schedule(ctx.queue, ctx.sequence, target_index, first_tick_us)?;
+                state.skill_trains.insert(target_index, attachment);
+            }
+            if replaced_pending {
+                ctx.queue.retain_raw(|_, event| {
+                    let GameEventData::Content(crate::callbacks::ContentEvent::AdlerSkillTick(
+                        tick,
+                    )) = &event.data
+                    else {
+                        return true;
+                    };
+                    tick.actor_index != actor_index
+                        || state
+                            .skill_trains
+                            .get(&tick.target_index)
+                            .is_some_and(|active| active.generation == tick.generation)
+                });
             }
         }
     }
@@ -765,26 +773,65 @@ pub(crate) fn transfer_party_shield(
     Ok(())
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct Attachment {
+    snapshot: std::sync::Arc<CastSnapshot>,
+    // A spread can change the snapshot without restarting this recipient's clock.
+    generation: u64,
+    started_world_us: u64,
+    pub(super) deadline_us: u64,
+    tick_pending: bool,
+}
+
+impl Attachment {
+    fn schedule(
+        &mut self,
+        queue: &mut EventQueue,
+        sequence: &mut u64,
+        target_index: usize,
+        time_us: u64,
+    ) -> Result<(), String> {
+        crate::runtime_api::increment_sequence(sequence)?;
+        let tick = SkillTick {
+            actor_index: self.snapshot.actor_index,
+            target_index,
+            generation: self.generation,
+        };
+        queue.push(ScheduledGameEvent {
+            time_us,
+            priority: CausalPriority::BuffTickOrExpiry,
+            seq: *sequence,
+            data: GameEventData::Content(crate::callbacks::ContentEvent::AdlerSkillTick(tick)),
+        });
+        self.tick_pending = true;
+        Ok(())
+    }
+}
+
+pub(super) fn clear_trains(
+    actor: &mut crate::simulation::state::ActorRuntime,
+    owner: usize,
+    queue: &mut EventQueue,
+) -> Result<(), String> {
+    use crate::callbacks::ContentEvent;
+    actor.character.adler_mut()?.skill_trains.clear();
+    queue.retain_raw(|_, event| match &event.data {
+        GameEventData::Content(ContentEvent::AdlerSkillTick(tick)) => tick.actor_index != owner,
+        GameEventData::Content(ContentEvent::AdlerSkillMarker(SkillMarker {
+            actor_index,
+            effect: MarkerEffect::InstallTrain(_),
+            ..
+        })) => *actor_index != owner,
+        _ => true,
+    });
+    Ok(())
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct SkillTick {
     actor_index: usize,
     target_index: usize,
-    train: std::sync::Arc<InstalledTrain>,
-}
-
-fn schedule_tick(
-    ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    time_us: u64,
-    tick: SkillTick,
-) -> Result<(), String> {
-    crate::runtime_api::increment_sequence(ctx.sequence)?;
-    ctx.queue.push(ScheduledGameEvent {
-        time_us,
-        priority: CausalPriority::BuffTickOrExpiry,
-        seq: *ctx.sequence,
-        data: GameEventData::Content(crate::callbacks::ContentEvent::AdlerSkillTick(tick)),
-    });
-    Ok(())
+    generation: u64,
 }
 
 pub(crate) fn skill_tick(
@@ -794,25 +841,26 @@ pub(crate) fn skill_tick(
     let SkillTick {
         actor_index,
         target_index,
-        ref train,
+        generation,
     } = tick;
-    let actor = &ctx.state.actors[actor_index];
-    if actor.hp == 0 || ctx.state.targets[target_index].hp_current == 0 {
+    let actor = &mut ctx.state.actors[actor_index];
+    if actor.hp == 0 {
         return Ok(());
     }
-    let crate::characters::RuntimeState::Adler(state) = &actor.character else {
-        return Ok(());
-    };
-    if !state
-        .skill_train
-        .as_ref()
-        .is_some_and(|active| active.generation == train.generation)
-    {
+    let state = actor.character.adler_mut()?;
+    if ctx.state.targets[target_index].hp_current == 0 {
+        state.skill_trains.remove(&target_index);
         return Ok(());
     }
-    let Some(&end_time_us) = state.skill_deadlines.get(&target_index) else {
+    let Some(attachment) = state
+        .skill_trains
+        .get_mut(&target_index)
+        .filter(|active| active.generation == generation)
+    else {
         return Ok(());
     };
+    attachment.tick_pending = false;
+    let train = &attachment.snapshot;
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue.push(ScheduledGameEvent {
         time_us: ctx.state.current_time_us,
@@ -834,63 +882,68 @@ pub(crate) fn skill_tick(
         .current_time_us
         .checked_add(super::values::SKILL_TICK_INTERVAL_US)
         .ok_or("Adler next Skill tick overflow")?;
-    if next_tick_us <= end_time_us {
-        schedule_tick(ctx, next_tick_us, tick)?;
+    if next_tick_us <= attachment.deadline_us {
+        attachment.schedule(ctx.queue, ctx.sequence, target_index, next_tick_us)?;
     }
     Ok(())
 }
 
-pub(crate) fn spread_source(
+pub(super) fn spread_source(
     actor: &crate::simulation::state::ActorRuntime,
     target: usize,
     now: u64,
-) -> bool {
-    actor.hp > 0
-        && matches!(&actor.character,crate::characters::RuntimeState::Adler(state) if state.skill_deadlines.get(&target).is_some_and(|end|now<*end))
+) -> Option<&Attachment> {
+    let crate::characters::RuntimeState::Adler(state) = &actor.character else {
+        return None;
+    };
+    state
+        .skill_trains
+        .get(&target)
+        .filter(|active| actor.hp > 0 && now < active.deadline_us)
 }
+
 pub(crate) fn spread_train(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    owner: usize,
+    mut donor: Attachment,
 ) -> Result<(), String> {
     let now = ctx.state.current_time_us;
     let world = ctx.state.mode_clock.relative_us();
     let end = now
         .checked_add(super::values::SKILL_TRAIN_DURATION_US)
         .ok_or("Adler spread expiry overflow")?;
-    let state = ctx.state.actors[owner].character.adler_mut()?;
-    let train = state
-        .skill_train
-        .as_ref()
-        .ok_or("Adler spread donor has no installed train")?
-        .clone();
+    let state = ctx.state.actors[donor.snapshot.actor_index]
+        .character
+        .adler_mut()?;
     let interval = super::values::SKILL_TICK_INTERVAL_US;
-    let phase = world
-        .checked_sub(train.started_world_us)
-        .ok_or("Adler spread time underflow")?
-        % interval;
-    let next_tick = now
-        .checked_add(interval - phase)
-        .ok_or("Adler spread tick overflow")?;
-    let mut new_recipients = Vec::new();
+    donor.deadline_us = end;
+    donor.tick_pending = false;
     for (target_index, target) in ctx.state.targets.iter().enumerate() {
         if target.hp_current == 0 {
             continue;
         }
-        let previous = state.skill_deadlines.insert(target_index, end);
-        if previous.is_none_or(|deadline| deadline < next_tick) {
-            new_recipients.push(target_index);
+        let attachment = state
+            .skill_trains
+            .entry(target_index)
+            .or_insert_with(|| donor.clone());
+        if attachment.deadline_us <= now {
+            *attachment = donor.clone();
+        } else {
+            attachment.snapshot.clone_from(&donor.snapshot);
+            attachment.deadline_us = end;
         }
-    }
-    for target_index in new_recipients {
-        schedule_tick(
-            ctx,
-            next_tick,
-            SkillTick {
-                actor_index: owner,
-                target_index,
-                train: train.clone(),
-            },
-        )?;
+        if attachment.tick_pending {
+            continue;
+        }
+        // A live recipient can be between its final tick and expiry.
+        // Resume its own phase even when the donor came from another cast.
+        let phase = world
+            .checked_sub(attachment.started_world_us)
+            .ok_or("Adler spread time underflow")?
+            % interval;
+        let next_tick = now
+            .checked_add(interval - phase)
+            .ok_or("Adler spread tick overflow")?;
+        attachment.schedule(ctx.queue, ctx.sequence, target_index, next_tick)?;
     }
     Ok(())
 }
@@ -900,16 +953,5 @@ pub(crate) fn attached_dot_stacks(
     target: usize,
     now: u64,
 ) -> u32 {
-    if actor.hp == 0 {
-        return 0;
-    }
-    match &actor.character {
-        crate::characters::RuntimeState::Adler(state) => u32::from(
-            state
-                .skill_deadlines
-                .get(&target)
-                .is_some_and(|end| now < *end),
-        ),
-        _ => 0,
-    }
+    u32::from(spread_source(actor, target, now).is_some())
 }

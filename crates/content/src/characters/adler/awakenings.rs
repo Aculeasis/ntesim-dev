@@ -17,8 +17,7 @@ pub(crate) struct State {
     pub(crate) karma_stacks: u32,
     pub(crate) karma_packets: std::collections::BTreeSet<String>,
     pub(crate) skill_cast_generation: u64,
-    pub(crate) skill_train: Option<std::sync::Arc<super::skill::InstalledTrain>>,
-    pub(crate) skill_deadlines: std::collections::BTreeMap<usize, u64>,
+    pub(super) skill_trains: std::collections::BTreeMap<usize, super::skill::Attachment>,
     pub(crate) skill_bonus_by_command: std::collections::BTreeMap<usize, u32>,
     pub(crate) riposte_ready: bool,
     pub(super) riposte_pause_pending: Option<usize>,
@@ -48,8 +47,8 @@ impl crate::characters::OwnerState for State {
         }
         use crate::simulation::timer_state::future;
 
-        for deadline in self.skill_deadlines.values_mut() {
-            future(deadline, from, delta)?;
+        for attachment in self.skill_trains.values_mut() {
+            future(&mut attachment.deadline_us, from, delta)?;
         }
         Ok(())
     }

@@ -301,7 +301,7 @@ pub(crate) fn active_dot_effects(
 pub(crate) enum DotSpreadDonor {
     VileAsh(crate::characters::zankou::vile_ash::VileAshApplication),
     Nightmare(crate::characters::lacrimosa::dot::NightmareApplication, u32),
-    Adler(usize),
+    Adler(crate::characters::adler::skill::Attachment),
 }
 
 impl DotSpreadDonor {
@@ -316,7 +316,7 @@ impl DotSpreadDonor {
             Self::Nightmare(application, stacks) => {
                 crate::characters::lacrimosa::dot::spread(ctx, application, stacks)
             }
-            Self::Adler(owner) => crate::characters::adler::skill::spread_train(ctx, owner),
+            Self::Adler(train) => crate::characters::adler::skill::spread_train(ctx, train),
         }
     }
 }
