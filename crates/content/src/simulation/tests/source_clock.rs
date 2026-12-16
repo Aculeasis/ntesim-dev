@@ -454,6 +454,48 @@ fn live_time_freezes_across_absolute_wait_and_continuing_rotation_reaches_relati
 }
 
 #[test]
+fn incoming_and_ultimate_proc_guards_use_world_deadlines_through_a_burst() {
+    use ntesim_core::kernel::timing::ClockDomain;
+    for duration in [200_001, 20_099_999, 20_100_000, 30_199_999, 30_200_000] {
+        let result = super::support::run_completed_source(&format!(
+            "options duration={duration}us crit=fixed seed=2;
+            haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            haniel add weapon=fork_nakupeda refine=1;
+            adler add weapon=fork_bittercake refine=1;
+            target hp=100000000 def=0 resist%=0; incoming adler at=0.1 damage=1;
+            active haniel; wait(0.2); haniel burst; wait(60);"
+        ));
+        let report = &result.report;
+        assert!(report.absolute_elapsed_us > duration);
+        assert_native_replay(&result);
+        let catalog = report.timer_catalog.as_ref().unwrap();
+        let timers = report
+            .state_timeline
+            .last()
+            .unwrap()
+            .timers
+            .as_ref()
+            .unwrap();
+        for (key, owner, deadline) in [
+            ("proc:nakupeda", 0, 30_200_000),
+            ("proc:bittercake", 1, 20_100_000),
+        ] {
+            let guard = timers
+                .iter()
+                .find(|timer| catalog[timer.timer_def_id].key == key);
+            assert_eq!(guard.is_some(), duration < deadline, "{key} at {duration}");
+            if let Some(timer) = guard {
+                let definition = &catalog[timer.timer_def_id];
+                assert_eq!(definition.owner, Some(owner));
+                assert_eq!(definition.clock_basis, ClockDomain::World);
+                assert_eq!(timer.expires_at_us, deadline);
+            }
+        }
+    }
+}
+
+#[test]
 fn source_clock_live_cooldown_and_modifier_queries_freeze_through_an_absolute_wait() {
     let source = "options duration=40 iteration=1 crit=fixed;
         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
