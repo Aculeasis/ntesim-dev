@@ -44,9 +44,9 @@ impl Source {
     ) -> Result<(), String> {
         self.with_cast(ctx, owner, 0, |cast| {
             super::hootie::capture_burst(cast)?;
-            super::skill::activate_ace(cast)?;
-            super::hootie::schedule_expiry(cast)
-        })
+            super::skill::activate_ace(cast)
+        })?;
+        super::hootie::schedule_expiry(ctx, owner)
     }
 
     pub(super) fn cannon(

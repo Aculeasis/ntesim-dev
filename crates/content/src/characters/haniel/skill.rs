@@ -164,6 +164,11 @@ impl crate::characters::OwnerState for State {
         self.hootie_until_us.map(|end| ("hootie", end))
     }
 
+    fn deployment_suspended(&self, now: u64) -> bool {
+        self.paranormal_ace_until_us
+            .is_some_and(|until| until > now)
+    }
+
     fn pause_owner_timers(
         &mut self,
         from: u64,
@@ -179,7 +184,11 @@ impl crate::characters::OwnerState for State {
         if world && let Some(deadline) = &mut self.riposte_ready_us {
             future(deadline, from, delta)?;
         }
-        if object && let Some(deadline) = &mut self.hootie_until_us {
+        // Ace suspends Hootie's object lifetime for its full World duration.
+        let ace = self.deployment_suspended(from);
+        if (object || (world && ace))
+            && let Some(deadline) = &mut self.hootie_until_us
+        {
             future(deadline, from, delta)?;
         }
         if world && let Some(deadline) = &mut self.paranormal_ace_until_us {

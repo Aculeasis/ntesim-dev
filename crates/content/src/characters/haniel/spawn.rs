@@ -87,17 +87,5 @@ pub(crate) fn apply(spawn: Spawn, ctx: &mut CallbackContext<'_>) -> Result<(), S
         spawn.owner,
         ctx.state.mode_clock.relative_us(),
     )?;
-    if until <= ctx.request.absolute_limit_us {
-        crate::runtime_api::increment_sequence(ctx.sequence)?;
-        ctx.queue.push(ScheduledGameEvent {
-            time_us: until,
-            priority: CausalPriority::SettlementAndDeath,
-            seq: *ctx.sequence,
-            data: GameEventData::Content(crate::callbacks::ContentEvent::Haniel(Event::Expire {
-                owner: spawn.owner,
-                until,
-            })),
-        });
-    }
-    Ok(())
+    super::hootie::schedule_expiry(ctx, spawn.owner)
 }

@@ -149,17 +149,20 @@ impl Recorder {
                     );
                 }
             }
-            let deployed = actor
-                .character
-                .owner_state()
-                .and_then(|state| state.deployment(now));
-            if let Some((key, end)) = deployed
+            if let Some(state) = actor.character.owner_state()
+                && let Some((key, end)) = state.deployment(now)
                 && end > now
             {
-                let deadline = object
+                // Timer keys have a single clock basis throughout a report.
+                let (prefix, basis, elapsed) = if state.deployment_suspended(now) {
+                    ("paused:", ClockDomain::World, world)
+                } else {
+                    ("", ClockDomain::ObjectLifetime, object)
+                };
+                let deadline = elapsed
                     .checked_add(end - now)
                     .ok_or("object observation deadline overflow")?;
-                record(Some(owner), "", key, ClockDomain::ObjectLifetime, deadline);
+                record(Some(owner), prefix, key, basis, deadline);
             }
         }
         refs.sort_by_key(|timer| timer.timer_def_id);

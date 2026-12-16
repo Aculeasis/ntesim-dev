@@ -25,6 +25,9 @@ pub(crate) struct Token {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Event {
     Spawn(Box<super::spawn::Spawn>),
+    Resume {
+        owner: usize,
+    },
     Expire {
         owner: usize,
         until: u64,
@@ -159,6 +162,7 @@ pub(crate) fn observe(
 pub(crate) fn apply(event: Event, ctx: &mut CallbackContext<'_>) -> Result<(), String> {
     match event {
         Event::Spawn(spawn) => super::spawn::apply(*spawn, ctx)?,
+        Event::Resume { owner } => schedule_expiry(ctx, owner)?,
         Event::Expire { owner, until } => {
             let state = ctx.state.actors[owner].character.haniel_mut()?;
             if state.hootie_until_us == Some(until) {
@@ -238,22 +242,38 @@ pub(crate) fn capture_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn schedule_expiry(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    let Some(until) = ctx.actor.character.haniel_mut()?.hootie_until_us else {
+fn cancel_expiry(ctx: &mut CallbackContext<'_>, owner: usize) {
+    ctx.queue.retain_raw(|_, event| {
+        !matches!(
+            &event.data,
+            GameEventData::Content(crate::callbacks::ContentEvent::Haniel(
+                Event::Resume { owner: source } | Event::Expire { owner: source, .. }
+            )) if *source == owner
+        )
+    });
+}
+
+// Ace consumes World time. Hootie's object clock resumes at Ace expiry.
+pub(super) fn schedule_expiry(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
+    cancel_expiry(ctx, owner);
+    let now = ctx.state.current_time_us;
+    let state = ctx.state.actors[owner].character.haniel_mut()?;
+    let Some(until) = state.hootie_until_us.filter(|&end| end > now) else {
         return Ok(());
     };
-    if until > ctx.request.absolute_limit_us {
+    let (time_us, event) = match state.paranormal_ace_until_us {
+        Some(ace) if ace > now => (ace, Event::Resume { owner }),
+        _ => (until, Event::Expire { owner, until }),
+    };
+    if time_us > ctx.request.absolute_limit_us {
         return Ok(());
     }
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue.push(ScheduledGameEvent {
-        time_us: until,
+        time_us,
         priority: CausalPriority::SettlementAndDeath,
         seq: *ctx.sequence,
-        data: GameEventData::Content(crate::callbacks::ContentEvent::Haniel(Event::Expire {
-            owner: ctx.actor_index,
-            until,
-        })),
+        data: GameEventData::Content(crate::callbacks::ContentEvent::Haniel(event)),
     });
     Ok(())
 }
@@ -267,6 +287,7 @@ pub(crate) fn on_defeat(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(
         ctx.queue,
         ctx.state.current_time_us,
     )?;
+    cancel_expiry(ctx, owner);
     let state = ctx.state.actors[owner].character.haniel_mut()?;
     let plot_cap = state.plot_cap;
     let membership = state.membership.take();
@@ -296,14 +317,11 @@ impl Event {
         match self {
             Self::Spawn(spawn) => spawn.timer_clock(),
             Self::Expire { .. } => ClockDomain::ObjectLifetime,
-            Self::Ensemble { .. } | Self::Extra { .. } => ClockDomain::World,
+            Self::Resume { .. } | Self::Ensemble { .. } | Self::Extra { .. } => ClockDomain::World,
         }
     }
     pub(crate) fn immediate_at_same_timestamp(&self) -> bool {
-        !matches!(
-            self,
-            Self::Ensemble { .. } | Self::Extra { .. } | Self::Expire { .. }
-        )
+        matches!(self, Self::Spawn(_))
     }
     pub(crate) fn project_pause(&mut self, shift: impl Fn(&mut u64)) {
         match self {

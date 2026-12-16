@@ -451,6 +451,11 @@ pub(crate) trait OwnerState {
     fn fractional_resources(&self, _now_us: u64) -> Result<FractionalSummaries, String> {
         Ok(Default::default())
     }
+    /// During a World-timed suspension, deployment includes the remaining
+    /// suspension and the object's unspent lifetime.
+    fn deployment_suspended(&self, _now: u64) -> bool {
+        false
+    }
     fn deployment(&self, _now: u64) -> Option<(&'static str, u64)> {
         None
     }

@@ -396,3 +396,43 @@ fn source_hotori_object_lifetime_pauses_in_setup_and_progresses_in_active_stop()
     let expiry = result.occurrences.last().unwrap().completed_us.unwrap();
     assert!(expiry > entry && expiry < entry + 12_000_000);
 }
+
+#[test]
+fn source_hotori_time_stop_preserves_hootie_while_ace_suspends_its_lifetime() {
+    use ntesim_core::kernel::timing::ClockDomain;
+    for setup in [
+        "haniel skill; wait_until(7.5); let remaining=.haniel.mods.hootie; haniel burst;",
+        "haniel burst; haniel skill; let remaining=8;",
+    ] {
+        let source = "options stop=victory iteration=1 crit=fixed;
+        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        target hp=1000000000 def=0 resist%=0; active haniel;
+        SETUP hotori burst; wait(10);
+        if !.haniel.paranormal_ace.active || .haniel.mods.hootie!=.haniel.mods.paranormal_ace+remaining
+            {let assertion_failure=1/0;}
+        wait(.haniel.mods.paranormal_ace);
+        if .haniel.paranormal_ace.active || .haniel.mods.hootie!=remaining
+            {let assertion_failure=1/0;}
+        wait(remaining-0.000001);
+        if !.haniel.hootie.active {let assertion_failure=1/0;}
+        wait(0.000001);
+        if .haniel.hootie.active || .haniel.res.harmony!=0 {let assertion_failure=1/0;}";
+        let result = super::support::run_source(&source.replace("SETUP", setup));
+        completed(&result);
+        let entry = times(&result, "hotori_time_stop_enter")[0];
+        let catalog = result.report.timer_catalog.as_ref().unwrap();
+        let timers = result
+            .report
+            .state_timeline
+            .iter()
+            .rev()
+            .filter(|frame| frame.time_us <= entry)
+            .find_map(|frame| frame.timers.as_ref())
+            .unwrap();
+        assert!(timers.iter().any(|timer| {
+            let definition = &catalog[timer.timer_def_id];
+            definition.key == "paused:hootie" && definition.clock_basis == ClockDomain::World
+        }));
+    }
+}
