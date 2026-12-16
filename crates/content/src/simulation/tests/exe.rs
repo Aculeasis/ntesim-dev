@@ -128,6 +128,24 @@ fn exe_can_cut_a_normal_tail_and_resolve_a_held_finish_against_one_dummy() {
         .find(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == exe::EXECUTE)
         .unwrap();
     assert_eq!(finish.target_index, 0);
+    let packet = &report.hit_metadata(finish).unwrap().packet;
+    assert!(packet.semantic_tags.is_empty());
+    assert!(packet.semantic_provenance.is_none());
+    assert_eq!(
+        packet.packet_kind,
+        crate::simulation::metadata::PacketClassification::Standard
+    );
+    assert_eq!(finish.command_index, None);
+    let event = &report.autonomous_events[finish.autonomous_event_index.unwrap()];
+    let crate::simulation::GameCausalTrigger::SettledHit { hit_index } = event.trigger else {
+        panic!("expected the triggering branch hit");
+    };
+    let parent = &report.hit_receipts[hit_index];
+    assert_eq!(parent.target_index, finish.target_index);
+    assert_eq!(
+        report.hit_metadata(parent).unwrap().packet.damage_effect_id,
+        exe::BRANCH
+    );
     let finish_event = report
         .trace
         .iter()

@@ -4,7 +4,7 @@ use crate::runtime_api::{
     ActorHitContext, CallbackContext, DamageContext, FinishDamage, FinishHitContext, HitModifiers,
     RecipientContext,
 };
-use crate::simulation::{GameEventPayload, GameEventReceipt, metadata::*};
+use crate::simulation::{GameEventPayload, GameEventReceipt};
 use ntesim_data::reaction_values::ReactionResult;
 
 pub(crate) fn reaction(
@@ -171,40 +171,9 @@ pub(crate) fn finish(
     {
         return Ok(None);
     }
-    let mut metadata = ctx.metadata.clone();
-    let zero = ExactFraction::new(0, 1)?;
-    let provenance = MetadataProvenance::Modeled;
-    let action = metadata.action_mut();
-    action.categories = std::collections::BTreeSet::from([ActionCategory::Other]);
-    action.gameplay_tags.clear();
-    action.primary_slot = None;
-    action.input_role = Some(InputActionRole::Other);
-    action.native_ability_index = None;
-    action.source_evidence = None;
-    action.identity_evidence = None;
-    action.provenance = provenance.clone();
-    action.input_role_provenance = Some(provenance.clone());
-    let packet = metadata.packet_mut();
-    packet.damage_effect_id = EXECUTE.into();
-    packet.damage_kind = ntesim_core::combat::DamageKind::True;
-    packet.element = None;
-    packet.native_ga_name = None;
-    packet.native_damage_source_category = None;
-    packet.native_damage_type_ex = "EExecutionDamageTypeEX::DAMAGE_TYPE_TRUE".into();
-    packet.fixed_crit_rate = Some(zero);
-    packet.unbal_value = Some(zero);
-    packet.semantic_tags.clear();
-    packet.source_evidence = None;
-    packet.provenance = provenance.clone();
-    packet.fixed_crit_rate_provenance = Some(provenance.clone());
-    packet.unbal_value_provenance = Some(provenance.clone());
-    packet.semantic_provenance = Some(provenance.clone());
-    metadata.binding = ActionPacketBinding {
-        energy_group_id: None,
-        kind: ActionPacketBindingKind::OwnerChild,
-        initiating_ability_id: MELEE.into(),
-        packet_ga_name: None,
-        provenance: Some(provenance),
-    };
-    Ok(Some(FinishDamage { owner, metadata }))
+    Ok(Some(FinishDamage {
+        owner,
+        ability_id: MELEE,
+        damage_effect_id: EXECUTE,
+    }))
 }

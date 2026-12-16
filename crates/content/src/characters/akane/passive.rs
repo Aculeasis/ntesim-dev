@@ -1,11 +1,8 @@
 use super::parameters::PARAMETERS;
 use crate::runtime_api::{CallbackContext, DamageContext, HitModifiers};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
-use crate::simulation::metadata::{
-    ActionCategory, ActionMetadata, InputActionRole, MetadataProvenance, PrimaryActionSlot,
-};
+use crate::simulation::metadata::{ActionCategory, ActionMetadata, InputActionRole};
 use crate::simulation::{ExactFraction, GameScenarioRequest, state::GameSimulatorState};
-use std::collections::BTreeSet;
 
 pub(crate) const ABILITY: &str = "GA_Akane_Passive_1";
 pub(crate) const PACKET: &str = "GE_Reaction_3_new_1057_Damage";
@@ -188,19 +185,12 @@ fn emit_proc(
     command: usize,
     final_bonus: ExactFraction,
 ) -> Result<(), String> {
-    let provenance = MetadataProvenance::Modeled;
-    let action = ActionMetadata {
-        categories: BTreeSet::from([ActionCategory::Skill]),
-        gameplay_tags: Vec::new(),
-        ability_id: ABILITY.into(),
-        native_ability_index: None,
-        input_role: Some(InputActionRole::RedirectSkill),
-        input_role_provenance: Some(provenance.clone()),
-        primary_slot: Some(PrimaryActionSlot::Skill),
-        source_evidence: None,
-        identity_evidence: None,
-        provenance,
-    };
+    let action = ActionMetadata::modeled(
+        ABILITY,
+        ActionCategory::Skill,
+        InputActionRole::RedirectSkill,
+        Vec::new(),
+    );
     let config = &ctx.request.actors[owner];
     let mut metadata = crate::simulation::metadata::resolve_packet_for_action(
         &ctx.request.content_id,

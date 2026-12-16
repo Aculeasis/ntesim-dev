@@ -1,9 +1,10 @@
 //! Actual combat HP loss drives threshold fills and independently budgeted marks.
 use crate::runtime_api::{ActorHitContext, CallbackContext, DamageContext, HitModifiers};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
+use crate::simulation::metadata::{ActionCategory, ActionMetadata, InputActionRole};
 use crate::simulation::{ExactFraction as F, GameCausalTrigger, GameEventReceipt};
-const PACKET: &str = "GE_Player_Fadia_ZhouYin_Damage";
-const ABILITY: &str = "GA_Fadia_Transfer";
+pub(crate) const PACKET: &str = "GE_Player_Fadia_ZhouYin_Damage";
+pub(crate) const ABILITY: &str = "GA_Fadia_Transfer";
 #[derive(Clone, Debug)]
 pub(crate) struct Mark {
     generation: u64,
@@ -271,19 +272,19 @@ fn transfer(
         return Ok(());
     }
     let config = &ctx.request.actors[owner];
-    let mut metadata = crate::simulation::metadata::resolve_requested_action_packet(
+    let action = ActionMetadata::modeled(
+        ABILITY,
+        ActionCategory::Skill,
+        InputActionRole::RedirectSkill,
+        vec![ActionCategory::Skill.native_tag().into()],
+    );
+    let mut metadata = crate::simulation::metadata::resolve_packet_for_action(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),
         &config.character_id,
-        "GA_Fadia_Skill",
+        &action.into(),
         PACKET,
-        None,
     )?;
-    let action = metadata.action_mut();
-    action.ability_id = ABILITY.into();
-    action.input_role = Some(crate::simulation::metadata::InputActionRole::Other);
-    metadata.binding.kind = crate::simulation::metadata::ActionPacketBindingKind::OwnerChild;
-    metadata.binding.initiating_ability_id = ABILITY.into();
     let group = crate::runtime_api::next_packet_group(owner, &mut ctx.state.actors[owner])?;
     metadata.binding.energy_group_id = Some(group.clone());
     let key = ctx.state.origins.register(

@@ -101,7 +101,7 @@ pub(super) fn settle(
     if outcome.connected {
         super::reactions::on_dot_delivery(ctx, trigger_hit_index)?;
     }
-    execute::after_hit(ctx, &delivery, outcome.applied_hp_loss)?;
+    execute::after_hit(ctx, &delivery, trigger_hit_index, outcome.applied_hp_loss)?;
     if outcome.applied_hp_loss > 0 {
         if ctx.state.targets[identity.target_index].hp_current > 0
             && let Some((partner, reaction)) = crate::registry::hit_reaction(

@@ -91,7 +91,7 @@ impl ActionPolicy for Kit {
         Some((super::secondary::PLUNGE, None))
     }
     fn supports_hp_packet(&self, ability_id: &str, effect_id: &str) -> bool {
-        (ability_id == "GA_Fadia_Transfer" && effect_id == "GE_Player_Fadia_ZhouYin_Damage")
+        (ability_id == super::effects::ABILITY && effect_id == super::effects::PACKET)
             || (ability_id == "GA_Fadia_Skill"
                 && matches!(
                     effect_id,

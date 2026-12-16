@@ -1144,6 +1144,32 @@ fn source_fadia_burst_opens_five_second_lilith_window() {
 }
 
 #[test]
+fn source_linko_mark_waits_for_a_redirect_hit_after_fadia_transfers_hp() {
+    let result = run("options stop=victory crit=fixed;
+        linko char lvl=80/80 awakening=[1] talent=1,1,1 qte=1;
+        fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=1000000000 def=0 resist%=0;
+        incoming fadia at=10 damage=50;
+        active linko; fadia swap; fadia skill; wait_until(11);
+        if .linko.res.modulation {let fail=1/0;}
+        mint skill;
+        if .linko.res.modulation!=34 {let fail=1/0;}");
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert!(result.report.hit_receipts.iter().any(|hit| {
+        hit.time_us == 10_000_000
+            && result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Fadia_ZhouYin_Damage"
+    }));
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn source_linko_two_cycles_keep_battle_clock_and_off_field_marks() {
     let result = run("options stop=victory crit=random;
         linko char lvl=80/80 awakening=[1,3] talent=1,1,1 qte=1 start_energy=100;

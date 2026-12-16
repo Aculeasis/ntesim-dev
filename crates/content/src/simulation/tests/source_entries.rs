@@ -156,6 +156,30 @@ fn source_baicang_support_direct_swap_uses_its_own_projected_lock() {
 }
 
 #[test]
+fn source_baicang_ally_execute_credits_its_owner_and_links_the_triggering_hit() {
+    let result = run("options stop=victory crit=fixed;
+        baicang char lvl=80/80 awakening=6 talent=1,1,1 qte=1 start_energy=120;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=103968 max_hp=1000000 def=0 resist%=0 boss=false;
+        active baicang; baicang burst; mint swap; mint attack;");
+    let report = &result.report;
+    let trigger = &report.hit_receipts[1];
+    let finish = &report.hit_receipts[2];
+    assert_eq!(trigger.actor_index, 1);
+    assert_eq!(finish.actor_index, 0);
+    assert_eq!(finish.time_us, trigger.time_us);
+    assert_eq!(finish.applied_hp_loss, 99_999);
+    assert_eq!(finish.command_index, None);
+    let event = &report.autonomous_events[finish.autonomous_event_index.unwrap()];
+    assert_eq!((event.actor_index, event.active_actor_index), (0, 1));
+    assert_eq!(
+        event.trigger,
+        crate::simulation::GameCausalTrigger::SettledHit { hit_index: 1 }
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn source_baicang_burst_enables_execute_and_fatal_hit_interception() {
     let result = run("options stop=victory crit=fixed;
         baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000 start_energy=120;

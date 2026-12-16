@@ -136,43 +136,9 @@ pub(crate) fn finishing_damage(
     {
         return Ok(None);
     }
-    let zero = crate::simulation::ExactFraction::new(0, 1)?;
-    let mut metadata = ctx.metadata.clone();
-    let provenance = crate::simulation::metadata::MetadataProvenance::Modeled;
-    let action = metadata.action_mut();
-    action.ability_id = "GA_Cang_UltraSkill".into();
-    action.categories =
-        std::collections::BTreeSet::from([crate::simulation::metadata::ActionCategory::Other]);
-    action.gameplay_tags.clear();
-    action.primary_slot = None;
-    action.input_role = Some(crate::simulation::metadata::InputActionRole::Other);
-    action.native_ability_index = None;
-    action.source_evidence = None;
-    action.identity_evidence = None;
-    action.provenance = provenance.clone();
-    action.input_role_provenance = Some(provenance.clone());
-    let packet = metadata.packet_mut();
-    packet.damage_effect_id = "ntesim.baicang.execute".into();
-    packet.damage_kind = ntesim_core::combat::DamageKind::True;
-    packet.element = None;
-    packet.native_ga_name = None;
-    packet.native_damage_source_category = None;
-    packet.native_damage_type_ex = "EExecutionDamageTypeEX::DAMAGE_TYPE_TRUE".into();
-    packet.fixed_crit_rate = Some(zero);
-    packet.unbal_value = Some(zero);
-    packet.semantic_tags.clear();
-    packet.source_evidence = None;
-    packet.provenance = provenance.clone();
-    packet.fixed_crit_rate_provenance = Some(provenance.clone());
-    packet.unbal_value_provenance = Some(provenance.clone());
-    packet.semantic_provenance = Some(provenance.clone());
-    metadata.binding = crate::simulation::metadata::ActionPacketBinding {
-        energy_group_id: None,
-        kind: crate::simulation::metadata::ActionPacketBindingKind::OwnerChild,
-        initiating_ability_id: "GA_Cang_UltraSkill".into(),
-        packet_ga_name: None,
-        provenance: Some(provenance),
-    };
-
-    Ok(Some(crate::runtime_api::FinishDamage { owner, metadata }))
+    Ok(Some(crate::runtime_api::FinishDamage {
+        owner,
+        ability_id: "GA_Cang_UltraSkill",
+        damage_effect_id: "ntesim.baicang.execute",
+    }))
 }

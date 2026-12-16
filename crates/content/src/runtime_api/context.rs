@@ -314,7 +314,8 @@ pub(crate) struct FinishHitContext<'a> {
 
 pub(crate) struct FinishDamage {
     pub owner: usize,
-    pub metadata: crate::simulation::metadata::ActionPacketMetadata,
+    pub ability_id: &'static str,
+    pub damage_effect_id: &'static str,
 }
 
 impl CallbackContext<'_> {

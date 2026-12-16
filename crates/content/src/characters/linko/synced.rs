@@ -392,7 +392,10 @@ pub(crate) fn observe_party_hit(
     let pulse_trigger = own_sync && effect != XIAOZHEN_HIT;
     let converted_support = hit.actor_index != owner && packet.tags.contains(SYNC_TAG);
     let own_strike = own_sync && effect == STRIKE;
-    let redirect = packet.role == Some(InputActionRole::RedirectSkill) || effect == FIELD_PULSE_A4;
+    // Fadia's fixed HP transfer has Skill attribution without a new Redirect hit.
+    let redirect = (packet.role == Some(InputActionRole::RedirectSkill)
+        && effect != crate::characters::fadia::effects::PACKET)
+        || effect == FIELD_PULSE_A4;
     let element = packet.element.cloned();
     let state = ctx.state.actors[owner].character.linko_mut()?;
     let baicang = if target_alive && own_strike {

@@ -313,6 +313,11 @@ fn legacy(
                 packet_ga_name: "GA_Cang_SkillA",
             })
         }
+        ("character:1039", super::fadia::effects::ABILITY, super::fadia::effects::PACKET) => {
+            Some(OwnerChildPacketBinding {
+                packet_ga_name: "GA_Fadia_Skill",
+            })
+        }
         (
             "character:1023",
             super::baicang::fadia_assist::ABILITY,

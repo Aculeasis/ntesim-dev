@@ -99,6 +99,22 @@ export function checkReplayClocks(engine, report) {
     corrupt(invalid.incoming_damage_receipts[0]);
     assert.throws(() => createReplay(shared.request, invalid), /incoming damage/i);
   }
+  const chain = replay(`options stop=victory iteration=1 crit=fixed;
+    baicang char lvl=80/80 awakening=6 talent=1,1,1 qte=1 start_energy=120;
+    fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    target hp=105674 max_hp=1000000 def=0 resist%=0 boss=false;
+    incoming fadia at=3 damage=50;
+    active baicang; baicang burst; fadia swap; fadia skill; wait_until(8);`);
+  const hits = chain.report.hit_receipts;
+  const [transfer, finish] = hits.slice(-2);
+  assert.equal(transfer.time_us, finish.time_us);
+  assert.equal(transfer.actor_index, 1);
+  assert.equal(finish.actor_index, 0);
+  assert.deepEqual(chain.report.autonomous_events[finish.autonomous_event_index].trigger, {
+    kind: 'settled_hit',
+    hit_index: hits.length - 2,
+  });
+  assert.equal(chain.stateAt(finish.time_us).targets[0].hp, 0);
   for (const cursor of [38_000_000, 41_000_000, 38_000_000]) {
     assert.equal(stoppedClocks.relativeAt(cursor), 35_000_000);
     assert.equal(stoppedClocks.objectAt(cursor), cursor);

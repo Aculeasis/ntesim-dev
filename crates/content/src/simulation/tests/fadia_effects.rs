@@ -152,6 +152,13 @@ fn fadia_skill_notifies_mark_highest_max_hp_and_transfer_bypasses_ordinary_zones
     assert_eq!(hits[3]["time_us"], 778126);
     assert_eq!(hits[6]["time_us"], 955868);
     let transfer = &hits[9];
+    let metadata = super::support::hit_metadata(&r, transfer);
+    assert_eq!(metadata["action"]["primary_slot"], "skill");
+    assert_eq!(metadata["action"]["input_role"], "redirect_skill");
+    assert_eq!(metadata["action"]["provenance"]["kind"], "modeled");
+    assert_eq!(metadata["packet"]["provenance"]["kind"], "native");
+    assert_eq!(metadata["binding"]["kind"], "owner_child");
+    assert_eq!(metadata["binding"]["provenance"]["kind"], "modeled");
     assert_eq!(transfer["target_index"], 1);
     assert_eq!(transfer["damage"], json!("880/1"));
     assert_eq!(transfer["crit_rate"], json!("0/1"));

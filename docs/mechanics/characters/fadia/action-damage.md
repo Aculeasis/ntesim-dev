@@ -111,5 +111,5 @@ This changes stat caps and may clamp the target's current HP. It creates no ordi
 ## Model limits
 
 - Reverse sharing at 1 HP uses the ordinary share ratio over living allies. The native reverse ratio, rounding and per-recipient split remain unverified.
-- Transfer capacity capture, rounding and removal ordering follow the fixed-HP settlement model above. The native transfer executor and exceptional removal cases remain unmeasured.
+- Transfer capacity capture, rounding and removal ordering follow the fixed-HP settlement model above. The model credits the transfer to Skill without consuming [Xiaozhen's mark](../linko/action-damage.md) as a new Redirect Skill hit. The native transfer executor, mark interaction and exceptional removal cases remain unmeasured.
 - Conditional early cancel on Lilith expiry and entry/approach attack variants are outside the current timing profile. Their admission conditions remain open.

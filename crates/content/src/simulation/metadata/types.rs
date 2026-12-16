@@ -104,6 +104,28 @@ pub struct ActionMetadata {
     pub provenance: MetadataProvenance,
 }
 
+impl ActionMetadata {
+    pub(crate) fn modeled(
+        ability_id: &str,
+        category: ActionCategory,
+        role: InputActionRole,
+        gameplay_tags: Vec<String>,
+    ) -> Self {
+        Self {
+            categories: BTreeSet::from([category]),
+            gameplay_tags,
+            ability_id: ability_id.into(),
+            native_ability_index: None,
+            input_role: Some(role),
+            input_role_provenance: Some(MetadataProvenance::Modeled),
+            primary_slot: PrimaryActionSlot::from_input_role(role),
+            source_evidence: None,
+            identity_evidence: None,
+            provenance: MetadataProvenance::Modeled,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum DamageElement {
