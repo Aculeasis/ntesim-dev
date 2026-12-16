@@ -654,7 +654,7 @@ pub(super) fn admit_on_switch(
         old_actor
     };
     let owner_config = &request.actors[owner_index];
-    let mut snapshot = ReactionSnapshot {
+    let snapshot = ReactionSnapshot {
         command_index,
         switch_origin: Some(GameSwitchOrigin::EsperCycle {
             outgoing_actor_index: old_actor,
@@ -669,15 +669,13 @@ pub(super) fn admit_on_switch(
         },
         element_key: crate::registry::get_character_descriptor_by_id(&owner_config.character_id)?
             .element,
-        crit_damage: ExactFraction::from_ratio(owner_config.static_stats.crit_damage_bonus)?
-            .add(buff_stat(ctx, owner_index, "crit_damage_bonus")?)?,
+        crit_damage: if result == ntesim_data::reaction_values::ReactionResult::Scorch {
+            scorch::capture_crit_damage(ctx, owner_index)?
+        } else {
+            ExactFraction::from_ratio(owner_config.static_stats.crit_damage_bonus)?
+                .add(buff_stat(ctx, owner_index, "crit_damage_bonus")?)?
+        },
     };
-    if result == ntesim_data::reaction_values::ReactionResult::Scorch {
-        snapshot.crit_damage =
-            snapshot
-                .crit_damage
-                .add(buff_stat(ctx, owner_index, "crit_damage_bonus_dot")?)?;
-    }
     // Participation windows do not change the already captured CI owner.
     crate::gear::on_reaction_participation(
         &mut crate::runtime_api::CallbackContext {

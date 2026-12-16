@@ -19,31 +19,23 @@ fn critical_parameters(
     modifiers: &crate::runtime_api::HitModifiers,
 ) -> Result<(ExactFraction, ExactFraction), String> {
     let actor_config = ctx.config;
-    let buff_stat = |key: &str| -> Result<ExactFraction, String> {
-        ctx.buff_stats
-            .get(key)
-            .copied()
-            .map(ExactFraction::from_ratio)
-            .unwrap_or_else(|| ExactFraction::new(0, 1))
-    };
-    let base_crit_bonus = ExactFraction::from_ratio(actor_config.static_stats.crit_damage_bonus)?
-        .add(buff_stat("crit_damage_bonus")?)?;
     let critical = ctx.into();
-    let kit_crit_bonus = crate::registry::crit_bonus(&critical)?;
-    let packet_dot_crit_bonus = if packet
-        .semantic_tags
-        .contains(crate::characters::packet_semantics::DOT_DAMAGE_TAG)
-    {
-        buff_stat("crit_damage_bonus_dot")?
-    } else {
-        ExactFraction::new(0, 1)?
-    };
-    let total_crit_bonus = base_crit_bonus
-        .add(kit_crit_bonus)?
-        .add(packet_dot_crit_bonus)?
-        .add(modifiers.crit_damage_bonus)?;
-    let base_cr = ExactFraction::from_ratio(actor_config.static_stats.crit_rate)?
-        .add(buff_stat("crit_rate_bonus")?)?;
+    let total_crit_bonus = crate::runtime_api::source_stats::crit_damage_bonus(
+        &critical,
+        &ctx.buff_stats,
+        modifiers,
+        packet
+            .semantic_tags
+            .contains(crate::characters::packet_semantics::DOT_DAMAGE_TAG),
+    )?;
+    let base_cr = ExactFraction::from_ratio(actor_config.static_stats.crit_rate)?.add(
+        ExactFraction::from_ratio(
+            ctx.buff_stats
+                .get("crit_rate_bonus")
+                .copied()
+                .unwrap_or(crate::formula::Ratio::zero()),
+        )?,
+    )?;
     let kit_cr = crate::registry::crit_rate_bonus(&critical)?;
     let gear_cr = crate::gear::crit_rate_bonus(ctx.config, &ctx.buff_stats)?;
     let proposed_cr = match packet.fixed_crit_rate {

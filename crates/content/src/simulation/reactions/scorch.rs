@@ -4,6 +4,29 @@ pub(in crate::simulation) const SCORCH_TICK_INTERVAL_US: u64 = 990_000;
 pub(in crate::simulation) const SCORCH_DURATION_US: u64 = 15_000_000;
 pub(crate) const SCORCH_STATUS_ID: &str = "ntesim.reaction.scorch";
 
+/// Scorch snapshots the owner's general and DoT bonuses, with its own fixed crit rate.
+pub(super) fn capture_crit_damage(
+    ctx: &EventContext<'_>,
+    owner: usize,
+) -> Result<ExactFraction, String> {
+    use crate::runtime_api::{CriticalContext, source_stats};
+    let state = &*ctx.state;
+    let config = &ctx.request.actors[owner];
+    let target_count = state.living_target_count();
+    let critical = CriticalContext {
+        actor: &state.actors[owner],
+        config,
+        time_us: state.current_time_us,
+        target_count,
+        packet: None,
+    };
+    let team = source_stats::team_stats(ctx.request, state, target_count)?;
+    let general = source_stats::general_modifiers(config, state, owner, team)?;
+    let buffs = super::super::hit::live_buff_stats(state, owner, &state.buffs)
+        .map_err(|error| format!("Scorch source modifiers failed: {error:?}"))?;
+    source_stats::crit_damage_bonus(&critical, &buffs.view(), &general, true)
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Application {
     New,

@@ -1,7 +1,6 @@
-use super::scorch::{Application, apply_scorch_with_application};
+use super::scorch::{Application, apply_scorch_with_application, capture_crit_damage};
 use super::{
-    EventContext, ExactFraction, GameSwitchOrigin, ReactionSnapshot, SCORCH_DURATION_US, buff_stat,
-    cycle_intensity, trace,
+    EventContext, GameSwitchOrigin, ReactionSnapshot, SCORCH_DURATION_US, cycle_intensity, trace,
 };
 use crate::simulation::GameEventPayload;
 use crate::simulation::metadata::PacketMetadata;
@@ -137,8 +136,6 @@ pub(super) fn capture_scorch(
         level: config.character_level,
         cycle_intensity: cycle_intensity(ctx, owner_index)?,
         element_key: crate::registry::get_character_descriptor_by_id(&config.character_id)?.element,
-        crit_damage: ExactFraction::from_ratio(config.static_stats.crit_damage_bonus)?
-            .add(buff_stat(ctx, owner_index, "crit_damage_bonus")?)?
-            .add(buff_stat(ctx, owner_index, "crit_damage_bonus_dot")?)?,
+        crit_damage: capture_crit_damage(ctx, owner_index)?,
     })
 }

@@ -1,4 +1,7 @@
-use crate::simulation::tests::support::{assert_completed_source, run_source};
+use crate::simulation::ExactFraction;
+use crate::simulation::tests::support::{
+    assert_completed_source, run_completed_source, run_source,
+};
 
 #[test]
 fn cycle_stacks_follow_the_living_damage_owner_and_count_each_recipient() {
@@ -85,5 +88,70 @@ fn hexed_copy_grants_a_stack_for_its_inherited_element() {
             .filter(|e| e.event_kind == "crimson_atk_stack")
             .count(),
         report.hit_receipts.len()
+    );
+}
+
+#[test]
+fn scorch_freezes_general_crit_damage_until_the_next_application() {
+    let result = run_completed_source(
+        "options duration=2 crit=fixed;
+        exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        elyms char lvl=80/80 awakening=[4] talent=1,1,1 qte=1;
+        exe add weapon=fork_exe lvl=80/80 refine=1; exe add stats ci=600;
+        target hp=100000000 def=0 resist%=0; incoming elyms at=0.5 damage=10000000;
+        active exe; sakiri swap; wait_until(1.3); exe swap; wait(2);",
+    );
+    let report = &result.report;
+    let ticks: Vec<_> = report
+        .hit_receipts
+        .iter()
+        .filter(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id == "ntesim.reaction.scorch"
+        })
+        .collect();
+    assert_eq!(ticks.len(), 2);
+    // Exe has 50% base, 48% from the Arc and 28% from its T1 passive.
+    // Only the first application captures Elyms's 20% team bonus.
+    for (hit, percent) in ticks.into_iter().zip([246, 226]) {
+        assert_eq!(hit.actor_index, 0);
+        assert_eq!(
+            hit.crit_damage,
+            hit.non_crit_damage
+                .mul(ExactFraction::new(percent, 100).unwrap())
+                .unwrap()
+        );
+    }
+}
+
+#[test]
+fn replacement_scorch_captures_the_new_owners_team_bonus() {
+    let result = run_completed_source(
+        "options duration=3 crit=fixed;
+        adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        blackbird char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
+        target hp=100000000 def=1080 resist%=0;
+        active adler; adler skill; lacrimosa swap; wait(4);",
+    );
+    let report = &result.report;
+    let tick = report
+        .hit_receipts
+        .iter()
+        .find(|hit| {
+            hit.actor_index == 2
+                && report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                    == "ntesim.reaction.scorch"
+        })
+        .unwrap();
+    let base = result.request.actors[2].static_stats.crit_damage_bonus;
+    let with_blackbird = ExactFraction::from_ratio(base)
+        .unwrap()
+        .add(ExactFraction::new(13, 10).unwrap())
+        .unwrap();
+    assert_eq!(
+        tick.crit_damage,
+        tick.non_crit_damage.mul(with_blackbird).unwrap()
     );
 }

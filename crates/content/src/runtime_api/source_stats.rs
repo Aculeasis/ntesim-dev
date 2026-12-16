@@ -82,6 +82,40 @@ pub(crate) fn team_stats(
     )
 }
 
+/// Combine party, owner and equipment effects that need no specific packet.
+pub(crate) fn general_modifiers(
+    config: &GameActorConfig,
+    state: &GameSimulatorState,
+    source: usize,
+    team: HitModifiers,
+) -> Result<HitModifiers, String> {
+    let owner = state.inspection_modifiers(config, source, team)?;
+    crate::gear::source_stats::inspection_modifiers(config, state, source, owner)
+}
+
+pub(crate) fn crit_damage_bonus(
+    critical: &super::CriticalContext<'_>,
+    buffs: &impl BuffStatsView,
+    modifiers: &HitModifiers,
+    is_dot: bool,
+) -> Result<ExactFraction, String> {
+    let bonus = |key| {
+        ExactFraction::from_ratio(
+            buffs
+                .get(key)
+                .copied()
+                .unwrap_or(crate::formula::Ratio::zero()),
+        )
+    };
+    let mut total = ExactFraction::from_ratio(critical.config.static_stats.crit_damage_bonus)?
+        .add(bonus("crit_damage_bonus")?)?
+        .add(crate::registry::crit_bonus(critical)?)?;
+    if is_dot {
+        total = total.add(bonus("crit_damage_bonus_dot")?)?;
+    }
+    total.add(modifiers.crit_damage_bonus)
+}
+
 /// Final source ATK without inventing a packet, recipient or damage category.
 pub(crate) fn live_atk(
     request: &GameScenarioRequest,

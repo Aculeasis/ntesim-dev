@@ -229,9 +229,7 @@ impl Recorder {
                 target_count,
                 packet: None,
             };
-            let general = state.inspection_modifiers(config, slot, team.clone())?;
-            let general =
-                crate::gear::source_stats::inspection_modifiers(config, state, slot, general)?;
+            let general = source_stats::general_modifiers(config, state, slot, team.clone())?;
             let next = GameCombatInspection {
                 slot,
                 atk: source_stats::live_atk(request, state, slot, &buffs, &general)?,
@@ -241,9 +239,9 @@ impl Recorder {
                     .add(crate::registry::crit_rate_bonus(&critical)?)?
                     .add(crate::gear::crit_rate_bonus(config, &buffs)?)?
                     .add(general.crit_rate_bonus)?,
-                crit_damage_bonus: adjusted(stats.crit_damage_bonus, "crit_damage_bonus")?
-                    .add(crate::registry::crit_bonus(&critical)?)?
-                    .add(general.crit_damage_bonus)?,
+                crit_damage_bonus: source_stats::crit_damage_bonus(
+                    &critical, &buffs, &general, false,
+                )?,
                 damage_bonus: adjusted(stats.damage_bonus, "damage_bonus")?
                     .add(general.damage_bonus)?,
                 counters: BTreeMap::new(),
