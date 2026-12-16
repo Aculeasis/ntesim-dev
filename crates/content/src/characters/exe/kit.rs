@@ -76,6 +76,14 @@ impl ActionPolicy for Kit {
             None
         })
     }
+    fn held_input_window(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &ActorRuntime,
+        _now: u64,
+    ) -> Option<Result<u64, String>> {
+        super::timing::held_gate(actor).map(Ok)
+    }
     fn committed_input(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,

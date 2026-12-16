@@ -309,6 +309,22 @@ impl<'a> Rotation<'a> {
         result
     }
 
+    fn guard(
+        &mut self,
+        condition: &Expression,
+        yes: &'a [Statement],
+        no: &'a [Statement],
+        host: &impl ExpressionContext,
+    ) -> Result<bool, EvaluationError> {
+        if self.pending_delay.is_some() && !self.selects_input(yes) && !self.selects_input(no) {
+            return self
+                .boundary_value(condition, host)?
+                .truthy()
+                .map_err(|message| Self::error(message, &condition.loc));
+        }
+        self.condition(condition, host)
+    }
+
     fn count(value: Value, expr: &Expression) -> Result<u64, EvaluationError> {
         value
             .number()
@@ -346,7 +362,7 @@ impl<'a> Rotation<'a> {
         self.evaluator.tick(loc)?;
         let (next, body) = match kind {
             Loop::While(condition, body) => (
-                self.condition(condition, host)?
+                self.guard(condition, body, &[], host)?
                     .then_some((Loop::While(condition, body), None)),
                 body,
             ),
@@ -466,10 +482,11 @@ impl<'a> Rotation<'a> {
                 then_branch,
                 else_branch,
             } => {
-                let branch = if self.condition(condition, host)? {
+                let otherwise = else_branch.as_deref().unwrap_or(&[]);
+                let branch = if self.guard(condition, then_branch, otherwise, host)? {
                     then_branch
                 } else {
-                    else_branch.as_deref().unwrap_or(&[])
+                    otherwise
                 };
                 self.block(branch);
             }

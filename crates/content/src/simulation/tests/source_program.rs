@@ -155,6 +155,12 @@ fn source_delay_requires_a_following_input_and_wait_keeps_its_idle_tail() {
         "repeat floor(.time) {} mint attack;",
         "for i in 0..floor(.time) {} mint attack;",
         "for i in floor(.time)..0 {} mint attack;",
+        "if .time>0 {} mint attack;",
+        "if .time>0 {if 0 {mint attack;}} mint attack;",
+        "if .time<0 {repeat 1 {break;}} mint attack;",
+        "if .time<0 {for i in 0..9007199254740991 {if i<0 {mint attack;}}} mint attack;",
+        "while .time<0 {} mint attack;",
+        "if .time<0 {wait(1);} mint attack;",
     ] {
         let result = run(&format!("mint attack; delay(20ms); {suffix}"));
         assert!(!result.report.execution_completed, "{suffix}");
@@ -182,6 +188,8 @@ fn source_delay_requires_a_following_input_and_wait_keeps_its_idle_tail() {
     for pass in [
         "delay(20ms); repeat (0 && .time) {}",
         "delay(20ms); for i in 0..(0 && .time) {}",
+        "delay(20ms); if 0 && .time {wait(1);}",
+        "delay(20ms); if .time<0 {mint attack;}",
         "for let i=0; i<1; i=i+1 {delay(20ms); break;}",
     ] {
         let result = run(&format!("{pass} mint attack;"));

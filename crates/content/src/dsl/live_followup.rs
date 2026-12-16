@@ -1,11 +1,6 @@
 //! Read-only view of control flow up to the next possible player input.
 use super::*;
 
-// Branches with a shared suffix can expand more quickly than their source.
-// A bounded preview leaves complex control to the ordinary interpreter.
-const MAX_PREVIEW_NODES: usize = 128;
-const MAX_EXPRESSION_STEPS: usize = 1024;
-
 // Future range iterations have a new read-only binding, while the
 // remaining enclosing scopes can be borrowed from the live rotation.
 #[derive(Clone, PartialEq, Eq)]
@@ -36,7 +31,7 @@ impl<'a> FollowupAction<'a> {
         host: &impl ExpressionContext,
         include: impl Fn(&str) -> bool,
     ) -> Option<Vec<(&'a str, Value)>> {
-        let mut evaluator = Evaluator::new(MAX_EXPRESSION_STEPS);
+        let mut evaluator = Evaluator::new(rotation.evaluator.remaining());
         let context = Context {
             scopes: &rotation.scopes[..self.scope.depth],
             preview_counters: &self.scope.counters,
@@ -51,54 +46,95 @@ impl<'a> FollowupAction<'a> {
     }
 }
 
+#[derive(Clone, Copy, Default)]
+enum Branch {
+    #[default]
+    Completion,
+    Deferred,
+    Action(usize),
+    Decision(usize),
+}
+
+struct Decision<'a> {
+    condition: &'a Expression,
+    scope: Scope<'a>,
+    yes: Branch,
+    no: Branch,
+}
+
+#[derive(Default)]
 pub(crate) struct ConditionalFollowup<'a> {
-    root: Branch<'a>,
+    root: Branch,
+    pub(crate) probes: BTreeMap<usize, FollowupAction<'a>>,
+    decisions: Vec<Decision<'a>>,
     pub(crate) actions: Vec<FollowupAction<'a>>,
 }
 
-enum Branch<'a> {
-    Completion,
-    Action(usize),
-    Decision {
-        condition: &'a Expression,
-        scope: Scope<'a>,
-        yes: Box<Self>,
-        no: Box<Self>,
-    },
-}
-
 impl<'a> ConditionalFollowup<'a> {
-    pub(crate) fn selected_index(
+    // When a range runs out of speculative work, collect possible openings
+    // without unrolling it. Only an exact live selection of the same input
+    // at its own gate may use one of these probes.
+    fn probe_block(&mut self, body: &'a [Statement], scope: &Scope<'a>) {
+        for statement in body {
+            match &statement.kind {
+                StatementKind::ActionList { actor, actions } => {
+                    let action = &actions[0];
+                    self.probes
+                        .entry(action.loc.offset)
+                        .or_insert_with(|| FollowupAction {
+                            actor,
+                            action,
+                            scope: scope.clone(),
+                        });
+                }
+                StatementKind::If {
+                    then_branch,
+                    else_branch,
+                    ..
+                } => {
+                    self.probe_block(then_branch, scope);
+                    if let Some(body) = else_branch {
+                        self.probe_block(body, scope);
+                    }
+                }
+                StatementKind::While { body, .. } | StatementKind::Repeat { body, .. } => {
+                    self.probe_block(body, scope);
+                }
+                StatementKind::RangeFor(loop_) => self.probe_block(&loop_.body, scope),
+                _ => {}
+            }
+        }
+    }
+
+    pub(crate) fn selected<T>(
         &self,
         rotation: &Rotation<'a>,
         host: &impl ExpressionContext,
-    ) -> Option<usize> {
-        let mut evaluator = Evaluator::new(MAX_EXPRESSION_STEPS);
-        let mut branch = &self.root;
+        output: impl FnOnce(&FollowupAction<'a>) -> T,
+    ) -> Option<T> {
+        let mut evaluator = Evaluator::new(rotation.evaluator.remaining());
+        let mut branch = self.root;
         loop {
             match branch {
                 Branch::Completion => return None,
-                Branch::Action(action) => return Some(*action),
-                Branch::Decision {
-                    condition,
-                    scope,
-                    yes,
-                    no,
-                } => {
+                Branch::Deferred => return rotation.selected_followup(host).as_ref().map(output),
+                Branch::Action(action) => return Some(output(&self.actions[action])),
+                Branch::Decision(index) => {
+                    let choice = &self.decisions[index];
                     let context = Context {
-                        scopes: &rotation.scopes[..scope.depth],
-                        preview_counters: &scope.counters,
+                        scopes: &rotation.scopes[..choice.scope.depth],
+                        preview_counters: &choice.scope.counters,
                         host,
                     };
                     branch = if evaluator
-                        .evaluate(condition, &context)
+                        .evaluate(choice.condition, &context)
                         .ok()?
                         .truthy()
                         .ok()?
                     {
-                        yes
+                        choice.yes
                     } else {
-                        no
+                        choice.no
                     };
                 }
             }
@@ -106,239 +142,378 @@ impl<'a> ConditionalFollowup<'a> {
     }
 }
 
-impl<'a> Rotation<'a> {
-    pub(crate) fn conditional_followup(&self) -> Option<ConditionalFollowup<'a>> {
-        let mut preview = Preview {
-            rotation: self,
-            evaluator: Evaluator::new(MAX_EXPRESSION_STEPS),
-            remaining: MAX_PREVIEW_NODES,
-            actions: Vec::new(),
-        };
-        let root = preview.scan(Cursor::Frames(&self.frames, self.scopes.len()))?;
-        (!matches!(root, Branch::Completion)).then_some(ConditionalFollowup {
-            root,
-            actions: preview.actions,
-        })
+// Unresolved exits are filled in when the next statement is known. A
+// boundary leaves these exits pointing at ordinary completion.
+enum Exit {
+    Root,
+    Yes(usize),
+    No(usize),
+}
+
+#[derive(Default)]
+struct LoopExits {
+    breaks: Vec<Exit>,
+    continues: Vec<Exit>,
+}
+
+impl LoopExits {
+    fn count(&self) -> usize {
+        self.breaks.len() + self.continues.len()
     }
 }
 
-#[derive(Clone, Copy)]
-enum Cursor<'stack, 'a> {
-    End,
-    Frames(&'stack [Frame<'a>], usize),
-    Statements(&'a [Statement], &'stack Scope<'a>, &'stack Self),
-    Range(
-        &'a RangeForStatement,
-        i64,
-        i64,
-        &'stack Scope<'a>,
-        &'stack Self,
-    ),
-}
-
-struct Preview<'r, 'a> {
+struct Preview<'r, 'a, H> {
+    host: Option<&'r H>,
+    work: Evaluator,
+    ranges: BTreeMap<usize, Evaluator>,
+    deferred: usize,
+    evidence: usize,
     rotation: &'r Rotation<'a>,
-    evaluator: Evaluator,
-    remaining: usize,
-    actions: Vec<FollowupAction<'a>>,
+    plan: ConditionalFollowup<'a>,
+    pending: Vec<Exit>,
+    plain_actions: BTreeMap<usize, usize>,
 }
 
-impl<'a> Preview<'_, 'a> {
-    // Lexical expressions can be resolved once. Combat observations
-    // must wait for a live input gate (or ordinary completion for bounds).
-    fn lexical(&mut self, expr: &Expression, scope: &Scope<'a>) -> Option<Value> {
+impl<'a> Rotation<'a> {
+    pub(crate) fn conditional_followup(&self) -> Option<ConditionalFollowup<'a>> {
+        self.preview(None::<&evaluate::EmptyContext>)
+    }
+
+    pub(super) fn selects_input(&self, body: &'a [Statement]) -> bool {
+        self.selects_in(body, &Scope::current(self.scopes.len()))
+    }
+
+    fn selects_in(&self, body: &'a [Statement], scope: &Scope<'a>) -> bool {
+        let mut preview = Preview::new(self, None::<&evaluate::EmptyContext>);
+        let mut exits = LoopExits::default();
+        preview.block(body, scope, &mut exits);
+        preview.evidence + exits.count() > 0
+    }
+
+    fn selected_followup(&self, host: &impl ExpressionContext) -> Option<FollowupAction<'a>> {
+        self.preview(Some(host))?.actions.pop()
+    }
+
+    fn preview(&self, host: Option<&impl ExpressionContext>) -> Option<ConditionalFollowup<'a>> {
+        let mut preview = Preview::new(self, host);
+        let mut scope = Scope::current(self.scopes.len());
+        let mut exits = LoopExits::default();
+        for frame in self.frames.iter().rev() {
+            match frame {
+                Frame::LeaveScope => scope.depth -= 1,
+                Frame::Loop {
+                    kind, exit_depth, ..
+                } => {
+                    preview.pending.append(&mut exits.continues);
+                    if !preview.pending.is_empty() {
+                        match kind {
+                            Loop::Repeat(0, _) => {}
+                            Loop::Repeat(_, body) => preview.repeat(body, &scope),
+                            Loop::RangeFor(loop_, values) => {
+                                preview.range(loop_, values.clone(), &mut scope)
+                            }
+                            Loop::While(condition, body) => {
+                                preview.while_loop(condition, body, &scope)
+                            }
+                            Loop::For(..) => preview.pending.clear(),
+                        }
+                    }
+                    scope.depth = *exit_depth;
+                    preview.pending.append(&mut exits.breaks);
+                }
+                _ if preview.pending.is_empty() => {}
+                Frame::Action(actor, action, _) => preview.action(actor, action, &scope),
+                Frame::Actions(actor, actions) => {
+                    if let Some(action) = actions.first() {
+                        preview.action(actor, action, &scope);
+                    }
+                }
+                Frame::Statements(body) => preview.block(body, &scope, &mut exits),
+            }
+            if preview.pending.is_empty() && exits.breaks.is_empty() && exits.continues.is_empty() {
+                break;
+            }
+        }
+        (!preview.plan.probes.is_empty() || !preview.plan.actions.is_empty())
+            .then_some(preview.plan)
+    }
+}
+
+impl<'r, 'a, H: ExpressionContext> Preview<'r, 'a, H> {
+    fn new(rotation: &'r Rotation<'a>, host: Option<&'r H>) -> Self {
+        Self {
+            host,
+            work: Evaluator::new(rotation.evaluator.remaining()),
+            ranges: BTreeMap::new(),
+            deferred: 0,
+            evidence: 0,
+            rotation,
+            plan: ConditionalFollowup::default(),
+            pending: vec![Exit::Root],
+            plain_actions: BTreeMap::new(),
+        }
+    }
+
+    fn link(&mut self, branch: Branch) {
+        for exit in self.pending.drain(..) {
+            match exit {
+                Exit::Root => self.plan.root = branch,
+                Exit::Yes(i) => self.plan.decisions[i].yes = branch,
+                Exit::No(i) => self.plan.decisions[i].no = branch,
+            }
+        }
+    }
+
+    fn action(&mut self, actor: &'a str, action: &'a ActionInvocation, scope: &Scope<'a>) {
+        self.evidence += 1;
+        let index = self.plan.actions.len();
+        // Repeated visits without parameters require only one gate query.
+        if action.params.is_empty() {
+            let previous = *self.plain_actions.entry(action.loc.offset).or_insert(index);
+            if previous != index {
+                self.link(Branch::Action(previous));
+                return;
+            }
+        }
+        self.plan.actions.push(FollowupAction {
+            actor,
+            action,
+            scope: scope.clone(),
+        });
+        self.link(Branch::Action(index));
+    }
+
+    fn evaluate(
+        &mut self,
+        expr: &Expression,
+        scope: &Scope<'a>,
+        host: &impl ExpressionContext,
+    ) -> Option<Value> {
         let context = Context {
             scopes: &self.rotation.scopes[..scope.depth],
             preview_counters: &scope.counters,
-            host: &evaluate::EmptyContext,
+            host,
         };
-        self.evaluator.evaluate(expr, &context).ok()
+        if self.host.is_none() && scope.counters.is_empty() {
+            return Evaluator::new(self.rotation.evaluator.remaining())
+                .evaluate(expr, &context)
+                .ok();
+        }
+        let result = self.work.evaluate(expr, &context);
+        if result
+            .as_ref()
+            .is_err_and(|e| e.code == validation::DiagnosticCode::WorkLimit)
+        {
+            self.defer();
+        }
+        result.ok()
+    }
+
+    fn defer(&mut self) {
+        self.link(Branch::Deferred);
+        self.deferred += 1;
     }
 
     fn bound(&mut self, expr: &Expression, scope: &Scope<'a>) -> Option<i64> {
-        self.lexical(expr, scope)?
+        self.evaluate(expr, scope, &evaluate::EmptyContext)?
             .number()
             .ok()?
             .to_signed_safe_integer()
             .ok()
     }
 
-    fn scan(&mut self, cursor: Cursor<'_, 'a>) -> Option<Branch<'a>> {
-        self.remaining = self.remaining.checked_sub(1)?;
-        match cursor {
-            Cursor::End => Some(Branch::Completion),
-            Cursor::Frames(frames, depth) => {
-                let Some((frame, rest)) = frames.split_last() else {
-                    return Some(Branch::Completion);
-                };
-                let tail = Cursor::Frames(rest, depth);
-                let scope = &Scope::current(depth);
-                match frame {
-                    Frame::LeaveScope => self.scan(Cursor::Frames(rest, depth - 1)),
-                    Frame::Action(actor, action, _) => Some(self.action(actor, action, scope)),
-                    Frame::Actions(actor, actions) => match actions.first() {
-                        Some(action) => Some(self.action(actor, action, scope)),
-                        None => self.scan(tail),
-                    },
-                    Frame::Statements(body) => self.scan(Cursor::Statements(body, scope, &tail)),
-                    Frame::Loop {
-                        kind: Loop::While(condition, body),
-                        ..
-                    } if starts_with_input(body) => {
-                        self.decision(condition, scope, body, &Cursor::End, tail)
-                    }
-                    Frame::Loop {
-                        kind: Loop::Repeat(0, _),
-                        ..
-                    } => self.scan(tail),
-                    Frame::Loop {
-                        kind: Loop::Repeat(_, body),
-                        ..
-                    } => {
-                        // A pass that reaches the end without an input, wait or
-                        // write sees the same state on every remaining pass.
-                        // Preview it once, then follow the enclosing scope.
-                        self.scan(Cursor::Statements(body, scope, &tail))
-                    }
-                    Frame::Loop {
-                        kind: Loop::RangeFor(loop_, values),
-                        ..
-                    } => self.scan(Cursor::Range(loop_, values.start, values.end, scope, &tail)),
-                    Frame::Loop { .. } => Some(Branch::Completion),
-                }
-            }
-            Cursor::Range(loop_, next, end, outer, tail) => {
-                if next >= end {
-                    return self.scan(*tail);
-                }
-                let mut scope = outer.clone();
-                scope.counters.push((&loop_.var_name, next));
-                let rest = Cursor::Range(loop_, next + 1, end, outer, tail);
-                self.scan(Cursor::Statements(&loop_.body, &scope, &rest))
-            }
-            Cursor::Statements(body, scope, tail) => {
-                let Some((statement, rest)) = body.split_first() else {
-                    return self.scan(*tail);
-                };
-                let rest = Cursor::Statements(rest, scope, tail);
-                if is_delay_statement(statement) {
-                    return self.scan(rest);
-                }
-                match &statement.kind {
-                    StatementKind::ActionList { actor, actions } => {
-                        Some(self.action(actor, actions.first()?, scope))
-                    }
-                    StatementKind::Repeat { count, body } => {
-                        let Some(count) = self.bound(count, scope).filter(|count| *count >= 0)
-                        else {
-                            return Some(Branch::Completion);
-                        };
-                        if count == 0 {
-                            self.scan(rest)
-                        } else {
-                            self.scan(Cursor::Statements(body, scope, &rest))
-                        }
-                    }
-                    StatementKind::RangeFor(loop_) => {
-                        let (Some(start), Some(end)) = (
-                            self.bound(&loop_.start, scope),
-                            self.bound(&loop_.end, scope),
-                        ) else {
-                            return Some(Branch::Completion);
-                        };
-                        let end = end + i64::from(loop_.inclusive);
-                        self.scan(Cursor::Range(loop_, start, end, scope, &rest))
-                    }
-                    StatementKind::If {
-                        condition,
-                        then_branch,
-                        else_branch,
-                    } if starts_with_input(then_branch)
-                        || else_branch.as_deref().is_some_and(starts_with_input) =>
-                    {
-                        let otherwise =
-                            Cursor::Statements(else_branch.as_deref().unwrap_or(&[]), scope, &rest);
-                        self.decision(condition, scope, then_branch, &rest, otherwise)
-                    }
-                    StatementKind::While { condition, body } if starts_with_input(body) => {
-                        self.decision(condition, scope, body, &Cursor::End, rest)
-                    }
-                    _ => Some(Branch::Completion),
-                }
-            }
+    fn split(&mut self, condition: &'a Expression, scope: &Scope<'a>) -> (Vec<Exit>, bool) {
+        // Lexical choices, including short-circuited reads, do not introduce
+        // observation boundaries. Only a live guard can do that.
+        let remaining = self.work.remaining();
+        let probe = FieldProbe::default();
+        let selected = self
+            .evaluate(condition, scope, &probe)
+            .and_then(|v| v.truthy().ok());
+        let live = probe.0.get();
+        if self.pending.is_empty() || (!live && selected.is_none()) {
+            self.pending.clear();
+            return (Vec::new(), false);
         }
-    }
-
-    fn action(
-        &mut self,
-        actor: &'a str,
-        action: &'a ActionInvocation,
-        scope: &Scope<'a>,
-    ) -> Branch<'a> {
-        let candidate = FollowupAction {
-            actor,
-            action,
-            scope: scope.clone(),
+        let selected = match (selected, self.host) {
+            (None, Some(host)) => {
+                // The lexical probe stopped at a live read. Charge the real
+                // expression once, including that prefix.
+                self.work = Evaluator::new(remaining);
+                let Some(value) = self
+                    .evaluate(condition, scope, host)
+                    .and_then(|v| v.truthy().ok())
+                else {
+                    self.pending.clear();
+                    return (Vec::new(), false);
+                };
+                Some(value)
+            }
+            (value, _) => value,
         };
-        let index = self
-            .actions
-            .iter()
-            .position(|known| {
-                std::ptr::eq(known.action, action) && known.scope == *scope && known.actor == actor
-            })
-            .unwrap_or_else(|| {
-                self.actions.push(candidate);
-                self.actions.len() - 1
-            });
-        Branch::Action(index)
+        let otherwise = match selected {
+            Some(true) => Vec::new(),
+            Some(false) => std::mem::take(&mut self.pending),
+            None => {
+                let index = self.plan.decisions.len();
+                self.plan.decisions.push(Decision {
+                    condition,
+                    scope: scope.clone(),
+                    yes: Branch::Completion,
+                    no: Branch::Completion,
+                });
+                self.link(Branch::Decision(index));
+                self.pending.push(Exit::Yes(index));
+                vec![Exit::No(index)]
+            }
+        };
+        (otherwise, live)
     }
 
-    fn decision(
+    fn repeat(&mut self, body: &'a [Statement], scope: &Scope<'a>) {
+        // A pass with no boundary, input or write has the same outcome on
+        // every remaining iteration.
+        let mut exits = LoopExits::default();
+        self.block(body, scope, &mut exits);
+        self.pending.append(&mut exits.continues);
+        self.pending.append(&mut exits.breaks);
+    }
+
+    fn range(
         &mut self,
-        condition: &'a Expression,
-        scope: &Scope<'a>,
-        body: &'a [Statement],
-        body_tail: &Cursor<'_, 'a>,
-        otherwise: Cursor<'_, 'a>,
-    ) -> Option<Branch<'a>> {
-        let then = Cursor::Statements(body, scope, body_tail);
-        if let Some(selected) = self.lexical(condition, scope).and_then(|v| v.truthy().ok()) {
-            return self.scan(if selected { then } else { otherwise });
+        loop_: &'a RangeForStatement,
+        values: std::ops::Range<i64>,
+        scope: &mut Scope<'a>,
+    ) {
+        let key = loop_.start.loc.offset;
+        // Each range contributes one trial allowance to the speculative
+        // walk. A later visit with new bindings can also spend the enclosing
+        // walk's remaining work. Never renew a budget per iteration.
+        // On a selected path all nested loops share the trial budget.
+        let use_local = self.host.is_none()
+            && self
+                .ranges
+                .get(&key)
+                .is_none_or(|local| local.remaining() >= self.work.remaining());
+        let outer = use_local.then(|| {
+            let inner = self
+                .ranges
+                .remove(&key)
+                .unwrap_or_else(|| Evaluator::new(self.rotation.evaluator.remaining()));
+            std::mem::replace(&mut self.work, inner)
+        });
+        let mut exits = LoopExits::default();
+        for next in values {
+            if self.pending.is_empty() {
+                break;
+            }
+            let deferred = self.deferred;
+            scope.counters.push((&loop_.var_name, next));
+            if self.work.tick(&loop_.start.loc).is_err() {
+                self.defer();
+            } else {
+                self.block(&loop_.body, scope, &mut exits);
+            }
+            if self.host.is_none() && self.deferred != deferred {
+                self.plan.probe_block(&loop_.body, scope);
+            }
+            scope.counters.pop();
+            self.pending.append(&mut exits.continues);
         }
-
-        // Exhausting the preview in one arm must not displace a simple
-        // sibling input. Reserve its first statement and a possible suffix.
-        let reserve = self.remaining.min(2);
-        self.remaining -= reserve;
-        let yes = self.scan(then).unwrap_or(Branch::Completion);
-        self.remaining += reserve;
-        let no = self.scan(otherwise).unwrap_or(Branch::Completion);
-        Some(Branch::Decision {
-            condition,
-            scope: scope.clone(),
-            yes: Box::new(yes),
-            no: Box::new(no),
-        })
+        self.pending.append(&mut exits.breaks);
+        if let Some(outer) = outer {
+            self.ranges
+                .insert(key, std::mem::replace(&mut self.work, outer));
+        }
     }
-}
 
-fn starts_with_input(body: &[Statement]) -> bool {
-    let Some(statement) = body.first() else {
-        return false;
-    };
-    match &statement.kind {
-        StatementKind::ActionList { .. } => true,
-        StatementKind::If {
-            then_branch,
-            else_branch,
-            ..
-        } => {
-            starts_with_input(then_branch) || else_branch.as_deref().is_some_and(starts_with_input)
+    fn while_loop(&mut self, condition: &'a Expression, body: &'a [Statement], scope: &Scope<'a>) {
+        let mut exits = LoopExits::default();
+        let (otherwise, live) = self.split(condition, scope);
+        let evidence = self.evidence;
+        self.block(body, scope, &mut exits);
+        // A true pass without a boundary or input would spin in place.
+        self.pending = otherwise;
+        if live
+            && evidence == self.evidence
+            && exits.count() == 0
+            && (self.host.is_none() || !self.rotation.selects_in(body, scope))
+        {
+            self.pending.clear();
         }
-        StatementKind::While { body, .. } | StatementKind::Repeat { body, .. } => {
-            starts_with_input(body)
+        self.pending.append(&mut exits.breaks);
+    }
+
+    fn block(&mut self, body: &'a [Statement], scope: &Scope<'a>, exits: &mut LoopExits) {
+        for statement in body {
+            if self.pending.is_empty() {
+                return;
+            }
+            if (self.host.is_some() || !scope.counters.is_empty())
+                && self.work.tick(&statement.loc).is_err()
+            {
+                self.defer();
+                return;
+            }
+            match &statement.kind {
+                StatementKind::ActionList { actor, actions } => {
+                    self.action(actor, &actions[0], scope)
+                }
+                StatementKind::Repeat { count, body } => match self.bound(count, scope) {
+                    Some(0) => {}
+                    Some(n) if n > 0 => self.repeat(body, scope),
+                    _ => self.pending.clear(),
+                },
+                StatementKind::RangeFor(loop_) => {
+                    match (
+                        self.bound(&loop_.start, scope),
+                        self.bound(&loop_.end, scope),
+                    ) {
+                        (Some(start), Some(end)) => self.range(
+                            loop_,
+                            start..end + i64::from(loop_.inclusive),
+                            &mut scope.clone(),
+                        ),
+                        _ => self.pending.clear(),
+                    }
+                }
+                StatementKind::If {
+                    condition,
+                    then_branch,
+                    else_branch,
+                } => {
+                    let (mut otherwise, live) = self.split(condition, scope);
+                    let alternative = if self.pending.is_empty() {
+                        then_branch.as_slice()
+                    } else {
+                        else_branch.as_deref().unwrap_or(&[])
+                    };
+                    let evidence = self.evidence + exits.count();
+                    self.block(then_branch, scope, exits);
+                    if let Some(body) = else_branch {
+                        std::mem::swap(&mut self.pending, &mut otherwise);
+                        self.block(body, scope, exits);
+                    }
+                    self.pending.append(&mut otherwise);
+                    // The live guard itself was an observation if neither
+                    // arm could choose an input or a loop transfer.
+                    if live
+                        && evidence == self.evidence + exits.count()
+                        && (self.host.is_none() || !self.rotation.selects_in(alternative, scope))
+                    {
+                        self.pending.clear();
+                    }
+                }
+                StatementKind::While { condition, body } => self.while_loop(condition, body, scope),
+                StatementKind::Break => {
+                    exits.breaks.append(&mut self.pending);
+                }
+                StatementKind::Continue => {
+                    exits.continues.append(&mut self.pending);
+                }
+                _ if is_delay_statement(statement) => self.evidence += 1,
+                _ => self.pending.clear(),
+            }
         }
-        StatementKind::RangeFor(loop_) => starts_with_input(&loop_.body),
-        _ => is_delay_statement(statement),
     }
 }

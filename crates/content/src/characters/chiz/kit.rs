@@ -116,6 +116,14 @@ impl ActionPolicy for Kit {
     ) -> Result<Option<u64>, String> {
         Ok(super::barren::recovery(actor, ability, input))
     }
+    fn held_input_window(
+        &self,
+        _request: &GameScenarioRequest,
+        actor: &ActorRuntime,
+        _now: u64,
+    ) -> Option<Result<u64, String>> {
+        super::clock::normal_gate(actor).map(Ok)
+    }
     fn committed_input(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,

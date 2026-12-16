@@ -53,6 +53,26 @@ fn source_guarded_repeat_fallthrough_uses_the_next_input_gate() {
         "blackbird attack; if .time>0 {blackbird skill;} else {repeat .target.hp {wait(1);}}",
         "repeat 2 { if .time==0 {blackbird attack;} } blackbird skill;",
         "repeat 256 { if .time==0 {blackbird attack;} } blackbird skill;",
+        "for i in 0..256 {if .time==0 && i==0 {blackbird attack;}} blackbird skill;",
+        "blackbird attack; for i in 0..2100 {if i==2099 {blackbird skill;}}",
+        "blackbird attack; if 0 && .time {wait(1);} blackbird skill;",
+        "blackbird attack; if .time>0 {repeat 0 {wait(1);} blackbird skill;}",
+        "blackbird attack; if .time<0 {for i in 0..9007199254740991 {if i<0 {blackbird attack;}}}
+         else {repeat 1 {delay(0); blackbird skill;}}",
+        "repeat 2 {blackbird attack; break;} blackbird skill;",
+        "for i in 0..2 {
+            if i==0 {blackbird attack; continue;}
+            repeat 2 {break;} blackbird skill;
+        }",
+        "let i=1; for let i=0; i<1; i=i+1 {blackbird attack; break;}
+         if i==1 {blackbird skill;}",
+        "blackbird attack; for i in 0..9007199254740991 {
+            if i>1 {break;}
+            if (.time<0 && i==0) || (.time>=362777us && i==1) {
+                if .time<0 {blackbird attack;}
+                for j in 0..(20000-12000*i) {if j==7999 && i==1 {blackbird skill;}}
+            }
+        }",
         "repeat 2 {
             if .time>0 {blackbird skill;}
             else {repeat 3 { if .time==0 {blackbird attack;} }}
@@ -79,6 +99,41 @@ fn source_guarded_repeat_fallthrough_uses_the_next_input_gate() {
         completed(&result);
         let skill = result.request.actions.last().unwrap();
         assert_eq!(skill.timestamp_us(), expected, "{boundary}");
+    }
+}
+
+#[test]
+fn nested_guard_preserves_the_authored_hold_gate_after_a_large_alternative() {
+    let result = run(&source(
+        "blackbird attack; for i in 0..3 {
+            if (.time<0 && i<2) || (.time>=214249us && i==2) {
+                if .time<0 {blackbird attack;}
+                for j in 0..(20000-19964*floor(i/2)) {
+                    if j==35 && i==2 {blackbird attack[hold=200ms*(i+1)*(j+1)/108];}
+                }
+            }
+        }",
+    ));
+    completed(&result);
+    assert_eq!(result.request.actions[1].timestamp_us(), 214_249);
+}
+
+#[test]
+fn observation_boundaries_and_impossible_inputs_do_not_open_a_gate() {
+    for next in [
+        "if .time>0 {} blackbird skill;",
+        "if .time<0 {repeat 1 {break;}} blackbird skill;",
+        "if .time<0 {for i in 0..9007199254740991 {if i<0 {blackbird attack;}}} blackbird skill;",
+        "if .time<0.4 {wait(0);} else {
+            for i in 0..1 {if i==99 {blackbird attack;}} blackbird skill;
+        }",
+        "if .time<0.4 {wait(0);} else {blackbird skill;} blackbird attack;",
+        "if .time<0 {for i in 0..9007199254740991 {}}
+         else {if .time<0.4 {wait(0);} else {blackbird skill;} blackbird attack;}",
+    ] {
+        let result = run(&source(&format!("blackbird attack; {next}")));
+        completed(&result);
+        assert_eq!(result.occurrences[1].started_us, 785_620, "{next}");
     }
 }
 

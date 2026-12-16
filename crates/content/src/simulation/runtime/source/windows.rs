@@ -83,7 +83,6 @@ impl Trial<'_> {
             RotationTiming::Normal => continuation,
             RotationTiming::FullRecovery => Continuation::Recovery,
         };
-        let current_owner = self.program.config.actors[actor].name.as_str();
         let (following, guarded) = match &continuation {
             Continuation::Authored(rotation) if window.is_none() => {
                 if let Some(action) = rotation.following_action() {
@@ -94,6 +93,7 @@ impl Trial<'_> {
             }
             _ => (None, None),
         };
+        let mut probe = Vec::new();
         while self.execution.success && self.execution.execution_completed {
             if self.execution.all_targets_defeated() || self.time_completed() {
                 break;
@@ -124,23 +124,13 @@ impl Trial<'_> {
                                 actors: &self.program.config.actors,
                                 options: &self.program.config.options,
                             };
-                            let deadline = |action: &FollowupAction<'_>| {
-                                self.next_input_deadline(
-                                    actor,
-                                    NextAction::from_followup(
-                                        current_owner,
-                                        action,
-                                        rotation,
-                                        &host,
-                                    ),
-                                    full,
-                                )
-                            };
                             match &guarded {
-                                Some(guarded) => {
-                                    self.guarded_deadline(guarded, rotation, &host, full, deadline)?
-                                }
-                                None => following.as_ref().map_or(Ok(full), deadline)?,
+                                Some(guarded) => self.guarded_deadline(
+                                    actor, guarded, rotation, &host, full, &mut probe,
+                                )?,
+                                None => following.as_ref().map_or(Ok(full), |action| {
+                                    self.followup_deadline(actor, action, rotation, &host, full)
+                                })?,
                             }
                         }
                     }
@@ -148,20 +138,24 @@ impl Trial<'_> {
             };
             let startup_deadline =
                 crate::gear::arc::Arc::startup_recovery_deadline(runtime, now).unwrap_or(now);
-            let deadline = crate::simulation::pause::player_input_deadline(
+            let released = crate::simulation::pause::player_input_deadline(
                 &self.execution.state,
                 deadline.max(startup_deadline),
             )?;
-            if deadline <= now {
+            if released <= now {
                 break;
             }
-            // A contact can add hitlag or an interruption can end recovery.
-            // Recompute only after actual queued events or the native gate.
-            let next = self
+            // An actual event or a release permits a new choice at an open
+            // gate even if it coincides with a speculative probe.
+            let event = self
                 .execution
                 .queue
                 .peek()
-                .map_or(deadline, |event| event.time_us.max(now).min(deadline));
+                .map(|event| event.time_us.max(now));
+            if released != deadline || event.is_some_and(|at| at <= released) {
+                probe.clear();
+            }
+            let next = event.map_or(released, |at| at.min(released));
             self.advance(next)?;
         }
         Ok(())
@@ -190,38 +184,114 @@ impl Trial<'_> {
             .unwrap_or(full))
     }
 
+    fn followup_deadline<'a>(
+        &self,
+        actor: usize,
+        action: &FollowupAction<'a>,
+        rotation: &Rotation<'a>,
+        host: &Observation<'_>,
+        full: u64,
+    ) -> Result<u64, String> {
+        let owner = self.program.config.actors[actor].name.as_str();
+        self.next_input_deadline(
+            actor,
+            NextAction::from_followup(owner, action, rotation, host),
+            full,
+        )
+    }
+
     fn guarded_deadline<'a>(
         &self,
+        actor: usize,
         guarded: &ConditionalFollowup<'a>,
         rotation: &Rotation<'a>,
         host: &Observation<'_>,
         full: u64,
-        input_deadline: impl Fn(&FollowupAction<'a>) -> Result<u64, String>,
+        probe: &mut Vec<usize>,
     ) -> Result<u64, String> {
         let now = self.execution.state.current_time_us;
         let release = crate::simulation::pause::player_input_deadline(&self.execution.state, 0)?;
         if release > now {
+            probe.clear();
             return Ok(release);
         }
         let mut pending = if full <= now { u64::MAX } else { full };
-        let mut selected = None;
-        let mut selection =
-            || *selected.get_or_insert_with(|| guarded.selected_index(rotation, host));
-        for (index, action) in guarded.actions.iter().enumerate() {
-            let deadline = input_deadline(action).unwrap_or(full);
+        let mut open = full <= now || !guarded.probes.is_empty();
+        let gate = |action: &FollowupAction<'a>| {
+            self.followup_deadline(actor, action, rotation, host, full)
+                .unwrap_or(full)
+        };
+        for action in &guarded.actions {
+            let deadline = gate(action);
             if deadline > now {
                 pending = pending.min(deadline);
-            } else if selection() == Some(index) {
-                return Ok(deadline);
+            } else {
+                open = true;
             }
         }
-        // A selected future gate is already included in pending. Completion is
-        // the only open choice that has no candidate in the loop.
-        Ok(if full <= now && selection().is_none() {
-            full
-        } else {
-            pending
-        })
+        // A selected path cut off during speculation gets a fresh pass.
+        // Its actual scoped deadline can be absent from the precomputed set.
+        if open {
+            let selected = guarded.selected(rotation, host, |action| {
+                (gate(action), action.action.loc.offset)
+            });
+            match selected {
+                Some((deadline, _)) if deadline > now => pending = pending.min(deadline),
+                Some((deadline, site))
+                    if probe.is_empty() || (deadline == now && probe.contains(&site)) =>
+                {
+                    return Ok(deadline);
+                }
+                None if full <= now => return Ok(full),
+                _ => {}
+            }
+        }
+        probe.clear();
+        let proven = pending;
+        for (&site, action) in &guarded.probes {
+            let mut consider = |at: u64| {
+                if now < at && at < proven && at <= pending {
+                    if at < pending {
+                        probe.clear();
+                        pending = at;
+                    }
+                    probe.push(site);
+                }
+            };
+            consider(gate(action));
+            // An unvisited counter can change which form of a button is
+            // selected. Check the owner's other openings, without admitting
+            // any input or assuming a value for its parameters.
+            if action.actor == self.program.config.actors[actor].name {
+                self.probe_variants(actor, action, consider);
+            }
+        }
+        Ok(pending)
+    }
+
+    fn probe_variants(
+        &self,
+        actor: usize,
+        action: &FollowupAction<'_>,
+        mut consider: impl FnMut(u64),
+    ) {
+        let name = &action.action.action;
+        for (parameter, _) in &action.action.params {
+            let alternative = match parameter.as_str() {
+                "hold" => self.input_window(actor, SourceActionWindow::Hold).ok(),
+                "back" => self
+                    .input_recovery(actor, name, None, Some(GameDashDirection::Back))
+                    .ok()
+                    .flatten(),
+                _ => continue,
+            };
+            if let Some(at) = alternative {
+                consider(at);
+            }
+            if let Ok(Some(at)) = self.input_recovery(actor, name, None, None) {
+                consider(at);
+            }
+        }
     }
 
     fn input_window(&self, actor: usize, window: SourceActionWindow) -> Result<u64, String> {

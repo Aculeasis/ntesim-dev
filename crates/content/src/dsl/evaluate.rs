@@ -119,6 +119,10 @@ impl Evaluator {
         self.initial_budget - self.remaining_nodes
     }
 
+    pub(super) fn remaining(&self) -> usize {
+        self.remaining_nodes
+    }
+
     pub(super) fn tick(&mut self, loc: &SourceLocation) -> Result<(), EvaluationError> {
         if self.remaining_nodes == 0 {
             return Err(EvaluationError {
