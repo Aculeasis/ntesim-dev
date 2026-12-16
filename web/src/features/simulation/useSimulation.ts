@@ -73,7 +73,9 @@ export function useSimulation() {
     }));
     try {
       const runner = controller();
-      if (!retained) runner.setWorkerCount(workers);
+      // Imported prefixes can follow a completed run with its Worker still alive.
+      if (retained) runner.terminateWorker();
+      else runner.setWorkerCount(workers);
       const final = await runner.execute(
         'SIMULATE_NTE',
         { source, resume: retained },

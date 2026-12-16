@@ -1,6 +1,4 @@
-import assert from "node:assert/strict";
-
-// The compact UI has no Resume button; exercise its existing Worker contract.
+// Exercise the Worker's rejection of a stale compiled artifact.
 export async function resumeInBrowser(page, serverUrl, artifacts, retained) {
   const workerFile = Object.keys(artifacts).find((file) =>
     /\/worker-.*\.js$/.test(file),
@@ -44,24 +42,4 @@ export async function resumeInBrowser(page, serverUrl, artifacts, retained) {
       retained,
     },
   );
-}
-
-export async function importResumedReport(page, prefix, response) {
-  assert.equal(response.type, "SUCCESS");
-  await page.locator("#tools-btn").click();
-  await page.locator("#import-report-input").setInputFiles({
-    name: "resumed.json",
-    mimeType: "application/json",
-    buffer: Buffer.from(
-      JSON.stringify({
-        schema_version: 1,
-        ...response.result,
-        source: prefix.source,
-        cancelled: false,
-        failure: null,
-        failed_trial: null,
-      }),
-    ),
-  });
-  await page.locator("#tools-dialog").waitFor({ state: "hidden" });
 }

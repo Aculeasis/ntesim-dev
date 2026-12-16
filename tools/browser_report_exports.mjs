@@ -15,7 +15,7 @@ async function downloadFormat(page, format, output) {
     buffer: fs.readFileSync(await file.path()),
   };
 }
-async function importReport(page, payload, success = true) {
+export async function importReport(page, payload, success = true) {
   const executions = await page.evaluate(
     () => window.__browserAudit.executionRequests,
   );

@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { resumeInBrowser, importResumedReport } from "./browser_resume.mjs";
-import { portableReportAcceptance } from "./browser_report_exports.mjs";
+import { resumeInBrowser } from "./browser_resume.mjs";
+import {
+  importReport,
+  portableReportAcceptance,
+} from "./browser_report_exports.mjs";
 import { teamListBusyAcceptance } from "./browser_team_list.mjs";
 import {
   completed,
@@ -192,18 +195,15 @@ export async function verifyTrialLifecycle({
   const prefix = await exported(page);
   assert.ok(prefix.samples.length > 0 && prefix.samples.length < 1000);
   const workers = await page.evaluate(() => window.__browserAudit.workers);
-  await source(page, small + "\n# changed editor draft");
-  await page.locator("#tab-results").click();
+  const edited = small.replace("seed=42", "seed=84");
+  await source(page, edited);
   const resumeStarted = performance.now();
-  const resumedResponse = await resumeInBrowser(
-    page,
-    server.url,
-    receipt.artifacts,
-    prefix,
-  );
-  await importResumedReport(page, prefix, resumedResponse);
+  const resume = page.getByRole("button", { name: "Resume", exact: true });
+  await resume.click();
   await completed(page);
   const resumed = await exported(page);
+  assert.equal(await page.locator("#script-input").inputValue(), edited);
+  assert.equal(await resume.count(), 0);
   assert.deepEqual(resumed.samples, full.samples);
   assert.deepEqual(resumed.aggregate.metrics, full.aggregate.metrics);
   assert.equal(resumed.source, small);
@@ -218,6 +218,15 @@ export async function verifyTrialLifecycle({
   receipt.checks.push(
     "Stop retains a strict delivered prefix; fresh Worker resume matches uninterrupted seeds/statistics and ignores the edited draft",
   );
+  await importReport(page, {
+    name: "stopped.json",
+    buffer: Buffer.from(JSON.stringify(prefix)),
+  });
+  const warm = await page.evaluate(() => window.__browserAudit.workers);
+  await resume.click();
+  await completed(page);
+  assert.ok((await page.evaluate(() => window.__browserAudit.workers)) > warm);
+  assert.deepEqual((await exported(page)).samples, full.samples);
   // Simulate a saved compiled artifact from stale assets without changing production code.
   // Reuse the verified incomplete prefix instead of racing another short run.
   const stalePrefix = structuredClone(prefix);

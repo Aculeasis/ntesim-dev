@@ -21,7 +21,15 @@ function stageLabel(run: SimulationState) {
   if (status === 'stopped') return tr('Simulation stopped · {0}', counts);
   return status === 'partial' ? tr('Partial results · {0}', counts) : tr('Completed {0}', counts);
 }
-export function RunProgress({ run, onRetry }: { run: SimulationState; onRetry?: () => void }) {
+export function RunProgress({
+  run,
+  onRetry,
+  onResume,
+}: {
+  run: SimulationState;
+  onRetry?: () => void;
+  onResume?: () => void;
+}) {
   if (run.status === 'idle') return null;
   return (
     <div
@@ -35,6 +43,7 @@ export function RunProgress({ run, onRetry }: { run: SimulationState; onRetry?: 
           {stageLabel(run)}
         </strong>
         {run.failure && onRetry && <button onClick={onRetry}>{tr('Retry run')}</button>}
+        {onResume && <button onClick={onResume}>{tr('Resume')}</button>}
         <span id="run-clock">
           {run.result
             ? tr(
