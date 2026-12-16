@@ -1,6 +1,15 @@
 use super::*;
 use crate::simulation::tests::support::run_completed_source;
 
+fn playback_time(report: &GameScenarioReport) -> u64 {
+    report
+        .trace
+        .iter()
+        .find(|e| e.event_kind == "hotori_replay_dispatch")
+        .unwrap()
+        .time_us
+}
+
 #[test]
 fn elyms_replays_the_recorded_redirect_with_live_optical_illusion() {
     for (setup, awakening, skill) in [
@@ -20,12 +29,7 @@ fn elyms_replays_the_recorded_redirect_with_live_optical_illusion() {
             wait(90);"
         ));
         let report = &result.report;
-        let dispatch = report
-            .trace
-            .iter()
-            .find(|e| e.event_kind == "hotori_replay_dispatch")
-            .unwrap()
-            .time_us;
+        let dispatch = playback_time(report);
         let primary = format!("GE_Player_Elyms_{skill}_Damage");
         let hits: Vec<_> = report
             .hit_receipts
@@ -55,6 +59,87 @@ fn elyms_replays_the_recorded_redirect_with_live_optical_illusion() {
                     .unwrap()
             );
         }
+        super::super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn akane_replays_the_synced_variant_and_target_without_a_second_payment() {
+    for (input, expected) in [
+        ("target=t1", &[(429_237, 1)][..]),
+        ("hold=0.3s,target=t1", &[(1_004_348, 0), (1_004_348, 1)][..]),
+    ] {
+        let result = run_completed_source(&format!(
+            "options duration=85 crit=fixed;
+            hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            akane char lvl=80/80 awakening=6 talent=8,8,8 qte=8 start_string_energy=30;
+            target hp=1000000000 def=0 resist%=0; target hp=1000000000 def=0 resist%=0;
+            active akane; akane skill[{input}]; wait_until(2.5);
+            hotori swap; hotori skill; akane swap; akane skill[target=t0]; akane attack;
+            wait(2); hotori swap; let saved = .akane.res.string; wait(32);
+            hotori burst; wait(16);
+            if .akane.res.string != saved {{ let fail = 1 / 0; }}
+            wait(90);"
+        ));
+        let report = &result.report;
+        let dispatch = playback_time(report);
+        let hits: Vec<_> = report
+            .hit_receipts
+            .iter()
+            .filter(|h| {
+                h.time_us >= dispatch
+                    && report.hit_metadata(h).unwrap().packet.damage_effect_id
+                        == "GE_Player_Akane_UpgradeSkill_Damage"
+            })
+            .map(|h| (h.time_us - dispatch, h.target_index))
+            .collect();
+        assert_eq!(hits, expected);
+        super::super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn blackbird_replays_evolved_actions_after_the_original_permission_or_form_ends() {
+    for (setup, recorded, follow_up, effect, count) in [
+        (
+            "blackbird attack:5;",
+            "blackbird swap; blackbird skill; wait(2);",
+            "",
+            "GE_Player_BlackBird_Evolve_Skill_Damage",
+            8,
+        ),
+        // The second N5 grants a fresh permission for the real owner.
+        (
+            "blackbird attack:5;",
+            "blackbird swap; blackbird skill; blackbird attack:5; wait(2);",
+            "blackbird swap; blackbird skill;",
+            "GE_Player_BlackBird_Evolve_Skill_Damage",
+            12,
+        ),
+        (
+            "wait_until(6);",
+            "wait(1.2); lacrimosa swap; wait(1.1); blackbird swap; wait(25);",
+            "",
+            "GE_Player_BlackBird_Evolve_QTE_Damage",
+            2,
+        ),
+    ] {
+        let result = run_completed_source(&format!(
+            "options duration=105 crit=fixed;
+            hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+            lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
+            target hp=1000000000 def=0 resist%=0; active blackbird;
+            blackbird burst; {setup} hotori swap; hotori skill; {recorded}
+            hotori swap; wait(18); hotori burst; wait(16); {follow_up} wait(110);"
+        ));
+        let report = &result.report;
+        let hits = report
+            .hit_receipts
+            .iter()
+            .filter(|h| report.hit_metadata(h).unwrap().packet.damage_effect_id == effect)
+            .count();
+        assert_eq!(hits, count, "{effect}");
         super::super::assert_native_replay(&result);
     }
 }

@@ -24,6 +24,13 @@ pub(crate) enum Mode {
     },
 }
 
+#[derive(Clone, Debug)]
+struct SyncedCast {
+    // Overtone retains its marked target. Reverb uses the area montage.
+    overtone_target: Option<usize>,
+    paid: bool,
+}
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
     pub(crate) breakthrough: u32,
@@ -31,7 +38,7 @@ pub(crate) struct State {
     pub(crate) normal_started_us: Option<u64>,
     pub(crate) string_energy: u8,
     pub(crate) string_awarded_commands: BTreeSet<CastId>,
-    pub(crate) synced_settled_commands: BTreeSet<CastId>,
+    synced_casts: BTreeMap<usize, SyncedCast>,
     pub(crate) mode: Mode,
     pub(crate) mode_generation: u64,
     pub(crate) rhythm_wave_ready_at_us: u64,
@@ -530,12 +537,25 @@ fn cast_normal(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
 
 fn cast_skill(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
     let kind = if packet == "GE_Player_Akane_UpgradeSkill_Damage" {
-        let overtone_target = {
-            let state = ctx.actor.character.akane()?;
-            if !state.can_redirect_skill(ctx.time_us) {
-                return Err("Synced Resonance requires 30 String Energy and active mode".into());
-            }
-            state.overtone_target(ctx.time_us)
+        let overtone_target = if ctx.is_playback() {
+            ctx.actor
+                .character
+                .akane()?
+                .synced_casts
+                .get(&ctx.command_index)
+                .ok_or("missing recorded Synced Resonance variant")?
+                .overtone_target
+        } else {
+            let state = ctx.actor.character.akane_mut()?;
+            let overtone_target = state.overtone_target(ctx.time_us);
+            state.synced_casts.insert(
+                ctx.command_index,
+                SyncedCast {
+                    overtone_target,
+                    paid: false,
+                },
+            );
+            overtone_target
         };
         if let Some(marked) = overtone_target {
             let target = if ctx.targets.get(marked).is_some_and(|t| t.hp_current > 0) {
@@ -700,15 +720,24 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         "GE_Player_Akane_Skill_Damage" => 6,
         "GE_Player_Akane_Skill2_Damage" => 6,
         "GE_Player_Akane_UpgradeSkill_Damage" => {
-            let config = ctx.config;
-            let cast = ctx.queue.cast_id(ctx.actor_index, ctx.command_index);
-            let r6 = config.awakening.has_resonance_6();
+            if ctx
+                .queue
+                .cast_id(ctx.actor_index, ctx.command_index)
+                .playback
+            {
+                return Ok(());
+            }
             let state = ctx.actor.character.akane_mut()?;
-            if state.synced_settled_commands.insert(cast) {
+            let cast = state
+                .synced_casts
+                .get_mut(&ctx.command_index)
+                .ok_or("missing Synced Resonance cast")?;
+            if !cast.paid {
+                cast.paid = true;
                 state.string_energy = state
                     .string_energy
                     .saturating_sub(PARAMETERS.max_string_energy);
-                if r6 {
+                if ctx.config.awakening.has_resonance_6() {
                     state.string_energy = state
                         .string_energy
                         .saturating_add(PARAMETERS.r6_string_refund)

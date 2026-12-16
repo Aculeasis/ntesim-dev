@@ -54,7 +54,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 .into(),
         );
     }
-    if evolved && !super::form::active(ctx.actor) {
+    if evolved && !ctx.is_playback() && !super::form::active(ctx.actor) {
         return Err("Blackbird evolved QTE requires active transformation form".into());
     }
     ctx.scope_primary_aoe(packet)?;

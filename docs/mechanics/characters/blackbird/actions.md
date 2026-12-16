@@ -98,6 +98,10 @@ A6 birds are suppressed in form.
 Natural or death cleanup retains resources/cooldowns and committed packet identity.
 While the form is active, a qualified switch uses the evolved QTE. The [Support test](../../../../crates/content/src/simulation/tests/blackbird_evolved_secondary.rs) checks the selected packet and the absence of the ordinary B4 marker.
 
+[Hotori's playback](../hotori/time-stop-resource-and-cooldown.md) keeps the recorded
+evolved Skill or Support variant even after transformation ends. A replayed
+Skill leaves any new permission available for the next player input.
+
 Rust tests independently check timing coordinates, hit-pause, 100 energy spend,
 A2/A4/A6/R3 effects, off-field pausing/resuming, and input/Support guards. The
 native [fixture](../../../../examples/blackbird-form-cycles.nte) checks 9-hit

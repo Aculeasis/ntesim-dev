@@ -224,6 +224,7 @@ The current `DamageTriggerActorDataTable` includes the following rows. Times are
    - Under `Overtone`: deals single-target `UpgradeSkill_Damage + Upskill_Short_CoefAdd` (`1125.0%` Lv1 / `2248.89%` Lv10).
    - Under `Reverb Field`: deals AoE `UpgradeSkill_Damage` (`1012.5%` Lv1 / `2024.0%` Lv10) to all enemies in the field.
    - Consumes `30` String Energy **on hit** (0 if missed); preserves the existing `Overtone` or `Reverb Field` without refreshing its remaining 25 s timer.
+   - [Hotori's playback](../hotori/time-stop-resource-and-cooldown.md) retains the recorded single-target mark or area attack. The Overtone ratio bonus checks the live mode on contact. Playback spends no String Energy and receives no R6 refund.
    - **R6 settlement order (critical):** On montage (`Proskill_1`: `Skill.1` at `0.423777s` before `Skill.1_1` at `0.429237s`; `Proskill_2`: `Skill.1` at `0.938194s` before `Display.2` at `1.004348s`), `Skill.1` fires before impact. With `R6`, the `10` String Energy refund **must** be settled after `30` energy is spent on a successful hit (`30 -> 0 -> 10`, not capped as `min(30 + 10, 30) - 30 = 0`), and must not grant `+10` if `Synced Resonance` misses; `R6` also grants `+64%` Crit DMG (`CritDamageBase`) for `25.0s`.
 
 4. **`Sonic Boom` Two-Stage Ultimate, Passives, and Out-of-Combat Energy Regen:**

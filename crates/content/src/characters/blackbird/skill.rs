@@ -228,23 +228,20 @@ fn cast_children(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 fn cast_evolve_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !super::form::active(ctx.actor) {
-        return Err("Blackbird Evolve Skill requires active transformation form".into());
+    // Form and permission are checked at player admission. Playback leaves
+    // any permission earned since the recording for the next real input.
+    if !ctx.is_playback() {
+        ctx.actor
+            .character
+            .blackbird_mut()?
+            .skill_permission_until_us = None;
+        ctx.actor.ability_cooldowns.insert(
+            ctx.ability_id.into(),
+            ctx.time_us
+                .checked_add(1_000_000)
+                .ok_or("cooldown overflow")?,
+        );
     }
-    let state = ctx.actor.character.blackbird_mut()?;
-    if state
-        .skill_permission_until_us
-        .is_none_or(|until| ctx.time_us > until)
-    {
-        return Err("Blackbird Evolve Skill requires active skill permission".into());
-    }
-    state.skill_permission_until_us = None;
-    ctx.actor.ability_cooldowns.insert(
-        ctx.ability_id.into(),
-        ctx.time_us
-            .checked_add(1_000_000)
-            .ok_or("cooldown overflow")?,
-    );
     if ctx.config.awakening.has_effect(2) {
         crate::runtime_api::increment_sequence(ctx.sequence)?;
         ctx.queue
