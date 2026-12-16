@@ -1,4 +1,6 @@
+use crate::callbacks::ContentEvent;
 use crate::simulation::GameScenarioRequest;
+use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 
 pub(crate) fn execute_owner(
     request: &GameScenarioRequest,
@@ -32,94 +34,95 @@ pub(crate) fn intercept_fatal_hit(
     ctx: &mut crate::runtime_api::IncomingHpContext<'_>,
     vitals: &mut ntesim_core::state::VitalState,
 ) -> Result<bool, String> {
-    if !matches!(&ctx.state.actors[ctx.actor_index].character, crate::characters::RuntimeState::Baicang(field) if field.domain_start_us <= ctx.state.current_time_us && field.domain_until_us > ctx.state.current_time_us)
-    {
-        return Ok(false);
-    }
     let now_us = ctx.state.current_time_us;
     let actor_index = ctx.actor_index;
     let hp_before = ctx.hp_before;
     let residual = ctx.residual;
-    let (generation, old_end, was_armed) = {
-        let baicang = ctx.state.actors[actor_index].character.baicang_mut()?;
-        if baicang.fatal_hit_armed {
-            baicang.fatal_hit_armed = false;
-            baicang.fatal_hit_debt_total = baicang.fatal_hit_debt_total.saturating_add(residual);
-            let old_end = baicang.domain_until_us;
-            let shortened_end = now_us.saturating_add(3_000_000);
-            baicang.domain_until_us = old_end.min(shortened_end);
-            (baicang.domain_generation, old_end, true)
-        } else {
-            (0, 0, false)
-        }
-    };
-    if was_armed {
-        let shortened_end = now_us.saturating_add(3_000_000);
-        vitals
-            .settle_hp_damage(hp_before.saturating_sub(1))
-            .map_err(|e| format!("settle HP failed: {e:?}"))?;
+    let field = ctx.state.actors[actor_index].character.baicang_mut()?;
+    if !field.fatal_hit_armed || now_us < field.domain_start_us || now_us >= field.domain_until_us {
+        return Ok(false);
+    }
+    field.fatal_hit_armed = false;
+    field.fatal_hit_debt_total = field.fatal_hit_debt_total.saturating_add(residual);
+    field.domain_until_us = field.domain_until_us.min(now_us.saturating_add(3_000_000));
+    let end = field.domain_until_us;
+    let generation = field.domain_generation;
+    vitals
+        .settle_hp_damage(hp_before.saturating_sub(1))
+        .map_err(|e| format!("settle HP failed: {e:?}"))?;
 
-        if shortened_end < old_end {
-            crate::runtime_api::increment_sequence(ctx.sequence)?;
-            ctx.queue
-                .push(crate::simulation::events::ScheduledGameEvent {
-                    time_us: shortened_end,
-                    priority: ntesim_core::execution::CausalPriority::BuffTickOrExpiry,
-                    seq: *ctx.sequence,
-                    data: crate::simulation::events::GameEventData::Content(
-                        crate::callbacks::ContentEvent::BaicangDomainEnd {
-                            actor_index,
-                            generation,
-                        },
-                    ),
-                });
-        }
+    // Move the existing ObjectLifetime event. Its settlement priority keeps
+    // a final World tick at exactly the same instant eligible for delivery.
+    ctx.queue.update_events_in_place(
+        |event| {
+            matches!(
+                &event.data,
+                GameEventData::Content(ContentEvent::BaicangDomainEnd {
+                    actor_index: owner, generation: live, ..
+                }) if *owner == actor_index && *live == generation
+            )
+        },
+        |_, event| {
+            if let GameEventData::Content(ContentEvent::BaicangDomainEnd { fatal_debt, .. }) =
+                &mut event.data
+            {
+                *fatal_debt = residual;
+            }
+            Ok(Some(end))
+        },
+    )?;
+    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
+        time_us: now_us,
+        phase: "HitDelivery".into(),
+        event_kind: "baicang_fatal_hit_intercepted".into(),
+        active_actor: ctx.state.active_actor_index,
+        hit_index: None,
+        from_actor: None,
+        to_actor: Some(actor_index),
+        energy_change: None,
+        energy_fanout: None,
+        data: Some(crate::simulation::GameEventPayload {
+            amount: Some(residual),
+            hp_after: Some(1),
+            duration_us: Some(end - now_us),
+            ..Default::default()
+        }),
+    });
 
-        let end = old_end.min(shortened_end);
-        let each = residual / 10;
-        for slot in 1..=10 {
-            crate::runtime_api::increment_sequence(ctx.sequence)?;
-            ctx.queue
-                .push(crate::simulation::events::ScheduledGameEvent {
-                    time_us: end
-                        .checked_add(slot * 1_000_000)
-                        .ok_or("fatal debt deadline overflow")?,
-                    priority: ntesim_core::execution::CausalPriority::SettlementAndDeath,
-                    seq: *ctx.sequence,
-                    data: crate::simulation::events::GameEventData::Content(
-                        crate::callbacks::ContentEvent::BaicangFatalDebtInstallment {
-                            actor_index,
-                            amount: if slot == 10 {
-                                residual - 9 * each
-                            } else {
-                                each
-                            },
-                        },
-                    ),
-                });
-        }
-        ctx.trace.detail(|| crate::simulation::GameEventReceipt {
-            time_us: now_us,
-            phase: "HitDelivery".into(),
-            event_kind: "baicang_fatal_hit_intercepted".into(),
-            active_actor: ctx.state.active_actor_index,
-            hit_index: None,
-            from_actor: None,
-            to_actor: Some(actor_index),
-            energy_change: None,
-            energy_fanout: None,
-            data: Some(crate::simulation::GameEventPayload {
-                amount: Some(residual),
-                hp_after: Some(1),
-                duration_us: Some(3_000_000),
-                ..Default::default()
+    Ok(true)
+}
+
+// World may be paused at the instant ObjectLifetime reaches the endpoint.
+// Start the independent installments here, never from a predicted absolute end.
+pub(crate) fn start_repayment(
+    ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    actor_index: usize,
+    residual: u64,
+) -> Result<(), String> {
+    if residual == 0 {
+        return Ok(());
+    }
+    let end = ctx.state.current_time_us;
+    let each = residual / 10;
+    for slot in 1..=10 {
+        crate::runtime_api::increment_sequence(ctx.sequence)?;
+        ctx.queue.push(ScheduledGameEvent {
+            time_us: end
+                .checked_add(slot * 1_000_000)
+                .ok_or("fatal debt deadline overflow")?,
+            priority: ntesim_core::execution::CausalPriority::SettlementAndDeath,
+            seq: *ctx.sequence,
+            data: GameEventData::Content(ContentEvent::BaicangFatalDebtInstallment {
+                actor_index,
+                amount: if slot == 10 {
+                    residual - 9 * each
+                } else {
+                    each
+                },
             }),
         });
-
-        Ok(true)
-    } else {
-        Ok(false)
     }
+    Ok(())
 }
 
 pub(crate) fn finishing_damage(

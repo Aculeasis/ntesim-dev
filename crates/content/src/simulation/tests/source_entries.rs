@@ -204,3 +204,59 @@ fn source_baicang_burst_enables_execute_and_fatal_hit_interception() {
     assert_eq!(result.report.incoming_damage_receipts[1].hp_after, 0);
     super::assert_native_replay(&result);
 }
+
+#[test]
+fn shortened_baicang_domain_includes_a_due_tick_and_starts_debt_after_expiry() {
+    for (incoming_us, action, ticks, first_debt) in [
+        (999_999, "", 1, 7_854_958),
+        (1_000_000, "", 2, 7_854_959),
+        (1_000_001, "", 2, 7_854_960),
+        (11_999_999, "", 6, 15_854_959),
+        // The shortened field expires during Hotori's active stop.
+        // World resumes at 19.183333 s. One World second later the debt is due.
+        (1_000_000, "hotori burst;", 1, 20_183_333),
+    ] {
+        let result = run(&format!(
+            "options stop=victory crit=fixed;
+            baicang char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_hp=1000 start_energy=120;
+            hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+            target hp=100000000 def=0 resist%=0;
+            incoming baicang at={incoming_us}us damage=2000;
+            active baicang; baicang burst; hotori swap; wait_until(5); {action} wait(24);"
+        ));
+        let report = &result.report;
+        assert!(report.execution_completed, "{:?}", result.diagnostic);
+        assert_eq!(report.incoming_damage_receipts[0].hp_after, 1);
+        let intercept = report
+            .trace
+            .iter()
+            .find(|event| event.event_kind == "baicang_fatal_hit_intercepted")
+            .unwrap();
+        assert_eq!(
+            intercept.data.as_ref().unwrap().duration_us,
+            Some((12_000_000 - incoming_us).min(3_000_000))
+        );
+        assert_eq!(
+            report
+                .hit_receipts
+                .iter()
+                .filter(
+                    |hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                        == "GE_Player_Cang_UltraSkill_Damage"
+                )
+                .count(),
+            ticks,
+            "{incoming_us}: {action}"
+        );
+        let defeat = report
+            .trace
+            .iter()
+            .find(|event| {
+                event.data.as_ref().and_then(|data| data.reason.as_deref())
+                    == Some("fatal_debt_installment")
+            })
+            .unwrap();
+        assert_eq!(defeat.time_us, first_debt);
+        super::assert_native_replay(&result);
+    }
+}

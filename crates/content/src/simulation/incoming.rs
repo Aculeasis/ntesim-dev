@@ -114,7 +114,6 @@ fn settle_living_share(
             request: ctx.request,
             state: ctx.state,
             queue: ctx.queue,
-            sequence: ctx.sequence,
             trace: ctx.trace,
             actor_index,
             hp_before,

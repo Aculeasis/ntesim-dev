@@ -289,7 +289,6 @@ pub(crate) struct IncomingHpContext<'a> {
     pub request: &'a GameScenarioRequest,
     pub state: &'a mut GameSimulatorState,
     pub queue: &'a mut BinaryHeap,
-    pub sequence: &'a mut u64,
     pub trace: &'a mut crate::simulation::GameTrace,
     pub actor_index: usize,
     pub hp_before: u64,

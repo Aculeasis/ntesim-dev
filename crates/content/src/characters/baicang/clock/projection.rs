@@ -71,6 +71,7 @@ impl Action {
                     | ContentEvent::BaicangDomainEnd {
                         actor_index,
                         generation,
+                        ..
                     },
                 ) if *actor_index == ctx.actor_index
                     && *generation == state.domain_generation

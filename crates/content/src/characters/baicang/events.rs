@@ -168,7 +168,12 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         ContentEvent::BaicangDomainEnd {
             actor_index,
             generation,
-        } => crate::characters::baicang::skill::on_domain_end(ctx, actor_index, generation),
+            fatal_debt,
+        } => {
+            super::skill::on_domain_end(ctx, actor_index, generation)?;
+            // A later field cannot discharge a previous field's debt.
+            super::survival::start_repayment(ctx, actor_index, fatal_debt)
+        }
         ContentEvent::BaicangFieldWords {
             actor_index,
             command_index,

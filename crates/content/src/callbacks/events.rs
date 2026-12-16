@@ -201,6 +201,7 @@ pub(crate) enum ContentEvent {
     BaicangDomainEnd {
         actor_index: usize,
         generation: u64,
+        fatal_debt: u64,
     },
     BaicangFieldWords {
         actor_index: usize,

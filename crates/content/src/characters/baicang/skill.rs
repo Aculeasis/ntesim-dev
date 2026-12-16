@@ -98,6 +98,7 @@ fn handle_domain_cast(
         data: GameEventData::Content(ContentEvent::BaicangDomainEnd {
             actor_index: ctx.actor_index,
             generation,
+            fatal_debt: 0,
         }),
     });
 
@@ -335,6 +336,7 @@ pub(crate) fn domain_started(
             GameEventData::Content(ContentEvent::BaicangDomainEnd {
                 actor_index,
                 generation: live,
+                ..
             }) if *actor_index == owner && *live == generation => {
                 event.time_us = end;
                 ctx.queue.push_on(
