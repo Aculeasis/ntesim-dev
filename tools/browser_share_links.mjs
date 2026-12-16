@@ -289,6 +289,22 @@ export async function shareLinksAcceptance(browser, base, root) {
       .replace(/\r\n?/g, "\n");
     await to.goto(teamLink);
     await waitForSource(team);
+    const changedTeam = team + "\n# unfinished rotation\n";
+    await to.locator("#script-input").fill(changedTeam);
+    const decline = to.waitForEvent("dialog").then(async (dialog) => {
+      await dialog.dismiss();
+      assert.equal(dialog.type(), "confirm");
+    });
+    await to.evaluate(() => history.back());
+    await decline;
+    await to.waitForURL(teamLink);
+    assert.equal(await to.locator("#script-input").inputValue(), changedTeam);
+    assert.equal(await savedSource(), localDraft);
+    to.once("dialog", (dialog) => dialog.accept());
+    await to.evaluate(() => history.back());
+    await waitForSource(localDraft);
+    await to.evaluate(() => history.forward());
+    await waitForSource(team);
     await to.reload();
     await waitForSource(team);
     await to.waitForFunction(
@@ -339,6 +355,7 @@ export async function shareLinksAcceptance(browser, base, root) {
       .getByText(/does not match/)
       .waitFor();
     assert.equal(await to.locator("#script-input").inputValue(), newer);
+    to.once("dialog", (dialog) => dialog.accept());
     await to.goto(scriptLink);
     await waitForSource(shared);
     await to.locator("#script-input").fill(shared + "# accepted edit\n");
