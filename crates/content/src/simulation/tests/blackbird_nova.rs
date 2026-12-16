@@ -60,6 +60,40 @@ fn extras(report: &Value) -> Vec<&Value> {
 }
 
 #[test]
+fn blackbird_nova_counts_burst_hits_during_the_parent_and_child_world_windows() {
+    // At 3s the parent is active. At 8s its one automatic child is active.
+    // All Finale hits land during the cinematic, after the unpaused deadline.
+    for (burst, expiry) in [(3, 10_199_006), (8, 15_299_006)] {
+        let result = super::support::run_completed_source(&format!(
+            "options duration=12 seed=42 crit=fixed;
+            blackbird char lvl=80/80 awakening=[] talent=8,8,8 qte=8 start_cycle=100;
+            daffodil char lvl=80/80 awakening=[1] talent=8,8,8 qte=8;
+            target lvl=80 hp=100000000 resist%=0.2; active blackbird;
+            daffodil swap; wait_until({burst}); daffodil burst; wait(18);"
+        ));
+        let report = &result.report;
+        let finale = report
+            .hit_receipts
+            .iter()
+            .filter(|h| h.command_index == Some(2))
+            .map(|h| h.applied_hp_loss)
+            .sum::<u64>();
+        assert_eq!(finale, 3882);
+        let extra: Vec<_> = report
+            .hit_receipts
+            .iter()
+            .filter(|h| report.hit_metadata(h).unwrap().packet.damage_effect_id == PACKET)
+            .map(|h| (h.time_us, h.non_crit_damage))
+            .collect();
+        assert_eq!(
+            extra,
+            [(expiry, ExactFraction::new(finale.into(), 5).unwrap())]
+        );
+        assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn blackbird_nova_settles_actual_hp_once_per_generation_and_child_cannot_reapply() {
     let req = request(&[(1_000_000, 10_000), (6_000_000, 5_000)]);
     let report = run(&req);

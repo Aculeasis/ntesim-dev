@@ -372,9 +372,13 @@ impl crate::characters::OwnerState for Box<State> {
                 form.pause_world(delta)?;
             }
             self.bird.pause_world(from, delta)?;
-        }
-        if world && let Some(deadline) = &mut self.skill_permission_until_us {
-            future(deadline, from, delta)?;
+            // Each B2 accumulator closes with its shared Nova generation.
+            for entry in self.nova.values_mut() {
+                future(&mut entry.until_us, from, delta)?;
+            }
+            if let Some(deadline) = &mut self.skill_permission_until_us {
+                future(deadline, from, delta)?;
+            }
         }
         Ok(())
     }
