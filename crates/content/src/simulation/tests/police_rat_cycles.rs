@@ -177,3 +177,29 @@ fn officer_whisker_stops_at_equal_time_wearer_defeat_without_a_second_cycle_rese
     assert_eq!(hits[0]["time_us"], 1_887_510);
     assert_eq!(hits[1]["time_us"], 2_887_510);
 }
+
+#[test]
+fn ivory_revival_does_not_resume_officer_whisker_or_release_its_cooldown() {
+    let result = support::run_completed_source(
+        "options stop=victory crit=fixed;
+        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        haniel add weapon=fork_policerat refine=1;
+        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
+        target hp=1000000000 def=0 resist%=0;
+        incoming haniel at=1.2 damage=1000000;
+        active haniel; haniel arc; iroi swap; iroi burst; wait_until(5.5);
+        set iroi.res.cycle=0; haniel swap; wait_until(10);
+        if .haniel.arc.ready { let fail=1/0; }",
+    );
+    let report = &result.report;
+    assert!(report.incoming_damage_receipts[0].defeated);
+    assert!(report.final_actor_states[0].hp > 0);
+    let ticks = report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.actor_index == 0)
+        .map(|hit| hit.time_us)
+        .collect::<Vec<_>>();
+    assert_eq!(ticks, [5_004_747]);
+    super::assert_native_replay(&result);
+}

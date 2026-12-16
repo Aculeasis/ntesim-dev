@@ -23,6 +23,13 @@ pub(crate) struct State {
     pub(crate) generation: u64,
 }
 
+impl State {
+    pub(crate) fn on_defeat(&mut self) {
+        // The Arc cooldown belongs to the wearer and remains committed.
+        self.arc_active_until_us = 0;
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Parameters {
     pub(crate) cooldown_us: u64,
@@ -138,12 +145,8 @@ pub(crate) fn whisker_tick(
     if ctx.state.actors[actor_index].hp == 0 {
         return Ok(());
     }
-    if ctx.state.actors[actor_index]
-        .equipment
-        .police_rat
-        .generation
-        != generation
-    {
+    let summon = &ctx.state.actors[actor_index].equipment.police_rat;
+    if summon.generation != generation || summon.arc_active_until_us == 0 {
         return Ok(());
     }
     if ctx.state.current_time_us > end_time_us {

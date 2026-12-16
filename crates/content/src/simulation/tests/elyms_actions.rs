@@ -708,3 +708,32 @@ fn elyms_two_cycle_manual_oracle_and_dsl_queries() {
         "expected 2 cycles * 6 triggers * 4 hits = 48 Remembrance hits"
     );
 }
+
+#[test]
+fn redirected_skill1_loses_unissued_hits_and_power_when_elyms_is_defeated() {
+    for (incoming, contacts, power) in
+        [("", 6, 1), ("incoming elyms at=3.31 damage=1000000;", 1, 0)]
+    {
+        let result = crate::simulation::tests::support::run_completed_source(&format!(
+            "options stop=victory crit=fixed;
+            iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
+            elyms char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            haniel char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            target hp=1000000000 def=0 resist%=0; {incoming}
+            active iroi; iroi burst; wait_until(5); set iroi.res.cycle=0; elyms swap;
+            wait_until(7); elyms skill; haniel swap; iroi swap;
+            wait_until(7.4); set iroi.res.cycle=0; elyms swap; wait(2);
+            if .elyms.power_e1.active!={power} {{ let fail=1/0; }}"
+        ));
+        assert_eq!(
+            result
+                .report
+                .hit_receipts
+                .iter()
+                .filter(|hit| hit.actor_index == 1)
+                .count(),
+            contacts
+        );
+        crate::simulation::tests::assert_native_replay(&result);
+    }
+}

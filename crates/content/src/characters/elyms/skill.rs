@@ -323,7 +323,7 @@ pub(crate) fn on_defeat(actor: &mut ActorRuntime) {
         state.q_atk_buff_active = false;
         state.a6_stacks = 0;
         state.on_the_line = None;
-        state.clock = Some(super::clock::Clock::default());
+        // Field exit still needs the old clock to cancel pending requests.
         state.riposte_ready = false;
         state.entry_normal_ready = false;
         state.reset_normal();

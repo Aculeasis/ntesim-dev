@@ -384,6 +384,7 @@ pub(crate) fn exit(
     owner: usize,
     continue_redirect: bool,
 ) -> Result<(), String> {
+    let defeated = ctx.state.actors[owner].hp == 0;
     let state = ctx.state.actors[owner].character.elyms_mut()?;
     state.riposte_ready = false;
     state.entry_normal_ready = false;
@@ -392,6 +393,9 @@ pub(crate) fn exit(
         && let Some(action) = clock.action.take()
     {
         ctx.queue.retain(|event| !belongs(event, &action));
+    }
+    if defeated {
+        state.clock = Some(Clock::default());
     }
     Ok(())
 }
