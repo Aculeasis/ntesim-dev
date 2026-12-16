@@ -233,3 +233,41 @@ fn off_field_reactions_use_the_damage_owners_weapon_and_shared_world_cooldown() 
         );
     }
 }
+
+#[test]
+fn off_field_reactions_extend_only_a_live_broken_generation_once() {
+    for (partner, duration, defense, repeat, expected) in [
+        (
+            "sakiri",
+            "2",
+            1_000_000_000,
+            "wait_until(5); set target.t0.break_gauge=0;",
+            vec![(990_000, 5_000_000), (5_940_000, 10_000_000)],
+        ),
+        ("blackbird", "5", 0, "", vec![]),
+        ("blackbird", "5.000001", 0, "", vec![(5_000_000, 8_000_001)]),
+    ] {
+        let result = run_completed_source(&format!(
+            "options duration=11 crit=fixed;
+            lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+            {partner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            lacrimosa add weapon=fork_rose refine=1; lacrimosa add stats ci=600;
+            target hp=100000000 def={defense} resist%=0 break_gauge=30 max_break_gauge=30 broken_duration={duration};
+            active lacrimosa; set target.t0.break_gauge=0; {partner} swap; {repeat} wait(12);"
+        ));
+        let report = &result.report;
+        let extensions: Vec<_> = report
+            .trace
+            .iter()
+            .filter(|e| e.event_kind == "target_broken_duration_extended")
+            .map(|e| (e.time_us, e.data.as_ref().unwrap().expires_at_us.unwrap()))
+            .collect();
+        assert_eq!(extensions, expected);
+        if defense > 0 {
+            assert!(report.hit_receipts.iter().any(|hit| hit.time_us == 990_000
+                && hit.actor_index == 0
+                && hit.applied_hp_loss == 0));
+        }
+        crate::simulation::tests::assert_native_replay(&result);
+    }
+}

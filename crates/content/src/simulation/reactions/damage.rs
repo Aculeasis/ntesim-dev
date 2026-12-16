@@ -229,7 +229,8 @@ pub(super) fn observe_hit(
     let target_index = hit.target_index;
     let time_us = hit.time_us;
     let applied_hp_loss = hit.applied_hp_loss;
-    if !damage.is_zero() && ctx.state.actors[actor_index].hp > 0 {
+    let wearer_hit = !damage.is_zero() && ctx.state.actors[actor_index].hp > 0;
+    if wearer_hit {
         crate::gear::on_reaction_hit(
             &mut ctx.equipment_hit(
                 command_index,
@@ -241,9 +242,6 @@ pub(super) fn observe_hit(
             critical,
         )?;
     }
-    if applied_hp_loss == 0 {
-        return Ok(());
-    }
     let mut callback = crate::runtime_api::CallbackContext {
         request: ctx.request,
         state: ctx.state,
@@ -251,6 +249,12 @@ pub(super) fn observe_hit(
         sequence: ctx.sequence,
         trace: ctx.trace,
     };
+    if wearer_hit {
+        crate::gear::on_broken_target_hit(&mut callback, actor_index, target_index)?;
+    }
+    if applied_hp_loss == 0 {
+        return Ok(());
+    }
     crate::registry::observe_cycle_hit(&mut callback, hit_index, ctx.hits)?;
     crate::gear::on_team_hit(&mut callback, actor_index, &metadata.packet, time_us)
 }
