@@ -341,6 +341,59 @@ fn sequential_energy_waits_preserve_their_spacing_after_a_branch() {
 }
 
 #[test]
+fn shared_boundary_releases_gates_before_branches_and_never_rewinds() {
+    let mut program = energy_wait_program(800_000, 1);
+    let mut second = program.energy_waits[0].clone();
+    second.timestamp_us = 600_000;
+    program.energy_waits.push(second);
+    program.branches.push(GameLiveBranch {
+        timestamp_us: 600_000,
+        after_action_index: 2,
+        condition: GameLiveBranchCondition::TargetHpBelow {
+            target_index: 0,
+            threshold: 0,
+        },
+        wait_if_below_us: 100_000,
+        wait_otherwise_us: 50_000,
+        source_line: 13,
+        source_column: 1,
+    });
+    let mut next = program.branches[0].clone();
+    next.timestamp_us = 700_000;
+    next.wait_otherwise_us = 200_000;
+    program.branches.push(next);
+    let report = run_game_program_report(&program, &Default::default()).unwrap();
+    assert_eq!(
+        report.live_energy_wait_receipts[1].resumed_time_us,
+        Some(900_000)
+    );
+    assert_eq!(report.live_branch_receipts[0].time_us, 900_000);
+    assert_eq!(report.live_branch_receipts[1].time_us, 950_000);
+    assert_eq!(report.hit_receipts.last().unwrap().time_us, 1_250_000);
+
+    let mut invalid = program.clone();
+    invalid.branches[0].timestamp_us -= 1;
+    assert!(PreparedGameProgram::new(&invalid, &Default::default()).is_err());
+    // A 50 ms shortening can move the next observation to the same instant.
+    program.branches[1].timestamp_us = 650_000;
+    let tied = run_game_program_report(&program, &Default::default()).unwrap();
+    assert_eq!(tied.live_branch_receipts[1].time_us, 900_000);
+    program.branches[1].timestamp_us -= 1;
+    assert!(
+        run_game_program_report(&program, &Default::default())
+            .unwrap_err()
+            .contains("before its observation")
+    );
+    // The other arm applies no shortening and must remain usable.
+    program.branches[0].condition = GameLiveBranchCondition::TargetHpBelow {
+        target_index: 0,
+        threshold: u64::MAX,
+    };
+    let unshifted = run_game_program_report(&program, &Default::default()).unwrap();
+    assert_eq!(unshifted.live_branch_receipts[1].time_us, 949_999);
+}
+
+#[test]
 fn live_energy_waits_reject_mixed_branches_and_out_of_order_gates() {
     let limits = ExecutionLimits::default();
     let mut invalid = sequential_energy_wait_program(2);

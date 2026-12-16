@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createReplay } from '../src/domain/replay/model.ts';
 
 function sample(engine, source) {
@@ -19,6 +20,7 @@ function branch(request, timestamp_us, condition) {
 }
 
 export function checkReplayPrograms(engine) {
+  checkShiftedSchedule(engine);
   const rotation = `options stop=victory crit=fixed;
     iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
     mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_hp%=0.01;
@@ -78,4 +80,76 @@ export function checkReplayPrograms(engine) {
   const marker = transfer.trace.find((event) => event.event_kind === 'live_branch');
   observation.observer_actor_index = marker.active_actor = 0;
   assert.throws(() => createReplay(nova.request, transfer, atClamp), /observation/i);
+}
+
+function checkShiftedSchedule(engine) {
+  const request = JSON.parse(
+    readFileSync(new URL('../../examples/game-scenario.json', import.meta.url), 'utf8'),
+  );
+  Object.assign(request.actors[0], { initial_energy: 0, energy_capacity: 120, gear_procs: [] });
+  const attack = {
+    ...request.actions[0],
+    damage_effect_id: 'GE_Player_Mint_Melee2_Damage_New',
+    recovery_us: 0,
+    hit_delay_us: 800_000,
+  };
+  request.actions = [
+    attack,
+    { kind: 'wait', timestamp_us: 500_000, duration_us: 0 },
+    { ...attack, timestamp_us: 900_000, hit_delay_us: 0 },
+  ];
+  const condition = { kind: 'active_actor_energy_below', threshold: 0 };
+  const first = {
+    ...branch(request, 100_000, condition),
+    after_action_index: 1,
+    wait_if_below_us: 200_000,
+    wait_otherwise_us: 100_000,
+  };
+  const second = {
+    ...first,
+    timestamp_us: 500_000,
+    after_action_index: 2,
+    wait_if_below_us: 100_000,
+    wait_otherwise_us: 200_000,
+  };
+  const gate = {
+    timestamp_us: 500_000,
+    after_action_index: 2,
+    actor_index: 0,
+    energy_at_least: 1,
+    source_line: 2,
+    source_column: 1,
+  };
+  const program = { request, branches: [first, second], energy_waits: [gate] };
+  const result = engine.simulateGameProgram(program);
+  assert.equal(result.live_energy_wait_receipts[0].started_time_us, 400_000);
+  assert.equal(result.live_branch_receipts[1].time_us, 800_000);
+  assert.equal(result.hit_receipts.at(-1).time_us, 1_300_000);
+  createReplay(request, result, program);
+  const shifted = structuredClone(program);
+  shifted.branches[1].timestamp_us = 800_000;
+  assert.throws(() => createReplay(request, result, shifted), /branch/i);
+  const reversed = structuredClone(result);
+  const resume = reversed.trace.findIndex(
+    (event) => event.event_kind === 'live_energy_wait_resumed',
+  );
+  const read = reversed.trace.findLastIndex((event) => event.event_kind === 'live_branch');
+  [reversed.trace[resume], reversed.trace[read]] = [reversed.trace[read], reversed.trace[resume]];
+  assert.throws(() => createReplay(request, reversed, program), /branch/i);
+
+  // The resume at the endpoint settles, then the pending branch is clipped.
+  request.relative_duration_us = 800_000;
+  const clipped = engine.simulateGameProgram(program);
+  assert.equal(clipped.execution_completed, true);
+  assert.equal(clipped.live_branch_receipts.length, 1);
+  assert.equal(clipped.live_energy_wait_receipts[0].resumed_time_us, 800_000);
+  createReplay(request, clipped, program);
+
+  // Victory can finish a started gate before its resume is ever processed.
+  request.stop = 'victory';
+  request.targets[0].hp_current = 1;
+  const victory = engine.simulateGameProgram(program);
+  assert.equal(victory.execution_completed, true);
+  assert.equal(victory.live_energy_wait_receipts[0].resumed_time_us, null);
+  createReplay(request, victory, program);
 }

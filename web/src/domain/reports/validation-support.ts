@@ -26,6 +26,9 @@ export function expectedActionTime(
 ) {
   const command = request.actions[commandIndex];
   if (!command) return undefined;
+  const lastGate = report.live_energy_wait_receipts?.at(-1);
+  if (lastGate?.resumed_time_us === null && commandIndex >= lastGate.after_action_index)
+    throw new Error('Command reached beyond an unresolved energy wait.');
   const delta =
     (report.live_branch_receipts ?? [])
       .filter((branch) => commandIndex >= branch.after_action_index)

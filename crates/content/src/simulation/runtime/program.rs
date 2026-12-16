@@ -15,7 +15,8 @@ pub(crate) fn validate_live_program(
                         .into(),
                 );
             }
-            if wait.after_action_index < branch.after_action_index
+            // Every gate at a boundary releases before the first branch there.
+            if wait.after_action_index <= branch.after_action_index
                 && wait.timestamp_us > branch.timestamp_us
             {
                 return Err(
@@ -119,10 +120,9 @@ fn shift_queued_actions(
     energy_waits: &[crate::simulation::GameLiveEnergyWait],
     parked_actions: &mut [crate::simulation::events::ScheduledGameEvent],
     after_action_index: usize,
-    selected_wait_us: u64,
-    baseline_wait_us: u64,
+    now_us: u64,
+    delta: i128,
 ) -> Result<(), String> {
-    let delta = i128::from(selected_wait_us) - i128::from(baseline_wait_us);
     if delta == 0 {
         return Ok(());
     }
@@ -131,6 +131,13 @@ fn shift_queued_actions(
      -> Result<(), String> {
         if action_index.is_some_and(|index| index >= after_action_index) {
             let shifted = i128::from(event.time_us) + delta;
+            // The queue clamps past deadlines to now. A selected branch must
+            // preserve the exact signed shift, including simultaneous reads.
+            if shifted < i128::from(now_us) {
+                return Err(
+                    "live branch shifted a later instruction before its observation".into(),
+                );
+            }
             event.time_us = u64::try_from(shifted)
                 .map_err(|_| "live branch shifted an action outside the supported clock range")?;
         }
@@ -196,8 +203,8 @@ pub(crate) fn process_live_branch(
         energy_waits,
         parked_actions,
         branch.after_action_index,
-        selected_wait_us,
-        branch.wait_if_below_us,
+        state.current_time_us,
+        i128::from(selected_wait_us) - i128::from(branch.wait_if_below_us),
     )?;
     receipts.push(crate::simulation::GameLiveBranchReceipt {
         time_us: state.current_time_us,

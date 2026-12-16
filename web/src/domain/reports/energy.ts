@@ -144,7 +144,10 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
     if (event.event_kind === 'live_branch') {
       const receipt = branchReceipts[branchMarkerIndex++];
       if (!receipt) throw new Error('Live branch trace marker has no matching receipt.');
+      const nextGate = energyWaitReceipts[energyWaitStartMarkerIndex];
       if (
+        pendingEnergyWait ||
+        (nextGate && nextGate.after_action_index <= receipt.after_action_index) ||
         event.phase !== 'Observation' ||
         hasEnergyReceipt ||
         event.time_us !== receipt.time_us ||
@@ -169,12 +172,17 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
       const receipt = energyWaitReceipts[energyWaitStartMarkerIndex++],
         actor = receipt && pools.get(receipt.actor_index);
       if (!receipt) throw new Error('Live energy wait start marker has no matching receipt.');
+      const nextBranch = branchReceipts[branchMarkerIndex];
       if (
+        (nextBranch && nextBranch.after_action_index < receipt.after_action_index) ||
         event.phase !== 'Observation' ||
         hasEnergyReceipt ||
         event.time_us !== receipt.started_time_us ||
+        event.from_actor !== receipt.actor_index ||
+        event.data?.threshold !== receipt.energy_at_least ||
+        event.data.energy !== receipt.energy_at_start ||
         !actor ||
-        receipt.energy_at_start !== (actor.timepiece ? event.data?.energy : actor.energy)
+        (!actor.timepiece && receipt.energy_at_start !== actor.energy)
       )
         throw new Error('Live energy wait start receipt differs from its trace observation.');
       pendingEnergyWait = receipt;
@@ -188,8 +196,12 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
         event.phase !== 'Observation' ||
         hasEnergyReceipt ||
         event.time_us !== receipt.resumed_time_us ||
+        event.from_actor !== receipt.actor_index ||
+        event.data?.threshold !== receipt.energy_at_least ||
+        event.data.delay_us !== event.time_us - receipt.started_time_us ||
+        event.data.energy !== receipt.energy_at_resume ||
         !actor ||
-        receipt.energy_at_resume !== (actor.timepiece ? event.data?.energy : actor.energy)
+        (!actor.timepiece && receipt.energy_at_resume !== actor.energy)
       )
         throw new Error('Live energy wait resume receipt differs from its trace observation.');
       pendingEnergyWait = undefined;

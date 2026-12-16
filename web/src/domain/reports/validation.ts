@@ -44,7 +44,7 @@ export function validateObservations(
     report.seed !== request.seed
   )
     throw new Error('Report identity differs from the declared scenario.');
-  validateLiveBranchReceipts(liveBranches, liveEnergyWaits, report);
+  validateLiveBranchReceipts(request, liveBranches, liveEnergyWaits, report);
   if (report.evidence_catalog !== undefined && !Array.isArray(report.evidence_catalog))
     throw new Error('Invalid native action or packet evidence catalog.');
   const evidenceCatalog = report.evidence_catalog ?? [];
