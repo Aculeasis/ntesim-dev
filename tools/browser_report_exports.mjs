@@ -35,6 +35,63 @@ async function importReport(page, payload, success = true) {
   );
 }
 
+export async function reportRunIsolation(page) {
+  const saved = {
+    name: "delayed.json",
+    buffer: Buffer.from(await exported(page, true)),
+  };
+  await source(
+    page,
+    `options duration=12 iteration=3 seed=103 workers=1;
+    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    target hp=1000000000 def=0 resist%=0; active mint; mint attack:3; wait(20);`,
+  );
+  // Hold a selected file and the next Worker request independently of CPU speed.
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = async function () {
+      File.prototype.arrayBuffer = read;
+      const bytes = await read.call(this);
+      await new Promise((resume) => (window.__finishReportRead = resume));
+      return bytes;
+    };
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (message, ...args) {
+      if (message.type !== "SIMULATE_NTE")
+        return post.call(this, message, ...args);
+      Worker.prototype.postMessage = post;
+      window.__finishRun = () => post.call(this, message, ...args);
+    };
+  });
+  await page.locator("#tools-btn").click();
+  await page.locator("#import-report-input").setInputFiles({
+    ...saved,
+    mimeType: "application/json",
+  });
+  await page.waitForFunction(() => window.__finishReportRead);
+  await page.locator("#run-btn").click();
+  await page.waitForFunction(() => window.__finishRun);
+  await page.locator("#tools-btn").click();
+  assert.equal(await page.locator("#import-report-btn").isDisabled(), true);
+  await page.evaluate(() => {
+    window.__finishReportRead();
+    delete window.__finishReportRead;
+  });
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    window.__finishRun();
+    delete window.__finishRun;
+  });
+  await completed(page);
+  const current = await exported(page);
+  assert.equal(current.report.seed, 103);
+  assert.deepEqual(
+    current.samples.map((sample) => sample.seed),
+    [103, 104, 105],
+  );
+  await importReport(page, saved);
+}
+
 export async function portableReportAcceptance(page, root, output) {
   const text = `options duration=120 iteration=2 crit=fixed;
     hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
@@ -441,6 +498,7 @@ export async function portableReportAcceptance(page, root, output) {
   await notice.waitFor({ state: "hidden" });
   page.off("download", count);
   await page.setViewportSize({ width: 1440, height: 1000 });
+  await reportRunIsolation(page);
   return {
     checks:
       "Portable JSON/nter/PNG menu, keyboard, executed identity, desktop/390px raster, original PNG restoration, atomic failures, stale-run rejection and recovery",

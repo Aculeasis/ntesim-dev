@@ -105,6 +105,8 @@ export function useSimulation() {
     }
   };
   const loadReport = (bundle: ImportedReportBundle) => {
+    // A Worker can already be active before React renders the busy state.
+    if (busy.current || client.current?.isBusy) return false;
     const { source, result, failure, failedTrial } = bundle;
     const status = restoredStatus(bundle);
     setState((old) => ({
@@ -118,6 +120,7 @@ export function useSimulation() {
       runId: old.runId + 1,
       progress: Math.floor((100 * result.aggregate.completed) / result.trials),
     }));
+    return true;
   };
   return {
     ...state,

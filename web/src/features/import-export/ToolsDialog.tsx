@@ -10,6 +10,7 @@ export function ToolsDialog({
   onImportScript,
   onImport,
   onImportReport,
+  reportDisabled,
   onExport,
   onCopyScript,
   onParameters,
@@ -20,6 +21,7 @@ export function ToolsDialog({
   onImportScript?: (source: string) => void;
   onImport?: (source: string) => void;
   onImportReport?: (report: ImportedReportBundle) => void;
+  reportDisabled?: boolean;
   onExport: () => void;
   onCopyScript: () => void;
   onParameters: () => void;
@@ -33,6 +35,7 @@ export function ToolsDialog({
     [placement, setPlacement] = useState<'bottom' | 'top'>('bottom');
 
   const importScriptHandler = onImportScript ?? onImport;
+  const selection = useRef(0);
 
   useEffect(() => {
     const update = () => {
@@ -73,15 +76,24 @@ export function ToolsDialog({
     };
   }, [onClose]);
 
-  const runImport = async (
+  const runImport = async <T,>(
     file: File | undefined,
     input: RefObject<HTMLInputElement | null>,
-    load: (file: File) => Promise<void>,
+    read: (file: File) => Promise<T>,
+    accept: ((value: T) => void) | undefined,
   ) => {
-    if (!file) return;
+    const element = input.current;
+    if (!file || !element || element.disabled || !accept) return;
+    // A new selection, navigation or a replaced menu supersedes a pending read.
+    const id = ++selection.current;
+    const href = window.location.href;
+    const current = () =>
+      id === selection.current && input.current === element && window.location.href === href;
     try {
-      await load(file);
+      const value = await read(file);
+      if (current()) accept(value);
     } catch (error) {
+      if (!current()) return;
       const reason =
         error instanceof SyntaxError
           ? tr('Invalid JSON. Check the file contents.')
@@ -92,8 +104,10 @@ export function ToolsDialog({
           : tr('Could not load “{0}” as a report. {1}', file.name, reason),
       );
     } finally {
-      if (input.current) input.current.value = '';
-      onClose();
+      if (current()) {
+        element.value = '';
+        onClose();
+      }
     }
   };
 
@@ -108,7 +122,12 @@ export function ToolsDialog({
       <button id="import-btn" role="menuitem" onClick={() => scriptInput.current?.click()}>
         {tr('Load script')}
       </button>
-      <button id="import-report-btn" role="menuitem" onClick={() => reportInput.current?.click()}>
+      <button
+        id="import-report-btn"
+        role="menuitem"
+        disabled={reportDisabled}
+        onClick={() => reportInput.current?.click()}
+      >
         {tr('Load report')}
       </button>
       <button id="export-script" role="menuitem" onClick={onExport}>
@@ -127,21 +146,18 @@ export function ToolsDialog({
         accept=".txt,.nte,.json"
         hidden
         onChange={(e) =>
-          void runImport(e.target.files?.[0], scriptInput, async (file) => {
-            if (importScriptHandler) importScriptHandler(await importFile(file));
-          })
+          void runImport(e.target.files?.[0], scriptInput, importFile, importScriptHandler)
         }
       />
       <input
         ref={reportInput}
         id="import-report-input"
         type="file"
+        disabled={reportDisabled}
         accept=".json,.nter,.png"
         hidden
         onChange={(e) =>
-          void runImport(e.target.files?.[0], reportInput, async (file) => {
-            if (onImportReport) onImportReport(await importReportFile(file));
-          })
+          void runImport(e.target.files?.[0], reportInput, importReportFile, onImportReport)
         }
       />
     </div>

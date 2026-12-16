@@ -168,6 +168,8 @@ export function App() {
                 </button>
                 {dialog?.kind === 'tools' && (
                   <ToolsDropdown
+                    key={`${config.draftRevision}:${run.runId}:${busy}`}
+                    reportDisabled={busy}
                     onPlacementChange={workspace.setToolsPlacement}
                     onImportScript={(source) => {
                       if (!config.canLeave()) return;
@@ -178,11 +180,10 @@ export function App() {
                       setDialog(null);
                     }}
                     onImportReport={(bundle) => {
-                      if (!config.canLeave()) return;
+                      if (!config.canLeave() || !run.loadReport(bundle)) return;
                       sharedScenario.clear();
                       share.dismiss();
                       config.setLocalSource(bundle.source);
-                      run.loadReport(bundle);
                       setView('results');
                       setDialog(null);
                     }}
