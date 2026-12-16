@@ -1,6 +1,6 @@
 use crate::runtime_api::{
-    ActorHitContext, BreakContext, BreakModifiers, CastContext, DamageContext, HeldAbilityContext,
-    HitContext, HitModifiers, RecipientContext,
+    ActorHitContext, BreakModifiers, CastContext, DamageContext, DamageSourceContext,
+    HeldAbilityContext, HitContext, HitModifiers, RecipientContext,
 };
 use crate::simulation::metadata::{ActionPacketMetadata, PacketMetadata};
 use crate::simulation::state::ActorRuntime;
@@ -756,7 +756,7 @@ pub(crate) trait CharacterKit: Sync + ActionPolicy + FieldPolicy + EnergyPolicy 
     ) -> Result<ExactFraction, String> {
         ExactFraction::new(0, 1)
     }
-    fn defense_ignore(&self, _ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+    fn defense_ignore(&self, _ctx: &DamageSourceContext<'_>) -> Result<ExactFraction, String> {
         ExactFraction::new(0, 1)
     }
     fn break_efficiency_bonus(
@@ -768,7 +768,7 @@ pub(crate) trait CharacterKit: Sync + ActionPolicy + FieldPolicy + EnergyPolicy 
     ) -> Result<ExactFraction, String> {
         ExactFraction::new(0, 1)
     }
-    fn break_modifiers(&self, _ctx: &BreakContext<'_>) -> Result<BreakModifiers, String> {
+    fn break_modifiers(&self, _ctx: &DamageSourceContext<'_>) -> Result<BreakModifiers, String> {
         BreakModifiers::neutral()
     }
     fn cast_buff_duration(&self, _config: &GameActorConfig, _ability: &str) -> Option<u64> {

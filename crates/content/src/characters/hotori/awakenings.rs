@@ -1,6 +1,6 @@
 use super::parameters::PARAMETERS;
 use super::timepiece::Timepiece;
-use crate::runtime_api::DamageContext;
+use crate::runtime_api::{DamageContext, DamageSourceContext};
 use crate::runtime_api::{HitModifiers, RecipientContext};
 use crate::simulation::ExactFraction;
 
@@ -65,7 +65,7 @@ pub(crate) fn damage_bonus(
 }
 
 /// per 1052AwakenEffect.json / DT_JinEffectFigure.json Jin_lv6_TimeDef = 0.30.
-pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFraction, String> {
     if ctx.config.character_id != "character:1052" {
         return ExactFraction::new(0, 1);
     }

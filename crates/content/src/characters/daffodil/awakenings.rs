@@ -1,5 +1,5 @@
 use super::parameters::PARAMETERS;
-use crate::runtime_api::DamageContext;
+use crate::runtime_api::{DamageContext, DamageSourceContext};
 use crate::simulation::ExactFraction;
 
 #[derive(Clone, Debug, Default)]
@@ -75,7 +75,7 @@ pub(crate) fn damage_bonus(
 }
 
 /// per 1054AwakenEffect.json / DT_DaffodillEffectFigure.json Daffodill_DefIgnoreLv6 = 0.15.
-pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFraction, String> {
     if ctx.config.character_id == "character:1054" && ctx.config.awakening.has_effect(6) {
         Ok(PARAMETERS.defense_ignore)
     } else {

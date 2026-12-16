@@ -1,8 +1,8 @@
 use super::parameters::PARAMETERS;
-use crate::runtime_api::{BreakContext, BreakModifiers, BreakRepeat};
+use crate::runtime_api::{BreakModifiers, BreakRepeat, DamageSourceContext};
 use crate::simulation::ExactFraction as F;
 
-pub(crate) fn modifiers(ctx: &BreakContext<'_>) -> Result<BreakModifiers, String> {
+pub(crate) fn modifiers(ctx: &DamageSourceContext<'_>) -> Result<BreakModifiers, String> {
     let config = ctx.config;
     let stacks = super::insight::stacks(ctx)?;
     let repeat = if stacks > 0 {
@@ -32,11 +32,6 @@ pub(crate) fn modifiers(ctx: &BreakContext<'_>) -> Result<BreakModifiers, String
     };
     Ok(BreakModifiers {
         damage_bonus: PARAMETERS.break_damage_bonus,
-        defense_ignore: if config.awakening.has_effect(6) {
-            PARAMETERS.defense_ignore
-        } else {
-            F::new(0, 1)?
-        },
         repeat,
     })
 }
@@ -50,15 +45,20 @@ mod tests {
         request.actors[0].character_id = "character:1054".into();
         request.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
         let state = crate::simulation::state::GameSimulatorState::new(&request);
-        let modifiers = modifiers(&BreakContext {
+        let source = DamageSourceContext {
+            time_us: 0,
             world_time_us: 0,
             config: &request.actors[0],
+            actor: &state.actors[0],
             actor_index: 0,
             target_index: 0,
             buffs: &state.buffs,
-        })
-        .unwrap();
-        assert_eq!(modifiers.defense_ignore, F::new(3, 20).unwrap());
+        };
+        let modifiers = modifiers(&source).unwrap();
+        assert_eq!(
+            crate::registry::defense_ignore(&source).unwrap(),
+            F::new(3, 20).unwrap()
+        );
         assert_eq!(modifiers.damage_bonus, F::new(1, 5).unwrap());
         assert!(modifiers.repeat.is_none());
     }

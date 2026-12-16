@@ -1,5 +1,7 @@
 use crate::registry::traits::{ActionPolicy, CharacterKit, EnergyPolicy, FieldPolicy};
-use crate::runtime_api::{CastContext, DamageContext, HitModifiers, RecipientContext};
+use crate::runtime_api::{
+    CastContext, DamageContext, DamageSourceContext, HitModifiers, RecipientContext,
+};
 use crate::simulation::state::ActorRuntime;
 use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
 
@@ -235,7 +237,7 @@ impl CharacterKit for Kit {
     ) -> Result<HitModifiers, String> {
         super::awakenings::damage_bonus(ctx, bonus)
     }
-    fn defense_ignore(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+    fn defense_ignore(&self, ctx: &DamageSourceContext<'_>) -> Result<ExactFraction, String> {
         super::awakenings::defense_ignore(ctx)
     }
     fn recipient_modifiers(

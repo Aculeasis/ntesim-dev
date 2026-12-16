@@ -99,9 +99,12 @@ pub(crate) fn damage_bonus(
     ) && let Some(&consumed) = state.skill3_consumed_by_cmd.get(&ctx.command_index)
         && consumed > 0
     {
-        let ratio = ExactFraction::new(u128::from(consumed), 1)?
-            .mul(PARAMETERS.optical_illusion_coef_modify)?;
-        modifiers = modifiers.modify_ratio(ratio)?;
+        let stacks = ExactFraction::new(u128::from(consumed), 1)?;
+        modifiers = modifiers.modify_ratio(stacks.mul(PARAMETERS.optical_illusion_coef_modify)?)?;
+        if ctx.config.awakening.has_effect(2) {
+            modifiers = modifiers
+                .add_defense_ignore(stacks.mul(PARAMETERS.a2_skill3_def_ignore_per_stack)?)?;
+        }
     }
 
     if effect == "GE_Player_Elyms_Skill3Extra_Damage"
@@ -175,27 +178,6 @@ pub(crate) fn crit_bonus(
         return ExactFraction::new(0, 1);
     }
     Ok(super::passive::crit_damage_bonus(ctx.actor))
-}
-
-pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-    if ctx.config.character_id != "character:1090" || !ctx.config.awakening.has_effect(2) {
-        return ExactFraction::new(0, 1);
-    }
-    if matches!(
-        ctx.damage_effect_id,
-        "GE_Player_Elyms_Skill3_Damage" | "GE_Player_Elyms_Skill3_1_Damage"
-    ) && let Some(&consumed) = ctx
-        .actor
-        .character
-        .elyms()?
-        .skill3_consumed_by_cmd
-        .get(&ctx.command_index)
-        && consumed > 0
-    {
-        return ExactFraction::new(u128::from(consumed), 1)?
-            .mul(PARAMETERS.a2_skill3_def_ignore_per_stack);
-    }
-    ExactFraction::new(0, 1)
 }
 
 pub(crate) fn recipient_modifiers(

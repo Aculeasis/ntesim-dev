@@ -76,7 +76,7 @@ pub(crate) fn clear_target(
     }
 }
 
-pub(crate) fn stacks(ctx: &crate::runtime_api::BreakContext<'_>) -> Result<u32, String> {
+pub(crate) fn stacks(ctx: &crate::runtime_api::DamageSourceContext<'_>) -> Result<u32, String> {
     let count = ctx
         .buffs
         .active_tagged_stacks_for_target_index(

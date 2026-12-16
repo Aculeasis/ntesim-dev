@@ -402,7 +402,7 @@ pub(super) fn evaluate(
     };
 
     let ability_def_ignore =
-        crate::registry::defense_ignore(&damage_ctx)?.add(modifiers.defense_ignore)?;
+        crate::registry::defense_ignore(&damage_ctx.source())?.add(modifiers.defense_ignore)?;
     let total_def_ignore =
         crate::runtime_api::aggregate_defense_ignore(ability_def_ignore, team_def_ignore)?;
     let (total_crit_bonus, proposed_cr) =

@@ -251,9 +251,6 @@ impl CharacterKit for Kit {
             super::awakenings::crit_rate_bonus,
         )
     }
-    fn defense_ignore(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        super::awakenings::defense_ignore(ctx)
-    }
     fn cast_buff_duration(&self, config: &GameActorConfig, ability: &str) -> Option<u64> {
         super::buff_duration(&config.awakening, ability)
     }

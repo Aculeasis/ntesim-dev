@@ -15,7 +15,7 @@ pub(crate) use crate::characters::hathor::gaze::observe as observe_dummy_combat;
 use super::lookup_kit;
 use super::traits::CharacterKit;
 use crate::runtime_api::{
-    ActorHitContext, BreakContext, BreakModifiers, CastContext, DamageContext, HitModifiers,
+    ActorHitContext, BreakModifiers, CastContext, DamageContext, DamageSourceContext, HitModifiers,
     RecipientContext,
 };
 use crate::simulation::metadata::{ActionCategory, ActionPacketMetadata, PacketMetadata};

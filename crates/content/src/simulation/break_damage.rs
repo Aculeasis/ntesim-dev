@@ -35,6 +35,9 @@ pub(crate) fn schedule(
         .ok_or("Break contribution requires a bar")?;
     let capacity = bar.original_capacity;
     let generation = bar.generation;
+    let team_resistance_ignore =
+        crate::runtime_api::source_stats::team_stats(request, state, state.living_target_count())?
+            .resistance_reduction;
     let living_sources = state
         .actors
         .iter()
@@ -65,24 +68,31 @@ pub(crate) fn schedule(
                 state,
                 actor_index,
             )?)?;
-        let kit = crate::registry::break_modifiers(&crate::runtime_api::BreakContext {
+        let source = crate::runtime_api::DamageSourceContext {
+            time_us: state.current_time_us,
             world_time_us: state.mode_clock.relative_us(),
             config,
+            actor: &state.actors[actor_index],
             actor_index,
             target_index,
             buffs: &state.buffs,
-        })?;
+        };
+        let kit = crate::registry::break_modifiers(&source)?;
         let bonus = buff("break_damage_bonus")?.add(kit.damage_bonus)?;
-        let ignore =
-            crate::runtime_api::aggregate_defense_ignore(kit.defense_ignore, buff("def_ignore")?)?;
+        let ignore = crate::runtime_api::aggregate_defense_ignore(
+            crate::registry::defense_ignore(&source)?,
+            buff("def_ignore")?,
+        )?;
         let base_break = F::new(values::base_at_level(config.character_level)?.into(), 1)?;
         let element =
             crate::registry::get_character_descriptor_by_id(&config.character_id)?.element;
         let name = element.as_str();
-        let resistance_penetration = if name == "COSMOS" {
-            crate::weapons::echoes_on_hold::cosmos_penetration(&buffs).unwrap_or(Ratio::zero())
-        } else {
-            Ratio::zero()
+        let resistance_penetration = match name {
+            "COSMOS" => F::from_ratio(
+                crate::weapons::echoes_on_hold::cosmos_penetration(&buffs).unwrap_or(Ratio::zero()),
+            )?,
+            "CHAOS" => crate::sets::diabolos::chaos_resistance_ignore(config, buff)?,
+            _ => F::default(),
         };
         let resistance_key = format!("ECharacterElementType::CHARACTER_ELEMENT_TYPE_{name}");
         let target = &state.targets[target_index];
@@ -111,7 +121,8 @@ pub(crate) fn schedule(
                 target_index,
                 &resistance_key,
             )?
-            .add(F::from_ratio(resistance_penetration)?)?,
+            .add(team_resistance_ignore)?
+            .add(resistance_penetration)?,
             special: F::new(1, 1)?,
         };
         let packet = BreakPacket {

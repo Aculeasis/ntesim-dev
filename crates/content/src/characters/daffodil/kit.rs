@@ -1,6 +1,6 @@
 use crate::registry::traits::{ActionPolicy, CharacterKit, EnergyPolicy, FieldPolicy};
 use crate::runtime_api::{
-    ActorHitContext, BreakContext, BreakModifiers, CastContext, DamageContext, HitModifiers,
+    ActorHitContext, BreakModifiers, CastContext, DamageContext, DamageSourceContext, HitModifiers,
 };
 use crate::simulation::state::ActorRuntime;
 use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
@@ -288,7 +288,7 @@ impl CharacterKit for Kit {
         }
         super::resonance::break_efficiency(config, actor, command_index)
     }
-    fn break_modifiers(&self, ctx: &BreakContext<'_>) -> Result<BreakModifiers, String> {
+    fn break_modifiers(&self, ctx: &DamageSourceContext<'_>) -> Result<BreakModifiers, String> {
         super::break_damage::modifiers(ctx)
     }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -301,7 +301,7 @@ impl CharacterKit for Kit {
     ) -> Result<HitModifiers, String> {
         super::awakenings::damage_bonus(ctx, bonus)
     }
-    fn defense_ignore(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+    fn defense_ignore(&self, ctx: &DamageSourceContext<'_>) -> Result<ExactFraction, String> {
         super::awakenings::defense_ignore(ctx)
     }
     fn cast_buff_duration(&self, config: &GameActorConfig, ability: &str) -> Option<u64> {

@@ -78,6 +78,10 @@ impl HitModifiers {
         self.crit_damage_bonus = self.crit_damage_bonus.add(value)?;
         Ok(self)
     }
+    pub(crate) fn add_defense_ignore(mut self, value: ExactFraction) -> Result<Self, String> {
+        self.defense_ignore = self.defense_ignore.add(value)?;
+        Ok(self)
+    }
     pub(crate) fn add_resistance_reduction(mut self, value: ExactFraction) -> Result<Self, String> {
         self.resistance_reduction = self.resistance_reduction.add(value)?;
         Ok(self)
@@ -86,7 +90,6 @@ impl HitModifiers {
 
 pub(crate) struct BreakModifiers {
     pub damage_bonus: ExactFraction,
-    pub defense_ignore: ExactFraction,
     pub repeat: Option<BreakRepeat>,
 }
 
@@ -100,7 +103,6 @@ impl BreakModifiers {
     pub(crate) fn neutral() -> Result<Self, String> {
         Ok(Self {
             damage_bonus: ExactFraction::new(0, 1)?,
-            defense_ignore: ExactFraction::new(0, 1)?,
             repeat: None,
         })
     }

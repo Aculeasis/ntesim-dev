@@ -243,9 +243,6 @@ impl CharacterKit for Kit {
     ) -> Result<ExactFraction, String> {
         super::awakenings::crit_bonus(ctx)
     }
-    fn defense_ignore(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
-        super::awakenings::defense_ignore(ctx)
-    }
     fn recipient_modifiers(
         &self,
         ctx: &RecipientContext<'_>,

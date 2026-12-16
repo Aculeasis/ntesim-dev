@@ -1,3 +1,4 @@
+use super::support::{fraction, run_completed_source};
 use super::*;
 use serde_json::{Value, json};
 
@@ -237,5 +238,91 @@ fn daffodil_light_prism_and_individually_selected_a6_use_break_only_zones() {
             contributions(&report)[0]["damage"],
             json!(format!("{}/{}", expected.0, expected.1))
         );
+    }
+}
+
+#[test]
+fn source_break_evaluates_defense_ignore_per_contributor_and_target() {
+    let dummy = "target hp=100000000 def=1080 resist%=0 break_gauge=0.1 max_break_gauge=30 broken_duration=3;";
+    for (shinku, lacrimosa, personal, resonance) in [
+        ("[1]", "6", 12, 20),
+        ("6", "[6]", 27, 0),
+        ("[6]", "0", 0, 0),
+    ] {
+        let run = run_completed_source(&format!(
+            "options duration=3 crit=fixed;
+            chaos char lvl=80/80 awakening=[2] talent=8,8,8 qte=8;
+            shinku char lvl=80/80 awakening={shinku} talent=8,8,8 qte=8;
+            lacrimosa char lvl=80/80 awakening={lacrimosa} talent=8,8,8 qte=8;
+            {dummy} {dummy} {dummy} active chaos; chaos skill; wait(4);"
+        ));
+        let mut counts = [[0; 3]; 3];
+        for hit in &run.report.hit_receipts {
+            let Some(b) = &hit.break_contribution else {
+                continue;
+            };
+            let warrant = if hit.target_index < 2 { 20 } else { 0 };
+            let percent = [warrant, personal, resonance][hit.actor_index];
+            assert_eq!(b.defense_ignore, fraction(percent, 100));
+            // Lv80, cap 30, equal defense and level factor, no BI or RES.
+            assert_eq!(hit.damage, fraction(36030 * 100, 200 - percent));
+            counts[hit.actor_index][hit.target_index] += 1;
+        }
+        assert_eq!(counts, [[1; 3]; 3]);
+        assert_native_replay(&run);
+    }
+}
+
+#[test]
+fn source_break_captures_timed_defense_ignore_before_and_at_expiry() {
+    for (owner, expiry, percent) in [("hathor", 9_530_561, 10), ("hotori", 14_183_333, 30)] {
+        for (at, expected) in [(expiry - 1, percent), (expiry, 0)] {
+            let run = run_completed_source(&format!(
+                "options duration=18 crit=fixed;
+                {owner} char lvl=80/80 awakening=6 talent=8,8,8 qte=8;
+                target hp=100000000 def=1080 resist%=0 break_gauge=30 broken_duration=3;
+                active {owner}; {owner} burst; wait_until({at}us);
+                set target.t0.break_gauge=0; wait(30);"
+            ));
+            let hit = run
+                .report
+                .hit_receipts
+                .iter()
+                .find(|h| h.break_contribution.is_some())
+                .unwrap();
+            assert_eq!(hit.time_us, at);
+            assert_eq!(hit.damage, fraction(36030 * 100, 200 - expected));
+        }
+    }
+}
+
+#[test]
+fn source_break_combines_team_resistance_ignore_with_the_wearers_live_diabolos() {
+    for (at, factor) in [
+        (19_999_999, fraction(33, 29)),
+        (20_000_000, fraction(27, 26)),
+    ] {
+        let run = run_completed_source(&format!(
+            "options duration=22 crit=fixed;
+            blackbird char lvl=80/80 awakening=[] talent=8,8,8 qte=8 start_cycle=100;
+            daffodil char lvl=80/80 awakening=[] talent=8,8,8 qte=8;
+            daffodil add cartridge=diabolos count=4;
+            elyms char lvl=80/80 awakening=6 talent=8,8,8 qte=8;
+            target hp=100000000 def=1080 resist%=0.2 break_gauge=30 broken_duration=3;
+            active blackbird; daffodil swap; wait_until({at}us);
+            set target.t0.break_gauge=0; wait(5);"
+        ));
+        let hits: Vec<_> = run
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|h| h.break_contribution.is_some())
+            .map(|h| (h.actor_index, h.damage))
+            .collect();
+        // 12 points for everyone. Only Daffodil also ignores 24 (then 12) Chaos RES.
+        let team = fraction(18015 * 23, 25);
+        let own = fraction(21618, 1).mul(factor).unwrap();
+        assert_eq!(hits, [(0, team), (1, own), (2, team)]);
+        assert_native_replay(&run);
     }
 }

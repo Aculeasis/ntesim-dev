@@ -1,5 +1,5 @@
 use super::parameters::PARAMETERS;
-use crate::runtime_api::DamageContext;
+use crate::runtime_api::{DamageContext, DamageSourceContext};
 use crate::simulation::ExactFraction;
 
 pub(crate) fn damage_bonus(
@@ -51,7 +51,7 @@ pub(crate) fn damage_bonus(
 }
 
 /// Resonance earned by owning six awakenings, independent of selected effects.
-pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFraction, String> {
     if ctx.config.awakening.has_resonance_6() {
         Ok(PARAMETERS.resonance_defense_ignore)
     } else {

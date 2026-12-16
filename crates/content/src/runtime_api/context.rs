@@ -118,9 +118,13 @@ impl CastContext<'_> {
         .map_err(|error| format!("buff refresh failed: {error}"))
     }
 }
-pub(crate) struct BreakContext<'a> {
+
+/// Source and recipient at a direct hit or Break capture, independent of the triggering skill.
+pub(crate) struct DamageSourceContext<'a> {
+    pub time_us: u64,
     pub world_time_us: u64,
     pub config: &'a GameActorConfig,
+    pub actor: &'a ActorRuntime,
     pub actor_index: usize,
     pub target_index: usize,
     pub buffs: &'a ntesim_core::buffs::dispatch::BuffManager,
@@ -215,6 +219,22 @@ pub struct DamageContext<'a> {
 }
 
 impl DamageContext<'_> {
+    pub(crate) fn source(&self) -> DamageSourceContext<'_> {
+        DamageSourceContext {
+            time_us: self.time_us,
+            world_time_us: self.world_time_us,
+            config: self.config,
+            actor: self.actor,
+            actor_index: self.actor_index,
+            target_index: self.target_index,
+            buffs: self.buffs,
+        }
+    }
+
+    pub(crate) fn has_status(&self, id: &str) -> bool {
+        self.source().has_status(id)
+    }
+
     pub(crate) fn debuff_count(&self) -> usize {
         crate::simulation::state::target_status_count(self.buffs, self.target_index)
     }
@@ -363,7 +383,7 @@ pub struct ActorHitContext<'a> {
     pub(crate) trace: &'a mut crate::simulation::GameTrace,
 }
 
-impl DamageContext<'_> {
+impl DamageSourceContext<'_> {
     pub(crate) fn has_status(&self, id: &str) -> bool {
         crate::simulation::state::target_has_status(
             self.buffs,

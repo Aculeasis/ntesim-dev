@@ -129,7 +129,7 @@ pub(crate) fn crit_rate_bonus(
         .map_or_else(|| ExactFraction::new(0, 1), |kit| kit.crit_rate_bonus(ctx))
 }
 
-pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFraction, String> {
     ctx.actor
         .character
         .kit()
@@ -150,7 +150,7 @@ pub(crate) fn break_efficiency_bonus(
         })
 }
 
-pub(crate) fn break_modifiers(ctx: &BreakContext<'_>) -> Result<BreakModifiers, String> {
+pub(crate) fn break_modifiers(ctx: &DamageSourceContext<'_>) -> Result<BreakModifiers, String> {
     lookup_kit(&ctx.config.character_id)
         .map_or_else(BreakModifiers::neutral, |kit| kit.break_modifiers(ctx))
 }

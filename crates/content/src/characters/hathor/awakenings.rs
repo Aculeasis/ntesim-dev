@@ -1,5 +1,5 @@
 use super::parameters::PARAMETERS;
-use crate::runtime_api::DamageContext;
+use crate::runtime_api::{DamageContext, DamageSourceContext};
 use crate::simulation::ExactFraction;
 
 #[derive(Clone, Debug, Default)]
@@ -91,7 +91,7 @@ pub(crate) fn crit_bonus(
 }
 
 /// per 1025AwakenEffect.json / DT_HathorEffectFigure.json Buff_HathorAngerActive_DefIgnore = 0.10.
-pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFraction, String> {
     if ctx.config.character_id != "character:1025" {
         return ExactFraction::new(0, 1);
     }

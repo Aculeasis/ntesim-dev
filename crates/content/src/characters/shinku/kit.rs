@@ -1,5 +1,7 @@
 use crate::registry::traits::{ActionPolicy, CharacterKit, EnergyPolicy, FieldPolicy};
-use crate::runtime_api::{ActorHitContext, CastContext, DamageContext, HitModifiers};
+use crate::runtime_api::{
+    ActorHitContext, CastContext, DamageContext, DamageSourceContext, HitModifiers,
+};
 use crate::simulation::state::ActorRuntime;
 use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
 
@@ -268,7 +270,7 @@ impl CharacterKit for Kit {
     ) -> Result<ExactFraction, String> {
         super::awakenings::crit_rate_bonus(ctx)
     }
-    fn defense_ignore(&self, ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+    fn defense_ignore(&self, ctx: &DamageSourceContext<'_>) -> Result<ExactFraction, String> {
         super::awakenings::defense_ignore(ctx)
     }
     fn cast_buff_duration(&self, _config: &GameActorConfig, ability: &str) -> Option<u64> {

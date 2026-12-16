@@ -1,5 +1,5 @@
 use super::parameters::PARAMETERS;
-use crate::runtime_api::DamageContext;
+use crate::runtime_api::{DamageContext, DamageSourceContext};
 use crate::simulation::ExactFraction;
 use ntesim_core::kernel::state::ExactPool;
 use std::collections::BTreeSet;
@@ -160,7 +160,7 @@ pub(crate) fn crit_rate_bonus(
 }
 
 /// per 1076AwakenEffect.json / DT_ShinkuEffectFigure.json Shinku_DefIgnore_L1 = 0.12 and Shinku_DefIgnore_L6Extra = 0.15.
-pub(crate) fn defense_ignore(ctx: &DamageContext<'_>) -> Result<ExactFraction, String> {
+pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFraction, String> {
     if ctx.config.character_id != "character:1076" {
         return ExactFraction::new(0, 1);
     }
