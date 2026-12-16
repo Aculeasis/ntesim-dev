@@ -18,7 +18,7 @@ pub(crate) struct State {
     pub(crate) karma_packets: std::collections::BTreeSet<String>,
     pub(crate) skill_cast_generation: u64,
     pub(super) skill_trains: std::collections::BTreeMap<usize, super::skill::Attachment>,
-    pub(crate) skill_bonus_by_command: std::collections::BTreeMap<usize, u32>,
+    pub(super) skill_karma_by_group: std::collections::BTreeMap<String, u32>,
     pub(crate) riposte_ready: bool,
     pub(super) riposte_pause_pending: Option<usize>,
 }

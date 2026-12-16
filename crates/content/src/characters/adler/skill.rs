@@ -100,13 +100,11 @@ fn on_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let early_contacts = if ctx.request.uses_source_timing() {
         ctx.set_primary_timing(timing::SKILL_ARRIVAL, timing::SKILL_RECOVERY)?;
         schedule_marker(ctx, timing::SKILL_COOLDOWN_MARKER, MarkerEffect::Cooldown)?;
-        schedule_marker(ctx, timing::SKILL_KARMA, MarkerEffect::Karma)?;
         [
             timing::arrival(ctx, timing::SKILL_FIRST_CONTACT)?,
             timing::arrival(ctx, timing::SKILL_SECOND_CONTACT)?,
         ]
     } else {
-        capture_karma(ctx.actor.character.adler_mut()?, ctx.command_index);
         [ctx.hit_time_us; 2]
     };
 
@@ -117,9 +115,20 @@ fn on_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .filter(|&index| ctx.targets[index].hp_current > 0)
         .take(timing::SKILL_TARGET_CAP)
         .collect::<Vec<_>>();
-    ctx.scope_primary_capped_aoe_group(SKILL_INITIAL, timing::SKILL_TARGET_CAP)?;
+    let primary_group =
+        ctx.scope_primary_capped_aoe_group(SKILL_INITIAL, timing::SKILL_TARGET_CAP)?;
+    let mut groups = vec![primary_group.clone()];
     for time in early_contacts {
-        ctx.schedule_native_capped_aoe_packet(SKILL_EARLY, time, timing::SKILL_TARGET_CAP)?;
+        groups.push(ctx.schedule_native_capped_aoe_packet(
+            SKILL_EARLY,
+            time,
+            timing::SKILL_TARGET_CAP,
+        )?);
+    }
+    if ctx.request.uses_source_timing() {
+        schedule_marker(ctx, timing::SKILL_KARMA, MarkerEffect::Karma(groups))?;
+    } else {
+        capture_karma(ctx.actor.character.adler_mut()?, groups);
     }
     let coordinate = match ctx.request.actions.get(ctx.command_index) {
         Some(crate::simulation::GameActionCommand::InvokeAbility { array_index, .. }) => {
@@ -153,6 +162,7 @@ fn on_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         MarkerEffect::InstallTrain(SkillTrain {
             targets,
             generation,
+            primary_group,
             atk_rate: coeff.rate,
             scaling_stat: coeff.scaling_stat,
             metadata: std::sync::Arc::new(metadata),
@@ -167,10 +177,16 @@ pub(crate) struct SkillMarker {
     effect: MarkerEffect,
 }
 
+impl SkillMarker {
+    pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
+        crate::simulation::timer_policy::action(self.actor_index, self.command_index, false)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum MarkerEffect {
     Cooldown,
-    Karma,
+    Karma(Vec<String>),
     Blessing(u32),
     CastBlessing {
         recipient: usize,
@@ -183,6 +199,7 @@ enum MarkerEffect {
 struct SkillTrain {
     targets: Vec<usize>,
     generation: u64,
+    primary_group: String,
     atk_rate: ntesim_core::formula::Ratio,
     scaling_stat: crate::simulation::NativeScalingStat,
     metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
@@ -192,6 +209,7 @@ struct SkillTrain {
 struct CastSnapshot {
     actor_index: usize,
     command_index: usize,
+    karma: u32,
     atk_rate: ntesim_core::formula::Ratio,
     scaling_stat: crate::simulation::NativeScalingStat,
     metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
@@ -203,28 +221,26 @@ fn schedule_marker(
     effect: MarkerEffect,
 ) -> Result<(), String> {
     let time_us = timing::arrival(ctx, offset)?;
-    crate::runtime_api::increment_sequence(ctx.sequence)?;
-    ctx.queue.push_on(
-        crate::simulation::timer_policy::action(ctx.actor_index, ctx.command_index, false),
-        ScheduledGameEvent {
-            time_us,
-            priority: CausalPriority::ProcCallback,
-            seq: *ctx.sequence,
-            data: GameEventData::Content(crate::callbacks::ContentEvent::AdlerSkillMarker(
-                SkillMarker {
-                    actor_index: ctx.actor_index,
-                    command_index: ctx.command_index,
-                    effect,
-                },
-            )),
-        },
-    );
-    Ok(())
+    ctx.enqueue_content(
+        time_us,
+        CausalPriority::ProcCallback,
+        crate::callbacks::ContentEvent::AdlerSkillMarker(SkillMarker {
+            actor_index: ctx.actor_index,
+            command_index: ctx.command_index,
+            effect,
+        }),
+    )
 }
 
-fn capture_karma(state: &mut super::awakenings::State, command: usize) {
+fn capture_karma(state: &mut super::awakenings::State, groups: Vec<String>) {
     let consumed = std::mem::take(&mut state.karma_stacks);
-    state.skill_bonus_by_command.insert(command, consumed);
+    // A playback shares the input command with the original cast, but each
+    // direct contact has a fresh packet group shared by all its recipients.
+    if consumed > 0 {
+        state
+            .skill_karma_by_group
+            .extend(groups.into_iter().map(|group| (group, consumed)));
+    }
 }
 
 pub(crate) fn apply_marker(
@@ -248,7 +264,7 @@ pub(crate) fn apply_marker(
                 .ok_or("Adler cooldown overflow")?;
             actor.ability_cooldowns.insert(SKILL.into(), ready);
         }
-        MarkerEffect::Karma => capture_karma(actor.character.adler_mut()?, command_index),
+        MarkerEffect::Karma(groups) => capture_karma(actor.character.adler_mut()?, groups),
         MarkerEffect::Blessing(level) => {
             let living_sources = ctx
                 .state
@@ -286,6 +302,11 @@ pub(crate) fn apply_marker(
             let snapshot = std::sync::Arc::new(CastSnapshot {
                 actor_index,
                 command_index,
+                karma: state
+                    .skill_karma_by_group
+                    .get(&train.primary_group)
+                    .copied()
+                    .unwrap_or_default(),
                 atk_rate: train.atk_rate,
                 scaling_stat: train.scaling_stat,
                 metadata: train.metadata,
@@ -678,12 +699,21 @@ pub(crate) fn damage_bonus(
     let crate::characters::RuntimeState::Adler(state) = &ctx.actor.character else {
         return Ok(bonus);
     };
-    let skill_bonus_stacks = state
-        .skill_bonus_by_command
-        .get(&ctx.command_index)
-        .copied()
-        .unwrap_or_default();
-    if ctx.ability_id == "GA_Adler_Skill" && skill_bonus_stacks > 0 {
+    if ctx.ability_id != SKILL {
+        return Ok(bonus);
+    }
+    let skill_bonus_stacks = if ctx.damage_effect_id == SKILL_DOT {
+        state
+            .skill_trains
+            .get(&ctx.target_index)
+            .filter(|train| train.snapshot.command_index == ctx.command_index)
+            .map(|train| train.snapshot.karma)
+    } else {
+        ctx.packet_group_id
+            .and_then(|group| state.skill_karma_by_group.get(group).copied())
+    }
+    .unwrap_or_default();
+    if skill_bonus_stacks > 0 {
         let per_stack = if ctx.config.awakening.has_effect(2) {
             3
         } else {

@@ -17,6 +17,7 @@ impl ContentEvent {
             Blackbird(event) => event.timer_clock(),
             Chaos(event) => event.timer_clock(),
             Akane(event) => event.timer_clock(),
+            AdlerSkillMarker(marker) => marker.timer_clock(),
             Elyms(event) => event.timer_clock(),
             Shinku(event) => event.timer_clock(),
             Chiz(event) => event.timer_clock(),
