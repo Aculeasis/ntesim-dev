@@ -12,43 +12,21 @@ fn has_sympathetic_nerves(config: &crate::simulation::GameActorConfig) -> Result
         )? >= 4)
 }
 
-pub(crate) fn apply_team_heal(
-    ctx: &mut CallbackContext<'_>,
-    source_actor_index: usize,
-    recipient_actor_index: usize,
-    atk_ratio: ExactFraction,
-    event_kind: &str,
-    action_name: &str,
-) -> Result<(), String> {
-    let source_atk = ctx.live_atk(source_actor_index)?;
-    apply_team_heal_atk(
-        ctx,
-        source_actor_index,
-        recipient_actor_index,
-        source_atk,
-        atk_ratio,
-        event_kind,
-        action_name,
-    )
-}
-
 pub(super) fn apply_support_heal(
     ctx: &mut CallbackContext<'_>,
     owner: usize,
     atk_ratio: ExactFraction,
 ) -> Result<(), String> {
-    let source_atk = ctx.live_atk(owner)?;
     let regressed = &ctx.state.actors[owner].character.iroi()?.regressed_allies;
     let mut recipients = (0..ctx.request.actors.len())
         .filter(|recipient| !regressed.contains_key(recipient))
         .collect::<Vec<_>>();
     recipients.sort_by_key(|&index| (ctx.request.actors[index].slot, index));
     for recipient in recipients {
-        apply_team_heal_atk(
+        apply_team_heal(
             ctx,
             owner,
             recipient,
-            source_atk,
             atk_ratio,
             "iroi_support_heal",
             "Support",
@@ -57,11 +35,10 @@ pub(super) fn apply_support_heal(
     Ok(())
 }
 
-fn apply_team_heal_atk(
+pub(crate) fn apply_team_heal(
     ctx: &mut CallbackContext<'_>,
     source_actor_index: usize,
     recipient_actor_index: usize,
-    source_atk: ExactFraction,
     atk_ratio: ExactFraction,
     event_kind: &str,
     action_name: &str,
@@ -81,6 +58,8 @@ fn apply_team_heal_atk(
     {
         return Ok(());
     }
+    // A previous recipient in the same application can already have granted A5.
+    let source_atk = ctx.live_atk(source_actor_index)?;
     let base_heal = source_atk.mul(atk_ratio)?;
     let settlement = ctx.settle_healing(source_actor_index, recipient_actor_index, base_heal)?;
     ctx.state.max_proc_depth_reached = ctx.state.max_proc_depth_reached.max(1);

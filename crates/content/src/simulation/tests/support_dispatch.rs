@@ -411,3 +411,33 @@ fn iroi_support_damage_cap_and_heal_share_qte_level_but_use_separate_events() {
         assert_eq!(heal["data"]["atk_ratio"], "1029/1000");
     }
 }
+
+#[test]
+fn iroi_support_heals_sample_live_atk_after_the_first_a5_grant() {
+    let result = super::support::run_completed_source(
+        "options duration=5 crit=fixed;
+        zero char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
+        iroi char lvl=80/80 awakening=[5] talent=1,1,1 qte=8;
+        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=1000000000 def=0 resist%=0; active zero;
+        iroi swap; wait(6);",
+    );
+    let heals: Vec<_> = result
+        .report
+        .trace
+        .iter()
+        .filter(|event| event.event_kind == "iroi_support_heal")
+        .map(|event| {
+            let heal = event.data.as_ref().unwrap();
+            (
+                event.to_actor.unwrap(),
+                heal.gross.unwrap(),
+                heal.applied.unwrap(),
+            )
+        })
+        .collect();
+    // The full-health opener still grants A5. Later slots use
+    // (596 + 15% of 596) * 1.029, with a single refreshed stack.
+    assert_eq!(heals, [(0, 613, 0), (1, 705, 0), (2, 705, 0)]);
+    super::assert_native_replay(&result);
+}
