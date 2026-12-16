@@ -45,6 +45,9 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
       case 'SOURCE_SAMPLE':
         result = engine.runSourceSample(message.payload);
         break;
+      case 'INSPECT_DAMAGE':
+        result = engine.invoke('inspect_source_damage', message.payload).data;
+        break;
       case 'EXPORT_SOURCE_REPORT':
         result = engine.invoke('export_source_report', message.payload).data;
         break;

@@ -1,6 +1,7 @@
 import { tr } from '../../domain/locale';
 import { inspectDamage } from './inspectDamage';
 import type { DamageInterval } from '../../domain/replay/events';
+import { verifyDamageInspection } from '../../domain/replay/damage';
 import { useState, useEffect, useEffectEvent, useMemo } from 'react';
 import { firstExecution, type TrialResult } from '../../domain/contracts/trials';
 import type { SourceExecution } from '../../domain/contracts/source';
@@ -37,6 +38,26 @@ export function SamplePage({
   const playback = usePlayback(request, report, visible);
   const [compact, setCompact] = useState(true);
   const [focused, setFocused] = useState(false);
+  const [calculations, setCalculations] = useState<ReturnType<typeof verifyDamageInspection>>();
+  const [calculationError, setCalculationError] = useState('');
+  const loadCalculations = async () => {
+    if (busy || running || calculations) return;
+    setBusy(true);
+    onBusy(true);
+    setCalculationError('');
+    try {
+      const inspected = await controller().execute('INSPECT_DAMAGE', {
+        compiled: result.compiled,
+        seed: report.seed,
+      });
+      setCalculations(verifyDamageInspection(report, inspected));
+    } catch (error) {
+      setCalculationError(errorMessage(error));
+    } finally {
+      setBusy(false);
+      onBusy(false);
+    }
+  };
   const point = useMemo(
     () => interval && inspectDamage(playback.model.events, playback.model.horizon, interval),
     [playback.model, interval],
@@ -88,6 +109,8 @@ export function SamplePage({
       )
         throw new Error(tr('Regenerated sample differs from its native scalar clock observation.'));
       setFocused(false);
+      setCalculations(undefined);
+      setCalculationError('');
       setExecution(nextExecution);
     } catch (error) {
       setError(errorMessage(error));
@@ -133,7 +156,20 @@ export function SamplePage({
         playback={playback}
       />
       <StatePanel key={report.seed} playback={playback} />
-      <EventLog key={`event-log-${report.seed}`} playback={playback} execution={execution} />
+      <EventLog
+        key={`event-log-${report.seed}`}
+        playback={playback}
+        execution={execution}
+        calculations={calculations}
+        calculationError={
+          Number.isSafeInteger(report.seed)
+            ? calculationError
+            : tr('This seed cannot be replayed exactly in the browser.')
+        }
+        onCalculate={
+          busy || running || !Number.isSafeInteger(report.seed) ? undefined : loadCalculations
+        }
+      />
     </>
   );
 }

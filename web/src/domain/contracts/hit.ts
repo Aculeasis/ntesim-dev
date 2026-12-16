@@ -3,6 +3,48 @@ import type { ControlApplication } from './control';
 import type { SwitchOrigin } from './effect-origin';
 import type { BreakContribution } from './break';
 
+export interface DamageCalculation {
+  stat: ExactFraction;
+  replacement_base: boolean;
+  ratio: ExactFraction;
+  bonus: Record<
+    'total' | 'team' | 'character' | 'equipment' | 'reaction' | 'buffs',
+    ExactFraction
+  > | null;
+  crit_factor: ExactFraction;
+  defense_factor: ExactFraction | null;
+  defense_ignore: ExactFraction;
+  target_defense: ExactFraction;
+  resistance_factor: ExactFraction | null;
+  target_resistance: ExactFraction;
+  resistance_reduction: ExactFraction;
+  final_multiplier: ExactFraction;
+  special_multiplier: ExactFraction;
+}
+
+export interface DamageInspection {
+  seed: number;
+  engine_source_sha256: string;
+  combat_setup_sha256: string;
+  absolute_elapsed_us: number;
+  relative_elapsed_us: number;
+  total_damage_exact: ExactFraction;
+  hits: (Pick<
+    HitReceipt,
+    | 'time_us'
+    | 'actor_index'
+    | 'target_index'
+    | 'metadata_id'
+    | 'critical'
+    | 'damage'
+    | 'rounded_damage'
+  > & {
+    command_index: number | null;
+    autonomous_event_index: number | null;
+    calculation: DamageCalculation | null;
+  })[];
+}
+
 export interface HitReceipt {
   parent_hit_index?: number;
   autonomous_event_index?: number;

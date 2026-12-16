@@ -58,7 +58,7 @@ pub(super) fn settle(
     }
     let speculative_buffs = eligibility::prepare(ctx, &delivery)?;
     let buffs_ref = speculative_buffs.as_ref().unwrap_or(&ctx.state.buffs);
-    let calculated = calculation::evaluate(ctx.request, ctx.state, &delivery, buffs_ref)?;
+    let calculated = calculation::evaluate(ctx.request, ctx.state, &delivery, buffs_ref, ctx.hits)?;
     super::reactions::validate_dot_replacement(
         ctx,
         identity.target_index,

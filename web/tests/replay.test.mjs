@@ -1,6 +1,7 @@
 import { wasmBytes } from './fixtures/wasm.ts';
 import { effects, readable } from '../src/features/playback/inspection';
 import { inspectDamage } from '../src/features/playback/inspectDamage';
+import { damageFactors } from '../src/features/playback/damageFactors';
 import {
   currentLogEvent,
   eventLogRows,
@@ -12,6 +13,7 @@ import {
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createReplay } from '../src/domain/replay/model.ts';
+import { castHits, castDamage, verifyDamageInspection } from '../src/domain/replay/damage.ts';
 import { compileNte, getPresetSource, editOptions, engine } from './native-compiler.ts';
 import { checkCombatStats, checkPartialCharge, stackedBars } from './render-helpers.tsx';
 import { eventLocation } from '../src/domain/replay/source.ts';
@@ -378,6 +380,53 @@ const liveSource =
 const liveCompiled = engine.compileSource(liveSource).compiled;
 const liveExecution = engine.runSourceSample({ compiled: liveCompiled, seed: 43 });
 const liveReplay = createReplay(liveExecution.request, liveExecution.report);
+const inspected = engine.invoke('inspect_source_damage', { compiled: liveCompiled, seed: 43 }).data;
+const calculations = verifyDamageInspection(liveExecution.report, inspected);
+assert.equal(calculations.size, liveExecution.report.hit_receipts.length);
+const mintHit = liveExecution.report.hit_receipts[0];
+const mintCalc = calculations.get(mintHit);
+const factors = damageFactors(mintHit, liveExecution.report, mintCalc);
+assert.deepEqual(
+  factors.map((f) => f.label),
+  ['ATK', 'Multiplier', 'DMG Bonus', 'CRIT', 'DEF', 'RES'],
+);
+assert.equal(factors.at(-1).value, '×1.00');
+assert.deepEqual(factors.at(-2).parts[0], ['Target DEF', '0']);
+assert.deepEqual(damageFactors(mintHit, liveExecution.report, null), []);
+assert.throws(
+  () => verifyDamageInspection(liveExecution.report, { ...inspected, seed: 42 }),
+  /loaded sample/,
+);
+const wrongHit = structuredClone(inspected);
+wrongHit.hits[0].target_index++;
+assert.throws(() => verifyDamageInspection(liveExecution.report, wrongHit), /selected hit/);
+
+// Two targets share a timestamp. Preserve the native prefix, even when the log hides a hit.
+const multiReplay = createReplay(multiRequest, multi);
+const firstHit = multiReplay.events.find((e) => e.hit?.command_index !== undefined);
+const group = castHits(multiReplay.events, multi, firstHit);
+const simultaneous = group.find(
+  (e) => e.time === firstHit.time && e.hit.target_index !== firstHit.hit.target_index,
+);
+assert.ok(simultaneous);
+assert.equal(multiReplay.cursorAt(simultaneous.time, simultaneous.index + 1).last, simultaneous);
+const visibleHits = group.filter((e) => e !== firstHit);
+assert.equal(currentLogEvent(visibleHits, simultaneous.index + 1), simultaneous);
+assert.equal(
+  castDamage(group),
+  group.reduce((n, e) => n + BigInt(e.hit.rounded_damage), 0n),
+);
+const another = {
+  ...firstHit,
+  hit: { ...firstHit.hit, command_index: firstHit.hit.command_index + 1 },
+};
+const unrelated = { ...firstHit, hit: { ...firstHit.hit, command_index: undefined } };
+assert.deepEqual(castHits([...group, another, unrelated], multi, firstHit), group);
+assert.deepEqual(castHits([unrelated, { ...unrelated }], multi, unrelated), [unrelated]);
+assert.equal(
+  castDamage([{ hit: { rounded_damage: '9007199254740993' } }, { hit: { rounded_damage: 2 } }]),
+  9007199254740995n,
+);
 for (const event of liveReplay.events.filter(
   (e) => e.admitted || e.hit?.command_index !== undefined,
 )) {

@@ -1,5 +1,5 @@
 import { tr, locale } from '../../domain/locale';
-import { useRef, useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
 import { SourceView } from '../../components/ui/SourceView';
 import { format } from '../../components/ui/format';
@@ -74,43 +74,40 @@ export function EventDetails({
   event,
   timestamp,
   onViewScript,
+  calculationControl,
+  calculationText,
 }: {
   execution: SourceExecution;
   event: ReplayEvent;
   timestamp: string;
   onViewScript?: () => void;
+  calculationControl?: ReactNode;
+  calculationText?: string;
 }) {
   const [showScript, setShowScript] = useState(false);
-  const [status, setStatus] = useState('');
-  const body = useRef<HTMLDivElement>(null);
+  const [copyStatus, setCopyStatus] = useState<'copied' | 'manual'>();
   const { summary, fields, location, snippet } = eventDescription(execution, event);
   const heading = eventHeading(event, execution.report);
   const description = breakSummary(event) ?? summary;
+  const copyText = () =>
+    [
+      timestamp + ' · ' + heading,
+      description,
+      ...fields.map(([name, value]) => name + '  ' + value),
+      ...(calculationText ? [calculationText] : []),
+      ...(location ? [tr('Line') + ' ' + location.line + ' · ' + snippet] : []),
+    ].join('\n');
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(
-        [
-          timestamp + ' · ' + heading,
-          description,
-          ...fields.map(([name, value]) => name + '  ' + value),
-          ...(location ? [tr('Line') + ' ' + location.line + ' · ' + snippet] : []),
-        ].join('\n'),
-      );
-      setStatus(tr('Copied'));
+      await navigator.clipboard.writeText(copyText());
+      setCopyStatus('copied');
     } catch {
-      if (body.current) {
-        const range = document.createRange();
-        range.selectNodeContents(body.current);
-        const selection = window.getSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(range);
-      }
-      setStatus(tr('Select and copy text'));
+      setCopyStatus('manual');
     }
   };
   return (
     <aside className="replay-inspector event-inspector" aria-label={tr('Event details')}>
-      <div ref={body} className="event-description">
+      <div className="event-description">
         <div>
           <time>{timestamp}</time>
           <h3>{heading}</h3>
@@ -137,8 +134,19 @@ export function EventDetails({
             </dl>
           )}
         </div>
+        {copyStatus === 'manual' && (
+          <textarea
+            readOnly
+            className="executed-source"
+            aria-label={tr('Select and copy text')}
+            value={copyText()}
+            ref={(field) => field?.select()}
+            onBlur={() => setCopyStatus(undefined)}
+          />
+        )}
       </div>
       <div className="inspection-actions">
+        {calculationControl}
         {location && (
           <button
             onClick={() => {
@@ -149,7 +157,7 @@ export function EventDetails({
             {tr('View script')}
           </button>
         )}
-        <span role="status">{status}</span>
+        <span role="status">{copyStatus === 'copied' && tr('Copied')}</span>
         <button onClick={() => void copy()}>{tr('Copy')}</button>
       </div>
       {showScript && (

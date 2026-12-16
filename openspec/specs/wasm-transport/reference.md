@@ -69,6 +69,16 @@ schedule for identity.
 `run_source_sample` accepts `{compiled,seed}` and returns the complete live source
 execution with its own actual request/occurrences. It does not modify the active
 trial session or reuse the first seed's generated commands.
+
+`inspect_source_damage` accepts the same input and reruns the requested seed
+without changing the trial session. Its separate response identifies the seed,
+engine and combat setup, both elapsed times and exact damage total. Each entry
+in `hits` matches a settled receipt by position and carries its identity and
+result. A null `calculation` means the hit bypassed the direct evaluator.
+Direct factors use exact fractions. A null bonus, defense or resistance factor
+marks a bypassed zone. Bonus contributions supplement the receipt's static
+general, elemental and mental components. A replacement base uses ratio one.
+
 `snapshot_source_trials(elapsed_ms)` reads the admitted prefix without running
 another seed. The Worker requests a snapshot when publishing results and supplies
 the measured wall time after the last included chunk. Rust computes the summary.

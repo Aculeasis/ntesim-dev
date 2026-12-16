@@ -137,24 +137,3 @@
   border-color: #cba8ef;
   background: #9370ae30;
 }
-
-.event-detail {
-  position: fixed;
-  width: 290px;
-  max-width: calc(100vw - 16px);
-  max-height: calc(100vh - 16px);
-  overflow: hidden;
-  z-index: 80;
-  font: 10px/1.6 var(--mono);
-  padding: 12px;
-  background: #201923;
-  border: 1px solid #aa89bd;
-  box-shadow: 0 4px 20px #0009;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-}
-
-.event-detail > strong {
-  display: block;
-  margin-bottom: 4px;
-}

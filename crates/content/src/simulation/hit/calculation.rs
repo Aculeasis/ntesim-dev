@@ -228,6 +228,7 @@ pub(super) fn evaluate(
     state: &crate::simulation::state::GameSimulatorState,
     delivery: &HitDelivery,
     speculative_buffs: &ntesim_core::buffs::dispatch::BuffManager,
+    hits: &mut crate::simulation::hit_history::HitHistory,
 ) -> Result<CalculatedHit, String> {
     let HitIdentity {
         command_index,
@@ -307,6 +308,7 @@ pub(super) fn evaluate(
         })
         .copied()
         .unwrap_or(target.resistance);
+    let before_team = modifiers.damage_bonus;
     modifiers = crate::characters::team::combat_modifiers(
         request,
         state,
@@ -342,6 +344,7 @@ pub(super) fn evaluate(
         owned_status_counts,
         team_has_three_elements,
     };
+    let before_owner = modifiers.damage_bonus;
     modifiers = crate::registry::damage_bonus(&damage_ctx, modifiers)?;
     if let Some(damage) = modifiers.resolved_damage {
         return Ok(CalculatedHit {
@@ -354,7 +357,9 @@ pub(super) fn evaluate(
             static_mental_bonus,
         });
     }
+    let before_gear = modifiers.damage_bonus;
     modifiers = crate::gear::damage_bonus(&damage_ctx, &metadata.packet, modifiers)?;
+    let after_gear = modifiers.damage_bonus;
     if metadata
         .packet
         .semantic_tags
@@ -377,6 +382,7 @@ pub(super) fn evaluate(
     {
         modifiers = modifiers.add_final(dot_bonus)?;
     }
+    let before_buffs = modifiers.damage_bonus;
     modifiers = modifiers.add_damage(buff_stat("damage_bonus")?)?;
     if let Some(key) = dmg_elem_key {
         modifiers = modifiers.add_damage(buff_stat(key)?)?;
@@ -409,28 +415,47 @@ pub(super) fn evaluate(
         crate::runtime_api::aggregate_defense_ignore(ability_def_ignore, team_def_ignore)?;
     let (total_crit_bonus, proposed_cr) =
         critical_parameters(&damage_ctx, &metadata.packet, &modifiers)?;
-    let breakdown = ntesim_core::combat::exact::evaluate_direct_damage(
-        &ntesim_core::combat::exact::ExactDirectDamageRequest {
-            kind: metadata.packet.damage_kind,
-            attacker_level: actor_config.character_level,
-            stat: packet_stat,
-            ratio: rate_exact,
-            damage_bonus: modifiers.damage_bonus,
-            target_defense: crate::runtime_api::target_defense(
-                speculative_buffs,
-                target,
-                target_index,
-                state.mode_clock.relative_us(),
+    let inputs = ntesim_core::combat::exact::ExactDirectDamageRequest {
+        kind: metadata.packet.damage_kind,
+        attacker_level: actor_config.character_level,
+        stat: packet_stat,
+        ratio: rate_exact,
+        damage_bonus: modifiers.damage_bonus,
+        target_defense: crate::runtime_api::target_defense(
+            speculative_buffs,
+            target,
+            target_index,
+            state.mode_clock.relative_us(),
+        )?,
+        defense_shred: ExactFraction::new(0, 1)?,
+        defense_ignore: total_def_ignore,
+        target_resistance: ExactFraction::from_ratio(target_resistance)?,
+        resistance_reduction: resistance_layers(&damage_ctx, res_key, &modifiers)?,
+        final_multiplier: ExactFraction::new(1, 1)?.add(modifiers.final_bonus)?,
+        special_multiplier: stain_multiplier(&damage_ctx, &metadata.packet)?,
+        crit_bonus: total_crit_bonus,
+    };
+    let breakdown = ntesim_core::combat::exact::evaluate_direct_damage(&inputs)?;
+    let index = hits.len();
+    if let Some(calculations) = &mut hits.calculations {
+        // Break, reactions and owner-resolved damage can intervene between direct hits.
+        calculations.resize_with(index, || None);
+        calculations.push(Some(Box::new(
+            crate::simulation::DamageCalculation::capture(
+                &inputs,
+                &breakdown,
+                modifiers.damage_base_override.is_some(),
+                [
+                    static_bonus,
+                    before_team,
+                    before_owner,
+                    before_gear,
+                    after_gear,
+                    before_buffs,
+                ],
             )?,
-            defense_shred: ExactFraction::new(0, 1)?,
-            defense_ignore: total_def_ignore,
-            target_resistance: ExactFraction::from_ratio(target_resistance)?,
-            resistance_reduction: resistance_layers(&damage_ctx, res_key, &modifiers)?,
-            final_multiplier: ExactFraction::new(1, 1)?.add(modifiers.final_bonus)?,
-            special_multiplier: stain_multiplier(&damage_ctx, &metadata.packet)?,
-            crit_bonus: total_crit_bonus,
-        },
-    )?;
+        )));
+    }
     let non_crit = breakdown.non_crit;
     let crit_damage = breakdown.critical;
     let total_cr = if breakdown.crit_eligible {

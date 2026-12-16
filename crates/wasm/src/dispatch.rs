@@ -260,6 +260,7 @@ fn dispatch_invoke_with<R>(input: &[u8], sink: &mut impl InvokeSink<R>) -> Resul
         | "step_source_trials"
         | "aggregate_trials"
         | "run_source_sample"
+        | "inspect_source_damage"
         | "run_source_chunk"
         | "add_source_observations"
         | "snapshot_source_trials" => {

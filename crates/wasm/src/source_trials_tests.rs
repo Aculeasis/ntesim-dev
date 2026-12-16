@@ -36,10 +36,30 @@ fn chunks_preserve_native_live_reports_seeds_statistics_and_admission_failures()
         serde_json::to_value(execution.report).unwrap()
     );
     assert!(call("step_source_trials", json!({"offset":0,"count":1})).is_err());
+    let inspected = call(
+        "inspect_source_damage",
+        json!({"compiled":artifact,"seed":43}),
+    )
+    .unwrap();
+    assert_eq!(inspected["seed"], 43);
+    assert!(inspected["hits"][0]["calculation"]["stat"].is_string());
+    assert!(
+        first["first_execution"]["report"]["hit_receipts"][0]
+            .get("calculation")
+            .is_none()
+    );
     let tail = call("step_source_trials", json!({"offset":1,"count":2})).unwrap();
     let tail_aggregate = call("snapshot_source_trials", json!(0)).unwrap();
     let sample = call("run_source_sample", json!({"compiled":artifact,"seed":43})).unwrap();
     assert_eq!(sample["report"]["seed"], 43);
+    assert_eq!(
+        inspected["total_damage_exact"],
+        sample["report"]["total_damage_exact"]
+    );
+    assert_eq!(
+        inspected["hits"][0]["damage"],
+        sample["report"]["hit_receipts"][0]["damage"]
+    );
     assert_eq!(sample["source"], artifact["input"]["source"]);
     call("start_source_trials", artifact.clone()).unwrap();
     let whole = call("step_source_trials", json!({"offset":0,"count":3})).unwrap();

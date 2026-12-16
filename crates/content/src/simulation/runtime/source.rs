@@ -74,6 +74,12 @@ pub fn run_compiled_source(
     })
 }
 
+enum Recording {
+    Batch,
+    Sample,
+    Damage,
+}
+
 pub struct PreparedSourceScenario {
     source: String,
     options_location: SourceLocation,
@@ -325,7 +331,8 @@ impl PreparedSourceScenario {
         seed: u64,
         count: u64,
     ) -> Result<Option<Vec<super::CompletedSourceTrial>>, String> {
-        let (mut trial, _) = self.execute_trial(seed, None, false, count, |_| Ok(false))?;
+        let (mut trial, _) =
+            self.execute_trial(seed, None, Recording::Batch, count, |_| Ok(false))?;
         if trial.diagnostic.is_some() {
             return Ok(None);
         }
@@ -343,7 +350,29 @@ impl PreparedSourceScenario {
         resume: Option<&SourceCheckpoint>,
         cancel: impl FnMut(SourceBoundary) -> Result<bool, String>,
     ) -> Result<SourceControlReport, String> {
-        let (mut trial, checkpoint) = self.execute_trial(seed, resume, true, 1, cancel)?;
+        let (trial, checkpoint) = self.execute_trial(seed, resume, Recording::Sample, 1, cancel)?;
+        self.finish_sample(seed, trial, checkpoint)
+    }
+
+    /// Regenerate only the selected replay seed. Ordinary samples never collect factors.
+    pub fn inspect_damage(&self, seed: u64) -> Result<crate::simulation::DamageInspection, String> {
+        let (mut trial, _) = self.execute_trial(seed, None, Recording::Damage, 1, |_| Ok(false))?;
+        let calculations = trial
+            .execution
+            .hit_receipts
+            .calculations
+            .take()
+            .expect("damage recording");
+        let sample = self.finish_sample(seed, trial, None)?.execution;
+        crate::simulation::DamageInspection::from_sample(sample, calculations)
+    }
+
+    fn finish_sample(
+        &self,
+        seed: u64,
+        mut trial: Trial<'_>,
+        checkpoint: Option<SourceCheckpoint>,
+    ) -> Result<SourceControlReport, String> {
         let failure_context = trial.failure_context();
         let program_sha256 = self
             .request
@@ -378,10 +407,11 @@ impl PreparedSourceScenario {
         &self,
         seed: u64,
         resume: Option<&SourceCheckpoint>,
-        record_timeline: bool,
+        recording: Recording,
         count: u64,
         mut cancel: impl FnMut(SourceBoundary) -> Result<bool, String>,
     ) -> Result<(Trial<'_>, Option<SourceCheckpoint>), String> {
+        let record_timeline = !matches!(recording, Recording::Batch);
         if let Some(checkpoint) = resume {
             checkpoint.validate(self, seed)?;
         }
@@ -412,6 +442,9 @@ impl PreparedSourceScenario {
         let mut execution =
             PreparedExecution::new_with_timeline_option(&request, seed, &[], &[], record_timeline)?;
         execution.state.damage_bonuses = Some(self.damage_bonuses.clone());
+        if matches!(recording, Recording::Damage) {
+            execution.hit_receipts.calculations = Some(Vec::new());
+        }
         execution.live_source = true;
         if count > 1 && !self.config.has_stochastic_hurt() {
             execution.hit_receipts.group =

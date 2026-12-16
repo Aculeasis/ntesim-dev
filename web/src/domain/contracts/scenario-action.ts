@@ -1,7 +1,7 @@
 import type { Ratio } from './ratio';
 
 export type NativeScalingStat =
-  'atk' | 'def' | 'hp' | { mixed: { atk: Ratio; def: Ratio; hp: Ratio } };
+  'atk' | 'base_atk' | 'def' | 'hp' | { mixed: { atk: Ratio; def: Ratio; hp: Ratio } };
 
 export interface InvokeAction {
   kind: 'invoke_ability';

@@ -195,13 +195,16 @@ pub(super) fn dispatch_with<R>(
             let aggregate = session::snapshot(elapsed_ms)?;
             sink.emit(action, &aggregate)
         }
-        "run_source_sample" => {
+        "run_source_sample" | "inspect_source_damage" => {
             let input: super::model::SourceSampleRequest =
                 serde_json::from_slice(payload).map_err(|e| e.to_string())?;
             if input.seed > ntesim_contracts::MAX_SAFE_INTEGER {
                 return Err("sample seed must be a JavaScript safe integer".into());
             }
             let program = get_or_prepare_source_scenario(Some(&input.compiled), None)?;
+            if action == "inspect_source_damage" {
+                return sink.emit(action, &program.inspect_damage(input.seed)?);
+            }
             let report = program.run(input.seed)?;
             sink.emit(action, &report)
         }

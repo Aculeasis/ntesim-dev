@@ -307,6 +307,7 @@ mod validation_cases;
 mod bitgame_hootie_cycles;
 mod castle_cycles;
 mod damage_bonuses;
+mod damage_inspection;
 mod energy_observations;
 mod execution_cases;
 mod haniel_hootie;

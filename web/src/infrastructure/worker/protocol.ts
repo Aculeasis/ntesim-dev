@@ -6,6 +6,7 @@ import type {
   SourceExecution,
 } from '../../domain/contracts/source';
 import type { TrialResult, TrialSample } from '../../domain/contracts/trials';
+import type { DamageInspection } from '../../domain/contracts/hit';
 import type { ChunkRequest } from '../wasm/client';
 import type {
   ExperimentRequest,
@@ -18,6 +19,7 @@ import type {
 export type WorkerCommand =
   | { type: 'SIMULATE_NTE'; payload: { source: string; resume?: TrialResult } }
   | { type: 'SOURCE_SAMPLE'; payload: SourceSampleRequest }
+  | { type: 'INSPECT_DAMAGE'; payload: SourceSampleRequest }
   | { type: 'EXPORT_SOURCE_REPORT'; payload: ReportRequest }
   | { type: 'REPLAY_SOURCE_REPORT'; payload: { report_json: string } }
   | {
@@ -47,6 +49,7 @@ export type WorkerCommand =
 export interface WorkerResults {
   SIMULATE_NTE: TrialResult;
   SOURCE_SAMPLE: SourceExecution;
+  INSPECT_DAMAGE: DamageInspection;
   SIMULATE_GAME: ScenarioReport;
   EXPORT_SOURCE_REPORT: ReportBundle;
   REPLAY_SOURCE_REPORT: SourceReplayVerification;

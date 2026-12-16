@@ -81,6 +81,7 @@ impl DamageRoll {
 
 #[derive(Default)]
 pub(crate) struct HitHistory {
+    pub(super) calculations: Option<Vec<Option<Box<super::DamageCalculation>>>>,
     settled: Vec<SettledHit>,
     receipts: Option<Vec<GameHitReceipt>>,
     pub(super) group: Option<Box<super::runtime::TrialGroup>>,
@@ -91,6 +92,7 @@ impl HitHistory {
         Self {
             settled: Vec::new(),
             receipts: record_detail.then(Vec::new),
+            calculations: None,
             group: None,
         }
     }

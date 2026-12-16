@@ -6,6 +6,8 @@ pub(crate) mod break_state;
 mod combat;
 mod context;
 mod cycle;
+mod damage_inspection;
+pub use damage_inspection::{DamageBonus, DamageCalculation, DamageInspection, InspectedHit};
 mod dummy;
 pub(crate) mod energy;
 pub(crate) mod events;

@@ -92,6 +92,14 @@ try {
   assert.equal(result.aggregate.game_dps_computed, direct[0].report.game_dps_computed);
   assert.deepEqual(result.request, direct[0].request);
   assert.deepEqual(result.report, direct[0].report);
+  const inspection = await controller.execute('INSPECT_DAMAGE', { compiled, seed: 43 });
+  assert.deepEqual(inspection, engine.invoke('inspect_source_damage', { compiled, seed: 43 }).data);
+  assert.deepEqual(
+    inspection.hits.map((hit) => hit.damage),
+    direct[1].report.hit_receipts.map((hit) => hit.damage),
+  );
+  assert.ok(inspection.hits.some((hit) => hit.calculation?.stat));
+  assert.ok(result.report.hit_receipts.every((hit) => !('calculation' in hit)));
   assert.deepEqual(result.occurrences, direct[0].occurrences);
   assert.equal(result.compiled.input.source, source);
   await checkSharedSwitchReport(controller, engine, getPresetSource('baicang-scorch'));

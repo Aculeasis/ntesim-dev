@@ -1,21 +1,12 @@
 import { fixed, tr, locale } from '../../domain/locale';
-import {
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type UIEvent,
-} from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { display } from '../../domain/localization';
 import { palette } from '../../components/ui/format';
 import type { ReplayEvent } from '../../domain/replay/events';
 import type { Playback } from './usePlayback';
 import { ReplayPanel } from './ReplayPanel';
 import { Panel } from '../../components/ui/Panel';
-import { EventTooltip } from './EventTooltip';
+import { DamageDetails, type DamageProps } from './DamageDetails';
 import { EventDetails } from './EventDetails';
 import type { SourceExecution } from '../../domain/contracts/source';
 import {
@@ -59,7 +50,7 @@ function EventLabel({ event, narrow }: { event: ReplayEvent; narrow: boolean }) 
   );
 }
 
-type LogProps = { playback: Playback; execution: SourceExecution };
+type LogProps = DamageProps & { playback: Playback; execution: SourceExecution };
 
 export function EventLog(props: LogProps) {
   const [filters, setFilters] = useState({ query: '', type: 'all', actor: 'all' });
@@ -77,17 +68,14 @@ function LogContents({
   execution,
   filters,
   setFilters,
+  ...damage
 }: LogProps & { filters: Filters; setFilters: (next: Filters) => void }) {
   const { query, type, actor } = filters;
   const { model: m, state: s } = p;
-  const [tooltip, setTooltip] = useState<{ event: ReplayEvent; anchor: HTMLElement } | null>(null);
   const [narrow, setNarrow] = useState(false);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(620);
   const containerRef = useRef<HTMLDivElement>(null);
-  const tooltipId = useId();
-  const hideTooltip = useCallback(() => setTooltip(null), []);
-
   const actors = useMemo(
     () =>
       m.request.actors.map(({ slot, character_id }, i) => ({
@@ -173,16 +161,7 @@ function LogContents({
       containerRef.current.scrollTop = 0;
     }
     setScrollTop(0);
-    hideTooltip();
-  }, [query, actor, type, m, hideTooltip]);
-
-  const handleScroll = useCallback(
-    (e: UIEvent<HTMLDivElement>) => {
-      setScrollTop(e.currentTarget.scrollTop);
-      hideTooltip();
-    },
-    [hideTooltip],
-  );
+  }, [query, actor, type, m]);
 
   const current = currentLogEvent(filtered, s.count);
   useLayoutEffect(() => {
@@ -201,8 +180,6 @@ function LogContents({
   const visibleRows = rows.slice(start, end + 1);
   const topSpacer = visibleRows[0]?.offset ?? 0;
   const bottomSpacer = height - (visibleRows.at(-1)?.end ?? height);
-  const caption = tooltip && logCaption(tooltip.event, true);
-
   return (
     <Panel title={tr('Combat event log')}>
       <div className="trace-controls">
@@ -249,7 +226,15 @@ function LogContents({
             ))}
         </select>
       </div>
-      {current ? (
+      {current?.hit && !p.playing ? (
+        <DamageDetails
+          {...damage}
+          playback={p}
+          execution={execution}
+          event={current}
+          offsets={offsets}
+        />
+      ) : current ? (
         <EventDetails
           key={current.index}
           execution={execution}
@@ -262,7 +247,11 @@ function LogContents({
           {tr('Select an event to inspect it.')}
         </aside>
       )}
-      <div id="combat-timeline" ref={containerRef} onScroll={handleScroll}>
+      <div
+        id="combat-timeline"
+        ref={containerRef}
+        onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
+      >
         <div
           className={narrow ? 'sample-log narrow-log' : 'sample-log'}
           style={
@@ -296,18 +285,8 @@ function LogContents({
                           className={`log-event ${e.hit ? 'log-hit' : ''} ${e.index < s.count ? 'event-past' : ''} ${e.index === current?.index ? 'event-current' : ''}`}
                           data-log-event={e.index}
                           key={e.index}
-                          aria-describedby={tooltip?.event === e ? tooltipId : undefined}
-                          onPointerEnter={(event) =>
-                            setTooltip({ event: e, anchor: event.currentTarget })
-                          }
-                          onPointerLeave={hideTooltip}
-                          onFocus={(event) => setTooltip({ event: e, anchor: event.currentTarget })}
-                          onBlur={hideTooltip}
                           aria-pressed={e.index === current?.index}
-                          onClick={() => {
-                            hideTooltip();
-                            p.seek(e.time, e.index + 1);
-                          }}
+                          onClick={() => p.seek(e.time, e.index + 1)}
                         >
                           <EventLabel event={e} narrow={narrow} />
                         </button>
@@ -323,15 +302,6 @@ function LogContents({
           )}
         </div>
       </div>
-      {tooltip && caption && (
-        <EventTooltip
-          id={tooltipId}
-          anchor={tooltip.anchor}
-          timestamp={`${p.timeLabel} ${fixed(p.displayTime(tooltip.event.time) / 1e6, 3)}${tr('s')}`}
-          detail={[caption.title, caption.subtitle].filter(Boolean).join(' · ')}
-          onClose={hideTooltip}
-        />
-      )}
     </Panel>
   );
 }
