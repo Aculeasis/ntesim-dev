@@ -725,6 +725,7 @@ fn schedule_manage(
 }
 
 fn cast_skill(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
+    let playback = ctx.is_playback();
     {
         let state = ctx.actor.character.elyms_mut()?;
         state.riposte_ready = false;
@@ -735,10 +736,11 @@ fn cast_skill(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
         let owner = ctx.actor_index;
         let queue = &mut *ctx.queue;
         let state = ctx.actor.character.elyms_mut()?;
-        if !state.can_skill2() {
-            return Err("Elyms Skill2 requires Weak Connection and active PowerE1Dur".into());
+        // The recorded redirect already paid its input permission. Manage
+        // notifications still advance the owner's live Connection.
+        if !playback {
+            clear_power_e1(state, queue, owner);
         }
-        clear_power_e1(state, queue, owner);
         ctx.scope_primary_capped_aoe_group("GE_Player_Elyms_Skill2_Damage", BOX_CAP)?;
         for _ in 0..4 {
             schedule_box_hit(ctx, "GE_Player_Elyms_Skill2_Damage")?;
@@ -756,12 +758,9 @@ fn cast_skill(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
         let r6 = ctx.config.awakening.has_resonance_6();
         let consumed = {
             let state = ctx.actor.character.elyms_mut()?;
-            if !state.can_skill3() {
-                return Err(
-                    "Elyms Skill3 requires >= Medium Connection and active PowerE2Dur".into(),
-                );
+            if !playback {
+                clear_power_e2(state, queue, owner);
             }
-            clear_power_e2(state, queue, owner);
             let consumed = state.optical_illusion;
             clear_optical_illusion(state, queue, owner);
             if consumed > 0 {
@@ -769,10 +768,12 @@ fn cast_skill(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
                     .total_consumed_stacks
                     .saturating_add(consumed)
                     .min(PARAMETERS.total_consumed_cap);
-                state
-                    .skill3_consumed_by_cmd
-                    .insert(ctx.command_index, consumed);
             }
+            // The first volley finishes within its cinematic. Playback reuses
+            // the command index and must replace even a nonzero snapshot.
+            state
+                .skill3_consumed_by_cmd
+                .insert(ctx.command_index, consumed);
             consumed
         };
         schedule_manage(ctx, profile::SKILL3_MANAGE_PROGRESS, true)?;

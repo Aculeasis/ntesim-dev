@@ -89,6 +89,12 @@ pub struct CastContext<'a> {
 }
 
 impl CastContext<'_> {
+    pub(crate) fn is_playback(&self) -> bool {
+        self.queue
+            .cast_id(self.actor_index, self.command_index)
+            .playback
+    }
+
     pub(crate) fn refresh_buff(
         &mut self,
         id: &str,
