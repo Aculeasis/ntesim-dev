@@ -1,6 +1,8 @@
 use super::*;
 use serde_json::{Value, json};
 
+mod equipment;
+
 fn actor(req: &mut GameScenarioRequest, slot: usize, character_id: &str, cycle: u64, ci: u64) {
     let mut base = req.actors[0].clone();
     base.slot = slot;

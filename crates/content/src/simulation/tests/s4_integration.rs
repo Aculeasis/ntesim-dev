@@ -71,7 +71,9 @@ fn s4_four_actor_packets_shared_stats_resources_and_replay() {
     assert_eq!(actors[0]["spent_energy"], 100);
     assert_eq!(actors[0]["granted_energy"], actors[0]["overflow_energy"]);
     assert!(actors[0]["granted_energy"].as_u64().unwrap() >= 18);
-    assert_eq!(actors[0]["fireflies_stacks"], 0);
+    // Iroi's Anima Blossom hits refresh Mint's seven stacks through 14.5s
+    // of World time. The last seven are still live at the 20s boundary.
+    assert_eq!(actors[0]["fireflies_stacks"], 7);
     assert_eq!(actors[1]["spent_energy"], 100);
     assert_eq!(actors[1]["energy"], actors[1]["granted_energy"]);
     assert_eq!(actors[1]["overflow_energy"], 0);

@@ -235,17 +235,7 @@ pub(in crate::simulation) fn on_hp_damage(
         }),
     );
     if outcome.hp_lost > 0 {
-        crate::registry::observe_cycle_hit(
-            &mut crate::runtime_api::CallbackContext {
-                request: ctx.request,
-                state: ctx.state,
-                queue: ctx.queue,
-                sequence: ctx.sequence,
-                trace: ctx.trace,
-            },
-            ctx.hits.len() - 1,
-            ctx.hits,
-        )?;
+        super::damage::observe_hp_loss(ctx, ctx.hits.len() - 1, &metadata.packet)?;
     }
     if vitals.hp() == 0 {
         super::damage::on_target_defeated(ctx, actor_index, target_index)?;

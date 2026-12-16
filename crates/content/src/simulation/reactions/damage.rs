@@ -211,6 +211,24 @@ pub(in crate::simulation) fn reaction_metadata(
     })
 }
 
+/// Run positive-loss listeners once for each settled reaction recipient.
+pub(super) fn observe_hp_loss(
+    ctx: &mut EventContext<'_>,
+    hit_index: usize,
+    packet: &PacketMetadata,
+) -> Result<(), String> {
+    let hit = &ctx.hits[hit_index];
+    let mut callback = crate::runtime_api::CallbackContext {
+        request: ctx.request,
+        state: ctx.state,
+        queue: ctx.queue,
+        sequence: ctx.sequence,
+        trace: ctx.trace,
+    };
+    crate::registry::observe_cycle_hit(&mut callback, hit_index, ctx.hits)?;
+    crate::gear::on_team_hit(&mut callback, hit.actor_index, packet, hit.time_us)
+}
+
 /// Shared trace identity for ordinary and triggered reaction damage.
 pub(super) fn trace_damage(
     ctx: &mut EventContext<'_>,
@@ -400,17 +418,7 @@ pub(super) fn settle_damage(
         Some(trace_data),
     );
     if outcome.hp_lost > 0 {
-        crate::registry::observe_cycle_hit(
-            &mut crate::runtime_api::CallbackContext {
-                request: ctx.request,
-                state: ctx.state,
-                queue: ctx.queue,
-                sequence: ctx.sequence,
-                trace: ctx.trace,
-            },
-            parent_hit_index,
-            ctx.hits,
-        )?;
+        observe_hp_loss(ctx, parent_hit_index, &metadata.packet)?;
     }
     if outcome.died {
         on_target_defeated(ctx, snapshot.owner_index, target_index)?;
