@@ -518,6 +518,32 @@ fn exe_uses_the_two_shader_markers_on_normals_three_and_four() {
 }
 
 #[test]
+fn exe_gets_a_fresh_stack_allowance_for_a_replayed_hootie_after_expiry() {
+    let result = run("options duration=48 crit=fixed;
+        hotori char lvl=80/80 awakening=[] talent=8,8,8 qte=8 start_energy=120;
+        haniel char lvl=80/80 awakening=[2] talent=8,8,8 qte=8;
+        exe char lvl=80/80 awakening=[] talent=8,8,8 qte=8;
+        target hp=1000000000 def=0 resist%=0;
+        target hp=1000000000 def=0 resist%=0;
+        active hotori; hotori skill; wait_until(2);
+        haniel swap; haniel skill; haniel attack:5;
+        hotori swap; wait_until(26); hotori burst;
+        repeat 11 { hotori attack[window=attack]; }
+        hotori attack; hotori attack:4; wait(60);");
+    // Both Hooties share one recorded command. Each contributes two
+    // Burst Overclock stacks from its first Ensemble.
+    let stacks: Vec<_> = result
+        .report
+        .trace
+        .iter()
+        .filter(|event| event.event_kind == "exe_burst_overclock")
+        .map(|event| event.data.as_ref().unwrap().stacks.unwrap())
+        .collect();
+    assert_eq!(stacks, [1, 2, 3, 4]);
+    crate::simulation::tests::assert_native_replay(&result);
+}
+
+#[test]
 fn exe_echoes_do_not_feed_hootie_and_a_refresh_does_not_restore_its_stack_allowance() {
     let result = run("options stop=victory crit=fixed;
         haniel char lvl=80/80 awakening=[2,6] talent=1,1,1 qte=1 start_energy=120;

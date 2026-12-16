@@ -12,7 +12,7 @@ pub(crate) fn summon_instance(actor: &crate::simulation::state::ActorRuntime) ->
     let crate::characters::RuntimeState::Haniel(state) = &actor.character else {
         return None;
     };
-    state.hootie_incarnation
+    state.hootie_until_us.map(|_| state.hootie_generation)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -168,7 +168,6 @@ pub(crate) fn apply(event: Event, ctx: &mut CallbackContext<'_>) -> Result<(), S
             if state.hootie_until_us == Some(until) {
                 state.hootie_until_us = None;
                 state.hootie_source = None;
-                state.hootie_incarnation = None;
                 state.hootie_atk_add = None;
                 state.harmony = 0;
                 state.harmony_ready_us = 0;

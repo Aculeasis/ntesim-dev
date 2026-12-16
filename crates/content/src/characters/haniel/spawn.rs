@@ -55,7 +55,12 @@ pub(crate) fn apply(spawn: Spawn, ctx: &mut CallbackContext<'_>) -> Result<(), S
     let now = ctx.state.current_time_us;
     let state = ctx.state.actors[spawn.owner].character.haniel_mut()?;
     if !state.hootie_until_us.is_some_and(|until| until > now) {
-        state.hootie_incarnation = Some(spawn.source.command() as u64);
+        // A replay can spawn a new Hootie from the same recorded command.
+        // Refreshing a live Hootie preserves its per-summon limits.
+        state.hootie_generation = state
+            .hootie_generation
+            .checked_add(1)
+            .ok_or("Haniel Hootie generation overflow")?;
         state.harmony = 0;
         state.harmony_ready_us = 0;
     }
