@@ -169,6 +169,10 @@ pub(in crate::simulation) fn reaction_metadata(
 ) -> Result<ActionPacketMetadata, String> {
     let provenance = MetadataProvenance::Modeled;
     let zero = ExactFraction::new(0, 1)?;
+    let mut semantic_tags = BTreeSet::from([REACTION_DAMAGE_TAG.into()]);
+    if effect_id == super::scorch::SCORCH_STATUS_ID {
+        semantic_tags.insert(crate::characters::packet_semantics::DOT_DAMAGE_TAG.into());
+    }
     Ok(ActionPacketMetadata {
         action: ActionMetadata {
             categories: BTreeSet::from([ActionCategory::Other]),
@@ -194,7 +198,7 @@ pub(in crate::simulation) fn reaction_metadata(
             fixed_crit_rate_provenance: Some(provenance.clone()),
             unbal_value: Some(zero),
             unbal_value_provenance: Some(provenance.clone()),
-            semantic_tags: BTreeSet::from([REACTION_DAMAGE_TAG.into()]),
+            semantic_tags,
             semantic_provenance: Some(provenance.clone()),
             source_evidence: None,
             provenance: provenance.clone(),
@@ -211,13 +215,30 @@ pub(in crate::simulation) fn reaction_metadata(
     })
 }
 
-/// Run positive-loss listeners once for each settled reaction recipient.
-pub(super) fn observe_hp_loss(
+/// A connected hit can round to zero HP loss. Only the latter gates team sets.
+pub(super) fn observe_hit(
     ctx: &mut EventContext<'_>,
     hit_index: usize,
-    packet: &PacketMetadata,
+    command_index: usize,
+    metadata: &ActionPacketMetadata,
+    connected: bool,
 ) -> Result<(), String> {
     let hit = &ctx.hits[hit_index];
+    let actor_index = hit.actor_index;
+    let target_index = hit.target_index;
+    if connected && ctx.state.actors[actor_index].hp > 0 {
+        crate::gear::on_reaction_hit(&mut ctx.equipment_hit(
+            command_index,
+            actor_index,
+            target_index,
+            &metadata.action.ability_id,
+            metadata,
+        ))?;
+    }
+    let hit = &ctx.hits[hit_index];
+    if hit.applied_hp_loss == 0 {
+        return Ok(());
+    }
     let mut callback = crate::runtime_api::CallbackContext {
         request: ctx.request,
         state: ctx.state,
@@ -226,7 +247,7 @@ pub(super) fn observe_hp_loss(
         trace: ctx.trace,
     };
     crate::registry::observe_cycle_hit(&mut callback, hit_index, ctx.hits)?;
-    crate::gear::on_team_hit(&mut callback, hit.actor_index, packet, hit.time_us)
+    crate::gear::on_team_hit(&mut callback, actor_index, &metadata.packet, hit.time_us)
 }
 
 /// Shared trace identity for ordinary and triggered reaction damage.
@@ -417,9 +438,13 @@ pub(super) fn settle_damage(
         snapshot.owner_index,
         Some(trace_data),
     );
-    if outcome.hp_lost > 0 {
-        observe_hp_loss(ctx, parent_hit_index, &metadata.packet)?;
-    }
+    observe_hit(
+        ctx,
+        parent_hit_index,
+        snapshot.command_index,
+        metadata,
+        !damage.is_zero(),
+    )?;
     if outcome.died {
         on_target_defeated(ctx, snapshot.owner_index, target_index)?;
     } else if outcome.hp_lost > 0 {

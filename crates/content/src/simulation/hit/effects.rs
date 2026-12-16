@@ -390,38 +390,15 @@ fn trigger_equipment_hit(
         target_index,
         ..
     } = delivery.identity;
-    let request = ctx.request;
-    let state = &mut *ctx.state;
-    let queue = &mut *ctx.queue;
-    let seq = &mut *ctx.sequence;
-    let trace = &mut *ctx.trace;
-    let actor_config = &request.actors[actor_index];
-    let ability_id = &delivery.ability_id;
     let metadata = &delivery.metadata;
     let applied_hp_loss = outcome.applied_hp_loss;
-    let mut hit_context = crate::runtime_api::CastContext {
-        origins: &mut state.origins,
+    let mut hit_context = ctx.equipment_hit(
         command_index,
-        native_array_index: None,
-        config: actor_config,
-        request,
         actor_index,
-        active_actor_index: state.active_actor_index,
         target_index,
-        ability_id,
-        action_metadata: &metadata.action,
-        packet_metadata: Some(&metadata.packet),
-        hit_time_us: state.current_time_us,
-        world_time_us: state.mode_clock.relative_us(),
-        time_us: state.current_time_us,
-        buffs: &mut state.buffs,
-        actor: &mut state.actors[actor_index],
-        stamina: state.combat_stamina.as_mut(),
-        team_hp_snapshot: &[],
-        targets: &state.targets,
-        queue,
-        sequence: seq,
-    };
+        &delivery.ability_id,
+        metadata,
+    );
     if applied_hp_loss > 0 {
         crate::registry::on_hp_loss_hit(&mut hit_context)?;
         crate::gear::on_hp_loss_hit(
@@ -434,14 +411,14 @@ fn trigger_equipment_hit(
     }
     crate::gear::on_hit(&mut hit_context, outcome.critical, target_index)?;
     if applied_hp_loss > 0 {
-        let callback_time_us = state.current_time_us;
+        let callback_time_us = ctx.state.current_time_us;
         crate::gear::on_team_hit(
             &mut crate::runtime_api::CallbackContext {
-                state,
-                request,
-                queue,
-                sequence: seq,
-                trace,
+                state: ctx.state,
+                request: ctx.request,
+                queue: ctx.queue,
+                sequence: ctx.sequence,
+                trace: ctx.trace,
             },
             actor_index,
             &metadata.packet,

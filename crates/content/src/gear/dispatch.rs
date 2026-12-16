@@ -341,6 +341,11 @@ pub(crate) fn on_hit(
     crate::weapons::yaodao::on_hit(ctx)
 }
 
+/// Reaction packets have no native skill category or action admission.
+pub(crate) fn on_reaction_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    crate::weapons::rose::on_hit(ctx)
+}
+
 pub(crate) fn on_hp_loss_hit(
     ctx: &mut CastContext<'_>,
     packet_group_id: Option<&str>,

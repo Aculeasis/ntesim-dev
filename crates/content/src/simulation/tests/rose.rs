@@ -563,6 +563,53 @@ fn blood_ticks(report: &serde_json::Value) -> Vec<&serde_json::Value> {
 }
 
 #[test]
+fn scorch_grants_thorns_only_to_its_owner_and_recaptures_them_on_refresh() {
+    use super::support::{final_buffs, hit_metadata, switch};
+    for (owner_ci, refresh, stacks, second_multiplier) in [
+        (0, false, 0, 150),
+        (600, false, 2, 150),
+        (600, true, 2, 156),
+    ] {
+        let mut req = super::reactions::request(&[
+            (0, "character:1004", 100, owner_ci),
+            (1, "character:1003", 100, 0),
+        ]);
+        req.actors[0].weapon_id = "weapon:fork_Rose".into();
+        req.actors[0].weapon_tier = 1;
+        req.actors[0].gear_procs = vec![t1_proc()];
+        req.actions = vec![switch(0, 1)];
+        if refresh {
+            req.actions.push(switch(1_200_000, 0));
+        }
+        req.relative_duration_us = 2_100_000;
+        let report = run_completed(&req);
+        let thorns: u64 = final_buffs(&report)
+            .iter()
+            .filter(|buff| buff["id"] == crate::weapons::rose::THORN_BUFF_ID)
+            .map(|buff| buff["stacks"].as_u64().unwrap())
+            .sum();
+        assert_eq!(thorns, stacks);
+        let ticks: Vec<_> = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|hit| {
+                hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.scorch"
+            })
+            .collect();
+        assert_eq!(ticks.len(), 2);
+        for (tick, percent) in ticks.into_iter().zip([150, second_multiplier]) {
+            let base: ExactFraction =
+                serde_json::from_value(tick["non_crit_damage"].clone()).unwrap();
+            assert_eq!(
+                tick["crit_damage"],
+                json!(base.mul(ExactFraction::new(percent, 100).unwrap()).unwrap())
+            );
+        }
+    }
+}
+
+#[test]
 fn rose_multi_target_nightmare_refinements_share_icd_and_apply_stacks_after_each_hit() {
     // Five stacks at Normal 8 give .515 * live ATK. No Redirect was cast,
     // so the first target has no Thorn and only the next hit sees its grant.

@@ -16,8 +16,9 @@ pub use config::GearProcConfig;
 pub(crate) use dispatch::{
     crit_rate_bonus, damage_bonus, needs_successful_skill_finish, observe_team_admission,
     on_broken_target_hit, on_cast, on_control, on_damage_received, on_healing, on_hit,
-    on_hp_loss_hit, on_reaction_participation, on_research_cast, on_successful_skill_finish,
-    on_switch, on_target_break_damage, on_target_defeated, on_team_hit, schedule_cast_buff,
+    on_hp_loss_hit, on_reaction_hit, on_reaction_participation, on_research_cast,
+    on_successful_skill_finish, on_switch, on_target_break_damage, on_target_defeated, on_team_hit,
+    schedule_cast_buff,
 };
 pub(crate) use state::{
     RuntimeState, initialize, initialize_runtime, proc_rng_receipts, take_proc_selection_receipts,

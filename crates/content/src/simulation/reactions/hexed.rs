@@ -234,9 +234,13 @@ pub(in crate::simulation) fn on_hp_damage(
             ..Default::default()
         }),
     );
-    if outcome.hp_lost > 0 {
-        super::damage::observe_hp_loss(ctx, ctx.hits.len() - 1, &metadata.packet)?;
-    }
+    super::damage::observe_hit(
+        ctx,
+        ctx.hits.len() - 1,
+        command_index,
+        &metadata,
+        !damage_exact.is_zero(),
+    )?;
     if vitals.hp() == 0 {
         super::damage::on_target_defeated(ctx, actor_index, target_index)?;
     }

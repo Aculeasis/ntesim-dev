@@ -375,7 +375,7 @@ pub(in crate::simulation) fn settle_scorch_tick(
         ntesim_data::constants::character::Element::Lakshana => DamageElement::Lakshana,
     });
     let metadata = cached_reaction_metadata(
-        "ntesim.reaction.scorch",
+        SCORCH_STATUS_ID,
         DamageKind::Elemental,
         element,
         &damage_type_ex,
