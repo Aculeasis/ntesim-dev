@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SamplePage } from '../src/features/playback/SamplePage.tsx';
+import { createReplay } from '../src/domain/replay/model.ts';
 import { SimulationController, SourceTrialError } from '../src/infrastructure/worker/controller.ts';
 import {
   installControlledTrialWorker,
@@ -12,7 +13,12 @@ import {
 import { importReportFile, serializeReportBundle } from '../src/infrastructure/storage/files.ts';
 
 async function workerReports() {
-  const source = trialSource(3, 'mint attack; wait(1);');
+  const source = `options duration=12 iteration=3 seed=42 crit=random;
+    mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    target hp=100000000 def=1080 resist%=0.2 break_gauge=30 broken_duration=3;
+    active mint; mint attack; wait_until(2);
+    set target.t0.break_gauge=0; mint skill; wait(15);`;
   const previous = globalThis.Worker;
   installControlledTrialWorker();
   const controller = new SimulationController({
@@ -71,6 +77,15 @@ export async function checkTrialIdentity(engine) {
     }
   }
   const success = JSON.parse(serializeReportBundle(completed));
+  const { request, report } = (await read(success)).result;
+  const replayEvents = createReplay(request, report).events;
+  assert.deepEqual(
+    replayEvents.filter((e) => e.hit?.break_contribution).map((e) => [e.time, e.owner]),
+    [
+      [2_000_000, 0],
+      [2_000_000, 1],
+    ],
+  );
   await rejectEdits(success, [
     (v) => (v.samples[2].seed = v.samples[1].seed),
     (v) => (v.samples[1].seed = 800),

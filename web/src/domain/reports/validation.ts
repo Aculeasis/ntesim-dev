@@ -148,7 +148,7 @@ export function validateObservations(
       }
     }
   }
-  validateInitiatingOccurrences(report);
+  validateInitiatingOccurrences(request, report);
   if (report.total_damage_exact !== `${receiptDamage}/1`)
     throw new Error('Total damage differs from the rounded hit receipt ledger.');
   const exactAsNumber = Number(receiptDamage);

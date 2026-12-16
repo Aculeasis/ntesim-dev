@@ -1,6 +1,6 @@
 import type { AutonomousEventReceipt, HitReceipt, ScenarioReport } from '../contracts/report';
 import type { ScenarioRequest } from '../contracts/scenario';
-import { exactFraction } from './validation-support';
+import { exactFraction, expectedActionTime } from './validation-support';
 import { hasInitiatingOccurrence } from './break-contribution';
 import { validateDamageParent } from './damage-parent';
 
@@ -105,7 +105,7 @@ export function hasAutonomousOrigin(hit: HitReceipt, events: AutonomousEventRece
   );
 }
 
-export function validateInitiatingOccurrences(report: ScenarioReport) {
+export function validateInitiatingOccurrences(request: ScenarioRequest, report: ScenarioReport) {
   if (
     !report.action_metadata_ledger &&
     !report.autonomous_events &&
@@ -114,6 +114,17 @@ export function validateInitiatingOccurrences(report: ScenarioReport) {
     return;
   for (const [hitIndex, hit] of report.hit_receipts.entries()) {
     if (validateDamageParent(report, hitIndex)) continue;
+    // A manual depletion triggers the party's Break contributions without an ability cast.
+    if (hit.break_contribution && hit.command_index !== undefined) {
+      const command = request.actions[hit.command_index];
+      if (
+        command?.kind === 'target_gauge' &&
+        command.gauge === '0/1' &&
+        command.target_index === hit.target_index &&
+        expectedActionTime(request, report, hit.command_index) === hit.time_us
+      )
+        continue;
+    }
     if (
       !hasAutonomousOrigin(hit, report.autonomous_events ?? []) &&
       !hasInitiatingOccurrence(

@@ -33,4 +33,5 @@ export type Action =
   | { kind: 'switch_actor'; timestamp_us: number; target_actor_index: number; cooldown_us: number }
   | { kind: 'set_menacing_gaze'; timestamp_us: number; actor_index: number; stacks: number }
   | { kind: 'set_cycle_energy'; timestamp_us: number; actor_index: number; energy: number }
+  | { kind: 'target_gauge'; timestamp_us: number; target_index: number; gauge: Ratio }
   | { kind: 'wait'; timestamp_us: number; duration_us: number };
