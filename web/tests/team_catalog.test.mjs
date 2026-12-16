@@ -86,7 +86,7 @@ for (const script of curated) {
         current_gauge: '30/1',
         discord_fraction: '1/10',
       },
-      control_immune: false,
+      control_immune: true,
       defense: 1080,
       hp_current: 1_000_000_000,
       hp_max: 1_000_000_000,

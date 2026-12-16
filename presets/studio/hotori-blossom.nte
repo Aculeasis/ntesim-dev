@@ -25,8 +25,8 @@ zero char lvl=80/80 awakening=6 talent=8,8,8 qte=8;
 zero add weapon=fork_rishi refine=1 lvl=80/80;
 zero add cartridge=speedyhedgehog count=4;
 zero add stats hp=5600 atk=420 ci=348 cr%=0.1 dmg%=0.1 atk%=0.6250;
-# Common stationary, control-susceptible Boss dummy; no incoming attacks or assumed parries.
-target lvl=80 hp=1000000000 max_hp=1000000000 def=1080 resist%=0.2 boss=true control_immune=false original_atk=1000 break_gauge=30 max_break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+# Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active hotori;
 # Record the Blossom setup before spending Energy on Time Stop.
 let next_support = 0;

@@ -177,10 +177,10 @@ Repeated `add stats` lines add together. All values are nonnegative. Omitted key
 
 ## Targets
 
-Targets are stationary dummies. The first is `t0`, the second is `t1` and so on, in declaration order. Each needs its own `hp`, `def` and `resist%`.
+Targets are stationary dummies. The first is `t0`, the second is `t1` and so on, in declaration order. Each needs `hp`, `resist%` and at least one of `def` or `lvl`. When both are present, `def` sets defense and `lvl` still sets the level.
 
 ```nte
-target hp=10000000 def=1080 resist%=0.2 psyche%=0.1;
+target hp=10000000 lvl=80 resist%=0.2 psyche%=0.1;
 target hp=5000000 def=800 resist%=0 boss=true
     break_gauge=15 max_break_gauge=30 broken_duration=3s discord_fraction%=0.1;
 ```
@@ -189,22 +189,22 @@ target hp=5000000 def=800 resist%=0 boss=true
 | --- | --- | --- |
 | `hp` | Required | Positive whole starting HP. |
 | `max_hp` | `hp` | Whole maximum HP, at least `hp`. |
-| `def` | Required | Nonnegative whole current DEF. |
+| `def` | `600 + 6 × lvl` | Nonnegative whole current DEF. For example, `lvl=80` gives 1080 DEF. |
 | `base_def` | `def` | Nonnegative whole base DEF for effects that scale with it. |
 | `resist%` | Required | Common resistance fraction. |
 | `anima%`, `chaos%`, `cosmos%`, `incantation%`, `lakshana%`, `psyche%` | `resist%` | Replace the common resistance for that element. |
 | `lvl` | `80` | Whole target level. Must be positive for incoming damage calculated before defense. |
 | `original_atk` | Omitted | Nonnegative whole initial ATK. Required when Haniel's Nova extraction uses it. |
 | `boss` | `false` | Assume Boss status for effects that check it. |
-| `control_immune` | `false` | Prevent successful control and effects that depend on it. Independent of `boss`. |
+| `control_immune` | `boss` | Prevent successful control and effects that depend on it. Use `boss=true control_immune=false` for a controllable boss. |
 
 Use `true` or `false` for the two flags. All eligible targets are in range. The selected [aim target](#aim-and-switching) and each ability's target limits determine who gets hit. Giving a target ATK does not schedule incoming hits.
 
 ### Break
 
-Omit the Break fields for a dummy without a gauge. To enable Break, provide `break_gauge`, `max_break_gauge` and `broken_duration` together. Gauges accept exact fractions. The maximum and duration must be positive, and the current gauge must be between zero and the maximum, inclusive.
+Omit the Break fields for a dummy without a gauge. To start with a full gauge, provide `break_gauge` and `broken_duration`, for example `break_gauge=30 broken_duration=3s`. `max_break_gauge` defaults to `break_gauge`. Set it explicitly for a partially filled or empty gauge. Gauges accept exact fractions. The maximum and duration must be positive, and the current gauge must be between zero and the maximum, inclusive.
 
-If Scorch and Nova overlap and trigger Discord on a breakable target, also provide `discord_fraction%`. It removes that fraction of the original maximum gauge. Use a value greater than zero and at most 1.
+If Scorch and Nova overlap and trigger Discord on a breakable target, provide `discord_fraction%` in the range `(0, 1]`. There is no universal default. Each trigger removes that fraction of the original maximum gauge, scaled by the target’s incoming Break efficiency. With 15 of 30 remaining and normal efficiency, `discord_fraction%=0.1` removes 3 and leaves 12.
 
 ## Scenario events
 

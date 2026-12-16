@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use ntesim_core::formula::Ratio;
+use ntesim_core::{combat::exact::defense_base, formula::Ratio};
 
 use super::{
     evaluate::{Evaluator, ExpressionContext, Value},
@@ -75,18 +75,27 @@ pub fn compile_target(
     if hp == 0 || max_hp < hp {
         return Err(fields.error("hp", "target requires hp > 0 and max_hp >= hp.".into()));
     }
-    let defense = fields.integer(&values, "def")?;
+    let level = if values.contains_key("lvl") {
+        u32::try_from(fields.integer(&values, "lvl")?)
+            .map_err(|_| fields.error("lvl", "Target level exceeds its integer range.".into()))?
+    } else if values.contains_key("def") {
+        80
+    } else {
+        return Err(configuration(
+            "target requires def or lvl.".into(),
+            fields.loc,
+        ));
+    };
+    let defense = if values.contains_key("def") {
+        fields.integer(&values, "def")?
+    } else {
+        defense_base(level)
+    };
     let resistance = fields.ratio(&values, "resist%")?;
     let is_boss = match values.get("boss") {
         None => false,
         Some(Value::Boolean(value)) => *value,
         _ => return Err(fields.error("boss", "target boss must be true or false.".into())),
-    };
-    let level = if values.contains_key("lvl") {
-        u32::try_from(fields.integer(&values, "lvl")?)
-            .map_err(|_| fields.error("lvl", "Target level exceeds its integer range.".into()))?
-    } else {
-        80
     };
     let mut elemental_resistances = BTreeMap::new();
     for (name, element) in ELEMENTS {
@@ -104,7 +113,7 @@ pub fn compile_target(
             .then(|| fields.integer(&values, "base_def"))
             .transpose()?,
         control_immune: match values.get("control_immune") {
-            None => false,
+            None => is_boss,
             Some(Value::Boolean(value)) => *value,
             _ => {
                 return Err(fields.error(
@@ -170,9 +179,15 @@ impl Fields<'_> {
         } else {
             None
         };
+        let current_gauge = self.ratio(values, "break_gauge")?;
+        let capacity = if values.contains_key("max_break_gauge") {
+            self.ratio(values, "max_break_gauge")?
+        } else {
+            current_gauge
+        };
         let profile = crate::simulation::GameTargetBreakProfileConfig {
-            capacity: self.ratio(values, "max_break_gauge")?,
-            current_gauge: self.ratio(values, "break_gauge")?,
+            capacity,
+            current_gauge,
             broken_duration_us: self
                 .numeric(values, "broken_duration")?
                 .to_microseconds()

@@ -136,6 +136,6 @@ The [global Break-base candidate](cycle-source-findings.md#global-break-base-cur
 
 Fadia's Nova enhancement changes MaxHP at Nova end through a separate structural stat transfer. The ordinary Nova Mental packet settles independently. [Fadia's extraction model](../characters/fadia/action-damage.md#nova-maxhp-extraction).
 
-Under [ADR 0009](../../decisions/0009-anonymous-targets-and-typed-content.md), monster profile/pack lookups and Abyss spawn-entry overrides were removed. [Anonymous dummy targets](dummy-targets.md#break-and-incoming-damage) take an explicit Break profile (`break_gauge`, `max_break_gauge`, `broken_duration`) authored in the simulation script. Break capacity, depletion, and recovery units remain governed by that explicit model; do not infer or derive target Break parameters from game mob tables.
+Under [ADR 0009](../../decisions/0009-anonymous-targets-and-typed-content.md), monster profile/pack lookups and Abyss spawn-entry overrides were removed. [Anonymous dummy targets](dummy-targets.md#break-and-incoming-damage) can take a script-defined Break profile. Break capacity, depletion, and recovery units remain governed by that explicit model; do not infer or derive target Break parameters from game mob tables.
 
 Revisit this rule when evidence includes an applicable native consumer graph, an independent forward causal rule with explicit conditions, or a tested reviewed hypothesis bounded to the reached scenario. Preserve source conflicts and distinguish known-but-unimplemented integration in Q3/Q1 from missing facts.

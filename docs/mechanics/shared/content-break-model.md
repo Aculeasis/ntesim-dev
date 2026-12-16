@@ -4,7 +4,7 @@ A dummy needs an explicit Break profile. This page covers gauge loss, Broken dur
 
 ## Bounded model
 
-`GameTargetConfig.break_profile` requires positive `capacity`, exact `current_gauge` in `[0, capacity]` and positive `broken_duration_us`. Scripts supply all three via `target break_gauge=... max_break_gauge=... broken_duration=...` in [dummy targets](dummy-targets.md#break-and-incoming-damage). Duration in seconds must convert exactly to whole microseconds. Without a profile the target has no gauge.
+`GameTargetConfig.break_profile` requires positive `capacity`, exact `current_gauge` in `[0, capacity]` and positive `broken_duration_us`. The [target declaration](dummy-targets.md#break-and-incoming-damage) resolves capacity before simulation. Duration in seconds must convert exactly to whole microseconds. Without a profile the target has no gauge.
 
 Under `combat.unbal_value_as_target_gauge_v1`, a connected hit schedules gauge loss only if its exact damage is positive before HP rounding and the target survives. At `ReactionOrBreak` settlement, subtract the following amount, capped at the remaining gauge.
 

@@ -128,7 +128,7 @@ In the [live energy rotation](../../../../examples/sakiri-continuing-energy.nte)
 
 ## Ultimate control and Impish Trick (executable model)
 
-Under `sakiri.suppress_v1` only the first connected Burst packet per cast and target attempts Suppress. The source and target must survive. `combat.control_effects_v1` checks `control_immune` (default false) independently of Boss and airborne status. Positive exact damage rounded to zero HP loss still qualifies for control, unlike Energy or Grain.
+Under `sakiri.suppress_v1` only the first connected Burst packet per cast and target attempts Suppress. The source and target must survive. `combat.control_effects_v1` checks the [resolved `control_immune` flag](../../../NTE_DSL.md#targets) independently of Boss and airborne status. Positive exact damage rounded to zero HP loss still qualifies for control, unlike Energy or Grain.
 
 `Sagiri_Suppress/Sagiri_lv1_Suppress` gives 3 World seconds, or 6 with A1. A successful hit records source, target, command, duration and expiry and applies one timed control. From breakthrough 4 it also applies or refreshes Impish Trick for 20 s per target, independent of Suppress expiry and source field exit.
 

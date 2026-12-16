@@ -43,11 +43,11 @@ export const CODE_SNIPPETS: Record<string, [string, string][]> = {
     ['Contemplative Cat Fons', CONTEMPLATIVE_CAT_EQUIPMENT],
   ],
   targets: [
-    ['Dummy target', 'target lvl=80 hp=10000000 def=1080 resist%=0.2;'],
-    ['Boss assumption', 'target lvl=80 hp=10000000 def=1080 resist%=0.2 boss=true;'],
+    ['Dummy target', 'target lvl=80 hp=10000000 resist%=0.2;'],
+    ['Boss assumption', 'target lvl=80 hp=10000000 resist%=0.2 boss=true;'],
     [
       'Breakable dummy',
-      'target lvl=80 hp=10000000 def=1080 resist%=0.2\n  break_gauge=30 max_break_gauge=30 broken_duration=10s;',
+      'target lvl=80 hp=10000000 resist%=0.2\n  break_gauge=30 broken_duration=10s;',
     ],
     ['Force Break on t0', 'set target.t0.break_gauge = 0;'],
   ],

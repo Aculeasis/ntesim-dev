@@ -1,7 +1,7 @@
 use super::*;
 
 pub fn defense_base(attacker_level: u32) -> f64 {
-    600.0 + 6.0 * (attacker_level as f64)
+    exact::defense_base(attacker_level) as f64
 }
 
 /// Mitigate an already-scaled integer packet using the shared exact defense rule.

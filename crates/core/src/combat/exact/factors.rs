@@ -1,5 +1,9 @@
 use super::fraction::{ExactArithmeticError, ExactFraction};
 
+pub fn defense_base(level: u32) -> u64 {
+    600 + 6 * u64::from(level)
+}
+
 pub fn try_defense_factor(
     level: u32,
     defense: ExactFraction,
@@ -13,7 +17,7 @@ pub fn try_defense_factor(
     if shred.numerator > shred.denominator || ignore.numerator > ignore.denominator {
         return Err(ExactArithmeticError::ShredOutOfRange);
     }
-    let base = ExactFraction::try_new(600 + 6 * u128::from(level), 1)?;
+    let base = ExactFraction::try_new(u128::from(defense_base(level)), 1)?;
     let effective = defense
         .try_mul(one.try_sub(shred)?)?
         .try_mul(one.try_sub(ignore)?)?;

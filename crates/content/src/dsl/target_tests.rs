@@ -43,7 +43,45 @@ fn target_compilation_preserves_independent_vitals_and_exact_element_resistances
     let default = compile("target hp=10 def=0 resist%=0;").unwrap();
     assert_eq!(default.hp_max, 10);
     assert!(!default.is_boss);
+    assert!(!default.control_immune);
     assert!(default.break_profile.is_none());
+}
+
+#[test]
+fn target_defaults_use_evaluated_level_boss_and_initial_gauge() {
+    let target =
+        compile("target hp=100 lvl=60+10 resist%=0 boss=true break_gauge=2/3 broken_duration=3s;")
+            .unwrap();
+    assert_eq!((target.level, target.defense), (70, 1020));
+    assert!(target.control_immune);
+    let profile = target.break_profile.unwrap();
+    assert_eq!(profile.capacity, profile.current_gauge);
+    assert_eq!(
+        (profile.capacity.numerator, profile.capacity.denominator),
+        (2, 3)
+    );
+
+    let target = compile("target hp=100 lvl=80 resist%=0 control_immune=true;").unwrap();
+    assert_eq!(target.defense, 1080);
+    assert!(target.control_immune);
+
+    let error = compile("target hp=100 resist%=0;").unwrap_err();
+    assert!(error.message.contains("def or lvl"));
+}
+
+#[test]
+fn explicit_zero_defense_and_false_immunity_override_target_defaults() {
+    let target = compile(
+        "target hp=100 def=0 lvl=80 resist%=0 control_immune=false boss=true
+         break_gauge=15 max_break_gauge=30 broken_duration=3s;",
+    )
+    .unwrap();
+    assert_eq!(target.defense, 0);
+    assert!(target.is_boss);
+    assert!(!target.control_immune);
+    let profile = target.break_profile.unwrap();
+    assert_eq!(profile.current_gauge.numerator, 15);
+    assert_eq!(profile.capacity.numerator, 30);
 }
 
 #[test]
@@ -103,13 +141,14 @@ fn invalid_target_fields_and_types_fail_instead_of_rounding_or_disabling_them() 
         "hp=10 def=-1 resist%=0",
         "hp=10 def=0 resist%=-0.1",
         "hp=10 def=0 resist%=0 boss=1",
+        "hp=10 lvl=80 resist%=0 boss=true control_immune=1",
+        "hp=10 lvl=80 def=-1 resist%=0",
         "hp=10 def=0 resist%=0 anima%=-1",
         "hp=10 def=0 resist%=0 lvl=4294967296",
         "hp=10 def=0 resist%=0 unknown=1",
         "hp=10 def=0 resist%=0 pos=0",
         "hp=10 def=0 resist%=0 break_gauge=100",
         "hp=10 def=0",
-        "hp=10 resist%=0",
         "def=0 resist%=0",
         "hp=10 def=0 resist%=true",
     ] {
@@ -215,7 +254,7 @@ fn incomplete_or_invalid_break_profiles_fail_at_source_admission() {
         "max_break_gauge=1",
         "broken_duration=1",
         "break_gauge=1 max_break_gauge=1",
-        "break_gauge=1 broken_duration=1",
+        "break_gauge=0 broken_duration=1",
         "max_break_gauge=1 broken_duration=1",
         "break_gauge=0 max_break_gauge=0 broken_duration=1",
         "break_gauge=2/3 max_break_gauge=1/3 broken_duration=1",

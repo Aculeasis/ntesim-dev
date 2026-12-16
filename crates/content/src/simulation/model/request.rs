@@ -208,7 +208,7 @@ pub struct GameTargetConfig {
     /// Explicit initial dummy ATK, required only by reached ATK extraction models.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub original_atk: Option<u64>,
-    /// Authored dummy control assumption, independent of the Boss assumption.
+    /// Resolved control immunity. Scripts default it to the boss flag.
     #[serde(default)]
     pub control_immune: bool,
     /// Authored base DEF for base-scaled debuffs; omission treats total DEF as base.

@@ -15,8 +15,8 @@ exception. A count of one does not require selecting awakening node 1.
 The common target is a level-80 stationary Boss dummy: current/max HP
 1,000,000,000; DEF/base DEF 1080; all elemental resistances 20%; original ATK
 1000 for Haniel's Nova extraction; initial/original Break gauge 30, Broken
-duration 10 seconds and Discord reduction fraction 0.1. Control susceptibility
-is an explicit scenario assumption, independent of Boss eligibility. There are
+duration 10 seconds and Discord reduction fraction 0.1. The dummy inherits
+control immunity from `boss=true`. There are
 no incoming attacks, movement, forced successful parries or Critical Dodges.
 Standard teams that equip Contemplative Cat declare `fons=1000000` on `fork_mamen` for ten stacks.
 Energy starts at each character's cap. Resources and cooldowns continue
