@@ -37,6 +37,7 @@ pub(crate) struct PreparedExecution {
     pub(crate) pending_events: usize,
     pub(crate) halt_diagnostic: Option<String>,
     pub(crate) rejected_action: Option<crate::simulation::GameRejectedAction>,
+    pub(super) party_defeated: bool,
     pub(crate) success: bool,
     pub(crate) execution_completed: bool,
     pub(crate) events_processed: usize,
@@ -145,6 +146,7 @@ impl PreparedExecution {
             pending_events: 0,
             halt_diagnostic: None,
             rejected_action: None,
+            party_defeated: false,
             success: true,
             execution_completed: true,
             events_processed: 0,
@@ -275,7 +277,9 @@ impl PreparedExecution {
             if let Some(snapshot) = &mut self.vitals {
                 snapshot.capture(&self.state)?;
             }
-            let trigger = crate::simulation::vitals::trigger(&event.data, event.seq);
+            // Enqueue order depends on whether future commands were supplied up front.
+            let trigger =
+                crate::simulation::vitals::trigger(&event.data, self.events_processed as u64);
             self.advance_idle(request, event.time_us)?;
             let replay = self.queue.event_replay().map(|context| {
                 (
@@ -301,7 +305,7 @@ impl PreparedExecution {
             self.queue.end_event();
             let continuing = continuing?;
             if continuing && let Some(snapshot) = &self.vitals {
-                snapshot.settle(
+                self.party_defeated = snapshot.settle(
                     &mut crate::runtime_api::CallbackContext {
                         state: &mut self.state,
                         request,
@@ -335,6 +339,14 @@ impl PreparedExecution {
                         })
                 }));
             self.observe_event(request)?;
+            if self.party_defeated {
+                self.halt_diagnostic =
+                    Some("PARTY_DEFEATED: No controllable party member remains.".into());
+                self.success = false;
+                self.execution_completed = false;
+                self.pending_events = self.pending_event_count();
+                break;
+            }
             if !continuing {
                 break;
             }

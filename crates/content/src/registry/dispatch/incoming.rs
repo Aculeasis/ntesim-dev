@@ -33,6 +33,19 @@ pub(crate) fn incoming_damage_plan(
     crate::characters::fadia::incoming::plan(ctx, actor, damage)
 }
 
+/// Regression keeps party membership after the last actual body falls.
+pub(crate) fn party_defeated(state: &GameSimulatorState) -> bool {
+    let mut has_proxy = false;
+    for (index, actor) in state.actors.iter().enumerate() {
+        if !body_present(state, index) {
+            has_proxy = true;
+        } else if actor.hp > 0 {
+            return false;
+        }
+    }
+    has_proxy
+}
+
 pub(crate) fn finishing_damage(
     ctx: &crate::runtime_api::FinishHitContext<'_>,
 ) -> Result<Option<crate::runtime_api::FinishDamage>, String> {

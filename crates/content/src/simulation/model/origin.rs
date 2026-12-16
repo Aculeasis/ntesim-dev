@@ -18,6 +18,7 @@ pub enum GameCausalTrigger {
     HpCost {
         event_index: usize,
     },
+    /// One-based settled event ordinal shared with the state timeline.
     VitalChange {
         event_sequence: u64,
     },

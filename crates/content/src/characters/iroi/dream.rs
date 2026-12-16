@@ -16,7 +16,7 @@ pub(crate) fn defeat(actor: &mut crate::simulation::state::ActorRuntime) {
         state.dream_active = false;
         state.moon = ExactFraction::default();
         state.revive_used_in_dream = false;
-        state.revived_ally = None;
+        // The vitals callback uses the defeat trigger to restore this ally's lamb.
         state.native_dream = None;
     }
 }

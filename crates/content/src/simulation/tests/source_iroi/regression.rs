@@ -186,3 +186,158 @@ fn nakupeda_selects_the_lowest_ratio_among_real_bodies() {
         result.request.actors[2].initial_hp
     );
 }
+
+#[test]
+fn dream_expiry_cancels_only_unissued_revived_montage_hits() {
+    // At 100 Moon the Dream ends 12.5 seconds after Burst release.
+    let end = 2_000_000 + 4_004_747 + 12_500_000;
+    for offset in [-1, 0, 1] {
+        let start = end - 200_178 + offset;
+        let result = run(&party(
+            &format!("{IROI} {MINT}"),
+            "",
+            &format!("{REVIVE} mint swap; wait_until({start}us); mint skill; wait(2);"),
+        ));
+        completed(&result);
+        let hits: Vec<_> = result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| hit.actor_index == 1)
+            .map(|hit| hit.time_us)
+            .collect();
+        if offset < 0 {
+            assert_eq!(hits, [end as u64 - 1]);
+        } else {
+            assert!(hits.is_empty(), "{offset}: {hits:?}");
+        }
+        assert_eq!(result.report.final_buff_state.active_actor_index, 0);
+    }
+}
+
+fn gun_times(result: &crate::simulation::SourceScenarioReport, since: u64) -> Vec<u64> {
+    result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| {
+            hit.time_us > since
+                && result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == "GE_Player_Oneiroi_GunAI_Skill1_Damage"
+        })
+        .map(|hit| hit.time_us - since)
+        .collect()
+}
+
+#[test]
+fn revived_body_defeat_returns_control_and_restarts_one_lamb() {
+    let result = run(&party(
+        &format!("{IROI} {MINT}"),
+        "incoming mint at=8 damage=1000000;",
+        &format!("{REVIVE} mint swap; wait_until(22);"),
+    ));
+    completed(&result);
+    assert_eq!(result.report.final_actor_states[1].hp, 0);
+    assert_eq!(result.report.final_buff_state.active_actor_index, 0);
+    let death = result.report.incoming_damage_receipts[0].time_us;
+    assert_eq!(
+        gun_times(&result, death),
+        [
+            1_500_000, 3_000_000, 4_500_000, 6_000_000, 7_500_000, 9_000_000
+        ]
+    );
+}
+
+#[test]
+fn lamb_resumes_after_iroi_defeat_with_another_living_ally() {
+    let team = format!("{IROI} {MINT} zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;");
+    let result = run(&party(
+        &team,
+        "incoming mint at=100ms damage=1000000; incoming iroi at=8 damage=1000000;",
+        "wait_until(2); iroi burst; wait(1); set iroi.res.cycle=0; mint swap; wait_until(17);",
+    ));
+    completed(&result);
+    let death = result.report.incoming_damage_receipts[1].time_us;
+    assert_eq!(gun_times(&result, death), [1_500_000, 3_000_000, 4_500_000]);
+}
+
+#[test]
+fn surviving_lambs_cannot_complete_a_wiped_party_rotation() {
+    for (incoming, rotation) in [
+        (
+            "incoming iroi at=1s damage=1000000;",
+            "iroi skill[hold=400ms]; wait(10);".to_string(),
+        ),
+        (
+            "incoming iroi at=8s damage=1000000;",
+            format!("{REVIVE} mint swap; wait_until(17);"),
+        ),
+    ] {
+        for stop in ["stop=victory", "duration=10"] {
+            let text =
+                party(&format!("{IROI} {MINT}"), incoming, &rotation).replace("stop=victory", stop);
+            let result = run(&text);
+            assert!(!result.report.success);
+            assert!(!result.report.execution_completed);
+            assert!(!result.report.game_dps_computed);
+            assert_eq!(
+                result.report.absolute_elapsed_us,
+                result.report.incoming_damage_receipts[0].time_us
+            );
+            assert_eq!(result.report.final_actor_states[0].hp, 0);
+            assert!(result.report.final_actor_states[1].hp > 0);
+            assert!(
+                result
+                    .report
+                    .halt_diagnostic
+                    .as_ref()
+                    .unwrap()
+                    .contains("PARTY_DEFEATED")
+            );
+            assert_native_replay(&result);
+        }
+    }
+}
+
+#[test]
+fn fatal_debt_lamb_uses_the_settled_event_ordinal_on_replay() {
+    use crate::simulation::{GameCausalTrigger, GameStateBoundary};
+    for lost_iroi in [false, true] {
+        let fatal = if lost_iroi {
+            "incoming iroi at=2s damage=1000000;"
+        } else {
+            ""
+        };
+        let result = run(&format!(
+            "options stop=victory crit=fixed;
+            baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120 start_hp=1000;
+            {IROI} target hp=1000000000 def=1080 resist%=0.2; active baicang;
+            {fatal} incoming baicang at=3s damage=2000; baicang burst; wait_until(15);"
+        ));
+        let report = &result.report;
+        let death = report
+            .trace
+            .iter()
+            .find(|e| e.event_kind == "actor_defeated")
+            .unwrap()
+            .time_us;
+        assert_eq!(report.final_actor_states[0].hp, 0);
+        if lost_iroi {
+            assert_eq!(report.absolute_elapsed_us, death);
+            assert_native_replay(&result);
+            assert!(!report.success && !report.execution_completed);
+        } else {
+            completed(&result);
+            let trigger = report.autonomous_events.first().unwrap().trigger;
+            assert!(report.state_timeline.iter().any(|frame| {
+                matches!(frame.boundary, GameStateBoundary::Event { ordinal }
+                    if frame.time_us == death && trigger == GameCausalTrigger::VitalChange {event_sequence: ordinal as u64})
+            }));
+        }
+    }
+}

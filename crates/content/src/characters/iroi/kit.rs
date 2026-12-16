@@ -230,6 +230,14 @@ impl CharacterKit for Kit {
         trigger: crate::simulation::GameCausalTrigger,
     ) -> Result<(), String> {
         if ctx.state.actors[owner].hp == 0 {
+            let revived = ctx.state.actors[owner]
+                .character
+                .iroi_mut()?
+                .revived_ally
+                .take();
+            if let Some(ally) = revived {
+                super::regression::re_regress_ally(ctx, owner, ally, trigger)?;
+            }
             super::clock::stop(
                 &mut ctx.state.actors[owner],
                 ctx.queue,

@@ -19,7 +19,16 @@ pub(super) fn can_deliver(
     {
         return Err("hit metadata identity does not match the delivered action and packet".into());
     }
-    if ctx.state.actors[actor_index].hp == 0 {
+    let owner = &ctx.state.actors[actor_index];
+    if owner.hp == 0
+        && !(crate::registry::autonomous_hit_survives_defeat(owner, ability_id, damage_effect_id)
+            && ctx
+                .state
+                .origins
+                .identify(ctx.request, delivery.identity.command_index)?
+                .1
+                .is_some())
+    {
         if metadata.binding.kind
             != crate::simulation::metadata::ActionPacketBindingKind::NativeDirect
             && !crate::registry::cancel_owned_packet_after_defeat(

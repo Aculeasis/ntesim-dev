@@ -48,7 +48,18 @@ pub(crate) fn summon_instance(
     Some((generation as u64) * 4 + (*source as u64))
 }
 
-pub(crate) fn lamb_type_for_slot(other_ally_index: usize) -> LambType {
+/// Only an installed lamb can continue issuing its autonomous skills on defeat.
+pub(crate) fn autonomous_hit_survives_defeat(
+    actor: &crate::simulation::state::ActorRuntime,
+    ability: &str,
+    effect: &str,
+) -> bool {
+    ability == "GA_Oneiroi_Skill"
+        && super::awakenings::is_lamb_ai_skill(effect)
+        && summon_instance(actor, effect).is_some()
+}
+
+fn lamb_type_for_slot(other_ally_index: usize) -> LambType {
     match other_ally_index % 3 {
         0 => LambType::Gun,
         1 => LambType::Syringe,
@@ -56,17 +67,17 @@ pub(crate) fn lamb_type_for_slot(other_ally_index: usize) -> LambType {
     }
 }
 
-pub(crate) fn push_lamb_ai(
+fn push_lamb_ai(
     queue: &mut crate::simulation::timer_queue::EventQueue,
     sequence: &mut u64,
     time_us: u64,
-    relative_duration_us: u64,
+    absolute_limit_us: u64,
     owner: usize,
     ally_index: usize,
     lamb_type: LambType,
     skill_number: u8,
 ) -> Result<(), String> {
-    if time_us > relative_duration_us {
+    if time_us > absolute_limit_us {
         return Ok(());
     }
     super::clock::push(
@@ -93,153 +104,117 @@ pub(crate) fn body_present(
     })
 }
 
+fn lamb_skill(lamb_type: LambType, skill_number: u8) -> Result<(&'static str, usize, u64), String> {
+    Ok(match (lamb_type, skill_number) {
+        (LambType::Gun, 1) => ("GE_Player_Oneiroi_GunAI_Skill1_Damage", 1, 1_500_000),
+        (LambType::Gun, 2) => ("GE_Player_Oneiroi_GunAI_Skill2_Damage", 5, 10_000_000),
+        (LambType::Syringe, 1) => ("GE_Player_Oneiroi_SyringeAI_Skill1_Damage", 1, 2_000_000),
+        (LambType::Syringe, 2) => ("GE_Player_Oneiroi_SyringeAI_Skill2_Damage", 1, 9_000_000),
+        (LambType::Trumpet, 1) => ("GE_Player_Oneiroi_TrumpetAI_Skill1_Damage", 1, 2_500_000),
+        (LambType::Trumpet, 2) => ("GE_Player_Oneiroi_TrumpetAI_Skill2_Damage", 1, 8_500_000),
+        _ => return Err("invalid Iroi lamb skill number".into()),
+    })
+}
+
+fn install_lamb(
+    request: &crate::simulation::GameScenarioRequest,
+    state: &mut super::awakenings::State,
+    queue: &mut crate::simulation::timer_queue::EventQueue,
+    sequence: &mut u64,
+    now: u64,
+    owner: usize,
+    ally: usize,
+    trigger: GameCausalTrigger,
+) -> Result<(), String> {
+    if state.regressed_allies.contains_key(&ally) {
+        return Ok(());
+    }
+    let order = request
+        .actors
+        .iter()
+        .enumerate()
+        .filter(|(index, actor)| *index != owner && actor.slot < request.actors[ally].slot)
+        .count();
+    let lamb = lamb_type_for_slot(order);
+    state.regressed_allies.insert(ally, lamb);
+    state.regressed_triggers.insert(ally, trigger);
+    if state.revived_ally == Some(ally) {
+        state.revived_ally = None;
+    }
+    for number in [1, 2] {
+        let (_, _, cooldown) = lamb_skill(lamb, number)?;
+        let at = now
+            .checked_add(cooldown)
+            .ok_or("Lamb AI cooldown overflow")?;
+        state.lamb_cooldowns.insert((ally, number), at);
+        push_lamb_ai(
+            queue,
+            sequence,
+            at,
+            request.absolute_limit_us,
+            owner,
+            ally,
+            lamb,
+            number,
+        )?;
+    }
+    Ok(())
+}
+
 pub(crate) fn voluntary_regress_all_allies(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    let iroi_idx = ctx.actor_index;
+    let owner = ctx.actor_index;
     let mut others: Vec<usize> = (0..ctx.request.actors.len())
-        .filter(|&idx| idx != iroi_idx)
+        .filter(|&idx| idx != owner)
         .collect();
     others.sort_by_key(|&idx| ctx.request.actors[idx].slot);
-
-    let now = ctx.time_us;
     let state = ctx.actor.character.iroi_mut()?;
-
-    for (order, &ally_idx) in others.iter().enumerate() {
-        if state.regressed_allies.contains_key(&ally_idx) {
-            continue;
-        }
-        let lamb = lamb_type_for_slot(order);
-        state.regressed_allies.insert(ally_idx, lamb);
-        state.regressed_triggers.insert(
-            ally_idx,
+    for ally in others {
+        install_lamb(
+            ctx.request,
+            state,
+            ctx.queue,
+            ctx.sequence,
+            ctx.time_us,
+            owner,
+            ally,
             GameCausalTrigger::Action {
                 command_index: ctx.command_index,
             },
-        );
-
-        let (cd1, cd2) = match lamb {
-            LambType::Gun => (1_500_000, 10_000_000),
-            LambType::Syringe => (2_000_000, 9_000_000),
-            LambType::Trumpet => (2_500_000, 8_500_000),
-        };
-        state
-            .lamb_cooldowns
-            .insert((ally_idx, 1), now.saturating_add(cd1));
-        state
-            .lamb_cooldowns
-            .insert((ally_idx, 2), now.saturating_add(cd2));
-
-        push_lamb_ai(
-            ctx.queue,
-            ctx.sequence,
-            now.saturating_add(cd1),
-            ctx.request.absolute_limit_us,
-            iroi_idx,
-            ally_idx,
-            lamb,
-            1,
-        )?;
-        push_lamb_ai(
-            ctx.queue,
-            ctx.sequence,
-            now.saturating_add(cd2),
-            ctx.request.absolute_limit_us,
-            iroi_idx,
-            ally_idx,
-            lamb,
-            2,
         )?;
     }
-
     Ok(())
 }
 
 pub(crate) fn on_ally_fallen(
     ctx: &mut CallbackContext<'_>,
-    iroi_actor_index: usize,
-    fallen_actor_index: usize,
+    owner: usize,
+    ally: usize,
     trigger: GameCausalTrigger,
 ) -> Result<(), String> {
-    if fallen_actor_index == iroi_actor_index {
+    let state = ctx.state.actors[owner].character.iroi_mut()?;
+    if owner == ally || state.regressed_allies.contains_key(&ally) {
         return Ok(());
     }
-
-    let iroi_config = &ctx.request.actors[iroi_actor_index];
-    if iroi_config.character_id != "character:1075" {
-        return Ok(());
+    if state.revived_ally == Some(ally) {
+        return re_regress_ally(ctx, owner, ally, trigger);
     }
-
-    let state = ctx.state.actors[iroi_actor_index].character.iroi_mut()?;
-
-    if state.regressed_allies.contains_key(&fallen_actor_index) {
-        return Ok(());
-    }
-
-    let mut others: Vec<usize> = (0..ctx.request.actors.len())
-        .filter(|&idx| idx != iroi_actor_index)
-        .collect();
-    others.sort_by_key(|&idx| ctx.request.actors[idx].slot);
-    let order = others
-        .iter()
-        .position(|&idx| idx == fallen_actor_index)
-        .unwrap_or(0);
-    let lamb = lamb_type_for_slot(order);
-
-    state.regressed_allies.insert(fallen_actor_index, lamb);
-    state.regressed_triggers.insert(fallen_actor_index, trigger);
-
-    let now = ctx.state.current_time_us;
-    let (cd1, cd2) = match lamb {
-        LambType::Gun => (1_500_000, 10_000_000),
-        LambType::Syringe => (2_000_000, 9_000_000),
-        LambType::Trumpet => (2_500_000, 8_500_000),
-    };
-    state
-        .lamb_cooldowns
-        .insert((fallen_actor_index, 1), now.saturating_add(cd1));
-    state
-        .lamb_cooldowns
-        .insert((fallen_actor_index, 2), now.saturating_add(cd2));
-
-    push_lamb_ai(
+    install_lamb(
+        ctx.request,
+        state,
         ctx.queue,
         ctx.sequence,
-        now.saturating_add(cd1),
-        ctx.request.absolute_limit_us,
-        iroi_actor_index,
-        fallen_actor_index,
-        lamb,
-        1,
+        ctx.state.current_time_us,
+        owner,
+        ally,
+        trigger,
     )?;
-    push_lamb_ai(
-        ctx.queue,
-        ctx.sequence,
-        now.saturating_add(cd2),
-        ctx.request.absolute_limit_us,
-        iroi_actor_index,
-        fallen_actor_index,
-        lamb,
-        2,
-    )?;
-
-    // Death grants 20 Moon once (if living -> fallen and not in Dream)
     if !state.dream_active {
-        let base_moon = ExactFraction::new(20, 1)?;
-        let gain = if iroi_config.awakening.has_effect(1) {
-            base_moon.mul(ExactFraction::new(13, 10)?)?
-        } else {
-            base_moon
-        };
-        let cap = ExactFraction::new(100, 1)?;
-        let new_moon = state.moon.add(gain)?;
-        if new_moon.numerator > 100 * new_moon.denominator {
-            let overflow = new_moon.sub(cap)?;
-            state.moon_overflow = state.moon_overflow.add(overflow)?;
-            state.moon = cap;
-        } else {
-            state.moon = new_moon;
-        }
+        super::skill::grant_moon(
+            &ctx.request.actors[owner],
+            state,
+            ExactFraction::new(20, 1)?,
+        )?;
     }
-
     Ok(())
 }
 
@@ -259,15 +234,7 @@ pub(crate) fn on_lamb_ai_tick(
     }
 
     let now = ctx.state.current_time_us;
-    let (effect, count, cooldown) = match (lamb_type, skill_number) {
-        (LambType::Gun, 1) => ("GE_Player_Oneiroi_GunAI_Skill1_Damage", 1, 1_500_000),
-        (LambType::Gun, 2) => ("GE_Player_Oneiroi_GunAI_Skill2_Damage", 5, 10_000_000),
-        (LambType::Syringe, 1) => ("GE_Player_Oneiroi_SyringeAI_Skill1_Damage", 1, 2_000_000),
-        (LambType::Syringe, 2) => ("GE_Player_Oneiroi_SyringeAI_Skill2_Damage", 1, 9_000_000),
-        (LambType::Trumpet, 1) => ("GE_Player_Oneiroi_TrumpetAI_Skill1_Damage", 1, 2_500_000),
-        (LambType::Trumpet, 2) => ("GE_Player_Oneiroi_TrumpetAI_Skill2_Damage", 1, 8_500_000),
-        _ => return Ok(()),
-    };
+    let (effect, count, cooldown) = lamb_skill(lamb_type, skill_number)?;
 
     let metadata = crate::simulation::metadata::resolve_requested_action_packet(
         &ctx.request.content_id,
@@ -411,54 +378,27 @@ pub(crate) fn re_regress_ally(
     trigger: GameCausalTrigger,
 ) -> Result<(), String> {
     let state = ctx.state.actors[iroi_actor_index].character.iroi_mut()?;
-    let mut others: Vec<usize> = (0..ctx.request.actors.len())
-        .filter(|&idx| idx != iroi_actor_index)
-        .collect();
-    others.sort_by_key(|&idx| ctx.request.actors[idx].slot);
-    let order = others
-        .iter()
-        .position(|&idx| idx == ally_index)
-        .unwrap_or(0);
-    let lamb = lamb_type_for_slot(order);
-    state.regressed_allies.insert(ally_index, lamb);
-    state.regressed_triggers.insert(ally_index, trigger);
-
-    let now = ctx.state.current_time_us;
-    let (cd1, cd2) = match lamb {
-        LambType::Gun => (1_500_000, 10_000_000),
-        LambType::Syringe => (2_000_000, 9_000_000),
-        LambType::Trumpet => (2_500_000, 8_500_000),
-    };
-    state
-        .lamb_cooldowns
-        .insert((ally_index, 1), now.saturating_add(cd1));
-    state
-        .lamb_cooldowns
-        .insert((ally_index, 2), now.saturating_add(cd2));
-
-    push_lamb_ai(
+    install_lamb(
+        ctx.request,
+        state,
         ctx.queue,
         ctx.sequence,
-        now.saturating_add(cd1),
-        ctx.request.absolute_limit_us,
+        ctx.state.current_time_us,
         iroi_actor_index,
         ally_index,
-        lamb,
-        1,
-    )?;
-    push_lamb_ai(
-        ctx.queue,
-        ctx.sequence,
-        now.saturating_add(cd2),
-        ctx.request.absolute_limit_us,
-        iroi_actor_index,
-        ally_index,
-        lamb,
-        2,
+        trigger,
     )?;
 
     if ctx.state.active_actor_index == ally_index {
+        // Defeat already dispatched the outgoing body's field-exit callbacks.
+        if ctx.state.actors[ally_index].hp > 0 {
+            crate::simulation::pause::cancel_cinematic(ctx.state, ctx.queue, ally_index, None)?;
+            crate::registry::on_field_exit(ctx, ally_index, false)?;
+        }
         ctx.state.active_actor_index = iroi_actor_index;
+        if ctx.state.actors[iroi_actor_index].hp > 0 {
+            crate::registry::on_field_entry(ctx, iroi_actor_index, trigger)?;
+        }
     }
     Ok(())
 }

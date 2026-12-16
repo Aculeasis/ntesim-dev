@@ -96,7 +96,8 @@ impl Trial<'_> {
     }
 
     pub(super) fn retain_source_halt(&mut self) {
-        if self.execution.rejected_action.is_some() {
+        // Native execution reproduces both outcomes from the committed prefix.
+        if self.execution.rejected_action.is_some() || self.execution.party_defeated {
             return;
         }
         let Some(diagnostic) = self.diagnostic.clone() else {
@@ -134,6 +135,8 @@ impl Trial<'_> {
         }
         let code = if self.execution.rejected_action.is_some() {
             DiagnosticCode::Admission
+        } else if self.execution.party_defeated {
+            DiagnosticCode::Evaluation
         } else if matches!(
             self.execution.limit_reached,
             Some(crate::simulation::GameExecutionLimit::EventCount { .. })

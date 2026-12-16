@@ -34,11 +34,12 @@ impl Snapshot {
         Ok(())
     }
 
+    /// Return whether a defeat left only Regression proxies after all callbacks.
     pub(crate) fn settle(
         &self,
         ctx: &mut CallbackContext<'_>,
         trigger: GameCausalTrigger,
-    ) -> Result<(), String> {
+    ) -> Result<bool, String> {
         let equality_actor = match trigger {
             GameCausalTrigger::IncomingDamage { event_index } => {
                 let actor = ctx.request.incoming_damage_events[event_index].actor_index;
@@ -76,10 +77,14 @@ impl Snapshot {
                 });
             }
         }
-        if !changes.is_empty() {
-            crate::registry::on_vitals_changed(ctx, &changes, trigger)?;
+        if changes.is_empty() {
+            return Ok(false);
         }
-        Ok(())
+        crate::registry::on_vitals_changed(ctx, &changes, trigger)?;
+        Ok(changes
+            .iter()
+            .any(|change| change.before > 0 && change.after == 0)
+            && crate::registry::party_defeated(ctx.state))
     }
 }
 

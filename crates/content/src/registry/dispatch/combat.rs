@@ -258,6 +258,8 @@ pub(crate) fn owned_direct_packet_energy(
     })
 }
 
+pub(crate) use crate::characters::iroi::regression::autonomous_hit_survives_defeat;
+
 pub(crate) fn cancel_owned_packet_after_defeat(config: &GameActorConfig, effect_id: &str) -> bool {
     lookup_kit(&config.character_id).is_some_and(|kit| kit.cancel_after_defeat(effect_id))
 }
