@@ -4,6 +4,7 @@ use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use ntesim_core::execution::CausalPriority;
 
+pub(super) const CHARGE_START_US: u64 = 200_000;
 pub(crate) const PACKET: &str = "GE_Player_Haniel_Branch_Damage1";
 #[derive(Clone, Debug, Default)]
 pub(super) struct Charge {
@@ -38,15 +39,6 @@ impl Event {
         }
     }
 }
-pub(super) fn input(ctx: &mut CastContext<'_>) -> Result<bool, String> {
-    let Some(hold) = ctx.request.hold_inputs.get(&ctx.command_index) else {
-        return Ok(false);
-    };
-    if ctx.ability_id != "GA_Haniel_Melee" || hold.moving || hold.reserved_stocks.is_some() {
-        return Err("Haniel Cannon requires a stationary unreserved Normal hold".into());
-    }
-    Ok(hold.duration_us >= 200_000)
-}
 fn push(
     queue: &mut crate::simulation::timer_queue::EventQueue,
     sequence: &mut u64,
@@ -68,13 +60,13 @@ pub(super) fn schedule(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let duration = ctx.request.hold_inputs[&ctx.command_index].duration_us;
     // The recovered zero-hold permission is strict .4 < progress < .5.
     // Early release waits for the first representable point after .4.
-    let release = duration.saturating_sub(200_000).max(400_001);
+    let release = duration.saturating_sub(CHARGE_START_US).max(400_001);
     if release < 500_000 {
         push(
             ctx.queue,
             ctx.sequence,
             ctx.time_us
-                .checked_add(200_000 + release)
+                .checked_add(CHARGE_START_US + release)
                 .ok_or("Haniel charge gate overflow")?,
             Event::Gate {
                 owner: ctx.actor_index,

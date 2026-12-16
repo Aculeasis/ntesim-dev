@@ -52,9 +52,6 @@ pub(super) fn select(ctx: &mut CastContext<'_>) -> Result<Option<super::clock::P
             if armed.is_none_or(|ready| ready > ctx.time_us) {
                 return Err("Haniel Riposte requires one ready paid Dodge/parry response".into());
             }
-            if ctx.request.hold_inputs.contains_key(&ctx.command_index) {
-                return Err("Haniel Riposte requires a tap".into());
-            }
             Some((
                 super::clock::Kind::Riposte,
                 vec![(RIPOSTE, 400_000)],

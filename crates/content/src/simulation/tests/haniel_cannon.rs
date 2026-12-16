@@ -113,6 +113,63 @@ fn haniel_cannon_short_hold_is_tap_and_long_hold_cannot_bank_another_projectile(
 }
 
 #[test]
+fn haniel_cannon_uses_the_live_normal_stage_before_committing_the_hold() {
+    let mut req = request(1);
+    req.actions.push(normal(0));
+    hold(&mut req, 305_512, 200_000);
+    let early = run_game_scenario_report(&req, &ExecutionLimits::default()).unwrap();
+    assert!(matches!(
+        early.rejected_action.unwrap().reason,
+        GameAdmissionReason::Recovery { until_us: 887_510 }
+    ));
+    req.actions[1] = normal(887_510);
+    let queued = run_game_scenario_report(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(queued.rejected_action.unwrap().command_index, 1);
+    assert_eq!(queued.hit_receipts.len(), 1);
+    req.actions[1] = normal(887_511);
+    assert_eq!(shots(&run(&req)).len(), 1);
+}
+
+#[test]
+fn haniel_cannon_source_replays_rejected_chain_and_riposte_holds() {
+    let setup = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
+        stamina_use_efficiency%=1 stamina_recovery_rate=0;
+        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active haniel;";
+    for (first, hold, gate, hits, reason) in [
+        ("attack", "hold=200ms", 305_512, 1, "Cannon"),
+        ("attack", "hold=200ms,moving=true", 305_512, 1, "stationary"),
+        (
+            "dash[back=true,critical=true]",
+            "hold=200ms",
+            500_000,
+            0,
+            "Riposte",
+        ),
+    ] {
+        let result =
+            super::support::run_source(&format!("{setup} haniel {first}; haniel attack[{hold}];"));
+        let rejected = result.report.rejected_action.as_ref().unwrap();
+        assert_eq!((rejected.command_index, rejected.time_us), (1, gate));
+        let diagnostic = result.diagnostic.as_ref().unwrap();
+        assert_eq!(
+            diagnostic.code,
+            crate::dsl::validation::DiagnosticCode::Admission
+        );
+        assert!(diagnostic.message.contains(reason));
+        assert_eq!(result.report.hit_receipts.len(), hits);
+        assert!(
+            !result
+                .report
+                .trace
+                .iter()
+                .any(|event| { event.time_us == gate && event.event_kind == "invoke_ability" })
+        );
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn haniel_cannon_plot_two_routes_distinct_anchors_and_resources_are_per_packet_not_recipient() {
     for (targets, deliveries, energy, carry_n, cycle, cycle_n) in [
         (1, 1, 36, 909, 61, 427),

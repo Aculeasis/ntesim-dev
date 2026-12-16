@@ -197,7 +197,11 @@ fn schedule(ctx: &mut CastContext<'_>, progress: u64, boundary: Boundary) -> Res
     Ok(())
 }
 pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    let charged = super::cannon::input(ctx)?;
+    let charged = ctx
+        .request
+        .hold_inputs
+        .get(&ctx.command_index)
+        .is_some_and(|input| input.duration_us >= super::cannon::CHARGE_START_US);
     let stage = controls::normal_stage(
         ctx.actor.character.haniel_mut()?,
         ctx.time_us,

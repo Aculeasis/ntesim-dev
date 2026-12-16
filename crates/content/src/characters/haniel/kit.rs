@@ -13,7 +13,6 @@ impl ActionPolicy for Kit {
                 "Haniel Dodge/Jump requires an explicit stamina profile",
             ),
             back_dash: true,
-            held_passthrough: true,
             ..Default::default()
         }
     }
@@ -23,6 +22,30 @@ impl ActionPolicy for Kit {
     ) -> Result<(), String> {
         // The ordinary clock validates the canonical Cannon or plunge binding.
         Ok(())
+    }
+    fn held_normal(
+        &self,
+        request: &GameScenarioRequest,
+        _command: usize,
+        actor: &ActorRuntime,
+        input: crate::simulation::GameHoldInput,
+        now: u64,
+    ) -> Result<Option<crate::runtime_api::NormalActionOverride>, String> {
+        let crate::characters::RuntimeState::Haniel(state) = &actor.character else {
+            return Err("Haniel runtime extension unavailable".into());
+        };
+        if input.moving || input.reserved_stocks.is_some() {
+            return Err("Haniel Cannon requires a stationary unreserved Normal hold".into());
+        }
+        if super::clock::controls::riposte_available(state, now) {
+            return Err("Haniel Riposte requires a tap".into());
+        }
+        if input.duration_us >= super::cannon::CHARGE_START_US
+            && super::clock::controls::normal_stage(state, now, request.uses_source_timing()) != 0
+        {
+            return Err("Haniel Cannon charge requires Normal 1 or entry".into());
+        }
+        Ok(None)
     }
     fn recovery_lock_override(
         &self,

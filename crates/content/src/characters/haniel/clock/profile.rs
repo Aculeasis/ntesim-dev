@@ -12,12 +12,6 @@ pub(super) fn select(
         match ctx.ability_id {
             "GA_Haniel_Melee" => {
                 let state = ctx.actor.character.haniel_mut()?;
-                if charged && stage != 0 {
-                    return Err(
-                    "Haniel Cannon charge requires Normal1/entry rather than a queued later stage"
-                        .into(),
-                );
-                }
                 state.normal_stage = if charged { 0 } else { (stage + 1) % 5 };
                 let entry = matches!(
                     ctx.request.actions.get(ctx.command_index),

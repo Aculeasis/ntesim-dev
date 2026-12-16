@@ -271,6 +271,28 @@ fn a5_skill_triggers_adjacent_cycle_and_a6_allows_selected_support_charge() {
 }
 
 #[test]
+fn linko_plunge_rejection_keeps_the_settled_prefix_on_replay() {
+    let source = "options stop=victory crit=fixed;
+        linko char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active linko;";
+    let plunge = "linko plunge[airtime=500ms,height_bonus%=1/2];";
+    for prior in ["linko attack;".to_owned(), format!("linko jump; {plunge}")] {
+        let result = super::support::run_source(&format!("{source} {prior} {plunge}"));
+        let rejected = result.report.rejected_action.as_ref().unwrap();
+        assert_eq!(rejected.command_index + 1, result.request.actions.len());
+        assert_eq!(result.report.hit_receipts.len(), 1);
+        assert!(result.report.hit_receipts[0].command_index.unwrap() < rejected.command_index);
+        let diagnostic = result.diagnostic.as_ref().unwrap();
+        assert_eq!(
+            diagnostic.code,
+            crate::dsl::validation::DiagnosticCode::Admission
+        );
+        assert!(diagnostic.message.contains("new Jump"));
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn linko_source_branch_plunge_and_riposte_use_native_normal_packets() {
     let source = r#"
 options stop=victory stamina_capacity=100 initial_stamina=100 stamina_use_efficiency%=1 stamina_recovery_rate=10;

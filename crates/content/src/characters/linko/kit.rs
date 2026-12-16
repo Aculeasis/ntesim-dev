@@ -74,10 +74,27 @@ impl ActionPolicy for Kit {
         if packet == skill::RIPOSTE_PACKET && !state.riposte_ready {
             return Err("Linko Critical Riposte requires a successful Critical Dodge.".into());
         }
-        if packet == skill::PLUNGE && !state.airborne {
-            return Err("Linko plunge requires a new Jump.".into());
-        }
         Ok(())
+    }
+    fn resource_admission_failure(
+        &self,
+        request: &GameScenarioRequest,
+        command: usize,
+        actor: &ActorRuntime,
+        _ability: &str,
+        _now: u64,
+        _stamina: Option<&crate::simulation::CombatStaminaReport>,
+    ) -> Option<crate::simulation::rejection::AdmissionFailure> {
+        if !request.plunge_inputs.contains_key(&command) || actor.character.linko().ok()?.airborne {
+            return None;
+        }
+        let message = "Linko plunge requires a new Jump.";
+        Some(crate::simulation::rejection::AdmissionFailure {
+            reason: crate::simulation::GameAdmissionReason::Other {
+                message: message.into(),
+            },
+            message: message.into(),
+        })
     }
     fn validate_plunge(
         &self,
