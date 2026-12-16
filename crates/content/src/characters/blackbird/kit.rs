@@ -50,18 +50,8 @@ impl ActionPolicy for Kit {
         _config: &GameActorConfig,
         actor: &ActorRuntime,
         ability: &str,
-        now: u64,
+        _now: u64,
     ) -> Result<(), String> {
-        if ability == "GA_BlackBird_Evolve_Skill"
-            && actor
-                .character
-                .blackbird()?
-                .skill_permission_until_us
-                .is_some_and(|until| now > until)
-        {
-            return Err("Blackbird Evolve Skill permission has expired".into());
-        }
-
         super::skill::validate_ability(request, actor, ability)
     }
     fn recovery_lock_override(

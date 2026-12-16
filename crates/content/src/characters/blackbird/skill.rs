@@ -59,14 +59,15 @@ pub(crate) fn permission_admission_failure(
     let crate::characters::RuntimeState::Blackbird(state) = &actor.character else {
         return None;
     };
-    if ability != "GA_BlackBird_Evolve_Skill"
-        || state
-            .skill_permission_until_us
-            .is_some_and(|until| now <= until)
-    {
+    if ability != "GA_BlackBird_Evolve_Skill" {
         return None;
     }
-    let message = "Blackbird Evolve Skill requires active skill permission".to_string();
+    let message = match state.skill_permission_until_us {
+        Some(until) if now < until => return None,
+        Some(_) => "Blackbird Evolve Skill permission has expired",
+        None => "Blackbird Evolve Skill requires active skill permission",
+    }
+    .to_string();
     Some(crate::simulation::rejection::AdmissionFailure {
         reason: crate::simulation::GameAdmissionReason::Other {
             message: message.clone(),

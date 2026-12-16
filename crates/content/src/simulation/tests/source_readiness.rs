@@ -35,6 +35,46 @@ fn source_readiness_is_available_off_field_and_cooldowns_expire_on_native_time()
 }
 
 #[test]
+fn source_blackbird_skill_permission_expires_at_its_world_deadline() {
+    // Field exit suspends the form, while Mint's cinematic pauses the
+    // permission timer. This lets the permission expire inside the form.
+    let prefix = "options duration=74 crit=fixed;
+        blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+        mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+        target hp=1000000000 def=0 resist%=0; active blackbird;
+        blackbird burst; blackbird attack:5;
+        mint swap; mint burst; wait(19); blackbird swap;
+        wait(.blackbird.mods.skill_permission - 0.000001);
+        if !.blackbird.skill.ready { let early=1/0; }";
+    let before = run(&format!("{prefix} blackbird skill; wait(80);"));
+    assert!(before.report.success, "{:?}", before.diagnostic);
+    super::assert_native_replay(&before);
+    for advance in ["0.000001", "0.000002"] {
+        let expired = run(&format!(
+            "{prefix} wait({advance});
+            if !.blackbird.transformed.active || .blackbird.mods.skill_permission
+                || .blackbird.skill.ready {{ let late=1/0; }}
+            blackbird skill;"
+        ));
+        let rejection = expired
+            .report
+            .rejected_action
+            .as_ref()
+            .expect("permission rejection");
+        assert_eq!(rejection.actor_index, 0);
+        assert!(
+            expired
+                .diagnostic
+                .as_ref()
+                .unwrap()
+                .message
+                .contains("permission has expired")
+        );
+        super::assert_native_replay(&expired);
+    }
+}
+
+#[test]
 fn source_hotori_readiness_uses_exact_owner_resource_prerequisites_off_field() {
     let result = run("options stop=victory crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
