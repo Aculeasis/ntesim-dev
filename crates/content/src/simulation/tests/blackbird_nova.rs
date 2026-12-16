@@ -59,6 +59,78 @@ fn extras(report: &Value) -> Vec<&Value> {
         .collect()
 }
 
+fn check_first_nova(source: &str, expiry: u64, eligible_loss: u128) {
+    let run = super::support::run_completed_source(source);
+    let report = &run.report;
+    let first = report
+        .hit_receipts
+        .iter()
+        .find(|h| report.hit_metadata(h).unwrap().packet.damage_effect_id == PACKET);
+    assert_eq!(
+        first.map(|h| (h.time_us, h.damage)),
+        Some((expiry, super::support::fraction(eligible_loss, 5)))
+    );
+    assert_native_replay(&run);
+}
+
+#[test]
+fn blackbird_nova_counts_phantom_step_and_its_break_under_the_support_switch() {
+    // The QTE takes 2.5 gauge. Only the second case breaks on the separate Step.
+    for (gauge, eligible) in [("2.5", 2890), ("2.6", 2890 + 49000)] {
+        check_first_nova(
+            &format!(
+                "options duration=24 seed=42 crit=fixed;
+            daffodil char lvl=80/80 awakening=[] talent=8,8,8 qte=8;
+            blackbird char lvl=80/80 awakening=[] talent=8,8,8 qte=8 start_cycle=100;
+            target lvl=80 hp=100000000 def=1080 resist%=0.2 break_gauge=30 broken_duration=5;
+            active daffodil; daffodil burst; blackbird swap; wait(2);
+            set target.t0.break_gauge={gauge}; daffodil swap; wait(30);"
+            ),
+            12_199_006,
+            eligible,
+        );
+    }
+}
+
+#[test]
+fn blackbird_nova_counts_discord_break_but_excludes_break_from_the_triggering_qte() {
+    // Scorch deals 6683 in both windows. Discord and QTE share one switch command.
+    for (gauge, eligible) in [(15, 6683 + 48642), (18, 6683)] {
+        check_first_nova(
+            &format!(
+                "options duration=20 seed=42 crit=fixed;
+            adler char lvl=80/80 awakening=[] talent=8,8,8 qte=8 start_cycle=100;
+            lacrimosa char lvl=80/80 awakening=[] talent=8,8,8 qte=8 start_cycle=100;
+            blackbird char lvl=80/80 awakening=[] talent=8,8,8 qte=8;
+            target lvl=80 hp=100000000 def=1080 resist%=0.2 break_gauge={gauge}
+                max_break_gauge=30 broken_duration=5 discord_fraction%=0.5;
+            active adler; lacrimosa swap; wait_until(2); blackbird swap; wait(22);"
+            ),
+            7_100_000,
+            eligible,
+        );
+    }
+}
+
+#[test]
+fn blackbird_nova_counts_a_fresh_playback_of_the_triggering_qte_and_its_echoes() {
+    // Both casts share a switch. Add only the playback QTE and its three
+    // A5 shockwaves to Hotori's 3574, excluding the original QTE and its Echoes.
+    check_first_nova(
+        "options duration=40 seed=42 crit=fixed;
+        hotori char lvl=80/80 awakening=[3] talent=8,8,8 qte=8;
+        blackbird char lvl=80/80 awakening=[] talent=8,8,8 qte=8 start_cycle=100;
+        exe char lvl=80/80 awakening=[5] talent=8,8,8 qte=8;
+        target lvl=80 hp=100000000 def=1080 resist%=0.2 boss=true;
+        active exe; exe burst; wait_until(6); hotori swap;
+        wait_until(7); hotori skill; wait_until(9); blackbird swap;
+        wait_until(12.12); exe swap; wait_until(14); hotori swap;
+        wait_until(17.18); hotori burst; wait(45);",
+        31_403_333,
+        3574 + 927 + 3 * 60,
+    );
+}
+
 #[test]
 fn blackbird_nova_counts_burst_hits_during_the_parent_and_child_world_windows() {
     // At 3s the parent is active. At 8s its one automatic child is active.
@@ -218,7 +290,7 @@ fn blackbird_nova_filters_trigger_cast_and_nova_packets_and_keeps_targets_indepe
             &req,
             state,
             target,
-            command,
+            Some(command),
             metadata,
             hp,
             &[hp * 2, hp / 2],

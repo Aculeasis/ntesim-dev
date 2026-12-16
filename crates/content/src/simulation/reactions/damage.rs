@@ -434,13 +434,7 @@ pub(super) fn settle_damage(
             crit_sample,
         },
     );
-    crate::registry::observe_applied_hp(
-        ctx.request,
-        ctx.state,
-        snapshot.command_index,
-        metadata,
-        ctx.hits,
-    )?;
+    crate::registry::observe_applied_hp(ctx.request, ctx.state, None, metadata, ctx.hits)?;
     trace_damage(
         ctx,
         parent_hit_index,
@@ -463,6 +457,7 @@ pub(super) fn settle_damage(
             target_index,
             snapshot.owner_index,
             snapshot.command_index,
+            None,
             outcome.hp_lost,
             &metadata.packet,
             parent_hit_index,

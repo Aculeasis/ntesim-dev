@@ -34,12 +34,12 @@ pub(crate) fn domain(event: &GameEventData) -> ClockDomain {
             actor_index,
             command_index,
             ..
-        }
-        | TargetUnbalance {
-            actor_index,
-            command_index,
-            ..
         } => action(*actor_index, *command_index, false),
+        TargetUnbalance {
+            actor_index,
+            trigger,
+            ..
+        } => action(*actor_index, trigger.command_index(), false),
         FollowupHit { packet, .. } => action(packet.actor_index, packet.command_index, false),
         FollowUpAfterSupport { owner, command } => action(*owner, *command, false),
         Content(event) => event.timer_clock(),

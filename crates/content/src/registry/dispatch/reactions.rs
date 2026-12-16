@@ -178,7 +178,7 @@ pub(crate) fn on_nova_created(
 pub(crate) fn observe_applied_hp(
     request: &GameScenarioRequest,
     state: &mut crate::simulation::state::GameSimulatorState,
-    command: usize,
+    original_support: Option<usize>,
     metadata: &crate::simulation::metadata::ActionPacketMetadata,
     hits: &crate::simulation::hit_history::HitHistory,
 ) -> Result<(), String> {
@@ -187,7 +187,7 @@ pub(crate) fn observe_applied_hp(
         request,
         state,
         hit.target_index,
-        command,
+        original_support,
         metadata,
         hit.applied_hp_loss,
         hits.companion_damage(),

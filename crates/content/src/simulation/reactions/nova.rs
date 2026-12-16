@@ -89,12 +89,7 @@ fn apply_with_lineage(
         end_at,
         reapply,
     )?;
-    super::try_discord_pair(
-        ctx,
-        target_index,
-        event.snapshot.owner_index,
-        event.snapshot.command_index,
-    )
+    super::try_discord_pair(ctx, target_index, &event.snapshot)
 }
 
 pub(in crate::simulation) fn settle(

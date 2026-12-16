@@ -112,6 +112,7 @@ pub(in crate::simulation) fn on_hp_damage(
     target_index: usize,
     actor_index: usize,
     command_index: usize,
+    original_support: Option<usize>,
     applied_hp_loss: u64,
     packet: &PacketMetadata,
     parent_hit_index: usize,
@@ -220,7 +221,7 @@ pub(in crate::simulation) fn on_hp_damage(
     crate::registry::observe_applied_hp(
         ctx.request,
         ctx.state,
-        command_index,
+        original_support,
         &metadata,
         ctx.hits,
     )?;

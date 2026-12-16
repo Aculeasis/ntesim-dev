@@ -168,12 +168,7 @@ pub(super) fn apply_scorch_with_application(
     if !resonance_refresh {
         apply_temperance(ctx, target_index, expires_at_us)?;
     }
-    super::try_discord_pair(
-        ctx,
-        target_index,
-        snapshot.owner_index,
-        snapshot.command_index,
-    )
+    super::try_discord_pair(ctx, target_index, &snapshot)
 }
 
 fn apply_temperance(

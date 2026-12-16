@@ -9,7 +9,7 @@ pub(crate) const PACKET: &str = "GE_Reaction_4_new_1042_Damage";
 #[derive(Clone, Debug)]
 pub(crate) struct Accumulator {
     pub(crate) until_us: u64,
-    pub(crate) excluded_command: Option<usize>,
+    pub(crate) triggering_support: Option<usize>,
     pub(crate) applied_hp: u128,
     companion_hp: Vec<u128>,
     pub(crate) cap: ExactFraction,
@@ -60,7 +60,7 @@ pub(crate) fn create(
             (target, generation),
             Accumulator {
                 until_us,
-                excluded_command: reapply.then_some(command),
+                triggering_support: reapply.then_some(command),
                 applied_hp: 0,
                 companion_hp: Vec::new(),
                 cap: ExactFraction::new(u128::from(config.static_stats.base_atk) * 1000, 1)?,
@@ -75,7 +75,7 @@ pub(crate) fn observe(
     request: &GameScenarioRequest,
     state: &mut GameSimulatorState,
     target: usize,
-    command: usize,
+    original_support: Option<usize>,
     metadata: &ActionPacketMetadata,
     applied_hp: u64,
     companion_damage: &[u64],
@@ -96,9 +96,10 @@ pub(crate) fn observe(
         for ((recipient, _), entry) in &mut state.actors[owner].character.blackbird_mut()?.nova {
             if *recipient == target
                 && now < entry.until_us
-                && entry.excluded_command != Some(command)
+                && original_support.is_none_or(|id| entry.triggering_support != Some(id))
             {
-                // All admitted lanes share this generation and command filter.
+                // Only the original Support cast and its children are excluded.
+                // Another action or a playback can share its script command.
                 // Keep rounded, applied HP separate through the owner's cap.
                 if !companion_damage.is_empty() {
                     entry.companion_hp.resize(companion_damage.len(), 0);

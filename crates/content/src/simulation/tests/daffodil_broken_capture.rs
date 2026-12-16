@@ -27,7 +27,15 @@ fn daffodil_r6_a4_a5_capture_coexists_with_a6_and_other_elemental_contributors()
         )
         .unwrap()
     );
-    break_damage::schedule(&req, &mut state, &mut queue, &mut sequence, 0, 0).unwrap();
+    break_damage::schedule(
+        &req,
+        &mut state,
+        &mut queue,
+        &mut sequence,
+        break_damage::BreakTrigger::Command(0),
+        0,
+    )
+    .unwrap();
     let packets: Vec<_> = std::iter::from_fn(|| queue.pop())
         .filter_map(|event| match event.data {
             GameEventData::TargetBreakDamage(packet) => Some(packet),

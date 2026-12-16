@@ -216,9 +216,10 @@ impl ReactionRuntime {
 pub(super) fn try_discord_pair(
     ctx: &mut EventContext<'_>,
     target_index: usize,
-    source_actor: usize,
-    command_index: usize,
+    snapshot: &ReactionSnapshot,
 ) -> Result<(), String> {
+    let source_actor = snapshot.owner_index;
+    let command_index = snapshot.command_index;
     if ctx.state.targets[target_index].hp_current == 0 {
         return Ok(());
     }
@@ -304,7 +305,10 @@ pub(super) fn try_discord_pair(
                 ctx.state,
                 ctx.queue,
                 ctx.sequence,
-                command_index,
+                super::break_damage::BreakTrigger::Discord {
+                    command_index,
+                    switch_origin: snapshot.switch_origin.clone(),
+                },
                 target_index,
             )?;
         }

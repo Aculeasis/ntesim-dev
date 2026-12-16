@@ -1,3 +1,4 @@
+pub(crate) use super::break_damage::BreakTrigger;
 use super::{
     ExactFraction, GameEventPayload, GameEventReceipt, GameScenarioRequest,
     events::{GameEventData, ScheduledGameEvent},
@@ -99,7 +100,7 @@ pub(super) fn admit_authored(
             ctx.state,
             ctx.queue,
             ctx.sequence,
-            command,
+            BreakTrigger::Command(command),
             target_index,
         )?;
     }
@@ -152,7 +153,7 @@ pub(crate) fn schedule_unbalance(
     state: &GameSimulatorState,
     queue: &mut BinaryHeap,
     sequence: &mut u64,
-    command_index: usize,
+    trigger: BreakTrigger,
     actor_index: usize,
     target_index: usize,
     change: Option<GaugeChange>,
@@ -176,7 +177,7 @@ pub(crate) fn schedule_unbalance(
         priority: CausalPriority::ReactionOrBreak,
         seq: *sequence,
         data: GameEventData::TargetUnbalance {
-            command_index,
+            trigger,
             actor_index,
             target_index,
             unbal_value,

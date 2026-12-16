@@ -86,6 +86,41 @@ export async function checkTrialIdentity(engine) {
       [2_000_000, 1],
     ],
   );
+  // Discord is triggered by the second switch. Adler contributes to Break
+  // even though he is no longer one of the two switch participants.
+  const discord = engine.compileSource(`options duration=12 seed=42 crit=fixed;
+    adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
+    lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
+    blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    target hp=100000000 def=1080 resist%=0.2 break_gauge=15 max_break_gauge=30
+      broken_duration=5 discord_fraction%=0.5;
+    active adler; lacrimosa swap; wait_until(2); blackbird swap; wait(15);`);
+  const execution = engine.runSourceSample({ compiled: discord.compiled, seed: 42 });
+  assert.ok(execution.report.execution_completed);
+  assert.deepEqual(
+    createReplay(execution.request, execution.report)
+      .events.filter((e) => e.hit?.break_contribution)
+      .map((e) => [e.owner, e.hit.switch_origin.kind]),
+    [
+      [0, 'esper_cycle'],
+      [1, 'esper_cycle'],
+      [2, 'esper_cycle'],
+    ],
+  );
+  const offField = engine.compileSource(`options duration=12 seed=42 crit=fixed;
+    blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    haniel char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
+    target lvl=80 hp=100000000 def=1080 resist%=0.2 original_atk=1000;
+    active haniel; daffodil swap; wait_until(1.5); daffodil attack; wait(15);`);
+  const nova = engine.runSourceSample({ compiled: offField.compiled, seed: 42 });
+  assert.ok(nova.report.execution_completed);
+  assert.deepEqual(
+    createReplay(nova.request, nova.report)
+      .events.filter((e) => e.hit && e.owner === 0)
+      .map((e) => [e.time, e.hit.applied_hp_loss]),
+    [[5_100_000, 15]],
+  );
   await rejectEdits(success, [
     (v) => (v.samples[2].seed = v.samples[1].seed),
     (v) => (v.samples[1].seed = 800),

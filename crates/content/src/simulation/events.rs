@@ -65,7 +65,7 @@ pub(crate) enum GameEventData {
         metadata: std::sync::Arc<super::metadata::ActionPacketMetadata>,
     },
     TargetUnbalance {
-        command_index: usize,
+        trigger: super::break_damage::BreakTrigger,
         actor_index: usize,
         target_index: usize,
         unbal_value: ExactFraction,

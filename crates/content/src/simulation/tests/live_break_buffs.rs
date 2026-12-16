@@ -21,7 +21,15 @@ fn request() -> GameScenarioRequest {
 
 fn snapshot(request: &GameScenarioRequest, state: &mut GameSimulatorState) -> Vec<BreakPacket> {
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
-    break_damage::schedule(request, state, &mut queue, &mut 0, 0, 0).unwrap();
+    break_damage::schedule(
+        request,
+        state,
+        &mut queue,
+        &mut 0,
+        break_damage::BreakTrigger::Command(0),
+        0,
+    )
+    .unwrap();
     queue
         .into_sorted_vec()
         .into_iter()

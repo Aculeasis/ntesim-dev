@@ -272,7 +272,7 @@ pub(crate) fn impulse(
             ctx.state,
             ctx.queue,
             ctx.sequence,
-            command,
+            crate::simulation::break_state::BreakTrigger::Command(command),
             owner,
             target,
             Some(F::new(999_999, 1)?.into()),

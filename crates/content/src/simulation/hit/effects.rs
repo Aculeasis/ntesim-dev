@@ -285,11 +285,15 @@ pub(super) fn after_damage(
         super::super::reactions::clear_target_statuses(&mut state.buffs, target_index);
     }
     if !separate_parry_packet {
+        use super::super::break_damage::BreakTrigger;
         super::super::break_state::schedule_unbalance(
             state,
             queue,
             seq,
-            command_index,
+            match delivery.original_support {
+                Some(id) => BreakTrigger::OriginalSupport(id),
+                None => BreakTrigger::Command(command_index),
+            },
             actor_index,
             target_index,
             super::super::break_state::GaugeChange::for_packet(

@@ -31,7 +31,15 @@ fn snapshot(
     target: usize,
 ) -> Vec<BreakPacket> {
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
-    break_damage::schedule(req, state, &mut queue, &mut 0, 0, target).unwrap();
+    break_damage::schedule(
+        req,
+        state,
+        &mut queue,
+        &mut 0,
+        break_damage::BreakTrigger::Command(0),
+        target,
+    )
+    .unwrap();
     std::iter::from_fn(|| queue.pop())
         .map(|event| match event.data {
             crate::simulation::events::GameEventData::TargetBreakDamage(packet) => *packet,

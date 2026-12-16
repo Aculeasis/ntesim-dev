@@ -77,7 +77,7 @@ impl PreparedExecution {
                 self.settle_hit(request, prepared_packets, *packet, Some(parent_hit_index))?;
             }
             GameEventData::TargetUnbalance {
-                command_index,
+                trigger,
                 actor_index,
                 target_index,
                 unbal_value,
@@ -101,7 +101,7 @@ impl PreparedExecution {
                         &mut self.state,
                         &mut self.queue,
                         &mut self.seq,
-                        command_index,
+                        trigger,
                         target_index,
                     )?;
                 }

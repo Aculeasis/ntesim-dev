@@ -11,9 +11,29 @@ use crate::{execution::CausalPriority, formula::Ratio};
 mod metadata;
 mod values;
 
+/// One switch can trigger Discord, a Support hit and a separate entry attack.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum BreakTrigger {
+    Command(usize),
+    OriginalSupport(usize),
+    Discord {
+        command_index: usize,
+        switch_origin: Option<super::GameSwitchOrigin>,
+    },
+}
+
+impl BreakTrigger {
+    pub(crate) fn command_index(&self) -> usize {
+        match self {
+            Self::Command(id) | Self::OriginalSupport(id) => *id,
+            Self::Discord { command_index, .. } => *command_index,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct BreakPacket {
-    pub command_index: usize,
+    trigger: BreakTrigger,
     pub actor_index: usize,
     pub target_index: usize,
     pub damage: F,
@@ -26,7 +46,7 @@ pub(crate) fn schedule(
     state: &mut GameSimulatorState,
     queue: &mut BinaryHeap,
     sequence: &mut u64,
-    command_index: usize,
+    trigger: BreakTrigger,
     target_index: usize,
 ) -> Result<(), String> {
     let bar = state.targets[target_index]
@@ -126,7 +146,7 @@ pub(crate) fn schedule(
             special: F::new(1, 1)?,
         };
         let packet = BreakPacket {
-            command_index,
+            trigger: trigger.clone(),
             actor_index,
             target_index,
             damage: ntesim_core::combat::exact_break_damage(&damage_request)?,
@@ -201,7 +221,14 @@ pub(super) fn settle(
     let (report_command_index, autonomous_event_index) = ctx
         .state
         .origins
-        .identify(ctx.request, packet.command_index)?;
+        .identify(ctx.request, packet.trigger.command_index())?;
+    let (switch_origin, original_support) = match packet.trigger {
+        BreakTrigger::Discord { switch_origin, .. } => (switch_origin, None),
+        BreakTrigger::OriginalSupport(id) => {
+            (super::GameSwitchOrigin::support(ctx.request, id), Some(id))
+        }
+        BreakTrigger::Command(id) => (super::GameSwitchOrigin::support(ctx.request, id), None),
+    };
     let metadata_id = ctx.state.intern_action_packet_metadata(&packet.metadata)?;
     let hit_index = ctx.hits.len();
     let zero = F::new(0, 1)?;
@@ -209,7 +236,7 @@ pub(super) fn settle(
         SettledHit {
             parent_hit_index: None,
             autonomous_event_index,
-            switch_origin: super::GameSwitchOrigin::support(ctx.request, packet.command_index),
+            switch_origin,
             command_index: report_command_index,
             time_us: ctx.state.current_time_us,
             actor_index: packet.actor_index,
@@ -241,7 +268,7 @@ pub(super) fn settle(
     crate::registry::observe_applied_hp(
         ctx.request,
         ctx.state,
-        packet.command_index,
+        original_support,
         &packet.metadata,
         ctx.hits,
     )?;

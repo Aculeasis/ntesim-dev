@@ -23,6 +23,7 @@ pub(super) struct HitIdentity {
 
 struct HitDelivery {
     identity: HitIdentity,
+    original_support: Option<usize>,
     ability_id: String,
     damage_effect_id: String,
     atk_rate: crate::formula::Ratio,
@@ -45,8 +46,16 @@ pub(super) fn settle(
         identity.actor_index,
         &mut metadata,
     );
+    let original_support = (metadata.action.input_role
+        == Some(super::metadata::InputActionRole::Qte)
+        && !ctx
+            .queue
+            .cast_id(identity.actor_index, identity.command_index)
+            .playback)
+        .then_some(identity.command_index);
     let delivery = HitDelivery {
         identity,
+        original_support,
         ability_id,
         damage_effect_id,
         atk_rate,
@@ -70,7 +79,7 @@ pub(super) fn settle(
     crate::registry::observe_applied_hp(
         ctx.request,
         ctx.state,
-        identity.command_index,
+        original_support,
         &delivery.metadata,
         ctx.hits,
     )?;
@@ -125,6 +134,7 @@ pub(super) fn settle(
             identity.target_index,
             identity.actor_index,
             identity.command_index,
+            original_support,
             outcome.applied_hp_loss,
             &delivery.metadata.packet,
             trigger_hit_index,

@@ -1,6 +1,7 @@
 import type { ExactFraction } from '../contracts/ratio';
 import type {
   ActionMetadataReceipt,
+  ActionPacketMetadataReceipt,
   MetadataProvenance,
   NativeEvidence,
   ScenarioReport,
@@ -48,13 +49,14 @@ export function validateHitCommand(
     ScenarioReport['hit_receipts'][number],
     'command_index' | 'actor_index' | 'break_contribution' | 'switch_origin'
   >,
-  abilityId: string,
+  metadata: ActionPacketMetadataReceipt,
 ) {
   if (hit.command_index === undefined) {
     if (hit.switch_origin) throw new Error('Switch effect has no initiating command.');
     return;
   }
   const command = request.actions[hit.command_index];
+  const abilityId = metadata.action.ability_id;
   const origin = hit.switch_origin;
   if (command?.kind === 'switch_actor' && origin) {
     const incoming = origin.incoming_actor_index;
@@ -62,6 +64,12 @@ export function validateHitCommand(
       Number.isSafeInteger(incoming) &&
       !!request.actors[incoming] &&
       incoming === command.target_actor_index;
+    // The fixed Nova settlement belongs to Blackbird even when two
+    // teammates performed the switch recorded in its origin.
+    const novaSettlement =
+      abilityId === 'GA_BlackBird_Passive_1' &&
+      metadata.packet.damage_effect_id === 'GE_Reaction_4_new_1042_Damage' &&
+      request.actors[hit.actor_index]?.character_id === 'character:1042';
     const validOwner =
       origin.kind === 'support'
         ? hit.break_contribution || hit.actor_index === incoming
@@ -70,10 +78,12 @@ export function validateHitCommand(
           !!request.actors[origin.outgoing_actor_index] &&
           origin.outgoing_actor_index !== incoming &&
           (origin.kind === 'esper_cycle'
-            ? [origin.outgoing_actor_index, incoming].includes(hit.actor_index)
+            ? hit.break_contribution ||
+              novaSettlement ||
+              [origin.outgoing_actor_index, incoming].includes(hit.actor_index)
             : Number.isSafeInteger(origin.owner_actor_index) &&
               !!request.actors[origin.owner_actor_index] &&
-              origin.owner_actor_index === hit.actor_index);
+              (hit.break_contribution || origin.owner_actor_index === hit.actor_index));
     if (
       Number.isSafeInteger(hit.command_index) &&
       hit.command_index >= 0 &&

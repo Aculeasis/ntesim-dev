@@ -23,7 +23,7 @@ export function validateHitCommand(
   metadata: ActionPacketMetadataReceipt,
 ) {
   validateBreakContribution(hit, metadata);
-  validateInitiatingCommand(request, hit, metadata.action.ability_id);
+  validateInitiatingCommand(request, hit, metadata);
 }
 
 function validateBreakContribution(

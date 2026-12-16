@@ -59,8 +59,15 @@ fn live_break_caps_combined_defense_ignore_without_changing_lower_values() {
                 .unwrap();
         }
         let mut queue = crate::simulation::timer_queue::EventQueue::new();
-        crate::simulation::break_damage::schedule(&request, &mut state, &mut queue, &mut 0, 0, 0)
-            .unwrap();
+        crate::simulation::break_damage::schedule(
+            &request,
+            &mut state,
+            &mut queue,
+            &mut 0,
+            break_damage::BreakTrigger::Command(0),
+            0,
+        )
+        .unwrap();
         assert_eq!(queue.len(), 1);
         let event = queue.pop().unwrap();
         let crate::simulation::events::GameEventData::TargetBreakDamage(packet) = event.data else {
@@ -137,8 +144,15 @@ fn live_break_preserves_rng_and_excludes_dead_contributors_but_retains_off_field
     let mut state = crate::simulation::state::GameSimulatorState::new(&request);
     state.targets[0].break_state.as_mut().unwrap().generation = 1;
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
-    crate::simulation::break_damage::schedule(&request, &mut state, &mut queue, &mut 0, 0, 0)
-        .unwrap();
+    crate::simulation::break_damage::schedule(
+        &request,
+        &mut state,
+        &mut queue,
+        &mut 0,
+        break_damage::BreakTrigger::Command(0),
+        0,
+    )
+    .unwrap();
     for event in queue.iter() {
         if let crate::simulation::events::GameEventData::TargetBreakDamage(packet) = &event.data {
             assert_eq!(
@@ -168,8 +182,15 @@ fn live_break_preserves_rng_and_excludes_dead_contributors_but_retains_off_field
     assert_eq!(owners, vec![0, 1]);
     state.actors[1].hp = 0;
     queue.clear();
-    crate::simulation::break_damage::schedule(&request, &mut state, &mut queue, &mut 0, 0, 0)
-        .unwrap();
+    crate::simulation::break_damage::schedule(
+        &request,
+        &mut state,
+        &mut queue,
+        &mut 0,
+        break_damage::BreakTrigger::Command(0),
+        0,
+    )
+    .unwrap();
     assert_eq!(queue.len(), 1);
     let mut stochastic = break_request();
     stochastic.relative_duration_us = 30;
