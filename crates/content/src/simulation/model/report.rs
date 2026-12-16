@@ -799,8 +799,31 @@ pub(crate) fn validate_elapsed(
     Ok(())
 }
 
+// Frames are validated in time order. Traverse each merged pause once.
+fn elapsed_clock(pauses: &[[u64; 2]]) -> impl FnMut(u64) -> u64 + '_ {
+    let mut remaining = pauses.iter().copied().peekable();
+    let mut stopped = 0;
+    move |time| {
+        while let Some(&[start, end]) = remaining.peek() {
+            if time <= start {
+                break;
+            }
+            if time < end {
+                return start - stopped;
+            }
+            stopped += end - start;
+            remaining.next();
+        }
+        time - stopped
+    }
+}
+
 impl GameScenarioReport {
     pub fn validate_clocks(&self) -> Result<(), String> {
+        self.validated_world_pauses().map(|_| ())
+    }
+
+    pub(in crate::simulation) fn validated_world_pauses(&self) -> Result<Vec<[u64; 2]>, String> {
         validate_elapsed(
             self.relative_elapsed_us,
             self.absolute_elapsed_us,
@@ -864,7 +887,7 @@ impl GameScenarioReport {
             }
             // Clipping a union to a frame gives the same pause prefix as clipping
             // each interval before merging. Object lifetimes ignore active stops.
-            use ntesim_core::kernel::timing::{ClockDomain, ModePauseKind, merge_intervals};
+            use ntesim_core::kernel::timing::{ModePauseKind, merge_intervals};
             let world_pauses = merge_intervals(intervals);
             let object_pauses = merge_intervals(
                 pauses
@@ -873,14 +896,7 @@ impl GameScenarioReport {
                     .map(|pause| [pause.start_absolute_us, pause.end_absolute_us])
                     .collect(),
             );
-            let paused_until = |intervals: &[[u64; 2]], time: u64| -> u64 {
-                intervals
-                    .iter()
-                    .take_while(|interval| interval[0] < time)
-                    .map(|&[start, end]| end.min(time) - start)
-                    .sum()
-            };
-            let paused = paused_until(&world_pauses, self.absolute_elapsed_us);
+            let paused: u64 = world_pauses.iter().map(|[start, end]| end - start).sum();
             if self.absolute_elapsed_us - paused != self.relative_elapsed_us {
                 return Err(
                     "relative elapsed time plus union pause must equal absolute elapsed time"
@@ -890,7 +906,7 @@ impl GameScenarioReport {
             if self
                 .state_timeline
                 .first()
-                .is_none_or(|frame| frame.timers.is_none())
+                .is_none_or(|frame| frame.timers.is_none() || frame.time_us != 0)
                 || self
                     .state_timeline
                     .last()
@@ -898,34 +914,65 @@ impl GameScenarioReport {
             {
                 return Err("missing initial or final native timer state".into());
             }
-            for frame in &self.state_timeline {
-                if frame.time_us > self.absolute_elapsed_us {
-                    return Err("timer observation exceeds elapsed time".into());
-                }
-                if let Some(timers) = &frame.timers {
-                    let world_stopped = paused_until(&world_pauses, frame.time_us);
-                    let object_stopped = paused_until(&object_pauses, frame.time_us);
-                    let mut previous_id = None;
-                    for timer in timers {
-                        let definition = catalog
-                            .get(timer.timer_def_id)
-                            .ok_or("invalid native timer reference")?;
-                        let stopped = if definition.clock_basis == ClockDomain::World {
-                            world_stopped
-                        } else {
-                            object_stopped
-                        };
-                        if previous_id.is_some_and(|id| id >= timer.timer_def_id)
-                            || timer.expires_at_us <= frame.time_us - stopped
-                        {
-                            return Err(
-                                "invalid native timer remainder or reference ordering".into()
-                            );
-                        }
-                        previous_id = Some(timer.timer_def_id);
+            self.validate_frame_clocks(catalog, &world_pauses, &object_pauses)?;
+            return Ok(world_pauses);
+        }
+        Ok(Vec::new())
+    }
+
+    fn validate_frame_clocks(
+        &self,
+        catalog: &[GameTimerDefinition],
+        world_pauses: &[[u64; 2]],
+        object_pauses: &[[u64; 2]],
+    ) -> Result<(), String> {
+        use ntesim_core::kernel::timing::ClockDomain;
+        let mut field = vec![(0u64, 0u64); self.field_times.len()];
+        let mut previous: Option<(usize, u64, u64)> = None;
+        let mut world_at = elapsed_clock(world_pauses);
+        let mut object_at = elapsed_clock(object_pauses);
+        for frame in &self.state_timeline {
+            if frame.time_us > self.absolute_elapsed_us
+                || frame.active_actor_index >= field.len()
+                || previous.is_some_and(|(_, time, _)| frame.time_us < time)
+            {
+                return Err("timer observation time or field owner is invalid".into());
+            }
+            let world = world_at(frame.time_us);
+            if let Some((actor, start, world_start)) = previous {
+                field[actor].0 += frame.time_us - start;
+                field[actor].1 += world - world_start;
+            }
+            previous = Some((frame.active_actor_index, frame.time_us, world));
+            if let Some(timers) = &frame.timers {
+                let object = object_at(frame.time_us);
+                let mut previous_id = None;
+                for timer in timers {
+                    let definition = catalog
+                        .get(timer.timer_def_id)
+                        .ok_or("invalid native timer reference")?;
+                    let elapsed = if definition.clock_basis == ClockDomain::World {
+                        world
+                    } else {
+                        object
+                    };
+                    if previous_id.is_some_and(|id| id >= timer.timer_def_id)
+                        || timer.expires_at_us <= elapsed
+                    {
+                        return Err("invalid native timer remainder or reference ordering".into());
                     }
+                    previous_id = Some(timer.timer_def_id);
                 }
             }
+        }
+        if field
+            .iter()
+            .zip(&self.field_times)
+            .any(|(&(absolute, relative), time)| {
+                time.absolute != Some(absolute) || time.relative != Some(relative)
+            })
+        {
+            return Err("field durations differ from the state timeline".into());
         }
         Ok(())
     }

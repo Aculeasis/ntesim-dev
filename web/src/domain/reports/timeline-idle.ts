@@ -1,7 +1,36 @@
-import type { ActiveBuffRef, BuffCatalogEntry } from '../contracts/timeline';
+import type { ActiveBuffRef, BuffCatalogEntry, StateFrame } from '../contracts/timeline';
 import type { ActorState, ScenarioReport } from '../contracts/report';
+import type { ClockIndex } from './clocks';
 import { sameObservation } from './identity';
-import { reconstructTargetStatuses } from './timeline-fold';
+import { assertTimelineInt, reconstructTargetStatuses } from './timeline-fold';
+
+// Only absolute deadlines still pending at a World pause need projection.
+export function projectIdleDeadlines(
+  actors: ActorState[],
+  targets: ScenarioReport['final_target_states'],
+  stamina: StateFrame['stamina'] | null,
+  clocks: ClockIndex,
+  lastEventUs: number,
+) {
+  for (const [from, end] of clocks.intervals) {
+    const start = Math.max(lastEventUs, from);
+    if (end <= start) continue;
+    const shift = (deadline: number) =>
+      assertTimelineInt(deadline > start ? deadline + (end - start) : deadline, 'paused deadline');
+    if (stamina) stamina.recovery_ready_at_us = shift(stamina.recovery_ready_at_us);
+    for (const actor of actors) {
+      for (const shield of actor.active_shields ?? []) {
+        shield.expires_at_us = shift(shield.expires_at_us);
+      }
+    }
+    for (const target of targets) {
+      if (target.airborne_until_us !== undefined)
+        target.airborne_until_us = shift(target.airborne_until_us);
+      const state = target.break_state;
+      if (state?.broken_until_us != null) state.broken_until_us = shift(state.broken_until_us);
+    }
+  }
+}
 
 export function assertIdleGapReconciliation(
   foldedActors: ActorState[],

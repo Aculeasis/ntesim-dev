@@ -81,6 +81,68 @@ fn source_clock_time_and_victory_keep_zero_relative_rate_unavailable_and_replay(
 }
 
 #[test]
+fn source_clock_idle_tail_keeps_the_stamina_recovery_deadline_on_world_time() {
+    let result = run(
+        "stop=victory stamina_capacity=40 initial_stamina=30 stamina_use_efficiency%=1 stamina_recovery_rate=5",
+        1_000_000_000,
+        "hotori dash; hotori burst; wait(1);",
+    );
+    let mut report = result.report;
+    report.validate_state_timeline().unwrap();
+    let final_frame = report.state_timeline.last_mut().unwrap();
+    let stamina = final_frame.stamina.as_mut().unwrap();
+    assert!(stamina.recovery_ready_at_us > final_frame.time_us);
+    // Forging both final snapshots still contradicts the preceding event.
+    stamina.recovery_ready_at_us += 1;
+    report.combat_stamina.as_mut().unwrap().recovery_ready_at_us += 1;
+    assert!(report.validate_state_timeline().is_err());
+}
+
+#[test]
+fn source_clock_idle_tail_projects_broken_and_airborne_deadlines_during_time_stop() {
+    let mut request = run("stop=victory", 1_000_000_000, "hotori burst;").request;
+    request.targets[0].break_profile = Some(GameTargetBreakProfileConfig {
+        capacity: Ratio {
+            numerator: 30,
+            denominator: 1,
+        },
+        current_gauge: Ratio::one(),
+        broken_duration_us: 3_000_000,
+        discord_fraction: None,
+    });
+    for airborne in [0, 1] {
+        request.targets[0].airborne_until_us = airborne;
+        let report = run_game_scenario_report(&request, &Default::default()).unwrap();
+        report.validate_state_timeline().unwrap();
+        let end = report.absolute_elapsed_us;
+        assert_eq!(report.relative_elapsed_us, 0);
+        let frames = &report.state_timeline;
+        assert!(frames[frames.len() - 2].time_us < end);
+        let target = &report.final_target_states[0];
+        assert_eq!(
+            target.airborne_until_us,
+            if airborne == 0 { 0 } else { end + 1 }
+        );
+        let deadline = end + 3_000_000;
+        assert_eq!(
+            target.break_state.as_ref().unwrap().broken_until_us,
+            Some(deadline)
+        );
+        for invalid in [deadline - 1, deadline + 1] {
+            let mut changed = report.clone();
+            let state = changed.final_target_states[0].break_state.as_mut().unwrap();
+            state.broken_until_us = Some(invalid);
+            assert!(
+                changed
+                    .validate_state_timeline()
+                    .unwrap_err()
+                    .contains("folded timeline target state")
+            );
+        }
+    }
+}
+
+#[test]
 fn source_clock_victory_exhaustion_retains_final_recovery_and_wait() {
     for (options, rotation, elapsed_us, pending) in [
         ("duration=1 stop=victory", "hotori burst;", 4_604_238, true),
@@ -415,6 +477,17 @@ fn source_clock_live_cooldown_and_modifier_queries_freeze_through_an_absolute_wa
     assert_eq!(result.report.relative_elapsed_us, 40_000_000);
     assert_native_replay(&result);
     assert!(!result.report.timer_catalog.as_ref().unwrap().is_empty());
+    let mut reassigned = result.report.clone();
+    reassigned.field_times.swap(1, 2);
+    assert!(reassigned.validate_clocks().is_err());
+    let mut switched = result.report.clone();
+    switched
+        .state_timeline
+        .last_mut()
+        .unwrap()
+        .active_actor_index = 1;
+    switched.final_buff_state.active_actor_index = 1;
+    assert!(switched.validate_state_timeline().is_err());
     let mut invalid = result.report.clone();
     invalid.timer_catalog.as_mut().unwrap()[0].clock_basis =
         ntesim_core::kernel::timing::ClockDomain::Absolute;

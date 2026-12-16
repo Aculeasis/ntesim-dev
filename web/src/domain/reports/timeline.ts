@@ -1,6 +1,6 @@
 import type { StateFrame } from '../contracts/timeline';
 import type { ScenarioReport } from '../contracts/report';
-import { assertIdleGapReconciliation } from './timeline-idle';
+import { assertIdleGapReconciliation, projectIdleDeadlines } from './timeline-idle';
 import { sameObservation } from './identity';
 import type { ClockIndex } from './clocks';
 import { exactFraction, validateNonnegativeObservation as finite } from './validation-support';
@@ -82,6 +82,16 @@ export function validateStateTimeline(
     last.trace_end !== report.trace.length
   )
     throw new Error('State timeline does not reconcile native boundary states or receipts.');
+  const stamina = report.combat_stamina;
+  if (
+    Boolean(first.stamina) !== Boolean(stamina) ||
+    Boolean(last.stamina) !== Boolean(stamina) ||
+    last.stamina?.current !== stamina?.current ||
+    last.stamina?.spent !== stamina?.total_spent ||
+    last.stamina?.recovered !== stamina?.total_recovered ||
+    last.stamina?.recovery_ready_at_us !== stamina?.recovery_ready_at_us
+  )
+    throw new Error('State timeline stamina differs from the combat report.');
   if (
     first.initial_cycle !== undefined &&
     (!Array.isArray(first.initial_cycle) ||
@@ -104,7 +114,7 @@ export function validateStateTimeline(
   const foldedActors = initialActors,
     foldedTargets = structuredClone(first.targets ?? []);
   let foldedBuffs = structuredClone(first.buffs),
-    foldedStamina = first.stamina ?? null;
+    foldedStamina = structuredClone(first.stamina ?? null);
   let lastNonFinalTimeUs = first.time_us,
     prevTime = 0,
     ordinal = 0,
@@ -278,6 +288,12 @@ export function validateStateTimeline(
     if (!sameObservation(foldedStamina, last.stamina ?? null))
       throw new Error('Folded timeline stamina does not match final frame.');
   } else {
+    projectIdleDeadlines(foldedActors, foldedTargets, foldedStamina, clocks, lastNonFinalTimeUs);
+    if (
+      foldedStamina?.spent !== last.stamina?.spent ||
+      foldedStamina?.recovery_ready_at_us !== last.stamina?.recovery_ready_at_us
+    )
+      throw new Error('Idle stamina spend or recovery deadline differs from final frame.');
     assertIdleGapReconciliation(
       foldedActors,
       foldedTargets,

@@ -237,12 +237,7 @@ fn chaos_remora_samples_live_atk_after_its_real_listener_was_armed() {
     let limits = ExecutionLimits::default();
     let packets = crate::simulation::validation::validate_and_resolve(&req, &limits).unwrap();
     let mut execution = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
-    let event = execution.queue.pop().unwrap();
-    assert!(
-        execution
-            .process_event(event.data, &req, &packets, &[], &[])
-            .unwrap()
-    );
+    execution.advance_to(&req, &limits, &packets, 0).unwrap();
     assert!(
         !execution.state.actors[1]
             .character

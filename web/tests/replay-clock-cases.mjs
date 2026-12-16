@@ -20,6 +20,30 @@ export function checkReplayClocks(engine, report) {
   assert.equal(gap.time, 15_000_000);
   assert.equal(gap.native.actors[0].hp, hp);
   assert.equal(adler.stateAt(20_000_000).native.actors[0].hp, hp - 1000);
+  const stopped = replay(`options iteration=1 stop=victory crit=fixed
+    stamina_capacity=40 initial_stamina=30 stamina_use_efficiency%=1 stamina_recovery_rate=5;
+    adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+    target hp=1000000000 def=0 resist%=0 break_gauge=1 max_break_gauge=30 broken_duration=10;
+    active adler; adler skill; wait_until(2); adler dash; hotori burst;`);
+  const end = stopped.report.absolute_elapsed_us;
+  const previous = stopped.report.state_timeline.at(-2);
+  assert.ok(previous.time_us < end);
+  assert.equal(stopped.clocks.relativeAt(previous.time_us), stopped.report.relative_elapsed_us);
+  assert.ok(stopped.report.final_actor_states[1].active_shields[0].expires_at_us > end);
+  assert.ok(stopped.report.final_target_states[0].break_state.broken_until_us > end);
+  for (const delta of [-1, 1]) {
+    const shield = structuredClone(stopped.report);
+    shield.final_actor_states[1].active_shields[0].expires_at_us += delta;
+    assert.throws(() => createReplay(stopped.request, shield), /Folded timeline shields/);
+    const broken = structuredClone(stopped.report);
+    broken.final_target_states[0].break_state.broken_until_us += delta;
+    assert.throws(() => createReplay(stopped.request, broken), /Folded timeline target/);
+    const stamina = structuredClone(stopped.report);
+    stamina.combat_stamina.recovery_ready_at_us += delta;
+    stamina.state_timeline.at(-1).stamina.recovery_ready_at_us += delta;
+    assert.throws(() => createReplay(stopped.request, stamina), /stamina/i);
+  }
   const mint = replay(`options iteration=1 stop=victory crit=fixed;
     mint char lvl=80/80 awakening=5 talent=1,1,1 qte=1;
     target hp=100000000 def=0 resist%=0;

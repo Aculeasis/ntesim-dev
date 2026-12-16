@@ -8,6 +8,15 @@ use super::{
 use ntesim_core::buffs::dispatch::{ActiveBuffInstance, BuffDuration, BuffRecipient, DecayPolicy};
 use std::collections::{BTreeMap, BTreeSet};
 
+fn stamina_state(stamina: &super::CombatStaminaReport) -> GameStaminaState {
+    GameStaminaState {
+        current: stamina.current,
+        spent: stamina.total_spent,
+        recovered: stamina.total_recovered,
+        recovery_ready_at_us: stamina.recovery_ready_at_us,
+    }
+}
+
 #[derive(Default)]
 struct PreviousInspection {
     stats: Option<GameCombatInspection>,
@@ -272,12 +281,7 @@ impl Recorder {
         trace_end: usize,
     ) -> Result<(), String> {
         let healing_end = state.healing_receipts.len();
-        let stamina = state.combat_stamina.as_ref().map(|s| GameStaminaState {
-            current: s.current,
-            spent: s.total_spent,
-            recovered: s.total_recovered,
-            recovery_ready_at_us: s.recovery_ready_at_us,
-        });
+        let stamina = state.combat_stamina.as_ref().map(stamina_state);
         let timers = self.encode_timers(state)?;
         let inspection = self.inspection_changes(state, request)?;
         if boundary == GameStateBoundary::Final {
@@ -708,11 +712,11 @@ fn apply_frame_deltas(
 
 impl super::GameScenarioReport {
     pub fn validate_state_timeline(&self) -> Result<(), String> {
-        self.validate_clocks()?;
+        let world_pauses = self.validated_world_pauses()?;
         if self.timer_pauses.is_none() {
             return Err("detailed sample is missing native timer-pause observations".into());
         }
-        self.validate_timeline_impl()
+        self.validate_timeline_impl(&world_pauses)
     }
 
     fn validate_timeline_boundaries(&self) -> Result<TimelineFold, String> {
@@ -768,11 +772,18 @@ impl super::GameScenarioReport {
             || !last.actors.is_empty()
             || !last.targets.is_empty()
             || last.active_actor_index != self.final_buff_state.active_actor_index
+            || last.active_actor_index
+                != self.state_timeline[self.state_timeline.len() - 2].active_actor_index
             || last.hits_end != self.hit_receipts.len()
             || last.healing_end != self.healing_receipts.len()
             || last.trace_end != self.trace.len()
         {
             return Err("state timeline does not reconcile native boundary states/receipts".into());
+        }
+        if last.stamina != self.combat_stamina.as_ref().map(stamina_state)
+            || first.stamina.is_some() != last.stamina.is_some()
+        {
+            return Err("state timeline stamina does not match the combat report".into());
         }
         if !first.initial_cycle.is_empty()
             && (first.initial_cycle.len() != n_actors
@@ -835,6 +846,7 @@ impl super::GameScenarioReport {
         &self,
         mut fold: TimelineFold,
         last: &GameStateFrame,
+        world_pauses: &[[u64; 2]],
     ) -> Result<(), String> {
         let idle_gap = last.time_us > fold.last_non_final_time_us;
         let hp_max_changed_actors = if idle_gap {
@@ -862,6 +874,18 @@ impl super::GameScenarioReport {
                 return Err("folded timeline stamina does not match final frame".into());
             }
             return Ok(());
+        }
+        fold.project_idle_deadlines(world_pauses)?;
+        if fold
+            .stamina
+            .as_ref()
+            .map(|s| (s.spent, s.recovery_ready_at_us))
+            != last
+                .stamina
+                .as_ref()
+                .map(|s| (s.spent, s.recovery_ready_at_us))
+        {
+            return Err("idle stamina spend or recovery deadline differs from final frame".into());
         }
         self.reconcile_idle_tail(&fold, last.time_us, &hp_max_changed_actors)
     }
@@ -956,7 +980,7 @@ impl super::GameScenarioReport {
         Ok(())
     }
 
-    fn validate_timeline_impl(&self) -> Result<(), String> {
+    fn validate_timeline_impl(&self, world_pauses: &[[u64; 2]]) -> Result<(), String> {
         let mut fold = self.validate_timeline_boundaries()?;
         let n_actors = self.final_actor_states.len();
         let n_targets = self.final_target_states.len();
@@ -1026,6 +1050,38 @@ impl super::GameScenarioReport {
             time = frame.time_us;
         }
 
-        self.reconcile_folded_timeline(fold, last)
+        self.reconcile_folded_timeline(fold, last, world_pauses)
+    }
+}
+
+impl TimelineFold {
+    fn project_idle_deadlines(&mut self, world_pauses: &[[u64; 2]]) -> Result<(), String> {
+        // Absolute projections are current at the last event. Buff expiries
+        // already use World coordinates and need no extra pause adjustment.
+        for &[start, end] in world_pauses {
+            let start = start.max(self.last_non_final_time_us);
+            if end <= start {
+                continue;
+            }
+            let shift =
+                |deadline: &mut u64| super::timer_state::future(deadline, start, end - start);
+            if let Some(stamina) = &mut self.stamina {
+                shift(&mut stamina.recovery_ready_at_us)?;
+            }
+            for actor in &mut self.actors {
+                for shield in &mut actor.active_shields {
+                    shift(&mut shield.expires_at_us)?;
+                }
+            }
+            for target in &mut self.targets {
+                shift(&mut target.airborne_until_us)?;
+                if let Some(state) = &mut target.break_state
+                    && let Some(deadline) = &mut state.broken_until_us
+                {
+                    shift(deadline)?;
+                }
+            }
+        }
+        Ok(())
     }
 }
