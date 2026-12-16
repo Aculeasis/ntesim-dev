@@ -1,6 +1,5 @@
 import { msg } from '../../domain/locale';
 import { normalizeSource } from './config';
-import { object } from './object';
 import { loadEngine } from '../wasm/load';
 import type { NtesimWasm } from '../wasm/client';
 import { parseLosslessJson } from './lossless-json';
@@ -21,22 +20,27 @@ export interface ImportedReportBundle {
   cancelled: boolean;
 }
 
+function documentObject(value: unknown) {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function trialSource(value?: Record<string, unknown>) {
+  const execution = value?.schema_version === 1 && documentObject(value.execution);
+  return execution && typeof execution.source === 'string' ? execution.source : undefined;
+}
+
 export async function importFile(file: Pick<File, 'size' | 'name' | 'text'>): Promise<string> {
   if (file.size > SCRIPT_FILE_LIMIT) throw new Error(msg('Script file exceeds 50 MB.'));
   const text = await file.text();
   if (!file.name.toLowerCase().endsWith('.json')) return text;
 
-  const value = object(parseLosslessJson(text));
-  if (typeof value.source === 'string') return value.source;
-  if (value.schema_version === 1 && value.execution && typeof value.execution === 'object') {
-    const { source } = object(value.execution);
-    if (typeof source === 'string') return source;
-  }
-  throw new Error(
-    msg(
-      'An engine request cannot recover the authored rotation or additive build inputs. Load a .nte script or a JSON file containing source.',
-    ),
-  );
+  const value = documentObject(parseLosslessJson(text));
+  if (typeof value?.source === 'string') return value.source;
+  const source = trialSource(value);
+  if (source !== undefined) return source;
+  throw new Error(msg('No script found. Load a .nte script or a JSON file containing source.'));
 }
 
 export async function importReportFile(
@@ -83,10 +87,14 @@ async function importReportJson(text: string, engine?: NtesimWasm): Promise<Impo
   } catch {
     throw new Error(msg('Damaged report: invalid report JSON.'));
   }
-  const wasm = engine ?? (await loadEngine());
-  const value = object(raw);
-  if (typeof value.source !== 'string')
-    throw new Error(msg('Report JSON does not contain the simulation source script.'));
+  const value = documentObject(raw);
+  if (typeof value?.source !== 'string') {
+    if (trialSource(value) !== undefined)
+      throw new Error(
+        msg('This file contains a single trial. Use “Load script” to open its script.'),
+      );
+    throw new Error(msg('No simulation script found. Choose a file saved with “Save report”.'));
+  }
 
   if (!value.aggregate || typeof value.aggregate !== 'object') {
     throw new Error(
@@ -97,7 +105,31 @@ async function importReportJson(text: string, engine?: NtesimWasm): Promise<Impo
   }
 
   validateReportBundle(value);
-  const source = normalizeSource(value.source, wasm);
+  // A malformed location would otherwise crash the editor after replacing the draft.
+  const issue = value.failed_trial?.execution.diagnostic;
+  if (issue != null) {
+    const loc = issue.loc;
+    if (
+      typeof issue.message !== 'string' ||
+      typeof issue.code !== 'string' ||
+      !loc ||
+      !Number.isSafeInteger(loc.line) ||
+      loc.line < 1 ||
+      !Number.isSafeInteger(loc.column) ||
+      loc.column < 1 ||
+      !Number.isSafeInteger(loc.offset) ||
+      loc.offset < 0 ||
+      !Number.isSafeInteger(loc.length) ||
+      loc.length < 0 ||
+      loc.offset + loc.length > value.source.length
+    )
+      throw new Error(
+        msg(
+          'Invalid simulation report data. The failed trial has a damaged error record. Use “Load script” to recover the script.',
+        ),
+      );
+  }
+  const source = normalizeSource(value.source, engine ?? (await loadEngine()));
   const { samples, trials, aggregate, warnings, partial } = value;
   const result: TrialResult = {
     ...trialSetup(value),

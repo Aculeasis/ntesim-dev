@@ -16,6 +16,12 @@ import { Artwork } from '../src/components/ui/Artwork';
 import { createReplay } from '../src/domain/replay/model';
 import type { ReportBundle } from '../src/domain/contracts/source-report';
 import { sameObservation } from '../src/domain/reports/identity';
+import { importFile, importReportFile } from '../src/infrastructure/storage/files';
+import { replayFailure } from '../src/features/playback/SamplePage';
+import { diagnosticMessage } from '../src/components/ui/diagnostic';
+import { errorMessage } from '../src/components/ui/format';
+import { duplicateSwap } from '../src/features/simulation/useTrialRecovery';
+import { actionCorrection } from '../src/features/editor/TrialDiagnostic';
 import { highlightTokens } from '../src/features/editor/highlight';
 import { textareaRange } from '../src/components/ui/textareaRange';
 import { CATALOG } from '../src/domain/catalog';
@@ -40,6 +46,11 @@ assert.ok(sameObservation(bundle.report.execution, { ...execution, report: execu
 assert.ok(sameObservation({ a: '9007199254740993', b: 1 }, { b: 1, a: '9007199254740993' }));
 assert.ok(!sameObservation({ a: '9007199254740993' }, { a: '9007199254740992' }));
 assert.ok(bundle.report_json.includes(bundle.report.input_sha256));
+const singleTrial = new File([bundle.report_json], 'single-trial.json');
+await assert.rejects(importReportFile(singleTrial, engine), /single trial.*Load script/);
+assert.equal(await importFile(singleTrial), reportSource);
+assert.equal(errorMessage({ message: 'Specific cause' }), 'Specific cause');
+assert.doesNotMatch(errorMessage({}), /object Object/);
 const model = createReplay(execution.request, execution.report);
 checkReplayPanels(model, execution);
 const independent = structuredClone(inspection);
@@ -79,6 +90,53 @@ assert.equal(textarea.slice(...textareaRange(crlf, imported.party!.actors[0].loc
 const broken = crlf + '\r\nwait(1 2);';
 const located = engine.compileSource(broken).diagnostics[0];
 assert.equal(broken.replace(/\r\n?/g, '\n').slice(...textareaRange(broken, located.loc)), '2');
+// Use native locations, command identity and the exact submitted text for editor repairs.
+const rotation =
+  '# 🦀\r\noptions stop=victory seed=78;\r\nmint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;\r\nakane char lvl=80/80 awakening=0 talent=1,1,1 qte=1;\r\ntarget hp=100000000 def=0 resist%=0; active mint;\r\n';
+const swap = '  akane swap;\r\n';
+const sample = (actions: string) =>
+  engine.runSourceSample({
+    compiled: engine.compileSource(rotation + actions).compiled!,
+    seed: 78,
+  });
+const repeated = sample(swap + swap + 'wait(1);');
+const pending = engine.runSourceSample({
+  compiled: engine.compileSource(
+    rotation.replace('stop=victory', 'duration=20').replace('qte=1;', 'qte=1 start_energy=0;') +
+      'wait_for_energy(100);',
+  ).compiled!,
+  seed: 78,
+});
+assert.equal(pending.diagnostic?.code, 'energy_gate');
+assert.match(
+  diagnosticMessage(pending.diagnostic?.message),
+  /^mint reached the time limit at 20s .*100 missing/,
+);
+assert.equal(diagnosticMessage('OTHER: detail'), 'OTHER: detail');
+assert.equal(replayFailure(execution), undefined);
+assert.match(replayFailure(pending)!, /^Line 6, column 1 · mint reached the time limit/);
+assert.match(replayFailure(repeated)!, /^Line 7, column 9 · akane swap failed .*already active/);
+assert.equal(duplicateSwap(repeated)?.source, rotation + swap + 'wait(1);');
+assert.equal(duplicateSwap(sample(swap + 'akane swap;'))?.source, rotation + swap);
+for (const actions of [
+  swap + 'akane swap; # keep this',
+  swap + 'akane swap; wait(1);',
+  'repeat 2 { akane swap; }',
+  swap + 'wait(1);\n' + swap,
+  'mint swap;',
+]) {
+  assert.equal(duplicateSwap(sample(actions)), undefined);
+}
+const misspelled = rotation + 'akane swpa;';
+const invalidAction = engine.compileSource(misspelled).diagnostics[0];
+assert.equal(
+  actionCorrection(misspelled, invalidAction, (s) => engine.compileSource(s).compiled)?.source,
+  rotation + 'akane swap;',
+);
+assert.equal(
+  actionCorrection(misspelled, invalidAction, () => reportCompiled),
+  undefined,
+);
 const source = 'mint add weapon="<script>"; # <img onerror=x>';
 assert.equal(
   highlightTokens(source)

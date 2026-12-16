@@ -13,6 +13,106 @@ import {
   workerHeap,
 } from "./browser_support.mjs";
 
+export async function inlineRecoveryAcceptance(page, root) {
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 1440, height: 940 });
+  const valid = fs
+    .readFileSync(path.join(root, "presets/studio/shinku-elyms.nte"), "utf8")
+    .replace(/\r\n/g, "\n");
+  const broken = valid.replace("elyms swap;", "elyms swap;\nelyms swap;");
+  const editor = page.locator("#script-input");
+  const diagnostic = page.locator("#trial-diagnostic");
+  const issue = page.locator(".run-issue");
+  const status = page.locator(".trial-status");
+  const repeatedSkill = valid.replace(
+    "akane skill;",
+    "akane skill;\nakane skill;",
+  );
+  await source(page, repeatedSkill);
+  await page.locator("#run-btn").click();
+  await diagnostic.waitFor();
+  const cooldown = await diagnostic.getByRole("alert").innerText();
+  assert.match(
+    cooldown,
+    /akane skill failed at .*s\. On cooldown for another [\d.]+s\./,
+  );
+  assert.equal(await status.locator(".trial-message").innerText(), cooldown);
+  assert.match(await diagnostic.innerText(), /Action rejected/);
+  assert.doesNotMatch(await diagnostic.innerText(), /admission/);
+  assert.doesNotMatch(await diagnostic.innerText(), /cooldown until|Details/i);
+  await source(page, broken);
+  await page.locator("#run-btn").click();
+  await diagnostic.waitFor();
+  assert.match(
+    await diagnostic.innerText(),
+    /elyms swap failed .*already active/,
+  );
+  assert.equal(await page.locator(".executed-source,#run-progress").count(), 0);
+  assert.equal(await editor.inputValue(), broken);
+  const marker = page.locator(".trial-anchor");
+  const box = await marker.boundingBox();
+  assert.ok(box.y > 0 && box.y + box.height < page.viewportSize().height);
+  await page.mouse.click(box.x + 50, box.y + box.height + 10);
+  await marker.waitFor({ state: "hidden" });
+  const cursor = await editor.evaluate((area) => area.selectionStart);
+  const following = broken.indexOf(
+    "while",
+    broken.indexOf("elyms swap;\nelyms swap;"),
+  );
+  assert.ok(cursor >= following && cursor <= broken.indexOf("\n", following));
+  await editor.fill(broken + "\n# new draft");
+  assert.equal(await issue.count(), 0);
+  await status.getByRole("button", { name: "Executed source" }).click();
+  assert.equal(await status.locator(".executed-source").inputValue(), broken);
+  await status.getByRole("button", { name: "Executed source" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await editor.fill(broken);
+  await issue.click();
+  await diagnostic.waitFor();
+  const token = await page
+    .locator("#code-highlight .source-error")
+    .boundingBox();
+  const card = await diagnostic.boundingBox();
+  assert.ok(
+    card.y > token.y && card.y - token.y < 60 && card.x + card.width <= 390,
+  );
+  await diagnostic.getByText("Edit line").click();
+  assert.equal(
+    await editor.evaluate((area) =>
+      area.value.slice(area.selectionStart, area.selectionEnd),
+    ),
+    "swap",
+  );
+  await issue.click();
+  await diagnostic.getByText("Remove duplicate & retry").click();
+  await page.locator('.trial-status[data-passed="true"]').waitFor();
+  assert.equal(await editor.inputValue(), valid);
+  assert.equal(await page.locator("#tab-results").isDisabled(), true);
+  const saved = page.waitForEvent("download");
+  await status.getByText("Download failure report").click();
+  const report = JSON.parse(
+    fs.readFileSync(await (await saved).path(), "utf8"),
+  );
+  assert.equal(report.execution.source, broken);
+  await page.locator("#settings-btn").click();
+  const delay = page.locator("#setting-input_delay");
+  await delay.fill("0.0001");
+  await page.locator("#apply-settings").click();
+  await page
+    .locator("#setting-input_delay-error")
+    .filter({ hasText: /3 decimal places/ })
+    .waitFor();
+  assert.ok(await delay.evaluate((field) => field === document.activeElement));
+  await delay.fill("0.001");
+  assert.equal(await delay.getAttribute("aria-invalid"), null);
+  await page.keyboard.press("Escape");
+  await editor.fill(valid.replace("elyms swap;", "elyms swpa;"));
+  await issue.click();
+  await diagnostic.getByText("Change to “swap”").click();
+  assert.equal(await editor.inputValue(), valid);
+  await page.setViewportSize(viewport);
+}
+
 export async function verifyTrialLifecycle({
   page,
   root,
@@ -23,6 +123,10 @@ export async function verifyTrialLifecycle({
 }) {
   const small =
     "options stop=victory iteration=1000 seed=42 crit=random;\nmint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;\ntarget hp=100000000 def=0 resist%=0; active mint;\nwhile .time < 3 { mint attack; wait(1); }";
+  await inlineRecoveryAcceptance(page, root);
+  receipt.checks.push(
+    "Inline diagnosis, stale draft protection and single-seed repair",
+  );
   const full = await measure("1000 random source trials", small);
   assert.equal(full.samples[0].seed, 42);
   assert.equal(full.samples.at(-1).seed, 1041);
@@ -150,6 +254,12 @@ export async function verifyTrialLifecycle({
   await page.evaluate(() => {
     window.__browserAudit.failWithCancellationWord = false;
   });
+  assert.equal(
+    await page.locator("#trial-diagnostic, #run-progress").count(),
+    0,
+  );
+  await page.getByText("Retry run", { exact: true }).click();
+  await completed(page);
   receipt.checks.push(
     "Error prose containing cancelled remains Failed, never Stopped",
   );

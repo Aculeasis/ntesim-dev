@@ -49,7 +49,7 @@ export function BuildDialog({
     const get = (key: string) => Number(data.get(key));
     try {
       if (cat && data.get('fons') && !Number.isSafeInteger(get('fons')))
-        throw new Error(tr('Fons must be a safe integer.'));
+        throw new Error(tr('Enter Fons as a whole number up to 9,007,199,254,740,991.'));
       const build: CharacterBuild = {
         slot: a.slot,
         additive_stats: readAdditions(data),

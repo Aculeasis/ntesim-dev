@@ -1,3 +1,11 @@
+import type { ScriptDiagnostic } from '../../domain/contracts/script';
+import type { TrialRecovery } from '../simulation/useTrialRecovery';
+import {
+  diagnosticLabel,
+  diagnosticLocation,
+  diagnosticMessage,
+} from '../../components/ui/diagnostic';
+import { TrialDiagnostic } from './TrialDiagnostic';
 import { tr } from '../../domain/locale';
 import { Icon } from '../../components/ui/Artwork';
 import { ReferenceLink } from '../../components/ui/ReferenceLink';
@@ -11,11 +19,17 @@ import { Select } from '../../components/ui/Panel';
 import { BuildDialog, type EditCard } from '../team/BuildDialog';
 export function EditorPage({
   config: c,
+  recovery,
+  busy,
   editorRef,
+  onInspect,
   onSearch,
   onSaveSharedDraft,
 }: {
   config: ConfigState;
+  recovery: TrialRecovery;
+  busy: boolean;
+  onInspect: (issue: ScriptDiagnostic) => void;
   editorRef: RefObject<EditorHandle | null>;
   onSearch: (category: string) => void;
   onSaveSharedDraft: () => void;
@@ -28,10 +42,16 @@ export function EditorPage({
   const stale = !c.party && !!lastValid;
   const party = c.party ?? lastValid;
   const editor = c.editor;
+  const diagnostic = recovery.compilerIssue ?? c.diagnostics[0] ?? recovery.diagnostic;
+  const remaining = c.diagnostics.filter((d) => d !== recovery.compilerIssue);
   const fold = useRef<HTMLDetailsElement>(null);
   useLayoutEffect(() => {
-    if (fold.current && (!c.mobile || c.temporary || c.storageWarning)) fold.current.open = true;
-  }, [c.mobile, c.temporary, c.storageWarning]);
+    if (
+      fold.current &&
+      (!c.mobile || c.temporary || c.storageWarning || c.error || remaining.length)
+    )
+      fold.current.open = true;
+  }, [c.mobile, c.temporary, c.storageWarning, c.error, remaining.length]);
   return (
     <>
       {stale && (
@@ -117,27 +137,47 @@ export function EditorPage({
             {tr('Wrap lines')}
           </button>
         </div>
-        {(c.error || c.diagnostics.length > 0) && (
+        {(c.error || remaining.length > 0) && (
           <div id="diagnostics" role="alert">
             {c.error?.message}
-            {c.diagnostics.map((diagnostic, index) => (
+            {remaining.map((diagnostic, index) => (
               <p key={index}>
                 <button
                   className="text-button"
                   data-diagnostic-code={diagnostic.code}
-                  onClick={() => editorRef.current?.reveal(diagnostic.loc)}
+                  onClick={() => onInspect(diagnostic)}
                 >
-                  {tr('Line') + ' '}
-                  {diagnostic.loc.line}
-                  {tr(', column') + ' '}
-                  {diagnostic.loc.column} · {diagnostic.code}: {diagnostic.message}
+                  {diagnosticLocation(diagnostic)} · {diagnosticLabel(diagnostic)} —{' '}
+                  {diagnosticMessage(diagnostic.message)}
                 </button>
               </p>
             ))}
           </div>
         )}
         <CodeEditor
-          diagnostic={c.diagnostics[0]}
+          diagnostic={diagnostic}
+          runtime={!!recovery.diagnostic && !c.diagnostics.length}
+          inline={
+            recovery.editing && recovery.open && diagnostic
+              ? {
+                  jump: recovery.jump,
+                  dismiss: recovery.dismiss,
+                  content: (
+                    <TrialDiagnostic
+                      key={recovery.jump}
+                      recovery={recovery}
+                      busy={busy}
+                      config={c}
+                      diagnostic={diagnostic}
+                      onEdit={() => {
+                        recovery.dismiss();
+                        editorRef.current?.reveal(diagnostic.loc);
+                      }}
+                    />
+                  ),
+                }
+              : undefined
+          }
           ref={editorRef}
           source={c.source}
           onChange={c.setSource}

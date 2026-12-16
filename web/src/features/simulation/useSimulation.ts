@@ -91,7 +91,7 @@ export function useSimulation() {
         stage: '',
       }));
     } catch (error) {
-      const message = errorMessage(error),
+      const message = error instanceof Error && error.message ? error.message : errorMessage(error),
         cancelled = error instanceof SimulationCancelledError;
       setState((old) => ({
         ...old,

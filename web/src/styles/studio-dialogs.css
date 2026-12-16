@@ -114,6 +114,14 @@ dialog input[type='search'] {
   font-size: 13px;
 }
 
+#settings-dialog [aria-invalid='true'] {
+  border-color: #ff9ea9;
+}
+#settings-dialog [role='alert'],
+#build-dialog [role='alert'] {
+  color: #ffb6ac;
+  overflow-wrap: anywhere;
+}
 .settings-field > label {
   align-self: flex-start;
   gap: 6px;
@@ -248,6 +256,9 @@ dialog pre {
   background: #513c2b;
 }
 .share-link-notice > p {
+  overflow-wrap: anywhere;
+  max-height: 45vh;
+  overflow: auto;
   margin: 0;
   color: var(--text);
   font-size: 13px;

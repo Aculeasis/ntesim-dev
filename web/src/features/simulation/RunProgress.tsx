@@ -1,9 +1,14 @@
 import { tr } from '../../domain/locale';
 import type { SimulationState } from './useSimulation';
-import { format } from '../../components/ui/format';
+import { errorMessage, format } from '../../components/ui/format';
 function stageLabel(run: SimulationState) {
   const { status, result, stage, failure } = run;
-  if (failure) return tr('Execution failed: {0}', failure);
+  if (failure) {
+    const message = tr('Execution failed: {0}', errorMessage(failure));
+    return result
+      ? message + ' · ' + tr('{0} / {1} iterations', result.aggregate.completed, result.trials)
+      : message;
+  }
   if (status === 'running') {
     const workers = /^Simulating across (\d+) workers\.\.\.$/.exec(stage);
     if (workers) return tr('Simulating across {0} workers...', workers[1]);
@@ -16,18 +21,20 @@ function stageLabel(run: SimulationState) {
   if (status === 'stopped') return tr('Simulation stopped · {0}', counts);
   return status === 'partial' ? tr('Partial results · {0}', counts) : tr('Completed {0}', counts);
 }
-export function RunProgress({ run }: { run: SimulationState }) {
+export function RunProgress({ run, onRetry }: { run: SimulationState; onRetry?: () => void }) {
   if (run.status === 'idle') return null;
   return (
     <div
       id="run-status-panel"
+      data-failed={!!run.failure}
       className={`run-status-panel ${run.status === 'running' ? 'running' : ''}`}
     >
       <div className="run-message">
         <span className="spinner" />
-        <strong id="run-status" role="status">
+        <strong id="run-status" role={run.failure ? 'alert' : 'status'}>
           {stageLabel(run)}
         </strong>
+        {run.failure && onRetry && <button onClick={onRetry}>{tr('Retry run')}</button>}
         <span id="run-clock">
           {run.result
             ? tr(
@@ -38,12 +45,14 @@ export function RunProgress({ run }: { run: SimulationState }) {
             : ''}
         </span>
       </div>
-      <progress
-        id="run-progress"
-        max="100"
-        value={run.progress}
-        aria-label={tr('Completed trials')}
-      />
+      {!run.failure && (
+        <progress
+          id="run-progress"
+          max="100"
+          value={run.progress}
+          aria-label={tr('Completed trials')}
+        />
+      )}
     </div>
   );
 }

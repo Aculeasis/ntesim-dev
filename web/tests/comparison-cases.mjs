@@ -94,6 +94,13 @@ export async function checkComparison(engine, result, partial) {
     validateSnapshot({ ...item, samples: { ...item.samples, dps: [] } }, summary),
   );
   assert.equal(mismatch(summary, decoded.summary), null);
+  assert.match(
+    mismatch(
+      { ...summary, first: '9007199254740993', count: 3 },
+      { ...summary, first: '42', count: 2 },
+    ),
+    /A 9007199254740993–9007199254740995, B 42–43/,
+  );
   for (const key of [
     'first',
     'count',

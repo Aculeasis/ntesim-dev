@@ -2,20 +2,20 @@ import { duration, plural, tr, locale } from '../domain/locale';
 import { useLanguage } from './LanguageSelector';
 import { ComparePage } from '../features/compare/ComparePage';
 import { useHistory } from '../features/compare/useHistory';
+import { errorMessage } from '../components/ui/format';
 import { Icon } from '../components/ui/Artwork';
 import { useRef, useState } from 'react';
 import { useWorkspaceView } from './useWorkspaceView';
 import { useConfig } from '../features/editor/useConfig';
-import { withoutName } from '../domain/script-name';
+import { RunFeedback } from './RunFeedback';
 import { ScriptTitle } from '../features/editor/ScriptTitle';
 import { EditorPage } from '../features/editor/EditorPage';
 import { ReferenceProvider } from '../features/editor/LanguageReference';
 import type { EditorHandle } from '../features/editor/CodeEditor';
 import { useSimulation } from '../features/simulation/useSimulation';
-import { RunProgress } from '../features/simulation/RunProgress';
+import { useTrialRecovery } from '../features/simulation/useTrialRecovery';
 import { ResultsPage } from '../features/results/ResultsPage';
 import { SamplePage } from '../features/playback/SamplePage';
-import { FailureReport } from '../features/results/FailureReport';
 import { downloadFile, generateConfigFilename } from '../infrastructure/storage/files';
 import { Tabs } from './Tabs';
 import { StudioDialogs } from './StudioDialogs';
@@ -36,21 +36,7 @@ export function App() {
   const share = useShareCopy();
   const history = useHistory(run);
   const available = !!run.result;
-  const {
-    start,
-    actionsHeader,
-    view,
-    setView,
-    show,
-    replay,
-    dialog,
-    setDialog,
-    toolsPlacement,
-    setToolsPlacement,
-    sampling,
-    setSampling,
-    floatingActions,
-  } = useWorkspaceView(
+  const workspace = useWorkspaceView(
     available,
     run.runId,
     !!config.compiled && run.status !== 'running',
@@ -61,12 +47,14 @@ export function App() {
         config.temporary ? null : config.name,
       ),
   );
+  const { view, setView, show, dialog, setDialog, sampling, setSampling } = workspace;
   const busy = run.status === 'running' || sampling;
-  const changed =
-    run.status !== 'idle' &&
-    config.source !== run.source &&
-    withoutName(config.source) !== withoutName(run.source);
-  const issue = config.diagnostics[0];
+  const recovery = useTrialRecovery(run, config, setSampling, view === 'config');
+  const issue = config.diagnostics[0] ?? recovery.diagnostic;
+  const inspectIssue = (diagnostic: NonNullable<typeof issue>) => {
+    if (diagnostic !== recovery.diagnostic) editor.current?.reveal(diagnostic.loc);
+    recovery.show(diagnostic);
+  };
   const sharedScenario = useSharedScenario(
     config,
     busy,
@@ -114,7 +102,7 @@ export function App() {
           </button>
         </div>
         {view !== 'compare' && (
-          <div className="view-header" ref={actionsHeader}>
+          <div className="view-header" ref={workspace.actionsHeader}>
             <div className="view-header-title">
               <div className="view-heading">
                 {view === 'config' ? (
@@ -145,11 +133,14 @@ export function App() {
                 </button>
               </p>
             </div>
-            <div className="editor-actions" data-floating={view === 'config' && floatingActions}>
+            <div
+              className="editor-actions"
+              data-floating={view === 'config' && workspace.floatingActions}
+            >
               {view === 'config' && issue && (
                 <button
                   className="run-issue"
-                  onClick={() => editor.current?.reveal(issue.loc)}
+                  onClick={() => inspectIssue(issue)}
                   aria-label={tr('Go to error on line') + ' ' + issue.loc.line}
                 >
                   {tr('Error · L')}
@@ -172,15 +163,16 @@ export function App() {
                 >
                   {tr('Menu')}{' '}
                   <span className="dropdown-caret" aria-hidden="true">
-                    {toolsPlacement === 'top' && dialog?.kind === 'tools' ? '▴' : '▾'}
+                    {workspace.toolsPlacement === 'top' && dialog?.kind === 'tools' ? '▴' : '▾'}
                   </span>
                 </button>
                 {dialog?.kind === 'tools' && (
                   <ToolsDropdown
-                    onPlacementChange={setToolsPlacement}
+                    onPlacementChange={workspace.setToolsPlacement}
                     onImportScript={(source) => {
                       if (!config.canLeave()) return;
                       sharedScenario.clear();
+                      share.dismiss();
                       config.setLocalSource(source);
                       show('config');
                       setDialog(null);
@@ -188,6 +180,7 @@ export function App() {
                     onImportReport={(bundle) => {
                       if (!config.canLeave()) return;
                       sharedScenario.clear();
+                      share.dismiss();
                       config.setLocalSource(bundle.source);
                       run.loadReport(bundle);
                       setView('results');
@@ -195,11 +188,15 @@ export function App() {
                     }}
                     onExport={() => {
                       const characterIds = config.party?.actors.map((a) => a.character_id) ?? [];
-                      downloadFile(
-                        generateConfigFilename(characterIds),
-                        config.source,
-                        'text/plain',
-                      );
+                      try {
+                        downloadFile(
+                          generateConfigFilename(characterIds),
+                          config.source,
+                          'text/plain',
+                        );
+                      } catch (error) {
+                        share.showError(tr('Could not save the script. {0}', errorMessage(error)));
+                      }
                       setDialog(null);
                     }}
                     onCopyScript={() => {
@@ -224,7 +221,7 @@ export function App() {
                   id="run-btn"
                   className="run-button"
                   disabled={!config.compiled || busy}
-                  onClick={start}
+                  onClick={workspace.start}
                 >
                   <Icon name="play" />
                   {' ' + tr('Run')}
@@ -239,25 +236,13 @@ export function App() {
           </div>
         )}
         <ShareLinkNotice feedback={share.feedback} onDismiss={share.dismiss} />
-        {view !== 'compare' && changed && (view !== 'config' || config.compiled) && (
-          <div className="stale-note" role="status">
-            {view === 'config'
-              ? tr('Draft changed · Run to update results.')
-              : tr(
-                  'This run uses a different script. Settings and script actions apply to the draft.',
-                )}
-          </div>
-        )}
-        {view !== 'compare' && !(changed && view === 'config' && run.status === 'completed') && (
-          <RunProgress run={run} />
-        )}
-        {view !== 'compare' && run.failedTrial && (
-          <FailureReport
-            key={run.runId}
-            failure={run.failedTrial}
-            controller={run.controller}
+        {view !== 'compare' && (
+          <RunFeedback
+            run={run}
+            recovery={recovery}
+            config={config}
             busy={busy}
-            onBusy={setSampling}
+            workspace={workspace}
           />
         )}
         <section
@@ -269,6 +254,9 @@ export function App() {
           <EditorPage
             config={config}
             editorRef={editor}
+            onInspect={inspectIssue}
+            recovery={recovery}
+            busy={busy}
             onSearch={(category) => setDialog({ kind: 'search', category })}
             onSaveSharedDraft={saveSharedDraft}
           />
@@ -292,9 +280,9 @@ export function App() {
           aria-labelledby="tab-sample"
           hidden={view !== 'sample'}
         >
-          {run.result && replay && (
+          {run.result && workspace.replay && (
             <SamplePage
-              interval={replay.interval}
+              interval={workspace.replay.interval}
               key={run.runId}
               result={run.result}
               visible={view === 'sample'}

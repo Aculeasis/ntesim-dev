@@ -7,6 +7,18 @@ import { Dialog } from '../../components/ui/Dialog';
 import { errorMessage } from '../../components/ui/format';
 import { optionInput } from './option-input';
 
+function optionError(field: string, cause: unknown) {
+  const message = errorMessage(cause);
+  // The engine requires whole microseconds, while the form accepts fractional ms and s.
+  if (message === 'Expected an integer.') {
+    if (field === 'input_delay' || field === 'swap_delay')
+      return tr('Use up to 3 decimal places in milliseconds, for example 20.125.');
+    if (field === 'duration')
+      return tr('Use up to 6 decimal places in seconds, for example 1.000001.');
+  }
+  return message;
+}
+
 function formatDelay(microseconds: number): string {
   const remainder = microseconds % 1000;
   const milliseconds = (microseconds - remainder) / 1000;
@@ -86,16 +98,23 @@ export function SettingsDialog({
     stop: options.stop,
     puka: String(options.puka ?? ''),
   });
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ field?: string; message: string }>();
   const apply = async () => {
+    const changes: Record<string, OptionValue> = {};
+    for (const [field] of fields) {
+      try {
+        changes[field] = await optionInput(field, values[field]);
+      } catch (cause) {
+        setError({ field, message: optionError(field, cause) });
+        document.getElementById('setting-' + field)?.focus();
+        return;
+      }
+    }
     try {
-      const changes = Object.fromEntries(
-        await Promise.all(fields.map(async ([k]) => [k, await optionInput(k, values[k])])),
-      );
       onApply(changes);
       onClose();
-    } catch (error) {
-      setError(errorMessage(error));
+    } catch (cause) {
+      setError({ message: tr('Could not apply settings. {0}', errorMessage(cause)) });
     }
   };
   return (
@@ -110,6 +129,17 @@ export function SettingsDialog({
           {fields.map(([k, label]) => {
             const id = 'setting-' + k;
             const helpId = help[k] ? id + '-help' : undefined;
+            const invalid = error?.field === k;
+            const control = {
+              id,
+              value: values[k],
+              'aria-invalid': invalid || undefined,
+              'aria-describedby': invalid ? id + '-error' : undefined,
+              onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+                if (invalid || !error?.field) setError(undefined);
+                setValues({ ...values, [k]: event.target.value });
+              },
+            };
             return (
               <div className="settings-field" key={k}>
                 <label htmlFor={id} aria-describedby={helpId} tabIndex={helpId ? 0 : undefined}>
@@ -121,11 +151,7 @@ export function SettingsDialog({
                   )}
                 </label>
                 {choices[k] ? (
-                  <select
-                    id={id}
-                    value={values[k]}
-                    onChange={(e) => setValues({ ...values, [k]: e.target.value })}
-                  >
+                  <select {...control}>
                     {choices[k].map(([v, label]) => (
                       <option key={v} value={v}>
                         {label}
@@ -135,13 +161,17 @@ export function SettingsDialog({
                 ) : (
                   <input
                     type="number"
-                    id={id}
+                    {...control}
+                    required={k === 'iteration' || k === 'seed'}
                     min={k === 'iteration' ? 1 : 0}
                     max={k === 'puka' ? 20 : undefined}
                     step={k === 'iteration' || k === 'seed' || k === 'puka' ? 1 : 'any'}
-                    value={values[k]}
-                    onChange={(e) => setValues({ ...values, [k]: e.target.value })}
                   />
+                )}
+                {invalid && (
+                  <span role="alert" id={id + '-error'}>
+                    {error.message}
+                  </span>
                 )}
                 {helpId && (
                   <div className="settings-tooltip" id={helpId} role="tooltip">
@@ -153,7 +183,7 @@ export function SettingsDialog({
           })}
         </div>
         <p id="settings-error" role="alert">
-          {error}
+          {!error?.field && error?.message}
         </p>
         <div className="settings-actions">
           <button id="apply-settings" className="run-button" type="submit">

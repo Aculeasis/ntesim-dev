@@ -1,3 +1,4 @@
+import { diagnosticLocation, diagnosticMessage } from '../../components/ui/diagnostic';
 import { tr } from '../../domain/locale';
 import { inspectDamage } from './inspectDamage';
 import type { DamageInterval } from '../../domain/replay/events';
@@ -15,6 +16,16 @@ import { ReplayStage } from './ReplayStage';
 import { RotationLanes } from './RotationLanes';
 import { EventLog } from './EventLog';
 import { StatePanel } from './StatePanel';
+
+export function replayFailure({ diagnostic, report }: SourceExecution) {
+  if (diagnostic)
+    return diagnosticLocation(diagnostic) + ' · ' + diagnosticMessage(diagnostic.message);
+  if (!report.success || !report.execution_completed || !report.invariants_passed)
+    return diagnosticMessage(
+      report.halt_diagnostic || tr('The simulation did not produce a valid replay.'),
+    );
+}
+
 export function SamplePage({
   interval,
   result,
@@ -52,7 +63,9 @@ export function SamplePage({
       });
       setCalculations(verifyDamageInspection(report, inspected));
     } catch (error) {
-      setCalculationError(errorMessage(error));
+      setCalculationError(
+        tr('Could not verify damage for seed {0}. {1}', report.seed, errorMessage(error)),
+      );
     } finally {
       setBusy(false);
       onBusy(false);
@@ -66,6 +79,7 @@ export function SamplePage({
     if (!point) return;
     playback.setTimeBasis('absolute');
     playback.seek(point.time, point.limit);
+    setError('');
     setSeed(report.seed);
     setFocused(true);
   });
@@ -83,37 +97,51 @@ export function SamplePage({
         seed,
       });
       const next = nextExecution.report;
-      if (!next.execution_completed || !next.invariants_passed)
-        throw new Error(tr('Sample did not complete.'));
       if (
-        next.seed !== seed ||
+        next.engine_version !== result.report.engine_version ||
+        next.engine_source_sha256 !== result.report.engine_source_sha256
+      )
+        throw new Error(tr('The engine has changed. Run the script again to create a new replay.'));
+      if (next.seed !== seed)
+        throw new Error(tr('The simulator returned seed {0} instead of {1}.', next.seed, seed));
+      if (
         next.content_id !== result.request.content_id ||
         next.clock_contract !== result.request.clock_contract ||
         next.timer_policy !== result.request.timer_policy ||
         next.absolute_limit_us !== result.request.absolute_limit_us ||
-        next.relative_duration_us !== result.request.relative_duration_us ||
-        next.engine_version !== result.report.engine_version ||
-        next.engine_source_sha256 !== result.report.engine_source_sha256
+        next.relative_duration_us !== result.request.relative_duration_us
       )
-        throw new Error(tr('Sample identity differs from the declared trial run.'));
-      if (nextExecution.source !== result.compiled.input.source || nextExecution.diagnostic)
-        throw new Error(tr('Sample differs from the executed source.'));
+        throw new Error(tr('Simulation settings differ from the original run.'));
+      if (nextExecution.source !== result.compiled.input.source)
+        throw new Error(tr('The replay script differs from the original run.'));
+      const reason = replayFailure(nextExecution);
+      if (reason) throw new Error(reason);
       validateObservations(nextExecution.request, next);
       const observation = result.samples.find((sample) => sample.seed === seed)!;
       if (
         next.relative_elapsed_us !== observation.relative_elapsed_us ||
-        next.absolute_elapsed_us !== observation.absolute_elapsed_us ||
-        next.total_damage_dealt !== observation.damage ||
-        JSON.stringify(next.available_shield_hp) !== JSON.stringify(observation.shp) ||
-        next.game_dps_computed !== (observation.dps.relative !== null)
+        next.absolute_elapsed_us !== observation.absolute_elapsed_us
       )
-        throw new Error(tr('Regenerated sample differs from its native scalar clock observation.'));
+        throw new Error(tr('Replay duration differs from the saved result.'));
+      if (next.total_damage_dealt !== observation.damage)
+        throw new Error(tr('Replay damage differs from the saved result.'));
+      if (JSON.stringify(next.available_shield_hp) !== JSON.stringify(observation.shp))
+        throw new Error(tr('Replay shield HP differs from the saved result.'));
+      if (next.game_dps_computed !== (observation.dps.relative !== null))
+        throw new Error(tr('DPS availability differs from the saved result.'));
       setFocused(false);
       setCalculations(undefined);
       setCalculationError('');
       setExecution(nextExecution);
     } catch (error) {
-      setError(errorMessage(error));
+      setError(
+        tr(
+          'Could not load seed {0}. Still showing seed {1}. {2}',
+          seed,
+          report.seed,
+          errorMessage(error),
+        ),
+      );
     } finally {
       setBusy(false);
       onBusy(false);
@@ -125,11 +153,18 @@ export function SamplePage({
         playback={playback}
         samples={result.samples}
         seed={seed}
-        onSeed={setSeed}
+        onSeed={(next) => {
+          setSeed(next);
+          setError('');
+        }}
         onLoad={load}
         disabled={running || busy}
       />
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="stale-note" role="alert">
+          {error}
+        </p>
+      )}
       {focused && interval && point && (
         <div className="interval-note" role="status">
           {tr('Timeline selection · Seed')} {report.seed} · {format(interval.start / 1e6, 6)}–

@@ -119,6 +119,8 @@ export async function checkTrialIdentity(engine) {
     (v) => (v.cancelled = true),
     (v) => (v.failed_trial = foreign.failedTrial),
     (v) => (v.failed_trial.execution.source += ' '),
+    (v) => delete v.failed_trial.execution.diagnostic.loc,
+    (v) => (v.failed_trial.execution.diagnostic.loc.offset = v.source.length + 1),
     (v) => (v.failed_trial.compiled.input.source += ' '),
     (v) => v.failed_trial.compiled.trials++,
     (v) => (v.failed_trial.compiled.engine_version += 'x'),

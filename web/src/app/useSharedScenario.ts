@@ -54,7 +54,13 @@ export function useSharedScenario(
         latest.current.config.openSharedDraft(source, share.kind === 'team' ? share.id : undefined);
         latest.current.onOpen();
       } catch (error) {
-        if (isCurrent()) latest.current.onError(errorMessage(error));
+        if (isCurrent())
+          latest.current.onError(
+            tr(
+              '{0} Check that you copied the whole link or ask for the .nte file.',
+              tr(errorMessage(error)),
+            ),
+          );
       }
     };
     const navigate = () => void open();

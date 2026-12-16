@@ -32,7 +32,7 @@ export function GearPicker({
         setAvailable(weaponChoices());
         setError('');
       } catch (e) {
-        setError(errorMessage(e));
+        setError(tr('Could not load weapon choices. {0}', errorMessage(e)));
         return;
       }
     }

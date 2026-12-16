@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { errorMessage } from '../../components/ui/format';
 import { tr } from '../../domain/locale';
 import { nameTag, partyName, uniqueName } from '../../domain/script-name';
 import { useDrafts } from './useDrafts';
@@ -32,7 +33,15 @@ export function useConfig() {
         }
       })
       .catch((error) => {
-        if (active) setEngineError(error instanceof Error ? error : new Error(String(error)));
+        if (active)
+          setEngineError(
+            new Error(
+              tr(
+                'Could not load the simulation engine. Reload Studio to try again. {0}',
+                errorMessage(error),
+              ),
+            ),
+          );
       });
     return () => {
       active = false;
@@ -43,7 +52,10 @@ export function useConfig() {
       if (!engine) return { ...empty, error: engineError ?? null };
       return { ...engine.compileSource(draft.source), error: null };
     } catch (error) {
-      return { ...empty, error: error instanceof Error ? error : new Error(String(error)) };
+      return {
+        ...empty,
+        error: new Error(tr('Could not check the script. {0}', errorMessage(error))),
+      };
     }
   }, [draft.source, engine, engineError]);
   const { scripts, temporary } = drafts;
@@ -56,6 +68,7 @@ export function useConfig() {
   // Resolve before autosave so the library and header always see the same title.
   if (title && title !== draft.name) drafts.setAutomaticName(title);
   function requireEngine() {
+    if (engineError) throw engineError;
     if (!engine) throw new Error(tr('Loading WebAssembly engine') + '…');
     return engine;
   }
@@ -63,6 +76,10 @@ export function useConfig() {
   return {
     ...drafts,
     ...analysis,
+    compile: useCallback(
+      (source: string) => engine?.compileSource(source).compiled ?? null,
+      [engine],
+    ),
     changeOptions: (changes: Record<string, OptionValue>) =>
       setSource(requireEngine().editOptions(draft.source, changes)),
     weaponChoices: (slot: number) => requireEngine().weaponChoices(draft.source, slot),

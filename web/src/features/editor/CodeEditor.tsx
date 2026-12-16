@@ -7,6 +7,8 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
 } from 'react';
 import type { DisplayConfig } from '../../domain/contracts/display';
 import type { SourceLocation, ScriptDiagnostic } from '../../domain/contracts/script';
@@ -21,11 +23,13 @@ export const CodeEditor = forwardRef<
   EditorHandle,
   {
     diagnostic?: ScriptDiagnostic;
+    runtime?: boolean;
+    inline?: { jump: number; content: ReactNode; dismiss: () => void };
     source: string;
     onChange: (source: string, replaced?: boolean) => void;
     editor: DisplayConfig['editor'];
   }
->(({ source, onChange, editor, diagnostic }, handle) => {
+>(({ source, onChange, editor, diagnostic, inline, runtime }, handle) => {
   const pasteOverAll = useRef(false);
   const input = useRef<HTMLTextAreaElement>(null),
     paint = useRef<HTMLPreElement>(null),
@@ -46,25 +50,80 @@ export const CodeEditor = forwardRef<
     const shift = area.getBoundingClientRect().top - top;
     if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
   }, [source]);
+  const panel = useRef<HTMLDivElement>(null);
+  const marker = useRef<HTMLSpanElement>(null);
+  // Keep the native caret aligned with the painted lines on either side of
+  // the card. The mirror owns the gap only until editing starts.
+  const alignPointer = (event: PointerEvent<HTMLTextAreaElement>) => {
+    const box = panel.current;
+    if (!box) return;
+    const below = event.clientY >= box.getBoundingClientRect().bottom;
+    event.currentTarget.style.paddingTop = below ? 'calc(12px + var(--trial-gap))' : '';
+  };
+  const inlineLine = inline && diagnostic?.loc.line;
+  useLayoutEffect(() => {
+    const box = panel.current,
+      anchor = marker.current,
+      area = input.current;
+    if (!box || !anchor || !area) return;
+    const shell = box.parentElement!;
+    area.closest('details')?.setAttribute('open', '');
+    box.focus({ preventScroll: true });
+    const sync = () => {
+      shell.style.setProperty('--trial-gap', box.offsetHeight + 'px');
+      box.style.top = anchor.offsetTop + 'px';
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(box);
+    observer.observe(shell);
+    const token = paint.current?.querySelector('.source-error');
+    if (token && paint.current) {
+      const offset = token.getBoundingClientRect().left - area.getBoundingClientRect().left;
+      if (offset < 0 || offset + token.getBoundingClientRect().width > area.clientWidth) {
+        area.scrollLeft += offset - area.clientWidth / 3;
+        paint.current.scrollLeft = area.scrollLeft;
+      }
+    }
+    box.scrollIntoView({ block: 'center', behavior: 'instant' });
+    return () => {
+      observer.disconnect();
+      area.style.paddingTop = '';
+    };
+  }, [inlineLine, inline?.jump, diagnostic]);
   const tokens = useMemo(() => highlightTokens(text), [text]);
   const highlighted = useMemo(() => {
     const [start, end] = diagnostic ? textareaRange(source, diagnostic.loc) : [-1, -1];
+    const newline = inlineLine ? text.indexOf('\n', start) : -1;
+    const gap = inlineLine ? (newline < 0 ? text.length : newline) + 1 : -1;
     let cursor = 0;
     return tokens.map(({ type, text }, i) => {
+      const insertAt = gap - cursor;
       const from = Math.max(0, start - cursor),
         to = Math.min(text.length, Math.max(end, start + 1) - cursor);
       cursor += text.length;
-      const content =
+      const beforeGap = insertAt > 0 && insertAt <= text.length ? text.slice(0, insertAt) : text;
+      const marked =
         from < to ? (
           <>
-            {text.slice(0, from)}
-            <span className="source-error">{text.slice(from, to)}</span>
-            {text.slice(to)}
+            {beforeGap.slice(0, from)}
+            <span className="source-error">{beforeGap.slice(from, to)}</span>
+            {beforeGap.slice(to)}
           </>
         ) : (
-          text
+          beforeGap
         );
-      return type || from < to ? (
+      const content =
+        insertAt > 0 && insertAt <= text.length ? (
+          <>
+            {marked}
+            <span className="trial-gap" ref={marker} />
+            {text.slice(insertAt)}
+          </>
+        ) : (
+          marked
+        );
+      return type || from < to || typeof content !== 'string' ? (
         <span className={type ? 'tok-' + type : undefined} key={i}>
           {content}
         </span>
@@ -72,7 +131,8 @@ export const CodeEditor = forwardRef<
         text
       );
     });
-  }, [tokens, diagnostic, source]);
+  }, [tokens, diagnostic, source, text, inlineLine]);
+  const numbers = useMemo(() => text.split('\n').map((_, i) => i + 1), [text]);
   const updateCursor = () => {
     const before = input.current!.value.slice(0, input.current!.selectionStart).split('\n');
     setCursor({ line: before.length, column: before.at(-1)!.length + 1 });
@@ -135,10 +195,18 @@ export const CodeEditor = forwardRef<
         style={{ '--editor-font': editor.font + 'px' } as CSSProperties}
       >
         <pre id="line-numbers" aria-hidden="true" hidden={editor.wrap}>
-          {text
-            .split('\n')
-            .map((_, i) => i + 1)
-            .join('\n') + '\n'}
+          {inlineLine ? (
+            <>
+              {numbers.slice(0, inlineLine - 1).join('\n')}
+              {inlineLine > 1 && '\n'}
+              <span className="trial-number">{inlineLine}</span>
+              {'\n'}
+              <span className="trial-gap" />
+              {numbers.slice(inlineLine).join('\n') + '\n'}
+            </>
+          ) : (
+            numbers.join('\n') + '\n'
+          )}
         </pre>
         <div className={`code-content ${editor.wrap ? 'wrapped' : ''}`}>
           <pre ref={paint} id="code-highlight" aria-hidden="true">
@@ -149,7 +217,21 @@ export const CodeEditor = forwardRef<
             id="script-input"
             aria-label={tr('Simulation configuration')}
             aria-invalid={!!diagnostic}
-            aria-describedby={diagnostic ? 'diagnostics' : undefined}
+            aria-describedby={
+              inline ? 'trial-diagnostic' : diagnostic && !runtime ? 'diagnostics' : undefined
+            }
+            onPointerMove={inline && alignPointer}
+            onPointerOver={inline && alignPointer}
+            onFocus={(event) => {
+              const box = panel.current;
+              if (!box || !inline) return;
+              const shift = event.currentTarget.style.paddingTop ? box.offsetHeight : 0;
+              requestAnimationFrame(() => {
+                if (!box.isConnected) return;
+                inline.dismiss();
+                if (shift) window.scrollBy({ top: -shift, behavior: 'instant' });
+              });
+            }}
             autoCapitalize="off"
             autoComplete="off"
             spellCheck={false}
@@ -183,6 +265,11 @@ export const CodeEditor = forwardRef<
             }}
           />
         </div>
+        {inline && (
+          <div ref={panel} tabIndex={-1} className="trial-anchor">
+            {inline.content}
+          </div>
+        )}
       </div>
       <div className="editor-status">
         <span id="cursor-status">

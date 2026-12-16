@@ -1,4 +1,4 @@
-import { msg, tr } from '../../domain/locale';
+import { tr } from '../../domain/locale';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   importFile,
@@ -82,10 +82,14 @@ export function ToolsDialog({
     try {
       await load(file);
     } catch (error) {
-      onError?.(
+      const reason =
         error instanceof SyntaxError
-          ? msg('Invalid JSON. Check the file contents.')
-          : errorMessage(error),
+          ? tr('Invalid JSON. Check the file contents.')
+          : tr(errorMessage(error));
+      onError?.(
+        input === scriptInput
+          ? tr('Could not load “{0}” as a script. {1}', file.name, reason)
+          : tr('Could not load “{0}” as a report. {1}', file.name, reason),
       );
     } finally {
       if (input.current) input.current.value = '';

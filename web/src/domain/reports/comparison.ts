@@ -1,4 +1,4 @@
-import { tr } from '../locale';
+import { duration, tr } from '../locale';
 import type { TrialResult } from '../contracts/trials';
 import { sameObservation } from './identity';
 
@@ -167,15 +167,25 @@ export function snapshot(
   return validateSnapshot(value, summary);
 }
 
+function seedRange(run: Summary) {
+  if (!isText(run.first) || !validCount(run.count)) return '—';
+  return run.count === 1
+    ? run.first
+    : run.first + '–' + (BigInt(run.first) + BigInt(run.count) - 1n);
+}
+
 export function mismatch(a: Summary, b: Summary): string | null {
   if (a.engine !== b.engine) return tr('Different engine versions');
   if (a.victory !== b.victory) return tr('Different stop conditions');
-  if (a.limit !== b.limit) return tr('Different duration limits');
+  if (a.limit !== b.limit)
+    return tr('Different duration limits (A {0}, B {1})', duration(a.limit), duration(b.limit));
   if (!sameObservation(a.team, b.team)) return tr('Different team or slot order');
-  if (a.targets !== b.targets) return tr('Different target counts');
+  if (a.targets !== b.targets)
+    return tr('Different target counts (A {0}, B {1})', a.targets, b.targets);
   if (a.context !== b.context)
     return tr('Different targets, starting conditions or combat assumptions');
-  if (a.count !== b.count || a.first !== b.first) return tr('Different seed ranges');
+  if (a.count !== b.count || a.first !== b.first)
+    return tr('Different seed ranges (A {0}, B {1})', seedRange(a), seedRange(b));
   return null;
 }
 

@@ -1,3 +1,4 @@
+import { errorMessage } from '../../components/ui/format';
 import { locale, msg, tr } from '../../domain/locale';
 import { useEffect, useRef, useState } from 'react';
 import type { SimulationState } from '../simulation/useSimulation';
@@ -110,7 +111,9 @@ export function ReportExport({
       }
     } catch (error) {
       if (!controller.signal.aborted)
-        onError(error instanceof Error ? error.message : msg('Report preparation failed.'));
+        onError(
+          tr('Could not save the {0} report. {1}', format.toUpperCase(), tr(errorMessage(error))),
+        );
     } finally {
       clearPending();
       pending.current = null;

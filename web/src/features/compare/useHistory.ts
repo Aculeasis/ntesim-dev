@@ -115,7 +115,11 @@ export function usePair({ a, b, store }: HistoryState): { pair?: Snapshot[]; err
         if (!stale) setLoaded({ key, pair });
       })
       .catch((e) => {
-        if (!stale) setLoaded({ key, error: errorMessage(e) });
+        if (!stale)
+          setLoaded({
+            key,
+            error: tr('Could not compare runs #{0} and #{1}. {2}', a.id, b.id, errorMessage(e)),
+          });
       });
     return () => {
       stale = true;
