@@ -270,6 +270,7 @@ export function App() {
         >
           {run.result && (
             <ResultsPage
+              key={run.runId}
               onInspect={sampling ? undefined : (interval) => show('sample', interval)}
               run={run}
             />

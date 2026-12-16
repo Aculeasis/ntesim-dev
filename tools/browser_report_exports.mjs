@@ -89,7 +89,17 @@ export async function reportRunIsolation(page) {
     current.samples.map((sample) => sample.seed),
     [103, 104, 105],
   );
+  const owner = page.locator("#source-character");
+  await owner.selectOption("0");
+  await page.locator("#tab-sample").click();
+  await page.locator("#tab-results").click();
+  assert.equal(await owner.inputValue(), "0");
   await importReport(page, saved);
+  assert.equal(
+    await owner.inputValue(),
+    "all",
+    "actor slots belong to one run",
+  );
 }
 
 export async function portableReportAcceptance(page, root, output) {

@@ -18,16 +18,9 @@ export function ResultsPage({
   run: SimulationState;
 }) {
   const [distribution, setDistribution] = useState('dps'),
-    [basisByRun, setBasisByRun] = useState<Record<number | string, TimeBasis>>({}),
-    [sourceModeByRun, setSourceModeByRun] = useState<Record<number | string, 'full' | 'comp'>>({}),
+    [timeBasis, setTimeBasis] = useState<TimeBasis>('relative'),
     result = run.result;
   if (!result) return null;
-  const timeBasis = basisByRun[run.runId] ?? 'relative';
-  const setTimeBasis = (basis: TimeBasis) =>
-    setBasisByRun((prev) => ({ ...prev, [run.runId]: basis }));
-  const sourceMode = sourceModeByRun[run.runId] ?? 'full';
-  const setSourceMode = (mode: 'full' | 'comp') =>
-    setSourceModeByRun((prev) => ({ ...prev, [run.runId]: mode }));
   const { request } = result;
   return (
     <div className="simulation-report">
@@ -35,12 +28,7 @@ export function ResultsPage({
         <div className="team-grid result-team" id="result-team">
           <TeamCards party={result.party} />
         </div>
-        <Summary
-          key={run.runId}
-          result={result}
-          timeBasis={timeBasis}
-          onTimeBasisChange={setTimeBasis}
-        />
+        <Summary result={result} timeBasis={timeBasis} onTimeBasisChange={setTimeBasis} />
         <div className="two-column report-overview">
           <Panel title={request.targets.length >= 3 ? undefined : tr('Target Information')}>
             <div id="target-information">
@@ -71,13 +59,7 @@ export function ResultsPage({
             </div>
           </Panel>
         </div>
-        <DamagePanels
-          onInspect={onInspect}
-          result={result}
-          timeBasis={timeBasis}
-          sourceMode={sourceMode}
-          onSourceModeChange={setSourceMode}
-        />
+        <DamagePanels onInspect={onInspect} result={result} timeBasis={timeBasis} />
         <EnergyPanels result={result} timeBasis={timeBasis} onTimeBasisChange={setTimeBasis} />
       </div>
     </div>
