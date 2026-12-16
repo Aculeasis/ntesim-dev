@@ -31,7 +31,8 @@ function difference(value: Ratio, before: Ratio, bonus: boolean): Change | undef
 }
 
 /** Format engine fields only; derived values and contribution sums stay in Rust. */
-export function statRows(actor: ActorInspection, baseline = actor): StatRow[] {
+export function statRows(actor: ActorInspection, comparison?: ActorInspection): StatRow[] {
+  const baseline = comparison ?? actor;
   const s = actor.static_stats;
   const b = baseline.static_stats;
   const rows: StatRow[] = [];
@@ -49,15 +50,16 @@ export function statRows(actor: ActorInspection, baseline = actor): StatRow[] {
     label: string,
     current: Ratio | undefined,
     previous: Ratio | undefined,
-    kind: 'number' | 'rate' | 'bonus' | 'multiplier' = 'number',
+    kind: 'number' | 'rate' | 'bonus' | 'multiplier' | 'charge' = 'number',
   ) => {
-    const neutral = kind === 'multiplier' ? 1n : 0n;
+    const neutral = kind === 'multiplier' || kind === 'charge' ? 1n : 0n;
     const value = current ?? neutral + '/1';
     const match = RATIONAL_PATTERN.exec(value);
     if (!match) return;
     const change = difference(value, previous ?? neutral + '/1', kind === 'bonus');
-    if (!change && BigInt(match[1]) === neutral * BigInt(match[2])) return;
-    const percent = kind === 'rate' || kind === 'bonus';
+    const offset = BigInt(match[1]) - neutral * BigInt(match[2]);
+    if (!change && (kind === 'charge' ? offset <= 0n : offset === 0n)) return;
+    const percent = kind === 'rate' || kind === 'bonus' || kind === 'charge';
     rows.push({
       icon,
       label,
@@ -68,9 +70,11 @@ export function statRows(actor: ActorInspection, baseline = actor): StatRow[] {
   integer('hp', tr('HP'), s.hp, b.hp);
   ratio('atk', tr('ATK'), s.atk, b.atk);
   integer('def', tr('DEF'), s.def, b.def);
-  integer('atk', tr('Base ATK'), s.base_atk, b.base_atk);
-  integer('hp', tr('Base HP'), s.base_hp, b.base_hp);
-  integer('def', tr('Base DEF'), s.base_def, b.base_def);
+  if (comparison) {
+    integer('atk', tr('Base ATK'), s.base_atk, b.base_atk);
+    integer('hp', tr('Base HP'), s.base_hp, b.base_hp);
+    integer('def', tr('Base DEF'), s.base_def, b.base_def);
+  }
   ratio('cr', tr('CRIT Rate'), s.crit_rate, b.crit_rate, 'rate');
   ratio('cd', tr('CRIT DMG'), s.crit_damage_bonus, b.crit_damage_bonus, 'bonus');
   ratio('dmg', tr('Universal DMG Bonus'), s.damage_bonus, b.damage_bonus, 'bonus');
@@ -96,10 +100,10 @@ export function statRows(actor: ActorInspection, baseline = actor): StatRow[] {
   );
   ratio(
     'energy',
-    tr('Charge Efficiency Multiplier'),
+    tr('Charge Efficiency'),
     actor.charge_efficiency,
     baseline.charge_efficiency,
-    'multiplier',
+    'charge',
   );
   if (actor.initial_hp !== s.hp || baseline.initial_hp !== b.hp)
     integer('hp', tr('Starting HP'), actor.initial_hp, baseline.initial_hp);

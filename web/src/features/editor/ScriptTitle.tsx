@@ -90,7 +90,7 @@ export function ScriptTitle({ config }: { config: ConfigState }) {
         aria-label={tr('Rename script “{0}”', title)}
         onClick={() => edit(config.draftRevision)}
       >
-        <span>{title}</span>
+        <span title={title}>{title}</span>
         <Icon name="pencil" />
       </button>
     </h1>

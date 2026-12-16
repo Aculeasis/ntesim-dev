@@ -26,6 +26,21 @@ export async function verifyTrialLifecycle({
   const full = await measure("1000 random source trials", small);
   assert.equal(full.samples[0].seed, 42);
   assert.equal(full.samples.at(-1).seed, 1041);
+  const cardPositions = () =>
+    page
+      .locator(".character-card:visible")
+      .first()
+      .evaluate((card) =>
+        [
+          card,
+          ...card.querySelectorAll(
+            ".character-level, .element-item img, .set-item img, .set-item img + span",
+          ),
+        ].map((el) => {
+          const { left, top } = el.getBoundingClientRect();
+          return [left, top + scrollY];
+        }),
+      );
   for (const file of [
     "examples/mint-native-cycles.nte",
     "examples/baselines/daffodil.nte",
@@ -36,6 +51,9 @@ export async function verifyTrialLifecycle({
       ? text.replace(/iteration=\d+/, "iteration=3")
       : text.replace("options ", "options iteration=3 ");
     await measure(file, text);
+    const resultsPositions = await cardPositions();
+    await page.locator("#tab-config").click();
+    assert.deepEqual(await cardPositions(), resultsPositions, file);
   }
   // A stopped run stays bound to its executed source when the draft changes.
   receipt.portable_reports = await portableReportAcceptance(page, root, output);

@@ -11,11 +11,16 @@
   gap: 8px;
 }
 .script-title {
-  padding: 3px 0;
+  padding: 0;
   background: none;
   border: none;
   text-align: left;
   letter-spacing: inherit;
+}
+.script-title span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .script-title:hover {
   color: var(--accent);
@@ -153,17 +158,22 @@
   text-shadow: inherit;
   font: inherit;
 }
+/* Keep the button padding outside the text flow used by the results cards. */
 .card-field {
-  padding: 0 6px;
+  margin: 0 -3px;
+  padding: 0 3px;
   border-radius: 4px;
   line-height: 1.55;
   background: #3b3246cf;
   box-shadow: inset 0 0 0 1px #e3c9ff1a;
 }
-.character-level:has(.card-field) {
-  margin-bottom: 3px;
+.character-title .card-field {
+  line-height: inherit;
+  margin: -2px -2px -2px -5px;
+  padding: 2px 2px 2px 5px;
 }
 .character-equipment .card-field {
+  margin: -3px -4px;
   padding: 3px 4px;
 }
 .card-field:hover,

@@ -7,6 +7,7 @@ export function MetricCard({
   stat,
   color,
   unit = '',
+  compact = false,
   note = '',
   control,
 }: {
@@ -14,11 +15,15 @@ export function MetricCard({
   stat: Statistics | null;
   color: string;
   unit?: string;
+  compact?: boolean;
   note?: string;
   control?: ReactNode;
 }) {
   return (
-    <article className="rollup-card" style={{ '--metric': color } as CSSProperties}>
+    <article
+      className={compact ? 'rollup-card compact' : 'rollup-card'}
+      style={{ '--metric': color } as CSSProperties}
+    >
       <div className="rollup-heading">
         <h3>{label}</h3>
         {control}
@@ -27,7 +32,7 @@ export function MetricCard({
         {stat ? format(stat.mean, stat.mean < 100 ? 2 : 0) : '—'}
         <small>{unit}</small>
       </div>
-      {stat ? (
+      {stat && !compact && (
         <div className="stat-grid">
           {(['min', 'max', 'std', 'p25', 'p50', 'p75'] as const).map((k) => (
             <span key={k}>
@@ -36,9 +41,8 @@ export function MetricCard({
             </span>
           ))}
         </div>
-      ) : (
-        <p className="unavailable">{tr('Not available in this partial model')}</p>
       )}
+      {!stat && <p className="unavailable">{tr('Not available in this partial model')}</p>}
       {note && <p className="metric-note">{note}</p>}
     </article>
   );

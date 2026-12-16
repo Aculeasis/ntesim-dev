@@ -1,8 +1,49 @@
 import { duration, tr } from '../../domain/locale';
 import type { TimeBasis } from '../../domain/contracts/clocks';
-import type { TrialResult } from '../../domain/contracts/trials';
+import type { AggregateMetrics, TrialResult } from '../../domain/contracts/trials';
+import type { Statistics } from '../../domain/reports/statistics';
 import { format } from '../../components/ui/format';
 import { MetricCard } from './MetricCard';
+
+function isConstant(stat: Statistics | null, value = stat?.mean) {
+  return stat != null && stat.min === value && stat.max === value && stat.std === 0;
+}
+
+function SupportCards({ metrics, timeBasis }: { metrics: AggregateMetrics; timeBasis: TimeBasis }) {
+  const hps = metrics.hps?.[timeBasis] ?? null;
+  const shp = metrics.shp?.[timeBasis] ?? null;
+  const elapsed = timeBasis === 'relative' ? metrics.duration : metrics.absolute_duration;
+  const fixedDuration = isConstant(elapsed);
+  if (fixedDuration && isConstant(hps, 0) && isConstant(shp, 0)) return null;
+
+  const compact = fixedDuration && isConstant(hps) && isConstant(shp);
+  return (
+    <>
+      <MetricCard
+        label={tr('Healing Per Second (HPS)')}
+        stat={hps}
+        color="#62d8b1"
+        unit={tr('HP/s')}
+        compact={compact}
+      />
+      <MetricCard
+        label={tr('Effective Shield HP (SHP)')}
+        stat={shp}
+        color="#ecdb68"
+        unit={tr('HP')}
+        compact={compact}
+      />
+      <MetricCard
+        label={tr('Sim Duration (Dur)')}
+        stat={elapsed}
+        color="#1bac9f"
+        unit={tr('s')}
+        compact={compact}
+      />
+    </>
+  );
+}
+
 export function Summary({
   result,
   timeBasis = 'relative',
@@ -60,24 +101,7 @@ export function Summary({
           color="#3993d5"
         />
         <MetricCard label={tr('Damage')} stat={a.metrics.damage} color="#aa439f" />
-        <MetricCard
-          label={tr('Healing Per Second (HPS)')}
-          stat={a.metrics.hps?.[timeBasis] ?? null}
-          color="#62d8b1"
-          unit={tr('HP/s')}
-        />
-        <MetricCard
-          label={tr('Effective Shield HP (SHP)')}
-          stat={a.metrics.shp?.[timeBasis] ?? null}
-          color="#ecdb68"
-          unit={tr('HP')}
-        />
-        <MetricCard
-          label={tr('Sim Duration (Dur)')}
-          stat={timeBasis === 'relative' ? a.metrics.duration : a.metrics.absolute_duration}
-          color="#1bac9f"
-          unit={tr('s')}
-        />
+        <SupportCards metrics={a.metrics} timeBasis={timeBasis} />
       </div>
     </>
   );

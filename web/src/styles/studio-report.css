@@ -92,6 +92,14 @@
   margin-bottom: 12px;
 }
 
+.simulation-report .rollup-card.compact {
+  min-height: 0;
+}
+
+.rollup-card.compact .rollup-value {
+  margin-bottom: 0;
+}
+
 .simulation-report .stat-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   font-size: 10px;
@@ -244,6 +252,9 @@
   }
   .simulation-report .rollup-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .simulation-report .rollup-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
   .simulation-report .rollup-card {
     padding: 12px;

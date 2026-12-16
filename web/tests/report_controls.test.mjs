@@ -70,31 +70,37 @@ Object.assign(actor, {
   initial_resources: {},
 });
 const emptyStats = cardStats(actor).split('</table>')[0];
+assert.doesNotMatch(emptyStats, /Base (ATK|HP|DEF)/);
+for (const label of ['HP', 'ATK', 'DEF']) assert.ok(emptyStats.includes(label + '</td>'));
 assert.match(emptyStats, /CRIT Rate/);
 assert.doesNotMatch(
   emptyStats,
-  /DMG Bonus|Healing Bonus|Shield Bonus|Intensity|Efficiency Multiplier|Starting HP|Starting Energy|Starting Cycle/,
+  /DMG Bonus|Healing Bonus|Shield Bonus|Intensity|Efficiency|Starting HP|Starting Energy|Starting Cycle/,
 );
 Object.assign(actor.static_stats, {
   damage_bonus: '-1/5',
   elemental_bonuses: { NATURE: '3/10' },
   break_efficiency_multiplier: '9/10',
 });
+actor.charge_efficiency = '9/10';
+assert.doesNotMatch(cardStats(actor), /Charge Efficiency/);
 actor.charge_efficiency = '3/2';
 const changedStats = cardStats(actor);
 assert.match(changedStats, /Universal DMG Bonus<\/td><td>-20%/);
 assert.match(changedStats, /Anima DMG Bonus<\/td><td>30%/);
 assert.match(changedStats, /Break Efficiency Multiplier<\/td><td>0.9/);
-assert.match(changedStats, /Charge Efficiency Multiplier<\/td><td>1.5/);
+assert.match(changedStats, /Charge Efficiency<\/td><td>150%<\/td>/);
 const baseline = structuredClone(actor);
 baseline.static_stats.crit_damage_bonus = '1/1';
 actor.static_stats.crit_damage_bonus = '11/10';
 baseline.charge_efficiency = '5/4';
 baseline.static_stats.elemental_bonuses.COSMOS = '1/4';
 const compared = statRows(actor, baseline);
+for (const label of ['Base ATK', 'Base HP', 'Base DEF'])
+  assert.ok(compared.some((row) => row.label === label));
 const delta = (label) => compared.find((row) => row.label === label).change;
 assert.equal(delta('CRIT DMG').percent, '+5%');
-assert.equal(delta('Charge Efficiency Multiplier').percent, '+20%');
+assert.equal(delta('Charge Efficiency').percent, '+20%');
 assert.equal(delta('Cosmos DMG Bonus').percent, '−20%');
 assert.equal(delta('CRIT Rate'), undefined);
 const additions = new FormData();
@@ -227,9 +233,15 @@ assert.deepEqual(
   [1, shieldSupport.samples[0].shp.relative],
 );
 
-const summary = renderToStaticMarkup(
-  createElement(Summary, { result: { request: execution.request, aggregate: support.aggregate } }),
-);
+const renderSummary = (metrics, timeBasis = 'relative') =>
+  renderToStaticMarkup(
+    createElement(Summary, {
+      result: { request: execution.request, aggregate: { ...support.aggregate, metrics } },
+      timeBasis,
+    }),
+  );
+const metrics = support.aggregate.metrics;
+const summary = renderSummary(metrics);
 for (const re of [
   /Damage Per Second \(DPS\)/,
   /aria-label="Damage per second time basis"/,
@@ -249,12 +261,26 @@ for (const re of [
 ])
   assert.doesNotMatch(summary, re);
 
-const summaryAbsolute = renderToStaticMarkup(
-  createElement(Summary, {
-    result: { request: execution.request, aggregate: support.aggregate },
-    timeBasis: 'absolute',
-  }),
-);
+const grids = (html) => (html.match(/class="stat-grid"/g) ?? []).length;
+assert.match(summary, /Sim Duration/);
+assert.equal(grids(summary), 3);
+const noSupport = { ...metrics, hps: metrics.shp };
+const hidden = renderSummary(noSupport);
+assert.doesNotMatch(hidden, /Healing Per Second|Effective Shield HP|Sim Duration/);
+assert.equal(grids(hidden), 3);
+const varying = { count: 2, min: 1, max: 3, mean: 2, std: 1, p25: 1.5, p50: 2, p75: 2.5 };
+for (const key of ['hps', 'shp']) {
+  const changed = { ...metrics[key], relative: varying };
+  assert.equal(grids(renderSummary({ ...noSupport, [key]: changed })), 6);
+}
+const clocks = { ...noSupport, absolute_duration: varying };
+assert.doesNotMatch(renderSummary(clocks), /Sim Duration/);
+assert.equal(grids(renderSummary(clocks, 'absolute')), 6);
+const unavailable = renderSummary({ ...noSupport, hps: { ...metrics.hps, relative: null } });
+assert.match(unavailable, /Not available in this partial model/);
+assert.equal(grids(unavailable), 5);
+
+const summaryAbsolute = renderSummary(metrics, 'absolute');
 assert.match(
   summaryAbsolute,
   /<button[^>]*aria-label="Damage per second time basis"[^>]*>absolute<\/button>/,

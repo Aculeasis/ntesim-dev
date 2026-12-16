@@ -114,7 +114,7 @@ export function CharacterCard({
                   {a.set ? (
                     <>
                       <Artwork category="cartridges" id={a.set.id} alt={set!} />
-                      {a.set.count}
+                      <span>{a.set.count}</span>
                     </>
                   ) : (
                     tr('+ Set')

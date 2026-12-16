@@ -148,6 +148,9 @@
   .view-header-title .view-heading {
     margin: 0;
   }
+  .view-heading:has(.script-title) {
+    flex: 1 1 12rem;
+  }
   .studio-navigation {
     margin-bottom: 8px;
   }
@@ -297,10 +300,6 @@
   }
   .run-status-panel {
     padding: 9px;
-  }
-  #team-cards .card-field {
-    padding: 0 4px;
-    line-height: 1.4;
   }
   .run-message {
     flex-wrap: wrap;
