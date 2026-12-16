@@ -75,6 +75,30 @@ export function checkReplayClocks(engine, report) {
     () => createReplay(incomingExecution.request, earlyIncoming),
     /Incoming damage receipt/,
   );
+  const shared = replay(`options duration=2 iteration=1 crit=fixed;
+    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    target lvl=80 hp=100000000 def=0 resist%=0;
+    incoming mint at=500ms damage=1000 source=t0 basis=before_defense;
+    incoming mint at=1s damage=1000;
+    active mint; wait(2);`);
+  const [mitigated, direct] = shared.report.incoming_damage_receipts;
+  assert.ok(mitigated.delivered_damage < 1000);
+  assert.equal(mitigated.redirected[0].actor_index, 1);
+  assert.equal(direct.redirected[0].delivered_damage, 500);
+  for (const corrupt of [
+    (hit) => hit.defense_mitigation.source_level++,
+    (hit) => hit.redirected[0].delivered_damage++,
+    (hit) => (hit.redirected[0].actor_index = hit.actor_index),
+    (hit) => (hit.redirected[0].actor_index = 2),
+    (hit) => (hit.redirected[0].defense_mitigation = hit.defense_mitigation),
+    (hit) => hit.redirected.pop(),
+  ]) {
+    const invalid = structuredClone(shared.report);
+    corrupt(invalid.incoming_damage_receipts[0]);
+    assert.throws(() => createReplay(shared.request, invalid), /incoming damage/i);
+  }
   for (const cursor of [38_000_000, 41_000_000, 38_000_000]) {
     assert.equal(stoppedClocks.relativeAt(cursor), 35_000_000);
     assert.equal(stoppedClocks.objectAt(cursor), cursor);

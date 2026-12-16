@@ -54,6 +54,38 @@ fn report_contributions_reconcile_overkill_exact_dps_and_off_field_ownership() {
 }
 
 #[test]
+fn nova_max_hp_clamp_is_separate_from_damage_even_at_the_last_hit_time() {
+    let mut report = support::run_completed_source(
+        "options duration=8 crit=fixed;
+         fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+         lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+         target hp=200000 def=1080 resist%=0.99;
+         active fadia; lacrimosa swap; wait(.duration);",
+    )
+    .report;
+    let transfer = report
+        .structural_hp_changes
+        .iter()
+        .position(|c| c.recipient == GameHpStatRecipient::Target(0))
+        .unwrap();
+    let change = &report.structural_hp_changes[transfer];
+    assert!(change.hp_after < change.hp_before);
+    let analysis = report.damage_analysis().unwrap();
+    assert_eq!(
+        analysis.total.applied_hp_loss,
+        u128::from(200_000 - change.hp_before)
+    );
+    assert_eq!(analysis.total.overkill, 0);
+
+    let last_hit = report.hit_receipts.last().unwrap();
+    assert!(last_hit.applied_hp_loss > 0);
+    report.structural_hp_changes[transfer].time_us = last_hit.time_us;
+    assert_eq!(report.damage_analysis().unwrap(), analysis);
+    report.structural_hp_changes[transfer].max_hp_before += 1;
+    assert!(report.damage_analysis().is_err());
+}
+
+#[test]
 fn report_healing_and_resource_frames_retain_exact_settlements_and_failed_prefixes() {
     let source = "options duration=32 crit=fixed;
         edgar char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=0.99;

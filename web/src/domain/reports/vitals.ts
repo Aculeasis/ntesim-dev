@@ -1,6 +1,9 @@
 import type { ScenarioRequest } from '../contracts/scenario';
 import type { ScenarioReport } from '../contracts/report';
+import type { TraceEvent } from '../contracts/trace';
+import type { ActorDamageReceipt } from '../contracts/vitals';
 import type { ClockIndex } from './clocks';
+import { exactFraction } from './validation-support';
 
 function integer(value: number, label: string, minimum = 0): void {
   if (!Number.isSafeInteger(value) || value < minimum)
@@ -39,11 +42,72 @@ function validateIncoming(
   clocks: ClockIndex,
 ): void {
   const incoming = report.incoming_damage_receipts || [];
-  const actorsByIndex = request.actors;
+  const deliveries = report.trace.filter((event) => event.event_kind === 'actor_damage').values();
   const incomingIndices = new Set<number>();
   for (const receipt of incoming) {
     integer(receipt.event_index, 'incoming event index');
     integer(receipt.time_us, 'incoming event time');
+    const declared = request.incoming_damage_events?.[receipt.event_index];
+    if (
+      !declared ||
+      incomingIndices.has(receipt.event_index) ||
+      receipt.time_us > report.absolute_elapsed_us ||
+      declared.timestamp_us !== clocks.relativeAt(receipt.time_us) ||
+      (declared.actor_index !== 'active' && declared.actor_index !== receipt.actor_index)
+    )
+      throw new Error('Incoming damage receipt differs from its declared event.');
+    incomingIndices.add(receipt.event_index);
+    validateIncomingBasis(request, receipt, declared.delivered_damage);
+    validateIncomingShares(request, receipt, deliveries);
+  }
+  if (report.success && report.execution_completed) {
+    if (!deliveries.next().done)
+      throw new Error('Incoming damage trace contains an unreported delivery.');
+    for (const [index, event] of (request.incoming_damage_events || []).entries())
+      if (event.timestamp_us <= report.relative_elapsed_us && !incomingIndices.has(index))
+        throw new Error('Incoming damage report is missing a settled event.');
+  }
+}
+
+function validateIncomingBasis(
+  request: ScenarioRequest,
+  receipt: ActorDamageReceipt,
+  declaredDamage: number,
+): void {
+  const basis = request.incoming_damage_basis?.[receipt.event_index] ?? 'externally_mitigated';
+  const defense = receipt.defense_mitigation;
+  if (basis === 'externally_mitigated') {
+    if (defense !== undefined || declaredDamage !== receipt.delivered_damage)
+      throw new Error('Incoming damage receipt differs from its declared event.');
+    return;
+  }
+  // Rust calculates mitigation once, before distributing the delivered amount.
+  if (basis !== 'before_defense' || !defense)
+    throw new Error('Incoming damage receipt is missing its defense basis.');
+  integer(declaredDamage, 'damage before defense');
+  integer(defense.source_target_index, 'incoming source target');
+  integer(defense.source_level, 'incoming source level', 1);
+  if (
+    defense.damage_before_defense !== declaredDamage ||
+    defense.source_target_index !== request.incoming_dummy_sources?.[receipt.event_index] ||
+    defense.source_level !== request.targets[defense.source_target_index]?.level ||
+    exactFraction(defense.recipient_defense).numerator < 0n ||
+    receipt.delivered_damage > declaredDamage
+  )
+    throw new Error('Incoming damage receipt differs from its declared defense basis.');
+}
+
+function validateIncomingShares(
+  request: ScenarioRequest,
+  root: ActorDamageReceipt,
+  deliveries: Iterator<TraceEvent>,
+): void {
+  const { redirected = [] } = root;
+  if (!Array.isArray(redirected) || redirected.length >= request.actors.length)
+    throw new Error('Invalid incoming damage share count.');
+  const recipients = new Set<number>();
+  let total = 0n;
+  for (const receipt of [root, ...redirected]) {
     integer(receipt.actor_index, 'incoming actor index');
     integer(receipt.delivered_damage, 'delivered damage');
     integer(receipt.hp_before, 'HP before damage');
@@ -51,18 +115,16 @@ function validateIncoming(
     integer(receipt.overflow, 'damage overflow');
     integer(receipt.prevented_hp_loss ?? 0, 'prevented HP loss');
     integer(receipt.hp_after, 'HP after damage');
-    if (receipt.time_us > report.absolute_elapsed_us || receipt.actor_index >= actorsByIndex.length)
-      throw new Error('Incoming damage receipt is outside its actor or time range.');
-    const declared = request.incoming_damage_events?.[receipt.event_index];
     if (
-      !declared ||
-      incomingIndices.has(receipt.event_index) ||
-      declared.timestamp_us !== clocks.relativeAt(receipt.time_us) ||
-      (declared.actor_index !== 'active' && declared.actor_index !== receipt.actor_index) ||
-      declared.delivered_damage !== receipt.delivered_damage
+      !request.actors[receipt.actor_index] ||
+      recipients.has(receipt.actor_index) ||
+      receipt.time_us !== root.time_us ||
+      receipt.event_index !== root.event_index ||
+      (receipt !== root &&
+        (receipt.redirected !== undefined || receipt.defense_mitigation !== undefined))
     )
-      throw new Error('Incoming damage receipt differs from its declared event.');
-    incomingIndices.add(receipt.event_index);
+      throw new Error('Invalid incoming damage share recipient or parent.');
+    recipients.add(receipt.actor_index);
     const absorbed = receipt.absorbed_by_shields || [];
     let absorbedTotal = 0n;
     const shieldIds = new Set<string>();
@@ -82,7 +144,7 @@ function validateIncoming(
       if (
         typeof effect.effect_id !== 'string' ||
         !effect.effect_id ||
-        effect.source_actor_index >= actorsByIndex.length ||
+        effect.source_actor_index >= request.actors.length ||
         !absorbed.some((shield) => shield.shield === effect.broken_shield && shield.amount > 0) ||
         effectSources.has(effect.source_actor_index)
       )
@@ -90,13 +152,30 @@ function validateIncoming(
       effectSources.add(effect.source_actor_index);
       effectAbsorbedTotal += BigInt(effect.amount);
     }
-    if (
+    const local =
       absorbedTotal +
-        effectAbsorbedTotal +
-        BigInt(receipt.prevented_hp_loss ?? 0) +
-        BigInt(receipt.actual_hp_loss) +
-        BigInt(receipt.overflow) !==
-        BigInt(receipt.delivered_damage) ||
+      effectAbsorbedTotal +
+      BigInt(receipt.prevented_hp_loss ?? 0) +
+      BigInt(receipt.actual_hp_loss) +
+      BigInt(receipt.overflow);
+    // The receipt root carries the whole mitigated pool. Trace rows record
+    // the local amount delivered to each recipient in settlement order.
+    const delivery = deliveries.next();
+    if (
+      delivery.done ||
+      delivery.value.to_actor !== receipt.actor_index ||
+      delivery.value.time_us !== receipt.time_us ||
+      delivery.value.data?.event_index !== receipt.event_index ||
+      delivery.value.data.delivered_damage === undefined ||
+      u64(delivery.value.data.delivered_damage, 'incoming damage share') !== local ||
+      (receipt === root &&
+        request.incoming_damage_events?.[root.event_index].actor_index === 'active' &&
+        delivery.value.active_actor !== root.actor_index)
+    )
+      throw new Error('Incoming damage share differs from its trace delivery.');
+    total += local;
+    if (
+      (receipt !== root && local !== BigInt(receipt.delivered_damage)) ||
       receipt.actual_hp_loss > receipt.hp_before ||
       (receipt.overflow > 0 && receipt.hp_after !== 0) ||
       receipt.hp_after !== receipt.hp_before - receipt.actual_hp_loss ||
@@ -104,10 +183,8 @@ function validateIncoming(
     )
       throw new Error('Incoming damage receipt does not conserve shield, HP, and overflow.');
   }
-  if (report.success && report.execution_completed)
-    for (const [index, event] of (request.incoming_damage_events || []).entries())
-      if (event.timestamp_us <= report.relative_elapsed_us && !incomingIndices.has(index))
-        throw new Error('Incoming damage report is missing a settled event.');
+  if (total !== BigInt(root.delivered_damage))
+    throw new Error('Incoming damage receipt does not conserve the delivered amount.');
 }
 
 function validateHpCosts(request: ScenarioRequest, report: ScenarioReport): void {

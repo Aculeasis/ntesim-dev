@@ -1,7 +1,9 @@
 //! Exact, causal views of settled native receipts. No combat rules are inferred.
-use super::{ExactFraction, GameScenarioReport};
+use super::{
+    ExactFraction, GameHpStatCause, GameHpStatRecipient, GameScenarioReport, GameStructuralHpChange,
+};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 /// Absolute combat time, with a closed final bucket for hits at the horizon.
 pub const FIRST_BUCKET_US: u64 = 1_000_000;
@@ -134,21 +136,98 @@ pub struct DamageAnalysis {
     pub contributions: Vec<DamageContribution>,
 }
 
+struct TargetHp<'a> {
+    current: u64,
+    maximum: u64,
+    changes: VecDeque<&'a GameStructuralHpChange>,
+}
+
+impl TargetHp<'_> {
+    fn apply_changes(&mut self, before_hit: Option<u64>) -> Result<(), String> {
+        while let Some(change) = self.changes.front() {
+            // At a shared timestamp the pre-change HP identifies earlier hits.
+            if let Some(time) = before_hit
+                && (change.time_us > time
+                    || (change.time_us == time && change.hp_before != self.current))
+            {
+                break;
+            }
+            if change.hp_before != self.current || change.max_hp_before != self.maximum {
+                return Err("target structural HP change differs from the current pool".into());
+            }
+            self.current = change.hp_after;
+            self.maximum = change.max_hp_after;
+            self.changes.pop_front();
+        }
+        Ok(())
+    }
+}
+
 impl GameScenarioReport {
+    fn target_hp_ledger(&self) -> Result<Vec<TargetHp<'_>>, String> {
+        let initial = self
+            .state_timeline
+            .first()
+            .ok_or("missing initial state frame")?
+            .targets
+            .as_slice();
+        if initial.len() != self.final_target_states.len()
+            || initial
+                .iter()
+                .zip(&self.final_target_states)
+                .enumerate()
+                .any(|(i, (first, last))| first.target_index != i || last.target_index != i)
+        {
+            return Err("target identities differ from the initial HP ledger".into());
+        }
+        let mut hp = initial
+            .iter()
+            .map(|t| TargetHp {
+                current: t.hp_current,
+                maximum: t.hp_max,
+                changes: VecDeque::new(),
+            })
+            .collect::<Vec<_>>();
+        let mut last_change = 0;
+        for change in &self.structural_hp_changes {
+            let GameHpStatRecipient::Target(index) = change.recipient else {
+                continue;
+            };
+            if change.time_us < last_change
+                || change.time_us > self.absolute_elapsed_us
+                || change.source_actor_index >= self.final_actor_states.len()
+                || !matches!(
+                    change.cause,
+                    GameHpStatCause::Transfer | GameHpStatCause::CombatExit
+                )
+                || change.max_hp_before == 0
+                || change.max_hp_after == 0
+                || change.hp_before > change.max_hp_before
+                || change.hp_after != change.hp_before.min(change.max_hp_after)
+            {
+                return Err("invalid target structural HP change".into());
+            }
+            last_change = change.time_us;
+            hp.get_mut(index)
+                .ok_or("structural HP target identity is invalid")?
+                .changes
+                .push_back(change);
+        }
+        Ok(hp)
+    }
+
     pub fn damage_analysis(&self) -> Result<DamageAnalysis, String> {
         self.validate_clocks()?;
         self.validate_damage_parentage()?;
         let mut total = DamageTotals::empty()?;
         let mut groups: BTreeMap<(usize, usize, &str, &str, bool), DamageTotals> = BTreeMap::new();
-        let mut hp = self
-            .state_timeline
-            .first()
-            .ok_or("missing initial state frame")?
-            .targets
-            .iter()
-            .map(|t| t.hp_current)
-            .collect::<Vec<_>>();
+        let mut hp = self.target_hp_ledger()?;
+        let mut last_hit = 0;
         for hit in &self.hit_receipts {
+            if hit.time_us < last_hit || hit.time_us > self.absolute_elapsed_us {
+                return Err("invalid damage receipt time or delivery order".into());
+            }
+            last_hit = hit.time_us;
             if hit.damage.round_u64()? != hit.rounded_damage {
                 return Err("damage receipt rounding differs from exact damage".into());
             }
@@ -160,10 +239,11 @@ impl GameScenarioReport {
             let remaining = hp
                 .get_mut(hit.target_index)
                 .ok_or("damage target identity is invalid")?;
-            if hit.applied_hp_loss != (*remaining).min(hit.rounded_damage) {
+            remaining.apply_changes(Some(hit.time_us))?;
+            if hit.applied_hp_loss != remaining.current.min(hit.rounded_damage) {
                 return Err("damage receipts do not reconcile applied target HP loss".into());
             }
-            *remaining -= hit.applied_hp_loss;
+            remaining.current -= hit.applied_hp_loss;
             total.add(hit)?;
             let metadata = self
                 .hit_metadata(hit)
@@ -180,12 +260,15 @@ impl GameScenarioReport {
                 .or_insert(DamageTotals::empty()?)
                 .add(hit)?;
         }
+        for target in &mut hp {
+            target.apply_changes(None)?;
+        }
         if total.exact != self.total_damage_exact
             || total.hits != self.hits_settled
             || hp
                 .iter()
                 .zip(&self.final_target_states)
-                .any(|(hp, t)| *hp != t.hp_current)
+                .any(|(hp, t)| hp.current != t.hp_current || hp.maximum != t.hp_max)
         {
             return Err("damage contributions differ from native totals/targets".into());
         }
