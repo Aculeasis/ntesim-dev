@@ -239,7 +239,6 @@ impl Trial<'_> {
                 return Ok(());
             }
         }
-        // Same-actor swaps still pass through native no-op admission.
         self.admit_descriptor(
             actor_index,
             action,
@@ -280,8 +279,6 @@ impl Trial<'_> {
             &descriptor.command,
             now,
         )?;
-        let same_actor_switch = matches!(&command, GameActionCommand::SwitchActor { .. })
-            && actor == self.execution.state.active_actor_index;
         super::resolution::normalize(&mut command, actor)?;
         if let GameActionCommand::PlayerInput {
             critical_success, ..
@@ -369,9 +366,6 @@ impl Trial<'_> {
         self.advance(now)?;
         if self.execution.rejected_action.is_some() {
             self.describe_rejection(actor, name, loc);
-            return Ok(());
-        }
-        if same_actor_switch {
             return Ok(());
         }
         let context = self.begin_time_context(

@@ -109,12 +109,13 @@ fn source_hathor_swap_starts_no_attack_and_authored_hold_binds_to_attack() {
     assert!(implicit.request.branch_inputs.contains_key(&1));
     assert!(implicit.request.hold_inputs.contains_key(&1));
     super::assert_native_replay(&implicit);
-    let no_op = run(&format!(
+    let rejected = run(&format!(
         "{PREFIX} hathor swap[hold=0.6,launchable=true,landing=2];"
     ));
-    completed(&no_op);
-    assert!(no_op.report.hit_receipts.is_empty());
-    super::assert_native_replay(&no_op);
+    assert!(!rejected.report.success && !rejected.report.execution_completed);
+    assert_eq!(rejected.report.rejected_action.as_ref().unwrap().time_us, 0);
+    assert!(rejected.report.hit_receipts.is_empty());
+    super::assert_native_replay(&rejected);
 }
 
 #[test]

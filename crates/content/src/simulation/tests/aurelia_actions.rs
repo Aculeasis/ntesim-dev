@@ -98,13 +98,12 @@ fn aurelia_normal_chain_damage_multiplicity_loop_and_resonance() {
 }
 
 #[test]
-fn aurelia_normal_chain_reset_and_noop_boundaries() {
+fn aurelia_normal_chain_reset_boundaries() {
     for (between, next_stage) in [
         ("wait(2000001us);", 1),
         ("wait(2);", 2),
         ("aurelia skill;", 1),
         ("mint swap; aurelia swap;", 1),
-        ("aurelia swap;", 2),
     ] {
         let req = source_request(&format!("aurelia attack; {between} aurelia attack;"));
         let report = run_completed(&req);

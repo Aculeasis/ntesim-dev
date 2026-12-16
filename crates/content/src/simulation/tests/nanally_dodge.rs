@@ -208,10 +208,10 @@ fn nanally_dodge_resumes_third_heavy_without_replaying_previous_sections() {
 }
 
 #[test]
-fn nanally_dodge_noop_swap_preserves_resume_but_paid_critical_riposte_takes_priority() {
+fn nanally_dodge_preserves_resume_but_paid_critical_riposte_takes_priority() {
     let root = "nanally attack[hold=500ms]; wait_until(1.516);";
     let result = run(
-        &format!("{root} nanally dash; nanally swap; nanally attack[hold=200ms];"),
+        &format!("{root} nanally dash; nanally attack[hold=200ms];"),
         6,
     );
     assert_eq!(result.report.hits_settled, 6);

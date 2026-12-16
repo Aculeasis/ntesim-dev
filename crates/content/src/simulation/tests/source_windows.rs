@@ -63,13 +63,11 @@ fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
         "rotation_timing=full_recovery",
         "zero skill; hotori attack;",
     ));
-    let noop = run(&source("", "zero skill; zero swap; hotori attack;"));
     for (result, switch_at) in [
         (&explicit, 500_000),
         (&implicit, 500_000),
         (&delayed, 520_000),
         (&full, 1_640_747),
-        (&noop, 1_640_747),
     ] {
         completed(result);
         assert_eq!(result.report.field_times[0].absolute, Some(switch_at));
@@ -104,12 +102,47 @@ fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
         );
     }
     super::assert_same_combat(&explicit.report, &implicit.report);
+    let rejected = run(&source("", "zero skill; zero swap; hotori attack;"));
+    let failure = rejected.report.rejected_action.as_ref().unwrap();
+    assert_eq!((failure.command_index, failure.time_us), (1, 1_640_747));
+    assert_eq!(rejected.request.actions.len(), 2);
+}
+
+#[test]
+fn source_swap_rejects_the_first_redundant_press_at_admission() {
+    let source = "options stop=victory swap_delay=200ms;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        akane char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active mint;
+        repeat 3 { akane swap; }";
+    let result = run(source);
+    assert!(!result.report.success && !result.report.execution_completed);
+    let failure = result.report.rejected_action.as_ref().unwrap();
+    assert_eq!((failure.command_index, failure.time_us), (1, 200_000));
+    let diagnostic = result.diagnostic.as_ref().unwrap();
+    assert_eq!(diagnostic.loc, result.action_locations[1]);
+    assert_eq!(
+        diagnostic.message,
+        "akane swap failed at 0.2s. This character is already active."
+    );
+    assert_eq!(result.failure_context.as_ref().unwrap().occurrence_index, 1);
+    assert_eq!(result.occurrences.len(), 2);
+    assert_eq!(result.occurrences[1].completed_us, None);
     assert!(
-        noop.report
+        !result
+            .report
             .trace
             .iter()
             .any(|e| e.event_kind == "switch_actor_noop")
     );
+    super::assert_native_replay(&result);
+
+    let guarded = run(&source.replace(
+        "repeat 3 { akane swap; }",
+        "akane swap; if !.akane.onfield { akane swap; } akane attack;",
+    ));
+    completed(&guarded);
+    assert_eq!(guarded.occurrences[1].started_us, 0);
 }
 
 #[test]
@@ -463,13 +496,12 @@ fn source_skill_and_paid_dash_use_their_own_native_windows_without_polling() {
 
 #[test]
 fn source_window_does_not_cancel_or_admit_a_following_tap_before_native_recovery() {
-    let noop = run(&source(
+    let rejected_swap = run(&source(
         "blackbird attack[window=hold], swap, attack[hold=200ms];",
     ));
-    completed(&noop);
-    assert_eq!(noop.occurrences[1].started_us, 214_249);
-    assert_eq!(noop.occurrences[1].completed_us, Some(214_249));
-    assert_eq!(noop.occurrences[2].started_us, 214_249);
+    assert_eq!(rejected_swap.occurrences.len(), 2);
+    assert_eq!(rejected_swap.occurrences[1].started_us, 214_249);
+    assert_eq!(rejected_swap.occurrences[1].completed_us, None);
     let observed = run(&source("blackbird attack[window=hold]; wait_until(1);"));
     let full = run(&source(
         "blackbird attack; if 0 {blackbird attack[hold=200ms];} wait_until(1);",

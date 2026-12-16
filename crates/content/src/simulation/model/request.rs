@@ -607,6 +607,13 @@ impl GameScenarioRequest {
         self.action_timing == GameActionTiming::Source
     }
 
+    /// Live scripts and their replays settle earlier events before each press.
+    /// Scheduled research commands can use owner timing independently.
+    pub(crate) fn uses_source_admission(&self) -> bool {
+        self.action_admission_order == GameActionAdmissionOrder::AfterSettledEvents
+            && self.uses_source_timing()
+    }
+
     pub(crate) fn aim_target(&self, command_index: usize) -> usize {
         self.aim_targets.get(&command_index).copied().unwrap_or(0)
     }

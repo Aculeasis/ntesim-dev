@@ -110,6 +110,20 @@ impl PreparedExecution {
                 self.reject_entry_parry(command_index);
                 return Ok(false);
             }
+            if request.uses_source_admission() {
+                let message = "This character is already active.";
+                self.reject_action(
+                    command_index,
+                    old_actor,
+                    crate::simulation::rejection::AdmissionFailure {
+                        reason: crate::simulation::GameAdmissionReason::Other {
+                            message: message.into(),
+                        },
+                        message: message.into(),
+                    },
+                );
+                return Ok(false);
+            }
             self.trace.detail(|| GameEventReceipt {
                 time_us: self.state.current_time_us,
                 phase: "ActionAdmission".into(),

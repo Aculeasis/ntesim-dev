@@ -485,7 +485,7 @@ fn source_aiming_queries_follow_native_toggles_dash_skill_and_field_exit() {
             if .{owner}.aiming.active {{let assertion_failure=1/0;}}
             {owner} special;
             if !.{owner}.aiming.active {{let assertion_failure=1/0;}}
-            {owner} attack; {owner} swap;
+            {owner} attack;
             if !.{owner}.aiming.active {{let assertion_failure=1/0;}}
             {owner} special;
             if .{owner}.aiming.active {{let assertion_failure=1/0;}}

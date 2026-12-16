@@ -6,10 +6,7 @@ pub(super) fn source_quality(
     request: &crate::simulation::GameScenarioRequest,
 ) -> ntesim_contracts::Quality {
     use ntesim_contracts::Quality;
-    if request.action_admission_order
-        != crate::simulation::GameActionAdmissionOrder::AfterSettledEvents
-        || !request.uses_source_timing()
-    {
+    if !request.uses_source_admission() {
         return Quality::Incomplete;
     }
     if !request.action_metadata.is_empty() {

@@ -273,7 +273,8 @@ In aim mode each `attack` fires one aimed shot. Another `special`, a successful 
 
 ### Aim and switching
 
-- `active mint;` chooses the starting character without triggering a switch. Requesting an action from an off-field character switches to them first. An ordinary `swap` to the current character does nothing.
+- `active mint;` chooses the starting character without triggering a switch. Requesting an action from an off-field character switches to them first.
+- An explicit `swap` to the character already on field stops the run with an error at the attempted press. To switch only when needed, use `if !.mint.onfield { mint swap; }`. To let time pass, use `wait(200ms);` with the desired duration.
 - A qualifying switch automatically triggers a Support Skill. Use `.mint.support.ready` to check for it. An explicit `swap` makes it possible to evaluate the new state before choosing the next input.
 - `target=t1` takes a bare dummy ID. An explicit ID stays selected and must exist even in an unused branch. Area attacks can still hit other eligible targets.
 - Without `target`, each press aims at the first living dummy in declaration order after input delay. Switches and repeated attacks select again each time. Already locked hits keep their target. When no dummy survives, combat ends.

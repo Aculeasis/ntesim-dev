@@ -204,14 +204,14 @@ fn source_next_normal_reads_exact_gap_expiry_and_actual_packet_selection() {
 }
 
 #[test]
-fn source_next_normal_preserves_same_actor_swap_and_resets_on_field_exit() {
+fn source_next_normal_survives_a_skipped_swap_and_resets_on_field_exit() {
     let result = run("options stop=victory crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active mint;
         mint attack;
         if .mint.normal!=2 {let assertion_failure=1/0;}
-        mint swap;
+        if !.mint.onfield { mint swap; }
         if .mint.normal!=2 {let assertion_failure=1/0;}
         zero swap;
         if .mint.normal!=1 {let assertion_failure=1/0;}
