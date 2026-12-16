@@ -66,7 +66,42 @@ pub(crate) struct State {
     resource_groups: std::collections::BTreeSet<String>,
 }
 
+/// Only the montage and its per-cast limits belong to a replay. Deployed
+/// Echoes, Frames, Shader Compile and rating stay with the living owner.
+#[derive(Clone, Debug)]
+pub(crate) struct FiniteAction {
+    action: Option<timing::Window>,
+    armor_pressure: Option<ExactFraction>,
+    spawned_this_action: u8,
+    riposte_until_world_us: u64,
+}
+
+impl FiniteAction {
+    pub(crate) fn freeze(&mut self, duration: u64) -> Result<(), String> {
+        if let Some(action) = &mut self.action {
+            crate::simulation::timer_state::anchor(&mut action.start, duration)?;
+        }
+        Ok(())
+    }
+}
+
 impl State {
+    pub(crate) fn take_finite(&mut self) -> FiniteAction {
+        FiniteAction {
+            action: self.action.take(),
+            armor_pressure: self.armor_pressure.take(),
+            spawned_this_action: std::mem::take(&mut self.spawned_this_action),
+            riposte_until_world_us: std::mem::take(&mut self.riposte_until_world_us),
+        }
+    }
+
+    pub(crate) fn restore_finite(&mut self, finite: FiniteAction) {
+        self.action = finite.action;
+        self.armor_pressure = finite.armor_pressure;
+        self.spawned_this_action = finite.spawned_this_action;
+        self.riposte_until_world_us = finite.riposte_until_world_us;
+    }
+
     pub(crate) fn frames(&self) -> Result<ExactFraction, String> {
         ExactFraction::new(self.frames_milli.into(), 1000)
     }

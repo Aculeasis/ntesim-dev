@@ -556,7 +556,8 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         if !is_switch_entry {
             ctx.scope_primary_capped_aoe_group("GE_Player_Elyms_QTE_Damage", BOX_CAP)?;
         }
-        {
+        // An off-field replay still advances Connection, without an entry input.
+        if ctx.actor_index == ctx.active_actor_index {
             let state = ctx.actor.character.elyms_mut()?;
             state.riposte_ready = false;
             state.entry_normal_ready = true;
@@ -878,10 +879,7 @@ impl crate::characters::OwnerState for Box<State> {
         duration: u64,
     ) -> Result<(), String> {
         if let Some(clock) = &mut self.clock {
-            clock
-                .tracker
-                .add_freeze(owner, start, duration)
-                .map_err(|error| error.to_string())?;
+            clock.global_freeze(owner, start, duration)?;
         }
         Ok(())
     }

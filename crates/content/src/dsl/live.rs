@@ -47,10 +47,19 @@ struct Variable {
 struct Context<'a, H> {
     scopes: &'a [BTreeMap<String, Variable>],
     host: &'a H,
+    preview_counters: &'a [(&'a str, i64)],
 }
 
 impl<H: ExpressionContext> ExpressionContext for Context<'_, H> {
     fn identifier(&self, name: &str) -> Result<Value, String> {
+        if let Some(&(_, value)) = self
+            .preview_counters
+            .iter()
+            .rev()
+            .find(|(key, _)| name == *key)
+        {
+            return Ok(Value::Number(ExactNumber::from(value)));
+        }
         self.scopes
             .iter()
             .rev()
@@ -136,7 +145,7 @@ impl<'a> Rotation<'a> {
                     return Some(FollowupAction {
                         actor,
                         action,
-                        depth,
+                        scope: followup::Scope::current(depth),
                     });
                 }
                 Frame::Actions(actor, actions) => {
@@ -144,7 +153,7 @@ impl<'a> Rotation<'a> {
                         return Some(FollowupAction {
                             actor,
                             action,
-                            depth,
+                            scope: followup::Scope::current(depth),
                         });
                     }
                     continue;
@@ -177,7 +186,7 @@ impl<'a> Rotation<'a> {
                         actions.first().map(|action| FollowupAction {
                             actor,
                             action,
-                            depth,
+                            scope: followup::Scope::current(depth),
                         })
                     }
                     _ => None,
@@ -197,6 +206,7 @@ impl<'a> Rotation<'a> {
             &Context {
                 scopes: &self.scopes,
                 host,
+                preview_counters: &[],
             },
         )
     }

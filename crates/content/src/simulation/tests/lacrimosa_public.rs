@@ -399,10 +399,18 @@ fn source_lacrimosa_sleep_in_preserves_two_ordinary_deadlines_and_continuing_sta
 
 #[test]
 fn source_lacrimosa_sleep_in_counts_sections_once_and_expires_unused_permission() {
+    // A counted loop starts its first Normal at the 586,500 us gate.
+    // Only a wait before the loop requests the full 1,200,000 us recovery.
     for (level, actions, ready_at, rejected_at) in [
         (
             "80/80",
             "lacrimosa skill; repeat 4 {lacrimosa attack; wait(0);} lacrimosa skill;",
+            16_000_000,
+            3_786_500,
+        ),
+        (
+            "80/80",
+            "lacrimosa skill; wait(0); repeat 4 {lacrimosa attack; wait(0);} lacrimosa skill;",
             16_000_000,
             4_400_000,
         ),
@@ -411,7 +419,7 @@ fn source_lacrimosa_sleep_in_counts_sections_once_and_expires_unused_permission(
             "lacrimosa skill; repeat 5 {lacrimosa attack; wait(0);} lacrimosa skill;
             repeat 5 {lacrimosa attack; wait(0);} lacrimosa skill;",
             16_000_000,
-            10_968_936,
+            9_741_936,
         ),
         (
             "80/80",
@@ -424,13 +432,13 @@ fn source_lacrimosa_sleep_in_counts_sections_once_and_expires_unused_permission(
             "lacrimosa skill; repeat 4 {lacrimosa attack; wait(0);}
             mint swap; wait(2); lacrimosa swap, attack, skill;",
             16_000_000,
-            7_200_000,
+            6_586_500,
         ),
         (
             "50/50",
             "lacrimosa skill; repeat 5 {lacrimosa attack; wait(0);} lacrimosa skill;",
             16_000_000,
-            5_484_468,
+            4_870_968,
         ),
     ] {
         let source = format!(

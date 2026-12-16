@@ -403,10 +403,13 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         if !is_switch_entry {
             ctx.scope_primary_aoe_group("GE_Player_Akane_QTE_Damage")?;
         }
-        let state = ctx.actor.character.akane_mut()?;
-        state.riposte_ready = false;
-        state.melee_pre_ready = false;
-        state.entry_normal_ready = true;
+        // An off-field replay grants no entry input to the real owner.
+        if ctx.actor_index == ctx.active_actor_index {
+            let state = ctx.actor.character.akane_mut()?;
+            state.riposte_ready = false;
+            state.melee_pre_ready = false;
+            state.entry_normal_ready = true;
+        }
         return super::clock::on_cast(ctx, super::clock::Kind::Qte);
     }
 

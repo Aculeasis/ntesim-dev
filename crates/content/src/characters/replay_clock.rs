@@ -3,6 +3,9 @@
 use super::RuntimeState;
 #[derive(Clone, Debug)]
 pub(crate) enum ReplayClock {
+    Akane(Option<super::akane::clock::Clock>),
+    Elyms(Option<super::elyms::clock::Clock>),
+    Exe(super::exe::FiniteAction),
     Mint(Option<Box<super::mint::clock::Clock>>),
     Nanally(super::nanally::clock::Clock),
     Iroi(Option<Box<super::iroi::clock::Clock>>),
@@ -23,6 +26,9 @@ pub(crate) enum ReplayClock {
 impl ReplayClock {
     pub(crate) fn take(state: &mut RuntimeState) -> Option<Self> {
         match state {
+            RuntimeState::Akane(state) => Some(Self::Akane(state.clock.take())),
+            RuntimeState::Elyms(state) => Some(Self::Elyms(state.clock.take())),
+            RuntimeState::Exe(state) => Some(Self::Exe(state.take_finite())),
             RuntimeState::Mint(state) => Some(Self::Mint(std::mem::take(&mut state.clock))),
             RuntimeState::Nanally(state) => Some(Self::Nanally(std::mem::take(&mut state.clock))),
             RuntimeState::Iroi(state) => Some(Self::Iroi(std::mem::take(&mut state.clock))),
@@ -46,6 +52,9 @@ impl ReplayClock {
     }
     pub(crate) fn restore(self, state: &mut RuntimeState) {
         match (self, state) {
+            (Self::Akane(clock), RuntimeState::Akane(state)) => state.clock = clock,
+            (Self::Elyms(clock), RuntimeState::Elyms(state)) => state.clock = clock,
+            (Self::Exe(action), RuntimeState::Exe(state)) => state.restore_finite(action),
             (Self::Mint(clock), RuntimeState::Mint(state)) => state.clock = clock,
             (Self::Nanally(clock), RuntimeState::Nanally(state)) => state.clock = clock,
             (Self::Iroi(clock), RuntimeState::Iroi(state)) => state.clock = clock,
@@ -73,6 +82,17 @@ impl ReplayClock {
     }
     pub(crate) fn freeze(&mut self, owner: usize, start: u64, duration: u64) -> Result<(), String> {
         match self {
+            Self::Akane(clock) => {
+                if let Some(clock) = clock {
+                    clock.global_freeze(owner, start, duration)?;
+                }
+            }
+            Self::Elyms(clock) => {
+                if let Some(clock) = clock {
+                    clock.global_freeze(owner, start, duration)?;
+                }
+            }
+            Self::Exe(action) => action.freeze(duration)?,
             Self::Mint(clock) => {
                 if let Some(clock) = clock {
                     clock.global_freeze(owner, start, duration)?;
@@ -147,7 +167,24 @@ pub(crate) struct ReplayControl {
     owner_switch_gate: Option<u64>,
 }
 impl ReplayControl {
-    pub(crate) fn suspend(actor: &mut crate::simulation::state::ActorRuntime) -> Self {
+    pub(crate) fn begin_cast(actor: &mut crate::simulation::state::ActorRuntime) -> Self {
+        let saved = Self::suspend(actor);
+        // These kits require an initialized clock before the first cast.
+        // Later callbacks resume the clock saved for this recording.
+        match &mut actor.character {
+            RuntimeState::Akane(state) => state.clock = Some(Default::default()),
+            RuntimeState::Elyms(state) => state.clock = Some(Default::default()),
+            RuntimeState::Chaos(state) => state.clock = Some(Default::default()),
+            RuntimeState::Chiz(state) => state.clock = Some(Box::default()),
+            RuntimeState::Edgar(state) => state.clock = Some(Box::default()),
+            RuntimeState::Fadia(state) => state.clock = Some(Box::default()),
+            RuntimeState::Haniel(state) => state.clock = Some(Box::default()),
+            RuntimeState::Hathor(state) => state.clock = Some(Box::default()),
+            _ => {}
+        }
+        saved
+    }
+    fn suspend(actor: &mut crate::simulation::state::ActorRuntime) -> Self {
         Self {
             clock: ReplayClock::take(&mut actor.character),
             locked_until_us: actor.locked_until_us,

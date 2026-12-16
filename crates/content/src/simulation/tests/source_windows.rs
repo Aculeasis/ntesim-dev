@@ -47,6 +47,42 @@ fn source_guarded_inputs_recheck_the_selected_gate_and_keep_authored_waits() {
 }
 
 #[test]
+fn source_guarded_repeat_fallthrough_uses_the_next_input_gate() {
+    let direct = run(&source("blackbird attack; blackbird skill;"));
+    for actions in [
+        "blackbird attack; if .time>0 {blackbird skill;} else {repeat .target.hp {wait(1);}}",
+        "repeat 2 { if .time==0 {blackbird attack;} } blackbird skill;",
+        "repeat 256 { if .time==0 {blackbird attack;} } blackbird skill;",
+        "repeat 2 {
+            if .time>0 {blackbird skill;}
+            else {repeat 3 { if .time==0 {blackbird attack;} }}
+        }",
+    ] {
+        let result = run(&source(actions));
+        completed(&result);
+        assert_eq!(
+            result.request.actions[1].timestamp_us(),
+            362_777,
+            "{actions}"
+        );
+        super::assert_same_combat(&result.report, &direct.report);
+    }
+
+    for (boundary, expected) in [
+        ("delay(1ms);", 364_777),
+        ("wait(0);", 785_620),
+        ("let observed=.time;", 785_620),
+    ] {
+        let result = run(&source(&format!(
+            "repeat 3 {{ if .time==0 {{blackbird attack;}} else {{{boundary}}} }} blackbird skill;"
+        )));
+        completed(&result);
+        let skill = result.request.actions.last().unwrap();
+        assert_eq!(skill.timestamp_us(), expected, "{boundary}");
+    }
+}
+
+#[test]
 fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
     let source = |options, actions| {
         format!(

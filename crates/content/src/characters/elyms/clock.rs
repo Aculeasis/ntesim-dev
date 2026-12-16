@@ -19,6 +19,19 @@ pub(crate) struct Clock {
     pub(super) connected: BTreeSet<String>,
 }
 
+impl Clock {
+    pub(crate) fn global_freeze(
+        &mut self,
+        owner: usize,
+        start: u64,
+        duration: u64,
+    ) -> Result<(), String> {
+        self.tracker
+            .add_freeze(owner, start, duration)
+            .map_err(|error| error.to_string())
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Action {
     pub(super) owner: usize,

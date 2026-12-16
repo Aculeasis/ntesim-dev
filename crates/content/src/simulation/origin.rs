@@ -119,6 +119,26 @@ impl Origins {
         Ok((None, Some(index)))
     }
 
+    /// Reapplications can replace a switch with a cast or an autonomous parent.
+    pub(crate) fn trigger_for(
+        &self,
+        request: &GameScenarioRequest,
+        key: usize,
+    ) -> Result<GameCausalTrigger, String> {
+        match self.identify(request, key)? {
+            (None, Some(autonomous_event_index)) => Ok(GameCausalTrigger::OwnerDeadline {
+                autonomous_event_index,
+            }),
+            (Some(command_index), None) => Ok(match request.actions[command_index] {
+                super::GameActionCommand::SwitchActor { .. } => {
+                    GameCausalTrigger::FieldEntry { command_index }
+                }
+                _ => GameCausalTrigger::Action { command_index },
+            }),
+            _ => Err("expected exactly one causal parent".into()),
+        }
+    }
+
     pub(crate) fn get(&self, index: usize) -> Result<&GameAutonomousEventReceipt, String> {
         self.events
             .get(index)

@@ -4,7 +4,7 @@ use crate::callbacks::ContentEvent;
 use crate::execution::CausalPriority;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::state::TimedBuffDeclaration;
-use crate::simulation::{ExactFraction, GameCausalTrigger, GameEventPayload, GameEventReceipt};
+use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
 use std::collections::BTreeMap;
 
@@ -128,22 +128,7 @@ pub(crate) fn on_delayed_remora(
     if ctx.state.actors[owner].hp == 0 || ctx.state.targets[target].hp_current == 0 {
         return Ok(());
     }
-    let trigger = match ctx.state.origins.identify(ctx.request, command)? {
-        (None, Some(autonomous_event_index)) => GameCausalTrigger::OwnerDeadline {
-            autonomous_event_index,
-        },
-        (Some(cmd), None) => {
-            if matches!(
-                ctx.request.actions.get(cmd),
-                Some(crate::simulation::GameActionCommand::SwitchActor { .. })
-            ) {
-                GameCausalTrigger::FieldEntry { command_index: cmd }
-            } else {
-                GameCausalTrigger::Action { command_index: cmd }
-            }
-        }
-        _ => return Err("unexpected causal identity for Elyms Remora Enhancement".into()),
-    };
+    let trigger = ctx.state.origins.trigger_for(ctx.request, command)?;
     let key = ctx.state.origins.register(
         ctx.request,
         crate::simulation::GameAutonomousEventReceipt {

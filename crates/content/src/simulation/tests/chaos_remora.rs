@@ -1,5 +1,5 @@
 use super::*;
-use crate::simulation::{GameActionCommand, GameActorDamageEvent};
+use crate::simulation::{GameActionCommand, GameActorDamageEvent, GameCausalTrigger};
 use serde_json::{Value, json};
 
 fn request(enhanced: bool) -> GameScenarioRequest {
@@ -324,4 +324,69 @@ fn chaos_remora_uses_relative_combat_time_during_cinematic_pause() {
     // remains 5s -> Chaos B2 factor stays 1x (8 * 2000 * 0.5 = 8000), not inflated by pause time.
     assert!(packets[0]["time_us"].as_u64().unwrap() > 5_000_000);
     assert_eq!(packets[0]["non_crit_damage"], json!("8000/1"));
+}
+
+#[test]
+fn chaos_remora_expiry_preserves_the_latest_application_parent() {
+    use crate::simulation::tests::support::{assert_completed_source, run_source};
+
+    let result = run_source(
+        "options duration=13;
+        chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        elyms char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active chaos;
+        elyms swap; wait(13);",
+    );
+    assert_completed_source(&result);
+    let events = &result.report.autonomous_events;
+    let enhancement = events
+        .iter()
+        .position(|event| event.ability_id == "GA_Elyms_Passive1")
+        .unwrap();
+    let packets: Vec<_> = events
+        .iter()
+        .filter(|event| event.ability_id == crate::characters::chaos::remora::ABILITY)
+        .map(|event| (event.time_us, event.trigger))
+        .collect();
+    assert_eq!(
+        packets,
+        [
+            (
+                5_000_000,
+                GameCausalTrigger::FieldEntry { command_index: 0 }
+            ),
+            (
+                12_500_000,
+                GameCausalTrigger::OwnerDeadline {
+                    autonomous_event_index: enhancement
+                }
+            ),
+        ]
+    );
+
+    let result = run_source(
+        "options duration=12;
+        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active zero;
+        skia swap; wait_until(1.4); skia skill; wait(12);",
+    );
+    assert_completed_source(&result);
+    let skill = result.request.actions.iter().position(|action| matches!(
+        action, GameActionCommand::InvokeAbility { ability_id, .. } if ability_id == "GA_Skia_Skill"
+    )).unwrap();
+    assert!(
+        result
+            .report
+            .autonomous_events
+            .iter()
+            .any(
+                |event| event.ability_id == crate::characters::chaos::remora::ABILITY
+                    && event.trigger
+                        == GameCausalTrigger::Action {
+                            command_index: skill
+                        }
+            )
+    );
 }

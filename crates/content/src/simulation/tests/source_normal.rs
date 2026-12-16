@@ -295,3 +295,39 @@ fn source_next_normal_reads_owner_boundaries_and_modes_without_advancing_them() 
     }
     assert_eq!(hotori.next_normal(9_000_000).unwrap(), 1);
 }
+
+#[test]
+fn counted_loops_preserve_adjacent_inputs_and_read_only_counters() {
+    let source = "options stop=victory crit=fixed;
+        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active haniel;";
+    let direct = run(&format!("{source} haniel attack:3;"));
+    for rotation in [
+        "haniel attack; repeat 2 { haniel attack; }",
+        "for i in 0..30 { if i==0 {haniel attack;} } haniel attack:2;",
+        "let i=0; for i in 0..2 {for i in i..i+1 {if i>=0 {haniel attack;}}} haniel attack;",
+        "haniel attack; if .time<1 {haniel attack:2;} else {for i in 0..200 {if i==199 {haniel skill;}}}",
+        "haniel attack; if .time>=1 {for i in 0..200 {if i==199 {haniel skill;}}} else {haniel attack:2;}",
+        "let n=2; haniel attack; if .time>=0 {repeat n { haniel attack; }}",
+        "repeat 3 { repeat 1 { haniel attack; } }",
+        "haniel attack; repeat 0 {wait(1);} for i in 3..1 {wait(1);} haniel attack:2;",
+        "haniel attack; for i in 0..2 { haniel attack; }",
+        "for i in 0..3 { haniel attack; }",
+        "for i in 0..2 { for j in i..2 { if j>=i { haniel attack; } } }",
+        "for i in 0..2 { haniel attack; } haniel attack;",
+        "for i in -1..=1 { if i != 0 { haniel attack; } } haniel attack;",
+        "let i=1; for i in 0..3 { if i<2 { haniel attack; } } if i==1 { haniel attack; }",
+    ] {
+        let result = run(&format!("{source} {rotation}"));
+        super::support::assert_completed_source(&result);
+        super::assert_same_combat(&result.report, &direct.report);
+    }
+    let held = run(&format!(
+        "{source} haniel attack[hold=0], attack[hold=199999us];"
+    ));
+    let counted = run(&format!(
+        "{source} for i in 0..2 {{ haniel attack[hold=i*199999us]; }}"
+    ));
+    super::support::assert_completed_source(&counted);
+    super::assert_same_combat(&counted.report, &held.report);
+}

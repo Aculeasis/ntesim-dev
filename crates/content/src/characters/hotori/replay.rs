@@ -217,7 +217,7 @@ fn dispatch_finite(
             metadata: std::sync::Arc::new(metadata),
         },
     });
-    let control = ReplayControl::suspend(&mut ctx.state.actors[owner]);
+    let control = ReplayControl::begin_cast(&mut ctx.state.actors[owner]);
     let cast_result = (|| -> Result<(), String> {
         let state = &mut *ctx.state;
         let mut cast = CastContext {

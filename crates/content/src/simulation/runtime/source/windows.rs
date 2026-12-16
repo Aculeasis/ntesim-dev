@@ -26,7 +26,7 @@ pub(super) enum Continuation<'r, 'a> {
 impl<'a> NextAction<'a> {
     fn from_followup(
         current_owner: &str,
-        followup: FollowupAction<'a>,
+        followup: &FollowupAction<'a>,
         rotation: &Rotation<'a>,
         host: &Observation<'_>,
     ) -> Option<Self> {
@@ -124,7 +124,7 @@ impl Trial<'_> {
                                 actors: &self.program.config.actors,
                                 options: &self.program.config.options,
                             };
-                            let deadline = |action| {
+                            let deadline = |action: &FollowupAction<'_>| {
                                 self.next_input_deadline(
                                     actor,
                                     NextAction::from_followup(
@@ -140,7 +140,7 @@ impl Trial<'_> {
                                 Some(guarded) => {
                                     self.guarded_deadline(guarded, rotation, &host, full, deadline)?
                                 }
-                                None => following.map_or(Ok(full), deadline)?,
+                                None => following.as_ref().map_or(Ok(full), deadline)?,
                             }
                         }
                     }
@@ -196,7 +196,7 @@ impl Trial<'_> {
         rotation: &Rotation<'a>,
         host: &Observation<'_>,
         full: u64,
-        input_deadline: impl Fn(FollowupAction<'a>) -> Result<u64, String>,
+        input_deadline: impl Fn(&FollowupAction<'a>) -> Result<u64, String>,
     ) -> Result<u64, String> {
         let now = self.execution.state.current_time_us;
         let release = crate::simulation::pause::player_input_deadline(&self.execution.state, 0)?;
@@ -207,7 +207,7 @@ impl Trial<'_> {
         let mut selected = None;
         let mut selection =
             || *selected.get_or_insert_with(|| guarded.selected_index(rotation, host));
-        for (index, &action) in guarded.actions.iter().enumerate() {
+        for (index, action) in guarded.actions.iter().enumerate() {
             let deadline = input_deadline(action).unwrap_or(full);
             if deadline > now {
                 pending = pending.min(deadline);

@@ -48,9 +48,7 @@ pub(super) fn emit(
             active_actor_index: ctx.state.active_actor_index,
             ability_id: ABILITY.into(),
             time_us: now,
-            trigger: crate::simulation::GameCausalTrigger::FieldEntry {
-                command_index: command,
-            },
+            trigger: ctx.state.origins.trigger_for(ctx.request, command)?,
             recipient_healing: None,
         },
     )?;

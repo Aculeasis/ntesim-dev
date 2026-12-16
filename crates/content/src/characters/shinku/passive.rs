@@ -9,9 +9,7 @@ use crate::simulation::metadata::{
     PrimaryActionSlot,
 };
 use crate::simulation::state::TimedBuffDeclaration;
-use crate::simulation::{
-    ExactFraction, GameCausalTrigger, GameEnergySource, GameEventPayload, GameEventReceipt,
-};
+use crate::simulation::{ExactFraction, GameEnergySource, GameEventPayload, GameEventReceipt};
 use ntesim_core::buffs::dispatch::{
     BuffManager, BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy,
 };
@@ -504,23 +502,10 @@ pub(crate) fn on_charge_reaction(
         &mut ctx.state.actors[recipient],
     )?);
 
-    let trigger = match ctx.state.origins.identify(ctx.request, snapshot_command)? {
-        (None, Some(autonomous_event_index)) => GameCausalTrigger::OwnerDeadline {
-            autonomous_event_index,
-        },
-        (Some(cmd), None) => {
-            if matches!(
-                ctx.request.actions.get(cmd),
-                Some(crate::simulation::GameActionCommand::SwitchActor { .. })
-            ) {
-                GameCausalTrigger::FieldEntry { command_index: cmd }
-            } else {
-                GameCausalTrigger::Action { command_index: cmd }
-            }
-        }
-        (None, None) => GameCausalTrigger::InitialState,
-        _ => return Err("unexpected causal identity for Shinku Reaction AOE".into()),
-    };
+    let trigger = ctx
+        .state
+        .origins
+        .trigger_for(ctx.request, snapshot_command)?;
     let key = ctx.state.origins.register(
         ctx.request,
         crate::simulation::GameAutonomousEventReceipt {

@@ -212,24 +212,7 @@ fn emit_proc(
     let (rate, scaling_stat) =
         crate::simulation::inputs::coefficient(ctx.request, config, "GA_Akane_Skill", PACKET, 0)?;
     let now = ctx.state.current_time_us;
-    let trigger = match ctx.state.origins.identify(ctx.request, command)? {
-        (None, Some(autonomous_event_index)) => {
-            crate::simulation::GameCausalTrigger::OwnerDeadline {
-                autonomous_event_index,
-            }
-        }
-        (Some(cmd), None) => {
-            if matches!(
-                ctx.request.actions.get(cmd),
-                Some(crate::simulation::GameActionCommand::SwitchActor { .. })
-            ) {
-                crate::simulation::GameCausalTrigger::FieldEntry { command_index: cmd }
-            } else {
-                crate::simulation::GameCausalTrigger::Action { command_index: cmd }
-            }
-        }
-        _ => return Err("unexpected causal identity for Akane Perfect Pitch".into()),
-    };
+    let trigger = ctx.state.origins.trigger_for(ctx.request, command)?;
     let key = ctx.state.origins.register(
         ctx.request,
         crate::simulation::GameAutonomousEventReceipt {

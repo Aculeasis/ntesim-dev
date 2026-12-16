@@ -56,14 +56,15 @@ fn mint_ally(slot: usize) -> GameActorConfig {
     mint
 }
 
-fn hotori_ability(
+fn actor_ability(
     timestamp_us: u64,
+    actor_index: usize,
     ability_id: &str,
     damage_effect_id: &str,
 ) -> GameActionCommand {
     GameActionCommand::InvokeAbility {
         timestamp_us,
-        actor_index: 0,
+        actor_index,
         ability_id: ability_id.into(),
         damage_effect_id: damage_effect_id.into(),
         array_index: 0,
@@ -77,12 +78,18 @@ fn hotori_ability(
 }
 
 fn hotori_skill(timestamp_us: u64) -> GameActionCommand {
-    hotori_ability(timestamp_us, "GA_Jin_Skill", "GE_Player_Jin_Skill1_Damage")
+    actor_ability(
+        timestamp_us,
+        0,
+        "GA_Jin_Skill",
+        "GE_Player_Jin_Skill1_Damage",
+    )
 }
 
 fn hotori_burst(timestamp_us: u64) -> GameActionCommand {
-    hotori_ability(
+    actor_ability(
         timestamp_us,
+        0,
         "GA_Jin_UltraSkill",
         "GE_Player_Jin_UltraSkill1_Damage",
     )
@@ -443,17 +450,52 @@ fn hotori_new_present_replay_clears_the_previous_recording() {
 
 #[test]
 fn hotori_records_and_replays_engine_dispatched_support_entries() {
+    assert_replayed_support(
+        "character:1010",
+        "GA_Nanally_QTE",
+        "GE_Player_Nanally_QTE1_Damage",
+        40_882_841,
+    );
+    assert_replayed_support(
+        "character:1057",
+        "GA_Akane_QTE",
+        "GE_Player_Akane_QTE_Damage",
+        PLAYBACK_TIME_US + 704_643,
+    );
+    assert_replayed_support(
+        "character:1090",
+        "GA_Elyms_QTE",
+        "GE_Player_Elyms_QTE_Damage",
+        PLAYBACK_TIME_US + 747_546,
+    );
+    assert_replayed_support(
+        "character:1071",
+        "GA_Chaos071_QTE",
+        "GE_Player_Chaos_QTE1_Damage",
+        PLAYBACK_TIME_US + 704_643,
+    );
+}
+
+fn assert_replayed_support(character: &str, ability: &str, packet: &str, hit_us: u64) {
     let mut req = request();
     req.actors[0].initial_cycle = 100;
-    let mut nanally = ally(1);
-    nanally.character_id = "character:1010".into();
-    req.actors.push(nanally);
+    let mut support = ally(1);
+    support.character_id = character.into();
+    req.actors.push(support);
     req.actions = vec![
         hotori_skill(SKILL_TIME_US),
         switch(13_000_000, 1),
         switch(14_400_000, 0),
         hotori_burst(BURST_TIME_US),
     ];
+    if character == "character:1090" {
+        // Hotori and Elyms share an element. Trigger Support from Mint.
+        req.actors[0].initial_cycle = 0;
+        let mut mint = ally(2);
+        mint.initial_cycle = 100;
+        req.actors.push(mint);
+        req.actions.insert(1, switch(12_000_000, 2));
+    }
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["execution_completed"], true,
@@ -465,25 +507,60 @@ fn hotori_records_and_replays_engine_dispatched_support_entries() {
     assert_eq!(records.len(), 1);
     assert_eq!(records[0]["time_us"], 13_000_000);
     assert_eq!(records[0]["from_actor"], 1);
-    assert_eq!(records[0]["data"]["ability_id"], "GA_Nanally_QTE");
-    assert_eq!(
-        records[0]["data"]["damage_effect_id"],
-        "GE_Player_Nanally_QTE1_Damage"
-    );
+    assert_eq!(records[0]["data"]["ability_id"], ability);
+    assert_eq!(records[0]["data"]["damage_effect_id"], packet);
     let dispatches = trace_events(&report, "hotori_replay_dispatch");
     assert_eq!(dispatches.len(), 1);
-    assert_eq!(dispatches[0]["data"]["completes_at_us"], 40_882_841);
+    assert_eq!(dispatches[0]["data"]["completes_at_us"], hit_us);
     let replay_hits: Vec<_> = report["hit_receipts"]
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["actor_index"] == 1 && hit["time_us"] == 40_882_841)
+        .filter(|hit| hit["actor_index"] == 1 && hit["time_us"] == hit_us)
         .collect();
     assert_eq!(replay_hits.len(), 1);
     assert_eq!(
         crate::simulation::tests::support::hit_metadata(&report, replay_hits[0])["packet"]["damage_effect_id"],
-        "GE_Player_Nanally_QTE1_Damage"
+        packet
     );
+}
+
+#[test]
+fn replayed_exe_skill_does_not_lock_the_first_normal_after_time_stop() {
+    use crate::characters::exe;
+
+    let mut req = request();
+    let mut owner = ally(1);
+    owner.character_id = exe::ID.into();
+    owner.talent_levels = Some([1; 3]);
+    req.actors.push(owner);
+    req.actions = vec![
+        hotori_skill(SKILL_TIME_US),
+        switch(SWITCH_TO_ALLY_US, 1),
+        actor_ability(13_000_000, 1, exe::SKILL, exe::REDIRECT),
+        switch(16_000_000, 0),
+        hotori_burst(BURST_TIME_US),
+        // Time Stop expires at 50.183333 s. Exe's real Skill ended before Burst.
+        switch(50_400_000, 1),
+        actor_ability(50_600_000, 1, exe::MELEE, exe::NORMAL),
+    ];
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        report["execution_completed"], true,
+        "{}",
+        report["halt_diagnostic"]
+    );
+    let hits = report["hit_receipts"].as_array().unwrap();
+    for (time, effect) in [
+        (PLAYBACK_TIME_US + 250_138, exe::REDIRECT),
+        (50_816_613, exe::NORMAL),
+    ] {
+        assert!(hits.iter().any(|hit| {
+            hit["actor_index"] == 1
+                && hit["time_us"] == time
+                && support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == effect
+        }));
+    }
 }
 
 #[test]
@@ -530,4 +607,36 @@ fn hotori_playback_without_records_does_not_touch_the_replay_model() {
             .count(),
         1
     );
+}
+
+#[test]
+fn hotori_replayed_support_does_not_arm_akanes_next_field_entry() {
+    let source = "options stop=victory crit=fixed;
+        hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
+        akane char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        target hp=1000000000 def=0 resist%=0; active hotori;
+        hotori skill; wait_until(2); akane swap; wait_until(5); hotori swap;
+        wait_until(25); hotori burst; wait(16); akane attack;";
+    let result = super::support::run_source(source);
+    super::support::assert_completed_source(&result);
+    assert_eq!(
+        result
+            .report
+            .trace
+            .iter()
+            .filter(|e| e.event_kind == "hotori_replay_dispatch")
+            .count(),
+        1
+    );
+    let command = result.request.actions.len() - 1;
+    let start = result.request.actions[command].timestamp_us();
+    let first = result
+        .report
+        .hit_receipts
+        .iter()
+        .find(|h| h.command_index == Some(command))
+        .unwrap();
+    // Ordinary Normal 1, without a new qualifying Support.
+    assert_eq!(first.time_us - start, 133_639);
+    super::assert_native_replay(&result);
 }
