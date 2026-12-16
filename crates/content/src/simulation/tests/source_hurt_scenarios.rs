@@ -91,6 +91,88 @@ wait(1);"
 }
 
 #[test]
+fn source_inputs_replay_under_the_same_event_limit() {
+    let limits = ExecutionLimits {
+        max_events: 1,
+        ..Default::default()
+    };
+    let setup = BASE_SCENARIO.replace(
+        "seed=42",
+        "seed=42 stamina_capacity=60 initial_stamina=60 stamina_use_efficiency%=1 stamina_recovery_rate=0",
+    );
+    for (rotation, settled, completed) in [
+        ("wait(0.5); wait(0.5);", 0, true),
+        ("set mint.res.cycle=1; set mint.res.cycle=2;", 1, false),
+        ("mint dash[parry=true]; wait(1);", 1, false),
+    ] {
+        let source = format!("{setup}{rotation}");
+        let result = PreparedSourceScenario::new(&source, Default::default(), &limits)
+            .unwrap()
+            .run(42)
+            .unwrap();
+        assert_eq!(result.report.total_events_processed, settled, "{rotation}");
+        assert_eq!(result.report.execution_completed, completed, "{rotation}");
+        assert_eq!(
+            result.diagnostic.as_ref().map(|d| &d.code),
+            (!completed).then_some(&DiagnosticCode::EventLimit)
+        );
+        crate::simulation::export::SourceReportExport::new(result, Default::default(), limits)
+            .unwrap()
+            .replay()
+            .unwrap();
+    }
+}
+
+#[test]
+fn source_descriptor_cache_is_independent_of_sampled_incoming_count() {
+    let source = format!(
+        "{BASE_SCENARIO}hurt every interval=500ms,1500ms amount=1; mint jump; wait(.duration);"
+    );
+    let limits = ExecutionLimits {
+        max_events: 1,
+        ..Default::default()
+    };
+    let program = PreparedSourceScenario::new(&source, Default::default(), &limits).unwrap();
+    assert_eq!(program.request().incoming_damage_events.len(), 1);
+    for seed in [44, 42, 44] {
+        let result = program.run(seed).unwrap();
+        assert_eq!(result.report.total_events_processed, 1);
+        assert_eq!(
+            result.request.incoming_damage_events.len(),
+            usize::from(seed == 42)
+        );
+        assert_eq!(
+            result.diagnostic.as_ref().map(|d| &d.code),
+            (seed == 42).then_some(&DiagnosticCode::EventLimit)
+        );
+        crate::simulation::export::SourceReportExport::new(result, Default::default(), limits)
+            .unwrap()
+            .replay()
+            .unwrap();
+    }
+}
+
+#[test]
+fn reseeded_hurt_respects_preloaded_scenario_events() {
+    let source = "options duration=1 seed=44;
+        chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        chaos add weapon=fork_bittercake refine=1;
+        target hp=10000000 def=0 resist%=0; active chaos;
+        interrupt chaos at=500ms;
+        hurt every interval=500ms,1500ms amount=1; wait(1);";
+    let limits = ExecutionLimits {
+        max_events: 1,
+        ..Default::default()
+    };
+    let program = PreparedSourceScenario::new(source, Default::default(), &limits).unwrap();
+    assert!(program.request().incoming_damage_events.is_empty());
+    assert_eq!(
+        program.run(42).err().unwrap(),
+        "scenario event count 2 exceeds max limit 1"
+    );
+}
+
+#[test]
 fn periodic_hurt_with_fixed_interval_and_amount_delivers_to_active_actor() {
     let source = format!("{BASE_SCENARIO}hurt every interval=200ms amount=500; wait(1);");
     let compiled = compile_scenario(&source, CompileLimits::default()).unwrap();

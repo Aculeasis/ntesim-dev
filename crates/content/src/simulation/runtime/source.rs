@@ -429,6 +429,8 @@ impl PreparedSourceScenario {
             request.incoming_damage_events = events;
             request.incoming_dummy_sources = sources;
             request.incoming_damage_basis = bases;
+            // The new sample must still fit alongside interrupts and combat transitions.
+            crate::simulation::validation::validate_event_budget(&request, &self.limits)?;
             locations
         } else {
             self.config

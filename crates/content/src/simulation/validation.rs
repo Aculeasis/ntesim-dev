@@ -174,12 +174,47 @@ fn validate_scenario_dimensions(
         ));
     }
     validate_target_count(request.targets.len(), limits.max_events)?;
-    let requested_events = (request.actions.len() as u64)
+    validate_event_budget(request, limits)
+}
+
+pub(super) fn validate_event_budget(
+    request: &GameScenarioRequest,
+    limits: &ExecutionLimits,
+) -> Result<(), String> {
+    let (actions, parries) = if request.uses_source_admission() {
+        // Live inputs are issued one at a time. Waits never enter the queue,
+        // and a budget halt can retain an input that has not settled yet.
+        if request.actions.len() > crate::dsl::compiler::CompileLimits::MAX_ACTIONS {
+            return Err("source command count exceeds supported action limit".into());
+        }
+        let admissions = request
+            .actions
+            .iter()
+            .filter(|action| !matches!(action, GameActionCommand::Wait { .. }))
+            .count() as u64;
+        let pending = request
+            .source_halt
+            .as_ref()
+            .is_some_and(|halt| matches!(halt.kind, super::GameSourceHaltKind::EventLimit { .. }));
+        if admissions > limits.max_events.saturating_add(u64::from(pending)) {
+            return Err("source admission count exceeds execution event budget".into());
+        }
+        // An action-bound parry is queued only after its admission.
+        let timed = request
+            .parry_events
+            .iter()
+            .filter(|event| matches!(event, super::GameActorParryEvent::At { .. }))
+            .count();
+        (0, timed)
+    } else {
+        (request.actions.len(), request.parry_events.len())
+    };
+    let requested_events = (actions as u64)
         .checked_add(request.incoming_damage_events.len() as u64)
         .and_then(|count| count.checked_add(request.hp_cost_events.len() as u64))
         .and_then(|count| count.checked_add(request.interrupt_events.len() as u64))
         .and_then(|count| count.checked_add(request.tenacity_events.len() as u64))
-        .and_then(|count| count.checked_add(request.parry_events.len() as u64))
+        .and_then(|count| count.checked_add(parries as u64))
         .and_then(|count| count.checked_add(request.combat_transition_events.len() as u64))
         .ok_or("scenario event count overflow")?;
     if requested_events > limits.max_events {

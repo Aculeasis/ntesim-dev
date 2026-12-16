@@ -21,8 +21,11 @@ pub struct CompileLimits {
 }
 
 impl CompileLimits {
+    pub(crate) const MAX_ACTIONS: usize = 100_000;
+
     pub(crate) fn supported(self) -> bool {
-        (1..=1_000_000).contains(&self.max_steps) && (1..=100_000).contains(&self.max_actions)
+        (1..=1_000_000).contains(&self.max_steps)
+            && (1..=Self::MAX_ACTIONS).contains(&self.max_actions)
     }
 }
 
