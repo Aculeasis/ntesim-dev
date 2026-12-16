@@ -35,6 +35,10 @@ optional `cast_instance` within a command, actor and ability to distinguish
 Hotori's playback and separate Nova generations. This number is opaque.
 Delayed hits keep the instance of the cast that created their effect.
 
+Standalone player input admissions carry `data.command_index` in the trace.
+Replay uses the matching player input receipt for action markers and source
+navigation. An input that invokes an ability uses the cast admission once.
+
 Admitted Arc player-input receipts include an optional resolved `ability_id`.
 Delayed weapon hits can use this actual input parent alongside the ordinary
 ability ledger. Clients check command, owner, ability and nonfuture admission

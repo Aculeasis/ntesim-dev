@@ -87,7 +87,9 @@ function LaneContents({
   }, [now, from, to, displayHorizon, span]);
   const actions = useMemo(
     () =>
-      m.events.flatMap((event) => (event.admitted ? [{ event, marker: actionMarker(event) }] : [])),
+      m.events.flatMap((event) =>
+        event.actionCommand !== undefined ? [{ event, marker: actionMarker(event) }] : [],
+      ),
     [m.events],
   );
   const legend = (Object.keys(markerLabels) as Marker[]).filter((marker) =>

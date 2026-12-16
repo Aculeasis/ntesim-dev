@@ -3,6 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createReplay } from '../src/domain/replay/model.ts';
 import { castHits } from '../src/domain/replay/damage.ts';
+import { eventLocation } from '../src/domain/replay/source.ts';
+import { logCategory } from '../src/features/playback/eventLogRows.ts';
 import { applyActorDelta, buffAt } from '../src/domain/reports/timeline-fold.ts';
 import { actionMarker } from '../src/features/playback/RotationLanes';
 import { ReplayStage } from '../src/features/playback/ReplayStage.tsx';
@@ -297,6 +299,24 @@ export function checkSharedSwitch({ request, report }, playback) {
   assert.throws(() => createReplay(request, conflicting), /Conflicting admitted action/);
 }
 
+export function checkInputActions(execution, model) {
+  for (const input of execution.report.player_input_receipts ?? []) {
+    const matches = model.events.filter(
+      (e) => e.actionCommand === input.command_index && e.owner === input.actor_index,
+    );
+    assert.equal(matches.length, 1, input.input);
+    const [event] = matches;
+    assert.equal(event.time, input.time_us);
+    assert.equal(logCategory(event), 'actions');
+    assert.deepEqual(
+      eventLocation(execution, event),
+      execution.action_locations[input.command_index],
+    );
+    const actor = model.stateAt(event.time, event.index + 1).actors[input.actor_index];
+    assert.equal(actor.lastAction, event);
+  }
+}
+
 export function checkJumpControl(engine) {
   const jump = engine.runSourceSample({
     compiled: engine.compileSource(
@@ -308,6 +328,7 @@ export function checkJumpControl(engine) {
   });
   assert.equal(jump.report.player_input_receipts[0].input, 'jump');
   const jumpReplay = createReplay(jump.request, jump.report);
+  checkInputActions(jump, jumpReplay);
   assert.equal(jumpReplay.events.find((event) => event.kind === 'jump').action, 'Jump');
   assert.ok(!jumpReplay.events.some((event) => event.admitted));
 }

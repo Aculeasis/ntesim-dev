@@ -23,6 +23,7 @@ import { checkReplayClocks } from './replay-clock-cases.mjs';
 import { checkReplayPrograms } from './replay-program-cases.mjs';
 import {
   checkCastGroups,
+  checkInputActions,
   checkJumpControl,
   checkSharedSwitch,
   checkReplayMeters,
@@ -212,6 +213,7 @@ for (const preset of SCRIPT_PRESETS) {
     );
   }
   const playback = createReplay(execution.request, execution.report);
+  checkInputActions(execution, playback);
   if (preset.id === 'zankou-blackbird') {
     const scorch = playback.events.find(
       (e) =>

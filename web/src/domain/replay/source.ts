@@ -3,7 +3,7 @@ import type { ReplayEvent } from './events';
 
 /** Follow only recorded causal identities; autonomous initial state has no line. */
 export function eventLocation(execution: SourceExecution, event: ReplayEvent | null) {
-  let command = event?.admitted?.command_index;
+  let command = event?.actionCommand;
   const linked = event?.trace?.hit_index;
   let hit =
     event?.hit ?? (linked === undefined ? undefined : execution.report.hit_receipts[linked]);

@@ -56,7 +56,7 @@ export function createReplay(
     const { native, lastActions, actorTotals, targetTotals } = prefix;
     for (let i = prefix.count; i < count; i++) {
       const e = events[i];
-      if (e.admitted && e.owner !== null) lastActions.set(e.owner, e);
+      if (e.actionCommand !== undefined && e.owner !== null) lastActions.set(e.owner, e);
       if (e.kind === 'state_boundary') {
         const frame = report.state_timeline[e.frameIndex];
         for (const entry of frame.inspection ?? []) native.inspection[entry.slot] = entry;

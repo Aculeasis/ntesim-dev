@@ -180,6 +180,7 @@ pub(super) fn admit(
         energy_change: None,
         energy_fanout: None,
         data: Some(GameEventPayload {
+            command_index: Some(command_index),
             attack_mode: Some(attack_mode_after),
             ..Default::default()
         }),
@@ -361,6 +362,7 @@ fn admit_arc(
         energy_change: None,
         energy_fanout: None,
         data: Some(GameEventPayload {
+            command_index: Some(command_index),
             ability_id: Some(ability_id.into()),
             ..Default::default()
         }),

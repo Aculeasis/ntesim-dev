@@ -99,6 +99,14 @@ fn jingmotingyuan_arc_continues_costs_and_rng_at_cooldown_boundary_and_rejects_e
         report["proc_selection_receipts"].as_array().unwrap().len(),
         2
     );
+    let commands = report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["event_kind"] == "arc")
+        .map(|event| event["data"]["command_index"].as_u64())
+        .collect::<Vec<_>>();
+    assert_eq!(commands, [Some(0), Some(1)]);
     assert_ne!(
         report["proc_selection_receipts"][0]["sample"],
         report["proc_selection_receipts"][1]["sample"]

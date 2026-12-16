@@ -88,7 +88,8 @@ export function logSearchText(e: ReplayEvent, report: ScenarioReport) {
 
 export function logCategory(event: ReplayEvent): keyof typeof logCategories {
   const { kind } = event;
-  if (event.admitted || /^(switch_actor|support_dispatch)/.test(kind)) return 'actions';
+  if (event.actionCommand !== undefined || /^(switch_actor|support_dispatch)/.test(kind))
+    return 'actions';
   // A hit index links an event to its cause. Grants and effects can have one too.
   if (event.grant || event.fanout) return 'resources';
   if (

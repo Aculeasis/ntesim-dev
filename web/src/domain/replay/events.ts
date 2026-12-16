@@ -30,6 +30,8 @@ export interface ReplayEvent {
   frameIndex: number;
   hit?: HitReceipt;
   trace?: TraceEvent;
+  /** One marker per cast or standalone player input, never per delivered hit. */
+  actionCommand?: number;
   admitted?: EnergySpend;
   grant?: EnergyGrant;
   fanout?: EnergyFanout;
@@ -51,6 +53,12 @@ export function replayEvents(
     if (input?.actor_index !== actor) return;
     if (input.ability_id === ability || input.input === 'special') return input;
   }
+  function standaloneInput(trace: TraceEvent) {
+    const command = trace.data?.command_index;
+    if (command === undefined) return;
+    const input = inputs.get(command);
+    if (input?.input === trace.event_kind && input.actor_index === trace.from_actor) return input;
+  }
   const events: ReplayEvent[] = [];
   let traceEnd = 0,
     hitsEnd = 0;
@@ -68,7 +76,7 @@ export function replayEvents(
       const action = admitted ? admissions.get(admitted) : undefined;
       const input = admitted
         ? boundInput(admitted.command_index, admitted.recipient_actor_index, admitted.ability_id)
-        : undefined;
+        : standaloneInput(trace);
       const owner = resolveOwnerSlot(trace, linkedHit) ?? null;
       events.push({
         frameIndex,
@@ -77,6 +85,7 @@ export function replayEvents(
         kind: trace.event_kind,
         owner,
         trace,
+        actionCommand: admitted?.command_index ?? input?.command_index,
         admitted,
         grant,
         fanout,
