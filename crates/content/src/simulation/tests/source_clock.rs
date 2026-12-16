@@ -431,6 +431,48 @@ fn source_clock_live_cooldown_and_modifier_queries_freeze_through_an_absolute_wa
 }
 
 #[test]
+fn source_clock_absolute_limit_preempts_the_next_expression_and_energy_wait() {
+    let limits = ExecutionLimits {
+        max_horizon_us: 1_000_000,
+        ..Default::default()
+    };
+    for rotation in [
+        "wait(0.999999); wait(0.000001);",
+        "wait_until(1);",
+        "wait(1.000001);",
+        "delay(1); mint attack;",
+        "wait_for_energy(100);",
+    ] {
+        let source = format!(
+            "options duration=20;
+            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+            target hp=100000000 def=0 resist%=0; active mint;
+            {rotation} let invalid=1/0;"
+        );
+        let result = PreparedSourceScenario::new(&source, Default::default(), &limits)
+            .unwrap()
+            .run(42)
+            .unwrap();
+        assert_eq!(
+            result.report.limit_reached,
+            Some(GameExecutionLimit::AbsoluteTime {
+                limit_us: 1_000_000
+            }),
+            "{rotation}: {:?}",
+            result.diagnostic
+        );
+        assert!(result.report.success && !result.report.execution_completed);
+        assert!(!result.request.source_exhausted);
+        assert_eq!(result.report.absolute_elapsed_us, 1_000_000);
+        assert_eq!(
+            result.diagnostic.as_ref().unwrap().code,
+            crate::dsl::validation::DiagnosticCode::Horizon
+        );
+        assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn source_clock_paused_execution_keeps_absolute_event_and_operation_limits_independent() {
     let source = "options duration=20 iteration=1 crit=fixed;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
@@ -470,6 +512,23 @@ fn source_clock_paused_execution_keeps_absolute_event_and_operation_limits_indep
                 .contains(message),
             "{:?}",
             result.diagnostic
+        );
+        assert_native_replay(&result);
+    }
+    for (limit, hits) in [(2_316_079, 0), (2_316_080, 1), (2_316_081, 1)] {
+        let limits = ExecutionLimits {
+            max_horizon_us: limit,
+            ..Default::default()
+        };
+        let result = PreparedSourceScenario::new(source, Default::default(), &limits)
+            .unwrap()
+            .run(42)
+            .unwrap();
+        assert_eq!(result.report.hits_settled, hits);
+        assert_eq!(result.report.relative_elapsed_us, 0);
+        assert_eq!(
+            result.report.limit_reached,
+            Some(GameExecutionLimit::AbsoluteTime { limit_us: limit })
         );
         assert_native_replay(&result);
     }

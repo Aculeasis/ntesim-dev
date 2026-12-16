@@ -16,6 +16,34 @@ active mint;
 ";
 
 #[test]
+fn periodic_hurt_uses_the_effective_stop_horizon_on_every_seed() {
+    let limits = ExecutionLimits {
+        max_horizon_us: 30_000,
+        ..Default::default()
+    };
+    for options in ["stop=victory duration=10ms", "stop=victory", "duration=10"] {
+        let setup = BASE_SCENARIO.replace("duration=1", options);
+        let source = format!("{setup}hurt every interval=10ms amount=1,10; wait(30ms);");
+        let program = PreparedSourceScenario::new(&source, Default::default(), &limits).unwrap();
+        for seed in [42, 43] {
+            let result = program.run(seed).unwrap();
+            let hits = &result.report.incoming_damage_receipts;
+            assert_eq!(hits.len(), 3, "{options}, seed {seed}");
+            assert_eq!(hits[2].time_us, 30_000);
+            assert_eq!(
+                result.report.execution_completed,
+                options.starts_with("stop")
+            );
+            // Rebuilding with default limits would exceed the event budget.
+            crate::simulation::export::SourceReportExport::new(result, Default::default(), limits)
+                .unwrap()
+                .replay()
+                .unwrap();
+        }
+    }
+}
+
+#[test]
 fn fixed_hurt_and_explicit_incoming_share_the_event_budget() {
     let source = format!(
         "{BASE_SCENARIO}\

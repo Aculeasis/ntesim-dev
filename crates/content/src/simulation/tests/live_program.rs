@@ -299,6 +299,48 @@ fn sequential_live_energy_waits_shift_each_suffix_and_gate_time() {
 }
 
 #[test]
+fn sequential_energy_waits_preserve_their_spacing_after_a_branch() {
+    // The branch at 100 ms replaces a 400 ms wait. The first hit grants
+    // energy at 300 ms, independently of the selected branch.
+    for (selected, start, resume) in [
+        (199_999, 299_999, 300_000),
+        (200_000, 300_000, 300_000),
+        (200_001, 300_001, 300_001),
+        (700_000, 800_000, 800_000),
+    ] {
+        let mut program = sequential_energy_wait_program(1);
+        if let GameActionCommand::InvokeAbility { hit_delay_us, .. } =
+            &mut program.request.actions[0]
+        {
+            *hit_delay_us = 300_000;
+        }
+        program.branches.push(GameLiveBranch {
+            timestamp_us: 100_000,
+            after_action_index: 1,
+            condition: GameLiveBranchCondition::TargetHpBelow {
+                target_index: 0,
+                threshold: 0,
+            },
+            wait_if_below_us: 400_000,
+            wait_otherwise_us: selected,
+            source_line: 10,
+            source_column: 1,
+        });
+        let report = run_game_program_report(&program, &Default::default()).unwrap();
+        assert!(report.success && report.execution_completed);
+        let first = &report.live_energy_wait_receipts[0];
+        let second = &report.live_energy_wait_receipts[1];
+        assert_eq!(first.started_time_us, start);
+        assert_eq!(first.resumed_time_us, Some(resume));
+        assert_eq!(second.started_time_us, resume + 1_000_000);
+        assert_eq!(second.resumed_time_us, Some(resume + 1_000_000));
+        let last = report.hit_receipts.last().unwrap();
+        assert_eq!(last.command_index, Some(4));
+        assert_eq!(last.time_us, resume + 1_500_000);
+    }
+}
+
+#[test]
 fn live_energy_waits_reject_mixed_branches_and_out_of_order_gates() {
     let limits = ExecutionLimits::default();
     let mut invalid = sequential_energy_wait_program(2);

@@ -2,6 +2,19 @@ use super::*;
 use serde_json::json;
 
 #[test]
+fn action_timestamp_error_names_the_absolute_ceiling() {
+    let mut request = research_request();
+    request.relative_duration_us = 2_000_000;
+    request.absolute_limit_us = 3_000_000;
+    request.actions[0].set_timestamp_us(3_000_001);
+    let error = validate_game_request(&request, &Default::default()).unwrap_err();
+    assert!(
+        error.contains("timestamp 3000001 exceeds scenario horizon 3000000"),
+        "{error}"
+    );
+}
+
+#[test]
 fn explicit_burst_timing_controls_hits_and_switch_admission() {
     for (owner, hits) in [("adler", 10), ("aurelia", 6)] {
         let mut request = live_source_request(&format!(

@@ -155,6 +155,18 @@ fn compile(rotation: &str) -> CompiledScript {
 }
 
 #[test]
+fn victory_duration_query_uses_the_safety_limit_even_with_authored_duration() {
+    let source = PREFIX.replace("duration=20", "stop=victory duration=20");
+    let compiled =
+        compile_scenario(&format!("{source}wait(.duration);"), Default::default()).unwrap();
+    let request = compiled.request;
+    assert!(matches!(
+        request.actions[0],
+        GameActionCommand::Wait { duration_us, .. } if duration_us == request.absolute_limit_us
+    ));
+}
+
+#[test]
 fn rust_source_compilation_expands_exact_control_flow_and_keeps_source_locations() {
     let compiled = compile(
         "let n=0; for let i=0; i<4; i=i+1 { if i==1 {continue;} n=n+1; wait(0.1+0.2); } repeat n { mint attack; }",

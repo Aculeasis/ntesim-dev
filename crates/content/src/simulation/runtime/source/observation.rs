@@ -26,13 +26,10 @@ impl ExpressionContext for Observation<'_> {
                         "Field .duration is unavailable without a declared duration.".into(),
                     );
                 }
-                seconds(
-                    if self.options.stop == crate::simulation::GameStopPolicy::Victory {
-                        self.request.absolute_limit_us
-                    } else {
-                        self.request.relative_duration_us
-                    },
-                )
+                seconds(self.request.stop.script_duration_us(
+                    self.request.relative_duration_us,
+                    self.request.absolute_limit_us,
+                ))
             }
             [name, field] => match (name.as_str(), field.as_str()) {
                 ("actor", "energy") => self.energy(self.state.active_actor_index),

@@ -63,43 +63,16 @@ impl CompiledConfiguration {
     pub fn sample_incoming_for_seed(
         &self,
         seed: u64,
-        max_events: u64,
+        limits: &ExecutionLimits,
     ) -> Result<SeededIncoming, Diagnostic> {
-        let sampled = hurt::sample_hurt_events(
+        let (incoming, sources, bases) = assemble_damage(
             &self.hurt_declarations,
-            seed,
-            self.options.relative_duration_us,
             &self.authored_incoming,
-            max_events,
+            &self.options,
+            seed,
+            limits,
         )?;
-        let mut all = Vec::new();
-        for (event, loc) in sampled {
-            all.push((event, loc, None, None));
-        }
-        for inc in &self.authored_incoming {
-            all.push((
-                inc.event.clone(),
-                inc.loc.clone(),
-                inc.source_target,
-                inc.basis,
-            ));
-        }
-        all.sort_by_key(|(event, _, _, _)| event.timestamp_us);
-
-        let mut events = Vec::with_capacity(all.len());
-        let mut locations = Vec::with_capacity(all.len());
-        let mut sources = BTreeMap::new();
-        let mut bases = BTreeMap::new();
-        for (i, (event, loc, source_target, basis)) in all.into_iter().enumerate() {
-            if let Some(target) = source_target {
-                sources.insert(i, target);
-            }
-            if let Some(b) = basis {
-                bases.insert(i, b);
-            }
-            events.push(event);
-            locations.push(loc);
-        }
+        let (events, locations) = incoming.into_iter().unzip();
         Ok((events, locations, sources, bases))
     }
 }
@@ -148,27 +121,27 @@ pub fn compile_configuration(
     script: &Script,
     tables: &BTreeMap<String, Value>,
 ) -> Result<CompiledConfiguration, Vec<Diagnostic>> {
-    compile_configuration_with_event_limit(script, tables, ExecutionLimits::default().max_events)
+    compile_configuration_with_limits(script, tables, &ExecutionLimits::default())
 }
 
-pub(super) fn compile_configuration_with_event_limit(
+pub(super) fn compile_configuration_with_limits(
     script: &Script,
     tables: &BTreeMap<String, Value>,
-    max_events: u64,
+    limits: &ExecutionLimits,
 ) -> Result<CompiledConfiguration, Vec<Diagnostic>> {
     let diagnostics = validate_bindings(script);
     if !diagnostics.is_empty() {
         return Err(diagnostics);
     }
     let options = compile_options(script)?;
-    compile(script, tables, options, max_events).map_err(|error| vec![error])
+    compile(script, tables, options, limits).map_err(|error| vec![error])
 }
 
 fn compile(
     script: &Script,
     tables: &BTreeMap<String, Value>,
     options: CompiledOptions,
-    max_events: u64,
+    limits: &ExecutionLimits,
 ) -> Result<CompiledConfiguration, Diagnostic> {
     let start = script
         .options
@@ -318,8 +291,13 @@ fn compile(
         .map(|draft| draft.finish(tables, options.puka, team_has_three_elements))
         .collect::<Result<Vec<_>, _>>()?;
 
-    let (incoming_damage, incoming_dummy_sources, incoming_damage_basis) =
-        assemble_initial_damage(&hurt_declarations, &authored_incoming, &options, max_events)?;
+    let (incoming_damage, incoming_dummy_sources, incoming_damage_basis) = assemble_damage(
+        &hurt_declarations,
+        &authored_incoming,
+        &options,
+        options.seed,
+        limits,
+    )?;
 
     dummy_combat.sort_by_key(|e| e.timestamp_us());
     interrupt_events.sort_by_key(|e| e.timestamp_us);
@@ -343,18 +321,24 @@ fn compile(
     })
 }
 
-fn assemble_initial_damage(
+fn assemble_damage(
     hurt_declarations: &[CompiledHurtDeclaration],
     authored_incoming: &[CompiledIncomingEvent],
     options: &CompiledOptions,
-    max_events: u64,
+    seed: u64,
+    limits: &ExecutionLimits,
 ) -> Result<AssembledDamage, Diagnostic> {
+    // World time cannot advance beyond the absolute safety ceiling.
+    let horizon_us = options
+        .stop
+        .script_duration_us(options.relative_duration_us, limits.max_horizon_us)
+        .min(limits.max_horizon_us);
     let sampled_hurt = hurt::sample_hurt_events(
         hurt_declarations,
-        options.seed,
-        options.relative_duration_us,
+        seed,
+        horizon_us,
         authored_incoming,
-        max_events,
+        limits.max_events,
     )?;
     let mut all_damage = Vec::new();
     for (event, loc) in sampled_hurt {

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     SourceLocation,
-    configuration::{CompiledConfiguration, compile_configuration_with_event_limit},
+    configuration::{CompiledConfiguration, compile_configuration_with_limits},
     parse_nte,
     validation::Diagnostic,
 };
@@ -130,12 +130,12 @@ impl PartyInspection {
 pub(crate) fn prepare(
     source: &str,
 ) -> Result<(super::Script, CompiledConfiguration), Vec<Diagnostic>> {
-    prepare_with_event_limit(source, ExecutionLimits::default().max_events)
+    prepare_with_limits(source, &ExecutionLimits::default())
 }
 
-pub(crate) fn prepare_with_event_limit(
+pub(crate) fn prepare_with_limits(
     source: &str,
-    max_events: u64,
+    limits: &ExecutionLimits,
 ) -> Result<(super::Script, CompiledConfiguration), Vec<Diagnostic>> {
     let script = {
         #[cfg(feature = "performance-diagnostics")]
@@ -145,10 +145,10 @@ pub(crate) fn prepare_with_event_limit(
     let config = {
         #[cfg(feature = "performance-diagnostics")]
         let _span = crate::performance::Span::new("source.configuration");
-        compile_configuration_with_event_limit(
+        compile_configuration_with_limits(
             &script,
             ntesim_data::stat_projection::frozen_tables(),
-            max_events,
+            limits,
         )?
     };
     Ok((script, config))

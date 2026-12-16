@@ -251,14 +251,16 @@ impl PreparedExecution {
             }
         }
         self.queue.extend(ready);
-        let accumulated_delay = self
+        // A shorter branch can move the resume before the authored timestamp.
+        // Preserve the gap between gates from the actual resume.
+        let gap = next
+            .timestamp_us
+            .checked_sub(wait.instruction.timestamp_us)
+            .ok_or("live energy wait timestamps are out of order")?;
+        let next_time = self
             .state
             .current_time_us
-            .checked_sub(wait.instruction.timestamp_us)
-            .ok_or("live energy wait resumed before its authored timestamp")?;
-        let next_time = next
-            .timestamp_us
-            .checked_add(accumulated_delay)
+            .checked_add(gap)
             .ok_or("next live energy wait exceeds the supported clock range")?;
         self.seq += 1;
         self.queue

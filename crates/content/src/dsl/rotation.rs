@@ -144,7 +144,10 @@ impl<'a> RotationCompiler<'a> {
         let context = Context {
             scopes: &self.scopes,
             clock: self.clock,
-            duration: self.request.relative_duration_us,
+            duration: self.request.stop.script_duration_us(
+                self.request.relative_duration_us,
+                self.request.absolute_limit_us,
+            ),
         };
         self.evaluator
             .evaluate(expression, &context)

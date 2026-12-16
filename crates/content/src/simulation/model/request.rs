@@ -531,6 +531,17 @@ pub enum GameStopPolicy {
 }
 
 impl GameStopPolicy {
+    pub(crate) fn script_duration_us(
+        self,
+        relative_duration_us: u64,
+        absolute_limit_us: u64,
+    ) -> u64 {
+        match self {
+            Self::Time => relative_duration_us,
+            Self::Victory => absolute_limit_us,
+        }
+    }
+
     fn is_time(&self) -> bool {
         *self == Self::Time
     }

@@ -97,8 +97,7 @@ impl PreparedSourceScenario {
         source_limits: CompileLimits,
         limits: &ExecutionLimits,
     ) -> Result<Self, Vec<Diagnostic>> {
-        let (script, config) =
-            crate::dsl::inspection::prepare_with_event_limit(source, limits.max_events)?;
+        let (script, config) = crate::dsl::inspection::prepare_with_limits(source, limits)?;
         Self::from_configuration(source, config, source_limits, limits, &script)
             .map_err(|diagnostic| vec![diagnostic])
     }
@@ -420,7 +419,7 @@ impl PreparedSourceScenario {
         let incoming_locations = if seed != self.request.seed && self.config.has_stochastic_hurt() {
             let (events, locations, sources, bases) = self
                 .config
-                .sample_incoming_for_seed(seed, self.limits.max_events)
+                .sample_incoming_for_seed(seed, &self.limits)
                 .map_err(|diagnostic| {
                     format!(
                         "{} (line {}, column {})",
@@ -799,18 +798,16 @@ impl Trial<'_> {
             &self.packets,
             deadline.min(self.request.absolute_limit_us),
         )?;
-        if deadline > self.execution.state.current_time_us
+        let now = self.execution.state.current_time_us;
+        let absolute_limit = self.request.stop == crate::simulation::GameStopPolicy::Time
+            && now >= self.request.absolute_limit_us;
+        if (deadline > now || absolute_limit)
             && self.execution.success
             && !self.victory()
             && !self.time_completed()
         {
             self.failure_code = DiagnosticCode::Horizon;
             self.execution.execution_completed = false;
-            let absolute_limit = self.execution.state.current_time_us
-                >= self.request.absolute_limit_us
-                && self.request.stop == crate::simulation::GameStopPolicy::Time
-                && self.execution.state.mode_clock.relative_us()
-                    < self.request.relative_duration_us;
             if absolute_limit {
                 self.execution.limit_reached =
                     Some(crate::simulation::GameExecutionLimit::AbsoluteTime {
@@ -866,7 +863,7 @@ impl Trial<'_> {
                 .unwrap_or(self.request.absolute_limit_us)
                 .min(self.execution.stop_deadline(&self.request)?);
             self.advance(deadline)?;
-            if !self.execution.success || self.victory() {
+            if !self.execution.success || !self.execution.execution_completed || self.victory() {
                 break;
             }
             let available = self.execution.state.actors[actor]

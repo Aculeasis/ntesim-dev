@@ -2,7 +2,7 @@
 use super::{SourceScenarioReport, analysis::DamageAnalysis};
 use crate::dsl::{
     compiler::CompileLimits,
-    inspection::{InspectionRequest, PartyInspection},
+    inspection::{PartyInspection, prepare_with_limits},
 };
 use crate::execution::ExecutionLimits;
 use ntesim_contracts::{ENGINE_SOURCE_SHA256, ENGINE_VERSION, sha256};
@@ -114,12 +114,9 @@ impl SourceReportExport {
         }
         execution.report.validate_state_timeline()?;
         let damage = execution.report.damage_analysis()?;
-        let inspection = crate::dsl::inspection::inspect_response(&InspectionRequest {
-            source: execution.source.clone(),
-        });
-        let party = inspection
-            .party
-            .ok_or("export source configuration is invalid")?;
+        let (_, config) = prepare_with_limits(&execution.source, &execution_limits)
+            .map_err(|_| "export source configuration is invalid")?;
+        let party = PartyInspection::from_configuration(&config);
         for actor in &party.actors {
             actor
                 .build_decomposition

@@ -298,7 +298,7 @@ fn validate_actions(
         if t > request.absolute_limit_us {
             return Err(format!(
                 "action {i} timestamp {t} exceeds scenario horizon {}",
-                request.relative_duration_us
+                request.absolute_limit_us
             ));
         }
         prev_t = t;
