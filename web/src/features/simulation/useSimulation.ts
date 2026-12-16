@@ -95,13 +95,18 @@ export function useSimulation() {
     } catch (error) {
       const message = error instanceof Error && error.message ? error.message : errorMessage(error),
         cancelled = error instanceof SimulationCancelledError;
-      setState((old) => ({
-        ...old,
-        failedTrial: error instanceof SourceTrialError ? error.failure : old.failedTrial,
-        status: cancelled ? 'stopped' : 'failed',
-        failure: cancelled ? null : message,
-        stage: '',
-      }));
+      setState((old) => {
+        // The last UPDATE can reach Studio before Stop cancels the pending SUCCESS.
+        if (cancelled && old.result && !old.result.partial)
+          return { ...old, status: 'completed', progress: 100, stage: '' };
+        return {
+          ...old,
+          failedTrial: error instanceof SourceTrialError ? error.failure : old.failedTrial,
+          status: cancelled ? 'stopped' : 'failed',
+          failure: cancelled ? null : message,
+          stage: '',
+        };
+      });
     } finally {
       busy.current = false;
     }

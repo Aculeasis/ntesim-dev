@@ -135,6 +135,18 @@ export async function instrument(context) {
         ) {
           const a = window.__browserAudit;
           a.updates = [];
+          if (a.stopAtDelivery && message.type === "SIMULATE_NTE") {
+            // Click after the controller's listener handles the selected UPDATE.
+            const stop = ({ data }) => {
+              if (data.type !== "UPDATE") return;
+              if (a.stopAtDelivery === "last" && data.result.partial) return;
+              this.removeEventListener("message", stop);
+              a.stopClickedAt = performance.now();
+              document.querySelector("#stop-btn").click();
+              a.stopAtDelivery = null;
+            };
+            this.addEventListener("message", stop);
+          }
           if (a.corruptResume && message.payload.resume)
             message.payload.resume.compiled.engine_source_sha256 = "stale";
           if (a.failWithCancellationWord) {

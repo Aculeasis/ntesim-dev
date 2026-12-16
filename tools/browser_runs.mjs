@@ -180,18 +180,28 @@ export async function verifyTrialLifecycle({
   receipt.checks.push(
     "Team list busy protection and prior executed result identity",
   );
-  await source(page, small);
-  await page.locator("#run-btn").click();
-  await page.locator("#stop-btn").waitFor();
-  const stopStarted = performance.now();
-  await page.locator("#result-meta").waitFor({ state: "visible" });
-  await page.locator("#stop-btn").press("Enter");
+  const singleWorker = small.replace("options ", "options workers=1 ");
+  const stopAtDelivery = async (delivery) => {
+    await source(page, singleWorker);
+    await page.evaluate((at) => {
+      window.__browserAudit.stopAtDelivery = at;
+    }, delivery);
+    await page.locator("#run-btn").click();
+    await page.waitForFunction(
+      () =>
+        !window.__browserAudit.stopAtDelivery &&
+        !document.querySelector("#stop-btn"),
+    );
+  };
+  await stopAtDelivery("first");
   await page.waitForFunction(() =>
     document
       .querySelector("#run-status")
       ?.textContent.startsWith("Simulation stopped"),
   );
-  receipt.stop_latency_ms = performance.now() - stopStarted;
+  receipt.stop_latency_ms = await page.evaluate(
+    () => performance.now() - window.__browserAudit.stopClickedAt,
+  );
   const prefix = await exported(page);
   assert.ok(prefix.samples.length > 0 && prefix.samples.length < 1000);
   const workers = await page.evaluate(() => window.__browserAudit.workers);
@@ -206,7 +216,7 @@ export async function verifyTrialLifecycle({
   assert.equal(await resume.count(), 0);
   assert.deepEqual(resumed.samples, full.samples);
   assert.deepEqual(resumed.aggregate.metrics, full.aggregate.metrics);
-  assert.equal(resumed.source, small);
+  assert.equal(resumed.source, singleWorker);
   assert.ok(
     (await page.evaluate(() => window.__browserAudit.workers)) > workers,
   );
@@ -227,6 +237,16 @@ export async function verifyTrialLifecycle({
   await completed(page);
   assert.ok((await page.evaluate(() => window.__browserAudit.workers)) > warm);
   assert.deepEqual((await exported(page)).samples, full.samples);
+  // Stop can arrive after all trials have been delivered but before SUCCESS.
+  await stopAtDelivery("last");
+  const last = await exported(page);
+  assert.equal(last.cancelled, false);
+  assert.deepEqual(last.samples, full.samples);
+  await importReport(page, {
+    name: "complete.json",
+    buffer: Buffer.from(JSON.stringify(last)),
+  });
+  await completed(page);
   // Simulate a saved compiled artifact from stale assets without changing production code.
   // Reuse the verified incomplete prefix instead of racing another short run.
   const stalePrefix = structuredClone(prefix);
