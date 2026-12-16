@@ -116,7 +116,7 @@ QTE inherits `GA_QTEBase` immunity. Like `GA_Kuhara_UltraSkill`, it grants `Buff
 
 ## Rose Pact
 
-Normal's fifth stage, Skill contact and the second Blossom passive can plant
+Normal's fifth stage, the opening Skill hit and the second Blossom passive can plant
 a Seed. Each source–target pair has its own Pact. A live Seed or Bud keeps its
 clock and damage ledger on reapplication. A damage-immune living target can
 receive a Pact from a valid Normal or Skill contact.
@@ -150,7 +150,7 @@ Attachment bonus. The fixed Blossom follow-up receives only the Anima bonus.
 
 | Unlock | Combat model |
 | --- | --- |
-| Breakthrough 2 | A living Jiuyuan adds one original Vita Bud to each Blossom activation, bringing the activation to two and the party cap to six. |
+| Breakthrough 2 | A living Jiuyuan adds one original Vita Bud to each Blossom activation, bringing the activation to two and the party cap to six. The model keeps existing Buds on her defeat. The next activation replaces enough of the oldest originals to fit the current cap. |
 | Breakthrough 4 | A positive original or copied Pistil hit on a surviving target plants Jiuyuan's Seed or deals a separate 15% ATK Anima hit if she already owns a Pact there. The follow-up preserves the Pact. |
 | A1 | Adds 5% of base ATK per living target bound by her Pact, up to 15%. The bonus applies to her damage against any target. |
 | A2 | Doubles periodic Pact coefficients. Each Burst settlement heals living party members for 5% of the HP lost to that Pact's ticks and Pistil follow-ups so far, before healing modifiers. |

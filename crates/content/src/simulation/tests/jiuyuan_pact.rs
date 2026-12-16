@@ -149,6 +149,78 @@ fn jiuyuan_pact_reapplication_is_inert_and_a_dead_target_stops_its_train() {
 }
 
 #[test]
+fn jiuyuan_only_the_skill_opener_can_plant_a_new_pact() {
+    let run = |recast| {
+        let result = super::support::run_completed_source(&format!(
+            "options duration=35 crit=fixed;
+             jiuyuan char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
+             target hp=1000000000 def=0 resist%=0.2;
+             active jiuyuan; jiuyuan skill; wait_until({recast}us); jiuyuan skill;
+             wait_until(33); jiuyuan attack; wait_until(35);"
+        ));
+        super::assert_native_replay(&result);
+        let report = result.report;
+        let effect = |hit| &report.hit_metadata(hit).unwrap().packet.damage_effect_id;
+        let normal = report
+            .hit_receipts
+            .iter()
+            .find(|hit| effect(hit) == "GE_Player_Kuhara_Melee1_Damage")
+            .unwrap();
+        let ticks = report
+            .hit_receipts
+            .iter()
+            .filter(|hit| effect(hit) == "GE_Player_Kuhara_Seed_Damage")
+            .count();
+        let bound = report.final_target_states[0]
+            .statuses
+            .iter()
+            .any(|status| status.id == crate::characters::jiuyuan::pact::STATUS);
+        (ticks, bound, normal.rounded_damage)
+    };
+    // At 30s the opener lands exactly on the first Pact's last tick.
+    let control = run(28_000_000);
+    assert_eq!((control.0, control.1), (30, false));
+    assert_eq!(run(29_999_999), control);
+    for recast in [30_000_000, 30_000_001] {
+        let (ticks, bound, damage) = run(recast);
+        assert_eq!((ticks, bound), (34, true));
+        assert!(damage > control.2);
+    }
+}
+
+#[test]
+fn jiuyuan_defeat_drops_only_the_dead_targets_pact_even_on_the_opener() {
+    for hp in [1, 1500, 3000] {
+        let result = super::support::run_completed_source(&format!(
+            "options duration=4 crit=fixed;
+             jiuyuan char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
+             target hp={hp} def=0 resist%=0; target hp=1000000000 def=0 resist%=0;
+             active jiuyuan; jiuyuan skill; wait_until(4);"
+        ));
+        super::assert_native_replay(&result);
+        let report = result.report;
+        assert_eq!(report.final_target_states[0].hp_current, 0);
+        for (index, target) in report.final_target_states.iter().enumerate() {
+            let bound = target
+                .statuses
+                .iter()
+                .any(|status| status.id == crate::characters::jiuyuan::pact::STATUS);
+            assert_eq!(bound, index == 1, "initial HP {hp}, target {index}");
+        }
+        assert_eq!(
+            report
+                .hit_receipts
+                .iter()
+                .filter(|hit| hit.target_index == 1
+                    && report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                        == "GE_Player_Kuhara_Seed_Damage")
+                .count(),
+            3
+        );
+    }
+}
+
+#[test]
 fn jiuyuan_pact_immune_contacts_keep_the_train_and_source_death_removes_it() {
     let mut req = request();
     for target in &mut req.targets {

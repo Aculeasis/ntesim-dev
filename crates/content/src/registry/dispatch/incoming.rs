@@ -81,6 +81,7 @@ pub(crate) fn on_party_target_defeated(
     target: usize,
 ) -> Result<(), String> {
     crate::simulation::reactions::cancel_target_remora(ctx, target)?;
+    crate::characters::jiuyuan::pact::on_target_defeated(ctx, target);
     crate::characters::hathor::gaze::target_defeated(ctx, target)?;
     crate::characters::hathor::power::on_target_defeated(ctx, owner, target)?;
     crate::characters::chaos::warrant::on_party_defeat(ctx, owner, target)?;

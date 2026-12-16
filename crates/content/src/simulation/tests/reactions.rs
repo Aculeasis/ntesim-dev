@@ -170,6 +170,38 @@ fn temperance_refresh_updates_only_the_drawn_status_and_uses_world_expiry() {
 }
 
 #[test]
+fn blossom_next_birth_obeys_the_live_cap_after_jiuyuan_falls() {
+    for (death, expected) in [
+        (5_499_999, [0, 4, 10, 5]),
+        (5_500_000, [0, 4, 10, 5]),
+        (5_500_001, [0, 10, 10, 10]),
+    ] {
+        let result = super::support::run_completed_source(&format!(
+            "options duration=17 crit=fixed;
+             jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+             hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+             zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+             target hp=1000000000 def=0 resist%=0;
+             incoming jiuyuan at={death}us damage=1000000;
+             active jiuyuan; hotori swap; wait_until(2.5); mint swap;
+             wait_until(5.5); zero swap; wait_until(17);"
+        ));
+        super::assert_native_replay(&result);
+        let report = result.report;
+        let mut counts = [0; 4];
+        for hit in &report.hit_receipts {
+            if report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == "ntesim.reaction.blossom"
+            {
+                counts[hit.actor_index] += 1;
+            }
+        }
+        assert_eq!(counts, expected, "defeat at {death}");
+    }
+}
+
+#[test]
 fn blossom_pistils_explode_with_captured_owner_intensity() {
     // COSMOS + NATURE pair: actor 0 carries a full Cycle pool and pays it.
     let mut req = request(&[(0, "character:1046", 100, 0), (1, "character:1019", 0, 600)]);

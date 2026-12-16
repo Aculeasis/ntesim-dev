@@ -329,10 +329,10 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn before_hit(ctx: &mut HitContext<'_>) -> Result<(), String> {
-    // When Secrets Take Shape binds the target on its final hit. The shared
-    // Melee action also owns earlier stages, aimed/branch/plunge and Pact packets;
-    // matching the action alone would incorrectly apply or refresh their Pact.
-    let applies_pact = (ctx.ability_id == "GA_Kuhara_Skill")
+    // Only the Skill opener and final Normal plant a Pact. Later Skill
+    // packets can land after a Pact that blocked the opener has closed.
+    let applies_pact = (ctx.ability_id == "GA_Kuhara_Skill"
+        && ctx.damage_effect_id == "GE_Player_Kuhara_Skill1_Damage")
         || (ctx.ability_id == "GA_Kuhara_Melee"
             && ctx.damage_effect_id == "GE_Player_Kuhara_Melee5_Damage");
     if applies_pact
@@ -352,8 +352,11 @@ pub(crate) fn before_hit(ctx: &mut HitContext<'_>) -> Result<(), String> {
         } else {
             Default::default()
         };
-        let duration = { super::pact::NATURAL_DURATION_US + 200_000 };
-        ctx.refresh_status(super::pact::STATUS, duration, reductions)?;
+        ctx.refresh_status(
+            super::pact::STATUS,
+            super::pact::STATUS_DURATION_US,
+            reductions,
+        )?;
     }
     Ok(())
 }

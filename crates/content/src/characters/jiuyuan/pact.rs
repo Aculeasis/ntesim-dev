@@ -11,6 +11,7 @@ pub(crate) const NATURAL_DURATION_US: u64 = 30_000_000;
 pub(crate) const STATUS: &str = "jiuyuan.rose_pact";
 const PERIOD_US: u64 = 1_000_000;
 const CLOSING_US: u64 = 200_000;
+pub(super) const STATUS_DURATION_US: u64 = NATURAL_DURATION_US + CLOSING_US;
 const SETTLEMENT_TARGET_CAP: usize = 30;
 const SEED: &str = "GE_Player_Kuhara_Seed_Damage";
 const END: &str = "GE_Player_Kuhara_BudEnd_Damage";
@@ -267,7 +268,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, application: Application) -> 
             target_index,
             id: STATUS.into(),
             now_us: ctx.state.mode_clock.relative_us(),
-            duration_us: NATURAL_DURATION_US + CLOSING_US,
+            duration_us: STATUS_DURATION_US,
             reductions,
         },
     )?;
@@ -696,6 +697,46 @@ pub(crate) fn is_packet(effect: &str) -> bool {
     matches!(effect, SEED | END | BOOM | PISTIL_FOLLOWUP)
 }
 
+fn cancel_pacts(ctx: &mut CallbackContext<'_>, owner: usize, target: Option<usize>) {
+    use crate::callbacks::ContentEvent::*;
+    ctx.queue.retain_raw(|_, event| {
+        let GameEventData::Content(content) = &event.data else {
+            return true;
+        };
+        let (source, recipient) = match content {
+            JiuyuanPactApply(application) => (application.actor_index, application.target_index),
+            JiuyuanPactTick {
+                actor_index,
+                target_index,
+                ..
+            }
+            | JiuyuanPactClose {
+                actor_index,
+                target_index,
+                ..
+            } => (*actor_index, *target_index),
+            _ => return true,
+        };
+        source != owner || target.is_some_and(|target| target != recipient)
+    });
+}
+
+pub(crate) fn on_target_defeated(ctx: &mut CallbackContext<'_>, target: usize) {
+    for owner in 0..ctx.state.actors.len() {
+        if let crate::characters::RuntimeState::Jiuyuan(jiuyuan) =
+            &mut ctx.state.actors[owner].character
+        {
+            // A lethal planting hit has already applied its pre-hit status,
+            // even though its PactApply callback has not run yet.
+            jiuyuan.pacts.remove(&target);
+            ctx.state
+                .buffs
+                .remove_owned_target_buff(STATUS, "character:1055", owner, target);
+            cancel_pacts(ctx, owner, Some(target));
+        }
+    }
+}
+
 pub(crate) fn on_defeat(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
     if ctx.request.actors[owner].character_id == "character:1055" {
         ctx.state.actors[owner]
@@ -706,6 +747,7 @@ pub(crate) fn on_defeat(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(
         ctx.state
             .buffs
             .remove_owned_buff(STATUS, "character:1055", owner);
+        cancel_pacts(ctx, owner, None);
     }
     Ok(())
 }

@@ -32,18 +32,10 @@ pub(in crate::simulation) fn create_blossom(
     let bud_cap = bud_policy.bud_cap;
     let num_buds = bud_policy.num_buds;
     for _ in 0..num_buds {
-        // A fourth bud (or seventh under B2) replaces the oldest; its pending emissions are spent.
-        if ctx.state.reactions.buds.len() >= bud_cap
-            && let Some(oldest) = ctx
-                .state
-                .reactions
-                .buds
-                .iter()
-                .enumerate()
-                .min_by_key(|(index, bud)| (bud.id, *index))
-                .map(|(index, _)| index)
-        {
-            let removed = ctx.state.reactions.buds.remove(oldest);
+        // Birth order is preserved. Losing Jiuyuan's B2 can leave several
+        // originals above the current cap before this activation.
+        while ctx.state.reactions.buds.len() >= bud_cap {
+            let removed = ctx.state.reactions.buds.remove(0);
             ctx.queue.retain_raw(|_, event| {
                 !matches!(
                     &event.data,
