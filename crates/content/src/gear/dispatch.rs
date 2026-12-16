@@ -138,12 +138,6 @@ pub(crate) fn on_research_cast(ctx: &mut CastContext<'_>) -> Result<(), String> 
 }
 
 fn dispatch_cast(ctx: &mut CastContext<'_>, defer_skill: bool) -> Result<(), String> {
-    if let Some(packet) = ctx.packet_metadata
-        && let Some(kit) = crate::registry::lookup_kit(&ctx.config.character_id)
-        && !kit.triggers_gear_cast(ctx.ability_id, &packet.damage_effect_id)
-    {
-        return Ok(());
-    }
     crate::sets::hp_suit::on_cast(ctx)?;
     crate::weapons::be_happy::on_cast(ctx)?;
     crate::weapons::nakupeda::on_cast(ctx)?;

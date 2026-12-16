@@ -293,6 +293,48 @@ fn lacrimosa_rider_requires_normal_input_and_sleep_in_returns_to_morning_tomato(
 }
 
 #[test]
+fn lacrimosa_rider_slam_does_not_count_as_another_skill_for_allies() {
+    let result = super::support::run_completed_source(
+        "options duration=24 crit=fixed;
+        zero char lvl=80/80 awakening=[] talent=8,8,8 qte=8 start_energy=100;
+        zero add weapon=fork_time refine=1;
+        lacrimosa char lvl=80/80 awakening=[] talent=8,8,8 qte=8
+            +params=[start_energy=0, technique=rider];
+        iroi char lvl=80/80 awakening=[2] talent=8,8,8 qte=8;
+        target hp=1000000000 def=0 resist%=0;
+        active zero; zero skill; wait_until(4.501079); lacrimosa swap;
+        lacrimosa skill[window=attack], attack; wait_until(10); zero swap;
+        zero burst; wait(26);",
+    );
+    // Spin grants one stack. The optional Normal is admitted at 5s, just as
+    // Iroi A2 becomes ready again. Only the two Zero casts trigger assists.
+    let bonus = result
+        .report
+        .buff_catalog
+        .iter()
+        .find(|buff| buff.id == "marching_beyond_time.ultimate_crit")
+        .unwrap();
+    assert_eq!(
+        bonus.stat_modifiers["ultimate_crit_damage_bonus"],
+        Ratio {
+            numerator: 8,
+            denominator: 25
+        }
+    );
+    let assists: Vec<_> = result
+        .report
+        .trace
+        .iter()
+        .filter(|event| event.event_kind == "iroi_a2_assist")
+        .map(|event| event.time_us)
+        .collect();
+    assert!(
+        matches!(assists.as_slice(), [first, second] if *first < 5_000_000 && *second > 10_000_000)
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn lacrimosa_rider_stops_accepting_slam_before_spin_recovery() {
     let press = |delay| {
         gift_source(

@@ -252,7 +252,7 @@ impl CharacterKit for Kit {
     fn cast_buff_duration(&self, config: &GameActorConfig, ability: &str) -> Option<u64> {
         super::buff_duration(&config.awakening, ability)
     }
-    fn triggers_gear_cast(&self, ability: &str, effect: &str) -> bool {
+    fn triggers_cast_effects(&self, ability: &str, effect: &str) -> bool {
         !super::gift::is_slam(ability, effect)
     }
 }

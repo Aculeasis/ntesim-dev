@@ -503,7 +503,10 @@ pub(super) fn admit_ability(
         queue,
         sequence: seq,
     };
-    if cmd.utility.is_none() {
+    let triggers_cast = cmd.utility.is_none()
+        && crate::registry::lookup_kit(&actor_config.character_id)
+            .is_none_or(|kit| kit.triggers_cast_effects(&cmd.ability_id, &cmd.damage_effect_id));
+    if triggers_cast {
         if research_packet {
             crate::gear::on_research_cast(&mut cast_ctx)?;
         } else {
@@ -514,7 +517,7 @@ pub(super) fn admit_ability(
         crate::registry::on_cast(&mut cast_ctx)?;
     }
 
-    finish_admission(ctx, command_index, &cmd, metadata, origin)?;
+    finish_admission(ctx, command_index, &cmd, metadata, origin, triggers_cast)?;
     Ok(None)
 }
 
@@ -524,6 +527,7 @@ fn finish_admission(
     cmd: &AdmittedInvocation,
     metadata: &super::metadata::SharedPacketMetadata,
     origin: AdmissionOrigin,
+    triggers_cast: bool,
 ) -> Result<(), String> {
     let request = ctx.request;
     let state = &mut *ctx.state;
@@ -540,7 +544,7 @@ fn finish_admission(
             &cmd.ability_id,
             &cmd.damage_effect_id,
         )?;
-        if cmd.utility.is_none() {
+        if triggers_cast {
             crate::characters::team::observe_admission(
                 request,
                 state,
@@ -572,7 +576,7 @@ fn finish_admission(
             ),
         ));
     }
-    if cmd.utility.is_some() {
+    if !triggers_cast {
         return Ok(());
     }
     crate::gear::observe_team_admission(

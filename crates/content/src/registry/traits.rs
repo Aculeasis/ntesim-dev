@@ -839,7 +839,9 @@ pub(crate) trait CharacterKit: Sync + ActionPolicy + FieldPolicy + EnergyPolicy 
     ) -> Result<Option<crate::runtime_api::NovaEndEffect>, String> {
         Ok(None)
     }
-    fn triggers_gear_cast(&self, _ability: &str, _effect: &str) -> bool {
+    /// An owner may route a follow-up through an existing ability without
+    /// starting another cast for equipment, allies or recording.
+    fn triggers_cast_effects(&self, _ability: &str, _effect: &str) -> bool {
         true
     }
     fn menacing_gaze(&self) -> Option<crate::runtime_api::GazeSetter> {
