@@ -155,3 +155,81 @@ fn replacement_scorch_captures_the_new_owners_team_bonus() {
         tick.non_crit_damage.mul(with_blackbird).unwrap()
     );
 }
+
+#[test]
+fn off_field_reactions_use_the_damage_owners_weapon_and_shared_world_cooldown() {
+    use ntesim_core::kernel::timing::ClockDomain;
+    for (owner, partner, arc, event, timer, tick, icd) in [
+        (
+            "adler",
+            "lacrimosa",
+            "knightcandy",
+            "knight_candy_crit_stack",
+            "knight_candy",
+            2_970_000,
+            300_000,
+        ),
+        (
+            "sakiri",
+            "lacrimosa",
+            "demonblade",
+            "demon_blade_crit_stack",
+            "demon_blade",
+            990_000,
+            300_000,
+        ),
+        (
+            "zero",
+            "mint",
+            "bitgame",
+            "bit_game_off_field_stack",
+            "bit_game.off_field",
+            2_000_000,
+            2_000_000,
+        ),
+        (
+            "haniel",
+            "lacrimosa",
+            "bitgame",
+            "bit_game_off_field_stack",
+            "bit_game.off_field",
+            5_000_000,
+            2_000_000,
+        ),
+    ] {
+        // With seed 42 the third Scorch tick is Adler's first critical hit.
+        let result = run_completed_source(&format!(
+            "options duration={tick}us crit=random seed=42;
+            {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+            {partner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            {owner} add stats ci=600; {owner} add weapon=fork_{arc} refine=1;
+            target hp=100000000 def=0 resist%=0 original_atk=1000;
+            active {owner}; {partner} swap; wait(6);"
+        ));
+        let report = &result.report;
+        let grants: Vec<_> = report
+            .trace
+            .iter()
+            .filter(|e| e.event_kind == event)
+            .map(|e| e.time_us)
+            .collect();
+        assert_eq!(grants, [tick], "{owner}");
+        let catalog = report.timer_catalog.as_ref().unwrap();
+        let timers = report
+            .state_timeline
+            .iter()
+            .rev()
+            .find_map(|frame| frame.timers.as_ref())
+            .unwrap();
+        assert!(
+            timers.iter().any(|entry| {
+                let def = &catalog[entry.timer_def_id];
+                def.owner == Some(0)
+                    && def.key == format!("proc:{timer}")
+                    && def.clock_basis == ClockDomain::World
+                    && entry.expires_at_us == tick + icd
+            }),
+            "{owner}"
+        );
+    }
+}

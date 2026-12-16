@@ -341,9 +341,12 @@ pub(crate) fn on_hit(
     crate::weapons::yaodao::on_hit(ctx)
 }
 
-/// Reaction packets have no native skill category or action admission.
-pub(crate) fn on_reaction_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    crate::weapons::rose::on_hit(ctx)
+/// Only wearer effects that need no native skill category or action admission.
+pub(crate) fn on_reaction_hit(ctx: &mut CastContext<'_>, critical: bool) -> Result<(), String> {
+    crate::weapons::rose::on_hit(ctx)?;
+    crate::weapons::knight_candy::on_hit(ctx, critical)?;
+    crate::weapons::demon_blade::on_hit(ctx)?;
+    crate::weapons::bit_game::on_hit(ctx)
 }
 
 pub(crate) fn on_hp_loss_hit(

@@ -239,7 +239,8 @@ pub(in crate::simulation) fn on_hp_damage(
         ctx.hits.len() - 1,
         command_index,
         &metadata,
-        !damage_exact.is_zero(),
+        damage_exact,
+        false,
     )?;
     if vitals.hp() == 0 {
         super::damage::on_target_defeated(ctx, actor_index, target_index)?;

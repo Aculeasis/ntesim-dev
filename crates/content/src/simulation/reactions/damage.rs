@@ -215,28 +215,33 @@ pub(in crate::simulation) fn reaction_metadata(
     })
 }
 
-/// A connected hit can round to zero HP loss. Only the latter gates team sets.
+/// Wearer effects use exact damage. Team sets require HP loss after rounding.
 pub(super) fn observe_hit(
     ctx: &mut EventContext<'_>,
     hit_index: usize,
     command_index: usize,
     metadata: &ActionPacketMetadata,
-    connected: bool,
+    damage: ExactFraction,
+    critical: bool,
 ) -> Result<(), String> {
     let hit = &ctx.hits[hit_index];
     let actor_index = hit.actor_index;
     let target_index = hit.target_index;
-    if connected && ctx.state.actors[actor_index].hp > 0 {
-        crate::gear::on_reaction_hit(&mut ctx.equipment_hit(
-            command_index,
-            actor_index,
-            target_index,
-            &metadata.action.ability_id,
-            metadata,
-        ))?;
+    let time_us = hit.time_us;
+    let applied_hp_loss = hit.applied_hp_loss;
+    if !damage.is_zero() && ctx.state.actors[actor_index].hp > 0 {
+        crate::gear::on_reaction_hit(
+            &mut ctx.equipment_hit(
+                command_index,
+                actor_index,
+                target_index,
+                &metadata.action.ability_id,
+                metadata,
+            ),
+            critical,
+        )?;
     }
-    let hit = &ctx.hits[hit_index];
-    if hit.applied_hp_loss == 0 {
+    if applied_hp_loss == 0 {
         return Ok(());
     }
     let mut callback = crate::runtime_api::CallbackContext {
@@ -247,7 +252,7 @@ pub(super) fn observe_hit(
         trace: ctx.trace,
     };
     crate::registry::observe_cycle_hit(&mut callback, hit_index, ctx.hits)?;
-    crate::gear::on_team_hit(&mut callback, actor_index, &metadata.packet, hit.time_us)
+    crate::gear::on_team_hit(&mut callback, actor_index, &metadata.packet, time_us)
 }
 
 /// Shared trace identity for ordinary and triggered reaction damage.
@@ -443,7 +448,8 @@ pub(super) fn settle_damage(
         parent_hit_index,
         snapshot.command_index,
         metadata,
-        !damage.is_zero(),
+        damage,
+        critical,
     )?;
     if outcome.died {
         on_target_defeated(ctx, snapshot.owner_index, target_index)?;
