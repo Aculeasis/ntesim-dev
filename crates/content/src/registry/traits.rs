@@ -665,6 +665,14 @@ pub(crate) trait CharacterKit: Sync + ActionPolicy + FieldPolicy + EnergyPolicy 
     fn observes_vitals(&self, _request: &GameScenarioRequest, _config: &GameActorConfig) -> bool {
         false
     }
+    /// Restart intrinsic timers only when a defeated body actually regains HP.
+    fn on_revive(
+        &self,
+        _ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        _owner: usize,
+    ) -> Result<(), String> {
+        Ok(())
+    }
     fn on_vitals_changed(
         &self,
         _ctx: &mut crate::runtime_api::CallbackContext<'_>,

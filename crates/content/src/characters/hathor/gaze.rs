@@ -164,7 +164,7 @@ pub(super) fn initialize_owner(
             target_index,
             in_proximity,
         } = event
-            && *timestamp_us <= ctx.state.current_time_us
+            && *timestamp_us <= ctx.state.mode_clock.relative_us()
         {
             proximity[*target_index] = *in_proximity;
         }

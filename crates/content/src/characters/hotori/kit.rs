@@ -215,17 +215,15 @@ impl EnergyPolicy for Kit {
 }
 
 impl CharacterKit for Kit {
-    fn observes_vitals(&self, _request: &GameScenarioRequest, config: &GameActorConfig) -> bool {
-        config.character_id == "character:1052"
-    }
-    fn on_vitals_changed(
+    fn on_revive(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
-        changes: &[crate::simulation::vitals::HpChange],
-        _trigger: crate::simulation::GameCausalTrigger,
     ) -> Result<(), String> {
-        super::timepiece::on_vitals_changed(ctx, owner, changes)
+        super::timepiece::on_revive(ctx, owner)
+    }
+    fn observes_vitals(&self, _request: &GameScenarioRequest, config: &GameActorConfig) -> bool {
+        config.character_id == "character:1052"
     }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         super::skill::on_cast(ctx)

@@ -260,6 +260,13 @@ impl EnergyPolicy for Kit {
 }
 
 impl CharacterKit for Kit {
+    fn on_revive(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+    ) -> Result<(), String> {
+        super::combat_passives::arm_passive(ctx, owner)
+    }
     fn active_dot_effects(&self, actor: &ActorRuntime, target: usize, now: u64) -> usize {
         super::vile_ash::active_trains(actor, target, now).count()
     }

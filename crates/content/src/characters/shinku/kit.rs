@@ -241,6 +241,17 @@ impl EnergyPolicy for Kit {
 }
 
 impl CharacterKit for Kit {
+    fn on_revive(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+    ) -> Result<(), String> {
+        // Non-A3 starts its clock through the ordinary field entry.
+        if ctx.request.actors[owner].awakening.has_effect(3) {
+            super::passive::initialize_combat(ctx, owner)?;
+        }
+        Ok(())
+    }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         super::skill::on_cast(ctx)
     }

@@ -433,3 +433,112 @@ fn baicang_defeat_cancels_bless_damage_and_healing_even_before_revival() {
         assert_native_replay(&result);
     }
 }
+
+fn fallen_owner(name: &str, nodes: &str, actions: &str) -> String {
+    party(
+        &format!("{IROI} {name} char lvl=80/80 awakening={nodes} talent=8,8,8 qte=8 start_hp=100;"),
+        &format!("incoming {name} at=100ms damage=100;"),
+        &format!(
+            "wait(300ms); iroi burst; wait_until(6); set iroi.res.cycle=0; {name} swap; {actions}"
+        ),
+    )
+}
+
+#[test]
+fn ivory_revival_restores_hathor_gaze_before_held_skill() {
+    let result = run(&fallen_owner(
+        "hathor",
+        "0",
+        "hathor skill[hold=1]; wait(3);",
+    ));
+    completed(&result);
+    assert!(result.report.incoming_damage_receipts[0].defeated);
+    assert!(result.report.trace.iter().any(|e| {
+        e.event_kind == "hathor_gaze"
+            && e.data.as_ref().and_then(|d| d.mark.as_deref()) == Some("enhanced")
+    }));
+    assert_native_replay(&result);
+}
+
+#[test]
+fn ivory_revival_restarts_zankous_permanent_delusion_before_any_cast() {
+    let result = run(&fallen_owner("zankou", "[1,3]", "wait(2200ms);"));
+    completed(&result);
+    assert!(result.report.incoming_damage_receipts[0].defeated);
+    let trace = &result.report.trace;
+    let heals: Vec<_> = trace
+        .iter()
+        .filter(|e| e.event_kind == "zankou_a3_heal")
+        .map(|e| e.time_us)
+        .collect();
+    assert_eq!(heals, [7_000_000, 8_000_000]);
+    assert_native_replay(&result);
+}
+
+#[test]
+fn ivory_revival_restarts_shinku_watch_after_defeat() {
+    let result = run(&fallen_owner(
+        "shinku",
+        "[3]",
+        "wait(3200ms);
+         if !.shinku.menacing_gaze.active || .shinku.res.menacing_gaze!=1 {let fail=1/0;}",
+    ));
+    completed(&result);
+    assert!(result.report.incoming_damage_receipts[0].defeated);
+    assert_native_replay(&result);
+}
+
+#[test]
+fn voluntary_regression_does_not_restart_hathors_proximity() {
+    let result = run(&party(
+        &format!("{IROI} hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8;"),
+        "",
+        &format!("{REVIVE} hathor swap; wait(6);"),
+    ));
+    completed(&result);
+    let deadlines: Vec<_> = result
+        .report
+        .trace
+        .iter()
+        .filter(|e| {
+            e.event_kind == "hathor_gaze_deadline"
+                && e.data.as_ref().and_then(|d| d.mark.as_deref()) == Some("proximity")
+        })
+        .map(|e| e.time_us)
+        .collect();
+    assert_eq!(deadlines.first(), Some(&0));
+    let entry = result
+        .report
+        .trace
+        .iter()
+        .find(|e| e.event_kind == "switch_actor")
+        .unwrap()
+        .time_us;
+    assert!(!deadlines.contains(&entry));
+}
+
+#[test]
+fn renewed_proximity_uses_only_world_observations_available_at_revival() {
+    // At 6 s absolute the initial cinematic leaves World at 1.995253 s.
+    // The dummy is outside range until World 3 s, then needs all five seconds.
+    let result = run(&party(
+        &format!("{IROI} hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_hp=100;"),
+        "incoming hathor at=100ms damage=100;
+        dummy proximity at=100ms in_proximity=false target=t0;
+        dummy proximity at=3 in_proximity=true target=t0;",
+        "wait(300ms); iroi burst; wait_until(6); set iroi.res.cycle=0; hathor swap; wait(7);",
+    ));
+    completed(&result);
+    let applications: Vec<_> = result
+        .report
+        .trace
+        .iter()
+        .filter(|e| {
+            e.event_kind == "hathor_gaze"
+                && e.data.as_ref().and_then(|d| d.action.as_deref()) == Some("applied")
+        })
+        .map(|e| e.time_us)
+        .collect();
+    assert_eq!(applications, [12_004_747]);
+    assert_native_replay(&result);
+}

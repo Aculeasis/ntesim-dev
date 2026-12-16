@@ -264,6 +264,20 @@ impl EnergyPolicy for Kit {
 }
 
 impl CharacterKit for Kit {
+    fn on_revive(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        owner: usize,
+    ) -> Result<(), String> {
+        if !ctx.state.actors[owner]
+            .character
+            .hathor_mut()?
+            .out_of_combat
+        {
+            super::gaze::initialize_owner(ctx, owner, "ActionAdmission")?;
+        }
+        Ok(())
+    }
     fn initialize(
         &self,
         req: &GameScenarioRequest,

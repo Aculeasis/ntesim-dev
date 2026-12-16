@@ -914,22 +914,10 @@ pub(crate) fn defeat(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), 
     )
 }
 
-pub(crate) fn on_vitals_changed(
-    ctx: &mut CallbackContext<'_>,
-    owner: usize,
-    changes: &[crate::simulation::vitals::HpChange],
-) -> Result<(), String> {
-    if ctx.request.actors[owner].character_id != "character:1052" {
-        return Ok(());
-    }
-    let Some(change) = changes.iter().find(|change| change.actor_index == owner) else {
-        return Ok(());
-    };
-    if change.before == 0 && change.after > 0 {
-        let state = ctx.state.actors[owner].character.hotori_mut()?;
-        state.timepiece.settle_to(ctx.state.current_time_us)?;
-        state.timepiece.passive = true;
-    }
+pub(crate) fn on_revive(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
+    let state = ctx.state.actors[owner].character.hotori_mut()?;
+    state.timepiece.settle_to(ctx.state.current_time_us)?;
+    state.timepiece.passive = true;
     Ok(())
 }
 

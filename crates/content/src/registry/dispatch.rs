@@ -241,6 +241,12 @@ pub(crate) fn on_vitals_changed(
 ) -> Result<(), String> {
     for owner in 0..ctx.request.actors.len() {
         if let Some(kit) = lookup_kit(&ctx.request.actors[owner].character_id) {
+            if changes
+                .iter()
+                .any(|change| change.actor_index == owner && change.before == 0 && change.after > 0)
+            {
+                kit.on_revive(ctx, owner)?;
+            }
             kit.on_vitals_changed(ctx, owner, changes, trigger)?;
         }
     }

@@ -54,21 +54,47 @@ fn delusion(actor: &crate::simulation::state::ActorRuntime, now: u64) -> bool {
     matches!(&actor.character,crate::characters::RuntimeState::Zankou(s) if actor.hp>0 && (s.a1 || s.delusion_until_us>now))
 }
 pub(crate) fn arm_heal(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    if !ctx.config.awakening.has_effect(3)
-        || !delusion(ctx.actor, ctx.time_us)
-        || ctx.actor.character.zankou_mut()?.healing_next_us.is_some()
+    schedule_heal(
+        ctx.request,
+        ctx.actor,
+        ctx.actor_index,
+        ctx.time_us,
+        ctx.queue,
+        ctx.sequence,
+    )
+}
+
+pub(crate) fn arm_passive(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
+    schedule_heal(
+        ctx.request,
+        &mut ctx.state.actors[owner],
+        owner,
+        ctx.state.current_time_us,
+        ctx.queue,
+        ctx.sequence,
+    )
+}
+
+fn schedule_heal(
+    request: &crate::simulation::GameScenarioRequest,
+    actor: &mut crate::simulation::state::ActorRuntime,
+    owner: usize,
+    now: u64,
+    queue: &mut crate::simulation::timer_queue::EventQueue,
+    sequence: &mut u64,
+) -> Result<(), String> {
+    if !request.actors[owner].awakening.has_effect(3)
+        || !delusion(actor, now)
+        || actor.character.zankou_mut()?.healing_next_us.is_some()
     {
         return Ok(());
     }
-    let at = ctx
-        .time_us
-        .checked_add(1_000_000)
-        .ok_or("Zankou heal overflow")?;
-    if at > ctx.request.absolute_limit_us {
+    let at = now.checked_add(1_000_000).ok_or("Zankou heal overflow")?;
+    if at > request.absolute_limit_us {
         return Ok(());
     }
-    ctx.actor.character.zankou_mut()?.healing_next_us = Some(at);
-    push(ctx.queue, ctx.sequence, ctx.actor_index, at)
+    actor.character.zankou_mut()?.healing_next_us = Some(at);
+    push(queue, sequence, owner, at)
 }
 pub(crate) fn initialize(ctx: &mut CallbackContext<'_>) -> Result<(), String> {
     for (owner, config) in ctx.request.actors.iter().enumerate() {
@@ -104,16 +130,7 @@ pub(crate) fn initialize(ctx: &mut CallbackContext<'_>) -> Result<(), String> {
                 )
                 .map_err(|e| format!("Zankou A5 modifier: {e:?}"))?;
         }
-        if config.awakening.has_effect(3)
-            && delusion(&ctx.state.actors[owner], 0)
-            && ctx.request.absolute_limit_us >= 1_000_000
-        {
-            ctx.state.actors[owner]
-                .character
-                .zankou_mut()?
-                .healing_next_us = Some(1_000_000);
-            push(ctx.queue, ctx.sequence, owner, 1_000_000)?;
-        }
+        arm_passive(ctx, owner)?;
     }
     Ok(())
 }
@@ -174,15 +191,7 @@ pub(crate) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
             ..Default::default()
         }),
     });
-    let at = now.checked_add(1_000_000).ok_or("Zankou heal overflow")?;
-    if at > ctx.request.absolute_limit_us {
-        return Ok(());
-    }
-    ctx.state.actors[owner]
-        .character
-        .zankou_mut()?
-        .healing_next_us = Some(at);
-    push(ctx.queue, ctx.sequence, owner, at)
+    arm_passive(ctx, owner)
 }
 pub(crate) fn armor_pressure(
     ctx: &mut CallbackContext<'_>,
