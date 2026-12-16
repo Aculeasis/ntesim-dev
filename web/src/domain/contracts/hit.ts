@@ -46,6 +46,7 @@ export interface DamageInspection {
 }
 
 export interface HitReceipt {
+  cast_instance?: number;
   parent_hit_index?: number;
   autonomous_event_index?: number;
   control_applications?: ControlApplication[];

@@ -30,6 +30,11 @@ Serde serializers see the same human-readable representation as JSON. Typed i128
 
 ### 2.2 Actions and clients
 
+Hits retain their original command for source navigation. Replay compares the
+optional `cast_instance` within a command, actor and ability to distinguish
+Hotori's playback and separate Nova generations. This number is opaque.
+Delayed hits keep the instance of the cast that created their effect.
+
 Admitted Arc player-input receipts include an optional resolved `ability_id`.
 Delayed weapon hits can use this actual input parent alongside the ordinary
 ability ledger. Clients check command, owner, ability and nonfuture admission

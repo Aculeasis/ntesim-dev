@@ -4,7 +4,7 @@ use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::ExactFraction;
 use crate::simulation::NativeScalingStat;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
-use crate::simulation::metadata::{ActionMetadata, ActionPacketMetadata};
+use crate::simulation::metadata::ActionPacketMetadata;
 use ntesim_core::execution::CausalPriority;
 
 pub(crate) const NATURAL_DURATION_US: u64 = 30_000_000;
@@ -66,27 +66,9 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
     let coordinate = normal_coordinate(ctx.config)?;
-    let seed = project(
-        ctx.request,
-        ctx.config,
-        Some(ctx.action_metadata),
-        SEED,
-        coordinate,
-    )?;
-    let end = project(
-        ctx.request,
-        ctx.config,
-        Some(ctx.action_metadata),
-        END,
-        coordinate,
-    )?;
-    let bud_boom = project(
-        ctx.request,
-        ctx.config,
-        Some(ctx.action_metadata),
-        BOOM,
-        coordinate,
-    )?;
+    let seed = project(ctx.request, ctx.config, Some(ctx), SEED, coordinate)?;
+    let end = project(ctx.request, ctx.config, Some(ctx), END, coordinate)?;
+    let bud_boom = project(ctx.request, ctx.config, Some(ctx), BOOM, coordinate)?;
     let recipients = if ctx.ability_id == "GA_Kuhara_Skill" {
         super::recipients(ctx, super::BOX_CAP)
     } else {
@@ -130,7 +112,7 @@ fn normal_coordinate(config: &crate::simulation::GameActorConfig) -> Result<u32,
 fn project(
     request: &crate::simulation::GameScenarioRequest,
     config: &crate::simulation::GameActorConfig,
-    action: Option<&std::sync::Arc<ActionMetadata>>,
+    cast: Option<&CastContext<'_>>,
     effect: &str,
     coordinate: u32,
 ) -> Result<Packet, String> {
@@ -154,14 +136,8 @@ fn project(
             .ok_or("Pact A2 coefficient overflow")?;
     }
     let scaling = coeff.scaling_stat;
-    let metadata = std::sync::Arc::new(if let Some(action) = action {
-        crate::simulation::metadata::resolve_packet_for_action(
-            &request.content_id,
-            tables,
-            &config.character_id,
-            action,
-            effect,
-        )?
+    let metadata = std::sync::Arc::new(if let Some(cast) = cast {
+        cast.child_packet_metadata(effect)?
     } else {
         crate::simulation::metadata::resolve_requested_action_packet(
             &request.content_id,

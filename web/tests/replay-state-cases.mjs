@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createReplay } from '../src/domain/replay/model.ts';
+import { castHits } from '../src/domain/replay/damage.ts';
 import { applyActorDelta, buffAt } from '../src/domain/reports/timeline-fold.ts';
 import { actionMarker } from '../src/features/playback/RotationLanes';
 import { ReplayStage } from '../src/features/playback/ReplayStage.tsx';
@@ -180,6 +181,34 @@ export function checkReplayStateValidation(request, report) {
     ).charge_remainder,
     undefined,
   );
+}
+
+export function checkCastGroups(presetId, report, events, hits) {
+  const metadata = (e) => report.metadata_catalog[e.hit.metadata_id];
+  if (presetId === 'hotori-blossom') {
+    const skill = 'GA_Female046_Skill';
+    const dispatch = report.trace.find(
+      (t) => t.event_kind === 'hotori_replay_dispatch' && t.data.ability_id === skill,
+    );
+    const first = hits.find((e) => metadata(e).action.ability_id === skill);
+    const both = hits.filter(
+      (e) =>
+        e.hit.command_index === first.hit.command_index && metadata(e).action.ability_id === skill,
+    );
+    const original = both.filter((e) => e.time < dispatch.time_us);
+    const playback = both.filter((e) => e.time >= dispatch.time_us);
+    assert.deepEqual([original.length, playback.length], [5, 5]);
+    for (const group of [original, playback]) {
+      assert.deepEqual(castHits(events, report, group.at(-1)), group);
+    }
+  }
+  if (presetId === 'blackbird-nova') {
+    const novas = hits.filter(
+      (e) => metadata(e).packet.damage_effect_id === 'ntesim.reaction.nova',
+    );
+    assert.equal(novas[0].hit.command_index, novas[1].hit.command_index);
+    for (const e of novas.slice(0, 2)) assert.deepEqual(castHits(events, report, e), [e]);
+  }
 }
 
 export function checkStudioReplayValidation(presetId, execution) {

@@ -19,7 +19,6 @@ const SHADER_EXTENSION: u64 = 2_000_000;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct EchoSource {
     action: OwnedAction,
-    playback: bool,
     basic_coordinate: usize,
     target: usize,
 }
@@ -40,7 +39,6 @@ impl EchoSource {
         )?;
         Ok(Self {
             action: OwnedAction::capture(ctx)?,
-            playback: ctx.is_playback(),
             basic_coordinate: coordinate as usize,
             target: ctx.target_index,
         })
@@ -52,23 +50,11 @@ impl EchoSource {
         owner: usize,
         effect: &str,
     ) -> Result<(), String> {
-        // An Echo uses its own activity and lifetime clocks. Restore the
-        // spawning cast only for the hit it emits on either callback.
-        if self.playback {
-            ctx.queue.begin_replay(PauseOwner {
-                owner,
-                generation: self.action.command() as u64,
-            })?;
-        }
-        let result = self.action.with_cast(ctx, owner, self.target, |cast| {
+        self.action.with_cast(ctx, owner, self.target, |cast| {
             cast.native_array_index = Some(self.basic_coordinate);
             cast.schedule_native_aoe_group(effect, cast.time_us)?;
             Ok(())
-        });
-        if self.playback {
-            ctx.queue.end_replay();
-        }
-        result
+        })
     }
 }
 

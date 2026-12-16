@@ -34,6 +34,7 @@ fn finish_metadata(finish: &FinishDamage, zero: ExactFraction) -> ActionPacketMe
         }
         .into(),
         binding: ActionPacketBinding {
+            retained_playback: false,
             energy_group_id: None,
             kind: ActionPacketBindingKind::OwnerChild,
             initiating_ability_id: finish.ability_id.into(),
@@ -109,6 +110,7 @@ pub(super) fn after_hit(
         || None,
         || HitDetails {
             active_actor_index: ctx.state.active_actor_index,
+            cast_instance: None,
             damage_base_override: None,
             control_applications: Vec::new(),
             break_contribution: None,

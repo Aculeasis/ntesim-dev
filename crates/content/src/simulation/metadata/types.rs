@@ -325,6 +325,10 @@ pub enum ActionPacketBindingKind {
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct ActionPacketBinding {
+    /// Owner effects on independent clocks keep their originating cast after
+    /// the replay montage ends. This belongs to the delivery, not the catalog.
+    #[serde(skip)]
+    pub(crate) retained_playback: bool,
     pub kind: ActionPacketBindingKind,
     pub initiating_ability_id: String,
     pub packet_ga_name: Option<String>,

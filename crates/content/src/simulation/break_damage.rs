@@ -249,6 +249,7 @@ pub(super) fn settle(
         || Some(super::hit_history::DamageRoll::Fixed),
         || HitDetails {
             active_actor_index: ctx.state.active_actor_index,
+            cast_instance: None,
             damage_base_override: None,
             control_applications: Vec::new(),
             break_contribution: Some(packet.contribution),

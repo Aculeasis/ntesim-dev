@@ -44,6 +44,7 @@ pub(super) fn packet(element: &str) -> Result<ActionPacketMetadata, String> {
         }
         .into(),
         binding: ActionPacketBinding {
+            retained_playback: false,
             energy_group_id: None,
             kind: ActionPacketBindingKind::OwnerChild,
             initiating_ability_id: "ntesim.break".into(),

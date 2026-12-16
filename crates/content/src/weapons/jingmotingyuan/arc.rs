@@ -220,6 +220,7 @@ fn metadata(effect: &str) -> ActionPacketMetadata {
         }
         .into(),
         binding: ActionPacketBinding {
+            retained_playback: false,
             energy_group_id: None,
             kind: ActionPacketBindingKind::OwnerChild,
             initiating_ability_id: ABILITY.into(),

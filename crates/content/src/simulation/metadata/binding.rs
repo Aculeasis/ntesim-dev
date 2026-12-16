@@ -69,6 +69,7 @@ pub(super) fn resolve_action_packet_binding(
 ) -> Result<ActionPacketBinding, String> {
     let native_ga_name = native_packet.ga_name.as_deref();
     let make = |kind, provenance| ActionPacketBinding {
+        retained_playback: false,
         kind,
         energy_group_id: None,
         initiating_ability_id: initiating_ability_id.to_owned(),

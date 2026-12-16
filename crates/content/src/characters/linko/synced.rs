@@ -203,6 +203,7 @@ fn schedule(
         .into(),
         packet: packet.into(),
         binding: ActionPacketBinding {
+            retained_playback: false,
             energy_group_id: energy_group,
             kind: ActionPacketBindingKind::NativeDirect,
             initiating_ability_id: ability.clone(),

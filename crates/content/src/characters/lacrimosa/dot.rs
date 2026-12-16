@@ -111,7 +111,7 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
         ctx.config,
         ctx.action_metadata,
         ctx.actor_index,
-        ctx.command_index,
+        ctx.queue.cast_id(ctx.actor_index, ctx.command_index),
         coordinate,
     )?;
     crate::runtime_api::increment_sequence(ctx.sequence)?;
@@ -240,7 +240,7 @@ impl NightmareApplication {
         config: &crate::simulation::GameActorConfig,
         action: &crate::simulation::metadata::ActionMetadata,
         actor_index: usize,
-        command_index: usize,
+        cast: crate::simulation::timer_queue::CastId,
         coordinate: usize,
     ) -> Result<Self, String> {
         use crate::simulation::metadata::{
@@ -275,7 +275,7 @@ impl NightmareApplication {
         let provenance = Some(MetadataProvenance::Modeled);
         Ok(Self {
             actor_index,
-            command_index,
+            command_index: cast.command_index,
             duration_us,
             per_stack_ratio: coefficient.rate,
             scaling_stat: coefficient.scaling_stat,
@@ -283,6 +283,7 @@ impl NightmareApplication {
                 action: action.clone().into(),
                 packet: packet.into(),
                 binding: ActionPacketBinding {
+                    retained_playback: cast.playback,
                     energy_group_id: None,
                     kind: ActionPacketBindingKind::OwnerChild,
                     initiating_ability_id: action.ability_id.clone(),

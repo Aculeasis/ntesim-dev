@@ -401,6 +401,7 @@ fn schedule_an_hun_zhou_two(
         action: action_meta.into(),
         packet: packet.into(),
         binding: crate::simulation::metadata::ActionPacketBinding {
+            retained_playback: false,
             energy_group_id: None,
             kind: crate::simulation::metadata::ActionPacketBindingKind::NativeDirect,
             initiating_ability_id: "GA_lacrimosa_Passive_1".into(),

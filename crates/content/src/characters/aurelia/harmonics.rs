@@ -96,6 +96,7 @@ pub(crate) fn deliver_harmonics_hit(
         action: action.into(),
         packet: packet.into(),
         binding: crate::simulation::metadata::ActionPacketBinding {
+            retained_playback: false,
             kind: crate::simulation::metadata::ActionPacketBindingKind::OwnerChild,
             initiating_ability_id: "GA_Mitsuki070_Passive_1".into(),
             packet_ga_name: ga_name,

@@ -197,6 +197,7 @@ fn emit(
         .into(),
         packet: packet.into(),
         binding: ActionPacketBinding {
+            retained_playback: false,
             kind: ActionPacketBindingKind::OwnerChild,
             initiating_ability_id: ability.into(),
             packet_ga_name: ga_name,

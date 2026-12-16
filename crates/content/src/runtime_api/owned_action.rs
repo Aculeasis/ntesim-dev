@@ -1,20 +1,22 @@
 //! Retained admitted identity/talent for later owner packets, without stat snapshots.
 use super::{CallbackContext, CastContext};
 use crate::simulation::metadata::ActionMetadata;
+use crate::simulation::timer_queue::CastId;
+use ntesim_core::kernel::timing::PauseOwner;
 use std::sync::Arc;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct OwnedAction {
-    command: usize,
+    cast: CastId,
     coordinate: usize,
     action: Arc<ActionMetadata>,
 }
 impl OwnedAction {
     pub(crate) fn command(&self) -> usize {
-        self.command
+        self.cast.command_index
     }
     pub(crate) fn capture(ctx: &CastContext<'_>) -> Result<Self, String> {
         Ok(Self {
-            command: ctx.command_index,
+            cast: ctx.queue.cast_id(ctx.actor_index, ctx.command_index),
             coordinate: ctx
                 .native_array_index
                 .ok_or("Owned packet needs a native talent coordinate")?,
@@ -31,7 +33,7 @@ impl OwnedAction {
         let now = ctx.state.current_time_us;
         let mut cast = CastContext {
             origins: &mut ctx.state.origins,
-            command_index: self.command,
+            command_index: self.command(),
             native_array_index: Some(self.coordinate),
             config: &ctx.request.actors[owner],
             request: ctx.request,
@@ -52,6 +54,17 @@ impl OwnedAction {
             queue: ctx.queue,
             sequence: ctx.sequence,
         };
-        apply(&mut cast)
+        // A summon can fire after its producing montage has ended. Its own
+        // clock is independent, but the packets it emits belong to that cast.
+        if !self.cast.playback || cast.is_playback() {
+            return apply(&mut cast);
+        }
+        cast.queue.begin_replay(PauseOwner {
+            owner,
+            generation: self.command() as u64,
+        })?;
+        let result = apply(&mut cast);
+        cast.queue.end_replay();
+        result
     }
 }

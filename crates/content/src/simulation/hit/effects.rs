@@ -102,6 +102,7 @@ pub(super) fn apply_damage(
         },
         || HitDetails {
             active_actor_index: state.active_actor_index,
+            cast_instance: (delivery.playback || metadata.binding.retained_playback).then_some(1),
             damage_base_override: calculated.damage_base_override,
             control_applications: Vec::new(),
             break_contribution: None,

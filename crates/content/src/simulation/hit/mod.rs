@@ -24,6 +24,7 @@ pub(super) struct HitIdentity {
 struct HitDelivery {
     identity: HitIdentity,
     original_support: Option<usize>,
+    playback: bool,
     ability_id: String,
     damage_effect_id: String,
     atk_rate: crate::formula::Ratio,
@@ -46,16 +47,17 @@ pub(super) fn settle(
         identity.actor_index,
         &mut metadata,
     );
-    let original_support = (metadata.action.input_role
-        == Some(super::metadata::InputActionRole::Qte)
-        && !ctx
-            .queue
-            .cast_id(identity.actor_index, identity.command_index)
-            .playback)
-        .then_some(identity.command_index);
+    let playback = ctx
+        .queue
+        .cast_id(identity.actor_index, identity.command_index)
+        .playback;
+    let original_support =
+        (metadata.action.input_role == Some(super::metadata::InputActionRole::Qte) && !playback)
+            .then_some(identity.command_index);
     let delivery = HitDelivery {
         identity,
         original_support,
+        playback,
         ability_id,
         damage_effect_id,
         atk_rate,

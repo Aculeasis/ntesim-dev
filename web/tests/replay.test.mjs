@@ -22,6 +22,7 @@ import { SCRIPT_PRESETS } from '../src/domain/presets';
 import { checkReplayClocks } from './replay-clock-cases.mjs';
 import { checkReplayPrograms } from './replay-program-cases.mjs';
 import {
+  checkCastGroups,
   checkJumpControl,
   checkSharedSwitch,
   checkReplayMeters,
@@ -280,6 +281,7 @@ for (const preset of SCRIPT_PRESETS) {
   }
   if (preset.id === 'baicang-scorch') checkSharedSwitch(execution, playback);
   const hits = playback.events.filter((e) => e.hit);
+  checkCastGroups(preset.id, execution.report, playback.events, hits);
   if (hits.length) {
     const best = hits.reduce((a, b) =>
       BigInt(a.hit.rounded_damage) >= BigInt(b.hit.rounded_damage) ? a : b,

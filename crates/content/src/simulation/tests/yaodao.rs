@@ -209,6 +209,7 @@ fn parry_action_packet(tagged: bool) -> ActionPacketMetadata {
         .into(),
         packet: packet.into(),
         binding: ActionPacketBinding {
+            retained_playback: false,
             energy_group_id: None,
             kind: ActionPacketBindingKind::ResearchDeclared,
             initiating_ability_id: "test-parry".into(),

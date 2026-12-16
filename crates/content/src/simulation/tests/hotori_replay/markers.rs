@@ -71,6 +71,9 @@ fn adler_replay_captures_fresh_karma_and_preserves_the_old_spread() {
     let release = 30_183_333;
     // The first 20 recipients restart at release +0.99 World seconds. The
     // spread outside the cap retains both the old phase and the old multiplier.
+    assert_ne!(hits[0].cast_instance, hits[1].cast_instance);
+    assert_eq!(first(0, release).cast_instance, hits[1].cast_instance);
+    assert_eq!(first(20, release).cast_instance, hits[0].cast_instance);
     assert_eq!(
         (first(0, release).time_us, first(0, release).rounded_damage),
         (31_173_333, 239)
@@ -83,6 +86,32 @@ fn adler_replay_captures_fresh_karma_and_preserves_the_old_spread() {
         (30_726_845, 334)
     );
     super::super::assert_native_replay(&result);
+}
+
+#[test]
+fn replay_keeps_pact_ticks_with_the_cast_that_planted_the_seed() {
+    // At 12 s the original Pact continues across playback. At 38 s its
+    // natural end has passed and the replay plants a second Pact.
+    for (burst, expected) in [(12, [37, 6]), (38, [37, 37])] {
+        let run = run_completed_source(&format!(
+            "options duration=88 seed=42 crit=fixed;
+            hotori char lvl=80/80 awakening=[3] talent=8,8,8 qte=8;
+            jiuyuan char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            target lvl=80 hp=1000000000 def=1080 resist%=0.2 boss=true;
+            active hotori; hotori skill; wait_until(2); jiuyuan swap; jiuyuan skill;
+            wait_until(7); hotori swap; wait_until({burst}); hotori burst; wait(100);"
+        ));
+        let mut counts = [0; 2];
+        for hit in &run.report.hit_receipts {
+            if hit.actor_index == 1 {
+                assert_eq!(hit.command_index, Some(3));
+                counts[usize::from(hit.cast_instance.is_some())] += 1;
+            }
+        }
+        // Six direct contacts, plus 30 ticks and one end hit for each Pact.
+        assert_eq!(counts, expected);
+        super::super::assert_native_replay(&run);
+    }
 }
 
 #[test]

@@ -540,6 +540,24 @@ fn exe_gets_a_fresh_stack_allowance_for_a_replayed_hootie_after_expiry() {
         .map(|event| event.data.as_ref().unwrap().stacks.unwrap())
         .collect();
     assert_eq!(stacks, [1, 2, 3, 4]);
+    let ensembles: Vec<_> = result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| {
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Haniel_Skill2_Damage"
+        })
+        .collect();
+    assert_eq!(ensembles.len(), 4);
+    assert_eq!(ensembles[0].cast_instance, ensembles[1].cast_instance);
+    assert_eq!(ensembles[2].cast_instance, ensembles[3].cast_instance);
+    assert_ne!(ensembles[0].cast_instance, ensembles[2].cast_instance);
     crate::simulation::tests::assert_native_replay(&result);
 }
 

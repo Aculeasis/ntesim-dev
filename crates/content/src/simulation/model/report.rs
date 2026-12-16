@@ -584,6 +584,10 @@ pub struct GameBuffStateSummary {
 pub struct GameHitReceipt {
     /// Captured at settlement, independently of damage ownership or cast time.
     pub active_actor_index: usize,
+    /// Distinguishes repeated executions under the same command, actor and
+    /// ability. Compare for equality only. Ordinary casts omit this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cast_instance: Option<u64>,
     /// Earlier settled hit causing this same-owner/target damage follow-up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_hit_index: Option<usize>,

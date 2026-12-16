@@ -42,6 +42,7 @@ pub(crate) struct ConnectedHit<'a> {
 
 pub(super) struct HitDetails {
     pub active_actor_index: usize,
+    pub cast_instance: Option<u64>,
     pub damage_base_override: Option<ExactFraction>,
     pub control_applications: Vec<GameControlApplication>,
     pub break_contribution: Option<GameBreakContribution>,
@@ -105,7 +106,11 @@ impl HitHistory {
         detail: impl FnOnce() -> HitDetails,
     ) {
         if let Some(receipts) = &mut self.receipts {
-            receipts.push(detail().into_receipt(&hit, metadata));
+            let mut receipt = detail().into_receipt(&hit, metadata);
+            if let Some(parent) = hit.parent_hit_index {
+                receipt.cast_instance = receipts[parent].cast_instance;
+            }
+            receipts.push(receipt);
         }
         if let Some(group) = &mut self.group
             && roll().and_then(|rule| group.settle(&hit, rule)).is_none()
@@ -145,6 +150,7 @@ impl HitDetails {
         let detail = self;
         GameHitReceipt {
             active_actor_index: detail.active_actor_index,
+            cast_instance: detail.cast_instance,
             parent_hit_index: hit.parent_hit_index,
             damage_base_override: detail.damage_base_override,
             autonomous_event_index: hit.autonomous_event_index,

@@ -200,6 +200,7 @@ pub(in crate::simulation) fn on_hp_damage(
         || Some(crate::simulation::hit_history::DamageRoll::Hexed { factor: h_ci }),
         || HitDetails {
             active_actor_index: ctx.state.active_actor_index,
+            cast_instance: None,
             damage_base_override: None,
             control_applications: Vec::new(),
             // Follow the damage parent, including Support/Cycle participants;

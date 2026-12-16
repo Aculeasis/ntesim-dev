@@ -476,12 +476,14 @@ impl CastContext<'_> {
         &self,
         damage_effect_id: &str,
     ) -> Result<crate::simulation::metadata::ActionPacketMetadata, String> {
-        crate::simulation::metadata::resolve_packet_for_action(
+        let mut metadata = crate::simulation::metadata::resolve_packet_for_action(
             &self.request.content_id,
             ntesim_data::skill_levels::frozen::tables(),
             &self.config.character_id,
             self.action_metadata,
             damage_effect_id,
-        )
+        )?;
+        metadata.binding.retained_playback = self.is_playback();
+        Ok(metadata)
     }
 }

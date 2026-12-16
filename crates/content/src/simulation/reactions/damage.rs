@@ -206,6 +206,7 @@ pub(in crate::simulation) fn reaction_metadata(
         }
         .into(),
         binding: ActionPacketBinding {
+            retained_playback: false,
             energy_group_id: None,
             kind: ActionPacketBindingKind::OwnerChild,
             initiating_ability_id: REACTION_SOURCE.into(),
@@ -418,6 +419,7 @@ pub(super) fn settle_damage(
         },
         || HitDetails {
             active_actor_index: ctx.state.active_actor_index,
+            cast_instance: trace_data.nova_generation,
             damage_base_override: None,
             control_applications: Vec::new(),
             break_contribution: None,

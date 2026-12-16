@@ -50,6 +50,7 @@ export function castHits(events: ReplayEvent[], report: ScenarioReport, selected
       other &&
       other.actor_index === hit.actor_index &&
       other.command_index === hit.command_index &&
+      other.cast_instance === hit.cast_instance &&
       other.autonomous_event_index === hit.autonomous_event_index &&
       other.switch_origin?.kind === hit.switch_origin?.kind &&
       other.break_contribution?.generation === hit.break_contribution?.generation &&
