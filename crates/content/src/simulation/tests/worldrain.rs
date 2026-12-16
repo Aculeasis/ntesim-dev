@@ -93,7 +93,7 @@ fn worldrain_uses_packet_source_and_element_in_the_additive_damage_zone() {
 #[test]
 fn worldrain_delayed_hit_retains_wearer_eligibility_after_switching() {
     let source = "
-        options duration=5 crit=fixed;
+        options stop=victory crit=fixed;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=0;
         zero add weapon=fork_worldrain refine=1;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;

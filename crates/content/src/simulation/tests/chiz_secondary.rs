@@ -100,7 +100,7 @@ fn chiz_dodge_followups_use_the_reached_direction_and_critical_montage() {
 #[test]
 fn source_chiz_back_dodge_projects_skill_at_the_ordinary_montage_gate() {
     let result = crate::simulation::PreparedSourceScenario::new(
-        "options duration=4 stamina_capacity=100 initial_stamina=100
+        "options stop=victory stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
         chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active chiz;

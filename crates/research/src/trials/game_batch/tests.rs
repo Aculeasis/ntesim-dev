@@ -2,15 +2,15 @@ use super::*;
 
 #[test]
 fn game_batch_completion_uses_stop_outcome_instead_of_pending_effect_counts() {
-    for (options, hp, pending) in [
-        ("duration=5", 100_000_000, false),
-        ("duration=5 stop=victory", 1, true),
-        ("duration=5 stop=victory", 100_000_000, true),
+    for (options, hp, pending, tail) in [
+        ("duration=5", 100_000_000, false, "wait(20);"),
+        ("duration=5 stop=victory", 1, true, ""),
+        ("duration=5 stop=victory", 100_000_000, true, ""),
     ] {
         let source = format!(
             "options {options} iteration=1 crit=random;
             hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
-            target hp={hp} def=0 resist%=0; active hotori; hotori burst;"
+            target hp={hp} def=0 resist%=0; active hotori; hotori burst; {tail}"
         );
         let trial = crate::simulation::PreparedSourceScenario::new(
             &source,

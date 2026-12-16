@@ -10,3 +10,4 @@ active edgar;
 edgar attack:5; mint swap;
 wait_until(10); edgar swap; edgar attack:5; mint swap;
 wait_until(20); edgar swap; edgar attack:5; mint swap;
+while .time < .duration { wait(.duration - .time); }

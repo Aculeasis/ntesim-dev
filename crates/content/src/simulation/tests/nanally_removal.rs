@@ -175,7 +175,7 @@ fn nanally_removal_preserves_a5_and_underboss_without_admitting_an_extra_cat_gro
 
 #[test]
 fn nanally_removal_field_exit_restores_the_original_cooldown_query_without_resetting_it() {
-    let source = "options duration=20 crit=random;
+    let source = "options stop=victory crit=random;
         nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=1080 resist%=0; active nanally;

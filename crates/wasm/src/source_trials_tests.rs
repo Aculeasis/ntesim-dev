@@ -6,8 +6,12 @@ fn call(action: &str, payload: Value) -> Result<Value, String> {
 }
 
 fn compiled(rotation: &str) -> Value {
+    compiled_with_options("stop=victory", rotation)
+}
+
+fn compiled_with_options(options: &str, rotation: &str) -> Value {
     let source = format!(
-        "options duration=10 iteration=3 crit=random; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; {rotation}"
+        "options {options} iteration=3 crit=random; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; {rotation}"
     );
     let response = ntesim_content::dsl::source::compile_response(
         &ntesim_content::dsl::compiler::SourceRequest {
@@ -114,6 +118,18 @@ fn chunks_preserve_native_live_reports_seeds_statistics_and_admission_failures()
     assert!(call("step_source_trials", json!({"offset":0,"count":1})).is_err());
     assert!(call("start_source_trials", json!({})).is_err());
     assert!(call("step_source_trials", json!({"offset":0,"count":1})).is_err());
+
+    let early = compiled_with_options("duration=10", "wait(4);");
+    call("start_source_trials", early).unwrap();
+    let failed = call("step_source_trials", json!({"offset":0,"count":1})).unwrap();
+    assert_eq!(failed["failure"]["diagnostic"]["code"], "rotation_ended");
+    assert!(
+        failed["failure"]["diagnostic"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("6s remaining")
+    );
+    assert!(failed["samples_delta"].as_array().unwrap().is_empty());
 
     // On the real compile/start path, a warm prepared program must not make
     // the original source text a substitute for validating the artifact.

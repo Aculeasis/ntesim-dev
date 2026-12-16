@@ -13,3 +13,4 @@ repeat 7 { edgar attack:5; }
 # Normal packets refill energy. Each Skill grants a new Key after Burst consumes it.
 wait_until(55); edgar skill; wait(0.2); edgar burst; wait(1.5);
 mint swap;
+while .time < .duration { wait(.duration - .time); }

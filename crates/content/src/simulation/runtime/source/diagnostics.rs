@@ -1,8 +1,100 @@
 //! Preserve structured causes and dynamic occurrence identity without parsing messages.
+use super::super::stopping::combat_seconds;
 use super::*;
-use crate::simulation::SourceFailureContext;
+use crate::simulation::{ExactFraction, GameAdmissionReason, SourceFailureContext};
+
+fn amount(value: ExactFraction) -> String {
+    if value.denominator == 1 {
+        value.numerator.to_string()
+    } else {
+        format!("{}/{}", value.numerator, value.denominator)
+    }
+}
 
 impl Trial<'_> {
+    pub(super) fn end_rotation(&mut self) {
+        self.request.source_exhausted = true;
+        if self.request.stop == crate::simulation::GameStopPolicy::Time {
+            let elapsed = self.execution.state.mode_clock.relative_us();
+            let duration = self.request.relative_duration_us;
+            self.fail(Diagnostic {
+                code: DiagnosticCode::RotationEnded,
+                loc: self.occurrences.last().map_or_else(
+                    || self.program.options_location.clone(),
+                    |last| last.loc.clone(),
+                ),
+                message: format!(
+                    "Rotation ended at {}s of {}s on the relative clock ({}s remaining). Extend the rotation, add an explicit wait or use stop=victory.",
+                    combat_seconds(elapsed),
+                    combat_seconds(duration),
+                    combat_seconds(duration - elapsed),
+                ),
+            });
+        }
+    }
+
+    pub(super) fn combat_time(&self, absolute: u64) -> String {
+        let time = combat_seconds(absolute);
+        let relative = self.execution.state.mode_clock.relative_us();
+        if relative == absolute {
+            format!("{time}s")
+        } else {
+            format!("{time}s absolute ({}s relative)", combat_seconds(relative))
+        }
+    }
+
+    pub(super) fn describe_rejection(&mut self, actor: usize, action: &str, loc: &SourceLocation) {
+        let rejected = self
+            .execution
+            .rejected_action
+            .as_ref()
+            .expect("rejected input");
+        // A rejected switch names the intended incoming actor in the script.
+        let actor = &self.program.config.actors[actor].name;
+        let clock = self.combat_time(rejected.time_us);
+        let detail = match rejected.reason {
+            GameAdmissionReason::Cooldown { until_us } => format!(
+                "On cooldown for another {}s.",
+                combat_seconds(until_us.saturating_sub(rejected.time_us))
+            ),
+            GameAdmissionReason::Recovery { until_us } => format!(
+                "Input locked for another {}s.",
+                combat_seconds(until_us.saturating_sub(rejected.time_us))
+            ),
+            GameAdmissionReason::Energy {
+                required,
+                available,
+            } => format!(
+                "Insufficient energy. {available} available, {required} required ({} missing).",
+                required.saturating_sub(available)
+            ),
+            GameAdmissionReason::Stamina {
+                required,
+                available,
+            } => {
+                let deficit = required
+                    .sub(available)
+                    .map(|v| format!(" ({} missing)", amount(v)))
+                    .unwrap_or_default();
+                format!(
+                    "Insufficient stamina. {} available, {} required{deficit}.",
+                    amount(available),
+                    amount(required)
+                )
+            }
+            _ => self
+                .execution
+                .halt_diagnostic
+                .clone()
+                .unwrap_or_else(|| "Input rejected.".into()),
+        };
+        self.diagnostic = Some(Diagnostic {
+            code: DiagnosticCode::Admission,
+            message: format!("{actor} {action} failed at {clock}. {detail}"),
+            loc: loc.clone(),
+        });
+    }
+
     pub(super) fn retain_source_halt(&mut self) {
         if self.execution.rejected_action.is_some() {
             return;

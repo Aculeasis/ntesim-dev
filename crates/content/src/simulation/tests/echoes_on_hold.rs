@@ -578,7 +578,7 @@ fn echoes_on_hold_counts_native_off_field_packets_once_per_fanout() {
     use crate::characters::haniel::hootie::{ENSEMBLE, EXTRA, SYMPHONY};
 
     let source = "
-        options iteration=1 duration=35 crit=fixed;
+        options iteration=1 stop=victory crit=fixed;
         haniel char lvl=80/80 awakening=4 talent=1,8,10 qte=8 start_energy=120;
         haniel add weapon=fork_elyms refine=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;

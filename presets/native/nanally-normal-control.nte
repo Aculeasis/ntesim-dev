@@ -8,3 +8,4 @@ if .time!=5.337783 {wait(99);}
 wait_until(10);
 repeat 5 {nanally attack; wait(0);}
 if .time!=15.337783 {wait(99);}
+while .time < .duration { wait(.duration - .time); }

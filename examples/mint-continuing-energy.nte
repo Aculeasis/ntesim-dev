@@ -15,3 +15,4 @@ mint attack:5;
 mint burst;
 wait(3);
 mint attack:5;
+while .time < .duration { wait(.duration - .time); }

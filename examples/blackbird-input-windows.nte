@@ -16,3 +16,4 @@ repeat 2 {
     blackbird attack[hold=200ms,window=hold];
     blackbird attack[hold=200ms];
 }
+while .time < .duration { wait(.duration - .time); }

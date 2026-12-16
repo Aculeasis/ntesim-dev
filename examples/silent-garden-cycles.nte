@@ -15,3 +15,4 @@ wait_until(25); baicang arc; repeat 5 {baicang attack; wait(0);}
 # One chain step lands outside the second stack's window before the peer returns.
 wait_until(31); baicang attack;
 wait_until(50); mint swap; repeat 5 {mint attack; wait(0);}
+while .time < .duration { wait(.duration - .time); }

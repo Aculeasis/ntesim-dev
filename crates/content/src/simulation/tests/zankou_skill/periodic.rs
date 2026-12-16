@@ -49,7 +49,7 @@ fn spread_preserves_four_carriers_and_the_original_nightmare_owner_without_recur
         zankou char lvl=80/80 awakening=[4] talent=1,1,1 qte=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
         active adler; adler skill; lacrimosa swap; lacrimosa skill; zankou swap;
-        zankou burst; zankou skill; zankou attack;";
+        zankou burst; zankou skill; zankou attack; wait(.duration);";
     let result = crate::simulation::PreparedSourceScenario::new(
         source,
         Default::default(),
@@ -89,7 +89,7 @@ fn illusion_spread_refreshes_adler_attached_dot_without_restarting_its_native_ph
         "options duration=20 crit=fixed; adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
-        active adler; adler skill; wait(0); zankou swap; zankou skill; zankou attack;";
+        active adler; adler skill; wait(0); zankou swap; zankou skill; zankou attack; wait(.duration);";
     let result = crate::simulation::PreparedSourceScenario::new(
         source,
         Default::default(),

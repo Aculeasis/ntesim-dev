@@ -367,6 +367,10 @@ impl Trial<'_> {
             data: event,
         });
         self.advance(now)?;
+        if self.execution.rejected_action.is_some() {
+            self.describe_rejection(actor, name, loc);
+            return Ok(());
+        }
         if same_actor_switch {
             return Ok(());
         }

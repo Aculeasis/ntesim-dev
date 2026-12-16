@@ -19,7 +19,12 @@ fn source_export_reconciles_exact_views_and_replays_complete_and_failed_inputs()
         mint attack:5, skill; wait_until(15); mint attack:5, skill;";
     let victory = source.replace("duration=25", "stop=victory");
     for (text, limits, complete) in [
-        (source.to_string(), ExecutionLimits::default(), true),
+        (source.to_string(), ExecutionLimits::default(), false),
+        (
+            format!("{source} wait(25);"),
+            ExecutionLimits::default(),
+            true,
+        ),
         (
             source.replace("mint attack:5, skill;", "mint burst;"),
             ExecutionLimits::default(),

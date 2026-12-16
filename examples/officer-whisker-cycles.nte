@@ -17,3 +17,4 @@ haniel swap;
 wait_until(60.887510);
 haniel arc;
 zero swap;
+while .time < .duration { wait(.duration - .time); }

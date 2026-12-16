@@ -68,7 +68,7 @@ try {
   }
   for (const tier of [1, 2, 3, 4, 5])
     for (const boss of [false, true]) {
-      const source = `options iteration=1 duration=20 crit=fixed;
+      const source = `options iteration=1 stop=victory crit=fixed;
       hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
       hathor add weapon=fork_tigertally refine=${tier};
       hathor add stats dmg%=0.25;

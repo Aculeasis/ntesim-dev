@@ -5,7 +5,7 @@ use crate::simulation::tests::support::assert_completed_source as completed;
 use crate::simulation::tests::support::run_exported_value as run;
 fn source(actions: &str) -> String {
     format!(
-        "options duration=30 crit=random seed=42 stamina_capacity=200 initial_stamina=200
+        "options stop=victory crit=random seed=42 stamina_capacity=200 initial_stamina=200
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
         mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
         target hp=100000000 def=1080 resist%=0;
@@ -214,7 +214,7 @@ fn source_mint_landing_hold_retains_flight_and_hold_bindings_for_each_repetition
 
 #[test]
 fn source_mint_qualified_switches_retain_support_and_unfunded_entry_without_hidden_normals() {
-    let result = run("options duration=15 crit=random;
+    let result = run("options stop=victory crit=random;
         zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
         mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
         hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;

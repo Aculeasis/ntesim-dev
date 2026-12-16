@@ -77,7 +77,7 @@ fn zero_normal_contact_and_followup_are_independent_of_admission_order() {
 #[test]
 fn zero_normal_two_jump_cancels_only_its_unissued_contact() {
     let result = PreparedSourceScenario::new(
-        "options duration=3 crit=fixed;
+        "options stop=victory crit=fixed;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active zero;
         zero attack:2; zero jump;",
@@ -102,7 +102,7 @@ fn zero_normal_two_jump_cancels_only_its_unissued_contact() {
 #[test]
 fn zero_redirect_swaps_at_500_ms_and_keeps_its_last_contact() {
     let result = PreparedSourceScenario::new(
-        "options duration=4 crit=fixed;
+        "options stop=victory crit=fixed;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target lvl=80 hp=100000000 def=0 resist%=0; active zero;
@@ -147,7 +147,7 @@ fn zero_redirect_swaps_at_500_ms_and_keeps_its_last_contact() {
 #[test]
 fn zero_source_skill_and_burst_settle_the_armed_montage_contacts() {
     let result = PreparedSourceScenario::new(
-        "options duration=12 crit=fixed;
+        "options stop=victory crit=fixed;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
         target hp=100000000 def=0 resist%=0; active zero;
         zero skill, burst, attack;",
@@ -193,7 +193,7 @@ fn zero_source_skill_and_burst_settle_the_armed_montage_contacts() {
 #[test]
 fn zero_burst_swap_waits_for_the_switch_notify_after_ordinary_recovery() {
     let result = PreparedSourceScenario::new(
-        "options duration=6 crit=fixed;
+        "options stop=victory crit=fixed;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active zero;
@@ -374,7 +374,7 @@ fn zero_off_field_delivery_and_dead_target_boundary() {
 
 #[test]
 fn zero_secondary_actions_use_one_area_packet_and_native_resources() {
-    let source = "options duration=4 crit=fixed stamina_capacity=100 initial_stamina=100
+    let source = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
         target hp=100000000 def=0 resist%=0 break_gauge=10 max_break_gauge=10 broken_duration=3;

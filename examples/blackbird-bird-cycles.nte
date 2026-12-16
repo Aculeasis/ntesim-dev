@@ -17,3 +17,4 @@ repeat 2 {
     blackbird swap;
     wait(4);
 }
+while .time < .duration { wait(.duration - .time); }

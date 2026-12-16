@@ -9,3 +9,4 @@ wait_until(11); hotori skill;
 wait_until(36); hotori burst;
 wait_until(51); mint swap;
 wait_until(61); hotori swap; hotori skill;
+while .time < .duration { wait(.duration - .time); }

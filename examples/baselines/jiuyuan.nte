@@ -16,3 +16,4 @@ repeat 2 {
     jiuyuan skill, burst, attack:5;
     wait_until(period+150);
 }
+while .time < .duration { wait(.duration - .time); }

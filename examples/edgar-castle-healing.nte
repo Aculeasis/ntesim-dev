@@ -9,3 +9,4 @@ active edgar;
 edgar skill;
 wait_until(2s);
 edgar burst;
+while .time < .duration { wait(.duration - .time); }

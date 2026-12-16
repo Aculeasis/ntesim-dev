@@ -9,3 +9,4 @@ active nanally;
 nanally burst;
 nanally attack:5;
 nanally skill;
+while .time < .duration { wait(.duration - .time); }

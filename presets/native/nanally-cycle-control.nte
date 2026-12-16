@@ -8,3 +8,4 @@ repeat 4 { nanally attack:5; wait(700ms); }
 zero swap;
 nanally swap;
 nanally attack;
+while .time < .duration { wait(.duration - .time); }

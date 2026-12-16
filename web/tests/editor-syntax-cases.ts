@@ -73,7 +73,7 @@ assert.ok(
 
 const [breakable] = buildSearchItems('targets', 'Breakable dummy');
 const [forceBreak] = buildSearchItems('targets', 'Force Break on t0');
-const source = `options duration=3 iteration=1;
+const source = `options stop=victory iteration=1;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 ${weapon.code}
 ${cartridge.code}
@@ -89,7 +89,7 @@ const { report } = engine.runSourceSample({ compiled, seed: 42 });
 assert.equal(report.execution_completed, true);
 assert.ok(report.trace.some((event) => event.event_kind === 'target_broken'));
 
-const rangeSource = source.replace('duration=3', 'duration=30').replace('mint attack;', range.code);
+const rangeSource = source.replace('mint attack;', range.code);
 const rangeResult = engine.compileSource(rangeSource);
 assert.deepEqual(rangeResult.diagnostics, []);
 assert.ok(rangeResult.compiled);

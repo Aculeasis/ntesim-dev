@@ -74,7 +74,7 @@ fn fadia_interrupt_retains_the_actual_remaining_curve_instead_of_a_flat_loss_app
 fn fadia_skill_interruption_uses_the_cancel_timer_only_before_the_notify() {
     for (interrupt, deadline) in [("0.198375", "3.198375"), ("0.198377", "16.198376")] {
         let result = super::support::run_source(&format!(
-            "options duration=20 crit=fixed;
+            "options stop=victory crit=fixed;
             fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=100000000 def=0 resist%=0; active fadia;
             interrupt fadia at={interrupt};

@@ -13,3 +13,4 @@ incoming adler at=3 damage=1000;
 active adler;
 adler skill; mint swap;
 wait_until(20); adler swap; adler skill; mint swap;
+while .time < .duration { wait(.duration - .time); }

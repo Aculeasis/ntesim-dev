@@ -17,3 +17,4 @@ repeat 2 {
     repeat 2 { repeat 5 { exe attack; } }
     wait_until(period + 45);
 }
+while .time < .duration { wait(.duration - .time); }

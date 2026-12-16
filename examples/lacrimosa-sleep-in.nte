@@ -18,3 +18,4 @@ repeat 2 {
     if .lacrimosa.skill.ready || .lacrimosa.skill.cd+.time!=ready_at {wait(999);}
     wait_until(ready_at);
 }
+while .time < .duration { wait(.duration - .time); }

@@ -9,3 +9,4 @@ edgar skill, burst;
 mint swap;
 wait(16);
 edgar skill;
+while .time < .duration { wait(.duration - .time); }

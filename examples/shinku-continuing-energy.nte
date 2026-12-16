@@ -14,3 +14,4 @@ shinku skill;
 shinku burst;
 wait(6s);
 shinku attack:5;
+while .time < .duration { wait(.duration - .time); }

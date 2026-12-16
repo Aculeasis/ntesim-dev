@@ -19,13 +19,13 @@ export async function clockWorkloads({
       "Clock no-Ultimate control",
       `options duration=120 iteration=8 crit=fixed; ${party}
       target hp=1000000000 def=0 resist%=0; active mint;
-      repeat 10 { mint attack; wait(1); }`,
+      repeat 10 { mint attack; wait(1); } wait(120);`,
     ],
     [
       "Clock ordinary multi-character Ultimates",
       `options duration=120 iteration=8 crit=fixed; ${party}
       target hp=1000000000 def=0 resist%=0; active mint;
-      mint burst; zero burst; sakiri burst; edgar burst;`,
+      mint burst; zero burst; sakiri burst; edgar burst; wait(120);`,
     ],
     [
       "Clock continuing Hotori",
@@ -38,7 +38,7 @@ export async function clockWorkloads({
       wait(20); hotori swap; wait(1); hathor swap; wait(1); hotori burst;
       while .hotori.time_stop.active { hotori attack[window=attack]; }
       wait(20); hotori burst;
-      while .hotori.time_stop.active { hotori attack[window=attack]; }`,
+      while .hotori.time_stop.active { hotori attack[window=attack]; } wait(120);`,
     ],
   ];
   for (const [name, text] of workloads) {

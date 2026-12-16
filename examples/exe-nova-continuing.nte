@@ -28,3 +28,4 @@ repeat 2 {
     }
     haniel swap;
 }
+while .time < .duration { wait(.duration - .time); }

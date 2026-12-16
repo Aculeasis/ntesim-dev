@@ -62,7 +62,7 @@ The compiler SHALL default to `crit=random`. The `crit=fixed` option SHALL settl
 
 ### Requirement: Flexible stop policy
 
-The simulation SHALL support `stop=time` and `stop=victory`. Under `stop=time`, execution SHALL finish at the authored relative duration or all-target defeat. Under `stop=victory`, execution SHALL ignore authored `duration` and finish at all-target defeat or the authored rotation endpoint. Admission failures, unresolved energy gates and safety limits SHALL interrupt execution with diagnostics.
+The simulation SHALL support `stop=time` and `stop=victory`. Under `stop=time`, execution SHALL finish at the authored relative duration or all-target defeat. Exhausting the live rotation earlier SHALL fail. Under `stop=victory`, execution SHALL ignore authored `duration` and finish at all-target defeat or the authored rotation endpoint. Admission failures, unresolved energy gates and safety limits SHALL interrupt execution with diagnostics.
 
 #### Scenario: Stop on target defeat under time policy
 - **GIVEN** a scenario with `stop=time` where all targets reach 0 HP before the horizon
@@ -105,6 +105,12 @@ The simulation SHALL support `stop=time` and `stop=victory`. Under `stop=time`, 
 - **THEN** execution completes successfully at the exact endpoint, including eligible equal-time causal effects
 - **AND** later effects remain pending without contributing damage or requiring the command to finish
 - **AND** no subsequent source input or expression is evaluated, including after a truncated implicit switch
+
+#### Scenario: Timed rotation runs out of inputs
+- **GIVEN** a living target and a [timed script](../../../docs/NTE_DSL.md#ending-a-run) with ten relative seconds requested
+- **WHEN** execution finishes the last input and reaches the end of the rotation at four relative seconds
+- **THEN** the run fails at that boundary, reporting four seconds elapsed and six remaining
+- **AND** replay preserves the prefix and comparisons exclude the failure
 
 ### Requirement: Relative live combat time
 
@@ -392,3 +398,15 @@ Each [target](../../../docs/NTE_DSL.md#targets) SHALL declare DEF or level. An o
 #### Scenario: Zero starting gauge
 - **WHEN** a script declares a zero initial gauge and a positive duration without a maximum
 - **THEN** configuration fails because the resulting capacity is zero
+
+### Requirement: Timed input diagnostics
+
+Failed live action diagnostics SHALL preserve the source location, action and original cause, show the attempted combat time in seconds and report the remaining time or resource deficit when the admission check supplies these quantities.
+
+#### Scenario: Skill on cooldown
+- **WHEN** a Skill is rejected at 1.25 seconds with a deadline at 2 seconds
+- **THEN** the diagnostic includes the 1.25 second attempt and 0.75 second remainder
+
+#### Scenario: Resource shortage
+- **WHEN** an input requiring 15 stamina is rejected with 5 available
+- **THEN** the diagnostic includes the available amount, cost and deficit of 10

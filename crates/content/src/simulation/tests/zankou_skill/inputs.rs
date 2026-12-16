@@ -150,7 +150,7 @@ fn one_held_input_starts_the_next_normal_in_both_forms() {
     let run_source = |rotation: &str| {
         crate::simulation::run_source(
             &crate::dsl::compiler::SourceRequest {
-                source: format!("options duration=20 crit=fixed; zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active zankou; {rotation}"),
+                source: format!("options stop=victory crit=fixed; zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active zankou; {rotation}"),
                 limits: Default::default(),
             },
             &Default::default(),
@@ -207,7 +207,7 @@ fn one_held_input_starts_the_next_normal_in_both_forms() {
 
 #[test]
 fn secondary_inputs_earn_riposte_plunge_and_support_through_shared_admission() {
-    let source="options duration=20 crit=fixed stamina_capacity=200 initial_stamina=200 stamina_use_efficiency%=1 stamina_recovery_rate=0;
+    let source="options stop=victory crit=fixed stamina_capacity=200 initial_stamina=200 stamina_use_efficiency%=1 stamina_recovery_rate=0;
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
         active zankou; zankou dash[critical=true]; zankou attack; wait(0);
@@ -240,7 +240,7 @@ fn secondary_inputs_earn_riposte_plunge_and_support_through_shared_admission() {
         2_283_462
     );
     assert_eq!(report["combat_stamina"]["total_spent"], "15/1");
-    let support = "options duration=20 crit=fixed;
+    let support = "options stop=victory crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active mint; zankou swap;";
@@ -281,7 +281,7 @@ fn secondary_inputs_earn_riposte_plunge_and_support_through_shared_admission() {
 
 #[test]
 fn ordinary_dodge_and_critical_dodge_use_their_own_input_gates() {
-    let prefix = "options duration=10 crit=fixed stamina_capacity=100 initial_stamina=100 stamina_use_efficiency%=1 stamina_recovery_rate=0;
+    let prefix = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100 stamina_use_efficiency%=1 stamina_recovery_rate=0;
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active zankou;";
     for (rotation, gate, packet) in [

@@ -14,3 +14,4 @@ wait_until(17); nanally swap;
 if .time!=18.308275 {wait(99);}
 nanally dash[critical=true]; nanally attack;
 if .time!=19.946868 {wait(99);}
+while .time < .duration { wait(.duration - .time); }

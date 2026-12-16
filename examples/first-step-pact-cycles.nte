@@ -12,3 +12,4 @@ wait_until(16); jiuyuan swap; wait_until(17); jiuyuan skill; mint swap;
 wait_until(33); jiuyuan swap; wait_until(34); jiuyuan skill; mint swap;
 # Exactly20s after the preceding grant, with its previous window expired.
 wait_until(53); jiuyuan swap; wait_until(54); jiuyuan skill; mint swap;
+while .time < .duration { wait(.duration - .time); }

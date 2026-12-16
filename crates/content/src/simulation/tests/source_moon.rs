@@ -3,7 +3,7 @@ use serde_json::json;
 
 fn source(initial: &str, awakening: u8, actions: &str, targets: usize) -> String {
     format!(
-        "options duration=20 crit=random;
+        "options stop=victory crit=random;
         iroi char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1 {initial};
         {} active iroi; {actions}",
         "target hp=100000000 def=0 resist%=0;".repeat(targets)
@@ -218,7 +218,6 @@ fn source_moon_second_burst_uses_world_cooldown_and_never_restores_expired_budge
         if .iroi.dream.active || .iroi.res.moon!=0 || .iroi.mods.dream!=0 {let assertion_failure=1/0;}",
         1,
     )
-    .replace("duration=20", "duration=24")
     .replace("active iroi;", "iroi add stats ce%=1.5; active iroi;");
     let result = run(&text);
     let bursts: Vec<_> = result

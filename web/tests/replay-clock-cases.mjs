@@ -13,14 +13,14 @@ export function checkReplayClocks(engine, report) {
   const adler = replay(`options iteration=1 duration=32 crit=fixed;
     adler char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
     target hp=100000000 def=0 resist%=0;
-    incoming adler at=20 damage=1000; active adler; adler skill;`);
+    incoming adler at=20 damage=1000; active adler; adler skill; wait_until(32);`);
   const hp = adler.stateAt(0, 0).native.actors[0].hp;
   const gap = adler.inspectedState(adler.stateAt(15_000_000));
   assert.equal(gap.last.kind, 'actor_shield_expired');
   assert.equal(gap.time, 15_000_000);
   assert.equal(gap.native.actors[0].hp, hp);
   assert.equal(adler.stateAt(20_000_000).native.actors[0].hp, hp - 1000);
-  const mint = replay(`options iteration=1 duration=20 crit=fixed;
+  const mint = replay(`options iteration=1 stop=victory crit=fixed;
     mint char lvl=80/80 awakening=5 talent=1,1,1 qte=1;
     target hp=100000000 def=0 resist%=0;
     active mint; mint skill; wait_until(15); mint attack;`);
@@ -57,7 +57,7 @@ export function checkReplayClocks(engine, report) {
   target hp=100000000 def=0 resist%=0;
   incoming mint at=1 damage=1;
   incoming mint at=4 damage=1;
-  active mint; mint burst;`;
+  active mint; mint burst; wait(10);`;
   const incomingCompiled = engine.compileSource(incomingSource).compiled;
   assert.ok(incomingCompiled);
   const incomingExecution = engine.runSourceSample({ compiled: incomingCompiled, seed: 42 });

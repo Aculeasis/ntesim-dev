@@ -13,3 +13,4 @@ repeat 9 { lacrimosa attack:5; }
 lacrimosa burst, special;
 repeat 4 { lacrimosa attack:5; }
 mint swap; mint burst;
+while .time < .duration { wait(.duration - .time); }

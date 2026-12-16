@@ -129,7 +129,7 @@ fn officer_whisker_reads_a_live_team_atk_window_after_its_wearer_leaves_the_fiel
          sakiri add weapon=fork_mofeikesi refine=1;
          target hp=100000000 def=0 resist%=0 boss=false;
          active haniel; haniel attack, arc; sakiri swap;
-         wait_until(5); sakiri burst;",
+         wait_until(5); sakiri burst; wait(.duration);",
     );
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(

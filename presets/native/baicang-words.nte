@@ -16,3 +16,4 @@ repeat 2 {
     wait(.baicang.mods.domain);
     if .baicang.mods.domain || .baicang.domain.active {wait(199);}
 }
+while .time < .duration { wait(.duration - .time); }

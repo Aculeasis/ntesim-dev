@@ -152,7 +152,7 @@ fn source_break_validates_unvisited_targets_profiles_and_exact_scalars_with_utf1
 
 #[test]
 fn source_break_external_input_preserves_unfinished_montage_and_native_rng() {
-    let text = source("blackbird attack[window=hold]; set target.t1.break_gauge = 29.5; wait(1);")
+    let text = source("blackbird attack[window=hold]; set target.t1.break_gauge = 29.5; wait(4);")
         .replace(
             "active mint;",
             "blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1; active blackbird;",

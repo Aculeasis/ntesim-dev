@@ -14,3 +14,4 @@ wait_until(38); jiuyuan skill;
 wait_until(40); jiuyuan burst;
 jiuyuan attack:5;
 mint swap; mint skill;
+while .time < .duration { wait(.duration - .time); }

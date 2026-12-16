@@ -9,3 +9,4 @@ active nanally;
 nanally dash; wait(0.4); nanally dash;
 mint swap; wait_until(6); mint dash;
 wait(3); nanally swap; wait(1.1); nanally attack;
+while .time < .duration { wait(.duration - .time); }

@@ -72,32 +72,32 @@ fn source_execution_transport_matches_native_and_keeps_dynamic_ranges() {
     for (source, count, windows) in [
         (
             include_str!("../../../../presets/native/live-control.nte"),
-            16,
+            17,
             0,
         ),
         (
             include_str!("../../../../examples/blackbird-input-windows.nte"),
-            13,
+            14,
             6,
         ),
         (
             include_str!("../../../../examples/manual-break-cycles.nte"),
-            9,
+            10,
             0,
         ),
         (
             include_str!("../../../../examples/lacrimosa-sleep-in.nte"),
-            26,
+            27,
             0,
         ),
         (
             include_str!("../../../../examples/chaos-verdict-continuations.nte"),
-            34,
+            35,
             2,
         ),
         (
             include_str!("../../../../examples/daffodil-parry-cycles.nte"),
-            20,
+            21,
             0,
         ),
     ] {

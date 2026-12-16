@@ -158,7 +158,7 @@ fn ordinary_entry_has_no_support_even_for_the_previously_unconditional_owners() 
 fn ordinary_switch_does_not_start_haniel_hathor_or_edgar_attacks() {
     for owner in ["haniel", "hathor", "edgar"] {
         let source = format!(
-            "options duration=2 crit=fixed;
+            "options stop=victory crit=fixed;
              mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
              {owner} char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
              target hp=100000 def=0 resist%=0;
@@ -258,7 +258,7 @@ fn dispatched_support_feeds_team_admission_observers_like_a_manual_cast() {
 fn lacrimosa_a6_allows_a_free_reaction_and_preserves_standard_paid_support() {
     for initial_cycle in [0, 100] {
         let source = format!(
-            "options duration=12 crit=fixed;
+            "options stop=victory crit=fixed;
         lacrimosa char lvl=80/80 awakening=[6] talent=1,1,1 qte=1 +params=[technique=rider];
         sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle={initial_cycle};
         aurelia char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
@@ -304,7 +304,7 @@ fn lacrimosa_a6_entry_window_expires_at_five_seconds() {
         ("rider", "5", 0, 0, 0),
     ] {
         let source = format!(
-            "options duration=8;
+            "options stop=victory;
             lacrimosa char lvl=80/80 awakening=[6] talent=1,1,1 qte=1 +params=[technique={technique}];
             sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle={cycle};
             target hp=100000000 def=0 resist%=0; active lacrimosa;
@@ -336,7 +336,7 @@ fn lacrimosa_a6_entry_window_expires_at_five_seconds() {
 
 #[test]
 fn lacrimosa_a6_free_nova_can_trigger_discord_against_live_scorch() {
-    let source = "options duration=8;
+    let source = "options stop=victory;
         lacrimosa char lvl=80/80 awakening=[6] talent=1,1,1 qte=1 +params=[technique=rider];
         sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
         aurelia char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
@@ -369,7 +369,7 @@ fn lacrimosa_a6_free_nova_can_trigger_discord_against_live_scorch() {
 #[test]
 fn iroi_support_damage_cap_and_heal_share_qte_level_but_use_separate_events() {
     let source = format!(
-        "options duration=2 crit=fixed;
+        "options stop=victory crit=fixed;
         zero char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100 start_hp%=0.5;
         iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=8 start_hp%=0.5;
         {} active zero; iroi swap[target=t12];",

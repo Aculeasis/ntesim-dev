@@ -3,7 +3,7 @@ use super::*;
 fn run(rotation: &str) -> SourceScenarioReport {
     PreparedSourceScenario::new(
         &format!(
-            "options duration=80 iteration=1 crit=fixed;
+            "options stop=victory iteration=1 crit=fixed;
             hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=100000000 def=0 resist%=0; active hotori; {rotation}"
@@ -293,7 +293,7 @@ fn source_hotori_adjacent_switch_and_authored_wait_reach_the_time_stop_timeout()
         incoming hotori at=16 damage=100;
         hotori burst; wait_until(14.183333);
         if .hotori.time_stop.active || .hotori.energy!=0 {let assertion_failure=1/0;}
-        mint swap; wait_until(28);");
+        mint swap; wait_until(31);");
     completed(&result);
     assert_eq!(times(&result, "hotori_time_stop_expired"), [14_183_333]);
     assert_eq!(
@@ -340,7 +340,7 @@ fn source_hotori_buds_preserve_their_owner_pause_policy_and_restored_lifetimes()
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
             hotori char lvl={level}/{level} awakening=0 talent=1,1,1 qte=1 start_energy=120;
             target hp=100000000 def=0 resist%=0; active mint;
-            hotori swap; hotori burst;"
+            hotori swap; hotori burst; wait(45);"
         );
         let result = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
             .unwrap()
@@ -378,7 +378,7 @@ fn source_hotori_buds_preserve_their_owner_pause_policy_and_restored_lifetimes()
 
 #[test]
 fn source_hotori_object_lifetime_pauses_in_setup_and_progresses_in_active_stop() {
-    let source = "options duration=30 iteration=1 crit=fixed;
+    let source = "options stop=victory iteration=1 crit=fixed;
         haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; active haniel;

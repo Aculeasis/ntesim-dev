@@ -143,7 +143,7 @@ fn zero_support_implicit_entry_preserves_recovery_failure() {
 
 #[test]
 fn zero_source_support_separates_swap_release_from_attack() {
-    let prefix = "options duration=3 crit=fixed;
+    let prefix = "options stop=victory crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active mint; zero swap;";

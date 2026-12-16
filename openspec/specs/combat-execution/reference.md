@@ -8,7 +8,7 @@
 
 [GameScenarioRequest](../../../crates/content/src/simulation/model/request.rs) requires schema 1, `content_id="ntesim-current"`, `clock_contract="relative-combat-v1"` and `timer_policy="paused-world-v1"`. Reports retain the requested `relative_duration_us`, independent `absolute_limit_us` and actual `relative_elapsed_us` and `absolute_elapsed_us`.
 
-The [stop policy](../../../crates/content/src/simulation/runtime/stopping.rs) defaults to `time`. Live scripts and their replays finish at the relative limit or all-target defeat. In `victory`, all-target defeat or the end of a finite live rotation completes execution. On replay, `source_exhausted` preserves the final command or input-context endpoint, whichever is later. A scheduled victory request without that marker needs all targets defeated. Queue exhaustion with surviving targets and a safety stop before completion both leave it incomplete.
+The [stop policy](../../../crates/content/src/simulation/runtime/stopping.rs) defaults to `time`. Live scripts and their replays finish at the relative limit or all-target defeat. An earlier end of the rotation fails with `rotation_ended` and preserves the settled prefix. In `victory`, all-target defeat or the end of a finite live rotation completes execution. On replay, `source_exhausted` preserves the final command or input-context endpoint, whichever is later. A scheduled victory request without that marker needs all targets defeated. Queue exhaustion with surviving targets and a safety stop before completion both leave it incomplete.
 
 The absolute scheduler observes actual generation-owned pauses and recomputes its provisional endpoint when a pause opens, releases or changes kind. At observation A, R + P = A, where P is the clipped union of half-open pause intervals. Independently, `[1,4)` and `[2,5)` have union `[1,5)` of length four; at A=7, R=3. A 120-relative-second run with twenty seconds of actual pause ends at absolute 140 seconds. Already scheduled endpoint work and equal-time children remain included; new endpoint input cannot open another pause. Later damage remains pending.
 
@@ -22,7 +22,7 @@ replay; no timestamp offset, retry or second combat engine is introduced.
 See [sequential admission replay](../../../docs/decisions/0017-sequential-admission-replay.md).
 
 Executed source exports retain optional typed `source_halt` for evaluation,
-work/action-budget failures and unresolved source waits. It binds the real
+early rotation completion, work/action-budget failures and unresolved source waits. It binds the real
 settled time, failed/pending classification, diagnostic range and occurrence
 context. Native replay executes the prefix on the same seed, then stops without
 draining later combat effects or inventing another input. Invalid boundaries,
@@ -31,7 +31,7 @@ Ordinary admission failures remain native rejected commands. An `event_limit`
 halt additionally binds the actual event cap. Replay reruns that cap and checks
 the resulting limit, time and diagnostic; it never copies a reported combat
 state. A stricter caller limit cannot be bypassed. The cap can interrupt an
-input or the autonomous drain after lexical exhaustion.
+input or autonomous work during an explicit wait.
 
 Preflight checks 1–4 actors, at least one target up to `max_events`, valid indices, monotonic command times, capacities, limits and at most 64 action metadata declarations. Actors carry canonical build IDs, progression, static stats, initial and maximum HP, energy and gear effects. Targets declare combat stats and mechanic assumptions.
 

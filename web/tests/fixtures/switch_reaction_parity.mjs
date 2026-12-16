@@ -100,7 +100,7 @@ export function equippedCycleSources(tier) {
     blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
     blackbird add weapon=fork_twinbirds refine=${tier};
     target hp=100000000 def=1080 resist%=0;
-    active lacrimosa; blackbird swap; wait(3); lacrimosa swap;`,
+    active lacrimosa; blackbird swap; wait(3); lacrimosa swap; wait(.duration);`,
     `options iteration=1 duration=30 crit=fixed;
     blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
     blackbird add weapon=fork_twinbirds refine=${tier};
@@ -108,7 +108,7 @@ export function equippedCycleSources(tier) {
     hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
     target hp=100000000 def=1080 resist%=0;
     active blackbird; hathor swap; wait(3); blackbird swap;
-    blackbird attack; wait(12); blackbird attack;`,
+    blackbird attack; wait(12); blackbird attack; wait(.duration);`,
   ];
 }
 
@@ -121,7 +121,7 @@ export function reactionSetSources() {
       ${other} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       target hp=100000000 def=1080 resist%=0.2;
       active lacrimosa; ${other} swap; wait(3); lacrimosa swap;
-      lacrimosa attack; wait(20); lacrimosa attack;`,
+      lacrimosa attack; wait(20); lacrimosa attack; wait(.duration);`,
     )
     .concat([
       `options iteration=1 duration=40 crit=fixed;
@@ -130,7 +130,7 @@ export function reactionSetSources() {
       target hp=100000000 def=1080 resist%=0;
       active mint; sakiri swap; wait(0.6); mint swap;
       wait(14.4); sakiri swap; wait(0.6); mint swap;
-      wait(14.4); sakiri swap; wait(0.6);`,
+      wait(14.4); sakiri swap; wait(0.6); wait(.duration);`,
       `options iteration=1 duration=40 crit=fixed;
       mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       mint add cartridge=streetboxer count=4;
@@ -140,26 +140,26 @@ export function reactionSetSources() {
       target hp=100000000 def=1080 resist%=0;
       active mint; zero swap; wait(3); hathor swap;
       wait(3); blackbird swap; wait(3); hathor swap;
-      wait(3); mint swap; mint attack; wait(17); mint attack;`,
+      wait(3); mint swap; mint attack; wait(17); mint attack; wait(.duration);`,
       `options iteration=1 duration=15 crit=fixed;
       lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       blackbird add weapon=fork_twinbirds refine=3;
       zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       target hp=100000000 def=1080 resist%=0;
-      active lacrimosa; blackbird swap; wait(3); lacrimosa swap;`,
+      active lacrimosa; blackbird swap; wait(3); lacrimosa swap; wait(.duration);`,
       `options iteration=1 duration=40 crit=fixed;
       zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=40;
       lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       target hp=100000000 def=1080 resist%=0;
       active zankou; lacrimosa swap; wait(3); zankou swap;
-      wait(31); lacrimosa swap;`,
+      wait(31); lacrimosa swap; wait(.duration);`,
       `options iteration=1 duration=45 crit=fixed;
       adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       target hp=100000000 def=1080 resist%=0;
-      active adler; adler skill; lacrimosa swap; wait(.adler.skill.cd); adler swap; adler skill;`,
+      active adler; adler skill; lacrimosa swap; wait(.adler.skill.cd); adler swap; adler skill; wait(.duration);`,
     ]);
 }
 

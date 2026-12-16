@@ -15,3 +15,4 @@ repeat 2 {
     wait(2.000001);
 }
 if .team.stamina!=0 {wait(99);}
+while .time < .duration { wait(.duration - .time); }

@@ -13,3 +13,4 @@ repeat 2 {
     haniel attack[hold=0.2];
     repeat 9 {haniel attack:5;}
 }
+while .time < .duration { wait(.duration - .time); }

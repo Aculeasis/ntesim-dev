@@ -112,7 +112,7 @@ fn nanally_cycle_skill_aim_riposte_and_zero_channels_keep_their_own_native_amoun
         ("nanally dash[critical=true]; nanally attack;", 6, 9, 10),
     ] {
         let source = format!(
-            "options duration=8 crit=random stamina_capacity=60 initial_stamina=60
+            "options stop=victory crit=random stamina_capacity=60 initial_stamina=60
             stamina_use_efficiency%=1 stamina_recovery_rate=0;
             nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
             target hp=100000000 def=1080 resist%=0; active nanally; {rotation}"
@@ -164,7 +164,7 @@ fn nanally_cycle_interrupted_before_contact_grants_nothing() {
 
 #[test]
 fn nanally_cycle_a3_and_all_heavy_cat_callbacks_do_not_create_cycle() {
-    let source = "options duration=12 crit=random;
+    let source = "options stop=victory crit=random;
         nanally char lvl=80/80 awakening=3 talent=1,1,1 qte=1 start_energy=100;
         target hp=100000000 def=1080 resist%=0; active nanally;
         nanally skill; nanally burst; nanally attack[hold=3s];";

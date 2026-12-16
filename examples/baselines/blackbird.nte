@@ -18,3 +18,4 @@ repeat 2 {
     blackbird attack:5, skill, attack:5, burst;
     wait_until(period+150);
 }
+while .time < .duration { wait(.duration - .time); }

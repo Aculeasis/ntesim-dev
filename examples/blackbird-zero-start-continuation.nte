@@ -7,3 +7,4 @@ repeat 6 { blackbird attack:5; }
 blackbird skill;
 blackbird burst;
 blackbird attack:5;
+while .time < .duration { wait(.duration - .time); }

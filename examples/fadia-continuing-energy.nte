@@ -11,3 +11,4 @@ repeat 6 { fadia attack:5; }
 fadia burst;
 wait(.fadia.mods.lilith);
 fadia attack:5;
+while .time < .duration { wait(.duration - .time); }

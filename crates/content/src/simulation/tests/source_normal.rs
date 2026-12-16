@@ -16,7 +16,7 @@ fn source_next_normal_tracks_two_continuing_chains_for_every_released_owner() {
             5
         };
         let result = run(&format!(
-            "options duration=60 crit=fixed;
+            "options stop=victory crit=fixed;
             {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=100000000 def=0 resist%=0; active {name};
             repeat 2 {{
@@ -43,7 +43,7 @@ fn guarded_and_delayed_normals_continue_the_same_open_section() {
         ("hathor", "GE_Player_Hathor_Melee2_Damage"),
     ] {
         let opening = format!(
-            "options duration=5 crit=fixed;
+            "options stop=victory crit=fixed;
             {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=100000000 def=0 resist%=0; active {owner}; {owner} attack;"
         );
@@ -85,7 +85,7 @@ fn guarded_and_delayed_normals_continue_the_same_open_section() {
 
 #[test]
 fn haniel_second_section_closes_before_ordinary_recovery() {
-    let opening = "options duration=5 crit=fixed;
+    let opening = "options stop=victory crit=fixed;
         haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active haniel; haniel attack:2;";
     let inside = run(&format!("{opening} delay(18658us); haniel attack;"));
@@ -109,7 +109,7 @@ fn haniel_second_section_closes_before_ordinary_recovery() {
 
 #[test]
 fn aurelia_riposte_opens_the_third_legato_section_before_ordinary_recovery() {
-    let opening = "options duration=5 crit=fixed stamina_capacity=100 initial_stamina=100
+    let opening = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=10;
         aurelia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active aurelia;
@@ -157,7 +157,7 @@ fn aurelia_riposte_opens_the_third_legato_section_before_ordinary_recovery() {
 
 #[test]
 fn source_next_normal_reads_exact_gap_expiry_and_actual_packet_selection() {
-    let result = run("options duration=8 crit=fixed;
+    let result = run("options stop=victory crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active mint;
         if .mint.normal!=1 {let assertion_failure=1/0;}
@@ -205,7 +205,7 @@ fn source_next_normal_reads_exact_gap_expiry_and_actual_packet_selection() {
 
 #[test]
 fn source_next_normal_preserves_same_actor_swap_and_resets_on_field_exit() {
-    let result = run("options duration=10 crit=fixed;
+    let result = run("options stop=victory crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active mint;
@@ -226,7 +226,7 @@ fn source_next_normal_preserves_same_actor_swap_and_resets_on_field_exit() {
 
 #[test]
 fn source_next_normal_queries_leave_rng_and_native_replay_unchanged() {
-    let prefix = "options duration=10 crit=random;
+    let prefix = "options stop=victory crit=random;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active mint;";
     let baseline = run(&format!(

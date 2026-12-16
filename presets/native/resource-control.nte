@@ -21,3 +21,4 @@ jiuyuan skill;
 if .jiuyuan.res.bullets!=6 {wait(99);}
 
 if .team.stamina!=40 || .team.staminamax!=40 || .jiuyuan.aiming.active {wait(99);}
+while .time < .duration { wait(.duration - .time); }

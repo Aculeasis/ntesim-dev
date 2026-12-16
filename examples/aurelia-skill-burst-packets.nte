@@ -6,3 +6,4 @@ active aurelia;
 aurelia skill, burst;
 wait(.aurelia.skill.cd);
 aurelia skill;
+while .time < .duration { wait(.duration - .time); }

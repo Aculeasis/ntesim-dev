@@ -11,3 +11,4 @@ chaos skill; chaos burst; chaos attack; mint swap;
 wait_until(25); chaos swap; chaos attack;
 wait_until(30); chaos skill; chaos attack; mint swap;
 wait_until(53); chaos swap; chaos attack;
+while .time < .duration { wait(.duration - .time); }

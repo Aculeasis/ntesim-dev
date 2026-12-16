@@ -114,7 +114,7 @@ async function checkScriptNames(page) {
   assert.equal(await title.textContent(), "Local variant");
 
   const script =
-    "options duration=3 iteration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);";
+    "options stop=victory iteration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);";
   await page.evaluate((s) => navigator.clipboard.writeText(s), script);
   await input.selectText();
   await input.press("Control+v");

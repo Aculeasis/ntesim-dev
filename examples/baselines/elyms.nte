@@ -30,3 +30,4 @@ repeat 2 {
     elyms swap;
     wait_until(period + 150);
 }
+while .time < .duration { wait(.duration - .time); }

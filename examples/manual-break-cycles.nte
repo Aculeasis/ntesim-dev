@@ -13,3 +13,4 @@ repeat 3 {
     set target.t1.break_gauge = 0;
     wait(1);
 }
+while .time < .duration { wait(.duration - .time); }

@@ -13,3 +13,4 @@ active mint;
 mint attack;
 mint skill;
 mint burst;
+while .time < .duration { wait(.duration - .time); }

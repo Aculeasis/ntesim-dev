@@ -9,7 +9,7 @@ fn haniel_a3_a5_and_resonance_6() {
         (6, 2106, 702, "1/5", "85293/25"),
     ] {
         let mut req = crate::simulation::tests::support::live_source_request(&format!(
-            "options duration=9 crit=fixed;
+            "options stop=victory crit=fixed;
             haniel char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1 start_energy=120;
             target hp=100000000 def=1080 resist%=0; active haniel;
             haniel burst; haniel skill;"

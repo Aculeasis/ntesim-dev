@@ -8,3 +8,4 @@ active shinku;
 repeat 12 { shinku attack:5; }
 shinku skill, burst;
 mint swap; mint burst;
+while .time < .duration { wait(.duration - .time); }

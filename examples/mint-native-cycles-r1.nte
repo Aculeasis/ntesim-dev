@@ -16,3 +16,4 @@ repeat 2 {
     wait_until(period+54); mint burst;
     wait_until(period+60);
 }
+while .time < .duration { wait(.duration - .time); }

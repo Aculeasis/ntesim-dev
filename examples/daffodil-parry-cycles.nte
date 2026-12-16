@@ -17,3 +17,4 @@ repeat 2 {
     }
     wait_until(next_period);
 }
+while .time < .duration { wait(.duration - .time); }

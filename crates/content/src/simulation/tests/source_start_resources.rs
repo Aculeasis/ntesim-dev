@@ -14,7 +14,7 @@ fn assert_replay(result: &SourceScenarioReport) {
 
 #[test]
 fn source_adler_start_karma_and_query_consumption() {
-    let script = "options duration=12 crit=fixed;
+    let script = "options stop=victory crit=fixed;
         adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_karma=15;
         target hp=100000000 def=0 resist%=0; active adler;
         if .adler.res.karma!=15 {let assertion_failure=1/0;}
@@ -85,7 +85,7 @@ fn source_adler_start_karma_validation() {
 
 #[test]
 fn source_edgar_start_keys_and_burst_clearing() {
-    let script = "options duration=15 crit=fixed;
+    let script = "options stop=victory crit=fixed;
         edgar char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_keys=2 start_energy=100;
         target hp=100000000 def=0 resist%=0; active edgar;
         if .edgar.res.keys!=2 {let assertion_failure=1/0;}
@@ -157,7 +157,7 @@ fn source_edgar_start_keys_validation() {
 
 #[test]
 fn source_chiz_start_stocks_and_time_refill() {
-    let script = "options duration=8 crit=fixed;
+    let script = "options stop=victory crit=fixed;
         chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_skill_stocks=1;
         target hp=100000000 def=0 resist%=0; active chiz;
         if .chiz.res.skill_stocks!=1 {let assertion_failure=1/0;}
@@ -177,7 +177,7 @@ fn source_chiz_start_stocks_and_time_refill() {
 
 #[test]
 fn source_chiz_empty_skill_waits_only_for_the_next_stock() {
-    let result = run("options duration=12 crit=fixed;
+    let result = run("options stop=victory crit=fixed;
         chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_skill_stocks=1;
         target hp=100000000 def=0 resist%=0; active chiz;
         wait(0.5);
@@ -258,7 +258,7 @@ fn source_chiz_start_stocks_validation() {
 
 #[test]
 fn source_zankou_start_kindling_and_burst_consumption() {
-    let script = "options duration=35 crit=fixed;
+    let script = "options stop=victory crit=fixed;
         zankou char lvl=80/80 awakening=2 talent=8,8,8 qte=8 start_kindling=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; active zankou;
         if .zankou.res.kindling!=1 {let assertion_failure=1/0;}

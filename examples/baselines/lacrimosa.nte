@@ -17,3 +17,4 @@ repeat 2 {
     wait(5); lacrimosa special;
     wait_until(period+150);
 }
+while .time < .duration { wait(.duration - .time); }

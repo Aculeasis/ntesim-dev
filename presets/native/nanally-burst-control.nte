@@ -13,3 +13,4 @@ if .time!=33.190917 || !.nanally.underboss.active || .nanally.mods.underboss+.ti
 repeat 30 {nanally attack; wait(0);}
 nanally skill;
 if .time!=66.381834 || .nanally.energy!=100 {wait(99);}
+while .time < .duration { wait(.duration - .time); }

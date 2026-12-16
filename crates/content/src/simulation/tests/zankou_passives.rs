@@ -99,7 +99,7 @@ fn attached_nightmare_and_adler_counts_use_the_actual_owners_and_decay() {
 
 #[test]
 fn a5_break_reaches_bosses_once_per_target_per_combat() {
-    let source = "options duration=35; zankou char lvl=80/80 awakening=[5] talent=1,1,1 qte=1;
+    let source = "options stop=victory; zankou char lvl=80/80 awakening=[5] talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0 boss=true;
         active zankou; repeat 4 {zankou attack; wait(0);}
@@ -221,7 +221,7 @@ fn a5_team_break_bonus_is_fourfold_for_each_living_recipient_and_ends_with_sourc
 
 #[test]
 fn a3_delusion_phase_survives_refresh_and_ends_on_swap_or_actual_defeat() {
-    let source = "options duration=10;zankou char lvl=80/80 awakening=[3] talent=1,1,1 qte=1;mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;target hp=100000000 def=0 resist%=0;active zankou;zankou skill;zankou attack;mint swap;wait(4);";
+    let source = "options duration=10;zankou char lvl=80/80 awakening=[3] talent=1,1,1 qte=1;mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;target hp=100000000 def=0 resist%=0;active zankou;zankou skill;zankou attack;mint swap;wait(4); wait(.duration);";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
         .run(42)

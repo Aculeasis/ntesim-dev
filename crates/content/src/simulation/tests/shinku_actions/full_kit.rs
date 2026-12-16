@@ -54,7 +54,7 @@ fn shinku_defiant_spirit_ignores_charge_efficiency_and_ordinary_ally_hits() {
     // Off-field ally attacks grant 0 Defiant Spirit; Shinku's own hits (Normal = 18,
     // Skill = 5, Watch = 3.75, QTE = 5.3) are unscaled by ce%=1 (CE = 2.0).
     let result = dsl_run(
-        "options duration=25 crit=fixed;
+        "options stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
         shinku add stats ce%=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=0;
@@ -113,7 +113,7 @@ fn shinku_defiant_spirit_ignores_charge_efficiency_and_ordinary_ally_hits() {
     );
     // Burst must reject when Defiant Spirit < 60.
     let reject = dsl_run(
-        "options duration=5 crit=fixed;
+        "options stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=59;
         target hp=100000000 def=0 resist%=0;
         active shinku;
@@ -130,7 +130,7 @@ fn shinku_defiant_spirit_ignores_charge_efficiency_and_ordinary_ally_hits() {
 #[test]
 fn shinku_two_gaze_skills_add_each_consumed_stack_to_both_gauges() {
     let result = dsl_run(
-        "options duration=10 crit=fixed;
+        "options stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=0 start_cycle=0;
         target hp=100000000 def=0 resist%=0; active shinku;
         set shinku.res.menacing_gaze = 8;
@@ -150,7 +150,7 @@ fn shinku_two_gaze_skills_add_each_consumed_stack_to_both_gauges() {
 #[test]
 fn shinku_charge_team_can_cast_five_scarlet_descents_during_one_stance() {
     let result = dsl_run(
-        "options duration=38 crit=fixed;
+        "options stop=victory crit=fixed;
         hathor char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
         shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60 start_cycle=100;
         iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=0;
@@ -198,7 +198,7 @@ fn shinku_charge_team_can_cast_five_scarlet_descents_during_one_stance() {
 
 #[test]
 fn shinku_descent_can_repeat_before_three_seconds_but_never_a_sixth_time() {
-    let script = "options duration=35 crit=fixed;
+    let script = "options stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60;
         target hp=100000000 def=0 resist%=0; active shinku;
         shinku skill;
@@ -227,7 +227,7 @@ fn shinku_descent_can_repeat_before_three_seconds_but_never_a_sixth_time() {
 #[test]
 fn shinku_source_replay_rejects_scarlet_descent_outside_the_stance() {
     let result = dsl_run(
-        "options duration=30 crit=fixed;
+        "options stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active shinku;
         shinku skill;
@@ -249,7 +249,7 @@ fn shinku_source_replay_rejects_scarlet_descent_outside_the_stance() {
 #[test]
 fn shinku_fourth_descent_cannot_refill_a_spent_judgment() {
     let result = dsl_run(
-        "options duration=22 crit=fixed;
+        "options stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60;
         target hp=100000000 def=0 resist%=0; active shinku;
         set shinku.res.menacing_gaze = 8;
@@ -278,7 +278,7 @@ fn shinku_fourth_descent_cannot_refill_a_spent_judgment() {
 #[test]
 fn shinku_tidal_assault_scarlet_descent_cost_and_verdict_end_of_stance() {
     let result = dsl_run(
-        "options duration=25 crit=fixed;
+        "options stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=5 talent=8,8,8 qte=8 start_energy=60;
         target hp=100000000 def=0 resist%=0;
         active shinku;
@@ -319,7 +319,7 @@ fn shinku_tidal_assault_scarlet_descent_cost_and_verdict_end_of_stance() {
 
     // The second input lacks Fading Reason even though no timer is running.
     let resource_reject = dsl_run(
-        "options duration=10 crit=fixed;
+        "options stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=60;
         target hp=100000000 def=0 resist%=0;
         active shinku;
@@ -564,7 +564,7 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
 
     // 3. DSL A0 switch clears Menacing Gaze whereas A3 preserves it.
     let swap_check = dsl_run(
-        "options duration=10 crit=fixed;
+        "options stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0;
@@ -582,7 +582,7 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
 
     // 4. Rage bonus class split: Watch inside Surging Crimson gets +0% without R3 and +30% with R3.
     let watch_rage_a0 = dsl_run(
-        "options duration=15 crit=fixed;
+        "options stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=60;
         target hp=100000000 def=0 resist%=0;
         active shinku;
@@ -591,7 +591,7 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
         shinku attack;",
     );
     let watch_rage_r3 = dsl_run(
-        "options duration=15 crit=fixed;
+        "options stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=3 talent=1,1,1 qte=1 start_energy=60;
         target hp=100000000 def=0 resist%=0;
         active shinku;
@@ -620,7 +620,7 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
 #[test]
 fn shinku_a5_def_percent_in_surging_crimson_and_scarlet_descent_heal() {
     let mid_surge = dsl_run(
-        "options duration=5 crit=fixed;
+        "options stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=5 talent=1,1,1 qte=1 start_energy=60 start_hp=1000;
         target hp=100000000 def=0 resist%=0;
         active shinku;
@@ -639,7 +639,7 @@ fn shinku_a5_def_percent_in_surging_crimson_and_scarlet_descent_heal() {
     assert_eq!(a5_buff["stat_modifiers"]["def_percent"], json!("1/2"));
 
     let result = dsl_run(
-        "options duration=15 crit=fixed;
+        "options stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=5 talent=1,1,1 qte=1 start_energy=60 start_hp=1000;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0;

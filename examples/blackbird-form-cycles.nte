@@ -11,3 +11,4 @@ skia swap;
 wait(10);
 blackbird swap;
 wait(16);
+while .time < .duration { wait(.duration - .time); }

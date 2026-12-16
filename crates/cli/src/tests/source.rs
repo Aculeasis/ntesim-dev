@@ -84,7 +84,7 @@ fn cli_cooperative_cancel_retains_prefix_and_resumes_from_relocated_checkpoint()
 fn cli_exports_lossless_reports_and_replays_relocated_complete_and_failed_prefixes() {
     let directory = workspace("report");
     let source = directory.join("input.nte");
-    let original = "options duration=10; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; mint skill;";
+    let original = "options stop=victory; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; mint skill;";
     for complete in [true, false] {
         let output = directory.join(if complete { "complete" } else { "failed" });
         std::fs::write(
@@ -164,16 +164,25 @@ fn cli_source_experiments_read_native_scripts_and_preserve_rejections() {
     assert!(complete);
     assert_eq!(comparison["mean_damage_delta"]["numerator"], "0");
     let failed_path = directory.join("failed.nte");
-    std::fs::write(&failed_path, "options duration=10 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; mint burst;").unwrap();
-    let (failed, complete) = execute(&[
-        "batch-script".into(),
-        failed_path.to_str().unwrap().into(),
-        request.into(),
-    ])
-    .unwrap();
-    assert!(!complete);
-    assert_eq!(failed["eligible_runs"], 0);
-    assert!(failed["mean_damage"].is_null());
+    let setup = "options duration=10 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint;";
+    for (rotation, code, detail) in [
+        ("mint burst;", "admission", "100 missing"),
+        ("wait(4);", "rotation_ended", "6s remaining"),
+    ] {
+        std::fs::write(&failed_path, format!("{setup} {rotation}")).unwrap();
+        let (failed, complete) = execute(&[
+            "batch-script".into(),
+            failed_path.to_str().unwrap().into(),
+            request.into(),
+        ])
+        .unwrap();
+        assert!(!complete);
+        assert_eq!(failed["eligible_runs"], 0);
+        assert!(failed["mean_damage"].is_null());
+        let diagnostic = &failed["runs"][0]["execution"]["diagnostic"];
+        assert_eq!(diagnostic["code"], code);
+        assert!(diagnostic["message"].as_str().unwrap().contains(detail));
+    }
 
     let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../research/tests/fixtures/source-mean-overflow");

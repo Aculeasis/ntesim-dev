@@ -168,7 +168,7 @@ fn source_s5_opening_and_second_skill_apply_zero_defense_ignore() {
         "{opening}
         sakiri swap; wait(0.6); zero swap; wait(0.6);
         wait_until(27); while .zero.skill.cd>0 {{wait(.zero.skill.cd);}}
-        zero skill; wait(2);"
+        zero skill; wait(.duration);"
     );
     let result = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
         .unwrap()
@@ -293,7 +293,7 @@ fn source_build_access_reaches_every_weapon_refinement_and_set_threshold() {
         };
         for refinement in 1..=5 {
             let source = format!(
-                "options duration=5 crit=random;
+                "options stop=victory crit=random;
                 {} char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
                 {} add weapon={} refine={refinement}{fons};
                 target hp=100000000 def=1080 resist%=0.2; active {}; {} attack;",
@@ -330,7 +330,7 @@ fn source_build_access_reaches_every_weapon_refinement_and_set_threshold() {
     for set in ntesim_data::set_definitions::SETS {
         for count in [2, 4] {
             let source = format!(
-                "options duration=5 crit=random;
+                "options stop=victory crit=random;
                 mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
                 mint add weapon=fork_appliance refine=1;
                 mint add cartridge={} count={count};

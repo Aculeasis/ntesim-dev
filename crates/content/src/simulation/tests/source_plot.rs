@@ -3,7 +3,7 @@ use serde_json::json;
 
 fn source(initial: &str, awakening: u8, actions: &str) -> String {
     format!(
-        "options duration=30 crit=random;
+        "options stop=victory crit=random;
         haniel char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1 {initial};
         target hp=100000000 def=0 resist%=0; active haniel; {actions}"
     )

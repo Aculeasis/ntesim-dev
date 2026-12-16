@@ -23,3 +23,4 @@ repeat 2 {
     if .chaos.dread_echo.active || .chaos.res.crime!=382 {wait(999);}
     period=period+75;
 }
+while .time < .duration { wait(.duration - .time); }

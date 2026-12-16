@@ -14,3 +14,4 @@ repeat 2 {
   wait(11);
   fadia swap; fadia attack;
 }
+while .time < .duration { wait(.duration - .time); }

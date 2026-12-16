@@ -4,7 +4,7 @@ use crate::simulation::tests::support::run_source as run;
 
 #[test]
 fn source_malice_seeds_before_entry_and_keeps_two_skill_grants_and_overflow() {
-    let source = "options duration=20 crit=random;
+    let source = "options stop=victory crit=random;
         blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_malice=0.1;
         target hp=100000000 def=0 resist%=0; active blackbird;
         if .blackbird.res.malice!=20.1 || .blackbird.transformed.active
@@ -46,7 +46,7 @@ fn source_crime_preserves_two_chains_and_per_packet_recipient_deduplication() {
     for targets in [1, 3] {
         let target = "target hp=100000000 def=0 resist%=0;".repeat(targets);
         let result = run(&format!(
-            "options duration=12 crit=fixed;
+            "options stop=victory crit=fixed;
             chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_crime=0;
             {target} active chaos;
             if .chaos.res.crime!=0 || .chaos.dread_echo.active {{let assertion_failure=1/0;}}
@@ -68,7 +68,7 @@ fn source_crime_preserves_two_chains_and_per_packet_recipient_deduplication() {
         );
         replay(&result);
     }
-    let capped = run("options duration=12 crit=fixed;
+    let capped = run("options stop=victory crit=fixed;
         chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_crime=600;
         target hp=100000000 def=0 resist%=0; active chaos;
         chaos attack:5; if .chaos.res.crime!=982 {let assertion_failure=1/0;}
@@ -111,7 +111,7 @@ fn source_malice_crime_caps_owners_and_required_native_models_validate() {
         ("chaos", "start_crime=1000"),
     ] {
         let result = run(&format!(
-            "options duration=1; {name} char lvl=80/80 awakening=0
+            "options stop=victory; {name} char lvl=80/80 awakening=0
             talent=1,1,1 qte=1 {parameter}; target hp=100000000 def=0 resist%=0; active {name};"
         ));
         assert!(result.report.success && result.report.execution_completed);

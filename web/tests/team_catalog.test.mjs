@@ -172,7 +172,7 @@ assert.deepEqual(names('akane-stain'), ['akane', 'blackbird', 'elyms', 'linko'])
 assert.deepEqual(names('hathor-charge'), ['edgar', 'haniel', 'hathor', 'mint']);
 assert.deepEqual(names('aurelia-nova'), ['aurelia', 'daffodil', 'fadia', 'haniel']);
 const source =
-  'options duration=120 iteration=2 seed=42 crit=random; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; wait(0.1);';
+  'options duration=120 iteration=2 seed=42 crit=random; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; wait(0.1); wait_until(120);';
 const zero = calculateTeam(engine, { id: 'zero', label: 'Zero activity', source });
 assert.deepEqual(zero.entry.dps, { status: 'ready', mean: 0 });
 assert.ok(!Object.hasOwn(zero.entry, 'assumptions'));

@@ -28,3 +28,4 @@ for let visit=0; visit<2; visit=visit+1 {
 }
 // The last handoff's existing Buds keep firing under this new Authority.
 nanally skill;
+while .time < .duration { wait(.duration - .time); }

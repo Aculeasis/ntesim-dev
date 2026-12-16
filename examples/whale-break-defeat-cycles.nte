@@ -20,3 +20,4 @@ wait_until(6.299499); hathor attack;
 wait_until(30); hathor skill[hold=0];
 wait_until(32); hathor attack;
 wait_until(36.515674); hathor attack;
+while .time < .duration { wait(.duration - .time); }

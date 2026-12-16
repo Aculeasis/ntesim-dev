@@ -11,3 +11,4 @@ active nanally;
 nanally burst; wait_until(3.757); nanally dash[critical=true]; nanally attack;
 wait(0.34); wait_until(12);
 nanally dash[critical=true]; nanally attack; wait(0.34);
+while .time < .duration { wait(.duration - .time); }

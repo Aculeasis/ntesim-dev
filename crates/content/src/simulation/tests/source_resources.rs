@@ -2,7 +2,7 @@ use crate::simulation::tests::support::run_source as run;
 
 #[test]
 fn source_timepiece_start_and_off_field_queries_preserve_exact_native_units() {
-    let result = run("options duration=11 crit=fixed;
+    let result = run("options stop=victory crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=66+0.1;
         target hp=100000000 def=0 resist%=0; active mint;
@@ -33,7 +33,7 @@ fn source_timepiece_start_and_off_field_queries_preserve_exact_native_units() {
 
 #[test]
 fn source_timepiece_energy_wait_stops_on_passive_threshold_without_hit_events() {
-    let result = run("options duration=12 crit=fixed;
+    let result = run("options stop=victory crit=fixed;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=1;
         target hp=100000000 def=0 resist%=0; active hotori;
         wait_for_energy(61);
@@ -53,7 +53,7 @@ fn source_timepiece_energy_wait_stops_on_passive_threshold_without_hit_events() 
 
 #[test]
 fn source_hotori_cancel_before_recording_keeps_cost_and_drops_a3_refund() {
-    let result = run("options duration=7 crit=fixed;
+    let result = run("options stop=victory crit=fixed;
         hotori char lvl=80/80 awakening=3 talent=1,1,1 qte=1 start_energy=66;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; interrupt hotori at=0.1; active hotori;
@@ -84,7 +84,7 @@ fn source_hotori_cancel_before_recording_keeps_cost_and_drops_a3_refund() {
 
 #[test]
 fn source_timepiece_rewind_modifier_and_time_stop_queries_follow_equal_time_transitions() {
-    let skill = run("options duration=16 crit=fixed;
+    let skill = run("options stop=victory crit=fixed;
         hotori char lvl=80/80 awakening=3 talent=1,1,1 qte=1 start_energy=66;
         target hp=100000000 def=0 resist%=0; active hotori;
         if .hotori.rewind.active || .hotori.mods.momentary_gaze!=0 {let assertion_failure=1/0;}
@@ -103,7 +103,7 @@ fn source_timepiece_rewind_modifier_and_time_stop_queries_follow_equal_time_tran
         "{:?}",
         skill.diagnostic
     );
-    let burst = run("options duration=16 crit=fixed;
+    let burst = run("options stop=victory crit=fixed;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; active hotori;
         if .hotori.time_stop.active || !.hotori.burst.ready {let assertion_failure=1/0;}
@@ -132,7 +132,7 @@ fn source_timepiece_rewind_modifier_and_time_stop_queries_follow_equal_time_tran
 
 #[test]
 fn source_cycle_query_reads_shared_native_switch_payment() {
-    let result = run("options duration=13 crit=fixed;
+    let result = run("options stop=victory crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active mint;
@@ -156,7 +156,7 @@ fn source_cycle_query_reads_shared_native_switch_payment() {
 
 #[test]
 fn source_timepiece_two_paid_skills_keep_balance_rewind_and_a3_cooldown() {
-    let result = run("options duration=30 crit=fixed;
+    let result = run("options stop=victory crit=fixed;
         hotori char lvl=80/80 awakening=3 talent=1,1,1 qte=1 start_energy=66;
         target hp=100000000 def=0 resist%=0; active hotori;
         hotori skill;
@@ -184,7 +184,7 @@ fn source_timepiece_two_paid_skills_keep_balance_rewind_and_a3_cooldown() {
 
 #[test]
 fn source_timepiece_initialization_validates_direct_native_inputs_and_saved_artifacts() {
-    let source = "options duration=2 crit=fixed;
+    let source = "options stop=victory crit=fixed;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0.1+0.2;
         target hp=100000000 def=0 resist%=0; active hotori;
         if .hotori.energy!=0.3 {let assertion_failure=1/0;}";
@@ -220,7 +220,7 @@ fn source_timepiece_initialization_validates_direct_native_inputs_and_saved_arti
 
 #[test]
 fn source_owner_queries_distinguish_absent_modifiers_and_unknown_names_without_rng_draws() {
-    let prefix = "options duration=6 crit=random;
+    let prefix = "options stop=victory crit=random;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=66;
         target hp=100000000 def=0 resist%=0; active hotori;";
     let baseline = run(&format!("{prefix} hotori attack:5;"));

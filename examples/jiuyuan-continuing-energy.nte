@@ -12,3 +12,4 @@ jiuyuan skill;
 wait(0.8);
 jiuyuan burst;
 jiuyuan attack:5;
+while .time < .duration { wait(.duration - .time); }

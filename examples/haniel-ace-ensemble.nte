@@ -14,3 +14,4 @@ haniel attack; haniel attack; haniel attack; haniel attack;
 haniel attack; haniel attack; haniel attack; haniel attack;
 mint swap;
 mint attack; mint attack; mint attack; mint attack;
+while .time < .duration { wait(.duration - .time); }

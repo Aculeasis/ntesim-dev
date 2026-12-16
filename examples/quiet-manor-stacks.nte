@@ -10,3 +10,4 @@ fadia attack:5;
 wait_until(6);
 fadia burst;
 mint attack;
+while .time < .duration { wait(.duration - .time); }

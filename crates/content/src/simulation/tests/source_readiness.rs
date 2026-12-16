@@ -1,6 +1,6 @@
 use crate::simulation::GameActionCommand;
 
-const PREFIX: &str = "options duration=10 crit=random;
+const PREFIX: &str = "options stop=victory crit=random;
     mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
     zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
     target hp=100000000 def=0 resist%=0; active mint;";
@@ -36,7 +36,7 @@ fn source_readiness_is_available_off_field_and_cooldowns_expire_on_native_time()
 
 #[test]
 fn source_hotori_readiness_uses_exact_owner_resource_prerequisites_off_field() {
-    let result = run("options duration=22 crit=fixed;
+    let result = run("options stop=victory crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
         target hp=100000000 def=0 resist%=0; active mint;
@@ -115,7 +115,7 @@ fn source_initial_readiness_agrees_with_native_admission_for_all_released_owners
         for action in ["skill", "burst"] {
             let name = owner.slug;
             let source = format!(
-                "options duration=30 crit=fixed;
+                "options stop=victory crit=fixed;
                 {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
                 target hp=100000000 def=0 resist%=0; active {name};
                 if 0 {{{name} {action};}}
@@ -177,7 +177,7 @@ fn source_recast_queries_match_the_next_input_for_every_owner() {
                 // Settle both runs at the same recovery boundary. Without the
                 // wait an immediate follow-up may use an earlier cancel window.
                 let prefix = format!(
-                    "options duration=45 crit=fixed;
+                    "options stop=victory crit=fixed;
                     {name} char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1;
                     target hp=100000000 def=0 resist%=0 original_atk=1000; active {name};
                     {name} {action}; wait(0);"
@@ -230,7 +230,7 @@ fn source_support_readiness_matches_the_actual_entry_for_all_released_owners() {
             Element::Psyche => "daffodil",
         };
         let source = format!(
-            "options duration=30 crit=fixed;
+            "options stop=victory crit=fixed;
             {old} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
             {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=8;
             target hp=100000000 def=0 resist%=0 original_atk=1000;
@@ -321,7 +321,7 @@ fn readiness_keeps_native_packet_mode_guards_without_recovery_or_field_mutation(
 fn source_fadia_skill_and_chiz_burst_initialize_their_existing_owner_dependencies() {
     for (name, action) in [("fadia", "skill"), ("chiz", "burst")] {
         let result = run(&format!(
-            "options duration=30 crit=fixed;
+            "options stop=victory crit=fixed;
             {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=100000000 def=0 resist%=0; active {name};
             if .{name}.{action}.ready {{{name} {action};}} else {{let assertion_failure=1/0;}}"

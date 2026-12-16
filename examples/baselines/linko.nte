@@ -19,3 +19,4 @@ repeat 2 {
     wait(16); linko swap; linko attack:5;
     wait_until(period+150);
 }
+while .time < .duration { wait(.duration - .time); }

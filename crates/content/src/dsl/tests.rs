@@ -277,8 +277,8 @@ fn parse_preset_studio_s1() {
         other => panic!("expected active declaration, got {:?}", other),
     }
 
-    // 3 statements: attack, skill, burst
-    assert_eq!(script.statements.len(), 3);
+    // Attack, skill, burst and the final wait loop
+    assert_eq!(script.statements.len(), 4);
 }
 
 #[test]
@@ -303,8 +303,8 @@ fn parse_preset_studio_language_reference() {
         ),
     }
 
-    // Statements: repeat 2 { mint attack:5; wait(0.5); }, mint skill;, mint burst;
-    assert_eq!(script.statements.len(), 3);
+    // Statements: repeat 2 { mint attack:5; wait(0.5); }, mint skill;, mint burst; and the final wait loop
+    assert_eq!(script.statements.len(), 4);
     match &script.statements[0].kind {
         StatementKind::Repeat { body, .. } => {
             assert_eq!(body.len(), 2);
@@ -339,7 +339,7 @@ fn parse_example_zero_continuing_energy() {
 
     assert_eq!(script.options.len(), 3);
     assert_eq!(script.declarations.len(), 5); // 3 chars + 1 target + 1 active
-    assert_eq!(script.statements.len(), 5); // repeat, skill, wait, burst, attack:5
+    assert_eq!(script.statements.len(), 6); // repeat, skill, wait, burst, attack:5, wait loop
 }
 
 #[test]

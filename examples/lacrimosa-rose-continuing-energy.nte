@@ -16,3 +16,4 @@ wait_until(27.2s);
 lacrimosa attack:5;
 wait_until(31.2s);
 mint swap;
+while .time < .duration { wait(.duration - .time); }

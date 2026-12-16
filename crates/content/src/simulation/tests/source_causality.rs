@@ -59,7 +59,7 @@ fn difference(a: &Value, b: &Value) -> String {
 
 #[test]
 fn source_causality_replay_keeps_due_pact_tick_before_same_time_skill_and_rng() {
-    let text = "options duration=33 crit=random;
+    let text = "options stop=victory crit=random;
         jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active jiuyuan;
         jiuyuan skill; wait_until(20.166614); jiuyuan skill;";

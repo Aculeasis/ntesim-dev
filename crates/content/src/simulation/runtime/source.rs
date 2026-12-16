@@ -565,7 +565,7 @@ impl Trial<'_> {
             let occurrence = match rotation.next(&host) {
                 Ok(Some(occurrence)) => occurrence,
                 Ok(None) => {
-                    self.request.source_exhausted = true;
+                    self.end_rotation();
                     break;
                 }
                 Err(error) => {
@@ -869,17 +869,19 @@ impl Trial<'_> {
             if !self.execution.success || self.victory() {
                 break;
             }
-            if self.execution.state.actors[actor]
-                .combat_energy_whole(self.execution.state.current_time_us)?
-                >= threshold
-            {
+            let available = self.execution.state.actors[actor]
+                .combat_energy_whole(self.execution.state.current_time_us)?;
+            if available >= threshold {
                 break;
             }
             if deadline == self.execution.stop_deadline(&self.request)? {
                 self.failure_code = DiagnosticCode::EnergyGate;
                 self.execution.execution_completed = false;
                 self.execution.halt_diagnostic = Some(format!(
-                    "LIVE_ENERGY_WAIT_PENDING: actor {actor} did not reach energy {threshold} before the horizon"
+                    "LIVE_ENERGY_WAIT_PENDING: {} reached the time limit at {} with {available} energy, {threshold} required ({} missing).",
+                    self.program.config.actors[actor].name,
+                    self.combat_time(self.execution.state.current_time_us),
+                    threshold - available
                 ));
                 self.record_pending_continuation();
                 break;

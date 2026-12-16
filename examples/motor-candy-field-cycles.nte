@@ -15,3 +15,4 @@ wait_until(15); mint swap; mint attack;
 wait_until(16.25); mint attack;
 wait_until(20.25); mint skill;
 wait_until(22); adler swap; adler attack;
+while .time < .duration { wait(.duration - .time); }

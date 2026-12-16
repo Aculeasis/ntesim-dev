@@ -183,7 +183,7 @@ fn fadia_qualified_support_is_one_native_aoe_packet_and_unqualified_entry_is_non
 
 #[test]
 fn fadia_source_leaves_qualified_support_at_the_switch_release() {
-    let source = "options duration=4 crit=fixed;
+    let source = "options stop=victory crit=fixed;
         skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active skia;

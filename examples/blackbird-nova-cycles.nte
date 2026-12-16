@@ -9,3 +9,4 @@ active blackbird;
 # gets its own accumulator and cannot create a grandchild. State is never reset.
 lacrimosa swap; wait(1); lacrimosa attack:2; wait(11);
 blackbird swap; wait(1); blackbird attack:2; wait(11);
+while .time < .duration { wait(.duration - .time); }

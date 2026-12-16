@@ -376,7 +376,7 @@ assert.equal(
 );
 assert.throws(() => createReplay(request, { ...report, hits_settled: 99 }), /hit count/);
 const liveSource =
-  '# 🦀\r\noptions duration=5 iteration=2 crit=random;\r\nmint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;\r\ntarget hp=100000000 def=0 resist%=0; active mint;\r\nrepeat 2 { mint attack; wait(1); }';
+  '# 🦀\r\noptions stop=victory iteration=2 crit=random;\r\nmint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;\r\ntarget hp=100000000 def=0 resist%=0; active mint;\r\nrepeat 2 { mint attack; wait(1); }';
 const liveCompiled = engine.compileSource(liveSource).compiled;
 const liveExecution = engine.runSourceSample({ compiled: liveCompiled, seed: 43 });
 const liveReplay = createReplay(liveExecution.request, liveExecution.report);
@@ -444,7 +444,7 @@ const jiuyuanSource = `
   mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
   jiuyuan char lvl=80/80 awakening=[3] talent=1,1,1 qte=1 start_energy=100;
   target hp=100000000 def=0 resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=3;
-  active zero; mint swap; wait_until(3); jiuyuan burst;
+  active zero; mint swap; wait_until(3); jiuyuan burst; wait(12);
 `;
 const jiuyuanCompiled = engine.compileSource(jiuyuanSource).compiled;
 assert.ok(jiuyuanCompiled);

@@ -12,3 +12,4 @@ adler skill;
 wait(0.8);
 adler burst;
 adler attack:5;
+while .time < .duration { wait(.duration - .time); }

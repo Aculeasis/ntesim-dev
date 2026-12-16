@@ -16,3 +16,4 @@ wait_until(16); skia attack; zero swap; wait(0.6);
 wait_until(20); skia swap; wait_until(21.4); skia skill; skia attack:3;
 wait_until(27); skia attack;
 wait_until(37); skia attack;
+while .time < .duration { wait(.duration - .time); }

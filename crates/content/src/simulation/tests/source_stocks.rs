@@ -1,6 +1,6 @@
 use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
 
-const SOURCE: &str = "options duration=50 crit=random seed=42;
+const SOURCE: &str = "options stop=victory crit=random seed=42;
     chiz char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_grains=0 start_loans=0 start_energy=0;
     target hp=100000000 def=0 resist%=0;
     target hp=100000000 def=0 resist%=0; active chiz;
@@ -132,7 +132,7 @@ fn source_chiz_separate_third_input_buffers_held_full_without_terminal_grain_spe
 
 #[test]
 fn source_chiz_pressed_continuation_cancels_half_tail_and_keeps_actual_hitlag_between_inputs() {
-    let result = run("options duration=22 crit=random seed=42;
+    let result = run("options stop=victory crit=random seed=42;
         chiz char lvl=80/80 awakening=0 talent=8,8,8 qte=8
             start_grains=0 start_loans=0 start_energy=0;
         target hp=100000000 def=1080 resist%=0;
@@ -269,7 +269,7 @@ fn source_stock_types_missing_duration_and_native_capacity_errors_remain_distinc
 
 #[test]
 fn source_chiz_skill_declares_the_native_default_stock_model_before_initial_observation() {
-    let result=run("options duration=12 crit=random;
+    let result=run("options stop=victory crit=random;
         chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
         target hp=100000000 def=0 resist%=0; active chiz;
         if .chiz.res.skill_stocks!=3 || .chiz.res.grains || .chiz.res.loans {let assertion_failure=1/0;}

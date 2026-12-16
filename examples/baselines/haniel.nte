@@ -16,3 +16,4 @@ repeat 2 {
     haniel skill, burst; haniel attack[hold=0.2]; haniel attack:5;
     wait_until(period+150);
 }
+while .time < .duration { wait(.duration - .time); }

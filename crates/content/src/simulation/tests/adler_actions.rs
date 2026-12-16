@@ -486,7 +486,7 @@ fn legacy_atk_ignores_live_def_percent_while_legacy_def_requires_base_provenance
 #[test]
 fn adler_delayed_def_packets_keep_off_field_owner_at_horizon_and_skip_defeated_target() {
     let mut req = super::support::live_source_request(
-        "options duration=9 crit=fixed;
+        "options stop=victory crit=fixed;
         adler char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=120;
         mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active adler;
@@ -858,7 +858,7 @@ fn adler_riposte_from_critical_dodge_consumed_once_and_grants_energy() {
     assert_eq!(report["final_actor_states"][0]["cycle"]["current"], 9);
     assert_eq!(report["final_actor_states"][0]["cycle"]["carry"], "79/200");
 
-    let source = "options duration=5 crit=fixed stamina_capacity=60 initial_stamina=60
+    let source = "options stop=victory crit=fixed stamina_capacity=60 initial_stamina=60
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
         adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
         target hp=100000000 def=0 resist%=0;
@@ -939,7 +939,7 @@ fn adler_plunge_damage_category_energy_and_karma() {
 
 #[test]
 fn adler_source_normal_and_skill_settle_packet_resources_once_across_two_targets() {
-    let source = "options duration=23 crit=fixed;
+    let source = "options stop=victory crit=fixed;
         adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0 start_cycle=0;
         target hp=100000000 def=0 resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=1;
         target hp=100000000 def=0 resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=1;
@@ -1108,7 +1108,7 @@ fn adler_burst_interval_volleys_and_callbacks() {
 
 #[test]
 fn adler_burst_swap_uses_its_switch_release_before_ordinary_recovery() {
-    let opening = "options duration=6 crit=fixed;
+    let opening = "options stop=victory crit=fixed;
         adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active adler; adler burst;";

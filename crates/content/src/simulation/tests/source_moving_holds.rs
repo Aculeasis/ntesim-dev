@@ -1,5 +1,5 @@
 const SOURCE: &str =
-    "options duration=25 crit=random seed=42 stamina_capacity=100 initial_stamina=100
+    "options stop=victory crit=random seed=42 stamina_capacity=100 initial_stamina=100
     stamina_use_efficiency%=1 stamina_recovery_rate=0;
     mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
     baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000;
@@ -33,7 +33,7 @@ fn source_baicang_heavy_sections_continue_into_the_bound_ground_normal() {
         ),
     ] {
         let result = run(&format!(
-            "options duration=5 crit=fixed stamina_capacity=100 initial_stamina=100
+            "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
             stamina_use_efficiency%=1 stamina_recovery_rate=0;
             baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=1000000 def=0 resist%=0; active baicang;
@@ -177,7 +177,7 @@ fn source_remaining_neutral_holds_use_owner_packets_and_continuing_native_state(
             ""
         };
         let source = format!(
-            "options duration=30 crit=random;
+            "options stop=victory crit=random;
             mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
             {owner} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
             target hp=100000000 def=0 resist%=0; active mint;

@@ -32,7 +32,7 @@ fn followups(report: &Value) -> Vec<&Value> {
 
 #[test]
 fn mint_can_press_black_tome_with_native_controls_enabled() {
-    let source = "options iteration=1 duration=20 crit=fixed;
+    let source = "options iteration=1 stop=victory crit=fixed;
         lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
         haniel char lvl=20/20 awakening=0 talent=1,1,1 qte=1 start_cycle=100;

@@ -17,7 +17,7 @@ fn prokaryon_uses_native_source_tags_for_nanally_plunge_and_linko_branch() {
         ),
     ] {
         let source = format!(
-            "options duration=12 stamina_capacity=100 initial_stamina=100 stamina_use_efficiency%=1 stamina_recovery_rate=10;
+            "options stop=victory stamina_capacity=100 initial_stamina=100 stamina_use_efficiency%=1 stamina_recovery_rate=10;
             {actor} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
             {actor} add weapon=fork_prokaryon refine=1;
             target hp=100000000 def=0 resist%=0;

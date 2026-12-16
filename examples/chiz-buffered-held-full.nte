@@ -14,3 +14,4 @@ repeat 2 {
     wait_until(end);
     end=end+15;
 }
+while .time < .duration { wait(.duration - .time); }

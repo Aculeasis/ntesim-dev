@@ -17,3 +17,4 @@ repeat 2 {
     wait(.fadia.mods.lilith); fadia attack:5;
     wait_until(period+150);
 }
+while .time < .duration { wait(.duration - .time); }

@@ -27,7 +27,7 @@ fn complete(result: &SourceScenarioReport) {
 fn source_parry_dodges_pay_stamina_and_bind_actual_inputs_without_critical_dodge() {
     for owner in ["blackbird", "hathor", "haniel"] {
         let source = format!(
-            "options duration=15 crit=random seed=42 stamina_capacity=60 initial_stamina=60
+            "options stop=victory crit=random seed=42 stamina_capacity=60 initial_stamina=60
             stamina_use_efficiency%=1 stamina_recovery_rate=0;
             {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
@@ -110,7 +110,7 @@ fn source_parry_dodges_pay_stamina_and_bind_actual_inputs_without_critical_dodge
 fn source_parry_qualified_support_settles_the_finisher_then_phantom_step() {
     for (hp, recipients) in [(100_000_000, 2), (1, 1)] {
         let source = format!(
-            "options duration=20 crit=random seed=42;
+            "options stop=victory crit=random seed=42;
             daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
             fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
             target max_hp=100000000 hp={hp} def=1080 resist%=0;
@@ -177,7 +177,7 @@ fn source_parry_qualified_support_settles_the_finisher_then_phantom_step() {
 
 #[test]
 fn source_parry_blackbird_form_grants_one_real_skill_permission_without_an_extra_attack() {
-    let source = "options duration=40 crit=random seed=42 stamina_capacity=30 initial_stamina=30
+    let source = "options stop=victory crit=random seed=42 stamina_capacity=30 initial_stamina=30
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
         blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
         target hp=100000000 def=1080 resist%=0; active blackbird;
@@ -320,9 +320,11 @@ pub(super) fn assert_rejected_entry(result: &SourceScenarioReport) {
         diagnostic.loc,
         result.action_locations[rejection.command_index]
     );
-    assert_eq!(
-        diagnostic.message,
-        "Assumed entry parry requires a live charge and an eligible distinct entry."
+    assert!(diagnostic.message.starts_with("daffodil swap failed at "));
+    assert!(
+        diagnostic.message.ends_with(
+            "Assumed entry parry requires a live charge and an eligible distinct entry."
+        )
     );
     assert_eq!(result.occurrences.last().unwrap().completed_us, None);
     assert!(report.parry_receipts.is_empty());

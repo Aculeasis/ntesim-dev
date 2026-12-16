@@ -13,3 +13,4 @@ repeat 2 {
   mint swap; mint attack; shinku swap; shinku attack:5;
   wait(17); shinku attack;
 }
+while .time < .duration { wait(.duration - .time); }

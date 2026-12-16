@@ -8,7 +8,7 @@ fn aurelia_cadenza_a1_a3_a5_and_resonance_6() {
         [(0, 1000, 890, 552, 347), (6, 1080, 961, 596, 375)]
     {
         let mut req = crate::simulation::tests::support::live_source_request(&format!(
-            "options duration=24 crit=fixed;
+            "options stop=victory crit=fixed;
             aurelia char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1 start_energy=120;
             target hp=100000000 def=1080 resist%=0; active aurelia;
             aurelia skill; aurelia burst;

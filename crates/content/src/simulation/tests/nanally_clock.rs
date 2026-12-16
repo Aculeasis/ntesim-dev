@@ -21,7 +21,7 @@ use crate::simulation::tests::support::run_report as run;
 #[test]
 fn nanally_source_normal2_waits_for_completion_without_lacrimosa_form_effect() {
     let result = PreparedSourceScenario::new(
-        "options duration=4;
+        "options stop=victory;
         nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=1080 resist%=0; active nanally;
         nanally attack; nanally attack; nanally attack;",

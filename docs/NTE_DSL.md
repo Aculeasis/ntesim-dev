@@ -20,7 +20,7 @@ while .time < .duration {
 }
 ```
 
-Try replacing the loop with `shinku attack:5;` to request five consecutive attacks. With `duration=5`, the simulation ends at five combat seconds even if an action is still in progress.
+With `duration=5`, the simulation ends at five combat seconds even if an action is still in progress. To try exactly five attacks instead, use `options stop=victory iteration=1;` and replace the loop with `shinku attack:5;`.
 
 | To do this | See |
 | --- | --- |
@@ -66,7 +66,7 @@ options duration=120 iteration=1000 seed=42 input_delay=20ms swap_delay=60ms;
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `stop` | `time` | Stop at the time limit or use `victory` to run until defeat of all targets or the end of the rotation. |
+| `stop` | `time` | In `time` mode, [ending the rotation early](#ending-a-run) fails if targets survive. Use `victory` to finish at target defeat or rotation end. |
 | `duration` | Required for `time` | Positive relative combat time. Defeating all targets can end a run earlier. |
 | `iteration` | `1000` | Positive whole number of trials in Studio. The CLI command `run-script` runs one trial with the script's seed. |
 | `seed` | `42` | Nonnegative safe integer. Trials start with this seed and increment it by one. |
@@ -362,7 +362,7 @@ Use `window` on the **outgoing** `attack`, `skill`, `burst`, `dash` or `plunge` 
 
 ### When an input fails
 
-The simulator checks the actual input after any switch, delay and same-time events. Insufficient energy, an active cooldown or a blocked transition stops the run at that input. The simulator never retries it automatically. Use a [readiness check](#live-fields) to choose an alternative, or an explicit wait when you know what needs to happen. Unsupported combinations and missing inputs for damage effects also produce diagnostics. Failed or incomplete runs cannot contribute to a successful comparison.
+The simulator checks the actual input after any switch, delay and same-time events. Insufficient energy, an active cooldown or a blocked transition stops the run at that input. The diagnostic identifies the attempted input and its absolute combat time. If the relative clock differs, it shows both times. Cooldown and recovery errors show the remaining seconds. Energy and stamina errors show the available amount, cost and shortfall. The simulator never retries the input automatically. Use a [readiness check](#live-fields) to choose an alternative, or an explicit wait when you know what needs to happen. Unsupported combinations and missing inputs for damage effects also produce diagnostics. Failed or incomplete runs cannot contribute to a successful comparison.
 
 ## Time and waiting
 
@@ -408,7 +408,7 @@ An energy wait follows actual gains, including passive recovery. It checks only 
 
 ### Ending a run
 
-- With `stop=time`, combat continues to `duration` even if the script finishes early, unless all targets die. At the limit the simulator stops, including during an action or ordinary wait. Later inputs and hits do not count.
+- With `stop=time` (the default), cover the full relative `duration` unless all targets die. If the rotation runs out of inputs early, the run fails at that point and reports the time remaining. To let delayed effects settle until the limit, end with `while .time < .duration { wait(.duration - .time); }`. The loop accounts for pauses during an absolute wait. At the limit the simulator stops, including during an action or ordinary wait. Later inputs and hits do not count.
 - With `stop=victory`, defeating all targets or finishing the rotation ends the run successfully. Effects can resolve through the last input's completion window or a final wait. Add `wait(2s);` to include two more seconds of delayed hits. An authored `duration` does not set this endpoint.
 - An independent absolute safety limit defaults to 3,600 seconds. Pauses consume that budget. A run cut short by a safety limit is incomplete.
 
@@ -561,7 +561,7 @@ Range bounds are signed safe integers evaluated once before introducing the read
 Hotori starts one point short of her Ultimate. This complete script waits for passive recovery and uses Katana inputs only during Time Stop. Both characters are unequipped.
 
 ```nte
-options duration=30 iteration=1;
+options stop=victory iteration=1;
 hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=119;
 mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
 target hp=10000000 def=1080 resist%=0.2;

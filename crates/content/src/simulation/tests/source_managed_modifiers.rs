@@ -2,7 +2,7 @@ use crate::simulation::tests::support::run_source as run;
 
 #[test]
 fn source_zero_support_atk_follows_two_native_entries_and_off_field_expiry() {
-    let result = run("options duration=50 crit=random;
+    let result = run("options stop=victory crit=random;
         zero char lvl=80/80 awakening=5 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
@@ -40,7 +40,7 @@ fn source_zero_support_atk_follows_two_native_entries_and_off_field_expiry() {
 
 #[test]
 fn source_zero_support_buff_has_no_living_carrier_after_owner_defeat() {
-    let result = run("options duration=25 crit=random;
+    let result = run("options stop=victory crit=random;
         zero char lvl=80/80 awakening=5 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         target hp=100000000 def=0 resist%=0; active mint;
@@ -60,7 +60,7 @@ fn source_zero_support_buff_has_no_living_carrier_after_owner_defeat() {
 
 #[test]
 fn source_mint_managed_buffs_keep_independent_reaction_refresh_and_skill_deadlines() {
-    let result = run("options duration=25 crit=random;
+    let result = run("options stop=victory crit=random;
         mint char lvl=80/80 awakening=5 talent=1,1,1 qte=1 start_cycle=100;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         target hp=100000000 def=0 resist%=0; active mint;
@@ -105,7 +105,7 @@ fn source_mint_managed_buffs_keep_independent_reaction_refresh_and_skill_deadlin
 
 #[test]
 fn source_sakiri_team_atk_reads_the_actual_carrier_across_two_paid_bursts() {
-    let result = run("options duration=90 crit=random;
+    let result = run("options stop=victory crit=random;
         sakiri char lvl=80/80 awakening=4 talent=1,1,1 qte=1 start_energy=120;
         sakiri add stats ce%=3;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
@@ -136,7 +136,7 @@ fn source_sakiri_team_atk_reads_the_actual_carrier_across_two_paid_bursts() {
 fn source_sakiri_team_atk_obeys_native_snapshot_and_living_recipient_lifetimes() {
     for (victim, expected) in [("sakiri", true), ("mint", false)] {
         let result = run(&format!(
-            "options duration=25 crit=random;
+            "options stop=victory crit=random;
             sakiri char lvl=80/80 awakening=4 talent=1,1,1 qte=1 start_energy=120;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=100000000 def=0 resist%=0; active sakiri;
@@ -158,7 +158,7 @@ fn source_sakiri_team_atk_obeys_native_snapshot_and_living_recipient_lifetimes()
         );
         super::assert_native_replay(&result);
     }
-    let alone = run("options duration=21 crit=random;
+    let alone = run("options stop=victory crit=random;
         sakiri char lvl=80/80 awakening=4 talent=1,1,1 qte=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; active sakiri;
         sakiri burst;
@@ -168,7 +168,7 @@ fn source_sakiri_team_atk_obeys_native_snapshot_and_living_recipient_lifetimes()
 
 #[test]
 fn source_sakiri_defeat_bonus_reads_the_native_independent_deadline() {
-    let result = run("options duration=16 crit=random;
+    let result = run("options stop=victory crit=random;
         sakiri char lvl=80/80 awakening=3 talent=1,1,1 qte=1;
         target hp=1 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0; active sakiri;
@@ -190,7 +190,7 @@ fn source_sakiri_defeat_bonus_reads_the_native_independent_deadline() {
 fn source_managed_modifiers_distinguish_absence_from_unknown_owner_names() {
     for owner in ["zero", "sakiri"] {
         let prefix = format!(
-            "options duration=1 crit=random;
+            "options stop=victory crit=random;
             {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=100000000 def=0 resist%=0; active {owner};"
         );

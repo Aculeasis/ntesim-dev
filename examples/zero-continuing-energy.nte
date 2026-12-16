@@ -12,3 +12,4 @@ zero skill;
 wait(0.8);
 zero burst;
 zero attack:5;
+while .time < .duration { wait(.duration - .time); }

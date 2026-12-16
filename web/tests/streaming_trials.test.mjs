@@ -210,7 +210,7 @@ try {
     'iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=1.0; ' +
     'adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0; ' +
     'target hp=100000000 def=0 resist%=0; ' +
-    'active iroi; iroi skill; wait(1); adler swap; adler skill; wait(1);';
+    'active iroi; iroi skill; wait(1); adler swap; adler skill; wait_until(10);';
   const supportRun = await controller.execute('SIMULATE_NTE', { source: supportSource });
   assert.ok(supportRun.aggregate.metrics.hps.relative.mean > 0);
   assert.ok(supportRun.aggregate.metrics.hps.absolute.mean > 0);
@@ -260,7 +260,7 @@ try {
       zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       target hp=1000000000 def=0 resist%=0; active ${rotation.startsWith('hotori') ? 'hotori' : 'mint'};
-      ${rotation}`;
+      ${rotation} wait(60);`;
     const paused = await controller.execute('SIMULATE_NTE', { source: pausedSource });
     assert.equal(paused.request.clock_contract, 'relative-combat-v1');
     assert.equal(paused.request.timer_policy, 'paused-world-v1');

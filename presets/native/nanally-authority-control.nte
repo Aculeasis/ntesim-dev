@@ -16,3 +16,4 @@ nanally skill;
 wait_until(18.855488);
 nanally skill;
 if .nanally.authority.active || .nanally.skill.cd+.time!=32.851142 || .nanally.energy!=12 {wait(99);}
+while .time < .duration { wait(.duration - .time); }

@@ -26,3 +26,4 @@ while cycles<2 {
     }
     cycles=cycles+1;
 }
+while .time < .duration { wait(.duration - .time); }

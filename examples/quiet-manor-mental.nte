@@ -9,3 +9,4 @@ active fadia;
 fadia attack:5;
 fadia burst;
 mint attack;
+while .time < .duration { wait(.duration - .time); }

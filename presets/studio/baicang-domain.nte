@@ -13,3 +13,4 @@ active baicang;
 baicang burst;
 sakiri swap;
 sakiri skill;
+while .time < .duration { wait(.duration - .time); }

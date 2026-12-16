@@ -522,7 +522,7 @@ fn skia_normal_chain_damage_multiplicity_loop_and_resonance() {
 
 #[test]
 fn source_skia_projects_the_grounded_combo_and_skill_gates() {
-    let setup = "options duration=8 crit=fixed;
+    let setup = "options stop=victory crit=fixed;
         skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active skia;";
     let run = |rotation: &str| {
@@ -581,7 +581,7 @@ fn source_skia_projects_the_grounded_combo_and_skill_gates() {
 #[test]
 fn source_skia_grounded_direct_switch_uses_its_own_fallback() {
     let result = crate::simulation::PreparedSourceScenario::new(
-        "options duration=5 crit=fixed;
+        "options stop=victory crit=fixed;
         skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active skia;
@@ -603,7 +603,7 @@ fn source_skia_grounded_direct_switch_uses_its_own_fallback() {
 #[test]
 fn source_skia_ordinary_dash_admits_ready_skill_at_the_same_timestamp() {
     let result = crate::simulation::PreparedSourceScenario::new(
-        "options duration=5 crit=fixed;
+        "options stop=victory crit=fixed;
         skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active skia;
         skia dash; skia skill;",
@@ -629,7 +629,7 @@ fn source_skia_ordinary_dash_admits_ready_skill_at_the_same_timestamp() {
 
 #[test]
 fn source_skia_qte_contact_pauses_recovery_and_direct_switch_separately() {
-    let setup = "options duration=8 crit=fixed;
+    let setup = "options stop=victory crit=fixed;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active zero;";

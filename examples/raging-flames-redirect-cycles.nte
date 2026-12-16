@@ -17,3 +17,4 @@ for let i=0; i<2; i=i+1 {
   hathor skill; wait(0); hathor skill;
   mint swap; mint attack; wait(11); hathor swap;
 }
+while .time < .duration { wait(.duration - .time); }

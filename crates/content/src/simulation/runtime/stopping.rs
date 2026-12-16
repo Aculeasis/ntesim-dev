@@ -27,7 +27,7 @@ pub(super) fn victory_time_limit(absolute_limit_us: u64) -> String {
     )
 }
 
-fn combat_seconds(time_us: u64) -> String {
+pub(super) fn combat_seconds(time_us: u64) -> String {
     let seconds = time_us / 1_000_000;
     let micros = time_us % 1_000_000;
     if micros == 0 {

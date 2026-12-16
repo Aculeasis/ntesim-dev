@@ -20,3 +20,4 @@ iroi swap;
 # This third qualified switch uses the refreshed CI after the original window
 # would have expired.
 wait_until(33); hotori swap;
+while .time < .duration { wait(.duration - .time); }

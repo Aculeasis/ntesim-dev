@@ -5,12 +5,14 @@ use serde_json::json;
 fn explicit_burst_timing_controls_hits_and_switch_admission() {
     for (owner, hits) in [("adler", 10), ("aurelia", 6)] {
         let mut request = live_source_request(&format!(
-            "options duration=6 crit=fixed;
+            "options stop=victory crit=fixed;
             {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=100000000 def=0 resist%=0; active {owner};
             {owner} burst; mint swap;"
         ));
+        request.stop = GameStopPolicy::Time;
+        request.relative_duration_us = 6_000_000;
         request.action_admission_order = GameActionAdmissionOrder::Scheduled;
         request.action_timing = GameActionTiming::Explicit;
         request.source_exhausted = false;

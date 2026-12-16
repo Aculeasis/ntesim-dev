@@ -11,3 +11,4 @@ aurelia attack:11; mint swap; mint attack:5;
 # The first stack generation expires off field; the second starts from zero.
 wait_until(25); aurelia swap; aurelia attack:11;
 wait(6);
+while .time < .duration { wait(.duration - .time); }

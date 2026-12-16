@@ -18,7 +18,7 @@ fn akane_plain_skill_into_burst_respects_rotation_timing() {
         ),
     ] {
         let result = run_script(&format!(
-            "options duration=12 crit=fixed {options};
+            "options stop=victory crit=fixed {options};
              akane char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
              target hp=100000000 def=0 resist%=0; active akane;
              akane skill; {followup}"
@@ -33,7 +33,7 @@ fn akane_plain_skill_into_burst_respects_rotation_timing() {
 #[test]
 fn akane_normal_chain_hitstop_cancel_and_melee4_contact_project_exact_times() {
     let res = run_script(
-        "options duration=10 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
@@ -75,7 +75,7 @@ fn akane_normal_chain_hitstop_cancel_and_melee4_contact_project_exact_times() {
 
     // Grounded Jump cancels N1 inside its Break Jump window cleanly.
     let jump_cancel = run_script(
-        "options duration=10 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
@@ -121,7 +121,7 @@ fn akane_normal_chain_hitstop_cancel_and_melee4_contact_project_exact_times() {
 
 #[test]
 fn akane_directional_dodge_binds_melee_pre_and_critical_riposte() {
-    let setup = "options duration=8 crit=fixed stamina_capacity=100 initial_stamina=100
+    let setup = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
                  stamina_use_efficiency%=1 stamina_recovery_rate=0;
                  akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10;
                  target hp=100000000 def=0 resist%=0; active akane;";
@@ -172,7 +172,7 @@ fn akane_riposte_skill_and_jump_can_cancel_before_contact() {
         ("burst", 902_000, true),
     ] {
         let result = run_script(&format!(
-            "options duration=8 crit=fixed stamina_capacity=100 initial_stamina=100
+            "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
              stamina_use_efficiency%=1 stamina_recovery_rate=0;
              akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;
              target hp=100000000 def=0 resist%=0; active akane;
@@ -200,7 +200,7 @@ fn akane_riposte_skill_and_jump_can_cancel_before_contact() {
 fn akane_stage_two_jump_waits_for_cinematic_release() {
     for burst in ["burst", "burst[window=jump]"] {
         let result = run_script(&format!(
-            "options duration=30 iteration=1 crit=random;\n\
+            "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
@@ -263,7 +263,7 @@ fn akane_stage_two_jump_waits_for_cinematic_release() {
 
 #[test]
 fn akane_delayed_jump_starts_after_cinematic_release() {
-    let source = "options duration=30 iteration=1 crit=fixed;
+    let source = "options stop=victory iteration=1 crit=fixed;
         akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;
         target hp=100000000 def=0 resist%=0; active akane;
         akane burst; wait(5); akane burst; akane jump;";
@@ -293,7 +293,7 @@ fn akane_delayed_jump_starts_after_cinematic_release() {
 #[test]
 fn akane_string_energy_deduplication_and_multi_dummy_overtone_vs_reverb() {
     let res = run_script(
-        "options duration=15 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=2 talent=10,10,10 qte=10;\n\
          target hp=100000000 def=0 resist%=0;\n\
          target hp=100000000 def=0 resist%=0;\n\
@@ -305,7 +305,7 @@ fn akane_string_energy_deduplication_and_multi_dummy_overtone_vs_reverb() {
     assert!(res.report.execution_completed, "{:?}", res.diagnostic);
 
     let a5_res = run_script(
-        "options duration=15 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=5 talent=10,10,10 qte=10;\n\
          target hp=100000000 def=0 resist%=0;\n\
          target hp=100000000 def=0 resist%=0;\n\
@@ -352,7 +352,7 @@ fn akane_string_energy_deduplication_and_multi_dummy_overtone_vs_reverb() {
 
     // Mutual exclusivity: Hold replaces Overtone with Reverb Field; Press restores Overtone.
     let swap = run_script(
-        "options duration=40 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=2 talent=10,10,10 qte=10;\n\
          target hp=100000000 def=0 resist%=0;\n\
          target hp=100000000 def=0 resist%=0;\n\
@@ -372,7 +372,7 @@ fn akane_string_energy_deduplication_and_multi_dummy_overtone_vs_reverb() {
 #[test]
 fn akane_synced_resonance_hold_rejection_no_display_packet_and_preserves_cd_and_mode() {
     let invalid_energy = PreparedSourceScenario::new(
-        "options duration=10 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_string_energy=31;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
@@ -383,7 +383,7 @@ fn akane_synced_resonance_hold_rejection_no_display_packet_and_preserves_cd_and_
     assert!(invalid_energy.is_err());
 
     let hold_reject = run_script(
-        "options duration=20 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_string_energy=30;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
@@ -393,7 +393,7 @@ fn akane_synced_resonance_hold_rejection_no_display_packet_and_preserves_cd_and_
     assert!(!hold_reject.report.execution_completed);
 
     let synced = run_script(
-        "options duration=20 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_string_energy=30;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
@@ -444,7 +444,7 @@ fn akane_synced_resonance_hold_rejection_no_display_packet_and_preserves_cd_and_
 #[test]
 fn akane_synced_resonance_jump_releases_outgoing_switch_lock() {
     let result = run_script(
-        "options duration=10 crit=fixed;
+        "options stop=victory crit=fixed;
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_string_energy=30;
          zero char lvl=80/80 awakening=0 talent=10,10,10 qte=10;
          target hp=100000000 def=0 resist%=0; active akane;
@@ -480,7 +480,7 @@ fn akane_synced_resonance_jump_releases_outgoing_switch_lock() {
 #[test]
 fn akane_sonic_boom_cadenza_pause_manual_stage2_and_no_auto_cast() {
     let manual = run_script(
-        "options duration=40 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=6 talent=10,10,10 qte=10 start_energy=100;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
@@ -514,7 +514,7 @@ fn akane_sonic_boom_cadenza_pause_manual_stage2_and_no_auto_cast() {
 
     // Natural Solo Cadenza expiry does NOT auto-cast Stage 2, and out-of-combat +3/s energy regen is omitted.
     let expired = run_script(
-        "options duration=35 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
@@ -540,7 +540,7 @@ fn akane_sonic_boom_cadenza_pause_manual_stage2_and_no_auto_cast() {
 #[test]
 fn akane_perfect_pitch_remora_icd_hathor_chaos_and_two_cycle_oracle() {
     let multi = PreparedSourceScenario::new(
-        "options duration=25 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=6 talent=10,10,10 qte=10 start_cycle=100;\n\
          akane add weapon=fork_prism refine=1;\n\
          zero char lvl=80/80 awakening=2 talent=10,10,10 qte=10 start_cycle=100;\n\
@@ -574,7 +574,7 @@ fn akane_perfect_pitch_remora_icd_hathor_chaos_and_two_cycle_oracle() {
     // Two-cycle oracle at R6: battle-entry 30 String Energy, R6 post-spend +10 refund,
     // independent A4(+30%)/R6(+64%) CritDMG stacking, and full 120s continuity.
     let oracle = PreparedSourceScenario::new(
-        "options duration=120 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=6 talent=10,10,10 qte=10 start_energy=0;\n\
          akane add weapon=fork_prism refine=5;\n\
          akane add stats atk=2000 cr%=0 cd%=0;\n\
@@ -614,7 +614,7 @@ fn akane_perfect_pitch_remora_icd_hathor_chaos_and_two_cycle_oracle() {
 fn akane_packet_cycle_accrual_and_multi_target_reverb_melee1() {
     // Single-target Overtone: Skill (6.000) + N1..N4 (23.999) = 29.999 -> 29 whole Cycle (999/1000 carry).
     let overtone = run_script(
-        "options duration=10 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=0;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
@@ -639,7 +639,7 @@ fn akane_packet_cycle_accrual_and_multi_target_reverb_melee1() {
     // Multi-target Reverb Field: N1 (Melee1) relays to every living dummy (2 hits x 2 targets = 4),
     // while Cycle accrual deduplicates AoE packets: Skill Hold (4.100 x 2 = 8.200) + N1..N4 (23.999) = 32.199 -> 32.
     let reverb = run_script(
-        "options duration=12 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=0;\n\
          target hp=100000000 def=0 resist%=0;\n\
          target hp=100000000 def=0 resist%=0;\n\
@@ -681,7 +681,7 @@ fn akane_reverb_scope_a1_self_heal_and_perfect_pitch_final_damage() {
          active akane;\n\
          akane skill[hold=0.3s];\n\
          akane attack;\n\
-         akane skill;\n",
+         akane skill; wait(.duration);\n",
     );
     let a5 = run_script(
         "options duration=12 iteration=1 crit=random;\n\
@@ -690,7 +690,7 @@ fn akane_reverb_scope_a1_self_heal_and_perfect_pitch_final_damage() {
          active akane;\n\
          akane skill[hold=0.3s];\n\
          akane attack;\n\
-         akane skill;\n",
+         akane skill; wait(.duration);\n",
     );
     assert!(a0.report.execution_completed, "{:?}", a0.diagnostic);
     assert!(a5.report.execution_completed, "{:?}", a5.diagnostic);
@@ -701,7 +701,7 @@ fn akane_reverb_scope_a1_self_heal_and_perfect_pitch_final_damage() {
             hits(report)
                 .iter()
                 .find(|h| h["damage_effect_id"] == effect)
-                .unwrap()["non_crit_damage"]
+                .unwrap_or_else(|| panic!("missing hit {effect}"))["non_crit_damage"]
                 .clone(),
         )
         .unwrap()
@@ -724,7 +724,7 @@ fn akane_reverb_scope_a1_self_heal_and_perfect_pitch_final_damage() {
 
     // A1 heals only Akane Rin herself (not teammates).
     let a1_heal = run_script(
-        "options duration=10 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=1 talent=10,10,10 qte=10 start_hp%=0.1 start_string_energy=30;\n\
          zero char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_hp%=0.1;\n\
          target hp=100000000 def=0 resist%=0;\n\
@@ -751,7 +751,7 @@ fn akane_reverb_scope_a1_self_heal_and_perfect_pitch_final_damage() {
 
     // Perfect Pitch uses FinalDamageUp (+160% at >= 8s remaining Remora): 636 * 1.50 * (1 + 1.60) = 2480.4 = 12402/5.
     let pp = run_script(
-        "options duration=15 iteration=1 crit=random;\n\
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
          hathor char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100;\n\
          zero char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100;\n\
@@ -761,7 +761,7 @@ fn akane_reverb_scope_a1_self_heal_and_perfect_pitch_final_damage() {
          hathor swap;\n\
          wait(1);\n\
          zero swap;\n\
-         wait(1);\n",
+         wait(10);\n",
     );
     assert!(pp.report.execution_completed, "{:?}", pp.diagnostic);
     let pjson = serde_json::to_value(&pp.report).unwrap();
@@ -774,7 +774,7 @@ fn akane_overtone_damage_bonus_expires_on_world_pause_boundary() {
     // Prior Ultimate cinematic pauses shift absolute time vs world_time_us.
     // Akane Overtone damage modifiers must still expire with the mode itself (20 World seconds).
     let with_pause = run_script(
-        "options duration=40 iteration=1 crit=fixed;\n\
+        "options stop=victory iteration=1 crit=fixed;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;\n\
          mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;\n\
          target hp=100000000 def=0 resist%=0;\n\
@@ -791,7 +791,7 @@ fn akane_overtone_damage_bonus_expires_on_world_pause_boundary() {
         with_pause.diagnostic
     );
     let no_mode = run_script(
-        "options duration=30 iteration=1 crit=fixed;\n\
+        "options stop=victory iteration=1 crit=fixed;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=0;\n\
          mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;\n\
          target hp=100000000 def=0 resist%=0;\n\

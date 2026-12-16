@@ -14,3 +14,4 @@ repeat 2 {
     wait(3);
 }
 if .chiz.res.grains!=2700 {wait(99);}
+while .time < .duration { wait(.duration - .time); }

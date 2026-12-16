@@ -21,3 +21,4 @@ wait_until(27); mint swap; mint attack:5;
 
 # Every earlier stack has expired before the final chain starts.
 wait_until(32.75); sakiri swap; nanally swap; wait_until(35); repeat 5 { nanally attack; wait(0.7); }
+while .time < .duration { wait(.duration - .time); }

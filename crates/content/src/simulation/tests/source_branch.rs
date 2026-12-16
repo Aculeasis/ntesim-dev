@@ -1,7 +1,7 @@
 use crate::simulation::SourceScenarioReport;
 
 const PREFIX: &str =
-    "options duration=30 crit=random seed=42 stamina_capacity=100 initial_stamina=100
+    "options stop=victory crit=random seed=42 stamina_capacity=100 initial_stamina=100
     stamina_use_efficiency%=1 stamina_recovery_rate=0;
     hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
     target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0; active hathor;";

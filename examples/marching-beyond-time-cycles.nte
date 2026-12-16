@@ -30,3 +30,4 @@ wait_until(86); hotori burst;
 # Ordinary attacks use baseline Crit DMG and DEF mitigation.
 wait_until(133.366666); hotori attack;
 wait_until(136.366666); hotori attack;
+while .time < .duration { wait(.duration - .time); }

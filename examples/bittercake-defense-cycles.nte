@@ -16,3 +16,4 @@ active adler;
 wait_until(1); adler skill; wait_until(9); iroi swap;
 wait_until(21); adler swap; adler skill; wait_until(26); iroi swap;
 wait_until(41); adler swap; adler skill; wait_until(46); iroi swap;
+while .time < .duration { wait(.duration - .time); }

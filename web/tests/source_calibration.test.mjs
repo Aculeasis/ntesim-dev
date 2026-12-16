@@ -62,7 +62,7 @@ target hp=1 def=0 resist%=0; active mint; mint attack;`,
 ]);
 sources.push([
   'local, ordinary and swap delays retain resolved press times',
-  `options duration=10 crit=fixed input_delay=5ms swap_delay=30ms;
+  `options stop=victory crit=fixed input_delay=5ms swap_delay=30ms;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 target hp=100000000 def=0 resist%=0; active mint;
@@ -160,7 +160,7 @@ for (const [fixture, original] of sources) {
 }
 
 test('Native exact exports, CSV, replay, comparisons and rejected source trials cross the Worker', async () => {
-  const source = `options duration=10 iteration=2 seed=42 crit=random;
+  const source = `options stop=victory iteration=2 seed=42 crit=random;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
 target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);`;
   const bare = engine.compileSource(source).compiled;

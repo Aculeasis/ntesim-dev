@@ -19,3 +19,4 @@ skia attack:30;
 # Connected Normal packets pay for the next Burst. The original 20s healing
 # cooldown has elapsed, so the later spread defeat grants a second heal.
 wait_until(40); skia burst;
+while .time < .duration { wait(.duration - .time); }

@@ -26,7 +26,7 @@ fn aurelia_continuing_request() -> GameScenarioRequest {
         "options duration=55 crit=fixed;
         aurelia char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
         target hp=100000000 def=1080 resist%=0; active aurelia;
-        aurelia attack:36; aurelia skill; aurelia burst; aurelia attack:4;",
+        aurelia attack:36; aurelia skill; aurelia burst; aurelia attack:4; wait(.duration);",
     );
     req.action_timing = rotation.action_timing;
     req.action_admission_order = rotation.action_admission_order;

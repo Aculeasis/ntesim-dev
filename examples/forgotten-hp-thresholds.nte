@@ -6,3 +6,4 @@ zero add stats hp=5600 hp%=0.1;
 target hp=10000000 max_hp=10000000 def=1080 resist%=0;
 active zero;
 zero attack:5;
+while .time < .duration { wait(.duration - .time); }

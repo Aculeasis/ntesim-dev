@@ -30,7 +30,7 @@ export function installControlledTrialWorker() {
 }
 
 export function trialSource(iterations, rotation = 'while .time < 3 { mint attack; wait(1); }') {
-  return `options duration=10 iteration=${iterations} seed=42 crit=random;
+  return `options stop=victory iteration=${iterations} seed=42 crit=random;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
 target hp=100000000 def=0 resist%=0; active mint;
 ${rotation}`;

@@ -7,3 +7,4 @@ active blackbird;
 # This bounded packet-dispatch fixture retains the existing caller timing.
 # It verifies two continuing primary trains; full kit/form clocks are separate.
 repeat 2 { blackbird attack:5; blackbird skill; wait(16); }
+while .time < .duration { wait(.duration - .time); }

@@ -11,3 +11,4 @@ repeat 4 { hotori attack:5; }
 wait_until(17); hotori skill;
 wait_until(36); hotori burst;
 wait_until(51); hotori attack:5;
+while .time < .duration { wait(.duration - .time); }

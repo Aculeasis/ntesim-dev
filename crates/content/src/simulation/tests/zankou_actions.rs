@@ -123,7 +123,7 @@ fn zankou_kindling_uses_packet_identity_and_magic_ultra_requires_a4() {
 
 #[test]
 fn zankou_source_normal_continuations_are_identical_across_authored_forms() {
-    let prefix = "options duration=12 crit=fixed;
+    let prefix = "options stop=victory crit=fixed;
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         zankou add stats atk=1000;
         target hp=100000000 def=0 resist%={resistance}; active zankou;";
@@ -371,7 +371,7 @@ fn zankou_normal_chain_damage_ignores_hp_current_hp_and_character_defense() {
 
 #[test]
 fn zankou_normal_chain_strict_mode_and_off_field_packet_horizon() {
-    let source = "options duration=4 crit=fixed;zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;target hp=100000000 def=0 resist%=0;active zankou;zankou attack;mint swap;";
+    let source = "options stop=victory crit=fixed;zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;target hp=100000000 def=0 resist%=0;active zankou;zankou attack;mint swap;";
     let result = crate::simulation::PreparedSourceScenario::new(
         source,
         Default::default(),
@@ -446,7 +446,7 @@ fn zankou_scorch_spread_on_multi_target() {
         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=1080 resist%=0;
         target hp=100000000 def=1080 resist%=0;
-        active adler; adler skill; lacrimosa swap; wait(1); zankou swap; zankou skill; zankou attack;";
+        active adler; adler skill; lacrimosa swap; wait(1); zankou swap; zankou skill; zankou attack; wait(.duration);";
     let req = crate::simulation::PreparedSourceScenario::new(
         source,
         Default::default(),
@@ -497,7 +497,7 @@ fn spread_scorch_preserves_ownership_replacement_cause_across_recipients() {
       lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       target hp=100000000 def=1080 resist%=0; target hp=100000000 def=1080 resist%=0;
       active zankou; zankou skill; wait(1); lacrimosa swap;
-      wait(3); zankou swap; wait(9); zankou skill; zankou attack; lacrimosa swap;";
+      wait(3); zankou swap; wait(9); zankou skill; zankou attack; lacrimosa swap; wait(.duration);";
     let request = crate::simulation::PreparedSourceScenario::new(
         source,
         Default::default(),
@@ -543,7 +543,7 @@ fn spread_scorch_preserves_ownership_replacement_cause_across_recipients() {
 
 #[test]
 fn zankou_r6_scorch_kill_uses_the_damage_owner_and_applies_on_her_dot() {
-    let source = "options duration=70 crit=fixed;
+    let source = "options stop=victory crit=fixed;
         adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         adler add stats atk=100000;
         lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
@@ -578,7 +578,7 @@ fn zankou_r6_scorch_kill_uses_the_damage_owner_and_applies_on_her_dot() {
 
     // Keep the first post-Skill attack aimed at t0. Aiming at the survivor
     // would spread Scorch before its first tick and hide the refresh transition.
-    let source = "options duration=40 crit=fixed;
+    let source = "options stop=victory crit=fixed;
         zankou char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
         zankou add stats atk=100000;
         lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
@@ -654,7 +654,7 @@ fn zankou_managed_hunt_uses_the_actual_action_and_selected_a1_without_double_cou
 fn zankou_a2_a4_share_one_capture_across_two_actual_ultimate_pairs() {
     let run = |nodes: &str| {
         let source = format!(
-            "options duration=120 crit=fixed;
+            "options stop=victory crit=fixed;
             zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1 start_energy=120;
             zankou add stats ce%=1;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
@@ -743,7 +743,7 @@ fn zankou_a2_a4_share_one_capture_across_two_actual_ultimate_pairs() {
 fn zankou_without_a4_preserves_kindling_for_the_free_inferno_only() {
     let run = |nodes: &str| {
         let source = format!(
-            "options duration=45 crit=fixed;
+            "options stop=victory crit=fixed;
             zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1 start_energy=100;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
             target hp=1000000000 def=0 resist%=0; active zankou;
@@ -817,7 +817,7 @@ fn zankou_without_a4_preserves_kindling_for_the_free_inferno_only() {
 fn zankou_enhanced_skill_spreading_requires_exact_selected_a1() {
     for nodes in ["[]", "[1]", "[4]"] {
         let source = format!(
-            "options duration=35 crit=fixed;
+            "options stop=victory crit=fixed;
             zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1;
             target hp=1000000000 def=0 resist%=0; active zankou;
             zankou attack:4; zankou skill; wait(4); zankou skill;"

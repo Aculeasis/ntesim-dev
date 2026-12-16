@@ -2,7 +2,7 @@ use crate::simulation::tests::support::run_source as run;
 
 #[test]
 fn source_skia_to_baicang_uses_actual_control_and_continuing_native_entry_state() {
-    let result = run("options duration=60 crit=random;
+    let result = run("options stop=victory crit=random;
         skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000;
         target hp=100000000 def=0 resist%=0;
@@ -56,7 +56,7 @@ fn source_skia_to_baicang_uses_actual_control_and_continuing_native_entry_state(
 
 #[test]
 fn source_baicang_implicit_entry_selects_the_same_native_three_pulses() {
-    let prefix = "options duration=20 crit=random;
+    let prefix = "options stop=victory crit=random;
         skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active skia;
@@ -94,7 +94,7 @@ fn source_baicang_implicit_entry_selects_the_same_native_three_pulses() {
 
 #[test]
 fn source_off_field_baicang_assists_low_hp_fadia_before_any_cast() {
-    let result = run("options duration=3 crit=fixed;
+    let result = run("options stop=victory crit=fixed;
         baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000;
         target hp=1000000 def=0 resist%=0; active fadia;
@@ -116,7 +116,7 @@ fn source_off_field_baicang_assists_low_hp_fadia_before_any_cast() {
 
 #[test]
 fn source_baicang_support_word_refreshes_existing_scorch() {
-    let result = run("options duration=19 crit=fixed;
+    let result = run("options stop=victory crit=fixed;
         lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=1000000 def=0 resist%=0; active lacrimosa;
@@ -157,7 +157,7 @@ fn source_baicang_support_direct_swap_uses_its_own_projected_lock() {
 
 #[test]
 fn source_baicang_burst_enables_execute_and_fatal_hit_interception() {
-    let result = run("options duration=9 crit=fixed;
+    let result = run("options stop=victory crit=fixed;
         baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000 start_energy=120;
         target hp=10000 max_hp=100000 def=0 resist%=0;
         target hp=1000000 def=0 resist%=0;

@@ -7,3 +7,4 @@ target hp=100000000 def=0 resist%=0;
 target hp=100000000 def=0 resist%=0;
 active zankou; zankou burst; repeat 30 {zankou attack; wait(0);}
 wait(20); zankou burst; mint swap;
+while .time < .duration { wait(.duration - .time); }

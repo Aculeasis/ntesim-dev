@@ -13,3 +13,4 @@ mint attack:40;
 sakiri swap; wait(1); sakiri skill;
 wait_until(60); mint swap; mint skill; mint burst;
 sakiri swap; wait(1); sakiri attack;
+while .time < .duration { wait(.duration - .time); }

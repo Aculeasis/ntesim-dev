@@ -23,7 +23,7 @@ const shinkuSource =
   'shinku skill;\n' +
   'if .shinku.mods.surging_crimson > 4 { wait(.shinku.mods.surging_crimson - 4); }\n' +
   'shinku burst;\n' +
-  'shinku burst;';
+  'shinku burst; wait(35);';
 const compiled = engine.compileSource(shinkuSource).compiled;
 assert.ok(compiled);
 const execution = engine.runSourceSample({ compiled, seed: 42 });

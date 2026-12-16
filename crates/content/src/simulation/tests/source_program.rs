@@ -2,7 +2,7 @@ use crate::dsl::compiler::CompileLimits;
 use crate::execution::ExecutionLimits;
 use crate::simulation::{PreparedSourceScenario, SourceOccurrenceKind, SourceScenarioReport};
 
-const PREFIX: &str = "options duration=20 iteration=1 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint;";
+const PREFIX: &str = "options stop=victory iteration=1 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint;";
 
 fn run(rotation: &str) -> SourceScenarioReport {
     run_script(&format!("{PREFIX}{rotation}"))
@@ -47,7 +47,7 @@ fn source_input_delay_offsets_each_press_without_losing_followup_timing() {
     ] {
         assert_eq!(times(&run(rotation)), shifted, "{rotation}");
     }
-    let configured = PREFIX.replace("duration=20", "duration=20 input_delay=20ms");
+    let configured = PREFIX.replace("stop=victory", "stop=victory input_delay=20ms");
     for rotation in [
         "mint attack; mint attack; mint attack;",
         "mint attack, attack, attack;",
@@ -65,7 +65,7 @@ fn source_input_delay_offsets_each_press_without_losing_followup_timing() {
         times(&stacked),
         [baseline[0], baseline[1] + 50_000, baseline[2] + 70_000]
     );
-    let explicit_zero = PREFIX.replace("duration=20", "duration=20 input_delay=0ms");
+    let explicit_zero = PREFIX.replace("stop=victory", "stop=victory input_delay=0ms");
     super::assert_same_combat(
         &run("mint attack:3;").report,
         &run_script(&format!("{explicit_zero} mint attack:3;")).report,
@@ -76,14 +76,14 @@ fn source_input_delay_offsets_each_press_without_losing_followup_timing() {
         "zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp",
     );
     let baseline = times(&run_script(&format!("{switch} mint attack; zero attack;")));
-    let input_only = switch.replace("duration=20", "duration=20 input_delay=20ms");
+    let input_only = switch.replace("stop=victory", "stop=victory input_delay=20ms");
     assert_eq!(
         times(&run_script(&format!(
             "{input_only} mint attack; zero attack;"
         ))),
         [baseline[0], baseline[1], baseline[2] + 20_000]
     );
-    let configured = input_only.replace("duration=20", "duration=20 swap_delay=60ms");
+    let configured = input_only.replace("stop=victory", "stop=victory swap_delay=60ms");
     for rotation in [
         "mint attack; delay(5ms); zero attack;",
         "mint attack; delay(5ms); zero swap; zero attack;",
@@ -133,7 +133,7 @@ fn source_delayed_press_uses_settled_state_and_stops_before_admission() {
     );
     super::assert_native_replay(&result);
 
-    let horizon = PREFIX.replace("duration=20", "duration=10ms");
+    let horizon = PREFIX.replace("stop=victory", "duration=10ms");
     let result = run_script(&format!("{horizon} delay(20ms); mint attack;"));
     assert!(result.report.success && result.report.execution_completed);
     assert_eq!(result.report.absolute_elapsed_us, 10_000);
@@ -159,9 +159,8 @@ fn source_delay_requires_a_following_input_and_wait_keeps_its_idle_tail() {
         );
         super::assert_native_replay(&result);
     }
-    let prefix = PREFIX.replace("duration=20", "stop=victory");
-    let baseline = run_script(&format!("{prefix} mint attack;"));
-    let waited = run_script(&format!("{prefix} mint attack; wait(2s);"));
+    let baseline = run("mint attack;");
+    let waited = run("mint attack; wait(2s);");
     assert_eq!(
         waited.report.absolute_elapsed_us,
         baseline.report.absolute_elapsed_us + 2_000_000
@@ -217,7 +216,7 @@ fn source_live_time_branch_and_energy_gate_compose_in_one_trial() {
 
 #[test]
 fn source_sparse_waits_do_not_create_polls_and_empty_live_loops_fail() {
-    let result = run("wait_until(19); if .time==19 {wait(0);}");
+    let result = run("wait_until(19); if .time==19 {wait(0); wait(1);}");
     assert!(result.report.success && result.report.execution_completed);
     assert_eq!(result.report.total_events_processed, 0);
     use crate::simulation::GameTimeCause;
@@ -225,7 +224,7 @@ fn source_sparse_waits_do_not_create_polls_and_empty_live_loops_fail() {
     assert_eq!(intervals.len(), 2);
     assert_eq!(intervals[0].cause, GameTimeCause::WaitUntil);
     assert_eq!(intervals[0].duration_us, 19_000_000);
-    assert_eq!(intervals[1].cause, GameTimeCause::ScriptExhaustion);
+    assert_eq!(intervals[1].cause, GameTimeCause::AuthoredWait);
     assert_eq!(intervals[1].duration_us, 1_000_000);
     result.report.input_time.validate(20_000_000).unwrap();
     crate::simulation::tests::assert_native_replay(&result);
@@ -285,10 +284,21 @@ fn source_failure_export_stops_continuing_effects_and_rejects_invalid_boundaries
 
 #[test]
 fn unresolved_energy_wait_remains_incomplete() {
-    let result = run("wait_for_energy(100); mint burst;");
+    let result = run_script(&format!(
+        "{} wait_for_energy(100); mint burst;",
+        PREFIX.replace("stop=victory", "duration=20")
+    ));
     assert!(result.report.success);
     assert!(!result.report.execution_completed);
-    assert!(result.diagnostic.is_some());
+    let message = &result.diagnostic.as_ref().unwrap().message;
+    assert!(
+        message.contains("mint reached the time limit at 20s"),
+        "{message}"
+    );
+    assert!(
+        message.contains("0 energy, 100 required (100 missing)"),
+        "{message}"
+    );
     assert!(result.report.hit_receipts.is_empty());
     assert_eq!(result.occurrences.len(), 1);
     assert_eq!(result.occurrences[0].completed_us, None);
@@ -416,7 +426,7 @@ fn source_admission_failure_keeps_the_repeated_occurrence_and_stops() {
 
 #[test]
 fn source_native_plunge_deadlines_preserve_profiles_and_continuing_resources() {
-    let source = "options duration=3 crit=fixed;
+    let source = "options stop=victory crit=fixed;
         chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
         target hp=1000000 def=1080 resist%=0; active chaos;
         chaos plunge[airtime=600ms,height_bonus%=1/2]:2;";
@@ -438,7 +448,7 @@ fn source_native_plunge_deadlines_preserve_profiles_and_continuing_resources() {
 
 #[test]
 fn source_implicit_switches_use_native_support_and_retain_occurrence_ownership() {
-    let source = "options duration=20 crit=fixed;
+    let source = "options stop=victory crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
         target hp=100000000 def=1080 resist%=0; active mint;
@@ -541,7 +551,7 @@ fn source_action_and_native_event_limits_retain_the_completed_prefix() {
         crate::simulation::GameSourceHaltKind::EventLimit { limit: 2 };
     assert!(crate::simulation::run_game_scenario_report(&corrupted, &Default::default()).is_err());
 
-    // An event budget can also stop autonomous work after lexical exhaustion.
+    // An event budget can also stop autonomous work during a final wait.
     let source = "options duration=30; jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active jiuyuan; jiuyuan skill;";
     let prefix = PreparedSourceScenario::new(
         &format!("{source} let n=1/(.actor.energy-.actor.energy);"),
@@ -554,7 +564,7 @@ fn source_action_and_native_event_limits_retain_the_completed_prefix() {
     let limit = prefix.report.total_events_processed as u64 + 1;
     // Choose a budget after the cast completes but before all continuing ticks.
     let result = PreparedSourceScenario::new(
-        source,
+        &format!("{source} wait(30);"),
         Default::default(),
         &ExecutionLimits {
             max_events: limit,
@@ -564,7 +574,10 @@ fn source_action_and_native_event_limits_retain_the_completed_prefix() {
     .unwrap()
     .run(42)
     .unwrap();
-    assert!(result.request.source_exhausted);
+    assert!(matches!(
+        result.report.limit_reached,
+        Some(crate::simulation::GameExecutionLimit::EventCount { .. })
+    ));
     assert!(!result.report.success);
     crate::simulation::tests::assert_native_replay(&result);
 }
@@ -572,7 +585,7 @@ fn source_action_and_native_event_limits_retain_the_completed_prefix() {
 #[test]
 fn source_gap_length_does_not_increase_scheduler_work() {
     let counts = [1, 599].map(|gap| {
-        let source = format!("options duration=600; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist%=0; active mint; wait_until({gap}); if .time=={gap} {{wait(0);}}");
+        let source = format!("options stop=victory; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist%=0; active mint; wait_until({gap}); if .time=={gap} {{wait(0);}}");
         let result = PreparedSourceScenario::new(&source, Default::default(), &ExecutionLimits::default()).unwrap().run(42).unwrap();
         assert!(result.report.success && result.report.execution_completed);
         result.report.total_events_processed
@@ -680,4 +693,82 @@ fn compile_rejects_invalid_constant_hold_and_tracks_reseeded_incoming_locations(
             assert_eq!(rep.incoming_damage_locations[i].line, expected_line);
         }
     }
+}
+
+#[test]
+fn timed_rotation_exhaustion_preserves_the_prefix_and_excludes_the_seed() {
+    use crate::dsl::validation::DiagnosticCode;
+    use crate::simulation::SourceTrialOutcome;
+
+    for options in ["duration=20", "stop=time duration=20"] {
+        let source = format!(
+            "{}\nwait(19.999999);",
+            PREFIX.replace("stop=victory", options)
+        );
+        let program =
+            PreparedSourceScenario::new(&source, Default::default(), &Default::default()).unwrap();
+        let SourceTrialOutcome::Failed(result) = program.run_batch(42).unwrap() else {
+            panic!("an early rotation must not contribute to statistics")
+        };
+        let report = &result.report;
+        assert!(!report.success && !report.execution_completed);
+        assert!(result.request.source_exhausted && report.rejected_action.is_none());
+        assert_eq!(report.absolute_elapsed_us, 19_999_999);
+        let diagnostic = result.diagnostic.as_ref().unwrap();
+        assert_eq!(diagnostic.code, DiagnosticCode::RotationEnded);
+        assert_eq!(diagnostic.loc.line, 2);
+        assert!(diagnostic.message.contains("19.999999s of 20s"));
+        assert!(diagnostic.message.contains("0.000001s remaining"));
+        assert_eq!(result.failure_context.as_ref().unwrap().occurrence_index, 1);
+        super::assert_native_replay(&result);
+    }
+    let timed = |rotation: &str| {
+        run_script(&format!(
+            "{}{rotation}",
+            PREFIX.replace("stop=victory", "duration=20")
+        ))
+    };
+    let empty = timed("if .mint.burst.ready {mint burst;}");
+    assert_eq!(
+        empty.diagnostic.unwrap().code,
+        DiagnosticCode::RotationEnded
+    );
+    assert_eq!(empty.report.absolute_elapsed_us, 0);
+    for rotation in ["wait(20);", "wait(21);", "wait(19.9); mint attack;"] {
+        let result = timed(rotation);
+        assert!(result.report.success && result.report.execution_completed);
+        assert_eq!(result.report.relative_elapsed_us, 20_000_000);
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn rejected_inputs_explain_timing_and_resource_deficits() {
+    let cooldown = run("mint skill, skill;");
+    let message = &cooldown.diagnostic.as_ref().unwrap().message;
+    assert!(
+        message.contains("mint skill failed at 0.967323s"),
+        "{message}"
+    );
+    assert!(message.contains("5.215468s"), "{message}");
+    super::assert_native_replay(&cooldown);
+
+    let energy = run_script(&format!(
+        "{} mint burst;",
+        PREFIX.replace("start_energy=0", "start_energy=83")
+    ));
+    let message = energy.diagnostic.unwrap().message;
+    assert!(message.contains("mint burst failed at 0s"), "{message}");
+    assert!(
+        message.contains("83 available, 100 required (17 missing)"),
+        "{message}"
+    );
+
+    let stamina = run_script(&format!("{} mint dash;", PREFIX.replace("stop=victory",
+        "duration=20 stamina_capacity=100 initial_stamina=5 stamina_use_efficiency%=1 stamina_recovery_rate=0")));
+    let message = stamina.diagnostic.unwrap().message;
+    assert!(
+        message.contains("5 available, 15 required (10 missing)"),
+        "{message}"
+    );
 }

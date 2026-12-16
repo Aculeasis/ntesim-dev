@@ -9,3 +9,4 @@ nanally skill;
 sakiri swap;
 wait(20);
 nanally skill;
+while .time < .duration { wait(.duration - .time); }

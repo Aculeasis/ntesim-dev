@@ -8,7 +8,7 @@ fn report_contributions_reconcile_overkill_exact_dps_and_off_field_ownership() {
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0;
         target hp=1 def=0 resist%=0;
-        active jiuyuan; jiuyuan skill; mint attack;";
+        active jiuyuan; jiuyuan skill; mint attack; wait(.duration);";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
         .run(42)
@@ -131,7 +131,7 @@ fn report_exact_aggregation_and_json_retain_totals_above_u64() {
 
 #[test]
 fn repeated_casts_deduplicate_catalogs_and_group_command_indices() {
-    let source = "options duration=25 crit=fixed;
+    let source = "options stop=victory crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0;
         active mint; mint skill; wait(8); mint skill; wait(8); mint skill;";
@@ -290,7 +290,7 @@ fn delta_timeline_and_buff_catalog_reject_tampering_and_round_trip_null_clears()
 fn primary_damage_sums_rounded_hits_and_keeps_hp_loss_separate() {
     let source = "options duration=3; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000 def=0 resist%=0; target hp=100000 def=0 resist%=0;
-        active mint; mint attack;";
+        active mint; mint attack; wait(.duration);";
     let template = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
         .run(1)

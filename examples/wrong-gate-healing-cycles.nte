@@ -13,3 +13,4 @@ wait_until(20.498799); mint attack;
 # Full-HP overhealing still qualifies; no resource or cooldown reset occurs.
 wait_until(30); iroi swap; iroi skill; iroi attack; wait(1); mint swap; mint attack;
 wait_until(50.748799); mint attack;
+while .time < .duration { wait(.duration - .time); }

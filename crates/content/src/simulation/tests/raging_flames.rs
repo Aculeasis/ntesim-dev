@@ -469,7 +469,7 @@ fn ultimate_inside_window_preserves_stacks_and_original_deadline() {
 #[test]
 fn raging_flames_applies_skill_bonuses_to_linko_charged_branch() {
     let source = r#"
-options duration=15 crit=fixed;
+options stop=victory crit=fixed;
 linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=100;
 linko add weapon=fork_wushoutieyu refine=1;
 target hp=100000000 def=0 resist%=0; active linko;

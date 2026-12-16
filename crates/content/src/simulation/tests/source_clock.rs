@@ -226,8 +226,21 @@ fn source_clock_time_stop_clips_action_wait_and_implicit_switch_without_evaluati
 }
 
 #[test]
-fn source_clock_exhaustion_drains_burst_and_retains_valid_time_stop_at_boundary() {
-    let result = run("duration=5", 100_000_000, "hotori burst;");
+fn source_clock_explicit_wait_drains_burst_and_retains_valid_time_stop_at_boundary() {
+    let early = run("duration=5", 100_000_000, "hotori burst;");
+    assert!(!early.report.success && !early.report.execution_completed);
+    assert_eq!(early.report.absolute_elapsed_us, 4_604_238);
+    assert_eq!(early.report.relative_elapsed_us, 0);
+    assert!(
+        early
+            .diagnostic
+            .as_ref()
+            .unwrap()
+            .message
+            .contains("5s remaining")
+    );
+    assert_native_replay(&early);
+    let result = run("duration=5", 100_000_000, "hotori burst; wait(30);");
     assert!(
         result.report.success && result.report.execution_completed,
         "{:?}",
@@ -241,13 +254,13 @@ fn source_clock_exhaustion_drains_burst_and_retains_valid_time_stop_at_boundary(
     let window = run(
         "duration=5.1",
         100_000_000,
-        "hotori burst; hotori attack[window=attack];",
+        "hotori burst; hotori attack[window=attack]; wait(30);",
     );
     assert!(window.report.success && window.report.execution_completed);
     assert_eq!(window.report.relative_elapsed_us, 5_100_000);
     assert_eq!(window.report.hits_settled, 11);
     assert_native_replay(&window);
-    let truncated = run("duration=1", 100_000_000, "hotori burst;");
+    let truncated = run("duration=1", 100_000_000, "hotori burst; wait(30);");
     assert!(truncated.report.execution_completed);
     assert_eq!(truncated.report.absolute_elapsed_us, 15_183_333);
     assert_eq!(truncated.report.relative_elapsed_us, 1_000_000);
@@ -314,7 +327,7 @@ fn supported_ultimate_routes_consume_a_positive_owned_cinematic_binding() {
             _ => "",
         };
         let source = format!(
-            "options duration=1 crit=fixed; {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {resource}; target hp=1000000000 def=0 resist%=0; active {owner}; {owner} burst;"
+            "options duration=1 crit=fixed; {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {resource}; target hp=1000000000 def=0 resist%=0; active {owner}; {owner} burst; wait(30);"
         );
         let program = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
             .unwrap_or_else(|error| panic!("{owner}: {error:?}"));
@@ -389,7 +402,7 @@ fn source_clock_live_cooldown_and_modifier_queries_freeze_through_an_absolute_wa
         let buff=.sakiri.mods.team_atk; hotori burst;
         if .time!=before || .sakiri.burst.cd!=cooldown || .sakiri.mods.team_atk!=buff {let assertion_failure=1/0;}
         wait(1);
-        if .time!=before || .sakiri.burst.cd!=cooldown || .sakiri.mods.team_atk!=buff {let assertion_failure=1/0;}";
+        if .time!=before || .sakiri.burst.cd!=cooldown || .sakiri.mods.team_atk!=buff {let assertion_failure=1/0;} wait(60);";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
         .run(42)
@@ -483,7 +496,7 @@ fn source_clock_paused_execution_keeps_absolute_event_and_operation_limits_indep
     );
     assert_native_replay(&result);
 
-    let declarations = source
+    let declarations = format!("{source} wait(40);")
         .replace(
             "target hp=",
             "hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=",
@@ -619,7 +632,7 @@ fn source_clock_finite_switch_gates_finish_through_their_own_cinematic() {
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=1000000000 def=0 resist%=0; active daffodil;
-        daffodil burst; mint swap; chaos burst; wait(0.029547); mint swap;";
+        daffodil burst; mint swap; chaos burst; wait(0.029547); mint swap; wait(30);";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
         .unwrap()
         .run(42)

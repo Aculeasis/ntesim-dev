@@ -11,3 +11,4 @@ sakiri attack:11; mint swap; mint attack:5;
 # The old15s window expires off field. Actual Support starts the next generation.
 wait_until(32); sakiri swap; wait(1); sakiri attack:11;
 wait(16);
+while .time < .duration { wait(.duration - .time); }

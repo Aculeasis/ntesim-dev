@@ -18,7 +18,7 @@ fn run_live_sakiri(source: &str) -> crate::simulation::SourceScenarioReport {
 #[test]
 fn sakiri_live_followups_distinguish_skill_normals_and_burst_swap() {
     let result = run_live_sakiri(
-        "options duration=20 crit=fixed;
+        "options stop=victory crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; active sakiri;
@@ -46,7 +46,7 @@ fn sakiri_live_followups_distinguish_skill_normals_and_burst_swap() {
 #[test]
 fn sakiri_live_qte_contact_settles_before_its_independent_switch_gate() {
     let result = run_live_sakiri(
-        "options duration=8 crit=fixed;
+        "options stop=victory crit=fixed;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active mint;
@@ -80,7 +80,7 @@ fn sakiri_live_qte_contact_settles_before_its_independent_switch_gate() {
 
 #[test]
 fn sakiri_live_riposte_reaches_melee_four_or_cancels_pending_contact_with_skill() {
-    let opening = "options duration=8 crit=fixed stamina_capacity=100 initial_stamina=100
+    let opening = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=10;
         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active sakiri;

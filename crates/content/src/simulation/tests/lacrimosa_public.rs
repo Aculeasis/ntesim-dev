@@ -4,7 +4,7 @@ use serde_json::json;
 
 fn gift_source(technique: &str, rotation: &str) -> String {
     format!(
-        "options duration=30 crit=fixed;
+        "options stop=victory crit=fixed;
         lacrimosa char lvl=80/80 awakening=0 talent=1,8,1 qte=1
             +params=[start_energy=0, technique={technique}];
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
@@ -218,7 +218,7 @@ fn lacrimosa_morning_tomato_can_swap_early_on_both_casts() {
 fn lacrimosa_tomato_gift_survives_the_swap_and_ally_skill() {
     let result = run_gift(
         "tomato",
-        "active lacrimosa; lacrimosa skill[window=swap]; mint swap, skill;",
+        "active lacrimosa; lacrimosa skill[window=swap]; mint swap, skill; wait(10);",
     );
     assert_eq!(result.occurrences[0].completed_us, Some(250_000));
     assert_eq!(result.request.actions[1].timestamp_us(), 250_000);
@@ -663,7 +663,7 @@ fn lacrimosa_morning_tomato_followup_uses_the_fifth_section_before_expiry() {
         ("wait_until(1.471370);", 1_471_370, "Melee1"),
     ] {
         let source = format!(
-            "options duration=25 crit=fixed;
+            "options stop=victory crit=fixed;
             lacrimosa char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
             target hp=100000000 def=0 resist%=0; active lacrimosa;
             lacrimosa skill; {wait} lacrimosa attack;"
@@ -718,7 +718,7 @@ fn lacrimosa_source_burst_separates_cinematic_release_from_direct_swap() {
         ("lacrimosa special;", 4_218_461, 4_678_198),
     ] {
         let source = format!(
-            "options duration=30 crit=fixed;
+            "options stop=victory crit=fixed;
             lacrimosa char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=120;
             mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
             target hp=100000000 def=0 resist%=0; active lacrimosa;
@@ -760,7 +760,7 @@ fn lacrimosa_support_delays_each_followup_once_across_connected_targets() {
         ("lacrimosa attack;", 1_660_612),
     ] {
         let source = format!(
-            "options duration=5 crit=fixed;
+            "options stop=victory crit=fixed;
             adler char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
             lacrimosa char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
             target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;

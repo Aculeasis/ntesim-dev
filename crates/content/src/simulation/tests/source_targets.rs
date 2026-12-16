@@ -58,7 +58,7 @@ fn source_aim_keeps_single_target_timing_after_the_target_dies() {
         ),
     ] {
         let result = run(&format!(
-            "options duration=15 crit=fixed;
+            "options stop=victory crit=fixed;
              {actor} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
              target hp=1 def=0 resist%=0;
              target hp=100000000 def=0 resist%=0; active {actor};
@@ -89,7 +89,7 @@ fn source_aim_keeps_single_target_timing_after_the_target_dies() {
 
 #[test]
 fn source_aim_keeps_edgar_held_skill_single_target_and_native_pulse_times() {
-    let source = "options duration=80 crit=random;
+    let source = "options stop=victory crit=random;
         mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
         edgar char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
         target hp=100000000 def=0 resist%=0;
@@ -147,7 +147,7 @@ fn source_aim_preserves_ordinary_owner_packet_trains_and_area_counts() {
         "zero",
     ] {
         let source = format!(
-            "options duration=60 crit=random;
+            "options stop=victory crit=random;
             {owner} char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
             target hp=100000000 def=0 resist%=0;
             target hp=100000000 def=0 resist%=0; active {owner};
@@ -200,7 +200,7 @@ fn source_aim_preserves_ordinary_owner_packet_trains_and_area_counts() {
 
 #[test]
 fn source_aim_is_retained_by_skia_delayed_gnaw_and_its_command_identity() {
-    let result = run("options duration=40 crit=random;
+    let result = run("options stop=victory crit=random;
         mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
         skia char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
         target hp=100000000 def=0 resist%=0;
@@ -271,7 +271,7 @@ fn source_aim_preserves_iroi_twenty_target_cap_and_autonomous_pulse_selection() 
     let source = format!(
         "options duration=20 crit=random;
         iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_moon=32;
-        {} active iroi; iroi burst[target=t20];",
+        {} active iroi; iroi burst[target=t20]; wait(.duration);",
         "target hp=100000000 def=0 resist%=0;".repeat(21)
     );
     let result = run(&source);
@@ -341,7 +341,7 @@ fn source_switch_aim_retains_two_paid_cycle_generations_and_reaction_recipient_p
         ("hotori", "hathor", "reaction_remora_applied", true),
     ] {
         let source = format!(
-            "options duration=50 crit=random;
+            "options stop=victory crit=random;
             {old} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
             {new} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
             target hp=100000000 def=0 resist%=0;
@@ -436,7 +436,7 @@ fn source_switch_aim_retains_two_paid_cycle_generations_and_reaction_recipient_p
 
 #[test]
 fn source_default_switch_and_support_readiness_follow_the_surviving_dummy() {
-    let result = run("options duration=20 crit=random;
+    let result = run("options stop=victory crit=random;
         lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
         blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
         target hp=1 def=0 resist%=0;
@@ -477,7 +477,7 @@ fn source_default_switch_and_support_readiness_follow_the_surviving_dummy() {
 
 #[test]
 fn source_switch_aim_keeps_overlapping_remora_removal_callbacks_per_target() {
-    let result = run("options duration=30 crit=random;
+    let result = run("options stop=victory crit=random;
         hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
         hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
         chaos char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_crime=0;

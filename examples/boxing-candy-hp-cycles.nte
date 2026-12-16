@@ -10,3 +10,4 @@ active nanally;
 
 repeat 5 { nanally attack; wait(0.7); } mint swap; mint attack:5;
 wait_until(15); zero swap; nanally swap; wait(1.31); repeat 5 { nanally attack; wait(0.7); }
+while .time < .duration { wait(.duration - .time); }

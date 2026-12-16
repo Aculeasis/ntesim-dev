@@ -12,3 +12,4 @@ nanally attack[hold=500ms];
 wait_until(7.516);
 nanally dash;
 nanally attack[hold=2s];
+while .time < .duration { wait(.duration - .time); }

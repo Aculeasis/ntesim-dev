@@ -27,3 +27,4 @@ wait_until(46.1); lacrimosa arc;
 wait(0.6); lacrimosa attack;
 wait_until(66.1); lacrimosa attack;
 wait_until(67); lacrimosa attack;
+while .time < .duration { wait(.duration - .time); }

@@ -10,3 +10,4 @@ active blackbird;
 # Eligible native Support dispatches on entry before the ordinary Normal.
 hathor swap; wait(2); hathor attack; wait(15);
 blackbird swap; blackbird attack; wait(21); blackbird attack;
+while .time < .duration { wait(.duration - .time); }

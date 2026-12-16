@@ -1,7 +1,7 @@
 use crate::simulation::{GameActionCommand, GameDashDirection};
 
 const SOURCE: &str =
-    "options duration=14 crit=random seed=42 stamina_capacity=100 initial_stamina=100
+    "options stop=victory crit=random seed=42 stamina_capacity=100 initial_stamina=100
     stamina_use_efficiency%=1 stamina_recovery_rate=0;
     mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
     edgar char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
@@ -19,13 +19,10 @@ use crate::simulation::tests::support::run_source as run;
 
 #[test]
 fn source_hathor_party_projection_binds_native_paid_dodges_ripostes_and_default_power() {
-    let source = SOURCE
-        .replace("edgar", "hathor")
-        .replace("duration=14", "duration=20")
-        .replace(
-            "let back=1;",
-            "if .hathor.res.power {let assertion_failure=1/0;} let back=1;",
-        );
+    let source = SOURCE.replace("edgar", "hathor").replace(
+        "let back=1;",
+        "if .hathor.res.power {let assertion_failure=1/0;} let back=1;",
+    );
     for (wait, power) in [(2, 1), (4, 2)] {
         // Native Riposte's5s reward carrier survives the second short-spaced input.
         let source = source.replace("wait(2);", &format!("wait({wait});"));
@@ -64,7 +61,7 @@ fn source_hathor_party_projection_binds_native_paid_dodges_ripostes_and_default_
 
 #[test]
 fn source_hathor_ordinary_inputs_use_two_native_continuing_five_stage_clocks() {
-    let result = run("options duration=20 crit=random seed=42;
+    let result = run("options stop=victory crit=random seed=42;
         hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
         target hp=100000000 def=0 resist%=0; active hathor;
         repeat 2 {hathor attack:5;}");
@@ -151,9 +148,7 @@ fn source_directions_declare_remaining_owner_clocks_before_implicit_entry() {
         ("haniel", "GE_Player_Haniel020_PerfectEvadeAttack_Damage", 2),
         ("fadia", "GE_Player_Fadia_PerfectEvadeAttack_Damage", 2),
     ] {
-        let source = SOURCE
-            .replace("edgar", owner)
-            .replace("duration=14", "duration=25");
+        let source = SOURCE.replace("edgar", owner);
         let result = run(&source);
         assert!(
             result.report.success && result.report.execution_completed,
@@ -201,9 +196,7 @@ fn source_directions_declare_remaining_owner_clocks_before_implicit_entry() {
 #[test]
 fn source_direction_roundtrip_and_scheduled_export_preserve_explicit_front_and_back() {
     for owner in ["edgar", "blackbird", "chaos", "chiz", "daffodil", "haniel"] {
-        let source = SOURCE
-            .replace("edgar", owner)
-            .replace("duration=14", "duration=25");
+        let source = SOURCE.replace("edgar", owner);
         let artifact = crate::dsl::source::compile_response(&crate::dsl::compiler::SourceRequest {
             source: source.clone(),
             limits: Default::default(),

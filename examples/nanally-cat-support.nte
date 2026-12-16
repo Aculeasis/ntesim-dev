@@ -12,3 +12,4 @@ active nanally;
 # Cat coordination uses the earlier Burst coordinate, not Support talent1.
 nanally burst; wait_until(4); sakiri swap; wait(0.6);
 wait_until(5); nanally swap; wait(1.31);
+while .time < .duration { wait(.duration - .time); }

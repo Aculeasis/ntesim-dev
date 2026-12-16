@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 fn source(initial: &str, awakening: u8, actions: &str) -> String {
     format!(
-        "options duration=35 crit=fixed;
+        "options stop=victory crit=fixed;
         daffodil char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1 {initial};
         target hp=100000000 def=0 resist%=0; active daffodil; {actions}"
     )

@@ -18,3 +18,4 @@ repeat 2 {
     daffodil swap;
     repeat 6 {daffodil attack:5;}
 }
+while .time < .duration { wait(.duration - .time); }

@@ -920,7 +920,7 @@ fn source_iroi_mirror_image_preserves_pistils_during_charge_cooldown() {
         shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
         iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active hathor;
-        shinku swap; iroi swap; wait_until(14);";
+        shinku swap; iroi swap; wait_until(14); wait(.duration);";
     let result = PreparedSourceScenario::new(script, Default::default(), &Default::default())
         .unwrap()
         .run(42)

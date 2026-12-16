@@ -22,7 +22,7 @@ export async function verifyTrialLifecycle({
   server,
 }) {
   const small =
-    "options duration=10 iteration=1000 seed=42 crit=random;\nmint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;\ntarget hp=100000000 def=0 resist%=0; active mint;\nwhile .time < 3 { mint attack; wait(1); }";
+    "options stop=victory iteration=1000 seed=42 crit=random;\nmint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;\ntarget hp=100000000 def=0 resist%=0; active mint;\nwhile .time < 3 { mint attack; wait(1); }";
   const full = await measure("1000 random source trials", small);
   assert.equal(full.samples[0].seed, 42);
   assert.equal(full.samples.at(-1).seed, 1041);

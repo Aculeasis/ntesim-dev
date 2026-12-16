@@ -1,6 +1,6 @@
 fn source(actions: &str) -> String {
     format!(
-        "options duration=60 crit=random seed=42;
+        "options stop=victory crit=random seed=42;
         chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
         target hp=100000000 def=1080 resist%=0;
         target hp=100000000 def=1080 resist%=0; active chaos; {actions}"
@@ -37,8 +37,12 @@ fn source_chaos_combo_window_keeps_caused_pause_and_cancels_only_future_normal_r
         serde_json::json!("98/1")
     );
 
-    let observed = run(&source("chaos attack:2; chaos attack[window=hold];"));
-    let baseline = run(&source("chaos attack:3; if 0 {chaos attack[hold=200ms];}"));
+    let observed = run(&source(
+        "chaos attack:2; chaos attack[window=hold]; wait_until(2);",
+    ));
+    let baseline = run(&source(
+        "chaos attack:3; if 0 {chaos attack[hold=200ms];} wait_until(2);",
+    ));
     completed(&observed);
     super::assert_same_combat(&observed.report, &baseline.report);
 }

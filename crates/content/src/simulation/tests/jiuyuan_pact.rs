@@ -101,7 +101,7 @@ fn jiuyuan_natural_pact_two_off_field_cycles_keep_endpoints_ownership_and_live_n
 
 #[test]
 fn jiuyuan_pact_keeps_its_tick_phase_and_maturity_during_an_ally_cinematic() {
-    let source = "options duration=42 crit=fixed;
+    let source = "options stop=victory crit=fixed;
         jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
         target hp=100000000 def=0 resist%=0 boss=false;
@@ -197,7 +197,7 @@ fn jiuyuan_burst_settlements_share_final_timing_and_apply_a3_a4_per_recipient() 
             "resist%=0;",
             "resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=3;",
         )
-        + "jiuyuan add stats ce%=0.25; jiuyuan skill; wait_until(6); jiuyuan burst;";
+        + "jiuyuan add stats ce%=0.25; jiuyuan skill; wait_until(6); jiuyuan burst; wait(.duration);";
     let result = crate::simulation::PreparedSourceScenario::new(
         &source,
         Default::default(),
@@ -284,7 +284,7 @@ fn jiuyuan_burst_settlements_share_final_timing_and_apply_a3_a4_per_recipient() 
 #[test]
 fn jiuyuan_qualified_support_grants_native_charge_break_and_ammunition() {
     let source = "
-        options duration=3 crit=fixed;
+        options stop=victory crit=fixed;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100 start_energy=0;
         jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_bullets=5 start_energy=0;
         target hp=100000000 def=0 resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=3;

@@ -421,7 +421,7 @@ fn nanally_held_source_two_continuing_chains_keep_exact_duration_charge_and_repl
 
 #[test]
 fn nanally_held_paid_riposte_prefix_retains_one_input_identity_through_heavy_sections() {
-    let source = "options duration=8 crit=random stamina_capacity=60 initial_stamina=60
+    let source = "options stop=victory crit=random stamina_capacity=60 initial_stamina=60
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
         nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
         target hp=100000000 def=1080 resist%=0; active nanally;
@@ -486,7 +486,7 @@ fn nanally_held_zero_loss_uses_nominal_section_deadlines_and_creates_no_charge()
 
 #[test]
 fn nanally_held_source_profiles_follow_actual_indices_after_automatic_support() {
-    let source = "options duration=10 crit=random;
+    let source = "options stop=victory crit=random;
         nanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
         target hp=100000000 def=1080 resist%=0; active zero;

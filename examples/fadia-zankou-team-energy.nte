@@ -9,3 +9,4 @@ fadia burst;
 mint burst;
 repeat 8 { zankou attack:5; }
 mint burst;
+while .time < .duration { wait(.duration - .time); }

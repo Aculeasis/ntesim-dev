@@ -21,7 +21,7 @@ export function equippedDotSources(tier) {
         while !.zankou.enhanced_soulcross.active { zankou attack; }
         zankou skill; zankou burst; zankou burst;
         zankou attack:20;
-      }`,
+      } wait(.duration);`,
         )
       : []),
     `options iteration=1 duration=70 crit=fixed;
@@ -30,13 +30,13 @@ export function equippedDotSources(tier) {
       lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       target hp=100000000 def=1080 resist%=0; target hp=100000000 def=1080 resist%=0;
       active zankou; zankou skill; wait(1); lacrimosa swap;
-      wait(3); zankou swap; wait(9); zankou skill; lacrimosa swap;`,
+      wait(3); zankou swap; wait(9); zankou skill; lacrimosa swap; wait(.duration);`,
     `options iteration=1 duration=140 crit=fixed;
       lacrimosa char lvl=80/80 awakening=0 talent=8,1,1 qte=1 start_energy=120;
       lacrimosa add weapon=fork_rose refine=${tier};
       mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       target hp=100000000 def=0 resist%=0;
       target hp=100000000 def=0 resist%=0;
-      active lacrimosa; lacrimosa burst, attack:40; wait(20); lacrimosa burst; mint swap;`,
+      active lacrimosa; lacrimosa burst, attack:40; wait(20); lacrimosa burst; mint swap; wait(.duration);`,
   ];
 }

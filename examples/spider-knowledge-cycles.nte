@@ -28,3 +28,4 @@ sakiri swap;
 wait_until(28.9); sakiri attack:7;
 sakiri burst;
 mint swap; mint attack:5;
+while .time < .duration { wait(.duration - .time); }

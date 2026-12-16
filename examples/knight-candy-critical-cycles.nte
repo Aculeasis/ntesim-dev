@@ -11,3 +11,4 @@ active adler;
 adler skill; iroi swap;
 # The first train and its final refresh expire before the second Skill.
 wait_until(22); adler swap; adler skill; iroi swap;
+while .time < .duration { wait(.duration - .time); }

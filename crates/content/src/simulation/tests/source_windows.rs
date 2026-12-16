@@ -2,7 +2,7 @@ use crate::simulation::{PreparedSourceScenario, SourceActionWindow};
 
 fn source(actions: &str) -> String {
     format!(
-        "# 🐦\noptions duration=45 crit=random seed=42 stamina_capacity=100 initial_stamina=100
+        "# 🐦\noptions stop=victory crit=random seed=42 stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
         blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
         target hp=100000000 def=0 resist%=0;
@@ -50,7 +50,7 @@ fn source_guarded_inputs_recheck_the_selected_gate_and_keep_authored_waits() {
 fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
     let source = |options, actions| {
         format!(
-            "options duration=4 crit=fixed {options};
+            "options stop=victory crit=fixed {options};
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target lvl=80 hp=100000000 def=0 resist%=0; active zero; {actions} wait(2s);"
@@ -136,7 +136,7 @@ fn redirect_swap_source_distinguishes_skill_sections_and_later_locks() {
         ("skia", "", "skill", 0, 938_082),
     ] {
         let result = run(&format!(
-            "options duration=30 crit=fixed;
+            "options stop=victory crit=fixed;
             {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {extra};
             hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=1000000000 def=0 resist%=0 original_atk=1000;
@@ -193,7 +193,7 @@ fn source_blackbird_swap_uses_the_burst_switch_lock() {
 #[test]
 fn lacrimosa_swap_window_reaches_baicang_entry_with_qualified_support() {
     let result = run(
-        "options duration=8 crit=fixed stamina_capacity=100 initial_stamina=100
+        "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
         lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
@@ -338,7 +338,7 @@ fn source_jump_yields_after_only_caused_pauses_and_cancels_remaining_stage3_requ
 fn source_jump_keeps_an_already_spawned_train_after_montage_cancellation() {
     let source = source(
         "blackbird burst; blackbird attack:4;
-        blackbird attack[window=jump]; blackbird jump;",
+        blackbird attack[window=jump]; blackbird jump; wait(1);",
     )
     .replace("resist%=0", "resist%=1");
     let result = run(&source);
@@ -385,7 +385,7 @@ fn source_jump_controls_roundtrip_for_all_ten_implemented_owner_profiles() {
             format!("repeat 2 {{{name} attack[window=jump]; {name} jump;}}")
         };
         let source = format!(
-            "options duration=40 crit=random stamina_capacity=100 initial_stamina=100
+            "options stop=victory crit=random stamina_capacity=100 initial_stamina=100
             stamina_use_efficiency%=1 stamina_recovery_rate=0;
             {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
             target hp=100000000 def=0 resist%=0; active {name};
@@ -470,9 +470,9 @@ fn source_window_does_not_cancel_or_admit_a_following_tap_before_native_recovery
     assert_eq!(noop.occurrences[1].started_us, 214_249);
     assert_eq!(noop.occurrences[1].completed_us, Some(214_249));
     assert_eq!(noop.occurrences[2].started_us, 214_249);
-    let observed = run(&source("blackbird attack[window=hold];"));
+    let observed = run(&source("blackbird attack[window=hold]; wait_until(1);"));
     let full = run(&source(
-        "blackbird attack; if 0 {blackbird attack[hold=200ms];}",
+        "blackbird attack; if 0 {blackbird attack[hold=200ms];} wait_until(1);",
     ));
     completed(&observed);
     super::assert_same_combat(&observed.report, &full.report);
@@ -484,6 +484,12 @@ fn source_window_does_not_cancel_or_admit_a_following_tap_before_native_recovery
     let rejected = serde_json::to_value(&result.report.rejected_action).unwrap();
     assert_eq!(rejected["reason"]["kind"], "recovery");
     assert_eq!(rejected["reason"]["until_us"], 410_524);
+    let message = result.diagnostic.unwrap().message;
+    assert!(
+        message.contains("blackbird attack failed at 0.214249s"),
+        "{message}"
+    );
+    assert!(message.contains("0.196275s"), "{message}");
 }
 
 #[test]

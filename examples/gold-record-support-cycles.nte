@@ -17,3 +17,4 @@ sakiri swap; wait(0.6);
 
 # The first window and cat expire naturally; Normals refilled the next Burst.
 wait_until(60); nanally swap; wait_until(61.31); nanally burst;
+while .time < .duration { wait(.duration - .time); }

@@ -55,7 +55,7 @@ fn detailed_trial_identity_checks_incoming_schedule_and_stochastic_policy() {
 
 #[test]
 fn detailed_trial_identity_checks_authored_inputs_before_aggregation() {
-    let blackbird = "options duration=15 seed=42 crit=fixed stamina_capacity=30 initial_stamina=30
+    let blackbird = "options stop=victory seed=42 crit=fixed stamina_capacity=30 initial_stamina=30
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
         blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_malice=20;
         blackbird add weapon=fork_twinbirds refine=1;
@@ -68,7 +68,7 @@ fn detailed_trial_identity_checks_authored_inputs_before_aggregation() {
         "combat blackbird at=1s leaving=true; combat blackbird at=3s leaving=false; blackbird dash;",
     );
     let parry = blackbird.replace("blackbird dash;", "blackbird dash[parry=true];");
-    let baicang = "options duration=15 seed=42 crit=fixed;
+    let baicang = "options stop=victory seed=42 crit=fixed;
         baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         baicang add weapon=fork_dustbin refine=1;
         target hp=100000000 def=0 resist%=0; active baicang;

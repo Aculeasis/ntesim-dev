@@ -15,3 +15,4 @@ while .time<10 {wait(10-.time);} mint swap; mint skill; mint attack:5;
 # Grants at20 and40 preserve exact deadlines, off-field time and the ledger.
 while .time<20 {wait(20-.time);} mint skill; repeat 3 { mint attack:5; }
 while .time<40 {wait(40-.time);} mint skill; repeat 2 { mint attack:5; } mint burst;
+while .time < .duration { wait(.duration - .time); }

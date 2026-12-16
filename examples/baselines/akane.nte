@@ -30,3 +30,4 @@ repeat 2 {
     }
     wait_until(period + 150);
 }
+while .time < .duration { wait(.duration - .time); }

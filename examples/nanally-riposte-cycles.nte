@@ -12,3 +12,4 @@ nanally dash[critical=true]; wait(1); nanally attack;
 wait(0.34); nanally attack;
 wait_until(4); nanally dash[critical=true]; nanally attack;
 wait(0.34); nanally attack;
+while .time < .duration { wait(.duration - .time); }

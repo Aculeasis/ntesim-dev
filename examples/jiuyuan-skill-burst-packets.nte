@@ -9,3 +9,4 @@ jiuyuan skill, burst;
 mint swap;
 wait(16);
 jiuyuan skill;
+while .time < .duration { wait(.duration - .time); }

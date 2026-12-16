@@ -17,3 +17,4 @@ wait_until(20); adler swap; adler skill; wait_until(23); iroi swap;
 wait_until(40); adler swap; adler skill; wait_until(43); iroi swap;
 wait_until(50); iroi skill;
 wait_until(60); adler swap; adler skill; wait_until(63); iroi swap;
+while .time < .duration { wait(.duration - .time); }

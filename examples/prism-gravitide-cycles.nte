@@ -19,3 +19,4 @@ wait_until(14.875380); daffodil attack;
 # The refreshed window lasts to32s; the peer then returns without resetting state.
 wait_until(17); daffodil skill; daffodil attack:5;
 mint swap; mint attack:5;
+while .time < .duration { wait(.duration - .time); }

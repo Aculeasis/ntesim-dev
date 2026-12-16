@@ -22,3 +22,4 @@ for let i=0; i<2; i=i+1 {
   # Continuing connected energy pays the next Burst without resetting state.
   hathor attack:30;
 }
+while .time < .duration { wait(.duration - .time); }

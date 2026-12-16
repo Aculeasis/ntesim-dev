@@ -16,3 +16,4 @@ repeat 2 {
     aurelia skill; aurelia attack:4; aurelia burst; aurelia attack:4;
     wait_until(period+150);
 }
+while .time < .duration { wait(.duration - .time); }

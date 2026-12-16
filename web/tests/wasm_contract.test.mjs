@@ -27,7 +27,7 @@ assert.deepEqual(compiled, universal.invoke('compile_script', { source }).data.c
 assert.equal(compiled.language, 'nte-gcsl-1');
 assert.deepEqual(
   compiled.actionLocations.map(({ offset, length }) => source.slice(offset, offset + length)),
-  ['attack', 'skill', 'burst'],
+  ['attack', 'skill', 'burst', 'wait'],
 );
 assert.equal(compiled.request.actions.length, compiled.actionLocations.length);
 assert.equal(typeof compiled.optionRanges[0].valueStart, 'number');
@@ -97,7 +97,7 @@ for (const fixture of nativeSourceFixtures) {
   assert.deepEqual(executed, universal.invoke('run_script', { source: liveSource }).data);
   assert.deepEqual(executed.execution.report, typed.simulateGame(executed.execution.request));
 }
-const resourceSource = `options duration=1;
+const resourceSource = `options stop=victory;
   shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
   mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
   target hp=100000000 def=0 resist%=0; active shinku;

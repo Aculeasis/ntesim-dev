@@ -48,7 +48,7 @@ export function checkReplayMeters(wasm, compileNte, engine) {
 }
 
 function checkReplayInitialEnergy(engine) {
-  const encounter = `options duration=30 crit=fixed;
+  const encounter = `options stop=victory crit=fixed;
     jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
     hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
     target hp=1000000000 def=0 resist%=0;`;
@@ -83,7 +83,7 @@ function checkReplayStructuralHp(engine) {
   const { compiled } = engine.compileSource(`options duration=10 crit=fixed;
     fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
     daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    target hp=1000000 def=1080 resist%=0.9; active fadia; daffodil swap; wait(8);`);
+    target hp=1000000 def=1080 resist%=0.9; active fadia; daffodil swap; wait_until(10);`);
   const { request, report } = engine.runSourceSample({ compiled, seed: 42 });
   const change = report.structural_hp_changes.find((entry) => entry.recipient.kind === 'target');
   assert.ok(change.hp_before > change.hp_after, 'Nova expiry must clamp current target HP');
@@ -271,7 +271,7 @@ export function checkSharedSwitch({ request, report }, playback) {
 export function checkJumpControl(engine) {
   const jump = engine.runSourceSample({
     compiled: engine.compileSource(
-      `options duration=5 seed=42 crit=fixed;
+      `options stop=victory seed=42 crit=fixed;
     mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
     target hp=100000000 def=0 resist%=0; active mint; mint jump;`,
     ).compiled,

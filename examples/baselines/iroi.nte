@@ -20,3 +20,4 @@ repeat 2 {
     iroi attack:5;
     wait_until(period+150);
 }
+while .time < .duration { wait(.duration - .time); }

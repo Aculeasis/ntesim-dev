@@ -8,3 +8,4 @@ lacrimosa attack:5;
 lacrimosa special, attack:5, burst;
 lacrimosa dash, attack;
 lacrimosa special, attack:5;
+while .time < .duration { wait(.duration - .time); }

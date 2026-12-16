@@ -12,3 +12,4 @@ active haniel;
 haniel attack; mint swap;
 wait_until(10); haniel swap; haniel attack; mint swap;
 wait_until(20); haniel swap; haniel attack; mint swap;
+while .time < .duration { wait(.duration - .time); }

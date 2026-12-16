@@ -4,7 +4,7 @@ import { SimulationController } from '../src/infrastructure/worker/controller.ts
 import { installControlledTrialWorker } from './fixtures/controlled_trial_worker.mjs';
 import { engine } from './native-compiler.ts';
 
-const source = `options duration=10 iteration=7 seed=42 crit=random;
+const source = `options stop=victory iteration=7 seed=42 crit=random;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 target hp=100000000 def=0 resist%=0; active mint;
 mint attack; wait(1);`;

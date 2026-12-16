@@ -842,7 +842,7 @@ fn tiger_tally_equipped_native_casts_use_scenario_boss_flag_at_all_refinements()
     ] {
         let run = |boss: bool| {
             let source = format!(
-                "options iteration=1 duration=30 crit=fixed;\n\
+                "options iteration=1 stop=victory crit=fixed;\n\
                  hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;\n\
                  hathor add weapon=fork_tigertally refine={tier};\n\
                  hathor add stats dmg%=0.25;\n\

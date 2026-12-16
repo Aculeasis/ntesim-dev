@@ -94,7 +94,7 @@ fn source_victory_settles_delayed_contact_during_wait_and_energy_wait() {
 
 #[test]
 fn source_resonance_phantom_queries_follow_native_handle_and_self_eyes_expiry() {
-    let source = "options duration=35 crit=fixed;
+    let source = "options stop=victory crit=fixed;
         daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_resonance=2;
         target hp=100000000 def=0 resist%=0; active daffodil;
         daffodil burst;
@@ -121,7 +121,7 @@ fn source_resonance_phantom_queries_follow_native_handle_and_self_eyes_expiry() 
 
 #[test]
 fn source_next_normal_follows_the_native_evolved_blackbird_chain() {
-    let source = "options duration=30 crit=fixed;
+    let source = "options stop=victory crit=fixed;
         blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active blackbird;
         blackbird burst;
@@ -180,7 +180,7 @@ fn source_next_normal_follows_the_native_evolved_blackbird_chain() {
 
 #[test]
 fn source_crime_flag_settles_native_dread_echo_final_tick_before_cleanup() {
-    let source = "options duration=20 crit=fixed;
+    let source = "options stop=victory crit=fixed;
         chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_crime=100;
         target hp=100000000 def=0 resist%=0; active chaos;
         if .chaos.dread_echo.active {let assertion_failure=1/0;}
@@ -205,7 +205,7 @@ fn source_crime_flag_settles_native_dread_echo_final_tick_before_cleanup() {
 
 #[test]
 fn source_energy_gate_suspends_until_delayed_grants_then_rechecks_the_branch() {
-    let source = "options duration=20 crit=fixed;
+    let source = "options stop=victory crit=fixed;
         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
         target hp=100000000 def=0 resist%=0; active sakiri;
         sakiri attack; wait_for_energy(1); if .time==2 && .actor.energy>=1 {wait(0.3);} else {wait(9);}";
@@ -649,9 +649,9 @@ fn compact_groups_fall_back_for_damage_dependent_control_and_independent_random_
     for source in [
         include_str!("../../../../../presets/studio/zankou-break.nte"),
         include_str!("../../../../../presets/studio/chiz-charge.nte"),
-        "options duration=5 crit=random; baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1; baicang add weapon=fork_jingmotingyuan refine=5; target hp=100000000 def=0 resist%=0; active baicang; baicang arc; wait(3);",
-        "options duration=4 crit=random; exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0; active exe; exe attack; wait(1);",
-        "options duration=4 crit=random; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1); if .target.hp > 100 { mint attack; }",
+        "options stop=victory crit=random; baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1; baicang add weapon=fork_jingmotingyuan refine=5; target hp=100000000 def=0 resist%=0; active baicang; baicang arc; wait(3);",
+        "options stop=victory crit=random; exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0; active exe; exe attack; wait(1);",
+        "options stop=victory crit=random; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1); if .target.hp > 100 { mint attack; }",
         "options duration=4 crit=random stop=victory; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1 def=0 resist%=0; active mint; mint attack; wait(1);",
     ] {
         let program =
@@ -674,7 +674,7 @@ fn compact_groups_fall_back_for_damage_dependent_control_and_independent_random_
 fn compact_groups_keep_seed_order_across_groups_and_abandon_an_unsafe_companion() {
     // When all seeds are grouped, seed 51 is the first crit that crosses
     // half HP. The first seed alone stays above the threshold.
-    let script = "options duration=10 seed=42 crit=random;
+    let script = "options stop=victory seed=42 crit=random;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
         target hp=640 max_hp=640 def=0 resist%=0;
         active mint; while .time < 3 { mint attack; wait(1); }";

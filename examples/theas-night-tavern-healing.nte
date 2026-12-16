@@ -8,3 +8,4 @@ target hp=10000000 def=0 resist%=0;
 active edgar;
 edgar skill, burst;
 mint swap;
+while .time < .duration { wait(.duration - .time); }

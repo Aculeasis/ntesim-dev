@@ -10,3 +10,4 @@ active adler;
 # Three distinct party elements qualify the wearer's ATK/DEF/HP bonuses.
 adler skill; adler attack:3; mint swap;
 wait_until(20); adler swap; adler skill; adler attack:3; mint swap;
+while .time < .duration { wait(.duration - .time); }

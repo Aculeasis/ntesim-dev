@@ -3,7 +3,7 @@ import { runSourceFixture } from '../native-suite.mjs';
 // Mechanics and adversarial admission cases belong to the Rust Daffodil suites.
 // Transport uses legal continuing source, never synthetic QTE/cooldown commands.
 export function daffodilScenarios(engine) {
-  const baseline = `options duration=30 crit=random seed=42;
+  const baseline = `options stop=victory crit=random seed=42;
     daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=120 start_resonance=2;
     daffodil add weapon=fork_appliance refine=1;
     zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;

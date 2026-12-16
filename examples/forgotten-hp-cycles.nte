@@ -17,3 +17,4 @@ wait_until(22); haniel swap; haniel attack;
 wait_until(32); haniel attack;
 wait_until(40); iroi swap; iroi skill;
 wait_until(42); haniel swap; haniel attack;
+while .time < .duration { wait(.duration - .time); }

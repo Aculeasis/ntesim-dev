@@ -94,7 +94,7 @@ try {
     payload: { action: 'inspect_script', payload: { source } },
   });
   assert.deepEqual(inspection, direct.invoke('inspect_script', { source }));
-  const supportSource = `options duration=20 iteration=1 crit=fixed;
+  const supportSource = `options stop=victory iteration=1 crit=fixed;
     daffodil char lvl=80/80 awakening=0 talent=1,2,3 qte=8 start_energy=120;
     fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
     target hp=100000000 def=0 resist%=0; active daffodil;
@@ -148,7 +148,7 @@ try {
     iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
     zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
     target hp=100000000 def=0 resist%=0; active iroi;
-    iroi skill[hold=400ms]; wait(11);`;
+    iroi skill[hold=400ms]; wait_until(12);`;
   const lambWorker = await request({
     id: 114,
     type: 'INVOKE',
@@ -202,7 +202,7 @@ try {
   }
   const compiled = direct.compileScript(source);
   const reportSource =
-    'options duration=3 iteration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);';
+    'options stop=victory iteration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);';
   const artifact = direct.compileSource(reportSource).compiled;
   const execution = direct.runSourceSample({ compiled: artifact, seed: 42 });
   const exported = await request({

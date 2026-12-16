@@ -13,3 +13,4 @@ wait(14.8);
 sakiri skill;
 sakiri burst;
 sakiri attack:5;
+while .time < .duration { wait(.duration - .time); }

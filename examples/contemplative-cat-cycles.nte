@@ -15,3 +15,4 @@ repeat 6 { edgar attack:5; }
 # Chiz acquires combat Grains while the weapon keeps its authored Fons.
 wait_until(50); chiz swap; chiz skill; chiz attack:5;
 wait_until(60); edgar swap; edgar skill; wait(0.2); edgar burst; wait(1.5);
+while .time < .duration { wait(.duration - .time); }

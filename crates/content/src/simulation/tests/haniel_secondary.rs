@@ -345,7 +345,7 @@ fn haniel_secondary_riposte_skill_and_jump_can_cancel_before_projectile_emission
 
 #[test]
 fn haniel_secondary_source_and_replay_use_critical_dodge_and_riposte_gates() {
-    let source = "options duration=5 crit=fixed stamina_capacity=100 initial_stamina=100
+    let source = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
         haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active haniel;

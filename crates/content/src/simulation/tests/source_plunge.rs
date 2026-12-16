@@ -21,7 +21,7 @@ fn adjacent_plunge_waits_for_recovery_instead_of_the_next_grounded_section() {
         ("aurelia", 524_831, 1_006_006),
     ] {
         let opening = format!(
-            "options duration=5 crit=fixed;
+            "options stop=victory crit=fixed;
             {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=100000000 def=0 resist%=0; active {owner}; {owner} attack;"
         );
@@ -56,7 +56,7 @@ fn source_remaining_plunges_preserve_owner_airtime_contacts_and_aoe_across_cycle
         ("hathor", 716_417),
     ] {
         let source = format!(
-            "options duration=20 crit=random stamina_capacity=100 initial_stamina=100
+            "options stop=victory crit=random stamina_capacity=100 initial_stamina=100
             stamina_use_efficiency%=1 stamina_recovery_rate=0;
             mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
             {owner} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;

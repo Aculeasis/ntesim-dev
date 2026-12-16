@@ -21,7 +21,8 @@ export interface ScriptDiagnostic {
     | 'event_limit'
     | 'admission'
     | 'horizon'
-    | 'energy_gate';
+    | 'energy_gate'
+    | 'rotation_ended';
   message: string;
   loc: SourceLocation;
 }

@@ -17,3 +17,4 @@ repeat 2 {
   blackbird skill; blackbird attack:5;
   mint swap; wait(16); mint attack; blackbird swap;
 }
+while .time < .duration { wait(.duration - .time); }

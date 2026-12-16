@@ -54,6 +54,7 @@ impl GameSourceHalt {
         let loc = &self.diagnostic.loc;
         if request.action_admission_order != super::GameActionAdmissionOrder::AfterSettledEvents
             || (request.source_exhausted
+                && self.diagnostic.code != DiagnosticCode::RotationEnded
                 && !matches!(
                     self.kind,
                     GameSourceHaltKind::EventLimit { .. }
@@ -78,6 +79,9 @@ impl GameSourceHalt {
             return Err("Invalid source halt boundary.".into());
         }
         let valid_cause = match self.kind {
+            GameSourceHaltKind::Failed if self.diagnostic.code == DiagnosticCode::RotationEnded => {
+                request.source_exhausted && request.stop == super::GameStopPolicy::Time
+            }
             GameSourceHaltKind::Failed => matches!(
                 self.diagnostic.code,
                 DiagnosticCode::Evaluation

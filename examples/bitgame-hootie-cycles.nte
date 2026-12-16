@@ -15,3 +15,4 @@ repeat 8 {mint attack; wait(0);}
 wait_until(22); haniel swap; wait(0.3);
 haniel skill; wait(0); mint swap;
 repeat 8 {mint attack; wait(0);}
+while .time < .duration { wait(.duration - .time); }

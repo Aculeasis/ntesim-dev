@@ -11,3 +11,4 @@ sakiri burst; repeat 8 { sakiri attack:5; } mint swap;
 wait_until(50); mint attack:5;
 wait_until(60); sakiri swap; wait_until(61); sakiri skill; sakiri burst;
 mint swap; mint attack:5;
+while .time < .duration { wait(.duration - .time); }

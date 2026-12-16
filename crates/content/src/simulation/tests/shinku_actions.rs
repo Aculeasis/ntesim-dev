@@ -902,7 +902,7 @@ fn shinku_direct_followup_packet_requires_exact_strict_acceptance() {
 #[test]
 fn shinku_two_continuing_cycles_preserve_resources_and_state() {
     let source = "
-        options iteration=1 duration=140 crit=fixed;
+        options iteration=1 stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=[1,2,3,4,5,6] talent=8,8,8 qte=8 start_energy=60;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=1080 resist%=0;

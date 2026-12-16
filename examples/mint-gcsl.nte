@@ -11,3 +11,4 @@ wait(0.2);
 mint skill;
 wait(1);
 mint burst;
+while .time < .duration { wait(.duration - .time); }

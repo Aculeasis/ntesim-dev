@@ -2,7 +2,7 @@ use crate::simulation::SourceOccurrenceKind;
 
 fn source(actions: &str) -> String {
     format!(
-        "options duration=45 crit=random seed=42 stamina_capacity=60 initial_stamina=60
+        "options stop=victory crit=random seed=42 stamina_capacity=60 initial_stamina=60
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
         daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
         target hp=100000000 def=1080 resist%=0;
@@ -131,8 +131,10 @@ fn source_daffodil_held_combo_uses_the_native_jump_gate_and_cancels_only_future_
         assert_eq!(hits[0].time_us, occurrence.started_us + 104_054);
     }
     // An observer alone neither consumes the montage nor cancels its second packet.
-    let observed = run(&source("daffodil attack, attack[window=hold];"));
-    let ordinary = run(&source("daffodil attack:2;"));
+    let observed = run(&source(
+        "daffodil attack, attack[window=hold]; wait_until(1);",
+    ));
+    let ordinary = run(&source("daffodil attack:2; wait_until(1);"));
     super::assert_same_combat(&observed.report, &ordinary.report);
 }
 

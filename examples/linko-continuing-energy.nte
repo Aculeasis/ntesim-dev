@@ -14,3 +14,4 @@ linko skill[sync="sakiri"];
 linko burst[sync="sakiri,mint"];
 wait(6s);
 linko attack:5;
+while .time < .duration { wait(.duration - .time); }

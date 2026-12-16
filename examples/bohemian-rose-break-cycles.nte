@@ -10,3 +10,4 @@ active lacrimosa;
 # Real Skill applications generate Nightmare and extend each Broken dummy once.
 lacrimosa skill; mint swap;
 wait_until(20); lacrimosa swap; lacrimosa skill; mint swap;
+while .time < .duration { wait(.duration - .time); }

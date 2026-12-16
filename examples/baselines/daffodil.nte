@@ -19,3 +19,4 @@ repeat 2 {
     zero swap; wait(1); daffodil swap; daffodil attack:5;
     wait_until(period+150);
 }
+while .time < .duration { wait(.duration - .time); }
