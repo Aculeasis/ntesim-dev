@@ -204,7 +204,15 @@ pub(crate) fn input_lock(
     } else {
         gate
     };
-    due(clock, action, progress).ok()
+    let deadline = due(clock, action, progress).ok()?;
+    // The next tap cannot replace a held Normal while its button is down.
+    // If Begin wins the race with release, Hold supplies its own input gates.
+    if ability == "GA_Mint019_Melee"
+        && matches!(action.kind, Kind::Normal(_) | Kind::Entry | Kind::Approach)
+    {
+        return Some(deadline.max(action.release.unwrap_or(0)));
+    }
+    Some(deadline)
 }
 fn belongs(event: &ScheduledGameEvent, action: &Action) -> bool {
     match &event.data {

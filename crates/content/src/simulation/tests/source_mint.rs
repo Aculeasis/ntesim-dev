@@ -54,6 +54,55 @@ fn source_mint_equipped_ordinary_periods_keep_native_packets_and_energy_without_
 }
 
 #[test]
+fn source_mint_following_normal_respects_the_held_prefix_until_release_or_begin() {
+    // The first Normal's tap gate opens at 382463. With contact pause, Begin
+    // is reached at 416533 and requires the button still to be held.
+    for (hold, next) in [
+        (100_000, 382_463),
+        (416_532, 416_532),
+        (416_533, 416_533),
+        (416_534, 1_033_173),
+        (1_500_000, 2_116_639),
+        // Once Begin is active, its own AnySkill window can cancel Wind.
+        (4_000_000, 2_383_779),
+    ] {
+        let result = run(&source(&format!(
+            "mint attack[hold={hold}us]; mint attack;"
+        )));
+        completed(&result);
+        assert_eq!(result.occurrences[1].started_us, next, "hold {hold}");
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn source_mint_held_second_normal_reaches_all_three_openers_before_the_next_press() {
+    let script = source("mint attack; mint attack[hold=1500ms]; if .mint.onfield { mint attack; }");
+    for delay in [0, 100_000] {
+        let result = run(&script.replace("seed=42", &format!("seed=42 input_delay={delay}us")));
+        completed(&result);
+        assert_eq!(result.occurrences[2].started_us, 2_499_102 + 2 * delay);
+        let openers = result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| {
+                hit.command_index == Some(1)
+                    && result
+                        .report
+                        .hit_metadata(hit)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        == "GE_Player_Mint_Evade1_Damage"
+            })
+            .count();
+        assert_eq!(openers, 6);
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn source_mint_two_held_inputs_keep_actual_end_completion_and_one_paid_account() {
     let result = run(&source(
         "repeat 2 {
