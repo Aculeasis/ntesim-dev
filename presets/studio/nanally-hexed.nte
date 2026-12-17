@@ -31,7 +31,8 @@ active sakiri;
 let next_support = 0;
 while 1 {
   if !.nanally.underboss.active && (.time >= next_support || .linko.burst.ready || .linko.skill.ready) {
-    if .time >= next_support {
+    # Use an available Zero Burst during a Linko visit before the next refresh.
+    if .time >= next_support || .zero.burst.ready {
       zero swap;
       if .zero.burst.ready { zero burst; }
       if .zero.skill.ready { zero skill; }
@@ -44,6 +45,8 @@ while 1 {
       linko swap;
       if .linko.burst.ready { linko burst[sync="sakiri,nanally,zero"]; }
       if .linko.skill.ready { linko skill[sync="sakiri"]; }
+      # Spend Linko's full Cycle on Hexed before handing the field to Nanally.
+      if .sakiri.support.ready { sakiri swap; }
     }
     nanally swap;
   }

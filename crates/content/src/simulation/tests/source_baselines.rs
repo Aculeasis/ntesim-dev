@@ -97,6 +97,13 @@ fn source_curated_arcs_preserve_nanally_bursts_and_black_tome_visits() {
             if name == "nanally-hexed" {
                 assert_eq!(bursts("GA_Radio072_UltraSkill"), 4, "{name}");
                 assert_eq!(bursts("GA_Female046_UltraSkill"), 5, "{name}");
+                assert!(
+                    run.report
+                        .trace
+                        .iter()
+                        .any(|event| event.event_kind == "reaction_hexed_applied"),
+                    "{name} must activate Hexed"
+                );
             }
         }
     }
