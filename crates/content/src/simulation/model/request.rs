@@ -201,6 +201,18 @@ pub struct GameActorConfig {
     pub gear_procs: Vec<GearProcConfig>,
 }
 
+impl GameActorConfig {
+    pub(crate) fn base_charge_efficiency(&self) -> Ratio {
+        self.gear_procs
+            .iter()
+            .find_map(|proc| match proc {
+                GearProcConfig::ChargeEfficiency { multiplier } => Some(*multiplier),
+                _ => None,
+            })
+            .unwrap_or_else(Ratio::one)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct GameTargetConfig {

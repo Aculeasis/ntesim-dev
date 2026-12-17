@@ -203,6 +203,23 @@ fn chiz_hoarding_reads_live_field_state_through_two_reentries() {
         );
         // Chiz earns 3.000 + 1.727 on field and 1.861 × 0.6 from Mint.
         // Hoarding adds 0.20 only to the 1.33 on-field multiplier.
+        let mut efficiency: Vec<_> = report["state_timeline"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|frame| frame["inspection"].as_array().into_iter().flatten())
+            .filter(|entry| entry["slot"] == 0)
+            .map(|entry| entry["charge_efficiency"].as_str().unwrap_or("133/100"))
+            .collect();
+        efficiency.dedup();
+        if unlocked {
+            assert_eq!(
+                efficiency,
+                ["153/100", "133/100", "153/100", "133/100", "153/100"]
+            );
+        } else {
+            assert_eq!(efficiency, ["133/100"]);
+        }
         let (energy, carry) = if unlocked {
             (17, "54347/125000")
         } else {

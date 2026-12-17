@@ -7,7 +7,6 @@ use super::super::metadata::{DamageElement, InputActionRole};
 use super::actor::*;
 use super::status::*;
 use super::target::*;
-use crate::formula::Ratio;
 use crate::simulation::{
     ExactFraction, GameActorStateSummary, GameEventPayload, GameEventReceipt, GameScenarioRequest,
     GameTargetStateSummary,
@@ -223,19 +222,7 @@ impl GameSimulatorState {
                 granted_energy: 0,
                 spent_energy: 0,
                 overflow_energy: 0,
-                charge_multiplier: a
-                    .gear_procs
-                    .iter()
-                    .find_map(|p| match p {
-                        crate::simulation::GearProcConfig::ChargeEfficiency { multiplier } => {
-                            Some(*multiplier)
-                        }
-                        _ => None,
-                    })
-                    .unwrap_or(Ratio {
-                        numerator: 1,
-                        denominator: 1,
-                    }),
+                charge_multiplier: a.base_charge_efficiency(),
                 charge_remainder: ExactFraction {
                     numerator: 0,
                     denominator: 1,

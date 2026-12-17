@@ -250,6 +250,9 @@ impl Recorder {
                 )?,
                 damage_bonus: adjusted(stats.damage_bonus, "damage_bonus")?
                     .add(general.damage_bonus)?,
+                charge_efficiency: (actor.charge_multiplier != config.base_charge_efficiency())
+                    .then(|| ExactFraction::from_ratio(actor.charge_multiplier))
+                    .transpose()?,
                 counters: BTreeMap::new(),
             };
             // Only materialize the string-valued map for an emitted replacement.

@@ -7,6 +7,8 @@ import { eventLocation } from '../src/domain/replay/source.ts';
 import { logCategory } from '../src/features/playback/eventLogRows.ts';
 import { applyActorDelta, buffAt } from '../src/domain/reports/timeline-fold.ts';
 import { actionMarker } from '../src/features/playback/RotationLanes';
+import { CombatStats } from '../src/features/playback/CombatStats';
+import { effects } from '../src/features/playback/inspection';
 import { ReplayStage } from '../src/features/playback/ReplayStage.tsx';
 import { StatePanel } from '../src/features/playback/StatePanel.tsx';
 import { usePlayback } from '../src/features/playback/usePlayback.ts';
@@ -48,7 +50,35 @@ export function checkReplayMeters(wasm, compileNte, engine) {
   assert.match(header, /Absolute 2\.534s · Team \/ system · State \d+/);
   checkReplayInitialEnergy(engine);
   checkHeldStamina(engine);
+  checkLiveEfficiency(engine);
   checkReplayStructuralHp(engine);
+}
+
+function checkLiveEfficiency(engine) {
+  const { compiled } = engine.compileSource(`options duration=12 crit=fixed;
+    exe char lvl=80/80 awakening=[2,4,6] talent=8,8,8 qte=8;
+    chiz char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    chiz add stats ce%=0.33;
+    target hp=100000000 def=1080 resist%=0.2; active exe;
+    exe attack; wait(2); chiz swap; chiz attack; wait(2); exe swap; wait(12);`);
+  const { request, report } = engine.runSourceSample({ compiled, seed: 42 });
+  assert.ok(report.execution_completed, report.halt_diagnostic);
+  const model = createReplay(request, report);
+  const stats = (slot, time) => {
+    const state = model.inspectedState(model.stateAt(time));
+    const { parts } = effects(model, state, slot, false);
+    return renderToStaticMarkup(
+      createElement(CombatStats, {
+        actor: request.actors[slot],
+        live: state.native.inspection[slot],
+        parts,
+      }),
+    ).replace(/<[^>]*>/g, '');
+  };
+  const [enter, leave] = report.trace.filter((event) => event.event_kind === 'switch_actor');
+  assert.match(stats(0, 0), /Charge efficiency100% \+25%100% \+ 25% = 125%/);
+  assert.match(stats(1, enter.time_us), /Charge efficiency133% \+20%133% \+ 20% = 153%/);
+  assert.match(stats(1, leave.time_us), /Charge efficiency133%Charge efficiency · 133%/);
 }
 
 function checkHeldStamina(engine) {

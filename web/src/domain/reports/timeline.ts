@@ -140,6 +140,7 @@ export function validateStateTimeline(
       for (const value of [entry.atk, entry.crit_rate, entry.crit_damage_bonus, entry.damage_bonus])
         exactFraction(value);
       if (entry.counters !== undefined) validateInspectionCounters(entry.counters);
+      if (entry.charge_efficiency !== undefined) exactFraction(entry.charge_efficiency);
       if (entry.defense !== null) exactFraction(entry.defense);
     }
     if (idx !== 0 && frame.initial_cycle !== undefined)

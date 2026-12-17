@@ -93,7 +93,7 @@ export function CombatStats(props: CombatStatsProps) {
   const { actor, live, parts } = props;
   const base = actor.static_stats;
   const charge = actor.gear_procs?.find((g) => g.kind === 'charge_efficiency');
-  const efficiency = charge ? fraction(charge.multiplier) : 1;
+  const baseEfficiency = charge ? fraction(charge.multiplier) : 1;
   return (
     <>
       <Stat
@@ -125,7 +125,14 @@ export function CombatStats(props: CombatStatsProps) {
         rate
       />
       <Stat {...damageBonus(props)} rate />
-      <Stat name={tr('Charge efficiency')} value={efficiency} base={efficiency} rate />
+      <Stat
+        name={tr('Charge efficiency')}
+        value={
+          live.charge_efficiency === undefined ? baseEfficiency : fraction(live.charge_efficiency)
+        }
+        base={baseEfficiency}
+        rate
+      />
     </>
   );
 }
