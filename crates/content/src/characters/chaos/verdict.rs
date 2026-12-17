@@ -11,6 +11,7 @@ const FIRST: &str = "GE_Player_Chaos_Branch1_Damage";
 const FIRST_ULTRA: &str = "GE_Player_Chaos_Branch1_Damage_Ultra";
 const FULL: &str = "GE_Player_Chaos_Branch2_Damage";
 const FULL_ULTRA: &str = "GE_Player_Chaos_Branch2_Damage_Ultra";
+pub(super) const NEUTRAL_HOLD_US: u64 = 1_000_000;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Pending {
@@ -90,7 +91,7 @@ pub(crate) fn replacement(
     } else {
         input.duration_us
     };
-    if combo.is_none() && input.duration_us < 1_000_000 {
+    if combo.is_none() && input.duration_us < NEUTRAL_HOLD_US {
         return Err("Chaos neutral Verdict requires at least 1s held lead-in".into());
     }
     let transformed = super::form::active(actor);
@@ -308,5 +309,8 @@ pub(crate) fn recovery_override(
     if input.duration_us == 0 {
         return Ok(None);
     }
-    super::clock::cancel::combo(actor, now, input.duration_us)
+    let combo = super::clock::cancel::combo(actor, now, input.duration_us)?;
+    // A neutral Verdict needs ordinary recovery. Falling through to the
+    // next tap's Normal gate would admit a hold before its lead-in can start.
+    Ok(combo.or((input.duration_us >= NEUTRAL_HOLD_US).then_some(actor.locked_until_us)))
 }

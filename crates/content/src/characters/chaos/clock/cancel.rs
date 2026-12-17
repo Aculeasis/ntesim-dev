@@ -1,3 +1,4 @@
+use super::super::verdict::NEUTRAL_HOLD_US;
 use super::*;
 
 #[derive(Clone, Copy)]
@@ -194,6 +195,9 @@ pub(crate) fn combo(actor: &ActorRuntime, now: u64, hold: u64) -> Result<Option<
                 .ok_or("Chaos continuation hold overflow")?,
         );
         if gate >= end {
+            if hold >= NEUTRAL_HOLD_US {
+                return Ok(None);
+            }
             return Err("Chaos continuation hold cannot fit before EndAbilitySkill".into());
         }
         return Ok(Some(gate));
@@ -229,6 +233,9 @@ pub(crate) fn combo(actor: &ActorRuntime, now: u64, hold: u64) -> Result<Option<
         .checked_add(hold)
         .ok_or("Chaos combo hold overflow")?;
     if held >= deadline(clock, action, action.recovery)? {
+        if hold >= NEUTRAL_HOLD_US {
+            return Ok(None);
+        }
         return Err("Chaos combo hold cannot fit inside its preceding montage".into());
     }
     Ok(Some(deadline(clock, action, progress + 1)?.max(held)))

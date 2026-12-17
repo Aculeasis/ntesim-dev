@@ -112,6 +112,50 @@ fn source_chaos_continuation_keeps_the_old_form_gate_but_uses_the_live_new_row()
 }
 
 #[test]
+fn source_chaos_long_hold_uses_neutral_verdict_when_the_normal_cannot_fit_it() {
+    let play = |next: &str| {
+        run(&source(&format!("chaos attack; {next}"))
+            .replace("start_energy=0", "start_energy=0 start_crime=978"))
+    };
+    // The first Normal grants 22 Crime. A 1 s hold exceeds even the
+    // hitstop-adjusted recovery, so it must pay its entire lead-in afterward.
+    let straight = play("chaos attack[hold=1s];");
+    let guarded = play("if .chaos.res.crime >= 1000 { chaos attack[hold=1s]; }");
+    for result in [&straight, &guarded] {
+        completed(result);
+        assert_eq!(result.occurrences[0].completed_us, Some(518_862));
+        assert_eq!(result.occurrences[1].started_us, 518_862);
+        let hits: Vec<_> = result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| hit.command_index == Some(1) && hit.target_index == 0)
+            .map(|hit| hit.time_us)
+            .collect();
+        assert_eq!(hits, [1_685_553, 2_402_520, 2_483_043, 3_069_306]);
+        super::assert_native_replay(result);
+    }
+    super::assert_same_combat(&guarded.report, &straight.report);
+
+    // A longer preceding Normal still allows a real overlapping hold.
+    let combo = run(&source("chaos attack:2; chaos attack[hold=1s];"));
+    completed(&combo);
+    assert_eq!(combo.occurrences[2].started_us, 1_321_310);
+    assert_eq!(combo.report.hit_receipts[6].time_us, 1_488_001);
+}
+
+#[test]
+fn source_chaos_long_hold_after_settlement_can_start_a_new_neutral_verdict() {
+    let script = source("chaos attack[hold=1s]; chaos attack[hold=2s];")
+        .replace("start_energy=0", "start_energy=0 start_crime=1000");
+    let result = run(&script);
+    completed(&result);
+    assert_eq!(result.occurrences[1].started_us, 2_902_033);
+    assert_eq!(result.report.hit_receipts[8].time_us, 5_068_724);
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn source_chaos_hold_window_does_not_wait_for_a_longer_authored_hold_or_allow_idle_short_holds() {
     let result = run(&source(
         "chaos attack[window=hold]; chaos attack[hold=400ms];",
@@ -125,6 +169,10 @@ fn source_chaos_hold_window_does_not_wait_for_a_longer_authored_hold_or_allow_id
         crate::simulation::GameAdmissionReason::Recovery { until_us: 400_000 }
     ));
     super::assert_native_replay(&result);
+    let early = run(&source("chaos attack[window=hold]; chaos attack[hold=1s];"));
+    assert!(!early.report.execution_completed);
+    assert_eq!(early.occurrences[0].completed_us, Some(319_801));
+    super::assert_native_replay(&early);
     let idle = run(&source("chaos attack[hold=200ms];"));
     assert!(!idle.report.execution_completed);
     assert_eq!(idle.occurrences[0].completed_us, None);
