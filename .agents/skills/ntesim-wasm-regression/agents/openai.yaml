@@ -1,0 +1,4 @@
+interface:
+  display_name: "ntesim-wasm-regression"
+  short_description: "Compare WASM speed across the Studio Team list"
+  default_prompt: "Use $ntesim-wasm-regression to compare Studio Team list performance across the dates or revisions I specify."

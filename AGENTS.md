@@ -53,7 +53,7 @@ Preserve real combat time and causality. Keep event order and RNG deterministic.
 ## Checks and delivery
 
 - Preserve unrelated edits. Use bounded excerpts and `git grep` on tracked paths. Never search the full workspace. Keep raw inputs, scratch and receipts in `cache/` and builds in `target/`.
-- [Choose focused checks](docs/DEVELOPMENT.md#choosing-checks). Run one validator at a time via `tools/cargo.py`, `tools/web.mjs`, `tools/openspec.py` or `python tools/check.py -- COMMAND ARGS`. Share at most four logical CPUs across children via `tools/cpu_limit.py`. Preserve smaller limits. Only [Pages deployment](docs/BROWSER_DISTRIBUTION.md#github-pages-deployment) may use runner CPUs.
+- [Choose focused checks](docs/DEVELOPMENT.md#choosing-checks). Run one validator at a time via `tools/cargo.py`, `tools/web.mjs`, `tools/openspec.py` or `python tools/check.py -- COMMAND ARGS`. Share at most four logical CPUs across children via `tools/cpu_limit.py`. Preserve smaller limits. Only [Pages deployment](docs/BROWSER_DISTRIBUTION.md#github-pages-deployment) and the [WASM regression skill](.agents/skills/ntesim-wasm-regression/SKILL.md) measurement phase may use all available CPUs.
 - Inspect coverage first. Extend Rust mechanics tests. Add integration checks for distinct transport, package, replay or UI risks. Avoid copied suites, quotas and new `tools/verify_*.py` scripts.
 - Delete obsolete docs and fix inbound links. Reuse valid receipts and rerun affected checks after fixes. Review the stable diff and run `python tools/checkpoint.py run` before committing. Report behavior, checks and limits. Publication and deployment require explicit authorization.
 - For explicitly requested subagents use the latest available Luna model with `reasoning_effort="xhigh"`.

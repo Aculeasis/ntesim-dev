@@ -54,6 +54,7 @@ __pycache__/
 !.agents/skills/
 .agents/skills/*
 !.agents/skills/update-localization/
+!.agents/skills/ntesim-wasm-regression/
 *.swp
 *.bak
 *~
