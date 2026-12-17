@@ -72,7 +72,6 @@ export function BuildDialog({
       if (previewOnly) {
         showStats(onPreview(build));
         clearError();
-        form.closest('dialog')?.scrollTo(0, 0);
       } else {
         onApply(build);
         onClose();
@@ -93,8 +92,10 @@ export function BuildDialog({
         <div>
           <h2 id="build-dialog-title">{character?.name ?? a.character_id}</h2>
           <span>
-            {character && tr(character.element)} · A{nodes.length}
-            {preview && ' ' + tr('· Lvl {0}', preview.level)}
+            {character && tr(character.element)} · A{nodes.length}{' '}
+            <span className="build-preview-level" aria-hidden={!preview}>
+              {tr('· Lvl {0}', preview?.level ?? a.level)}
+            </span>
           </span>
         </div>
         <button
@@ -114,7 +115,7 @@ export function BuildDialog({
           aria-pressed={!preview}
           onClick={() => {
             showStats(null);
-            formRef.current?.closest('dialog')?.scrollTo(0, 0);
+            formRef.current?.scrollTo(0, 0);
           }}
         >
           {tr('Edit build')}
@@ -137,7 +138,7 @@ export function BuildDialog({
       <form
         id="build-form"
         ref={formRef}
-        hidden={!!preview}
+        inert={!!preview}
         onSubmit={(e) => {
           e.preventDefault();
           submit(e.currentTarget);

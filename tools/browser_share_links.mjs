@@ -520,8 +520,12 @@ async function checkBuildControls(page) {
   await bonus.fill("126");
   await dialog.locator("[name=damage_bonus]").fill("");
   await dialog.locator("[name=chaos_bonus]").fill("12,5");
+  const buildBounds = await dialog.boundingBox();
+  const tabTop = (await stats.boundingBox()).y;
   await stats.click();
   assert.equal(await alert.count(), 0);
+  assert.deepEqual(await dialog.boundingBox(), buildBounds);
+  assert.equal((await stats.boundingBox()).y, tabTop);
   const stat = (name) =>
     dialog.locator(".stat-row").filter({ hasText: name }).locator("td").last();
   assert.match(await stat("CRIT DMG").textContent(), /↑ 176% \(\+3\.76%\)/);
@@ -532,6 +536,7 @@ async function checkBuildControls(page) {
   assert.equal(await stat("Chaos DMG Bonus").textContent(), "↑ 12.5%");
   assert.equal(await input.inputValue(), original);
   await dialog.getByRole("button", { name: "Edit build" }).click();
+  assert.equal((await stats.boundingBox()).y, tabTop);
   assert.equal(await bonus.inputValue(), "126");
   for (const name of [
     "normal",

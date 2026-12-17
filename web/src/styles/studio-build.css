@@ -2,8 +2,32 @@
   width: min(730px, 96vw);
   max-height: 94dvh;
   padding: 0 20px;
-  scroll-padding: 60px 0 80px;
   overscroll-behavior: contain;
+}
+#build-dialog[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(100px, 1fr) auto;
+}
+/* Keep the editor's size while the preview occupies the same row. */
+#build-form,
+.build-stats {
+  grid-area: 3 / 1;
+  overflow: auto;
+  /* Leave room for focus outlines at the edges of the scroll area. */
+  margin: -6px;
+  padding: 6px;
+  scroll-padding: 6px;
+}
+#build-form[inert],
+.build-preview-level[aria-hidden='true'] {
+  visibility: hidden;
+}
+.build-preview-level {
+  white-space: nowrap;
+}
+.build-stats {
+  contain: size;
 }
 #build-dialog .dialog-heading {
   margin: 14px 0 6px;
@@ -180,6 +204,7 @@
   background: #403348;
 }
 .build-stats .total-stats {
+  margin-top: 0;
   font-size: 13px;
   background: #2c2730;
   border-radius: 8px;
