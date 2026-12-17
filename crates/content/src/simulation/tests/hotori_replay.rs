@@ -694,6 +694,44 @@ fn hotori_replayed_support_renews_a_word_and_pays_the_malice_marker() {
 }
 
 #[test]
+fn hotori_replayed_support_activates_baicang_silence_without_advancing_its_timer() {
+    let result = super::support::run_completed_source(
+        "options duration=45 swap_delay=200ms crit=fixed;
+         baicang char lvl=80/80 awakening=[4] talent=8,8,8 qte=8;
+         mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
+         hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+         target hp=1000000000 def=1080 resist%=0.2;
+         active hotori;
+         hotori skill; wait_until(2); mint swap; wait_until(4); baicang swap;
+         wait_until(21); baicang burst; hotori burst; wait(50);",
+    );
+    let report = &result.report;
+    let stop = report.timer_pauses.as_ref().unwrap().last().unwrap();
+    assert_eq!(
+        stop.kind,
+        ntesim_core::kernel::timing::ModePauseKind::ActiveStop
+    );
+    // The original Silence expired before the domain. The replay creates a
+    // fresh Word inside Time Stop. It survives the end of the field.
+    let times = |effect: &str| {
+        report
+            .hit_receipts
+            .iter()
+            .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == effect)
+            .map(|hit| hit.time_us)
+            .collect::<Vec<_>>()
+    };
+    let qte = times("GE_Player_Cang_QTE_Damage");
+    assert_eq!(qte.len(), 2);
+    assert!((stop.start_absolute_us..stop.end_absolute_us).contains(&qte[1]));
+    let impact = stop.end_absolute_us + 1_400_000;
+    assert_eq!(times("GE_Player_Cang_WorldA_Damage"), [impact]);
+    assert_eq!(report.healing_receipts.len(), 1);
+    assert_eq!(report.healing_receipts[0].time_us, impact);
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn hotori_replayed_blackbird_skill_rearms_the_controller_and_grants_malice() {
     let result = super::support::run_completed_source(
         "options duration=80 crit=fixed;

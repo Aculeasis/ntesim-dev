@@ -131,7 +131,7 @@ fn two_cycles_keep_hp_words_energy_cycle_carry_and_real_field_clocks() {
     assert_eq!(
         blessings
             .iter()
-            .filter(|h| h["time_us"] == 100_664_744)
+            .filter(|h| h["time_us"] == 100_854_959)
             .count(),
         3
     ); // All three marks retain their World-clock remainder through the cinematic.

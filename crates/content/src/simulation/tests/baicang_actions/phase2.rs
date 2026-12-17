@@ -301,7 +301,7 @@ fn field_marker_activates_retained_words_and_heals_once() {
         .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_Cang_WorldC_Damage")
         .collect::<Vec<_>>();
     assert_eq!(c.len(), 1);
-    assert_eq!(c[0]["time_us"], 6964744);
+    assert_eq!(c[0]["time_us"], 7_154_959);
     assert_eq!(report["final_actor_states"][0]["hp"], 10000);
     assert_eq!(
         hits.iter()
@@ -309,15 +309,14 @@ fn field_marker_activates_retained_words_and_heals_once() {
             .count(),
         12
     );
-    assert_eq!(
-        report["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|e| e["event_kind"] == "baicang_word_heal")
-            .count(),
-        1
-    );
+    let heals = report["trace"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["event_kind"] == "baicang_word_heal")
+        .map(|e| &e["time_us"])
+        .collect::<Vec<_>>();
+    assert_eq!(heals, [&c[0]["time_us"]]);
 }
 
 #[test]

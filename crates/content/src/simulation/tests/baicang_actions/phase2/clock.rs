@@ -364,7 +364,7 @@ fn field_exit_keeps_the_owner_pause_without_locking_the_active_ally() {
 }
 
 #[test]
-fn activated_word_heal_and_missiles_are_real_timers_during_later_caster_pauses() {
+fn activated_word_damage_and_heal_wait_for_cinematic_release_but_ignore_local_hitlag() {
     let mut req = scenario();
     req.actors[0].initial_energy = 120;
     req.actors[0].energy_capacity = 120;
@@ -376,13 +376,13 @@ fn activated_word_heal_and_missiles_are_real_timers_during_later_caster_pauses()
         heavy(7_000_000),
     ];
     let report = run(&req);
-    assert_eq!(
-        times(&report, "GE_Player_Cang_WorldC_Damage"),
-        vec![7_664_744]
-    );
+    // The field activates the Word at +2.664744 s. Its own timer starts
+    // advancing at release (+2.854959 s), independent of the next hold.
+    let first = 4_000_000 + 2_854_959 + 1_000_000;
+    assert_eq!(times(&report, "GE_Player_Cang_WorldC_Damage"), vec![first]);
     assert_eq!(
         times(&report, "GE_Player_Cang_WorldC_1_Damage"),
-        vec![7_964_744; 2]
+        vec![first + 300_000; 2]
     );
     let heals: Vec<_> = report["trace"]
         .as_array()
@@ -391,6 +391,6 @@ fn activated_word_heal_and_missiles_are_real_timers_during_later_caster_pauses()
         .filter(|e| e["event_kind"] == "baicang_word_heal")
         .map(|e| e["time_us"].as_u64().unwrap())
         .collect();
-    assert_eq!(heals, vec![7_854_959]);
+    assert_eq!(heals, vec![first]);
     assert_eq!(report["final_actor_states"][0]["hp"], 10000);
 }

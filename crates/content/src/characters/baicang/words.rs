@@ -271,8 +271,11 @@ fn schedule_word_hit(
     metadata.binding.provenance = Some(crate::simulation::metadata::MetadataProvenance::Modeled);
 
     crate::runtime_api::increment_sequence(ctx.sequence)?;
-    ctx.queue
-        .push(crate::simulation::events::ScheduledGameEvent {
+    // The Word owns its delay, like its heal and A1 callbacks. Its originating
+    // command supplies attribution without the Burst or replay clock exemption.
+    ctx.queue.push_on(
+        ntesim_core::kernel::timing::ClockDomain::World,
+        crate::simulation::events::ScheduledGameEvent {
             time_us: hit_time_us,
             priority: ntesim_core::execution::CausalPriority::HitDelivery,
             seq: *ctx.sequence,
@@ -286,7 +289,8 @@ fn schedule_word_hit(
                 scaling_stat,
                 metadata: std::sync::Arc::new(metadata),
             },
-        });
+        },
+    );
     Ok(())
 }
 
