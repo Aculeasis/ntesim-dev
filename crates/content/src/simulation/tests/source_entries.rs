@@ -122,6 +122,7 @@ fn source_baicang_support_word_refreshes_existing_scorch() {
         target hp=1000000 def=0 resist%=0; active lacrimosa;
         baicang swap; wait_until(18);");
     assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert_eq!(result.report.reaction_counts.get("Scorch"), Some(&2));
     let traces = &result.report.trace;
     assert_eq!(
         traces

@@ -151,6 +151,12 @@ pub(super) fn apply_scorch_with_application(
         stack_cap,
         target_stacks_needed,
     )?;
+    if application == Application::Refresh {
+        // Word and Silent Sunset refreshes count without triggering a new switch reaction.
+        ctx.state
+            .reactions
+            .record_reaction(super::ReactionKind::Scorch);
+    }
     trace(
         ctx,
         "reaction_scorch_applied",
@@ -227,9 +233,6 @@ pub(in crate::simulation) fn refresh_scorch_from_word(
     }
     let snapshot = current.snapshot.clone();
     apply_scorch_with_application(ctx, now_us, target_index, snapshot, Application::Refresh)?;
-    ctx.state
-        .reactions
-        .record_reaction(super::ReactionKind::Scorch);
     trace(
         ctx,
         "baicang_scorch_refresh",

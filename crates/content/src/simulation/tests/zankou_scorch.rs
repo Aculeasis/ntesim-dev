@@ -96,6 +96,8 @@ fn silent_sunset_adds_capped_stacks_recaptures_zankou_and_preserves_the_original
         10,
         "Scorch's own ticks never reenter the listener"
     );
+    // The Esper Cycles panel includes the initial switch and all ten refreshes.
+    assert_eq!(report["reaction_counts"]["Scorch"], 11);
 }
 
 #[test]
@@ -255,4 +257,6 @@ fn silent_sunset_dot_ticks_do_not_retrigger_discord_against_active_nova() {
         scorch_replacements > 1,
         "Multiple ally DoT ticks refreshed Scorch"
     );
+    assert_eq!(report["reaction_counts"]["Scorch"], 1 + scorch_replacements);
+    assert_eq!(report["reaction_counts"]["Discord"], 1);
 }
