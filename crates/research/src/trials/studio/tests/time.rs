@@ -79,6 +79,62 @@ fn mixed_durations_include_instant_damage_in_the_first_bucket() {
 }
 
 #[test]
+fn timeline_closes_only_the_longest_trial_endpoint() {
+    // Seed 43 clears the opening damage threshold. Seed 44 adds a cinematic.
+    // At 240 s the second trial also forces the grid to double in width.
+    for (duration, width) in [(10_u64, 1_u64), (240, 2)] {
+        let source = format!(
+            "options duration={duration} iteration=2 seed=43;
+             zero char lvl=80/80 start_cycle=100 awakening=0 talent=8,8,8 qte=8;
+             jiuyuan char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+             jiuyuan add stats cr%=0.4 cd%=1;
+             target hp=10000000 def=1080 resist%=0.2; active zero;
+             wait_until(.duration-10); jiuyuan swap; jiuyuan skill;
+             wait_until(.duration-3.5);
+             if .target.hp > 9975000 {{ jiuyuan burst; }} wait(20);"
+        );
+        let program =
+            PreparedSourceScenario::new(&source, Default::default(), &Default::default()).unwrap();
+        let short = program.run_sample(43).unwrap().report;
+        let long = program.run_sample(44).unwrap().report;
+        let boundary = duration * 1_000_000;
+        assert_eq!(short.absolute_elapsed_us, boundary);
+        assert!(long.absolute_elapsed_us > boundary);
+        assert!(short.hit_receipts.iter().any(|h| h.time_us == boundary));
+        let request = program.export().request;
+        let mut collector = Collector::new(request.clone(), 2).unwrap();
+        let compact = observe_batch(completed_batch(&program, 43));
+        assert_eq!(compact.bins, observe(&request, &short, true).unwrap().bins);
+        collector.add_observation(compact).unwrap();
+        let initial = collector.snapshot(0.).unwrap();
+        assert_eq!(initial.timeline.len(), duration as usize);
+        assert_eq!(
+            initial.timeline.last().unwrap().cumulative.mean,
+            short.total_damage_dealt
+        );
+        collector.add(&long).unwrap();
+        let updated = collector.snapshot(0.).unwrap();
+        assert_eq!(updated.bucket_seconds, width as f64);
+        let hits = short.hit_receipts.iter().chain(&long.hit_receipts);
+        let before: u64 = hits
+            .clone()
+            .filter(|h| h.time_us < boundary)
+            .map(|h| h.rounded_damage)
+            .sum();
+        let next: u64 = hits
+            .filter(|h| (boundary..boundary + width * 1_000_000).contains(&h.time_us))
+            .map(|h| h.rounded_damage)
+            .sum();
+        let i = (duration / width) as usize;
+        assert_eq!(updated.timeline[i - 1].cumulative.mean, before as f64 / 2.);
+        assert_eq!(
+            updated.timeline[i].dps.mean,
+            next as f64 / (2 * width) as f64
+        );
+    }
+}
+
+#[test]
 fn relative_damage_rates_keep_absolute_support_and_undefined_seeds_unavailable() {
     let source = "options duration=120 iteration=2 seed=42 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; target hp=1000000000 def=0 resist%=0; active hotori; hotori burst; wait(140);";
     let program =
@@ -116,7 +172,10 @@ fn relative_damage_rates_keep_absolute_support_and_undefined_seeds_unavailable()
     };
     row.sample.absolute_elapsed_us = 140_000_000;
     row.field_times[0].absolute = Some(140_000_000);
-    row.bins.resize(140, 0);
+    row.bins.resize(
+        damage_bin_count(row.sample.absolute_elapsed_us, row.bucket_us),
+        0,
+    );
     row.bins.fill(0);
     row.bins[135] = 120000;
     row.actors[0].insert("damage".into(), 120000.);
@@ -229,7 +288,7 @@ fn absolute_buckets_promote_on_aligned_dyadic_grids_and_preserve_shorter_totals(
         while end_us.div_ceil(row.bucket_us) > 240 {
             row.bucket_us *= 2;
         }
-        row.bins = vec![0; end_us.div_ceil(row.bucket_us) as usize];
+        row.bins = vec![0; damage_bin_count(end_us, row.bucket_us)];
         row.bins[second / (row.bucket_us as usize / 1_000_000)] = damage as u128;
         row.actors[0].insert("damage".into(), damage);
         row.action_damage[0] = Values::from([("attack".into(), damage)]);

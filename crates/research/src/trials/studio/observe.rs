@@ -1,5 +1,7 @@
 use super::model::{ACTOR_METRICS, Observation, SUPPORT_METRICS, Sample, Values};
-use ntesim_content::simulation::analysis::{accumulate_shield_absorption, damage_bucket_us};
+use ntesim_content::simulation::analysis::{
+    accumulate_shield_absorption, damage_bin_count, damage_bucket_us,
+};
 use ntesim_content::simulation::{
     CompletedSourceTrial, GameEnergySource, GameScenarioReport, GameScenarioRequest, PlayerInput,
     report_actions::{admitted_action_kind, damage_action_kind, player_action_kind},
@@ -270,8 +272,7 @@ pub fn observe(
         return Err("missing or inconsistent actor/target states".into());
     }
     let bucket_us = damage_bucket_us(report.absolute_elapsed_us)?;
-    let bins_count = (report.absolute_elapsed_us.div_ceil(bucket_us) as usize).max(1);
-    let damage = accumulate_hits(report, bucket_us, bins_count)?;
+    let damage = accumulate_hits(report, bucket_us)?;
     let mut energy_acc: ntesim_core::FastHashMap<
         (usize, ntesim_content::simulation::GameEnergySource, &str),
         (f64, f64, f64),
@@ -376,17 +377,13 @@ struct HitTotals {
     bins: Vec<u128>,
 }
 
-fn accumulate_hits(
-    report: &GameScenarioReport,
-    bucket_us: u64,
-    bins_count: usize,
-) -> Result<HitTotals, String> {
+fn accumulate_hits(report: &GameScenarioReport, bucket_us: u64) -> Result<HitTotals, String> {
     let mut sources: ntesim_core::FastHashMap<(usize, &str, &str), (u128, u128)> =
         ntesim_core::FastHashMap::default();
     let mut actors = vec![(0_u128, 0_u64); report.final_actor_states.len()];
     let mut action_damage = vec![BTreeMap::new(); report.final_actor_states.len()];
     let mut targets = vec![0_u128; report.final_target_states.len()];
-    let mut bins = vec![0_u128; bins_count];
+    let mut bins = vec![0_u128; damage_bin_count(report.absolute_elapsed_us, bucket_us)];
     fn add(total: &mut u128, amount: u128) -> Result<(), String> {
         *total = total
             .checked_add(amount)
@@ -423,8 +420,11 @@ fn accumulate_hits(
             .or_default();
         add(&mut source.0, amount)?;
         add(&mut source.1, 1)?;
-        let bin = (hit.time_us / bucket_us).min(bins.len() as u64 - 1) as usize;
-        add(&mut bins[bin], amount)?;
+        let bin = (hit.time_us / bucket_us) as usize;
+        add(
+            bins.get_mut(bin).ok_or("hit outside the damage timeline")?,
+            amount,
+        )?;
     }
     Ok(HitTotals {
         actors,

@@ -5,7 +5,7 @@ use super::{
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 
-/// Absolute combat time, with a closed final bucket for hits at the horizon.
+/// Absolute combat time. The shared timeline closes its final bucket.
 pub const FIRST_BUCKET_US: u64 = 1_000_000;
 pub const MAX_DAMAGE_BINS: u64 = 240;
 
@@ -17,6 +17,12 @@ pub fn damage_bucket_us(elapsed_us: u64) -> Result<u64, String> {
             .ok_or("absolute timeline bucket overflow")?;
     }
     Ok(width)
+}
+
+/// Keep hits exactly on a boundary in their own slot until the longest
+/// trial is known. A trial ending at 10 s may still share a grid with 11 s.
+pub fn damage_bin_count(elapsed_us: u64, bucket_us: u64) -> usize {
+    (elapsed_us / bucket_us) as usize + 1
 }
 
 /// Merge adjacent buckets without rounding or dropping an odd final bin.

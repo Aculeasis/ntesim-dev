@@ -114,7 +114,11 @@ A parallel request admits 1..50 trials. The raw client returns
 and `null` otherwise. Only the generic `invoke` client method keeps the action
 envelope. Studio exposes ordered sample prefixes to the UI while Workers send
 deltas. The collector keeps absolute bucket widths in integer microseconds
-until snapshotting `bucket_seconds` and timeline seconds.
+until snapshotting `bucket_seconds` and timeline seconds. A trial supplies
+`floor(absolute_elapsed_us / bucket_us) + 1` damage slots. A hit on a boundary
+starts a new slot even if the trial ends there. Only the final interval of
+the [shared timeline](../studio-application/spec.md#requirement-absolute-damage-timeline)
+includes its right endpoint.
 
 ### Source search, export and comparison
 

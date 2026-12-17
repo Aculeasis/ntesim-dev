@@ -1,5 +1,7 @@
 //! Rust-owned streaming Studio observations shared by native and WASM consumers.
-use ntesim_content::simulation::analysis::{FIRST_BUCKET_US, MAX_DAMAGE_BINS, merge_damage_bins};
+use ntesim_content::simulation::analysis::{
+    FIRST_BUCKET_US, MAX_DAMAGE_BINS, damage_bin_count, merge_damage_bins,
+};
 use ntesim_content::simulation::{GameScenarioReport, GameScenarioRequest};
 use ntesim_contracts::{ENGINE_SOURCE_SHA256, ENGINE_VERSION, Quality};
 use std::collections::{BTreeMap, HashSet};
@@ -20,7 +22,6 @@ pub struct Collector {
     rows: Vec<Observation>,
     seen: HashSet<u64>,
     bucket_us: u64,
-    bins_count: usize,
     quality: Quality,
 }
 
@@ -37,7 +38,6 @@ impl Collector {
             rows: Vec::new(),
             seen: HashSet::new(),
             bucket_us: FIRST_BUCKET_US,
-            bins_count: 0,
             quality: Quality::Incomplete,
         })
     }
@@ -112,11 +112,9 @@ impl Collector {
             for previous in &mut self.rows {
                 Self::coarsen_observation(previous, target_us);
             }
-            self.bins_count = (self.bins_count as u64).div_ceil(target_us / current_us) as usize;
         }
         for mut row in rows {
             Self::coarsen_observation(&mut row, target_us);
-            self.bins_count = self.bins_count.max(row.bins.len());
             self.seen.insert(row.sample.seed);
             self.rows.push(row);
         }
@@ -147,13 +145,8 @@ impl Collector {
         if row.bucket_us < FIRST_BUCKET_US
             || !row.bucket_us.is_multiple_of(FIRST_BUCKET_US)
             || !(row.bucket_us / FIRST_BUCKET_US).is_power_of_two()
-            || row.bins.len() as u64 > MAX_DAMAGE_BINS
-            || row.bins.len() as u64
-                != row
-                    .sample
-                    .absolute_elapsed_us
-                    .div_ceil(row.bucket_us)
-                    .max(1)
+            || row.sample.absolute_elapsed_us.div_ceil(row.bucket_us) > MAX_DAMAGE_BINS
+            || row.bins.len() != damage_bin_count(row.sample.absolute_elapsed_us, row.bucket_us)
             || row.sample.relative_elapsed_us > row.sample.absolute_elapsed_us
             || row.sample.absolute_elapsed_us > self.request.absolute_limit_us
             || !row.sample.damage.is_finite()

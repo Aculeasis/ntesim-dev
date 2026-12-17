@@ -163,29 +163,34 @@ impl Collector {
 
     fn timeline_statistics(&self, buf: &mut Vec<f64>) -> Vec<Timeline> {
         let n = self.rows.len();
-        let max_duration = self
+        let end_us = self
             .rows
             .iter()
-            .map(|row| row.sample.absolute_seconds())
-            .fold(0.0, f64::max);
+            .map(|row| row.sample.absolute_elapsed_us)
+            .max()
+            .unwrap_or_default();
         // An instantaneous completion has no positive-width rate interval.
-        if max_duration == 0. {
-            return Vec::new();
-        }
-        let bucket_seconds = self.bucket_us as f64 / 1e6;
+        let count = end_us.div_ceil(self.bucket_us) as usize;
         let mut cumulative = vec![0_u128; n];
-        (0..self.bins_count)
+        (0..count)
             .map(|i| {
-                let time = max_duration.min((i + 1) as f64 * bucket_seconds);
-                let width = (time - i as f64 * bucket_seconds).max(1e-6);
-                let dps = self.stats_into(buf, |row| {
-                    row.bins.get(i).copied().unwrap_or(0) as f64 / width
-                });
+                let start = i as u64 * self.bucket_us;
+                let width_us = self.bucket_us.min(end_us - start);
+                let time = (start + width_us) as f64 / 1e6;
+                let width = width_us as f64 / 1e6;
                 buf.clear();
                 for (row, total) in self.rows.iter().zip(&mut cumulative) {
-                    *total += row.bins.get(i).copied().unwrap_or(0);
-                    buf.push(*total as f64);
+                    let mut amount = row.bins.get(i).copied().unwrap_or(0);
+                    // Only the last displayed interval includes its right edge.
+                    if i + 1 == count {
+                        amount += row.bins.get(count).copied().unwrap_or(0);
+                    }
+                    *total += amount;
+                    buf.push(amount as f64 / width);
                 }
+                let dps = summarize(buf);
+                buf.clear();
+                buf.extend(cumulative.iter().map(|&total| total as f64));
                 Timeline {
                     time,
                     dps,
