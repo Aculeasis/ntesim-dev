@@ -8,3 +8,25 @@ export function textareaRange(
   const offset = (raw: number) => source.slice(0, raw).replace(/\r\n?/g, '\n').length;
   return [offset(location.offset), offset(location.offset + location.length)];
 }
+
+/** Reapply the draft's line endings after an edit in the LF-only textarea. */
+export function editedTextareaSource(source: string, before: string, after: string) {
+  if (source === before) return after;
+  if (before === after) return source;
+  const endings = source.match(/\r\n?|\n/g)!;
+  const added = (after.match(/\n/g)?.length ?? 0) - endings.length;
+  let first = 0;
+  if (added) {
+    // Keep the unchanged suffix aligned when lines are inserted or removed.
+    for (let i = 0; i < before.length && before[i] === after[i]; i++) {
+      if (before[i] === '\n') first++;
+    }
+  }
+  let line = 0;
+  return after.replace(/\n/g, () => {
+    const index = line++;
+    if (index < first) return endings[index];
+    if (index < first + added) return endings[first - 1] ?? endings[0];
+    return endings[index - added];
+  });
+}

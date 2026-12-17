@@ -12,7 +12,7 @@ import {
 } from 'react';
 import type { DisplayConfig } from '../../domain/contracts/display';
 import type { SourceLocation, ScriptDiagnostic } from '../../domain/contracts/script';
-import { textareaRange } from '../../components/ui/textareaRange';
+import { editedTextareaSource, textareaRange } from '../../components/ui/textareaRange';
 import { toggleLineComments } from './comments';
 import { highlightTokens } from './highlight';
 export interface EditorHandle {
@@ -35,12 +35,23 @@ export const CodeEditor = forwardRef<
     paint = useRef<HTMLPreElement>(null),
     [cursor, setCursor] = useState({ line: 1, column: 1 });
   const text = useMemo(() => source.replace(/\r\n?/g, '\n'), [source]);
+  // Undo can restore text that no longer has a line ending to infer from,
+  // for example after selecting the entire draft and deleting it.
+  const priorEdit = useRef<{ before: string; after: string } | null>(null);
   // Diagnostics and the last-valid-team notice can both change height above the code.
   const topBeforeEdit = useRef<number | null>(null);
-  const changeSource = (area: HTMLTextAreaElement, replaced = false) => {
-    topBeforeEdit.current =
-      replaced || area.value === source ? null : area.getBoundingClientRect().top;
-    onChange(area.value, replaced);
+  const changeSource = (area: HTMLTextAreaElement, inputType = '') => {
+    const replaced = inputType === 'insertFromPaste' && pasteOverAll.current;
+    const previous = priorEdit.current;
+    const undo = inputType === 'historyUndo' || inputType === 'historyRedo';
+    const value = area.value;
+    let next = replaced ? value : editedTextareaSource(source, text, value);
+    if (undo && previous?.after === source && previous.before.replace(/\r\n?/g, '\n') === value) {
+      next = previous.before;
+    }
+    if (source !== text || next !== value) priorEdit.current = { before: source, after: next };
+    topBeforeEdit.current = replaced || value === text ? null : area.getBoundingClientRect().top;
+    onChange(next, replaced);
   };
   useLayoutEffect(() => {
     const area = input.current;
@@ -236,14 +247,13 @@ export const CodeEditor = forwardRef<
             autoComplete="off"
             spellCheck={false}
             wrap={editor.wrap ? 'soft' : 'off'}
-            value={source}
+            value={text}
             onPaste={({ currentTarget: area }) => {
               pasteOverAll.current =
                 area.selectionStart === 0 && area.selectionEnd === area.value.length;
             }}
             onChange={(e) => {
-              const paste = (e.nativeEvent as InputEvent).inputType === 'insertFromPaste';
-              changeSource(e.currentTarget, paste && pasteOverAll.current);
+              changeSource(e.currentTarget, (e.nativeEvent as InputEvent).inputType);
               pasteOverAll.current = false;
             }}
             onSelect={updateCursor}

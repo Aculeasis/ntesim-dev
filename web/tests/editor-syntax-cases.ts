@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { editedTextareaSource } from '../src/components/ui/textareaRange';
 import { toggleLineComments } from '../src/features/editor/comments';
 import { highlightTokens, MAX_HIGHLIGHT_TOKENS } from '../src/features/editor/highlight';
 import { SearchDialog } from '../src/features/editor/SearchDialog';
@@ -108,6 +109,19 @@ const applyCommentEdit = (text: string, start: number, end: number) => {
     end: edit.selectionEnd,
   };
 };
+{
+  const script = '# 🦊\r\nmint attack;\nmint skill;\r\n';
+  const text = script.replaceAll('\r\n', '\n');
+  const commented = applyCommentEdit(text, text.indexOf('mint'), text.length);
+  assert.equal(
+    editedTextareaSource(script, text, commented.text),
+    '# 🦊\r\n# mint attack;\n# mint skill;\r\n',
+  );
+  const more = text.replace('mint attack;', 'mint attack;\nwait(1);');
+  const saved = editedTextareaSource(script, text, more);
+  assert.equal(saved, '# 🦊\r\nmint attack;\nwait(1);\nmint skill;\r\n');
+  assert.equal(editedTextareaSource(saved, more, text), script);
+}
 {
   const commented = applyCommentEdit('mint attack;', 0, 0);
   assert.deepEqual(commented, { text: '# mint attack;', start: 2, end: 2 });

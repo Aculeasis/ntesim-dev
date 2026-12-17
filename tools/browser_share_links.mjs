@@ -198,18 +198,22 @@ export async function shareLinksAcceptance(browser, base, root) {
     const scriptInput = from.locator("#script-input");
     await scriptInput.fill(shared);
     await from.locator("#diagnostics").getByText(expectedDiagnostic).waitFor();
-    await from.locator("#tools-btn").click();
-    const downloading = from.waitForEvent("download");
-    await from.getByRole("menuitem", { name: "Save script" }).click();
-    const download = await downloading;
+    const saveScript = async () => {
+      await from.locator("#tools-btn").click();
+      const downloading = from.waitForEvent("download");
+      await from.getByRole("menuitem", { name: "Save script" }).click();
+      return downloading;
+    };
+    const download = await saveScript();
     const buffer = fs.readFileSync(await download.path());
     assert.equal(buffer.toString("utf8"), shared);
     await scriptInput.fill(shared + "# replace before import\n");
     await from.locator("#tools-btn").click();
+    const windowsScript = shared.replaceAll("\n", "\r\n");
     await from.locator("#import-input").setInputFiles({
       name: download.suggestedFilename(),
       mimeType: "text/plain",
-      buffer,
+      buffer: Buffer.from(windowsScript),
     });
     await from.locator("#tools-dialog").waitFor({ state: "hidden" });
     assert.equal(await scriptInput.inputValue(), shared);
@@ -217,6 +221,14 @@ export async function shareLinksAcceptance(browser, base, root) {
       await from.locator("#view-title").textContent(),
       "Shared Ψ 漢字 😀 (2)",
     );
+    await scriptInput.press("Control+End");
+    await from.keyboard.insertText("# note");
+    await scriptInput.press("Control+z");
+    await scriptInput.press("Control+a");
+    await scriptInput.press("Backspace");
+    await scriptInput.press("Control+z");
+    const restored = await saveScript();
+    assert.equal(fs.readFileSync(await restored.path(), "utf8"), windowsScript);
     await from.reload();
     await from.locator("#diagnostics").getByText(expectedDiagnostic).waitFor();
     assert.equal(await scriptInput.inputValue(), shared);
