@@ -53,14 +53,50 @@ impl GameSimulatorState {
     }
 
     pub(crate) fn target_summaries(&self) -> Result<Vec<GameTargetStateSummary>, String> {
+        (0..self.targets.len())
+            .map(|index| self.target_summary(index, true))
+            .collect()
+    }
+
+    pub(crate) fn update_target_summaries(
+        &self,
+        previous: &mut [GameTargetStateSummary],
+        buffs_changed: bool,
+    ) -> Result<Vec<GameTargetStateSummary>, String> {
+        let mut changes = Vec::new();
+        for (index, prev) in previous.iter_mut().enumerate() {
+            let mut next = self.target_summary(index, buffs_changed)?;
+            // Statuses project stored instances only. Live attack, HP and
+            // break state still need to be sampled at every event boundary.
+            if !buffs_changed {
+                let statuses = std::mem::take(&mut prev.statuses);
+                if *prev == next {
+                    prev.statuses = statuses;
+                    continue;
+                }
+                next.statuses = statuses;
+            } else if *prev == next {
+                continue;
+            }
+            if changes.is_empty() {
+                changes.reserve_exact(1);
+            }
+            *prev = next;
+            changes.push(prev.clone());
+        }
+        Ok(changes)
+    }
+
+    fn target_summary(
+        &self,
+        j: usize,
+        include_statuses: bool,
+    ) -> Result<GameTargetStateSummary, String> {
         use ntesim_core::buffs::dispatch::BuffDuration;
-        let mut target_summaries = Vec::with_capacity(self.targets.len());
-        for (j, t) in self.targets.iter().enumerate() {
-            let statuses = self
-                .buffs
-                .instances()
-                .iter()
-                .filter(|buff| buff.recipient.matches_target_index(j))
+        let t = &self.targets[j];
+        let statuses = if include_statuses {
+            self.buffs
+                .target_instances(j)
                 .map(|buff| {
                     let expires_at_us = match &buff.duration {
                         BuffDuration::Timed { expires_at_us, .. } => *expires_at_us,
@@ -93,42 +129,43 @@ impl GameSimulatorState {
                         resistance_reductions,
                     })
                 })
-                .collect::<Result<Vec<_>, String>>()?;
-            let attack = t
-                .attack
-                .zip(t.original_attack)
-                .map(|(attack, original)| {
-                    let reduction = crate::runtime_api::target_stat_modifier(
-                        &self.buffs,
-                        j,
-                        self.mode_clock.relative_us(),
-                        "atk_percent_reduction",
-                    )?;
-                    attack.sub(ExactFraction::new(original.into(), 1)?.mul(reduction)?)
-                })
-                .transpose()?;
-            target_summaries.push(GameTargetStateSummary {
-                attack,
-                control_immune: t.control_immune,
-                base_defense: t.base_defense,
-                target_index: j,
-                is_boss: t.is_boss,
-                hp_current: t.hp_current,
-                hp_max: t.hp_max,
-                defense: t.defense,
-                airborne_until_us: t.airborne_until_us,
-                statuses,
-                break_state: t.break_state.as_ref().map(|break_state| {
-                    crate::simulation::model::GameTargetBreakStateSummary {
-                        capacity: break_state.capacity,
-                        gauge: break_state.gauge,
-                        broken_duration_us: break_state.broken_duration_us,
-                        broken_until_us: break_state.broken_until_us,
-                        generation: break_state.generation,
-                    }
-                }),
-            });
-        }
-        Ok(target_summaries)
+                .collect::<Result<Vec<_>, String>>()?
+        } else {
+            Vec::new()
+        };
+        let attack = t
+            .attack
+            .zip(t.original_attack)
+            .map(|(attack, original)| {
+                let reduction = crate::runtime_api::target_stat_modifier(
+                    &self.buffs,
+                    j,
+                    self.mode_clock.relative_us(),
+                    "atk_percent_reduction",
+                )?;
+                attack.sub(ExactFraction::new(original.into(), 1)?.mul(reduction)?)
+            })
+            .transpose()?;
+        Ok(GameTargetStateSummary {
+            attack,
+            control_immune: t.control_immune,
+            base_defense: t.base_defense,
+            target_index: j,
+            is_boss: t.is_boss,
+            hp_current: t.hp_current,
+            hp_max: t.hp_max,
+            defense: t.defense,
+            airborne_until_us: t.airborne_until_us,
+            statuses,
+            break_state: t.break_state.as_ref().map(|break_state| {
+                crate::simulation::model::GameTargetBreakStateSummary {
+                    capacity: break_state.capacity,
+                    gauge: break_state.gauge,
+                    broken_duration_us: break_state.broken_duration_us,
+                    broken_until_us: break_state.broken_until_us,
+                    generation: break_state.generation,
+                }
+            }),
+        })
     }
 }

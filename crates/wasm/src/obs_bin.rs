@@ -1,7 +1,7 @@
 use ntesim_content::simulation::GameEnergySource;
 use ntesim_contracts::{Quality, TimeBasisPair};
 use ntesim_research::trials::studio::{Observation, Sample};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 const MAGIC: &[u8; 8] = b"NTEOBS3\0";
 const MAX_SAMPLE_BYTES: usize = 6 * 8 + 5 * (1 + 2 * 8);
@@ -52,7 +52,7 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<Observation>, String> {
         let raw = reader.read_bytes(len)?;
         let text = std::str::from_utf8(raw)
             .map_err(|_| "invalid UTF-8 in binary observation string table".to_string())?;
-        strings.push(text.to_string());
+        strings.push(text);
     }
 
     let mut observations = Vec::with_capacity(obs_count.min(4096));
@@ -68,7 +68,7 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<Observation>, String> {
 #[derive(Default)]
 struct StringInterner<'a> {
     strings: Vec<&'a str>,
-    indices: HashMap<&'a str, u32>,
+    indices: ntesim_core::FastHashMap<&'a str, u32>,
 }
 
 impl<'a> StringInterner<'a> {
@@ -152,7 +152,7 @@ fn encode_observation<'a>(
 
 fn decode_observation(
     reader: &mut Reader<'_>,
-    strings: &[String],
+    strings: &[&str],
     sample: Sample,
 ) -> Result<Observation, String> {
     let quality = decode_quality(reader.read_u8()?)?;
@@ -178,27 +178,33 @@ fn decode_observation(
     }
 
     let source_count = reader.read_usize()?;
-    let mut sources = BTreeMap::new();
-    for _ in 0..source_count {
-        let actor_idx = reader.read_usize()?;
-        let kind = read_interned(reader, strings)?;
-        let label = read_interned(reader, strings)?;
-        let damage = reader.read_f64()?;
-        let hits = reader.read_f64()?;
-        sources.insert((actor_idx, kind, label), (damage, hits));
-    }
+    // The encoder emits keys in order. Collect in bulk so sorted runs
+    // can build tree nodes directly, retaining last-write wins for duplicates.
+    let sources = (0..source_count)
+        .map(|_| {
+            let key = (
+                reader.read_usize()?,
+                read_interned(reader, strings)?,
+                read_interned(reader, strings)?,
+            );
+            Ok((key, (reader.read_f64()?, reader.read_f64()?)))
+        })
+        .collect::<Result<BTreeMap<_, _>, String>>()?;
 
     let energy_count = reader.read_usize()?;
-    let mut energy = BTreeMap::new();
-    for _ in 0..energy_count {
-        let actor_idx = reader.read_usize()?;
-        let source = decode_energy_source(reader.read_u8()?)?;
-        let label = read_interned(reader, strings)?;
-        let raw = reader.read_f64()?;
-        let effective = reader.read_f64()?;
-        let overflow = reader.read_f64()?;
-        energy.insert((actor_idx, source, label), (raw, effective, overflow));
-    }
+    let energy = (0..energy_count)
+        .map(|_| {
+            let key = (
+                reader.read_usize()?,
+                decode_energy_source(reader.read_u8()?)?,
+                read_interned(reader, strings)?,
+            );
+            Ok((
+                key,
+                (reader.read_f64()?, reader.read_f64()?, reader.read_f64()?),
+            ))
+        })
+        .collect::<Result<BTreeMap<_, _>, String>>()?;
 
     let target_count = reader.read_usize()?;
     let mut targets = Vec::with_capacity(target_count.min(64));
@@ -288,7 +294,7 @@ fn encode_values<'a>(
 
 fn decode_values(
     reader: &mut Reader<'_>,
-    strings: &[String],
+    strings: &[&str],
 ) -> Result<BTreeMap<String, f64>, String> {
     let count = reader.read_usize()?;
     let mut values = BTreeMap::new();
@@ -386,11 +392,11 @@ observation_tags!(GameEnergySource, encode_energy_source, decode_energy_source, 
     ExeHit = 37,
 });
 
-fn read_interned(reader: &mut Reader<'_>, strings: &[String]) -> Result<String, String> {
+fn read_interned(reader: &mut Reader<'_>, strings: &[&str]) -> Result<String, String> {
     let idx = reader.read_u32()? as usize;
     strings
         .get(idx)
-        .cloned()
+        .map(|&text| text.to_owned())
         .ok_or_else(|| format!("binary observation string index {idx} out of range"))
 }
 

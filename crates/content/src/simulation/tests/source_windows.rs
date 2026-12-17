@@ -149,6 +149,10 @@ fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
     };
     let explicit = run(&source("", "zero skill; hotori swap; hotori attack;"));
     let implicit = run(&source("", "zero skill; hotori attack;"));
+    let guarded = run(&source(
+        "",
+        "zero skill; if .time<0.5 {hotori skill;} else {hotori attack;}",
+    ));
     let delayed = run(&source("", "zero skill; delay(20ms); hotori attack;"));
     let full = run(&source(
         "rotation_timing=full_recovery",
@@ -157,6 +161,7 @@ fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
     for (result, switch_at) in [
         (&explicit, 500_000),
         (&implicit, 500_000),
+        (&guarded, 500_000),
         (&delayed, 520_000),
         (&full, 1_640_747),
     ] {
@@ -193,6 +198,7 @@ fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
         );
     }
     super::assert_same_combat(&explicit.report, &implicit.report);
+    super::assert_same_combat(&guarded.report, &implicit.report);
     let rejected = run(&source("", "zero skill; zero swap; hotori attack;"));
     let failure = rejected.report.rejected_action.as_ref().unwrap();
     assert_eq!((failure.command_index, failure.time_us), (1, 1_640_747));

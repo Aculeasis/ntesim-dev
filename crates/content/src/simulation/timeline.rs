@@ -32,6 +32,7 @@ pub(crate) struct Recorder {
     previous_actors: Vec<GameActorStateSummary>,
     previous_targets: Vec<GameTargetStateSummary>,
     previous_buffs: Vec<ActiveBuffRef>,
+    buff_revision: Option<u64>,
     previous_stamina: Option<GameStaminaState>,
     previous_meta: Option<(usize, usize, usize, usize)>,
     pub(crate) frames: Vec<GameStateFrame>,
@@ -315,11 +316,14 @@ impl Recorder {
             return Ok(());
         }
         let actors = state.actor_summaries(request)?;
-        let targets = state.target_summaries()?;
-        let buffs = self.encode_buffs(state.buffs.instances());
+        let revision = state.buffs.instance_revision();
+        let buffs_changed = self.buff_revision != Some(revision);
         let meta = (state.active_actor_index, hits_end, healing_end, trace_end);
 
         if boundary == GameStateBoundary::Initial || self.frames.is_empty() {
+            let targets = state.target_summaries()?;
+            let buffs = self.encode_buffs(state.buffs.instances());
+            self.buff_revision = Some(revision);
             let initial_cycle = if matches!(boundary, GameStateBoundary::Initial) {
                 state
                     .actors
@@ -379,16 +383,17 @@ impl Recorder {
                 actor_deltas.push(delta);
             }
         }
-        let mut target_deltas = Vec::new();
-        for target in &targets {
-            if self.previous_targets.get(target.target_index) != Some(target) {
-                if target_deltas.is_empty() {
-                    target_deltas.reserve_exact(1);
-                }
-                target_deltas.push(target.clone());
-            }
-        }
-        let buff_diff = compute_buff_diff(&self.previous_buffs, &buffs);
+        let target_deltas =
+            state.update_target_summaries(&mut self.previous_targets, buffs_changed)?;
+        let buff_diff = if buffs_changed {
+            let buffs = self.encode_buffs(state.buffs.instances());
+            let diff = compute_buff_diff(&self.previous_buffs, &buffs);
+            self.previous_buffs = buffs;
+            self.buff_revision = Some(revision);
+            diff
+        } else {
+            None
+        };
         let stamina_delta = (stamina != self.previous_stamina)
             .then(|| stamina.clone())
             .flatten();
@@ -403,16 +408,12 @@ impl Recorder {
             && self.previous_meta == Some(meta)
         {
             self.previous_actors = actors;
-            self.previous_targets = targets;
-            self.previous_buffs = buffs;
             self.previous_stamina = stamina;
             self.previous_meta = Some(meta);
             return Ok(());
         }
 
         self.previous_actors = actors;
-        self.previous_targets = targets;
-        self.previous_buffs = buffs;
         self.previous_stamina = stamina;
         self.previous_timers = timers;
         self.previous_meta = Some(meta);
@@ -440,21 +441,19 @@ fn compute_buff_diff(
     previous: &[ActiveBuffRef],
     current: &[ActiveBuffRef],
 ) -> Option<BuffTimelineDiff> {
-    if previous == current {
-        return None;
-    }
+    // Instance IDs increase on insertion and retention preserves order.
+    let mut previous = previous.iter().peekable();
     let mut remove = Vec::new();
-    for prev in previous {
-        if !current.iter().any(|c| c.instance_id == prev.instance_id) {
-            remove.push(prev.instance_id);
-        }
-    }
     let mut upsert = Vec::new();
     for curr in current {
-        if previous.iter().find(|p| p.instance_id == curr.instance_id) != Some(curr) {
+        while let Some(prev) = previous.next_if(|prev| prev.instance_id < curr.instance_id) {
+            remove.push(prev.instance_id);
+        }
+        if previous.next_if(|prev| prev.instance_id == curr.instance_id) != Some(curr) {
             upsert.push(curr.clone());
         }
     }
+    remove.extend(previous.map(|prev| prev.instance_id));
     if remove.is_empty() && upsert.is_empty() {
         None
     } else {

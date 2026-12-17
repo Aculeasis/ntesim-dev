@@ -3,7 +3,7 @@ use super::{
 };
 use crate::simulation::GameEventPayload;
 use crate::simulation::hit_history::{HitDetails, SettledHit};
-use crate::simulation::metadata::{ActionPacketMetadata, DamageElement, PacketMetadata};
+use crate::simulation::metadata::{DamageElement, PacketMetadata};
 use ntesim_core::buffs::dispatch::{
     BuffDefinition, BuffManager, BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy,
 };
@@ -89,24 +89,6 @@ fn hexed_factor_with_base(ci: ExactFraction, base: ExactFraction) -> Result<Exac
     base.mul(efficiency)?.sub(one)
 }
 
-pub(crate) fn hexed_metadata(
-    element: Option<DamageElement>,
-) -> Result<ActionPacketMetadata, String> {
-    let mut metadata = super::damage::reaction_metadata(
-        FOLLOWUP_EFFECT_ID,
-        DamageKind::Elemental,
-        element,
-        "EExecutionDamageTypeEX::DAMAGE_TYPE_REACTION",
-    )?;
-    std::sync::Arc::make_mut(&mut metadata.packet)
-        .semantic_tags
-        .extend([
-            "hexed_followup".into(),
-            crate::characters::packet_semantics::FOLLOW_UP_DAMAGE_TAG.into(),
-        ]);
-    Ok(metadata)
-}
-
 pub(in crate::simulation) fn on_hp_damage(
     ctx: &mut EventContext<'_>,
     target_index: usize,
@@ -172,7 +154,13 @@ pub(in crate::simulation) fn on_hp_damage(
         .checked_add(1)
         .ok_or("hit count overflow")?;
     ctx.state.add_rounded_damage(rounded)?;
-    let metadata = std::sync::Arc::new(hexed_metadata(packet.element.clone())?);
+    let metadata = super::cached_reaction_metadata(
+        FOLLOWUP_EFFECT_ID,
+        DamageKind::Elemental,
+        packet.element.clone(),
+        "EExecutionDamageTypeEX::DAMAGE_TYPE_REACTION",
+        None,
+    )?;
     let (report_command_index, autonomous_event_index) =
         ctx.state.origins.identify(ctx.request, command_index)?;
     let zero = ExactFraction::new(0, 1)?;
@@ -197,7 +185,12 @@ pub(in crate::simulation) fn on_hp_damage(
             applied_hp_loss: outcome.hp_lost,
         },
         &metadata,
-        || Some(crate::simulation::hit_history::DamageRoll::Hexed { factor: h_ci }),
+        || {
+            Some(crate::simulation::hit_history::DamageRoll::ScaledParent {
+                factor: h_ci,
+                parent_damage: applied_hp_loss,
+            })
+        },
         || HitDetails {
             active_actor_index: ctx.state.active_actor_index,
             cast_instance: None,

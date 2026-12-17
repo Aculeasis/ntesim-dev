@@ -116,6 +116,16 @@ impl GameSimulatorState {
             self.mode_clock.relative_us(),
         )
     }
+    pub(crate) fn apply_stat_stack(
+        &mut self,
+        owner_actor: usize,
+        stack: ntesim_core::buffs::dispatch::StatStack<'_>,
+    ) -> Result<(), String> {
+        self.buffs
+            .apply_stat_stack(stack, owner_actor, self.mode_clock.relative_us())
+            .map_err(|error| format!("buff application failed: {error:?}"))
+    }
+
     pub(crate) fn verify_invariants(&self) -> Result<(), String> {
         if let Some(stamina) = &self.combat_stamina {
             stamina.verify()?;

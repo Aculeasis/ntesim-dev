@@ -1,5 +1,25 @@
 use super::*;
 
+// Both maps are ordered. Most trials visit the same sources, so walk the
+// matching prefix once and look up only the remaining, possibly sparse keys.
+fn fill_columns<'a, K: Ord, V, C>(
+    columns: &mut BTreeMap<&'a K, C>,
+    row: &'a BTreeMap<K, V>,
+    mut empty: impl FnMut() -> C,
+    mut write: impl FnMut(&mut C, &V),
+) {
+    let mut entries = row.iter().peekable();
+    for (&key, column) in columns.iter_mut() {
+        let Some((_, value)) = entries.next_if(|&(candidate, _)| candidate == key) else {
+            break;
+        };
+        write(column, value);
+    }
+    for (key, value) in entries {
+        write(columns.entry(key).or_insert_with(&mut empty), value);
+    }
+}
+
 impl Collector {
     fn stats_into(&self, buf: &mut Vec<f64>, get: impl Fn(&Observation) -> f64) -> Statistics {
         buf.clear();
@@ -113,21 +133,25 @@ impl Collector {
             (Vec<f64>, Vec<f64>, Vec<f64>),
         > = BTreeMap::new();
         for (row_idx, row) in self.rows.iter().enumerate() {
-            for (k, &(dmg, hits)) in &row.sources {
-                let entry = source_cols
-                    .entry(k)
-                    .or_insert_with(|| (vec![0.; n], vec![0.; n]));
-                entry.0[row_idx] = dmg;
-                entry.1[row_idx] = hits;
-            }
-            for (k, &(en, eff, ov)) in &row.energy {
-                let entry = energy_cols
-                    .entry(k)
-                    .or_insert_with(|| (vec![0.; n], vec![0.; n], vec![0.; n]));
-                entry.0[row_idx] = en;
-                entry.1[row_idx] = eff;
-                entry.2[row_idx] = ov;
-            }
+            fill_columns(
+                &mut source_cols,
+                &row.sources,
+                || (vec![0.; n], vec![0.; n]),
+                |entry, &(dmg, hits)| {
+                    entry.0[row_idx] = dmg;
+                    entry.1[row_idx] = hits;
+                },
+            );
+            fill_columns(
+                &mut energy_cols,
+                &row.energy,
+                || (vec![0.; n], vec![0.; n], vec![0.; n]),
+                |entry, &(en, eff, ov)| {
+                    entry.0[row_idx] = en;
+                    entry.1[row_idx] = eff;
+                    entry.2[row_idx] = ov;
+                },
+            );
         }
 
         let mut sources: Vec<_> = source_cols

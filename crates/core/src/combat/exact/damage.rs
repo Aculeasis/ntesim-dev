@@ -1,7 +1,7 @@
 use super::factors::{defense_factor, direct_damage, resistance_factor};
 use super::fraction::ExactFraction;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExactDirectDamageRequest {
     pub kind: crate::combat::DamageKind,
     pub attacker_level: u32,

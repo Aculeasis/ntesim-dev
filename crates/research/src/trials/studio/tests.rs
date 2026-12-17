@@ -538,3 +538,32 @@ fn rounded_observations_sum_integer_receipts_before_conversion_for_both_rates() 
         );
     }
 }
+
+#[test]
+fn source_columns_keep_zeroes_when_ordered_keys_diverge_between_trials() {
+    let program = program("", "mint attack;");
+    let mut collector = Collector::new(program.export().request, 3).unwrap();
+    for (seed, effects) in [(42, ["a", "c"]), (43, ["a", "b"]), (44, ["b", "c"])] {
+        let mut row = observe_batch(completed_batch(&program, seed));
+        row.sources = effects
+            .into_iter()
+            .map(|id| {
+                (
+                    (0, "test".into(), id.into()),
+                    (row.sample.damage / 2., (seed - 40) as f64),
+                )
+            })
+            .collect();
+        collector.add_observation(row).unwrap();
+    }
+    let snapshot = collector.snapshot(1.).unwrap();
+    let hits: Vec<_> = snapshot
+        .sources
+        .iter()
+        .map(|s| (s.effect_id.as_str(), s.hits.min, s.hits.mean))
+        .collect();
+    assert_eq!(
+        hits,
+        [("a", 0., 5. / 3.), ("b", 0., 7. / 3.), ("c", 0., 2.)]
+    );
+}

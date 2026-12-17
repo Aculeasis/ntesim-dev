@@ -232,6 +232,19 @@ pub struct BuffDefinition {
     pub stat_modifiers: BTreeMap<String, Ratio>,
 }
 
+/// One timed per-source stat, captured at application. Borrow the names so
+/// repeated grants at the stack cap need not allocate a new definition.
+pub struct StatStack<'a> {
+    pub id: &'a str,
+    pub source: &'a str,
+    pub recipient: BuffRecipient,
+    pub stat: &'a str,
+    pub amount: Ratio,
+    pub duration_us: u64,
+    pub max_stacks: u32,
+    pub refresh_policy: RefreshPolicy,
+}
+
 impl BuffDefinition {
     pub fn validate(&self) -> Result<(), DispatchError> {
         if self.id.is_empty()
@@ -295,10 +308,13 @@ impl ActiveBuffInstance {
 use std::hash::BuildHasher;
 use std::sync::{LazyLock, Mutex, MutexGuard};
 
-#[derive(Clone, Copy, Debug, Default, Eq)]
+#[derive(Clone, Debug, Default, Eq)]
 struct BuffIndex {
+    revision: u64,
     id_bloom: u64,
     target_bloom: u64,
+    // Preserve application order while skipping party effects in target queries.
+    target_slots: Vec<(usize, usize)>,
     has_actor_modifiers: bool,
     earliest_expiry: Option<u64>,
 }
@@ -317,12 +333,13 @@ impl BuffIndex {
         (1u64 << (hash & 63)) | (1u64 << ((hash >> 6) & 63))
     }
 
-    fn insert(&mut self, buff: &ActiveBuffInstance) {
+    fn insert(&mut self, slot: usize, buff: &ActiveBuffInstance) {
         self.id_bloom |= Self::mask(&buff.id);
         if let BuffRecipient::SpecificTarget(target) = &buff.recipient
             && let Some(index) = target.numeric_index()
         {
             self.target_bloom |= 1 << (index & 63);
+            self.target_slots.push((index, slot));
         }
         self.has_actor_modifiers |= affects_actor_modifiers(&buff.recipient, &buff.stat_modifiers);
         self.include_expiry(buff.duration.expiry());
@@ -335,7 +352,7 @@ impl BuffIndex {
     }
 
     #[inline]
-    fn may_contain(self, id: &str) -> bool {
+    fn may_contain(&self, id: &str) -> bool {
         let m = Self::mask(id);
         (self.id_bloom & m) == m
     }
@@ -401,6 +418,12 @@ pub struct BuffManager {
 }
 
 impl BuffManager {
+    /// Compare only successive observations of the same simulation. A clone
+    /// starts with its parent's revision and can then diverge independently.
+    pub fn instance_revision(&self) -> u64 {
+        self.index.revision
+    }
+
     pub fn instances(&self) -> &[ActiveBuffInstance] {
         &self.active_buffs
     }
@@ -415,14 +438,28 @@ impl BuffManager {
         self.index.target_bloom & (1 << (index & 63)) != 0
     }
 
+    /// As with instances(), the caller chooses how to handle expiry and stacks.
+    pub fn target_instances(&self, target: usize) -> impl Iterator<Item = &ActiveBuffInstance> {
+        self.index
+            .target_slots
+            .iter()
+            .filter(move |&&(index, _)| target == index)
+            .map(|&(_, slot)| &self.active_buffs[slot])
+    }
+
     pub fn has_actor_modifiers(&self) -> bool {
         self.index.has_actor_modifiers
     }
 
     fn rebuild_index(&mut self) {
-        self.index = BuffIndex::default();
-        for buff in &self.active_buffs {
-            self.index.insert(buff);
+        self.index.target_slots.clear();
+        self.index = BuffIndex {
+            revision: self.index.revision.wrapping_add(1),
+            target_slots: std::mem::take(&mut self.index.target_slots),
+            ..Default::default()
+        };
+        for (slot, buff) in self.active_buffs.iter().enumerate() {
+            self.index.insert(slot, buff);
         }
     }
 
@@ -435,6 +472,7 @@ impl BuffManager {
     }
 
     fn update_expiry(&mut self, previous: Option<u64>, next: Option<u64>) {
+        self.index.revision = self.index.revision.wrapping_add(1);
         if let Some(previous) = previous
             && self.index.earliest_expiry == Some(previous)
             && next.is_none_or(|next| next > previous)
@@ -492,6 +530,88 @@ impl BuffManager {
                 && buff.owner_actor == owner_actor
                 && buff.recipient.matches_target_index(target_index)
         })
+    }
+
+    pub fn apply_stat_stack(
+        &mut self,
+        grant: StatStack<'_>,
+        owner_actor: usize,
+        now_us: u64,
+    ) -> Result<(), DispatchError> {
+        if !self.has_due_expiry(now_us)
+            && matches!(
+                grant.refresh_policy,
+                RefreshPolicy::Reset | RefreshPolicy::IndependentReplaceEarliest
+            )
+            && let Some((previous, slot)) = self.unchanged_capped_stack(&grant, owner_actor)
+        {
+            let expires_at_us = now_us
+                .checked_add(grant.duration_us)
+                .ok_or(DispatchError::ArithmeticOverflow)?;
+            self.active_buffs[slot].duration = BuffDuration::Timed {
+                duration_us: grant.duration_us,
+                expires_at_us,
+            };
+            self.update_expiry(Some(previous), Some(expires_at_us));
+            return Ok(());
+        }
+        self.apply_buff(
+            BuffDefinition {
+                stacking_scope: BuffStackingScope::PerSource,
+                semantic_tags: Default::default(),
+                source_lifetime: BuffSourceLifetime::Snapshot,
+                id: grant.id.into(),
+                source: grant.source.into(),
+                recipient: grant.recipient,
+                duration_us: Some(grant.duration_us),
+                refresh_policy: grant.refresh_policy,
+                max_stacks: grant.max_stacks,
+                decay_policy: DecayPolicy::AllAtOnce,
+                stat_modifiers: BTreeMap::from([(grant.stat.into(), grant.amount)]),
+            },
+            owner_actor,
+            now_us,
+        )
+    }
+
+    // Only the deadline can change here. A new snapshot, sparse expiry or
+    // incompatible declaration goes through the full atomic application.
+    fn unchanged_capped_stack(&self, grant: &StatStack<'_>, owner: usize) -> Option<(u64, usize)> {
+        let mut count = 0u32;
+        let mut earliest = None;
+        for (slot, buff) in self.active_buffs.iter().enumerate() {
+            if buff.owner_actor != owner
+                || buff.id != grant.id
+                || buff.source != grant.source
+                || buff.recipient != grant.recipient
+            {
+                continue;
+            }
+            let BuffDuration::Timed {
+                duration_us,
+                expires_at_us,
+            } = buff.duration
+            else {
+                return None;
+            };
+            if duration_us != grant.duration_us
+                || buff.max_stacks != grant.max_stacks
+                || buff.refresh_policy != grant.refresh_policy
+                || buff.stacking_scope != BuffStackingScope::PerSource
+                || buff.source_lifetime != BuffSourceLifetime::Snapshot
+                || buff.decay_policy != DecayPolicy::AllAtOnce
+                || !buff.semantic_tags.is_empty()
+                || buff.stat_modifiers.len() != 1
+                || buff.stat_modifiers.get(grant.stat) != Some(&grant.amount)
+            {
+                return None;
+            }
+            count = count.checked_add(buff.stacks)?;
+            if earliest.is_none_or(|candidate| (expires_at_us, slot) < candidate) {
+                earliest = Some((expires_at_us, slot));
+            }
+        }
+        earliest.filter(|_| count == grant.max_stacks)
     }
 
     /// Application is atomic, including expiry and checked extension. Reset and
@@ -763,7 +883,8 @@ impl BuffManager {
                 decay_policy: def.decay_policy,
                 stat_modifiers: def.stat_modifiers,
             };
-            self.index.insert(&buff);
+            self.index.revision = self.index.revision.wrapping_add(1);
+            self.index.insert(self.active_buffs.len(), &buff);
             self.active_buffs.push(buff);
             if affects_actor {
                 self.party_modifiers.invalidate();
@@ -814,6 +935,7 @@ impl BuffManager {
         if self.active_buffs.len() != before {
             self.rebuild_index();
         } else {
+            self.index.revision = self.index.revision.wrapping_add(1);
             self.reindex_expiry();
         }
     }

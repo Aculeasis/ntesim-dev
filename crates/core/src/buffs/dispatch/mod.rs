@@ -12,7 +12,7 @@ mod modifiers;
 pub use modifiers::{
     ActiveBuffInstance, BuffDefinition, BuffDuration, BuffManager, BuffRecipient,
     BuffSourceLifetime, BuffStackingScope, CachedActorModifiers, DecayPolicy, RefreshPolicy,
-    TargetRecipient,
+    StatStack, TargetRecipient,
 };
 mod callbacks;
 pub use callbacks::{

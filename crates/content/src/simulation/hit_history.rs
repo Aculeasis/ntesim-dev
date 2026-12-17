@@ -63,9 +63,17 @@ pub(super) struct HitDetails {
 /// event needs this information. Full reports and single trials skip it.
 pub(super) enum DamageRoll {
     Fixed,
-    Actor { rate: Ratio, damage: [u64; 2] },
-    Scorch { damage: [u64; 2] },
-    Hexed { factor: ExactFraction },
+    Actor {
+        rate: Ratio,
+        damage: [u64; 2],
+    },
+    Scorch {
+        damage: [u64; 2],
+    },
+    ScaledParent {
+        factor: ExactFraction,
+        parent_damage: u64,
+    },
     Pending(Vec<u64>),
 }
 

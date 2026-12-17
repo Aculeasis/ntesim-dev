@@ -96,6 +96,9 @@ impl TrialGroup {
             return None;
         }
         let width = self.lanes.len();
+        // The primary already resolved one parent amount. Typically only
+        // the other crit outcome needs a second exact multiplication.
+        let mut alternate = None;
         for (index, lane) in self.lanes.iter_mut().enumerate() {
             let amount = match &roll {
                 DamageRoll::Fixed => hit.rounded_damage,
@@ -112,15 +115,28 @@ impl TrialGroup {
                     let (crit, _) = lane.reactions.sample_scorch(hit.actor_index, false).ok()?;
                     damage[usize::from(crit)]
                 }
-                DamageRoll::Hexed { factor } => {
+                DamageRoll::ScaledParent {
+                    factor,
+                    parent_damage,
+                } => {
                     let parent = hit.parent_hit_index?.checked_sub(self.first_hit)?;
                     let amount = *self.event_damage.get(parent * width + index)?;
-                    ExactFraction::new(u128::from(amount), 1)
-                        .ok()?
-                        .mul(*factor)
-                        .ok()?
-                        .round_u64()
-                        .ok()?
+                    if amount == *parent_damage {
+                        hit.rounded_damage
+                    } else if let Some((previous, scaled)) = alternate
+                        && previous == amount
+                    {
+                        scaled
+                    } else {
+                        let scaled = ExactFraction::try_new(u128::from(amount), 1)
+                            .ok()?
+                            .try_mul(*factor)
+                            .ok()?
+                            .try_round_u64()
+                            .ok()?;
+                        alternate = Some((amount, scaled));
+                        scaled
+                    }
                 }
                 DamageRoll::Pending(amounts) => *amounts.get(index)?,
             };

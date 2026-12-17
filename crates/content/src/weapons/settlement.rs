@@ -1,8 +1,7 @@
 //! Settlement after the weapon has admitted a trigger and captured its inputs.
 use crate::runtime_api::CallbackContext;
-use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt};
-use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
+use ntesim_core::buffs::dispatch::{BuffRecipient, RefreshPolicy, StatStack};
 use ntesim_core::formula::Ratio;
 
 pub(super) fn reserve_cooldown(
@@ -104,16 +103,19 @@ impl StackBuff {
         let state = &mut *ctx.state;
         state.max_proc_depth_reached = state.max_proc_depth_reached.max(1);
         let bonus = ExactFraction::from_ratio(amount)?;
-        let mut declaration = TimedBuffDeclaration::reset(
-            self.id,
-            self.source,
-            BuffRecipient::SpecificActor(owner),
-            duration_us,
-            BuffStackingScope::PerSource,
-            std::collections::BTreeMap::from([(self.stat.into(), bonus)]),
-        );
-        declaration.max_stacks = self.cap;
-        state.apply_buff(owner, declaration)?;
+        state.apply_stat_stack(
+            owner,
+            StatStack {
+                id: self.id,
+                source: self.source,
+                recipient: BuffRecipient::SpecificActor(owner),
+                stat: self.stat,
+                amount: crate::build::ratio(bonus)?,
+                duration_us,
+                max_stacks: self.cap,
+                refresh_policy: RefreshPolicy::Reset,
+            },
+        )?;
         let deadline = state
             .current_time_us
             .checked_add(duration_us)

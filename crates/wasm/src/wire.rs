@@ -1,8 +1,8 @@
 //! NTE wire v1: a self-describing, interned binary encoding of Serde's JSON model.
 //! Containers end with END; strings use a per-message dictionary. Safe integers
 //! use f64 (exact through 2^53-1); larger integers retain their decimal spelling.
+use ntesim_core::FastHashMap;
 use serde::ser::{self, Serialize, Serializer};
-use std::collections::HashMap;
 
 const NULL: u8 = 0;
 const FALSE: u8 = 1;
@@ -19,7 +19,7 @@ const RAW_JSON: u8 = 10;
 pub fn encode(value: &(impl Serialize + ?Sized)) -> Result<Vec<u8>, serde_json::Error> {
     let mut wire = Wire {
         bytes: b"NTE\x01".to_vec(),
-        strings: HashMap::new(),
+        strings: FastHashMap::default(),
         fields: [None; 256],
     };
     value.serialize(&mut wire)?;
@@ -28,7 +28,7 @@ pub fn encode(value: &(impl Serialize + ?Sized)) -> Result<Vec<u8>, serde_json::
 
 pub struct Wire {
     bytes: Vec<u8>,
-    strings: HashMap<String, u32>,
+    strings: FastHashMap<String, u32>,
     fields: [Option<(&'static str, u32)>; 256],
 }
 

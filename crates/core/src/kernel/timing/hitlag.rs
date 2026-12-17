@@ -118,7 +118,7 @@ impl HitlagTracker {
                 end_real_us,
             );
         }
-        let mut active = ActiveWindows::default();
+        let mut active = None;
         for w in &self.windows {
             let end = w.end()?;
             if w.actor_index == actor_index && w.start_real_us < end_real_us && end > start_real_us
@@ -128,10 +128,10 @@ impl HitlagTracker {
                     end.min(end_real_us),
                     w.dilated_rate_ppm,
                 );
-                active.push(item);
+                active.get_or_insert_with(ActiveWindows::default).push(item);
             }
         }
-        let active = active.as_slice();
+        let active = active.as_ref().map_or(&[][..], ActiveWindows::as_slice);
         match active.len() {
             0 => return Ok(end_real_us - start_real_us),
             1 => {
@@ -176,7 +176,7 @@ impl HitlagTracker {
                 target_offset_us,
             );
         }
-        let mut active = ActiveWindows::default();
+        let mut active = None;
         for w in &self.windows {
             let end = w.end()?;
             if w.actor_index == actor_index
@@ -185,10 +185,10 @@ impl HitlagTracker {
                 && w.duration_real_us > 0
             {
                 let item = (w.start_real_us.max(start_real_us), end, w.dilated_rate_ppm);
-                active.push(item);
+                active.get_or_insert_with(ActiveWindows::default).push(item);
             }
         }
-        let active = active.as_slice();
+        let active = active.as_ref().map_or(&[][..], ActiveWindows::as_slice);
         if active.is_empty() {
             return start_real_us
                 .checked_add(target_offset_us)

@@ -150,9 +150,9 @@ impl BuffManager {
             return Ok(Ratio::zero());
         }
         let mut entry = Ratio::zero();
-        for buff in &self.active_buffs {
+        for buff in self.target_instances(target_index) {
             let stacks = buff.effective_stacks_at(now_us);
-            if stacks == 0 || !buff.recipient.matches_target_index(target_index) {
+            if stacks == 0 {
                 continue;
             }
             if let Some(ratio) = buff.stat_modifiers.get(stat) {
@@ -196,12 +196,9 @@ impl BuffManager {
             return Ok(0);
         }
         let mut total = 0u32;
-        for buff in &self.active_buffs {
+        for buff in self.target_instances(target_index) {
             let stacks = buff.effective_stacks_at(now_us);
-            if stacks > 0
-                && buff.semantic_tags.contains(tag)
-                && buff.recipient.matches_target_index(target_index)
-            {
+            if stacks > 0 && buff.semantic_tags.contains(tag) {
                 total = total
                     .checked_add(stacks)
                     .ok_or(DispatchError::ArithmeticOverflow)?;

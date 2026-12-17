@@ -2,6 +2,9 @@ use super::super::reactions::stain_multiplier;
 use super::*;
 use crate::simulation::metadata::DamageElement;
 use ntesim_core::buffs::dispatch::{BuffManager, CachedActorModifiers, DispatchError};
+use ntesim_core::combat::exact::{
+    ExactDirectDamageBreakdown, ExactDirectDamageRequest, evaluate_direct_damage,
+};
 
 pub(super) struct CalculatedHit {
     pub damage_base_override: Option<ExactFraction>,
@@ -97,13 +100,18 @@ pub(crate) fn live_buff_stats<'a>(
 
 type DamageBonuses = (ExactFraction, ExactFraction, ExactFraction);
 
+type DamageEntry = (ExactDirectDamageRequest, ExactDirectDamageBreakdown);
+
 #[derive(Debug)]
-pub(crate) struct PreparedDamageBonuses([Result<DamageBonuses, String>; 14]);
+pub(crate) struct PreparedDamageBonuses {
+    bonuses: [Result<DamageBonuses, String>; 14],
+    damage: std::sync::Mutex<Vec<Option<DamageEntry>>>,
+}
 
 impl PreparedDamageBonuses {
     pub(crate) fn new(actor: &crate::simulation::GameActorConfig) -> Self {
         let descriptor = crate::registry::character_descriptor_by_id(&actor.character_id);
-        Self(std::array::from_fn(|index| {
+        let bonuses = std::array::from_fn(|index| {
             let descriptor = descriptor.as_ref().map_err(|error| (*error).clone())?;
             static_damage_bonuses(
                 &actor.static_stats,
@@ -111,12 +119,49 @@ impl PreparedDamageBonuses {
                 &descriptor.element,
                 index % 2 == 1,
             )
-        }))
+        });
+        Self {
+            bonuses,
+            damage: Default::default(),
+        }
+    }
+
+    // Repeated packets and trials often have exactly the same inputs. Index
+    // by a few varying terms but compare every field before reusing a result.
+    // Live modifiers, crit draws and settlement stay outside the cache.
+    fn evaluate(
+        &self,
+        inputs: &ExactDirectDamageRequest,
+    ) -> Result<ExactDirectDamageBreakdown, String> {
+        use std::hash::BuildHasher;
+        const SLOTS: usize = 128;
+        let Ok(mut slots) = self.damage.try_lock() else {
+            return evaluate_direct_damage(inputs);
+        };
+        if slots.is_empty() {
+            slots.resize(SLOTS, None);
+        }
+        let hash = ntesim_core::fast_hash::FxBuildHasher.hash_one((
+            inputs.stat.numerator as u64,
+            inputs.ratio.numerator as u64,
+            inputs.damage_bonus.numerator as u64,
+            inputs.crit_bonus.numerator as u64,
+            inputs.resistance_reduction.numerator as u64,
+        ));
+        let slot = &mut slots[hash as usize % SLOTS];
+        if let Some((key, value)) = slot
+            && key == inputs
+        {
+            return Ok(*value);
+        }
+        let result = evaluate_direct_damage(inputs)?;
+        *slot = Some((*inputs, result));
+        Ok(result)
     }
 
     fn get(&self, element: Option<&DamageElement>, mental: bool) -> Result<DamageBonuses, String> {
         let index = element.map_or(0, DamageElement::actor_element_index) * 2 + usize::from(mental);
-        self.0[index].clone()
+        self.bonuses[index].clone()
     }
 }
 
@@ -407,7 +452,7 @@ pub(super) fn evaluate(
         crate::runtime_api::aggregate_defense_ignore(ability_def_ignore, team_def_ignore)?;
     let (total_crit_bonus, proposed_cr) =
         critical_parameters(&damage_ctx, &metadata.packet, &modifiers)?;
-    let inputs = ntesim_core::combat::exact::ExactDirectDamageRequest {
+    let inputs = ExactDirectDamageRequest {
         kind: metadata.packet.damage_kind,
         attacker_level: actor_config.character_level,
         stat: packet_stat,
@@ -427,7 +472,10 @@ pub(super) fn evaluate(
         special_multiplier: stain_multiplier(&damage_ctx, &metadata.packet)?,
         crit_bonus: total_crit_bonus,
     };
-    let breakdown = ntesim_core::combat::exact::evaluate_direct_damage(&inputs)?;
+    let breakdown = match &state.damage_bonuses {
+        Some(actors) => actors[actor_index].evaluate(&inputs)?,
+        None => evaluate_direct_damage(&inputs)?,
+    };
     let index = hits.len();
     if let Some(calculations) = &mut hits.calculations {
         // Break, reactions and owner-resolved damage can intervene between direct hits.
@@ -527,4 +575,33 @@ pub(super) fn roll(
         crit_sample,
         damage: damage_exact,
     })
+}
+
+#[test]
+fn cached_damage_checks_the_entire_request_even_with_the_same_slot() {
+    let actor = &crate::simulation::tests::research_request().actors[0];
+    let prepared = PreparedDamageBonuses::new(actor);
+    let one = ExactFraction::new(1, 1).unwrap();
+    let zero = ExactFraction::default();
+    let mut inputs = ExactDirectDamageRequest {
+        kind: ntesim_core::combat::DamageKind::Elemental,
+        attacker_level: 80,
+        stat: ExactFraction::new(1000, 1).unwrap(),
+        ratio: one,
+        damage_bonus: zero,
+        target_defense: zero,
+        defense_shred: zero,
+        defense_ignore: zero,
+        target_resistance: zero,
+        resistance_reduction: zero,
+        final_multiplier: one,
+        special_multiplier: one,
+        crit_bonus: one,
+    };
+    for defense in [0, 0, 1080, 0] {
+        inputs.target_defense = ExactFraction::new(defense, 1).unwrap();
+        assert_eq!(prepared.evaluate(&inputs), evaluate_direct_damage(&inputs));
+    }
+    inputs.ratio.denominator = 0;
+    assert!(prepared.evaluate(&inputs).is_err());
 }

@@ -1,7 +1,6 @@
 use crate::runtime_api::CallbackContext;
 use crate::simulation::ExactFraction;
-use crate::simulation::state::TimedBuffDeclaration;
-use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, RefreshPolicy};
+use ntesim_core::buffs::dispatch::{BuffRecipient, RefreshPolicy, StatStack};
 use ntesim_core::formula::Ratio;
 
 pub(super) struct IndependentStacks {
@@ -22,24 +21,21 @@ impl IndependentStacks {
         count: u32,
     ) -> Result<u32, String> {
         let state = &mut *ctx.state;
-        let mut declaration = TimedBuffDeclaration::reset(
-            self.id,
-            self.source,
-            BuffRecipient::SelfActor,
-            duration_us,
-            BuffStackingScope::PerSource,
-            std::collections::BTreeMap::from([(
-                self.stat.into(),
-                ExactFraction::from_ratio(amount)?,
-            )]),
-        );
-        declaration.refresh_policy = RefreshPolicy::IndependentReplaceEarliest;
-        declaration.max_stacks = max_stacks;
-        for _ in 1..count {
-            state.apply_buff(actor_index, declaration.clone())?;
-        }
-        if count > 0 {
-            state.apply_buff(actor_index, declaration)?;
+        let amount = crate::build::ratio(ExactFraction::from_ratio(amount)?)?;
+        for _ in 0..count {
+            state.apply_stat_stack(
+                actor_index,
+                StatStack {
+                    id: self.id,
+                    source: self.source,
+                    recipient: BuffRecipient::SelfActor,
+                    stat: self.stat,
+                    amount,
+                    duration_us,
+                    max_stacks,
+                    refresh_policy: RefreshPolicy::IndependentReplaceEarliest,
+                },
+            )?;
         }
         state.max_proc_depth_reached = state.max_proc_depth_reached.max(1);
         let deadline = state

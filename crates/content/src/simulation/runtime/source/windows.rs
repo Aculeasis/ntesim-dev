@@ -217,9 +217,32 @@ impl Trial<'_> {
         }
         let mut pending = if full <= now { u64::MAX } else { full };
         let mut open = full <= now || !guarded.probes.is_empty();
-        let gate = |action: &FollowupAction<'a>| {
-            self.followup_deadline(actor, action, rotation, host, full)
-                .unwrap_or(full)
+        // Branches can reach the same button through different sites or scopes.
+        // Re-evaluate the parameters, but share identical recovery queries only
+        // within this observation. The next event may change any opening.
+        let owner = self.program.config.actors[actor].name.as_str();
+        let mut swap = None;
+        let mut previous = None;
+        let mut gate = |action: &FollowupAction<'a>| {
+            let Some(next) = NextAction::from_followup(owner, action, rotation, host) else {
+                return full;
+            };
+            let resolve = || {
+                self.next_input_deadline(actor, Some(next), full)
+                    .unwrap_or(full)
+            };
+            if next.actor != owner {
+                return *swap.get_or_insert_with(resolve);
+            }
+            let key = (next.name, next.hold, next.direction);
+            if let Some((last, at)) = previous
+                && last == key
+            {
+                return at;
+            }
+            let at = resolve();
+            previous = Some((key, at));
+            at
         };
         for action in &guarded.actions {
             let deadline = gate(action);

@@ -220,11 +220,9 @@ pub(crate) fn apply_target_tagged_status(
         decay_policy,
         stat_modifiers,
     };
-    let mut next = buffs.clone();
-    next.apply_buff(definition, declaration.source_actor, declaration.now_us)
-        .map_err(|error| format!("tagged target status application failed: {error:?}"))?;
-    *buffs = next;
-    Ok(())
+    buffs
+        .apply_buff(definition, declaration.source_actor, declaration.now_us)
+        .map_err(|error| format!("tagged target status application failed: {error:?}"))
 }
 
 pub(crate) fn target_has_status(
@@ -234,27 +232,16 @@ pub(crate) fn target_has_status(
     target_index: usize,
     id: &str,
 ) -> bool {
-    buffs.may_have_target_index(target_index)
-        && buffs.instances().iter().any(|buff| {
-            buff.owner_actor == source_actor
-                && buff.source == source
-                && buff.id == id
-                && buff.recipient.matches_target_index(target_index)
-        })
+    buffs
+        .target_instances(target_index)
+        .any(|buff| buff.owner_actor == source_actor && buff.source == source && buff.id == id)
 }
 
 pub(crate) fn target_status_count(
     buffs: &ntesim_core::buffs::dispatch::BuffManager,
     target_index: usize,
 ) -> usize {
-    if !buffs.may_have_target_index(target_index) {
-        return 0;
-    }
-    buffs
-        .instances()
-        .iter()
-        .filter(|buff| buff.recipient.matches_target_index(target_index))
-        .count()
+    buffs.target_instances(target_index).count()
 }
 
 pub(crate) fn target_tagged_status_stacks(
@@ -315,9 +302,7 @@ pub(crate) fn target_resistance_reduction(
         &key_owned
     };
     buffs
-        .instances()
-        .iter()
-        .filter(|buff| buff.recipient.matches_target_index(target_index))
+        .target_instances(target_index)
         .filter_map(|buff| buff.stat_modifiers.get(key))
         .try_fold(ExactFraction::new(0, 1)?, |sum, value| {
             sum.add(ExactFraction::from_ratio(*value)?)

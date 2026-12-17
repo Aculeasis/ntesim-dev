@@ -18,6 +18,9 @@ fn tagged_target_stack_query_is_target_scoped_and_excludes_other_semantics() {
         stat_modifiers: BTreeMap::new(),
     };
 
+    let mut party = synthetic_buff(BuffStackingScope::PerSource, RefreshPolicy::Reset);
+    party.duration_us = Some(5);
+    manager.apply_buff(party, 0, 0).unwrap();
     let source_a = definition("dot-a", "actor-a", "0", &[&dot_tag]);
     manager.apply_buff(source_a.clone(), 0, 0).unwrap();
     manager.apply_buff(source_a, 0, 1).unwrap();
@@ -97,6 +100,16 @@ fn tagged_target_stack_query_is_target_scoped_and_excludes_other_semantics() {
         Ok(0)
     );
     assert!(!manager.may_have_target_index(2));
+    // Expiring a party effect shifts every target slot, including aliases.
+    manager.advance_time(5);
+    for target in [0, 1, 64, 128] {
+        assert!(
+            manager.target_instances(target).eq(manager
+                .instances()
+                .iter()
+                .filter(|buff| buff.recipient.matches_target_index(target)))
+        );
+    }
     manager.advance_time(11);
     assert!(!manager.may_have_target_index(64));
 }

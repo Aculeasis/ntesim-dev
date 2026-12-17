@@ -170,8 +170,15 @@ pub(in crate::simulation) fn reaction_metadata(
     let provenance = MetadataProvenance::Modeled;
     let zero = ExactFraction::new(0, 1)?;
     let mut semantic_tags = BTreeSet::from([REACTION_DAMAGE_TAG.into()]);
-    if effect_id == super::scorch::SCORCH_STATUS_ID {
-        semantic_tags.insert(crate::characters::packet_semantics::DOT_DAMAGE_TAG.into());
+    match effect_id {
+        super::scorch::SCORCH_STATUS_ID => {
+            semantic_tags.insert(crate::characters::packet_semantics::DOT_DAMAGE_TAG.into());
+        }
+        super::hexed::FOLLOWUP_EFFECT_ID => {
+            semantic_tags.insert("hexed_followup".into());
+            semantic_tags.insert(crate::characters::packet_semantics::FOLLOW_UP_DAMAGE_TAG.into());
+        }
+        _ => {}
     }
     Ok(ActionPacketMetadata {
         action: ActionMetadata {
