@@ -1,7 +1,7 @@
 use super::owned_packet::Source;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
-use crate::simulation::metadata::ActionPacketMetadata;
+use crate::simulation::metadata::{ActionPacketBindingKind, ActionPacketMetadata};
 use ntesim_core::execution::CausalPriority;
 
 pub(crate) const ENSEMBLE: &str = "GE_Player_Haniel_Skill2_Damage";
@@ -55,9 +55,12 @@ fn enqueue(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), String> {
     Ok(())
 }
 
-fn is_direct(metadata: &ActionPacketMetadata) -> bool {
+fn is_direct(character_id: &str, metadata: &ActionPacketMetadata) -> bool {
     let effect = metadata.packet.damage_effect_id.as_str();
-    if matches!(effect, ENSEMBLE | SYMPHONY | EXTRA) || crate::characters::exe::is_echo(effect) {
+    if matches!(effect, ENSEMBLE | SYMPHONY | EXTRA)
+        || crate::characters::exe::is_echo(effect)
+        || crate::characters::jiuyuan::pact::is_automatic_packet(effect)
+    {
         return false;
     }
     // Exe's authored attacks are also classified as Summon DMG.
@@ -86,7 +89,18 @@ fn is_direct(metadata: &ActionPacketMetadata) -> bool {
             .action
             .input_role
             .is_some_and(|role| role != crate::simulation::metadata::InputActionRole::Other)
-        && metadata.packet.native_ga_name.as_deref() == Some(metadata.action.ability_id.as_str())
+        && match metadata.binding.kind {
+            ActionPacketBindingKind::NativeDirect => true,
+            ActionPacketBindingKind::OwnerChild => {
+                crate::characters::action_packet_bindings::direct_attack(
+                    character_id,
+                    &metadata.action.ability_id,
+                    effect,
+                )
+                .is_some()
+            }
+            ActionPacketBindingKind::ResearchDeclared => false,
+        }
 }
 
 /// Called once per positive recipient. A source-wide gate deduplicates AoE/pellets.
@@ -98,7 +112,7 @@ pub(crate) fn observe(
 ) -> Result<(), String> {
     if actor != ctx.state.active_actor_index
         || ctx.state.actors[actor].hp == 0
-        || !is_direct(metadata)
+        || !is_direct(&ctx.request.actors[actor].character_id, metadata)
     {
         return Ok(());
     }

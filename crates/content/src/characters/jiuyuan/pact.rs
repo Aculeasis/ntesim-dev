@@ -670,7 +670,12 @@ fn schedule_packet(
 }
 
 pub(crate) fn is_packet(effect: &str) -> bool {
-    matches!(effect, SEED | END | BOOM | PISTIL_FOLLOWUP)
+    effect == BOOM || is_automatic_packet(effect)
+}
+
+/// Ticks and natural expiry retain the planting command, even when N5 planted the Seed.
+pub(crate) fn is_automatic_packet(effect: &str) -> bool {
+    matches!(effect, SEED | END | PISTIL_FOLLOWUP)
 }
 
 fn cancel_pacts(ctx: &mut CallbackContext<'_>, owner: usize, target: Option<usize>) {

@@ -63,6 +63,40 @@ pub(crate) fn resolve(
             packet_ga_name: "GA_Hathor_PerfectEvade",
         });
     }
+    if matches!(character_id, "character:1054" | "character:1021")
+        || (character_id == "character:1036"
+            && damage_effect_id == super::zankou::secondary::RIPOSTE)
+    {
+        return owner_secondary(character_id, ability_id, damage_effect_id);
+    }
+    if (character_id, ability_id, damage_effect_id)
+        == (
+            "character:1039",
+            "GA_Fadia_Melee",
+            super::fadia::secondary::RIPOSTE,
+        )
+    {
+        return Some(OwnerChildPacketBinding {
+            packet_ga_name: "GA_Fadia_ExtremEvadeAtk",
+        });
+    }
+    if character_id == "character:1072"
+        && ability_id == "GA_Radio072_Melee"
+        && let Some(packet_ga_name) = super::linko::skill::riposte_binding(damage_effect_id)
+    {
+        return Some(OwnerChildPacketBinding { packet_ga_name });
+    }
+    direct_attack(character_id, ability_id, damage_effect_id)
+        .or_else(|| legacy(character_id, ability_id, damage_effect_id))
+}
+
+/// Player attacks whose damage is authored on a different native ability.
+/// Keep these edges separate from effects triggered by the attack.
+pub(crate) fn direct_attack(
+    character_id: &str,
+    ability_id: &str,
+    damage_effect_id: &str,
+) -> Option<OwnerChildPacketBinding> {
     if character_id == "character:1025"
         && ability_id == "GA_Hathor_Skill"
         && super::hathor::cyclone::packet(damage_effect_id)
@@ -91,23 +125,6 @@ pub(crate) fn resolve(
         )
     {
         return Some(HOTORI_KATANA_CHILD);
-    }
-    if matches!(character_id, "character:1054" | "character:1021")
-        || (character_id == "character:1036"
-            && damage_effect_id == super::zankou::secondary::RIPOSTE)
-    {
-        return owner_secondary(character_id, ability_id, damage_effect_id);
-    }
-    if (character_id, ability_id, damage_effect_id)
-        == (
-            "character:1039",
-            "GA_Fadia_Melee",
-            super::fadia::secondary::RIPOSTE,
-        )
-    {
-        return Some(OwnerChildPacketBinding {
-            packet_ga_name: "GA_Fadia_ExtremEvadeAtk",
-        });
     }
     if character_id == "character:1039"
         && ability_id == "GA_Fadia_Melee"
@@ -140,13 +157,24 @@ pub(crate) fn resolve(
             packet_ga_name: "GA_Radio072_SubUltraSkill",
         });
     }
-    if character_id == "character:1072"
-        && ability_id == "GA_Radio072_Melee"
-        && let Some(packet_ga_name) = super::linko::skill::riposte_binding(damage_effect_id)
-    {
-        return Some(OwnerChildPacketBinding { packet_ga_name });
+    match (character_id, ability_id, damage_effect_id) {
+        (
+            "character:1042",
+            super::blackbird::support::EVOLVED_ABILITY,
+            super::blackbird::support::EVOLVED_PACKET,
+        ) => Some(OwnerChildPacketBinding {
+            packet_ga_name: super::blackbird::support::ABILITY,
+        }),
+        ("character:1023", "GA_Cang_Skill", "GE_Player_Cang_SkillA_Damage")
+        | ("character:1023", "GA_Cang_Skill", "GE_Player_Cang_SkillA_Damage1")
+        | ("character:1023", "GA_Cang_Skill", "GE_Player_Cang_SkillA_Damage2")
+        | ("character:1023", "GA_Cang_Skill", "GE_Player_Cang_SkillB_Damage") => {
+            Some(OwnerChildPacketBinding {
+                packet_ga_name: "GA_Cang_SkillA",
+            })
+        }
+        _ => None,
     }
-    legacy(character_id, ability_id, damage_effect_id)
 }
 
 fn legacy(
@@ -299,20 +327,11 @@ fn legacy(
         }),
         (
             "character:1042",
-            "GA_BlackBird_Evolve_QTE",
-            super::blackbird::support::EVOLVED_PACKET
-            | super::blackbird::support::EVOLVED_EXTRA_PACKET,
+            super::blackbird::support::EVOLVED_ABILITY,
+            super::blackbird::support::EVOLVED_EXTRA_PACKET,
         ) => Some(OwnerChildPacketBinding {
-            packet_ga_name: "GA_BlackBird_QTE",
+            packet_ga_name: super::blackbird::support::ABILITY,
         }),
-        ("character:1023", "GA_Cang_Skill", "GE_Player_Cang_SkillA_Damage")
-        | ("character:1023", "GA_Cang_Skill", "GE_Player_Cang_SkillA_Damage1")
-        | ("character:1023", "GA_Cang_Skill", "GE_Player_Cang_SkillA_Damage2")
-        | ("character:1023", "GA_Cang_Skill", "GE_Player_Cang_SkillB_Damage") => {
-            Some(OwnerChildPacketBinding {
-                packet_ga_name: "GA_Cang_SkillA",
-            })
-        }
         ("character:1039", super::fadia::effects::ABILITY, super::fadia::effects::PACKET) => {
             Some(OwnerChildPacketBinding {
                 packet_ga_name: "GA_Fadia_Skill",

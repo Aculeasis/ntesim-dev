@@ -40,6 +40,108 @@ fn packets<'a>(report: &'a Value, effect: &str) -> Vec<&'a Value> {
 }
 
 #[test]
+fn haniel_harmony_counts_direct_attacks_across_ability_rows_and_ignores_automatic_hits() {
+    use crate::characters::haniel::hootie::{ENSEMBLE, EXTRA, SYMPHONY};
+
+    // The first five rotations reach four stacks through a different native
+    // ability than the input. All contacts still share one Harmony cooldown.
+    for (ally, rotation, fourth, next) in [
+        (
+            "fadia",
+            "haniel skill; haniel burst; fadia burst; fadia attack:5;",
+            12_212_468,
+            Some(12_333_021),
+        ),
+        (
+            "hathor",
+            "hathor skill[hold=5s]; haniel skill; hathor burst; hathor skill:3;",
+            15_784_159,
+            None,
+        ),
+        (
+            "baicang",
+            "haniel skill; haniel attack; baicang attack; baicang attack[hold=0.2]; baicang skill;",
+            5_668_464,
+            None,
+        ),
+        (
+            "linko",
+            // The first wave triggers a field pulse. Only the next wave spends the token.
+            r#"haniel skill; haniel burst; haniel attack:4; wait_until(14); linko burst[sync=""];"#,
+            18_528_235,
+            Some(18_657_431),
+        ),
+        (
+            "blackbird",
+            "blackbird burst; haniel swap; haniel skill; haniel attack:4; daffodil swap; blackbird swap;",
+            10_222_026,
+            None,
+        ),
+        (
+            "jiuyuan",
+            // N5 plants a Pact. Its ticks must not produce another Ensemble during the wait.
+            "haniel skill; jiuyuan attack:5;",
+            3_745_617,
+            None,
+        ),
+    ] {
+        let (active, third) = if ally == "blackbird" {
+            (
+                "blackbird",
+                "daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;",
+            )
+        } else {
+            ("haniel", "")
+        };
+        let awakening = u8::from(ally == "hathor");
+        let result = support::run_completed_source(&format!(
+            "options duration=25 swap_delay=200ms crit=fixed;
+             haniel char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+             {ally} char lvl=80/80 awakening={awakening} talent=8,8,8 qte=8;
+             {third}
+             target hp=1000000000 def=1080 resist%=0.2 original_atk=1000;
+             active {active}; {rotation} wait(30);"
+        ));
+        let report = &result.report;
+        let times = |effect: &str| {
+            report
+                .hit_receipts
+                .iter()
+                .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == effect)
+                .map(|hit| hit.time_us)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(times(ENSEMBLE), [fourth], "{ally}");
+        assert_eq!(times(SYMPHONY), next.map(|_| fourth).as_slice(), "{ally}");
+        assert_eq!(times(EXTRA), next.as_slice(), "{ally}");
+    }
+}
+
+#[test]
+fn haniel_replayed_hootie_counts_katana_once_during_time_stop() {
+    // The original summon expires before Burst. Its replay starts between the first
+    // two Katana attacks. The Harmony cooldown cannot advance during Time Stop.
+    let result = support::run_completed_source(
+        "options duration=45 swap_delay=200ms crit=fixed;
+         hotori char lvl=80/80 awakening=[1,2] talent=8,8,8 qte=8;
+         haniel char lvl=80/80 awakening=[1,2] talent=8,8,8 qte=8;
+         target hp=1000000000 def=1080 resist%=0.2;
+         active hotori; hotori skill; wait_until(2); haniel swap; haniel skill;
+         hotori swap; wait_until(26); hotori burst; hotori attack:2;
+         if .haniel.res.harmony == 1 { hotori attack; } wait(60);",
+    );
+    assert!(result.report.hit_receipts.iter().any(|hit| {
+        result
+            .report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Jin_UltraSkillMelee3_Damage"
+    }));
+}
+
+#[test]
 fn haniel_harmony_icd_multitarget_live_stats_and_owned_ensemble() {
     let report = run(
         vec![

@@ -173,8 +173,10 @@ pause. Hootie and Ace follow their own lifetimes. See [shared clock rules](../..
   grant cooldown. Expiry clears both Harmony values.
 - Positive direct hits by the current living active actor grant one Harmony
   stack, at most once per 0.5 s across all recipients. Four stacks trigger
-  one Ensemble and reset Harmony to zero. Gear, reactions and Haniel's
-  summon and follow-up packets do not feed it.
+  one Ensemble and reset Harmony to zero. Direct hits include replacement
+  attacks such as Lilith's Normals and Cyclone. Gear, reactions, autonomous
+  field pulses, periodic Rose Pact damage and Haniel's own summon and
+  follow-up packets do not feed it.
 - Burst grants 10 s of Paranormal Ace and pauses Hootie's remaining
   lifetime. Each Ensemble during Ace also triggers Symphony and replaces
   one nonstacking 3 s token. The next positive active direct hit on a

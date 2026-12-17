@@ -168,7 +168,13 @@ pub(super) fn after_damage(
     let connected_hit = outcome.connected;
     let separate_parry_packet = metadata.packet.is_separate_parry();
     let arc_packet = metadata.packet.is_arc_chain();
-    observe_positive_direct(ctx, delivery, outcome, separate_parry_packet, arc_packet)?;
+    let (authored_command_index, autonomous_event_index) =
+        ctx.state.origins.identify(request, command_index)?;
+    // Autonomous effects such as Linko's field pulses can use an Ultimate
+    // damage row without being a direct hit from the player's action.
+    if authored_command_index.is_some() {
+        observe_positive_direct(ctx, delivery, outcome, separate_parry_packet, arc_packet)?;
+    }
     let state = &mut *ctx.state;
     let queue = &mut *ctx.queue;
     let seq = &mut *ctx.sequence;
@@ -204,8 +210,6 @@ pub(super) fn after_damage(
         )?;
     }
     let mut control_applications = Vec::new();
-    let (authored_command_index, autonomous_event_index) =
-        state.origins.identify(request, command_index)?;
     let active_granted_before = state.actors[state.active_actor_index].granted_energy;
     if connected_hit && !separate_parry_packet && !arc_packet {
         crate::registry::on_hit(&mut crate::runtime_api::ActorHitContext {
