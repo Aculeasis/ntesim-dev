@@ -67,6 +67,19 @@ pub struct PreviewCharacterProfile {
     pub gear_procs: Vec<GearProcConfig>,
 }
 
+impl PreviewCharacterProfile {
+    pub fn cooldown_us(&self) -> u64 {
+        use crate::characters::zankou::forms;
+
+        // Zankou checks the authored cooldown at admission. Other preview
+        // commands retain the historical six-second timing.
+        match self.ability_id {
+            forms::SKILL => forms::SKILL_COOLDOWN_US,
+            _ => 6_000_000,
+        }
+    }
+}
+
 pub fn get_character_profile(slug: &str) -> Result<PreviewCharacterProfile, String> {
     match slug {
         "adler" => Ok(crate::characters::adler::preview::profile()),

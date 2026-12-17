@@ -165,6 +165,7 @@ pub fn build_pilot_scenario(
         let actor_idx = sequence[step];
         let slug = slots[actor_idx];
         let p = get_character_profile(slug)?;
+        let cooldown_us = p.cooldown_us();
         let action_projection = ntesim_content::build::preview_projection::project_preview_action(
             ntesim_data::skill_levels::frozen::tables(),
             &ntesim_content::build::preview_projection::PreviewActionRequest {
@@ -212,7 +213,7 @@ pub fn build_pilot_scenario(
             scaling_stat,
             energy_cost: p.energy_cost,
             recovery_us: 500_000,
-            cooldown_us: 6_000_000,
+            cooldown_us,
             hit_delay_us: 100_000,
         });
     }

@@ -8,6 +8,8 @@ use crate::simulation::{GameActionCommand, GameActorInterruptReceipt};
 use std::collections::BTreeMap;
 
 pub(crate) const SKILL: &str = "GA_Zankou_Skill";
+pub(crate) const SKILL_COOLDOWN_US: u64 = super::parameters::PARAMETERS.skill_cooldown_us;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Variant {
     Entry(bool),
@@ -102,7 +104,7 @@ pub(crate) fn select(actor: &ActorRuntime, command: &mut crate::runtime_api::Sou
     {
         let variant = state.skill_variant(command.timestamp_us);
         command.recovery_us = variant.recovery();
-        command.cooldown_us = 5_000_000;
+        command.cooldown_us = SKILL_COOLDOWN_US;
         command.hit_delay_us = variant.packets()[0].1;
     }
 }
@@ -119,7 +121,7 @@ pub(crate) fn admission(
         input,
         GameActionCommand::InvokeAbility {
             energy_cost: 0,
-            cooldown_us: 5_000_000,
+            cooldown_us: SKILL_COOLDOWN_US,
             ..
         }
     ) {

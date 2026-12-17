@@ -66,16 +66,13 @@ fn sample_variants_execute_and_conserve_energy() {
     let limits = ExecutionLimits::default();
     let report = run_published_batch(SAMPLE_CSV, &limits).unwrap();
     assert_eq!(report.total_variants, 3);
-    assert_eq!(report.passed_variants + report.failed_variants, 3);
-    assert!(report.failed_variants > 0);
-    // Rejected admission preserves conservation and execution invariants.
-    // Incomplete execution still excludes the variant from successful metrics.
+    assert_eq!(report.passed_variants, 3);
+    assert_eq!(report.failed_variants, 0);
     assert!(report.all_invariants_passed);
     assert!(report.all_energy_conserved);
 
-    // Successful variants expose completed metrics; unsupported variants retain
-    // a failure reason and no zero-valued damage substitute.
-    for v in report.variants.iter().filter(|variant| variant.success) {
+    for v in &report.variants {
+        assert!(v.success, "{}: {:?}", v.archetype, v.failure_reason);
         assert!(!v.readiness.game_dps_computed);
         assert!(!v.readiness.acceptance_ready);
         assert_eq!(v.status, "completed");
@@ -85,20 +82,27 @@ fn sample_variants_execute_and_conserve_energy() {
         assert_eq!(v.energy_conserved, Some(true));
         assert!(v.failure_reason.is_none());
     }
-    for v in report.variants.iter().filter(|variant| !variant.success) {
-        assert!(matches!(v.status.as_str(), "unsupported" | "failed"));
+    // Keep incomplete executions visible and excluded from successful metrics.
+    let bounded = run_published_batch(
+        SAMPLE_CSV,
+        &ExecutionLimits {
+            max_events: 8,
+            ..limits
+        },
+    )
+    .unwrap();
+    assert_eq!(bounded.failed_variants, 3);
+    for v in &bounded.variants {
+        assert!(!v.success);
+        assert_eq!(v.status, "failed");
         assert!(
             v.failure_reason
                 .as_deref()
                 .is_some_and(|reason| !reason.is_empty())
         );
-        if v.status == "unsupported" {
-            assert!(v.total_damage_dealt.is_none());
-        } else {
-            assert!(v.total_damage_dealt.is_some());
-            assert_eq!(v.invariants_passed, Some(true));
-            assert_eq!(v.energy_conserved, Some(true));
-        }
+        assert!(v.total_damage_dealt.is_some());
+        assert_eq!(v.invariants_passed, Some(true));
+        assert_eq!(v.energy_conserved, Some(true));
     }
 }
 
@@ -108,12 +112,8 @@ fn published_variants_preserve_results_and_visible_gaps() {
     let report = run_published_batch(BATCH_SAMPLE_CSV, &limits).unwrap();
 
     assert_eq!(report.total_variants, 7);
-    assert_eq!(
-        report.passed_variants + report.failed_variants,
-        report.total_variants
-    );
-    assert!(report.passed_variants > 0);
-    assert!(report.failed_variants > 0);
+    assert_eq!(report.passed_variants, report.total_variants);
+    assert_eq!(report.failed_variants, 0);
     let shinku_variants = report
         .variants
         .iter()
@@ -129,47 +129,34 @@ fn published_variants_preserve_results_and_visible_gaps() {
         assert!(variant.hits_settled.unwrap() >= 3);
     }
     for variant in &report.variants {
-        if variant.success {
-            assert_eq!(variant.status, "completed");
-            assert!(
-                variant
-                    .total_damage_dealt
-                    .is_some_and(|damage| damage > 0.0)
-            );
-            assert!(variant.hits_settled.is_some_and(|hits| hits > 0));
-            assert!(variant.failure_reason.is_none());
-        } else {
-            assert!(matches!(variant.status.as_str(), "unsupported" | "failed"));
-            assert!(
-                variant
-                    .failure_reason
-                    .as_deref()
-                    .is_some_and(|reason| !reason.is_empty())
-            );
-            if variant.status == "unsupported" {
-                assert!(variant.total_damage_dealt.is_none());
-                assert!(variant.hits_settled.is_none());
-            } else {
-                assert!(variant.total_damage_dealt.is_some());
-                assert!(variant.hits_settled.is_some());
-                assert_eq!(variant.invariants_passed, Some(true));
-                assert_eq!(variant.energy_conserved, Some(true));
-            }
-        }
+        assert!(
+            variant.success,
+            "{}: {:?}",
+            variant.archetype, variant.failure_reason
+        );
+        assert_eq!(variant.status, "completed");
+        assert!(
+            variant
+                .total_damage_dealt
+                .is_some_and(|damage| damage > 0.0)
+        );
+        assert!(variant.hits_settled.is_some_and(|hits| hits > 0));
+        assert!(variant.failure_reason.is_none());
     }
-    let failure_reasons: Vec<_> = report
-        .variants
-        .iter()
-        .filter_map(|variant| variant.failure_reason.as_deref())
-        .collect();
     assert!(
         report.variants.iter().any(|variant| {
             variant.success && variant.slots.iter().any(|actor| actor == "fadia")
         })
     );
-    assert!(failure_reasons.iter().any(|reason| reason.contains(
-        "Zankou canonical Skill requires zero energy and its real five-second cooldown"
-    )));
+    // Zankou opens Hexed and enters from the bench in Lacrimosa Quickswap.
+    for slot in [0, 2] {
+        assert!(
+            report
+                .variants
+                .iter()
+                .any(|variant| variant.slots[slot] == "zankou")
+        );
+    }
     let encoded = serde_json::to_value(&report).unwrap();
     assert_eq!(encoded["status"], "INCOMPLETE");
     assert_eq!(encoded["quality"], "incomplete");
