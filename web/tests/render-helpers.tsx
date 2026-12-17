@@ -55,7 +55,9 @@ export function checkCombatStats(model: ReplayModel) {
   assert.match(stats[0], /Full DMG Bonus20% \+77%20% \+ 15% \+ 32% \+ 30% = 97%/);
   assert.match(stats[0], /Universal 25% \+ Cosmos 72%/);
   assert.match(stats[0], /ATK1,626 \+901\.3.* = 2,527\.3/);
-  assert.match(stats[1], /Full DMG Bonus20% \+15%20% \+ 15% = 35%/);
+  // Akane's active Prism window contributes 20% Lakshana, excluding its attack-specific bonuses.
+  assert.match(stats[1], /Full DMG Bonus20% \+35%20% \+ 15% \+ 20% = 55%/);
+  assert.match(stats[1], /Universal 25% \+ Lakshana 30%/);
   assert.match(stats[2], /Full DMG Bonus20% \+45%20% \+ 15% \+ 30% = 65%/);
   assert.match(stats[3], /Full DMG Bonus10% \+30%10% \+ 30% = 40%/);
   const loss = renderToStaticMarkup(<Stat name="DEF" base={100} value={90} parts={[-15]} />);

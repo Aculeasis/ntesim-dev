@@ -10,6 +10,7 @@ use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
 use ntesim_core::formula::Ratio;
 
 pub(crate) const BUFF_ID: &str = "far_side_moon.redirect_window";
+pub(crate) const LAKSHANA_DAMAGE: &str = "far_side_moon_lakshana_damage";
 const SOURCE: &str = "weapon:fork_prism";
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -76,7 +77,7 @@ pub(crate) fn damage_bonus(
             modifiers = modifiers.add_damage(ExactFraction::from_ratio(*value)?)?;
         }
         if packet.element == Some(DamageElement::Lakshana)
-            && let Some(value) = active.get("far_side_moon_lakshana_damage")
+            && let Some(value) = active.get(LAKSHANA_DAMAGE)
         {
             modifiers = modifiers.add_damage(ExactFraction::from_ratio(*value)?)?;
         }
@@ -107,7 +108,7 @@ pub(crate) fn apply(
                     ExactFraction::from_ratio(basic_attack_damage_bonus)?,
                 ),
                 (
-                    "far_side_moon_lakshana_damage".into(),
+                    LAKSHANA_DAMAGE.into(),
                     ExactFraction::from_ratio(lakshana_damage_bonus)?,
                 ),
             ]),

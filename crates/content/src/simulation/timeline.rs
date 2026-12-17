@@ -250,6 +250,9 @@ impl Recorder {
                 )?,
                 damage_bonus: adjusted(stats.damage_bonus, "damage_bonus")?
                     .add(general.damage_bonus)?,
+                weapon_element_bonus: crate::gear::source_stats::inspection_element_bonus(
+                    config, state, slot, &buffs,
+                )?,
                 charge_efficiency: (actor.charge_multiplier != config.base_charge_efficiency())
                     .then(|| ExactFraction::from_ratio(actor.charge_multiplier))
                     .transpose()?,

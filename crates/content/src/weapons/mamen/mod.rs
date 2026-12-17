@@ -4,6 +4,7 @@ pub(crate) mod projection;
 use crate::runtime_api::{DamageContext, HitModifiers};
 use crate::simulation::metadata::{DamageElement, PacketMetadata};
 use crate::simulation::{ExactFraction, GearProcConfig};
+use ntesim_core::formula::Ratio;
 
 pub(crate) const WEAPON_ID: &str = "weapon:fork_mamen";
 
@@ -25,15 +26,27 @@ pub(crate) fn damage_bonus(
         let fons_held = fons.ok_or(
             "Contemplative Cat requires an explicit weapon fons value when its passive is reached",
         )?;
-        if *fons_per_stack == 0 {
-            return Err("Contemplative Cat requires a positive fons_per_stack".into());
-        }
         if packet.element == Some(DamageElement::Cosmos) {
-            let stacks = (fons_held / *fons_per_stack).min(u64::from(*max_stacks));
-            let bonus = ExactFraction::from_ratio(*cosmos_bonus_per_stack)?
-                .mul(ExactFraction::new(u128::from(stacks), 1)?)?;
-            modifiers = modifiers.add_damage(bonus)?;
+            modifiers = modifiers.add_damage(cosmos_bonus(
+                fons_held,
+                *fons_per_stack,
+                *max_stacks,
+                *cosmos_bonus_per_stack,
+            )?)?;
         }
     }
     Ok(modifiers)
+}
+
+pub(crate) fn cosmos_bonus(
+    fons: u64,
+    fons_per_stack: u64,
+    max_stacks: u32,
+    per_stack: Ratio,
+) -> Result<ExactFraction, String> {
+    let stacks = fons
+        .checked_div(fons_per_stack)
+        .ok_or("Contemplative Cat requires a positive fons_per_stack")?
+        .min(u64::from(max_stacks));
+    ExactFraction::from_ratio(per_stack)?.mul(ExactFraction::new(stacks.into(), 1)?)
 }

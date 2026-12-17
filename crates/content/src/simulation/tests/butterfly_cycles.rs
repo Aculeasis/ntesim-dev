@@ -37,6 +37,12 @@ fn butterfly_native_refinements_replace_attachment_bonus_across_two_continuing_b
                 "{}",
                 report["rejected_action"]
             );
+            // Only Anima applies across all of Jiuyuan's own-element packets.
+            let inspection = &report["state_timeline"][0]["inspection"][0];
+            assert_eq!(
+                fraction(&inspection["weapon_element_bonus"]),
+                ExactFraction::new(anima, 800).unwrap()
+            );
             let mut control = req.clone();
             control.actors[0].gear_procs.clear();
             let plain = run_game_scenario(&control, &ExecutionLimits::default()).unwrap();

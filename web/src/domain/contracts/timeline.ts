@@ -69,6 +69,7 @@ export interface CombatInspection {
   crit_rate: ExactFraction;
   crit_damage_bonus: ExactFraction;
   damage_bonus: ExactFraction;
+  weapon_element_bonus?: ExactFraction;
   /** Full Charge Efficiency when different from the actor's build. */
   charge_efficiency?: ExactFraction;
   counters?: Record<string, ExactFraction>;

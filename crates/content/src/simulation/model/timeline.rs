@@ -423,6 +423,9 @@ pub struct GameCombatInspection {
     pub crit_rate: ExactFraction,
     pub crit_damage_bonus: ExactFraction,
     pub damage_bonus: ExactFraction,
+    /// Own-element weapon bonus outside static stats and standard elemental buffs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weapon_element_bonus: Option<ExactFraction>,
     /// Full multiplier while it differs from the actor's build.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub charge_efficiency: Option<ExactFraction>,

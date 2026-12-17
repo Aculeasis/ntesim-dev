@@ -7,7 +7,7 @@ use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::metadata::{DamageElement, InputActionRole, PacketMetadata};
 use crate::simulation::{ExactFraction, GameActorConfig, GameEventReceipt, GearProcConfig};
 use ntesim_core::buffs::dispatch::{
-    BuffDefinition, BuffRecipient, BuffSourceLifetime, BuffStackingScope, DecayPolicy,
+    BuffDefinition, BuffManager, BuffRecipient, BuffSourceLifetime, BuffStackingScope, DecayPolicy,
     RefreshPolicy,
 };
 use ntesim_core::execution::CausalPriority;
@@ -318,25 +318,31 @@ pub(crate) fn damage_bonus(
         return Ok(modifiers);
     };
 
-    let is_on_field = ctx.actor_index == ctx.active_actor_index;
-    if is_on_field {
-        modifiers = modifiers.add_damage(ExactFraction::from_ratio(on_field_psyche_base)?)?;
-        let stacks = ctx
-            .buffs
-            .instances()
-            .iter()
-            .filter(|buff| {
-                buff.id == BUFF_ON_FIELD_STACK_ID
-                    && buff.source == SOURCE
-                    && buff.owner_actor == ctx.actor_index
-            })
-            .map(|buff| buff.stacks)
-            .sum::<u32>();
-        if stacks > 0 {
-            let per_stack = ExactFraction::from_ratio(on_field_psyche_per_stack)?;
-            modifiers =
-                modifiers.add_damage(per_stack.mul(ExactFraction::new(u128::from(stacks), 1)?)?)?;
-        }
+    if ctx.actor_index == ctx.active_actor_index {
+        modifiers = modifiers.add_damage(on_field_bonus(
+            ctx.buffs,
+            ctx.actor_index,
+            on_field_psyche_base,
+            on_field_psyche_per_stack,
+        )?)?;
     }
     Ok(modifiers)
+}
+
+pub(crate) fn on_field_bonus(
+    buffs: &BuffManager,
+    owner: usize,
+    base: Ratio,
+    per_stack: Ratio,
+) -> Result<ExactFraction, String> {
+    let stacks = buffs
+        .instances()
+        .iter()
+        .filter(|buff| {
+            buff.id == BUFF_ON_FIELD_STACK_ID && buff.source == SOURCE && buff.owner_actor == owner
+        })
+        .map(|buff| buff.stacks)
+        .sum::<u32>();
+    let extra = ExactFraction::from_ratio(per_stack)?.mul(ExactFraction::new(stacks.into(), 1)?)?;
+    ExactFraction::from_ratio(base)?.add(extra)
 }

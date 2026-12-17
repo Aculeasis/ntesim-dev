@@ -74,6 +74,7 @@ function damageBonus({ actor, live, parts }: CombatStatsProps): StatProps {
   const initial = fraction(stats.elemental_bonus) + (specific ? fraction(specific) : 0);
   // The short alias can coexist with the qualified modifier. Count the latter once.
   const bonuses = parts('damage_bonus:ECharacterElementType::CHARACTER_ELEMENT_TYPE_' + id);
+  if (live.weapon_element_bonus !== undefined) bonuses.push(fraction(live.weapon_element_bonus));
   const elemental = initial + sum(bonuses);
   return {
     name: tr('Full DMG Bonus'),

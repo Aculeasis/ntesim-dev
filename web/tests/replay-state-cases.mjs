@@ -51,7 +51,39 @@ export function checkReplayMeters(wasm, compileNte, engine) {
   checkReplayInitialEnergy(engine);
   checkHeldStamina(engine);
   checkLiveEfficiency(engine);
+  checkWeaponElementBonus(engine);
   checkReplayStructuralHp(engine);
+}
+
+function combatStatsAt(model, slot, time) {
+  const state = model.inspectedState(model.stateAt(time));
+  const { parts } = effects(model, state, slot, false);
+  return renderToStaticMarkup(
+    createElement(CombatStats, {
+      actor: model.request.actors[slot],
+      live: state.native.inspection[slot],
+      parts,
+    }),
+  ).replace(/<[^>]*>/g, '');
+}
+
+function checkWeaponElementBonus(engine) {
+  const { compiled } = engine.compileSource(`options duration=12 crit=fixed;
+    haniel char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    haniel add weapon=fork_bitgame refine=1;
+    chiz char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    chiz add weapon=fork_mamen refine=1 fons=250000;
+    target hp=100000000 def=1080 resist%=0.2; active haniel;
+    haniel attack; wait(2); chiz swap; wait(2); haniel swap; wait(12);`);
+  const { request, report } = engine.runSourceSample({ compiled, seed: 42 });
+  assert.ok(report.execution_completed, report.halt_diagnostic);
+  const model = createReplay(request, report);
+  const [leave, enter] = report.trace.filter((event) => event.event_kind === 'switch_actor');
+  assert.match(combatStatsAt(model, 1, 0), /Cosmos 5%/);
+  assert.match(combatStatsAt(model, 0, 0), /Psyche 12%/);
+  assert.match(combatStatsAt(model, 0, report.hit_receipts[0].time_us), /Psyche 14%/);
+  assert.match(combatStatsAt(model, 0, leave.time_us), /Psyche 0%/);
+  assert.match(combatStatsAt(model, 0, enter.time_us), /Psyche 12%/);
 }
 
 function checkLiveEfficiency(engine) {
@@ -64,17 +96,7 @@ function checkLiveEfficiency(engine) {
   const { request, report } = engine.runSourceSample({ compiled, seed: 42 });
   assert.ok(report.execution_completed, report.halt_diagnostic);
   const model = createReplay(request, report);
-  const stats = (slot, time) => {
-    const state = model.inspectedState(model.stateAt(time));
-    const { parts } = effects(model, state, slot, false);
-    return renderToStaticMarkup(
-      createElement(CombatStats, {
-        actor: request.actors[slot],
-        live: state.native.inspection[slot],
-        parts,
-      }),
-    ).replace(/<[^>]*>/g, '');
-  };
+  const stats = (slot, time) => combatStatsAt(model, slot, time);
   const [enter, leave] = report.trace.filter((event) => event.event_kind === 'switch_actor');
   assert.match(stats(0, 0), /Charge efficiency100% \+25%100% \+ 25% = 125%/);
   assert.match(stats(1, enter.time_us), /Charge efficiency133% \+20%133% \+ 20% = 153%/);

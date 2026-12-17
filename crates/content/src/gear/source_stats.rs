@@ -65,6 +65,70 @@ pub(crate) fn inspection_modifiers(
     Ok(value)
 }
 
+/// Weapon bonuses shared by every packet of the wearer's own element.
+/// Target checks and bonuses restricted to specific attack types stay on hits.
+pub(crate) fn inspection_element_bonus(
+    config: &GameActorConfig,
+    state: &crate::simulation::state::GameSimulatorState,
+    slot: usize,
+    buffs: &impl crate::runtime_api::BuffStatsView,
+) -> Result<Option<ExactFraction>, String> {
+    use crate::weapons::{bit_game, far_side_moon, mamen};
+    use GearProcConfig as Proc;
+    use ntesim_data::character::Element;
+
+    let Ok(element) = state.actors[slot].element else {
+        return Ok(None);
+    };
+    for proc in &config.gear_procs {
+        let bonus = match (element, proc) {
+            (Element::Nature, Proc::ButterflyDamage { anima_bonus, .. }) => {
+                ExactFraction::from_ratio(*anima_bonus)?
+            }
+            (
+                Element::Lakshana,
+                Proc::GoldWool { lakshana_bonus, .. } | Proc::RagingFlames { lakshana_bonus, .. },
+            ) => ExactFraction::from_ratio(*lakshana_bonus)?,
+            (Element::Lakshana, Proc::FarSideMoon { .. }) => {
+                let Some(rate) = buffs.get(far_side_moon::LAKSHANA_DAMAGE) else {
+                    continue;
+                };
+                ExactFraction::from_ratio(*rate)?
+            }
+            (
+                Element::Psyche,
+                Proc::Moon { psyche_bonus, .. } | Proc::Twinbirds { psyche_bonus, .. },
+            ) => ExactFraction::from_ratio(*psyche_bonus)?,
+            (
+                Element::Psyche,
+                Proc::BitGame {
+                    on_field_psyche_base,
+                    on_field_psyche_per_stack,
+                    ..
+                },
+            ) if slot == state.active_actor_index => bit_game::on_field_bonus(
+                &state.buffs,
+                slot,
+                *on_field_psyche_base,
+                *on_field_psyche_per_stack,
+            )?,
+            // An omitted Fons balance is diagnosed only when damage reaches the passive.
+            (
+                Element::Cosmos,
+                Proc::MamenFons {
+                    fons: Some(fons),
+                    fons_per_stack,
+                    max_stacks,
+                    cosmos_bonus_per_stack,
+                },
+            ) => mamen::cosmos_bonus(*fons, *fons_per_stack, *max_stacks, *cosmos_bonus_per_stack)?,
+            _ => continue,
+        };
+        return Ok((!bonus.is_zero()).then_some(bonus));
+    }
+    Ok(None)
+}
+
 pub(crate) fn def_percent(
     config: &GameActorConfig,
     three_elements: bool,
