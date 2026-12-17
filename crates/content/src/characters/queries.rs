@@ -223,7 +223,9 @@ impl RuntimeState {
                 }
             }
             (Self::Jiuyuan(state), "bullets") => state.bullets.into(),
-            (Self::Iroi(state), "moon") => return super::iroi::resource::remaining(state, now),
+            (Self::Iroi(state), "moon") => {
+                return super::iroi::resource::remaining(state, now, world);
+            }
             (Self::Akane(state), "string") => state.string_energy.into(),
             (Self::Elyms(state), "connection") => state.connection.as_u64().into(),
             (Self::Elyms(state), "optical_illusion") => state.optical_illusion.into(),

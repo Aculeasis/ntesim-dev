@@ -172,7 +172,7 @@ fn moon_projection_preserves_setup_and_exact_microsecond_rounding() {
         (8_004_747, 0, 1),
     ] {
         assert_eq!(
-            resource::remaining(&state, now).unwrap(),
+            resource::remaining(&state, now, now.saturating_sub(state.dream_release_us)).unwrap(),
             F::new(n, d).unwrap()
         );
     }
@@ -244,9 +244,61 @@ fn source_moon_second_burst_uses_world_cooldown_and_never_restores_expired_budge
     replay(&result);
 }
 
+fn with_mint(initial: &str, awakening: u8, actions: &str) -> SourceScenarioReport {
+    let text = source(initial, awakening, actions, 1).replace(
+        "active iroi;",
+        "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; active iroi;",
+    );
+    let result = run(&text);
+    replay(&result);
+    result
+}
+
+#[test]
+fn source_moon_a1_recovers_only_off_field_on_the_world_clock() {
+    with_mint(
+        "",
+        1,
+        "iroi attack[hold=2s]; mint swap;
+        let left = .time;
+        wait(2); if .iroi.res.moon!=86 {let assertion_failure=1/0;}
+        mint burst; wait(2);
+        let recovered = 80+3*(.time-left);
+        if .iroi.res.moon!=recovered {let assertion_failure=1/0;}
+        iroi swap; wait(2);
+        if .iroi.res.moon!=recovered {let assertion_failure=1/0;}
+        mint swap; wait(5);
+        if .iroi.res.moon!=100 {let assertion_failure=1/0;}",
+    );
+}
+
+#[test]
+fn source_moon_a1_starts_recovery_at_dream_end_and_pays_on_implicit_entry() {
+    let result = with_mint(
+        "",
+        1,
+        "iroi burst; mint swap;
+        wait_until(16.504747);
+        if .iroi.res.moon!=0 {let assertion_failure=1/0;}
+        wait_until(23.171413);
+        if .iroi.res.moon!=19.999998 {let assertion_failure=1/0;}
+        wait(1us); iroi attack[hold=2s]; wait(3);
+        if .iroi.res.moon!=0.000001 {let assertion_failure=1/0;}",
+    );
+    assert!(result.report.hit_receipts.iter().any(|hit| {
+        result
+            .report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            == "GE_Player_Oneiroi_Branch3_Damage"
+    }));
+}
+
 #[test]
 fn source_moon_initiated_dream_keeps_draining_off_field() {
-    let text = source(
+    with_mint(
         "start_moon=100",
         0,
         "iroi burst; mint attack;
@@ -254,12 +306,5 @@ fn source_moon_initiated_dream_keeps_draining_off_field() {
             || .iroi.res.moon!=100-8*.time {let assertion_failure=1/0;}
         wait_until(16.504747);
         if .iroi.dream.active || .iroi.res.moon!=0 {let assertion_failure=1/0;}",
-        1,
-    )
-    .replace(
-        "active iroi;",
-        "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; active iroi;",
     );
-    let result = run(&text);
-    replay(&result);
 }

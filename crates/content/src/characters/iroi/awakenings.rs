@@ -19,7 +19,7 @@ pub(crate) struct State {
     pub(crate) dream_end_us: u64,
     pub(crate) revive_used_in_dream: bool,
     pub(crate) revived_ally: Option<usize>,
-    pub(crate) last_off_field_us: Option<u64>,
+    pub(crate) off_field_since_world_us: Option<u64>,
     pub(crate) regressed_allies: std::collections::BTreeMap<usize, super::regression::LambType>,
     pub(crate) regressed_triggers:
         std::collections::BTreeMap<usize, crate::simulation::GameCausalTrigger>,
@@ -202,13 +202,8 @@ impl crate::characters::OwnerState for State {
 
         if world {
             future(&mut self.a2_cooldown_until_us, from, delta)?;
-        }
-        if world {
             for deadline in self.lamb_cooldowns.values_mut() {
                 future(deadline, from, delta)?;
-            }
-            if let Some(time) = &mut self.last_off_field_us {
-                anchor(time, delta)?;
             }
         }
         if object {

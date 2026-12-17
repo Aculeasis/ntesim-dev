@@ -24,7 +24,7 @@ pub(crate) fn defeat(actor: &mut crate::simulation::state::ActorRuntime) {
 pub(crate) fn start_dream(ctx: &mut CastContext<'_>, coordinate: u32) -> Result<bool, String> {
     let state = ctx.actor.character.iroi_mut()?;
     // Reserve the current balance, including a continuing Dream's actual remainder.
-    let moon = super::resource::remaining(state, ctx.time_us)?;
+    let moon = super::resource::remaining(state, ctx.time_us, ctx.actor.world_time_us)?;
     let duration_us = super::resource::duration_us(moon)?;
     let release_us = ctx
         .time_us
@@ -272,6 +272,10 @@ pub(crate) fn on_dream_end(
         if state.dream_active && state.dream_generation == generation {
             state.dream_active = false;
             state.moon = ExactFraction::default();
+            if let Some(since) = &mut state.off_field_since_world_us {
+                // Time spent off field during Dream never earns passive recovery.
+                *since = ctx.state.mode_clock.relative_us();
+            }
             state.native_dream = None;
             ctx.queue.retain(|event| {
                 !matches!(&event.data, GameEventData::Content(

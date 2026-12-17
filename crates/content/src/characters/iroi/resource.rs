@@ -28,8 +28,27 @@ pub(crate) fn duration_us(moon: F) -> Result<u64, String> {
     moon.mul(F::new(125_000, 1)?)?.round_u64()
 }
 
-pub(crate) fn remaining(state: &State, now: u64) -> Result<F, String> {
-    if !state.dream_active || now <= state.dream_release_us {
+// A1 restores three Moon per World second. Reads project the balance without
+// consuming the interval. Field entry commits the balance and overflow once.
+fn recovered(state: &State, world: u64) -> Result<(F, F), String> {
+    let Some(since) = state.off_field_since_world_us else {
+        return Ok((state.moon, F::default()));
+    };
+    let gain = F::new(u128::from(world - since) * 3, 1_000_000)?;
+    let balance = state.moon.add(gain)?;
+    let cap = F::new(100, 1)?;
+    if balance.try_cmp(cap).map_err(|e| e.to_string())?.is_gt() {
+        Ok((cap, balance.sub(cap)?))
+    } else {
+        Ok((balance, F::default()))
+    }
+}
+
+pub(crate) fn remaining(state: &State, now: u64, world: u64) -> Result<F, String> {
+    if !state.dream_active {
+        return Ok(recovered(state, world)?.0);
+    }
+    if now <= state.dream_release_us {
         return Ok(state.moon);
     }
     if now >= state.dream_end_us {
@@ -56,48 +75,17 @@ pub(crate) fn on_field_change(
     owner: usize,
     entered: bool,
 ) -> Result<(), String> {
-    let now = ctx.state.current_time_us;
-    let actor = &mut ctx.state.actors[owner];
-    let is_living = actor.hp > 0;
-    update_off_field_moon(
-        &ctx.request.actors[owner],
-        actor.character.iroi_mut()?,
-        now,
-        is_living,
-        entered,
-    )
-}
-
-pub(crate) fn update_off_field_moon(
-    config: &GameActorConfig,
-    state: &mut State,
-    now: u64,
-    is_living: bool,
-    is_on_field: bool,
-) -> Result<(), String> {
-    if !config.awakening.has_effect(1) || !is_living || is_on_field || state.dream_active {
-        state.last_off_field_us = if !is_on_field && is_living {
-            Some(now)
-        } else {
-            None
-        };
+    if !ctx.request.actors[owner].awakening.has_effect(1) {
         return Ok(());
     }
-    if let Some(last) = state.last_off_field_us
-        && now > last
-    {
-        let absolute_elapsed_us = now - last;
-        let gain = F::new(u128::from(absolute_elapsed_us) * 3, 1_000_000)?;
-        let cap = F::new(100, 1)?;
-        let new_moon = state.moon.add(gain)?;
-        if new_moon.numerator > 100 * new_moon.denominator {
-            let overflow = new_moon.sub(cap)?;
-            state.moon_overflow = state.moon_overflow.add(overflow)?;
-            state.moon = cap;
-        } else {
-            state.moon = new_moon;
-        }
+    let actor = &mut ctx.state.actors[owner];
+    let world = actor.world_time_us;
+    let state = actor.character.iroi_mut()?;
+    if entered && actor.hp > 0 && !state.dream_active {
+        let (balance, overflow) = recovered(state, world)?;
+        state.moon = balance;
+        state.moon_overflow = state.moon_overflow.add(overflow)?;
     }
-    state.last_off_field_us = Some(now);
+    state.off_field_since_world_us = (!entered && actor.hp > 0).then_some(world);
     Ok(())
 }
