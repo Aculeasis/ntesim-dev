@@ -8,7 +8,9 @@ pub(super) fn finalist_batch(request: &FinalistValidationRequest) -> game_batch:
         seeds: request.seeds.clone(),
         timing_policy: TimingPolicy::ScaleRecoveryAndHitDelayV1,
         timing_multipliers: request.timing_multipliers.clone(),
-        max_events_per_run: 500.min(game_batch::MAX_TOTAL_EVENTS / runs),
+        max_events_per_run: ExecutionLimits::default()
+            .max_events
+            .min(game_batch::MAX_TOTAL_EVENTS / runs),
         max_total_events: game_batch::MAX_TOTAL_EVENTS,
         max_run_receipt_bytes: 32 * 1024 * 1024,
     }
@@ -102,15 +104,44 @@ pub fn evaluate_finalist(
     let resource_sustainable = false;
 
     let batch_req = finalist_batch(request);
+    // The pilot is also the first seed in the nominal series. If that run
+    // already exceeds the reserved share, the batch cannot produce statistics.
+    if pilot_report.total_events_processed as u64 > batch_req.max_events_per_run {
+        return Err(format!(
+            "{} ({}) needs {} events for nominal seed {}, but the batch allows {} events per run",
+            request.composition,
+            request.scenario_kind.code(),
+            pilot_report.total_events_processed,
+            request.seeds[0],
+            batch_req.max_events_per_run,
+        ));
+    }
 
     let scenario_bytes = serde_json::to_vec(&scenario).map_err(|e| e.to_string())?;
     let batch_req_bytes = serde_json::to_vec(&batch_req).map_err(|e| e.to_string())?;
     let batch_report = game_batch::run_with_limits(&scenario_bytes, &batch_req_bytes, limits)?;
 
-    let timing_stats = batch_report
-        .timing_statistics
-        .as_ref()
-        .ok_or_else(|| "Batch execution produced no timing statistics".to_string())?;
+    let timing_stats = batch_report.timing_statistics.as_ref().ok_or_else(|| {
+        let reason = batch_report
+            .runs
+            .iter()
+            .find(|run| !run.complete)
+            .map(|run| {
+                format!(
+                    "seed {}, timing {}: {}",
+                    run.seed,
+                    run.timing_index,
+                    run.halt_diagnostic.as_deref().unwrap_or("incomplete trial")
+                )
+            })
+            .or(batch_report.halt_diagnostic)
+            .unwrap_or_else(|| "no timing statistics".into());
+        format!(
+            "{} ({}): {reason}",
+            request.composition,
+            request.scenario_kind.code()
+        )
+    })?;
 
     let mut timing_summaries = Vec::with_capacity(timing_stats.len());
     let mut batch_stats = Vec::with_capacity(timing_stats.len());

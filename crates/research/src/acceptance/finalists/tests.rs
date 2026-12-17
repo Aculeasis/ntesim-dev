@@ -78,6 +78,44 @@ fn thousand_seed_finalist_fits_all_default_timings_in_the_batch_budget() {
 }
 
 #[test]
+fn four_target_finalist_can_spend_more_than_500_events_per_run() {
+    let (coverage, variants) = fixture_data();
+    let team = ["hotori", "jiuyuan", "zero", "mint"];
+    let mut request = FinalistValidationRequest {
+        schema_version: 1,
+        content_id: "ntesim-current".into(),
+        composition: team.join("+"),
+        scenario_kind: AcceptanceScenarioKind::FourTargetReal120,
+        seeds: vec![101, 102],
+        timing_multipliers: default_timing_multipliers(),
+        research_crit: None,
+        actor_overrides: test_actor_overrides(&team),
+        baseline_damage: None,
+        baseline_archetype: None,
+    };
+    let evaluate = |req: &FinalistValidationRequest| {
+        evaluate_finalist(&coverage, variants, req, &ExecutionLimits::default())
+    };
+    let result = evaluate(&request).unwrap();
+    assert_eq!(result.timing_summaries.len(), 3);
+    assert!(
+        result
+            .timing_summaries
+            .iter()
+            .all(|summary| summary.count == 2)
+    );
+    assert!(result.all_invariants_passed && result.all_energy_conserved);
+
+    // At 3,000 trials the common event allowance really is too small.
+    request.seeds = (101..1101).collect();
+    let error = evaluate(&request).unwrap_err();
+    assert!(
+        error.contains("seed 101") && error.contains("333 events"),
+        "{error}"
+    );
+}
+
+#[test]
 fn finalist_evaluation_verifies_sustainability_timing_and_classification() {
     let (coverage, variants_csv) = fixture_data();
 
