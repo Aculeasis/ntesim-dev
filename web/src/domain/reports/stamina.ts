@@ -27,23 +27,36 @@ export function validateStaminaTransport(
     !Array.isArray(state.spends)
   )
     throw new Error('Invalid combat stamina clock/receipt ledger.');
-  const indices = new Set<number>();
+  const paidInputs = new Set<number>();
   const byCommand = new Map(inputs.map((receipt) => [receipt.command_index, receipt]));
+  const abilities = new Set(
+    (report.action_metadata_ledger ?? []).flatMap((entry) => entry.command_indices),
+  );
   for (const spend of state.spends) {
-    const input = byCommand.get(spend.command_index);
-    if (
-      !input ||
-      input.input !== 'dash' ||
-      input.actor_index !== spend.actor_index ||
-      indices.has(spend.command_index) ||
-      expectedActionTime(request, report, spend.command_index) !== spend.time_us
-    )
+    const index = spend.command_index;
+    const input = byCommand.get(index);
+    const command = request.actions[index];
+    const start = expectedActionTime(request, report, index);
+    // An ability such as Mint's held Normal pays at successive spin contacts.
+    const continuingCost =
+      command?.kind === 'invoke_ability' &&
+      command.actor_index === spend.actor_index &&
+      abilities.has(index) &&
+      start !== undefined &&
+      start <= spend.time_us &&
+      spend.time_us <= report.absolute_elapsed_us;
+    const admissionCost =
+      input?.input === 'dash' &&
+      input.actor_index === spend.actor_index &&
+      !paidInputs.has(index) &&
+      start === spend.time_us;
+    if (!continuingCost && !admissionCost)
       throw new Error('Combat stamina spend differs from its admitted input.');
     for (const value of [spend.amount, spend.before, spend.after]) {
       if (exactFraction(value).numerator < 0n) throw new Error('Invalid exact stamina receipt.');
     }
-    indices.add(spend.command_index);
+    if (admissionCost) paidInputs.add(index);
   }
-  if (inputs.some((receipt) => receipt.input === 'dash' && !indices.has(receipt.command_index)))
+  if (inputs.some((receipt) => receipt.input === 'dash' && !paidInputs.has(receipt.command_index)))
     throw new Error('Missing combat stamina spend for admitted dash.');
 }

@@ -47,7 +47,25 @@ export function checkReplayMeters(wasm, compileNte, engine) {
   const header = renderToStaticMarkup(createElement(BetweenEvents)).replace(/<[^>]*>/g, '');
   assert.match(header, /Absolute 2\.534s · Team \/ system · State \d+/);
   checkReplayInitialEnergy(engine);
+  checkHeldStamina(engine);
   checkReplayStructuralHp(engine);
+}
+
+function checkHeldStamina(engine) {
+  const { compiled } = engine.compileSource(`options duration=8 crit=fixed
+    stamina_capacity=100 initial_stamina=100 stamina_use_efficiency%=1 stamina_recovery_rate=0;
+    mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    target hp=1000000 def=1080 resist%=0.2;
+    active mint; mint attack[hold=3s]; wait(8);`);
+  const { request, report } = engine.runSourceSample({ compiled, seed: 42 });
+  assert.ok(report.execution_completed, report.halt_diagnostic);
+  const { spends } = report.combat_stamina;
+  assert.ok(spends.length > 1 && spends.every((spend) => spend.command_index === 0));
+  const model = createReplay(request, report);
+  for (const spend of spends) {
+    assert.equal(model.stateAt(spend.time_us - 1).native.stamina.current, spend.before);
+    assert.equal(model.stateAt(spend.time_us).native.stamina.current, spend.after);
+  }
 }
 
 function checkReplayInitialEnergy(engine) {
