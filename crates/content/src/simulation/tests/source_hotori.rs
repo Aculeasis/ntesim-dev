@@ -377,6 +377,33 @@ fn source_hotori_buds_preserve_their_owner_pause_policy_and_restored_lifetimes()
 }
 
 #[test]
+fn source_hotori_b2_allows_mirror_image_to_start_during_time_stop() {
+    let result = super::support::run_source(
+        "options duration=30 seed=42;
+         hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
+         iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+         target lvl=80 hp=100000000 resist%=0.2; active hotori;
+         iroi swap; hotori burst; wait(40);",
+    );
+    completed(&result);
+    let copies: Vec<_> = result
+        .report
+        .trace
+        .iter()
+        .filter(|e| {
+            e.event_kind == "reaction_damage"
+                && e.data.as_ref().and_then(|d| d.copied) == Some(true)
+        })
+        .map(|e| e.time_us)
+        .collect();
+    // The parent starts at zero. Only Burst setup pauses the three-second delay.
+    let expected: Vec<_> = (1..=20)
+        .map(|i| 2_183_333 + 3_000_000 + i * 500_000)
+        .collect();
+    assert_eq!(copies, expected);
+}
+
+#[test]
 fn source_hotori_object_lifetime_pauses_in_setup_and_progresses_in_active_stop() {
     let source = "options stop=victory iteration=1 crit=fixed;
         haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;

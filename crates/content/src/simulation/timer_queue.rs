@@ -245,8 +245,16 @@ impl EventQueue {
             _ => None,
         }
     }
+    fn is_bud_activity(event: &GameEventData) -> bool {
+        // Mirror Image starts on the parent bud's clock, before the copy fires.
+        matches!(
+            event,
+            GameEventData::ReactionPistil(_)
+                | GameEventData::Content(crate::callbacks::ContentEvent::IroiBudCopyCheck { .. })
+        )
+    }
     fn domain(&self, event: &GameEventData) -> ClockDomain {
-        if matches!(event, GameEventData::ReactionPistil(_)) {
+        if Self::is_bud_activity(event) {
             return ClockDomain::AutonomousActivity {
                 advance_during_active_stop: self.bud_stop_exception,
             };
@@ -267,7 +275,7 @@ impl EventQueue {
         }
         self.bud_stop_exception = enabled;
         for event in self.drain() {
-            if matches!(event.data, GameEventData::ReactionPistil(_)) {
+            if Self::is_bud_activity(&event.data) {
                 self.detached_domains.remove(&event.seq);
             }
             self.push(event);
