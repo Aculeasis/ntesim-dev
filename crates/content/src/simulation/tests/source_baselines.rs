@@ -33,6 +33,31 @@ fn source_curated_teams_and_historical_control_complete_relative_horizon() {
 }
 
 #[test]
+fn source_hathor_charge_opener_spends_only_the_power_available_after_a_build_edit() {
+    let preset = include_str!("../../../../../presets/studio/hathor-charge.nte");
+    for (nodes, stages) in [("[1]", 3), ("[2]", 2), ("[]", 0)] {
+        let source = preset.replacen("awakening=[1]", &format!("awakening={nodes}"), 1);
+        let run = super::support::run_exported_source(&source);
+        super::support::assert_completed_source(&run);
+        assert_eq!(run.report.relative_elapsed_us, 120_000_000);
+        let mut casts = run
+            .request
+            .actions
+            .iter()
+            .filter_map(|action| match action {
+                GameActionCommand::InvokeAbility { ability_id, .. } => Some(ability_id.as_str()),
+                _ => None,
+            });
+        assert!(casts.any(|id| id == "GA_Hathor_UltraSkill"));
+        assert_eq!(
+            casts.take_while(|id| *id == "GA_Hathor_Skill").count(),
+            stages,
+            "{nodes}"
+        );
+    }
+}
+
+#[test]
 fn source_curated_arcs_preserve_nanally_bursts_and_black_tome_visits() {
     let tiger = crate::weapons::tiger_tally::arc::ABILITY;
     let tome = crate::weapons::black_book::arc::ABILITY;

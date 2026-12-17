@@ -28,7 +28,7 @@ haniel add stats hp=5600 atk=420 atk%=1.125 cr%=0.28 dmg%=0.1;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 
-# Open with the support buffs before spending Hathor's first six Power.
+# Open with the support buffs. Only A1 guarantees all six Power for Cyclone.
 active edgar;
 edgar burst;
 haniel swap;
@@ -37,7 +37,7 @@ haniel skill;
 hathor swap;
 hathor skill[hold=5s];
 hathor burst;
-hathor skill:3;
+repeat 3 { if .hathor.skill.ready { hathor skill; } }
 while 1 {
   if .hathor.res.cycle >= 100 {
     mint swap;
