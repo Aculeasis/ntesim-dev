@@ -228,11 +228,20 @@ fn cli_searches_legal_equipped_sources_and_resumes_a_saved_trial_prefix() {
     assert!(!complete);
     assert_eq!(first["checkpoint"]["runs"].as_array().unwrap().len(), 1);
     assert!(first["ranking"].as_array().unwrap().is_empty());
-    std::fs::write(
-        &checkpoint_path,
-        serde_json::to_vec(&first["checkpoint"]).unwrap(),
-    )
-    .unwrap();
+    // Scale the byte budget to a single real trial so the CLI's indentation
+    // crosses it without keeping a multi-megabyte fixture in the test suite.
+    let compact_len = serde_json::to_vec(&first["checkpoint"]).unwrap().len();
+    let mut formatted = Vec::new();
+    crate::write_report(&mut formatted, &first["checkpoint"]).unwrap();
+    assert!(formatted.len() > compact_len);
+    std::fs::write(&checkpoint_path, formatted).unwrap();
+    let restored: serde_json::Value =
+        crate::checkpoint::read_with_limit(&checkpoint_path, compact_len).unwrap();
+    assert_eq!(restored, first["checkpoint"]);
+    assert!(
+        crate::checkpoint::read_with_limit::<serde_json::Value>(&checkpoint_path, compact_len - 1)
+            .is_err()
+    );
     request["max_new_trials"] = 64.into();
     std::fs::write(&request_path, serde_json::to_vec(&request).unwrap()).unwrap();
     let (resumed, complete) = execute(&[

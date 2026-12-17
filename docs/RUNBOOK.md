@@ -60,6 +60,8 @@ A compile failure creates no directory. Partial exports exit 2. Replay verifies 
 
 `pilot` and `acceptance-run` also take an extracted checkpoint after the request. Check `failed_units` before resuming a pilot. Completed failures persist. `verify-tabular` exits 2 even for [documented discrepancies](../openspec/specs/calibration/reference.md#status-and-report-interpretation).
 
+For these three commands, the checkpoint file can retain the CLI's indentation. The reader allows 65 MiB excluding JSON whitespace outside strings and 260 MiB on disk. A search's separate `max_receipt_bytes` budget still applies.
+
 ### Structured research examples
 
 Prefix each command with `target/debug/ntesim`.

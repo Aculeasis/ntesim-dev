@@ -1,3 +1,4 @@
+mod checkpoint;
 mod clap_app;
 mod commands;
 mod profiling;

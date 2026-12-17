@@ -98,19 +98,6 @@ pub(crate) fn verify_tabular_report(fixture_path: Option<&Path>) -> Result<Value
     )
 }
 
-fn read_json<T: serde::de::DeserializeOwned>(
-    path: &Path,
-    mib: usize,
-    label: &str,
-) -> Result<(Vec<u8>, T), String> {
-    let bytes = fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
-    if bytes.len() > mib * 1024 * 1024 {
-        return Err(format!("{label} exceeds {mib} MiB"));
-    }
-    let input = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
-    Ok((bytes, input))
-}
-
 fn request_input<
     C: serde::de::DeserializeOwned,
     T: serde::Serialize + serde::de::DeserializeOwned,
@@ -119,12 +106,16 @@ fn request_input<
     label: &str,
     default: fn() -> T,
     checkpoint: Option<&Path>,
-    checkpoint_mib: usize,
     install: impl FnOnce(&mut T, C),
 ) -> Result<(Vec<u8>, T), String> {
     // Hash the authored bytes, even if a separate checkpoint is supplied.
     let (bytes, mut request) = if let Some(path) = path {
-        read_json(path, 1, label)?
+        let bytes = fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        if bytes.len() > 1024 * 1024 {
+            return Err(format!("{label} exceeds 1 MiB"));
+        }
+        let request = serde_json::from_slice(&bytes).map_err(|error| error.to_string())?;
+        (bytes, request)
     } else {
         let request = default();
         (
@@ -133,10 +124,7 @@ fn request_input<
         )
     };
     if let Some(path) = checkpoint {
-        install(
-            &mut request,
-            read_json(path, checkpoint_mib, "checkpoint file")?.1,
-        );
+        install(&mut request, crate::checkpoint::read(path)?);
     }
     Ok((bytes, request))
 }
@@ -150,7 +138,6 @@ pub(crate) fn pilot_report(
         "pilot request",
         ntesim_research::pilot::default_pilot_request,
         checkpoint_path,
-        16,
         |request, checkpoint| request.resume_checkpoint = Some(checkpoint),
     )?;
 
@@ -173,7 +160,6 @@ pub(crate) fn acceptance_run_report(
         "acceptance run request",
         ntesim_research::acceptance_runner::default_acceptance_request,
         checkpoint_path,
-        32,
         |request, checkpoint| request.resume_checkpoint = Some(checkpoint),
     )?;
 

@@ -68,10 +68,7 @@ pub(super) fn dispatch(command: &CliCommand<'_>) -> Result<Option<(Value, bool)>
         });
     }
     let checkpoint: Option<Checkpoint> = checkpoint
-        .map(|path| {
-            serde_json::from_slice(&read(Path::new(path), 65 * 1024 * 1024)?)
-                .map_err(|e| e.to_string())
-        })
+        .map(|path| crate::checkpoint::read(Path::new(path)))
         .transpose()?;
     let report = search::run(
         SearchRequest {
