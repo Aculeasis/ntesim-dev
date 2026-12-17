@@ -141,6 +141,37 @@ fn settings_edit_allows_switching_stop_to_victory_with_duration_preserved() {
 }
 
 #[test]
+fn build_edit_keeps_unchanged_stat_expressions_when_merging_additions() {
+    let source = "options duration=30;
+        const rolls=4;
+        nanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        nanally add stats atk=120 cr%=rolls * 0.1 cd%=1.16; # first
+        const piece=150;
+        nanally add stats atk=piece * # two pieces
+            2;
+        target hp=100000000 def=1080 resist%=0.2; active nanally; nanally attack;";
+    let build = serde_json::from_value(json!({
+        "slot":0, "level":80, "max_level":80, "awakening":[],
+        "talent_levels":[8,8,8], "purchased_qte_level":8, "weapon":null, "set":null,
+        "additive_stats":{"atk":"420/1", "crit_rate":"2/5", "crit_damage_bonus":"63/50"}
+    }))
+    .unwrap();
+    let edited = build_edit::edit(source, &build).unwrap();
+    assert_eq!(edited.matches("nanally add stats").count(), 1);
+    assert_eq!(edited.matches("# two pieces").count(), 1);
+    assert!(edited.contains("# first"));
+    let updated = edited
+        .replace("piece=150", "piece=180")
+        .replace("rolls=4", "rolls=3");
+    let (_, config) = inspection::prepare(&updated).unwrap();
+    let party = inspection::PartyInspection::from_configuration(&config);
+    assert_eq!(
+        json!(party.actors[0].additive_stats),
+        json!({"atk":"480/1", "crit_rate":"3/10", "crit_damage_bonus":"63/50"})
+    );
+}
+
+#[test]
 fn build_edit_preserves_unrelated_source_and_verifies_gear() {
     let source = "# 😀\r\noptions duration=5;\r\nnanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8 +params=[start_energy=0]; # character note\r\nnanally add stats atk=100;\r\ntarget hp=1000000 def=0 resist%=0; active nanally; while 1 { nanally attack; }";
     let mut build = json!({"slot":0,"additive_stats":{"atk":"100/1"},"level":80,"max_level":80,"awakening":[1,3],"talent_levels":[7,8,8],"purchased_qte_level":6,"weapon":{"id":"weapon:fork_tigertally","refinement":1,"level":80,"max_level":80},"set":{"id":"set:Suit5","count":2}});

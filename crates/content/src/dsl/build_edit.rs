@@ -1,6 +1,6 @@
 //! Apply card edits to parsed DSL declarations without evaluating a rotation.
 use super::{
-    DeclarationKind, Lexer, Token, TokenKind,
+    DeclarationKind, Expression, Lexer, Token, TokenKind,
     catalog::Catalog,
     configuration::failure,
     inspection::{self, ActorInspection, PartyInspection, SetInspection, WeaponInspection},
@@ -9,7 +9,7 @@ use super::{
 use crate::build::studio_projection::{stat_key, stat_label};
 use ntesim_core::formula::Ratio;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, ops::Range};
 
 #[derive(Debug, Serialize)]
 pub struct WeaponChoices {
@@ -106,25 +106,50 @@ struct Changes<'a> {
     edits: Vec<(usize, usize, String)>,
 }
 
+// Leave comments in the source, including those between tokens of a moved expression.
+fn token_ranges<'a>(source: &'a str, tokens: &'a [Token]) -> impl Iterator<Item = Range<usize>> {
+    tokens
+        .chunk_by(|a, b| {
+            source[a.loc.offset + a.loc.length..b.loc.offset]
+                .trim()
+                .is_empty()
+        })
+        .map(|part| {
+            let last = &part.last().unwrap().loc;
+            part[0].loc.offset..last.offset + last.length
+        })
+}
+
+// A standalone '=' always starts a field value. '==' in an expression is a separate token.
+fn stat_values<'a>(
+    line: &'a [Token],
+    pairs: &'a [(String, Expression)],
+) -> impl Iterator<Item = (&'static str, &'a [Token])> {
+    let values = line[..line.len() - 1]
+        .split(|t| t.kind == TokenKind::Eq)
+        .skip(1);
+    pairs
+        .iter()
+        .zip(values)
+        .enumerate()
+        .map(move |(i, ((label, _), part))| {
+            // Exclude the next label (an identifier and optional percent sign).
+            let tail = pairs
+                .get(i + 1)
+                .map_or(0, |(next, _)| 1 + usize::from(next.ends_with('%')));
+            (
+                stat_key(label).expect("validated stat"),
+                &part[..part.len() - tail],
+            )
+        })
+}
+
 impl Changes<'_> {
-    // Replace tokens only. Comments between tokens remain intact, even inside a value.
-    fn replace(&mut self, tokens: &[Token], value: String) {
-        let mut start = tokens[0].loc.offset;
-        let mut end = start;
-        let mut replacement = value;
-        for token in tokens {
-            let at = token.loc.offset;
-            if at > end {
-                let gap = &self.source[end..at];
-                if !gap.trim().is_empty() {
-                    self.edits
-                        .push((start, end, std::mem::take(&mut replacement)));
-                    start = at;
-                }
-            }
-            end = at + token.loc.length;
+    fn replace(&mut self, tokens: &[Token], mut value: String) {
+        for range in token_ranges(self.source, tokens) {
+            self.edits
+                .push((range.start, range.end, std::mem::take(&mut value)));
         }
-        self.edits.push((start, end, replacement));
     }
 
     fn field(&mut self, tokens: &[Token], key: &str, value: Option<String>) {
@@ -259,13 +284,35 @@ pub fn edit(source: &str, build: &Build) -> Result<String, Vec<Diagnostic>> {
     let mut weapon = None;
     let mut cartridge = None;
     let mut stats = Vec::new();
+    let mut expressions = BTreeMap::<&str, Vec<String>>::new();
+    let mut stats_anchor = 0;
     for d in &script.declarations {
         match &d.kind {
             DeclarationKind::Weapon { actor: owner, .. } if owner == &actor.name => {
                 weapon = Some(declaration(d.loc.offset))
             }
-            DeclarationKind::Stats { actor: owner, .. } if owner == &actor.name => {
-                stats.push(declaration(d.loc.offset))
+            DeclarationKind::Stats {
+                actor: owner,
+                pairs,
+            } if owner == &actor.name => {
+                let line = declaration(d.loc.offset);
+                if rewrite_stats {
+                    for (key, value) in stat_values(line, pairs) {
+                        if build.additive_stats.get(key) != before.additive_stats.get(key) {
+                            continue;
+                        }
+                        if value.iter().any(|t| matches!(t.kind, TokenKind::Ident(_))) {
+                            // A referenced constant may be declared between stat rows.
+                            stats_anchor = stats.len();
+                        }
+                        let text = token_ranges(source, value)
+                            .map(|r| &source[r])
+                            .collect::<Vec<_>>()
+                            .join(" ");
+                        expressions.entry(key).or_default().push(text);
+                    }
+                }
+                stats.push(line);
             }
             DeclarationKind::Cartridge { actor: owner, .. } if owner == &actor.name => {
                 cartridge = Some(declaration(d.loc.offset))
@@ -320,7 +367,15 @@ pub fn edit(source: &str, build: &Build) -> Result<String, Vec<Diagnostic>> {
             if stat_key(label) != Some(key.as_str()) {
                 return Err(fail(format!("Unknown additive stat '{key}'.")));
             }
-            fields.push(format!("{label}={}", stat_literal(value)));
+            let expression = match expressions.get(key.as_str()).map(Vec::as_slice) {
+                None => stat_literal(value),
+                Some([term]) => term.clone(),
+                Some(terms) => format!("({})", terms.join(")+(")),
+            };
+            fields.push(format!("{label}={expression}"));
+        }
+        if stats_anchor != 0 {
+            stats.swap(0, stats_anchor);
         }
         let mut lines = stats.into_iter();
         if !fields.is_empty() {
