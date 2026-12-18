@@ -206,6 +206,37 @@ fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
 }
 
 #[test]
+fn swap_delay_counts_toward_the_incoming_characters_return_cooldown() {
+    let prefix = "options stop=victory swap_delay=200ms;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        akane char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active mint;
+        akane swap; zero swap;";
+    let immediate = run(&prefix.replace("swap_delay=200ms", "swap_delay=0ms"));
+    completed(&immediate);
+    assert_eq!(immediate.request.actions[1].timestamp_us(), 0);
+
+    for input in ["mint swap", "mint attack"] {
+        let early = run(&format!("{prefix} delay(499999us); {input};"));
+        assert!(!early.report.success && !early.report.execution_completed);
+        let failure = early.report.rejected_action.as_ref().unwrap();
+        assert_eq!((failure.command_index, failure.time_us), (2, 899_999));
+        assert_eq!(
+            early.diagnostic.as_ref().unwrap().message,
+            "mint swap failed at 0.899999s. On cooldown for another 0.000001s."
+        );
+        super::assert_native_replay(&early);
+
+        let ready = run(&format!("{prefix} delay(500ms); {input};"));
+        completed(&ready);
+        assert_eq!(ready.request.actions[0].timestamp_us(), 0);
+        assert_eq!(ready.request.actions[1].timestamp_us(), 200_000);
+        assert_eq!(ready.request.actions[2].timestamp_us(), 900_000);
+    }
+}
+
+#[test]
 fn source_swap_rejects_the_first_redundant_press_at_admission() {
     let source = "options stop=victory swap_delay=200ms;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;

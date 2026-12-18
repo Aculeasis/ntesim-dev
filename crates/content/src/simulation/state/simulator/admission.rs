@@ -134,6 +134,7 @@ impl GameSimulatorState {
 
     pub(in crate::simulation) fn prepare_switch_admission(
         &self,
+        target_actor_index: usize,
         cooldown_us: u64,
         recovery_override: Option<u64>,
     ) -> Result<
@@ -147,7 +148,7 @@ impl GameSimulatorState {
                 actor,
                 recovery_override.unwrap_or(actor.locked_until_us),
             )?,
-            ready_at_us: actor
+            ready_at_us: self.actors[target_actor_index]
                 .switch_cooldown_until_us
                 .max(actor.switch_action_locked_until_us),
         }

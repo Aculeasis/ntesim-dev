@@ -910,7 +910,7 @@ fn shinku_two_continuing_cycles_preserve_resources_and_state() {
         repeat 2 {
             shinku skill; shinku burst; shinku attack:5;
             mint swap; mint attack;
-            shinku swap;
+            delay(110ms); shinku swap;
             repeat 8 { shinku attack:5; }
         }
     ";

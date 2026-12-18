@@ -349,7 +349,7 @@ fn ivory_revival_does_not_restore_deliveries_canceled_by_defeat() {
             "zero",
             "wait_until(7); zero skill; hotori swap; set hotori.res.cycle=0;",
             "3595253us",
-            "7.7",
+            "8.4",
             "GE_Player_Female046_Skill4_Damage",
             1,
         ),
@@ -357,7 +357,7 @@ fn ivory_revival_does_not_restore_deliveries_canceled_by_defeat() {
             "elyms",
             "elyms burst; wait_until(12); set elyms.res.cycle=0;",
             "2497487us",
-            "12.15",
+            "12.9",
             "GE_Player_Elyms_XieTongSkillA1_Damage",
             4,
         ),
@@ -409,7 +409,7 @@ fn baicang_defeat_cancels_bless_damage_and_healing_even_before_revival() {
             "incoming baicang at=6.1 damage=99999; incoming baicang at=6.1 damage=99999;",
             &format!(
                 "iroi burst; wait_until(5); baicang swap; baicang attack:3;
-                wait_until(10); baicang burst; iroi swap; wait_until(13.1); {restore} wait(2);"
+                wait_until(10); baicang burst; iroi swap; wait_until(13.8); {restore} wait(2);"
             ),
         ));
         completed(&result);

@@ -527,7 +527,7 @@ fn source_lacrimosa_form_queries_preserve_native_mode_across_switches_and_two_cy
             if .lacrimosa.ranged.active || !.lacrimosa.melee.active {let assertion_failure=1/0;}
             mint attack;
             if .lacrimosa.ranged.active || !.lacrimosa.melee.active || .lacrimosa.onfield {let assertion_failure=1/0;}
-            lacrimosa attack;
+            delay(110ms); lacrimosa attack;
             if !.lacrimosa.melee.active {let assertion_failure=1/0;}
             lacrimosa special;
             if !.lacrimosa.ranged.active || .lacrimosa.melee.active {let assertion_failure=1/0;}
@@ -903,7 +903,7 @@ fn source_adler_blessing_follows_its_living_carrier_and_expires_without_refresh(
             for let cycle=0; cycle<2; cycle=cycle+1 {{
                 wait_until(cycle*20); adler skill;
                 if !.adler.blessing.active || .adler.mods.blessing!=cycle*20+{lifetime}+0.574703-.time {{let assertion_failure=1/0;}}
-                mint swap;
+                delay(50ms); mint swap;
                 if !.adler.blessing.active || .adler.onfield {{let assertion_failure=1/0;}}
                 wait(.adler.mods.blessing);
                 if .adler.blessing.active || .adler.mods.blessing {{let assertion_failure=1/0;}}
@@ -1092,7 +1092,7 @@ fn source_fadia_lilith_permission_expires_and_clears_on_field_exit_across_cycles
             fadia burst;
             if !.fadia.lilith.active || .fadia.mods.lilith!=burst_start+5-.time {let assertion_failure=1/0;}
             if cycle==0 {while .fadia.mods.lilith>0 {wait(.fadia.mods.lilith);}}
-            else {mint swap; fadia swap;}
+            else {mint swap; wait(900ms); fadia swap;}
             if .fadia.lilith.active || .fadia.mods.lilith {let assertion_failure=1/0;}
             repeat 3 {fadia attack:5;}
         }");

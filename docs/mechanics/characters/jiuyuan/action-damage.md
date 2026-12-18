@@ -94,8 +94,7 @@ Burst starts a 15 s cooldown at admission and lands its first hit at 2.5 s.
 `BP_CantChangePlayerNS` releases the separate direct switch restriction at
 5.599719 s. General input recovery opens at 5.600104 s. The final slam
 and its scheduled Pact settlement can both settle before the direct swap
-gate. The shared World switch cooldown and incoming Support qualification
-also apply.
+gate.
 
 `GA_Kuhara_QTE` inherits the start switch restriction from `GA_QTEBase`.
 `Kuhara_QTE` ends that restriction at 1.032863 s, before its 1.083514 s

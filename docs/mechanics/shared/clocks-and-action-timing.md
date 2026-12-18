@@ -17,6 +17,7 @@ Combat simulation maintains distinct, causal clock domains to avoid conflating e
 - **Real clock (`real_time_us`)**:
   - Monotonically increasing simulated real combat time in microseconds, independent of host runtime.
   - Never pauses, dilates, or rewinds. Serves as the global causal anchor for all events and inputs.
+  - The [personal re-entry cooldown](action-timing.md#action-timing-specification) runs on this clock through all pauses.
 - **Game mode clock (`game_mode_horizon_us`)**:
   - The challenge countdown timer (e.g. 120-second domain/challenge time limit).
   - Ticks at 1.0x during active combat.

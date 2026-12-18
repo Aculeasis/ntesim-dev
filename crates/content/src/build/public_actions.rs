@@ -140,9 +140,9 @@ pub(super) fn project(
             command: GameActionCommand::SwitchActor {
                 timestamp_us: 0,
                 target_actor_index: 0,
-                cooldown_us: 250_000,
+                cooldown_us: GameActionCommand::default_switch_cooldown(),
             },
-            advance_us: 250_000,
+            advance_us: 0,
         },
     );
     Ok(actions)

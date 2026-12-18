@@ -128,9 +128,9 @@ export function reactionSetSources() {
       mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       target hp=100000000 def=1080 resist%=0;
-      active mint; sakiri swap; wait(0.6); mint swap;
-      wait(14.4); sakiri swap; wait(0.6); mint swap;
-      wait(14.4); sakiri swap; wait(0.6); wait(.duration);`,
+      active mint; sakiri swap; wait(0.9); mint swap;
+      wait(14.1); sakiri swap; wait(0.9); mint swap;
+      wait(14.1); sakiri swap; wait(0.6); wait(.duration);`,
       `options iteration=1 duration=40 crit=fixed;
       mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
       mint add cartridge=streetboxer count=4;

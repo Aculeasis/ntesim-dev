@@ -274,6 +274,7 @@ In aim mode each `attack` fires one aimed shot. Another `special`, a successful 
 ### Aim and switching
 
 - `active mint;` chooses the starting character without triggering a switch. Requesting an action from an off-field character switches to them first.
+- A character can return after 900 ms of [absolute time](#combat-clocks) off field. This cooldown runs during cinematics and Time Stop. Other ready characters can enter immediately if the current action allows switching. The engine checks the return cooldown after `swap_delay` and stops on an early return.
 - An explicit `swap` to the character already on field stops the run with an error at the attempted press. To switch only when needed, use `if !.mint.onfield { mint swap; }`. To let time pass, use `wait(200ms);` with the desired duration.
 - A qualifying switch automatically triggers a Support Skill. Use `.mint.support.ready` to check for it. An explicit `swap` makes it possible to evaluate the new state before choosing the next input.
 - `target=t1` takes a bare dummy ID. An explicit ID stays selected and must exist even in an unused branch. Area attacks can still hit other eligible targets.
@@ -374,7 +375,7 @@ The simulator checks the actual input after any switch, delay and same-time even
 | Input or value | Clock | What happens during a pause |
 | --- | --- | --- |
 | `.time`, `duration` with `stop=time` | Relative | The elapsed value and progress toward the limit freeze. |
-| `wait`, `wait_until`, input delays | Absolute | The requested time continues to elapse. |
+| `wait`, `wait_until`, input delays, character return cooldowns | Absolute | Time continues to elapse. |
 | `incoming`, `hurt every`, `dummy` | World | The remaining delay is preserved until the world resumes. |
 | `interrupt`, `combat` | Absolute | Events keep their scheduled times. |
 | `.duration` with `stop=victory` | Absolute | Reports the independent safety limit, even if `duration` was supplied. |

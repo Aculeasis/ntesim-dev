@@ -17,7 +17,7 @@ pub(crate) struct ActorRuntime {
     pub(crate) action_clock: Option<ntesim_core::kernel::timing::ClockDomain>,
     pub(crate) redirect_cast: Option<usize>,
     pub(crate) world_time_us: u64,
-    /// Shared switch cooldown, measured on paused World time.
+    /// Absolute return deadline. Cinematics and Time Stop do not extend it.
     pub(crate) switch_cooldown_until_us: u64,
     /// Finite owner action switch gate, measured on the current action clock.
     pub(crate) switch_action_locked_until_us: u64,

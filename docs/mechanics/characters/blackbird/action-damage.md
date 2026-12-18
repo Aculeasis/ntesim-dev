@@ -183,7 +183,7 @@ with `Common.EndAbilitySkill` at 4.050000. These markers supply the modeled
 cinematic releases. The ability defaults start a switch restriction in both
 routes and their `BP_CantChangePlayerNS` windows end at 5.033333 and 4.066667
 respectively. The simulator admits a direct switch at the later of the scene
-release and the projected switch window, subject to the shared switch cooldown.
+release and the projected switch window.
 All primary Burst packets precede this window. A connected transformation
 projects nine 46900 µs pauses, giving the cinematic release at 5443867 µs,
 direct switch at 5455433 µs and ordinary control completion at 5540254 µs.

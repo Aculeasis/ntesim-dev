@@ -807,15 +807,19 @@ fn source_clock_finite_switch_gates_finish_through_their_own_cinematic() {
         chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=1000000000 def=0 resist%=0; active daffodil;
         daffodil burst; mint swap; chaos burst; wait(0.029547); mint swap; wait(30);";
-    let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
-        .unwrap()
-        .run(42)
-        .unwrap();
+    let result = super::support::run_source(source);
     assert!(
         result.report.success && result.report.execution_completed,
         "{:?}",
         result.diagnostic
     );
+    // Mint's return cooldown expired during Chaos's Burst. Only 142085 µs
+    // of World time have elapsed since Mint left.
+    assert!(result.report.trace.iter().any(|event| {
+        event.event_kind == "switch_actor"
+            && event.to_actor == Some(1)
+            && event.time_us == 10_043_584
+    }));
     assert_eq!(result.report.relative_elapsed_us, 20_000_000);
     assert_eq!(result.report.timer_bindings.len(), 2);
     assert_native_replay(&result);

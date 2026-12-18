@@ -35,6 +35,7 @@ while 1 {
   if .daffodil.burst.ready { daffodil burst; }
   if .daffodil.skill.ready { daffodil skill; }
   sakiri swap;
+  let sakiri_idle = !.sakiri.burst.ready && !.sakiri.skill.ready;
   if .sakiri.burst.ready { sakiri burst; }
   if .sakiri.skill.ready { sakiri skill; }
   # Blackbird window:
@@ -60,6 +61,7 @@ while 1 {
   # Route Blackbird's full Cycle into Nova even when no Phantom Step is charged.
   # A live Phantom Step can still fund this visit on its own.
   if .daffodil.support.ready || .daffodil.res.phantom_steps > 0 {
+    if sakiri_idle && !bb_should_swap { delay(700ms); }
     daffodil swap;
     if .daffodil.arc.ready { daffodil arc; }
     if .daffodil.skill.ready { daffodil skill; }

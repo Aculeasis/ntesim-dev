@@ -64,9 +64,9 @@ fn self_switch_does_not_start_or_refresh_the_real_switch_cooldown() {
     request.actions = [
         (0, 0, 1000),
         (1, 1, 100),
-        (2, 0, 0),
-        (3, 0, 1000),
-        (4, 1, 0),
+        (2, 1, 1000),
+        (101, 0, 100),
+        (102, 1, 0),
     ]
     .into_iter()
     .map(
@@ -80,7 +80,7 @@ fn self_switch_does_not_start_or_refresh_the_real_switch_cooldown() {
     let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         report["rejected_action"],
-        json!({"command_index":4,"time_us":4,"actor_index":0,"reason":{"kind":"cooldown","until_us":101}})
+        json!({"command_index":4,"time_us":102,"actor_index":0,"reason":{"kind":"cooldown","until_us":201}})
     );
     assert_eq!(
         report["trace"]

@@ -98,6 +98,29 @@ fn source_hotori_readiness_uses_exact_owner_resource_prerequisites_off_field() {
 }
 
 #[test]
+fn support_becomes_ready_when_the_character_can_return() {
+    let prefix = PREFIX.replace("start_energy=100", "start_energy=100 start_cycle=100");
+    let result = run(&format!(
+        "{prefix} zero swap;
+        wait(899999us);
+        if .mint.support.ready {{let fail=1/0;}}
+        wait(1us);
+        if !.mint.support.ready {{let fail=1/0;}}
+        mint swap;"
+    ));
+    super::support::assert_completed_source(&result);
+    assert_eq!(
+        result
+            .report
+            .trace
+            .iter()
+            .filter(|e| e.event_kind == "support_dispatch")
+            .count(),
+        1
+    );
+}
+
+#[test]
 fn source_support_queries_do_not_dispatch_spend_advance_or_draw_rng() {
     let prefix = PREFIX.replace("start_energy=0", "start_energy=0 start_cycle=100");
     let baseline = run(&format!("{prefix} zero attack;"));

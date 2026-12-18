@@ -9,7 +9,7 @@ target hp=1000000000 def=0 resist%=0 break_gauge=0.01 max_break_gauge=0.01 broke
 active lacrimosa;
 
 # Two paid swaps release the first pair of chains.
-sakiri swap; wait(0.6); lacrimosa swap;
+sakiri swap; wait(0.9); lacrimosa swap;
 wait_until(16.1); lacrimosa arc;
 wait(0.6); lacrimosa attack;
 
@@ -19,10 +19,10 @@ wait_until(30); mint attack;
 wait_until(35.6); mint attack;
 
 # Only post-summon Supports release the next pair of chains.
-wait_until(37); sakiri swap; wait(0.6); lacrimosa swap;
+wait_until(37); sakiri swap; wait(0.9); lacrimosa swap;
 wait_until(40); lacrimosa attack;
 
-wait_until(44.9); haniel swap; lacrimosa swap;
+wait_until(44.6); haniel swap; wait(0.9); lacrimosa swap;
 wait_until(46.1); lacrimosa arc;
 wait(0.6); lacrimosa attack;
 wait_until(66.1); lacrimosa attack;

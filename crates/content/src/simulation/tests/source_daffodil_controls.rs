@@ -15,8 +15,8 @@ use crate::simulation::tests::support::run_exported_source as run;
 use crate::simulation::tests::support::assert_completed_source as completed;
 
 #[test]
-fn redirect_swap_keeps_daffodil_skill_across_reentry_until_actual_interruption() {
-    let rotation = "daffodil skill; lacrimosa swap; delay(200ms); daffodil swap; wait(2s);";
+fn redirect_swap_keeps_daffodil_skill_off_field_until_actual_interruption() {
+    let rotation = "daffodil skill; lacrimosa swap; delay(900ms); daffodil swap; wait(2s);";
     let script = source(rotation).replacen(
         "target hp=",
         "lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=",
@@ -26,11 +26,9 @@ fn redirect_swap_keeps_daffodil_skill_across_reentry_until_actual_interruption()
     completed(&result);
     assert_eq!(result.occurrences[1].started_us, 288_606);
     let trace = &result.report.trace;
-    assert!(
-        trace.iter().any(|e| e.event_kind == "switch_actor"
-            && e.time_us == 488_606
-            && e.to_actor == Some(0))
-    );
+    assert!(trace.iter().any(|e| e.event_kind == "switch_actor"
+        && e.time_us == 1_188_606
+        && e.to_actor == Some(0)));
     let casts: Vec<_> = result
         .report
         .hit_receipts

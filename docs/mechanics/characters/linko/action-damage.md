@@ -145,8 +145,7 @@ at 2.509208 s, but `Buff_Player_Radio072_SubUltalSkill_Limit` maintains
 `CantChangePlayer` through the 2.566559 s cinematic release. Direct swap
 uses that release after the scripted selections. A connected explosion
 adds one 0.280000 s delay to the release and the ordinary gate, even with
-multiple living targets hit. The switch cooldown on World time and the
-incoming Support qualification apply separately. Oversync's field and
+multiple living targets hit. Oversync's field and
 Xiaozhen's off-field cadence retain their owner and World deadlines.
 
 Direct switches after grounded or held Normal, landing, Dodge, Riposte

@@ -67,7 +67,7 @@ Burst's `HTGAComponent_AddOrRemoveGE_0` grants the infinite `Buff_UltraSkill_Imm
 
 ### Direct switch and pending effects
 
-Burst starts its 15 s cooldown on admission. Its `BP_CantChangePlayerNS` interval ends at montage progress 3792167 µs. The reached `GA_Mint019_UltraSkill` pause component releases separately on `Mint_UltraSkill/Common.EndAbilitySkill` at 3903489 µs. The runtime checks both deadlines. Support inherits `GA_QTEBase`'s start switch lock and uses the `Mint_QTE` switch notify end at 1333238 µs, projected through the reached Support contact pause. The common switch cooldown and incoming Support checks remain independent.
+Burst starts its 15 s cooldown on admission. Its `BP_CantChangePlayerNS` interval ends at montage progress 3792167 µs. The reached `GA_Mint019_UltraSkill` pause component releases separately on `Mint_UltraSkill/Common.EndAbilitySkill` at 3903489 µs. The runtime checks both deadlines. Support inherits `GA_QTEBase`'s start switch lock and uses the `Mint_QTE` switch notify end at 1333238 µs, projected through the reached Support contact pause.
 
 Direct switch uses ordinary completion for Normals, entry and approach attacks, Dodge, Riposte and Plunge. Source timing provisionally uses Redirect's Jump opening at 783683 µs on the reached Skill clock. Hold waits for its timer and End even though Skill can interrupt it earlier. The Wind effect listens to role exit and montage finish. Held spin hits come from their montage events.
 

@@ -39,7 +39,7 @@ fn marching_beyond_time_native_support_cycles_consume_three_then_one_stack_witho
             report["rejected_action"]
         );
         // Public engine Support casts on ally entries, not caller-tagged QTE
-        // actions. Hathor enters at 17s and Zero at 20.4s and 63s.
+        // actions. Hathor enters at 17s and Zero at 20.4s and 62.75s.
         let support_times: Vec<_> = report["trace"]
             .as_array()
             .unwrap()
@@ -47,13 +47,13 @@ fn marching_beyond_time_native_support_cycles_consume_three_then_one_stack_witho
             .filter(|event| event["event_kind"] == "support_dispatch")
             .map(|event| event["time_us"].as_u64().unwrap())
             .collect();
-        assert_eq!(support_times, [17_000_000, 20_400_000, 63_000_000]);
+        assert_eq!(support_times, [17_000_000, 20_400_000, 62_750_000]);
         let rank = u128::from(tier + 3);
         let atk = fraction(1, 1).add(fraction(rank, 25)).unwrap();
         let defense = fraction(100, 200 - 3 * rank);
         let hits = report["hit_receipts"].as_array().unwrap();
-        // The three-stack Ultimate is cast at 36.5s and the one-stack Ultimate
-        // at 86.25s; each native ten-packet train's first petal lands 2.31608s
+        // The three-stack Ultimate is cast at 36.25s and the one-stack Ultimate
+        // at 86s; each native ten-packet train's first petal lands 2.31608s
         // after the cast, so packets within a train settle at staggered times.
         let ultimates: Vec<_> = hits
             .iter()
@@ -66,7 +66,7 @@ fn marching_beyond_time_native_support_cycles_consume_three_then_one_stack_witho
             })
             .collect();
         assert_eq!(ultimates.len(), 20);
-        for (burst, (time, stacks)) in ultimates.chunks(10).zip([(38_816_080, 3), (88_566_080, 1)])
+        for (burst, (time, stacks)) in ultimates.chunks(10).zip([(38_566_080, 3), (88_316_080, 1)])
         {
             assert_eq!(burst.len(), 10);
             assert_eq!(burst[0]["time_us"], time);

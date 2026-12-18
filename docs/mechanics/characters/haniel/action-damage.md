@@ -109,7 +109,7 @@ The Burst cinematic releases at 4.237614 s. The direct switch keeps the
 native restriction release rule remains unresolved. A connected QTE
 projects both its lock and completion through the same 0.210 s action
 pause. Forced interruption removes the interrupted montage's switch
-restriction, and the shared World switch cooldown is checked separately.
+restriction.
 Skill and Burst retain their committed cooldown rules. Hootie, Ace, and
 already launched Cannon lineage follow their own lifetimes off field.
 

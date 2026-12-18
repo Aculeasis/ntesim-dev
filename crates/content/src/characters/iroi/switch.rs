@@ -36,12 +36,7 @@ pub(super) fn plan(
     }
 
     let until_us = state
-        .player_recovery_deadline(
-            actor,
-            actor
-                .switch_cooldown_until_us
-                .max(actor.switch_action_locked_until_us),
-        )
+        .player_recovery_deadline(actor, actor.switch_action_locked_until_us)
         .map_err(|error| error.message)?;
     if now < until_us {
         return Ok(SwitchPlan::Rejected(AdmissionFailure {

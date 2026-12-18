@@ -391,7 +391,8 @@ fn reality_skill_direct_swap_uses_the_projected_jump_opening() {
 #[test]
 fn support_switch_gate_uses_contact_pause_and_its_exact_native_boundary() {
     let source="options stop=victory crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; zankou swap;";
+        zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; zankou swap;";
     let base = crate::simulation::PreparedSourceScenario::new(
         source,
         Default::default(),
@@ -428,7 +429,7 @@ fn support_switch_gate_uses_contact_pause_and_its_exact_native_boundary() {
         });
     interrupted.actions.push(GameActionCommand::SwitchActor {
         timestamp_us: 500_001,
-        target_actor_index: 0,
+        target_actor_index: 2,
         cooldown_us: 0,
     });
     let report = run(&interrupted);

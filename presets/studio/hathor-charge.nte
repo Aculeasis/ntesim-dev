@@ -62,6 +62,7 @@ while 1 {
     if .edgar.burst.ready { edgar burst; }
     else if .edgar.skill.ready { edgar skill; }
     mint swap;
+    delay(700ms);
     edgar swap;
     # Return before the first Vita Pistil lands so Hathor receives Gentle Edge.
     hathor swap;

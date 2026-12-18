@@ -92,7 +92,7 @@ fn wrong_gate_five_refinements_use_real_iroi_heals_and_two_half_open_buff_window
         for (index, event) in triggers.iter().enumerate() {
             assert_eq!(
                 event["time_us"],
-                if index < 2 { 498_799 } else { 30_748_799 }
+                if index < 2 { 498_799 } else { 30_498_799 }
             );
         }
         assert!(

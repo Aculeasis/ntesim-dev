@@ -284,10 +284,11 @@ fn source_hotori_fixed_repeat_spills_into_ordinary_mode_after_finisher() {
 #[test]
 fn source_hotori_adjacent_switch_and_authored_wait_reach_the_time_stop_timeout() {
     for next in ["mint swap;", "mint attack;"] {
-        let result = run(&format!("hotori burst; {next}"));
+        let result = run(&format!("mint swap; wait(900ms); hotori burst; {next}"));
         completed(&result);
-        assert_eq!(result.occurrences[1].started_us, 14_183_333);
-        assert_eq!(times(&result, "hotori_time_stop_expired"), [14_183_333]);
+        // Mint can return as soon as the field restriction ends.
+        assert_eq!(times(&result, "hotori_time_stop_expired"), [15_083_333]);
+        assert_eq!(result.occurrences.last().unwrap().started_us, 15_083_333);
     }
     let result = run("incoming hotori at=3 damage=100;
         incoming hotori at=16 damage=100;

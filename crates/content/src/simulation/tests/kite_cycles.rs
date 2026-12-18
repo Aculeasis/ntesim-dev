@@ -6,7 +6,7 @@ fn kite_overlapping_stain_and_remora_add_one_lakshana_bonus() {
         .split_once("active aurelia;")
         .unwrap();
     let source = format!(
-        "{header} active aurelia; skia swap; wait_until(1.4); skia skill; wait(1.5); zero swap; wait(0.6); skia swap; wait(1.4); skia attack;"
+        "{header} active aurelia; skia swap; wait_until(1.4); skia skill; wait(1.5); zero swap; wait(0.9); skia swap; wait(1.4); skia attack;"
     );
     let mut req = crate::dsl::compiler::compile_scenario(&source, Default::default())
         .unwrap()

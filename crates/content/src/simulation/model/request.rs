@@ -16,10 +16,6 @@ fn default_tier() -> u32 {
     5
 }
 
-fn default_switch_cooldown() -> u64 {
-    4_000_000
-}
-
 fn deserialize_unique_elemental_resistances<'de, D>(
     deserializer: D,
 ) -> Result<BTreeMap<String, Ratio>, D::Error>
@@ -303,7 +299,8 @@ pub enum GameActionCommand {
     SwitchActor {
         timestamp_us: u64,
         target_actor_index: usize,
-        #[serde(default = "default_switch_cooldown")]
+        /// Absolute time before the outgoing character can return.
+        #[serde(default = "GameActionCommand::default_switch_cooldown")]
         cooldown_us: u64,
     },
     Wait {
@@ -373,6 +370,10 @@ pub enum ResearchFixedCritRate {
 }
 
 impl GameActionCommand {
+    pub(crate) const fn default_switch_cooldown() -> u64 {
+        900_000
+    }
+
     pub fn timestamp_us(&self) -> u64 {
         match self {
             Self::SetMenacingGaze { timestamp_us, .. }

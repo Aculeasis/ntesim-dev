@@ -4,8 +4,8 @@
   "relative_duration_us": 120000000,
   "schema_version": 1,
   "engine_version": "0.1.0",
-  "engine_source_sha256": "0195661f39cddb8ed9d89c506d9246c2d886c9a588b8ba6862de45e1c675afe7",
-  "wasm_sha256": "33c12c9bb06ea241dd012455f26fdf0ad20453760646d7536c6c0dc485bd9dfd",
+  "engine_source_sha256": "8a00c84d9551f60176c85a5c3eff9de05e0238ccfbe35f3adceb4a9cb41c266f",
+  "wasm_sha256": "61c7c514efd331f02b321ac4bd67471cb2a75860cb83236456d598aad0fd042c",
   "generator_sha256": "0bfb325cd91baad756083939cfd11daaf19a504d05a8a751e088f07f3d0021d0",
   "entries": [
     {
@@ -89,9 +89,9 @@
     {
       "id": "zankou-insight",
       "label": "Zankou · Insight / Daffodill A3 [3,4,5]",
-      "dps": { "status": "ready", "mean": 49985 },
+      "dps": { "status": "ready", "mean": 49900 },
       "quality": "modeled",
-      "source_sha256": "617f40b3400f39b453ea4d9c755ecc0e8703b3562fc499fa67e92c83556c0eee",
+      "source_sha256": "c91e74e9247428210bcc6433fcabf2cf8c831fc2ebc0e35838c238033c139ed8",
       "actors": [
         {
           "character_id": "character:1036",
@@ -172,9 +172,9 @@
     {
       "id": "zankou-blackbird",
       "label": "Zankou · Insight / Daffodill A3 / Blackbird",
-      "dps": { "status": "ready", "mean": 61957 },
+      "dps": { "status": "ready", "mean": 61868 },
       "quality": "modeled",
-      "source_sha256": "b42e5709052d6fd77dd0c867f72f53b5a51a15517ec7d107c34581c1398daead",
+      "source_sha256": "cdda56aeb854a107905e0d5dc9370af5f3df9f90ae8eedcd4089d0fd26b3134b",
       "actors": [
         {
           "character_id": "character:1036",
@@ -1997,9 +1997,9 @@
     {
       "id": "hathor-charge",
       "label": "Hathor · Charge",
-      "dps": { "status": "ready", "mean": 10323 },
+      "dps": { "status": "ready", "mean": 10122 },
       "quality": "modeled",
-      "source_sha256": "10d67fbfc45ea5d6ce2b395518df6ba0f15e5bb355b15c375ef0afd7c6e5adb9",
+      "source_sha256": "28e2412120c83b87f5dabd217ed06f95c136abeedcf4c87b271704f0de1f423f",
       "actors": [
         {
           "character_id": "character:1025",

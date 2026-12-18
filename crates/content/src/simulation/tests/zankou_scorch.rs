@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 fn request(two_cycles: bool) -> GameScenarioRequest {
     let tail = if two_cycles {
-        "wait_until(18); adler swap; wait(1.2); adler skill;"
+        "wait_until(18); adler swap; wait(1.4); adler skill;"
     } else {
         ""
     };

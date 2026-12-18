@@ -215,7 +215,7 @@ fn source_next_normal_survives_a_skipped_swap_and_resets_on_field_exit() {
         if .mint.normal!=2 {let assertion_failure=1/0;}
         zero swap;
         if .mint.normal!=1 {let assertion_failure=1/0;}
-        mint attack;
+        wait(900ms); mint attack;
         if .mint.normal!=2 {let assertion_failure=1/0;}");
     assert!(
         result.report.success && result.report.execution_completed,

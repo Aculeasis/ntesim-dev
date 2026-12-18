@@ -41,7 +41,10 @@ pub(super) fn ready(
         }
     };
     let actor = &state.actors[actor_index];
-    if actor.hp == 0 || actor.locked_until_us > state.current_time_us {
+    if actor.hp == 0
+        || actor.locked_until_us > state.current_time_us
+        || actor.switch_cooldown_until_us > state.current_time_us
+    {
         return Ok(false);
     }
     let qualified =

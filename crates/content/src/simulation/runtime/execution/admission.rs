@@ -144,10 +144,11 @@ impl PreparedExecution {
             &self.state.actors[old_actor],
             self.state.current_time_us,
         )?;
-        let timing = match self
-            .state
-            .prepare_switch_admission(cooldown_us, recovery_override)
-        {
+        let timing = match self.state.prepare_switch_admission(
+            target_actor_index,
+            cooldown_us,
+            recovery_override,
+        ) {
             Ok(timing) => timing,
             Err(error) => {
                 self.reject_action(command_index, old_actor, error);

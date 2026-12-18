@@ -78,7 +78,6 @@ impl PreparedExecution {
                 crate::simulation::timer_state::shift_runtime_deadline(deadline, from_us, delta)
             };
             actor.equipment.pause_world_timers(from_us, delta)?;
-            shift(&mut actor.switch_cooldown_until_us)?;
             for shield in &mut actor.shields {
                 shift(&mut shield.expires_at_us)?;
             }

@@ -400,23 +400,16 @@ pub(crate) fn rejected_admissions_preserve_the_complete_accepted_prefix() {
         "ACTOR_LOCKED",
     );
 
-    prefix.actions.extend([
-        GameActionCommand::SwitchActor {
-            timestamp_us: 1_000_000,
-            target_actor_index: 1,
-            cooldown_us: 4_000_000,
-        },
-        GameActionCommand::SwitchActor {
-            timestamp_us: 2_000_000,
-            target_actor_index: 0,
-            cooldown_us: 4_000_000,
-        },
-    ]);
+    prefix.actions.push(GameActionCommand::SwitchActor {
+        timestamp_us: 1_000_000,
+        target_actor_index: 1,
+        cooldown_us: 4_000_000,
+    });
     assert_rejection(
         &prefix,
         GameActionCommand::SwitchActor {
             timestamp_us: 3_000_000,
-            target_actor_index: 1,
+            target_actor_index: 0,
             cooldown_us: 4_000_000,
         },
         "SWITCH_ON_COOLDOWN",

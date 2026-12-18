@@ -103,7 +103,7 @@ fn aurelia_normal_chain_reset_boundaries() {
         ("wait(2000001us);", 1),
         ("wait(2);", 2),
         ("aurelia skill;", 1),
-        ("mint swap; aurelia swap;", 1),
+        ("mint swap; wait(900ms); aurelia swap;", 1),
     ] {
         let req = source_request(&format!("aurelia attack; {between} aurelia attack;"));
         let report = run_completed(&req);

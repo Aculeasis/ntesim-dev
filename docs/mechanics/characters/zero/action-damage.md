@@ -127,7 +127,7 @@ The incoming reaction-qualified switch admits Zero's two-packet QTE.
 The reached `QTE` section of `char_male_skill_qte_Montage` requests QTE1 at
 0.633333 s and QTE2 at 0.883333 s. Source timing projects the ordinary
 AnySkill/Jump gate at 1.033333 s and the explicit switch prohibition through
-0.950000 s, with separate World switch cooldown. The later
+0.950000 s. The later
 `Common.EndAbilitySkill` request at 1.086052 s targets an inherited cleanup
 component for the conditional QTE time actor. That actor's native admission,
 clock and impact on the first successful switch remain unmeasured. Explicit

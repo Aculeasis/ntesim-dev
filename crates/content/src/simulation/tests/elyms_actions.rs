@@ -157,7 +157,7 @@ fn elyms_secondary_aim_plunge_riposte_and_qte_dispatch() {
          elyms dash[critical=true];\n\
          elyms attack;\n\
          elyms plunge[airtime=0.2, height_bonus%=1];\n\
-         akane swap;\n\
+         akane swap; delay(25ms);\n\
          elyms swap;\n\
          if .elyms.res.connection != 1 { let fail = 1 / 0; }\n",
     );
@@ -722,7 +722,7 @@ fn redirected_skill1_loses_unissued_hits_and_power_when_elyms_is_defeated() {
             target hp=1000000000 def=0 resist%=0; {incoming}
             active iroi; iroi burst; wait_until(5); set iroi.res.cycle=0; elyms swap;
             wait_until(7); elyms skill; haniel swap; iroi swap;
-            wait_until(7.4); set iroi.res.cycle=0; elyms swap; wait(2);
+            wait_until(8.2); set iroi.res.cycle=0; elyms swap; wait(2);
             if .elyms.power_e1.active!={power} {{ let fail=1/0; }}"
         ));
         assert_eq!(
