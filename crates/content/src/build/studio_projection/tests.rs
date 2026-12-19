@@ -65,6 +65,18 @@ fn studio_projection_keeps_exact_atk_and_explicit_rounding_and_provenance() {
     );
     assert_eq!(report.static_stats.hp, 201);
     assert_eq!(report.static_stats.def, 50);
+    assert_eq!(
+        report.decomposition.atk,
+        ExactFraction::new(3203, 24).unwrap()
+    );
+    assert_eq!(report.decomposition.hp, ExactFraction::new(401, 2).unwrap());
+    assert_eq!(
+        report.decomposition.defense,
+        ExactFraction::new(151, 3).unwrap()
+    );
+    let serialized = serde_json::to_value(&report).unwrap();
+    let restored: Response = serde_json::from_value(serialized.clone()).unwrap();
+    assert_eq!(serde_json::to_value(restored).unwrap(), serialized);
     // Sakiri's native base pool is 120, independent of demonstration pools.
     assert_eq!(report.energy_capacity, 120);
     let evidence = report.evidence.as_array().unwrap();

@@ -165,9 +165,11 @@ struct Packet {
 }
 
 pub fn transport() -> &'static Value {
-    static VALUE: OnceLock<Value> = OnceLock::new();
-    VALUE.get_or_init(|| {
-        let rows = PACKET_GROUPS.iter().flat_map(|group| group.iter()).map(|packet| {
+    &crate::skill_levels::frozen::tables()[TABLE_NAME]
+}
+
+pub(crate) fn build_transport() -> Value {
+    let rows = PACKET_GROUPS.iter().flat_map(|group| group.iter()).map(|packet| {
             let array = |values: &[i64]| values.iter().copied().map(crate::native::decimal::<6>).collect::<Vec<_>>();
             let mut row = json!({
                 "GAName":packet.ability_id,"DamageTypeEX":packet.damage_type.native(),
@@ -181,8 +183,7 @@ pub fn transport() -> &'static Value {
             }
             (packet.native_id, row)
         }).collect::<BTreeMap<_,_>>();
-        json!({"schema_version":1,"source_id":SOURCE_ID,"rows":rows})
-    })
+    json!({"schema_version":1,"source_id":SOURCE_ID,"rows":rows})
 }
 
 pub(crate) fn table(tables: &BTreeMap<String, Value>) -> Result<Table<'_>, String> {

@@ -15,4 +15,6 @@ pub use pipeline::compile;
 mod sets;
 pub(crate) use sets::set_stats;
 mod derived;
-pub(crate) use derived::derive_stats;
+pub use derived::DerivedStats;
+use derived::derive_stats;
+pub(crate) use derived::project_derived_stats;

@@ -13,7 +13,7 @@ pub fn tables() -> &'static BTreeMap<String, Value> {
     TABLES.get_or_init(|| {
         let mut tables = BTreeMap::from([(
             crate::native_damage::TABLE_NAME.into(),
-            crate::native_damage::transport().clone(),
+            crate::native_damage::build_transport(),
         )]);
         tables.insert(
             crate::character_actions::TABLE_NAME.into(),
@@ -21,7 +21,7 @@ pub fn tables() -> &'static BTreeMap<String, Value> {
         );
         tables.insert(
             crate::resonance_levels::TABLE_NAME.into(),
-            crate::resonance_levels::transport().clone(),
+            crate::resonance_levels::build_transport(),
         );
         tables
     })
@@ -38,6 +38,27 @@ pub fn overlay_tables() -> BTreeMap<String, Value> {
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;
+
+    #[test]
+    fn embedded_transports_share_the_frozen_storage() {
+        let tables = super::tables();
+        for (name, transport) in [
+            (
+                crate::native_damage::TABLE_NAME,
+                crate::native_damage::transport(),
+            ),
+            (
+                crate::character_actions::TABLE_NAME,
+                crate::character_actions::transport(),
+            ),
+            (
+                crate::resonance_levels::TABLE_NAME,
+                crate::resonance_levels::transport(),
+            ),
+        ] {
+            assert!(std::ptr::eq(&tables[name], transport));
+        }
+    }
 
     #[test]
     fn effect_figure_source_exports_are_not_embedded_runtime_tables() {

@@ -37,6 +37,8 @@ Equipment owners keep runtime hooks, configuration/deadline validation and nativ
 
 Native and Studio build projection consume typed static HP contributions from the character and weapon adapters. The build layer combines exact contributions against native base HP and rounds the completed value once. A team-dependent projection uses the authored party when the build request supplies it.
 
+Static attribute aggregation and Studio stat/decomposition projection pass exact typed scalars and derived totals, not serialized report fields. JSON receipts are emitted for external reports and provenance; explicit research table overlays are validated at their input boundary.
+
 `simulation/hit/` separates delivery eligibility, speculative statuses, exact calculation, RNG and committed effects. Character-specific target restrictions dispatch through registry hooks. Metadata separates public types, native resolution, owner binding and research declarations; request, energy and report models have separate modules. A pre-hit status contributes speculatively and commits only when damage connects; target defeat and resource callbacks retain their delivery order.
 
 [Architecture tests](../tests/test_architecture.py) protect dependency direction and content-independent core services. For refactors compare complete reports, event order, resource conservation and RNG. Check native/WASM parity when rebuilding the browser artifact.

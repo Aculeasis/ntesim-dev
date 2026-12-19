@@ -19,7 +19,21 @@ pub(crate) fn ratio(value: ExactFraction) -> Result<Ratio, String> {
 }
 
 pub(crate) fn integer(value: &Value, name: &str) -> Result<u64, String> {
-    let value = receipt(value)?;
+    integral(receipt(value)?, name)
+}
+
+pub(crate) fn native_fraction(value: ntesim_data::native::Scalar) -> ExactFraction {
+    ExactFraction {
+        numerator: value.numerator(),
+        denominator: value.denominator(),
+    }
+}
+
+pub(crate) fn native_scalar(value: ExactFraction) -> Result<ntesim_data::native::Scalar, String> {
+    ntesim_data::native::Scalar::from_parts(value.numerator, value.denominator)
+}
+
+pub(crate) fn integral(value: ExactFraction, name: &str) -> Result<u64, String> {
     if value.denominator != 1 {
         return Err(format!(
             "fractional build {name} requires an evidenced quantization policy"

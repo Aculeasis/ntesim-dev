@@ -86,21 +86,24 @@ pub fn project(report: &Value, element: &str) -> Result<GameActorStaticStats, St
 pub(super) enum StaticReceipts<'a> {
     Native(&'a Value),
     Studio {
-        attributes: &'a Value,
-        derived: &'a Value,
+        attributes: &'a BTreeMap<String, ntesim_data::native::Scalar>,
+        derived: &'a ntesim_data::stat_projection::DerivedStats,
         base: &'a BTreeMap<String, u64>,
     },
 }
 
 impl StaticReceipts<'_> {
     fn attribute(&self, name: &str, required: bool) -> Result<ExactFraction, String> {
-        let value = match self {
-            Self::Native(report) => report["known_attributes"].get(name).map(|v| &v["receipt"]),
-            Self::Studio { attributes, .. } => attributes.get(name),
-        };
-        match value {
-            None if !required => ExactFraction::new(0, 1),
-            _ => receipt(value.unwrap_or(&Value::Null)),
+        match self {
+            Self::Native(report) => match report["known_attributes"].get(name) {
+                None if !required => ExactFraction::new(0, 1),
+                value => receipt(value.map_or(&Value::Null, |v| &v["receipt"])),
+            },
+            Self::Studio { attributes, .. } => match attributes.get(name) {
+                Some(value) => Ok(native_fraction(*value)),
+                None if !required => ExactFraction::new(0, 1),
+                None => Err(format!("required projected attribute missing: {name}")),
+            },
         }
     }
 
@@ -109,9 +112,26 @@ impl StaticReceipts<'_> {
         let bonus = |name| self.attribute(name, native);
         let optional = |name| ratio(self.attribute(name, false)?);
         let required = |name| ratio(self.attribute(name, true)?);
-        let derived = match &self {
-            Self::Native(report) => &report["known_derived_stats"],
-            Self::Studio { derived, .. } => *derived,
+        let (atk, hp, defense) = match &self {
+            Self::Native(report) => {
+                let derived = &report["known_derived_stats"];
+                (
+                    ratio(receipt(&derived["atk_receipt"])?)?,
+                    nearest_integer(&derived["hp_receipt"], "HP")?,
+                    nearest_integer(&derived["def_receipt"], "DEF")?,
+                )
+            }
+            Self::Studio { derived, .. } => (
+                ratio(native_fraction(derived.atk))?,
+                native_fraction(derived.hp).round_u64().map_err(|error| {
+                    format!("build HP nearest-integer settlement failed: {error}")
+                })?,
+                native_fraction(derived.defense)
+                    .round_u64()
+                    .map_err(|error| {
+                        format!("build DEF nearest-integer settlement failed: {error}")
+                    })?,
+            ),
         };
         let hp_percent = bonus("HPMaxUp")?;
         let hp_flat = bonus("HPMaxAdd")?;
@@ -120,8 +140,8 @@ impl StaticReceipts<'_> {
                 Self::Native(report) => integer(&report["base_atk"], "base ATK")?,
                 Self::Studio { base, .. } => base["atk"],
             },
-            atk: ratio(receipt(&derived["atk_receipt"])?)?,
-            hp: nearest_integer(&derived["hp_receipt"], "HP")?,
+            atk,
+            hp,
             base_hp: Some(match &self {
                 Self::Native(report) => integer(
                     &report["known_attributes"]["HPMaxBase"]["receipt"],
@@ -131,7 +151,7 @@ impl StaticReceipts<'_> {
             }),
             hp_percent: ratio(hp_percent)?,
             hp_flat: ratio(hp_flat)?,
-            def: nearest_integer(&derived["def_receipt"], "DEF")?,
+            def: defense,
             base_def: Some(match &self {
                 Self::Native(report) => integer(
                     &report["known_attributes"]["DefBase"]["receipt"],
@@ -177,14 +197,12 @@ pub(super) fn project_equipped_charge_efficiency(
 pub(super) fn project_charge_efficiency(
     actor: &mut crate::simulation::GameActorConfig,
     report: &Value,
-    static_weapon: Option<Value>,
+    static_weapon: Option<crate::weapons::good_boy::projection::StaticCharge>,
 ) -> Result<Value, String> {
     let attribute = &report["known_attributes"]["ChargeGetEfficiencyBase"];
     let mut exact = receipt(&attribute["receipt"])?;
     if let Some(weapon) = &static_weapon {
-        let bonus: Ratio = serde_json::from_value(weapon["charge_efficiency_bonus"].clone())
-            .map_err(|e| e.to_string())?;
-        exact = exact.add(ExactFraction::from_ratio(bonus)?)?;
+        exact = exact.add(ExactFraction::from_ratio(weapon.bonus)?)?;
     }
     let multiplier = ratio(exact)?;
     let proc = GearProcConfig::ChargeEfficiency { multiplier };
@@ -210,7 +228,7 @@ pub(super) fn project_charge_efficiency(
         "replaced_procs": previous,
     });
     if let Some(weapon) = static_weapon {
-        result["static_weapon"] = weapon;
+        result["static_weapon"] = weapon.report;
     }
     Ok(result)
 }

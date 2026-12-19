@@ -1,7 +1,6 @@
 //! Typed stat provenance from the same native projection that builds the actor.
-use super::{ExactFraction, GameActorStaticStats, Ratio, receipt};
+use super::{ExactFraction, GameActorStaticStats, Ratio, native_fraction};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,24 +34,25 @@ pub struct BuildDecomposition {
     pub defense: ExactFraction,
 }
 
-fn attributes(value: &Value, consumed: &[&str]) -> Result<BTreeMap<String, ExactFraction>, String> {
+fn attributes(
+    value: &BTreeMap<String, ntesim_data::native::Scalar>,
+    consumed: &[&str],
+) -> BTreeMap<String, ExactFraction> {
     value
-        .as_object()
-        .ok_or("missing stat decomposition attributes")?
         .iter()
         .filter(|(id, _)| consumed.contains(&id.as_str()))
-        .map(|(id, value)| Ok((id.clone(), receipt(value)?)))
+        .map(|(id, value)| (id.clone(), native_fraction(*value)))
         .collect()
 }
 
 pub(super) fn project(
-    native: &Value,
+    native: &ntesim_data::stat_projection::Projection,
     authored: &BTreeMap<String, Ratio>,
     character_hp_bonus: Ratio,
     consumed: &[&str],
 ) -> Result<BuildDecomposition, String> {
     let zero = ExactFraction::new(0, 1)?;
-    let sources = &native["stat_sources"];
+    let sources = &native.stat_sources;
     let mut contributions = Vec::new();
     for (key, source) in [
         ("character", StatSource::Character),
@@ -62,7 +62,7 @@ pub(super) fn project(
         ("puka", StatSource::Puka),
     ] {
         if let Some(values) = sources.get(key) {
-            for (attribute_id, amount) in attributes(values, consumed)? {
+            for (attribute_id, amount) in attributes(values, consumed) {
                 contributions.push(StatContribution {
                     source,
                     attribute_id,
@@ -71,7 +71,7 @@ pub(super) fn project(
             }
         }
     }
-    let mut additives = attributes(&sources["additive"], consumed)?;
+    let mut additives = attributes(&sources["additive"], consumed);
     for (name, value) in authored {
         let attribute_id = super::studio_projection::additive_property(name)?;
         let amount = ExactFraction::from_ratio(*value)?;
@@ -112,10 +112,10 @@ pub(super) fn project(
     }
     let report = BuildDecomposition {
         contributions,
-        attributes: attributes(&native["attributes"], consumed)?,
-        atk: receipt(&native["derived"]["atk_receipt"])?,
-        hp: receipt(&native["derived"]["hp_receipt"])?,
-        defense: receipt(&native["derived"]["def_receipt"])?,
+        attributes: attributes(&native.attributes, consumed),
+        atk: native_fraction(native.derived.atk),
+        hp: native_fraction(native.derived.hp),
+        defense: native_fraction(native.derived.defense),
     };
     report.validate()?;
     Ok(report)

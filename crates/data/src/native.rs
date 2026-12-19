@@ -5,7 +5,9 @@ mod curves;
 pub use curves::{constant_curve_receipt, curve_selection_receipt};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Scalar {
+/// Canonical exact non-negative value for data computations and stat projection.
+/// Construction checks the denominator; receipt serialization is a boundary concern.
+pub struct Scalar {
     n: u128,
     d: u128,
 }
@@ -51,6 +53,22 @@ pub(crate) fn decimal<const PLACES: usize>(amount: impl Into<i64>) -> Value {
 }
 
 impl Scalar {
+    /// Construct an exact, non-negative computational value without JSON.
+    pub fn from_parts(numerator: u128, denominator: u128) -> Result<Self, String> {
+        if denominator == 0 {
+            return Err("zero native receipt denominator".into());
+        }
+        Ok(Self::new(numerator, denominator))
+    }
+
+    pub fn numerator(self) -> u128 {
+        self.n
+    }
+
+    pub fn denominator(self) -> u128 {
+        self.d
+    }
+
     pub(crate) fn new(n: u128, d: u128) -> Self {
         let g = gcd(n, d);
         Self { n: n / g, d: d / g }
@@ -134,8 +152,18 @@ impl Scalar {
         Ok(Self::new(n, d))
     }
 
-    pub(crate) fn receipt(self) -> Value {
+    pub fn receipt(self) -> Value {
         json!({"numerator":self.n.to_string(),"denominator":self.d.to_string()})
+    }
+}
+
+impl serde::Serialize for Scalar {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut receipt = serializer.serialize_struct("Scalar", 2)?;
+        receipt.serialize_field("numerator", &self.n.to_string())?;
+        receipt.serialize_field("denominator", &self.d.to_string())?;
+        receipt.end()
     }
 }
 
@@ -237,13 +265,17 @@ impl<'a> Table<'a> {
     }
 
     pub(crate) fn evidence(&self, row: &str) -> Value {
-        let escaped = row.replace('~', "~0").replace('/', "~1");
-        json!({"source_id":format!("table:{}",self.name),"table":self.name,"row":row,"pointer":format!("/rows/{escaped}")})
+        table_evidence(self.name, row)
     }
 
     pub(crate) fn rows(&self) -> &'a serde_json::Map<String, Value> {
         self.rows
     }
+}
+
+pub(crate) fn table_evidence(name: &str, row: &str) -> Value {
+    let escaped = row.replace('~', "~0").replace('/', "~1");
+    json!({"source_id":format!("table:{name}"),"table":name,"row":row,"pointer":format!("/rows/{escaped}")})
 }
 
 pub(crate) fn text<'a>(value: &'a Value, key: &str) -> Result<&'a str, String> {
@@ -334,6 +366,17 @@ pub(crate) fn from_receipt(value: &Value) -> Result<Scalar, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn computational_scalars_check_and_normalize_without_a_transport_round_trip() {
+        assert!(Scalar::from_parts(1, 0).is_err());
+        let value = Scalar::from_parts(6, 8).unwrap();
+        assert_eq!((value.numerator(), value.denominator()), (3, 4));
+        assert_eq!(serde_json::to_value(value).unwrap(), value.receipt());
+        let large = Scalar::from_parts(u128::MAX, 2).unwrap();
+        assert_eq!(from_receipt(&json!(large)).unwrap(), large);
+        assert_eq!(Scalar::from_parts(0, u128::MAX).unwrap(), Scalar::zero());
+    }
 
     #[test]
     fn only_embedded_table_identity_reuses_the_frozen_index() {

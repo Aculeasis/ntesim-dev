@@ -76,11 +76,11 @@ fn project_static_weapon_hp(
     } else {
         None
     };
-    let Some(mut weapon) = static_hp_weapon else {
+    let Some(weapon) = static_hp_weapon else {
         return Ok((None, None));
     };
-    let bonus: Ratio =
-        serde_json::from_value(weapon["hp_bonus"].clone()).map_err(|e| e.to_string())?;
+    let bonus = weapon.bonus;
+    let mut weapon = weapon.report;
     let total_bonus =
         ExactFraction::from_ratio(bonus)?.add(ExactFraction::from_ratio(owner_hp_bonus)?)?;
     let base_hp = receipt(&report["known_attributes"]["HPMaxBase"]["receipt"])?;

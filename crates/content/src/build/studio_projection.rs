@@ -1,5 +1,6 @@
 //! The studio prepares declarations; this shared Rust path owns their stat math.
 use super::*;
+use ntesim_data::native::Scalar;
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -56,6 +57,12 @@ fn exact_receipt(value: Ratio) -> Result<Value, String> {
     Ok(
         json!({"numerator":value.numerator.to_string(), "denominator":value.denominator.to_string()}),
     )
+}
+
+fn additive_scalar(value: ExactFraction) -> Result<Scalar, String> {
+    // Preserve the runner's u64 bounds for each completed passive addition.
+    ratio(value)?;
+    native_scalar(value)
 }
 
 fn native_action_metadata(
@@ -145,7 +152,7 @@ fn native_action_metadata(
 fn project_static_weapon_hp(
     tables: &BTreeMap<String, Value>,
     request: &Request,
-    additives: &mut BTreeMap<String, Value>,
+    additives: &mut BTreeMap<String, Scalar>,
 ) -> Result<Option<Value>, String> {
     let static_hp_weapon = match request.weapon_id.as_deref() {
         Some(weapon_id) => super::weapon_projection::compile_static_hp_weapon(
@@ -161,34 +168,27 @@ fn project_static_weapon_hp(
     if let Some(weapon) = &static_hp_weapon {
         let previous = additives
             .get("HPMaxUp")
-            .map(receipt)
-            .transpose()?
+            .copied()
+            .map(native_fraction)
             .unwrap_or(ExactFraction::new(0, 1)?);
-        let bonus = serde_json::from_value(weapon["hp_bonus"].clone())
-            .map_err(|error| error.to_string())?;
-        let hp_percent = previous.add(ExactFraction::from_ratio(bonus)?)?;
-        additives.insert("HPMaxUp".into(), exact_receipt(ratio(hp_percent)?)?);
+        let hp_percent = previous.add(ExactFraction::from_ratio(weapon.bonus)?)?;
+        additives.insert("HPMaxUp".into(), additive_scalar(hp_percent)?);
     }
-    Ok(static_hp_weapon)
+    Ok(static_hp_weapon.map(|weapon| weapon.report))
 }
 
 fn record_static_weapon_hp(
-    evidence: &mut Value,
+    evidence: &mut Vec<Value>,
     static_hp_weapon: Option<Value>,
-    attributes: &Value,
-    projected: &Value,
-) -> Result<(), String> {
+    projected: &ntesim_data::stat_projection::Projection,
+) {
     if let Some(weapon) = static_hp_weapon {
-        evidence
-            .as_array_mut()
-            .ok_or("native stat evidence must be an array")?
-            .push(json!({
+        evidence.push(json!({
                 "id":"weapon_static_hp_projection", "weapon":weapon,
-                "native_base_hp":attributes["HPMaxBase"],"native_hp_percent":attributes["HPMaxUp"],
-                "projected_hp":projected["derived"]["hp_receipt"]
+                "native_base_hp":projected.attributes["HPMaxBase"],"native_hp_percent":projected.attributes["HPMaxUp"],
+                "projected_hp":projected.derived.hp
             }));
     }
-    Ok(())
 }
 
 // Script spelling, public projection key and native property. The same row
@@ -246,7 +246,7 @@ pub(super) fn additive_property(name: &str) -> Result<&'static str, String> {
 fn project_static_weapon_charge(
     tables: &BTreeMap<String, Value>,
     request: &Request,
-    additives: &mut BTreeMap<String, Value>,
+    additives: &mut BTreeMap<String, Scalar>,
 ) -> Result<Option<Value>, String> {
     let good_boy_charge = crate::weapons::good_boy::projection::static_charge(
         tables,
@@ -257,25 +257,23 @@ fn project_static_weapon_charge(
     if let Some(weapon) = &good_boy_charge {
         let current = additives
             .get("ChargeGetEfficiencyBase")
-            .map(receipt)
-            .transpose()?
+            .copied()
+            .map(native_fraction)
             .unwrap_or(ExactFraction::new(0, 1)?);
-        let bonus: Ratio = serde_json::from_value(weapon["charge_efficiency_bonus"].clone())
-            .map_err(|e| e.to_string())?;
         additives.insert(
             "ChargeGetEfficiencyBase".into(),
-            exact_receipt(ratio(current.add(ExactFraction::from_ratio(bonus)?)?)?)?,
+            additive_scalar(current.add(ExactFraction::from_ratio(weapon.bonus)?)?)?,
         );
     }
-    Ok(good_boy_charge)
+    Ok(good_boy_charge.map(|weapon| weapon.report))
 }
 
 fn project_attributes(
     tables: &BTreeMap<String, Value>,
     request: &Request,
-    additives: BTreeMap<String, Value>,
+    additives: BTreeMap<String, Scalar>,
     puka: Option<u8>,
-) -> Result<Value, String> {
+) -> Result<ntesim_data::stat_projection::Projection, String> {
     let mut overrides = BTreeMap::new();
     for (name, value) in [
         ("AtkBase", request.base_overrides.atk),
@@ -283,13 +281,10 @@ fn project_attributes(
         ("DefBase", request.base_overrides.def),
     ] {
         if let Some(value) = value {
-            overrides.insert(
-                name.into(),
-                json!({"numerator":value.to_string(),"denominator":"1"}),
-            );
+            overrides.insert(name.into(), Scalar::from_parts(u128::from(value), 1)?);
         }
     }
-    ntesim_data::stat_projection::compile(
+    ntesim_data::stat_projection::project(
         tables,
         &ntesim_data::stat_projection::Request {
             character_id: request.character_id.clone(),
@@ -336,13 +331,15 @@ pub(crate) fn project_for_party(
     let mut additives = BTreeMap::new();
     for (name, value) in &request.additive_stats {
         let property = additive_property(name)?;
-        let value = exact_receipt(*value).map_err(|error| {
-            if name == "charge_efficiency" {
-                format!("invalid charge efficiency addition: {error}")
-            } else {
-                error
-            }
-        })?;
+        let value = ExactFraction::from_ratio(*value)
+            .and_then(native_scalar)
+            .map_err(|error| {
+                if name == "charge_efficiency" {
+                    format!("invalid charge efficiency addition: {error}")
+                } else {
+                    error
+                }
+            })?;
         additives.insert(property.into(), value);
     }
     let owner_hp = crate::registry::static_hp(&request.character_id, &request.awakening);
@@ -350,14 +347,12 @@ pub(crate) fn project_for_party(
     if edgar_hp_bonus.numerator != 0 {
         let existing = additives
             .get("HPMaxUp")
-            .map(receipt)
-            .transpose()?
+            .copied()
+            .map(native_fraction)
             .unwrap_or(ExactFraction::new(0, 1)?);
         additives.insert(
             "HPMaxUp".into(),
-            exact_receipt(ratio(
-                existing.add(ExactFraction::from_ratio(edgar_hp_bonus)?)?,
-            )?)?,
+            additive_scalar(existing.add(ExactFraction::from_ratio(edgar_hp_bonus)?)?)?,
         );
     }
     let mut static_hp_evidence = None;
@@ -374,11 +369,11 @@ pub(crate) fn project_for_party(
     {
         let hp_percent_before = additives
             .get("HPMaxUp")
-            .map(receipt)
-            .transpose()?
+            .copied()
+            .map(native_fraction)
             .unwrap_or(ExactFraction::new(0, 1)?);
         let hp_percent_after = hp_percent_before.add(contribution.bonus)?;
-        additives.insert("HPMaxUp".into(), exact_receipt(ratio(hp_percent_after)?)?);
+        additives.insert("HPMaxUp".into(), additive_scalar(hp_percent_after)?);
         let receipt = json!({
             "weapon_id":request.weapon_id,
             "refinement":request.refinement,
@@ -393,61 +388,56 @@ pub(crate) fn project_for_party(
     let static_hp_weapon = project_static_weapon_hp(tables, request, &mut additives)?;
     let good_boy_charge = project_static_weapon_charge(tables, request, &mut additives)?;
     let projected = project_attributes(tables, request, additives, puka)?;
-    let attributes = &projected["attributes"];
-    let attribute = |name: &str| receipt(&attributes[name]);
+    let attributes = &projected.attributes;
+    let attribute = |name: &str| {
+        attributes
+            .get(name)
+            .copied()
+            .map(native_fraction)
+            .ok_or_else(|| format!("required projected attribute missing: {name}"))
+    };
     let optional = |name: &str| match attributes.get(name) {
-        Some(value) => receipt(value),
+        Some(value) => Ok(native_fraction(*value)),
         None => ExactFraction::new(0, 1),
     };
     if !optional("DamageUpNormalBase")?.is_zero() {
         return Err("unsupported studio typed bonus DamageUpNormalBase".into());
     }
     let base = BTreeMap::from([
-        ("atk".into(), integer(&attributes["AtkBase"], "base ATK")?),
-        ("hp".into(), integer(&attributes["HPMaxBase"], "base HP")?),
-        ("def".into(), integer(&attributes["DefBase"], "base DEF")?),
+        ("atk".into(), integral(attribute("AtkBase")?, "base ATK")?),
+        ("hp".into(), integral(attribute("HPMaxBase")?, "base HP")?),
+        ("def".into(), integral(attribute("DefBase")?, "base DEF")?),
     ]);
     let static_stats = super::stats::StaticReceipts::Studio {
         attributes,
-        derived: &projected["derived"],
+        derived: &projected.derived,
         base: &base,
     }
     .project()?;
     let consumed = super::stats::STATIC_ATTRIBUTES;
     let mut unmodeled_attributes = BTreeMap::new();
-    for (name, value) in attributes
-        .as_object()
-        .ok_or("projected attributes missing")?
-    {
-        if !consumed.contains(&name.as_str()) && !receipt(value)?.is_zero() {
-            unmodeled_attributes.insert(name.clone(), value.clone());
+    for (name, value) in attributes {
+        if !consumed.contains(&name.as_str()) && value.numerator() != 0 {
+            unmodeled_attributes.insert(name.clone(), value.receipt());
         }
     }
-    let mut evidence = projected["evidence"].clone();
+    let mut evidence = projected.evidence.clone();
     if let Some(weapon) = good_boy_charge {
-        evidence
-            .as_array_mut()
-            .ok_or("native stat evidence must be an array")?
-            .push(json!({"id":"good_boy_static_charge_projection","weapon":weapon}));
+        evidence.push(json!({"id":"good_boy_static_charge_projection","weapon":weapon}));
     }
-    record_static_weapon_hp(&mut evidence, static_hp_weapon, attributes, &projected)?;
+    record_static_weapon_hp(&mut evidence, static_hp_weapon, &projected);
     if let Some((descriptor, receipt)) = static_hp_evidence {
         let weapon_evidence = json!({
             "id":descriptor.id,
             "native_base_hp":attributes["HPMaxBase"],
             "native_hp_percent":attributes["HPMaxUp"],
-            "projected_hp":projected["derived"]["hp_receipt"],
+            "projected_hp":projected.derived.hp,
             "weapon":receipt,
         });
-        if let Some(items) = evidence.as_array_mut() {
-            items.push(weapon_evidence);
-        } else {
-            return Err("native stat evidence must be an array".into());
-        }
+        evidence.push(weapon_evidence);
     }
     if let Some(owner_hp) = owner_hp {
-        if let Some(items) = evidence.as_array_mut() {
-            items.push(json!({
+        evidence.push(json!({
                 "id":"edgar_a5_max_hp_projection",
                 "awakening":request.awakening,
                 "base_hp":base["hp"],
@@ -457,9 +447,6 @@ pub(crate) fn project_for_party(
                 "final_hp":static_stats.hp,
                 "source":owner_hp.studio_source
             }));
-        } else {
-            return Err("native stat evidence must be an array".into());
-        }
     }
     let charge_efficiency = ratio(attribute("ChargeGetEfficiencyBase")?)?;
     let decomposition = super::decomposition::project(
@@ -490,11 +477,11 @@ pub(crate) fn project_for_party(
             .and_then(|kit| kit.energy_capacity())
         {
             Some(capacity) => capacity,
-            None => integer(&attributes["ChargeMax"], "energy capacity")?,
+            None => integral(attribute("ChargeMax")?, "energy capacity")?,
         },
         charge_efficiency,
         base,
-        evidence,
+        evidence: json!(evidence),
         unmodeled_attributes,
         native_action_metadata,
         public_actions,

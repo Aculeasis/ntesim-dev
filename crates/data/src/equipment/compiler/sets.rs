@@ -3,7 +3,7 @@ pub(crate) fn set_stats(
     tables: &BTreeMap<String, Value>,
     set_id: &str,
     count: u32,
-) -> Result<Value, String> {
+) -> Result<SetProjection, String> {
     if count > 4 {
         return Err("set count must be in 0..=4".into());
     }
@@ -69,7 +69,19 @@ pub(crate) fn set_stats(
         );
         evidence.push(parameter["evidence"].clone());
     }
-    Ok(json!({"set_id":format!("set:{id}"),"set_count":count,
-        "attributes":attributes.iter().map(|(k,v)|(k.clone(),v.receipt())).collect::<BTreeMap<_,_>>(),
-        "contributions":contributions,"buffs":buffs,"evidence":evidence}))
+    Ok(SetProjection {
+        set_id: format!("set:{id}"),
+        attributes,
+        contributions,
+        buffs,
+        evidence,
+    })
+}
+
+pub(crate) struct SetProjection {
+    pub set_id: String,
+    pub attributes: BTreeMap<String, Scalar>,
+    pub contributions: Vec<Value>,
+    pub buffs: Vec<Value>,
+    pub evidence: Vec<Value>,
 }

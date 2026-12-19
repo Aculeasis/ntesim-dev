@@ -65,6 +65,11 @@ pub(crate) fn weapon_wearer_item<'a>(
     Ok(item)
 }
 
+pub(crate) struct StaticHpWeapon {
+    pub bonus: Ratio,
+    pub report: Value,
+}
+
 pub(crate) fn compile_static_hp_weapon(
     tables: &BTreeMap<String, Value>,
     schema_version: u32,
@@ -72,7 +77,7 @@ pub(crate) fn compile_static_hp_weapon(
     character_id: &str,
     weapon_id: &str,
     refinement: u32,
-) -> Result<Option<Value>, String> {
+) -> Result<Option<StaticHpWeapon>, String> {
     let (native_id, label, expected, hp_parameter) =
         if weapon_id.eq_ignore_ascii_case("weapon:fork_yuren") {
             (
@@ -114,8 +119,11 @@ pub(crate) fn compile_static_hp_weapon(
         })
         .unwrap()
         .clone();
-    Ok(Some(json!({"weapon_id":weapon_id,"refinement":refinement,
-        "hp_bonus":bonus,"native_parameter":parameter,"native_parameter_report":native})))
+    Ok(Some(StaticHpWeapon {
+        bonus,
+        report: json!({"weapon_id":weapon_id,"refinement":refinement,
+            "hp_bonus":bonus,"native_parameter":parameter,"native_parameter_report":native}),
+    }))
 }
 
 /// Item-first projections require the wearer's exact group but do not validate

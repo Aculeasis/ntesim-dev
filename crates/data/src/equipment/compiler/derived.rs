@@ -17,6 +17,42 @@ pub(crate) fn derive_stats(
     known_attributes: &BTreeMap<String, Scalar>,
     total_base_atk_scalar: Scalar,
 ) -> Result<Value, String> {
+    Ok(project_derived_stats(known_attributes, total_base_atk_scalar)?.report())
+}
+
+/// Exact computational totals; decimal display values are emitted only in reports.
+#[derive(Debug)]
+pub struct DerivedStats {
+    pub hp: Scalar,
+    pub atk: Scalar,
+    pub defense: Scalar,
+    pub break_intensity: Scalar,
+    pub crit_rate: Scalar,
+    pub crit_damage: Scalar,
+    pub charge_efficiency: Scalar,
+}
+
+impl DerivedStats {
+    pub fn report(&self) -> Value {
+        json!({
+            "hp": self.hp.to_f64(),
+            "atk": self.atk.to_f64(),
+            "def": self.defense.to_f64(),
+            "break_intensity": self.break_intensity.to_f64(),
+            "crit_rate": self.crit_rate.to_f64(),
+            "crit_damage": self.crit_damage.to_f64(),
+            "charge_efficiency": self.charge_efficiency.to_f64(),
+            "hp_receipt": self.hp,
+            "atk_receipt": self.atk,
+            "def_receipt": self.defense,
+        })
+    }
+}
+
+pub(crate) fn project_derived_stats(
+    known_attributes: &BTreeMap<String, Scalar>,
+    total_base_atk_scalar: Scalar,
+) -> Result<DerivedStats, String> {
     let hp_base = required_attribute(known_attributes, "HPMaxBase")?;
     let hp_up = modifier_or_zero(known_attributes, "HPMaxUp");
     let hp_add = modifier_or_zero(known_attributes, "HPMaxAdd");
@@ -44,18 +80,15 @@ pub(crate) fn derive_stats(
     let crit_dmg_derived = required_attribute(known_attributes, "CritDamageBase")?;
     let charge_eff_derived = required_attribute(known_attributes, "ChargeGetEfficiencyBase")?;
 
-    Ok(json!({
-        "hp": hp_derived.to_f64(),
-        "atk": atk_derived.to_f64(),
-        "def": def_derived.to_f64(),
-        "break_intensity": unbal_derived.to_f64(),
-        "crit_rate": crit_rate_derived.to_f64(),
-        "crit_damage": crit_dmg_derived.to_f64(),
-        "charge_efficiency": charge_eff_derived.to_f64(),
-        "hp_receipt": hp_derived.receipt(),
-        "atk_receipt": atk_derived.receipt(),
-        "def_receipt": def_derived.receipt(),
-    }))
+    Ok(DerivedStats {
+        hp: hp_derived,
+        atk: atk_derived,
+        defense: def_derived,
+        break_intensity: unbal_derived,
+        crit_rate: crit_rate_derived,
+        crit_damage: crit_dmg_derived,
+        charge_efficiency: charge_eff_derived,
+    })
 }
 
 #[cfg(test)]

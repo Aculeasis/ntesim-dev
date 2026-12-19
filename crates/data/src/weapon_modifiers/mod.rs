@@ -1,7 +1,7 @@
 //! Exact static values reached by supported weapon level/terminal-stage packs.
 //! Only consumed attack and secondary-stat channels are stored. Unreferenced
 //! upgrade groups and source SortKey fields remain outside the runtime package.
-use crate::native::Table;
+use crate::native::{Scalar, Table, apply_additive_pack, table_evidence};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::OnceLock};
 
@@ -89,8 +89,105 @@ pub fn transport() -> &'static Value {
     })
 }
 
-pub(crate) fn table(tables: &BTreeMap<String, Value>) -> Result<Table<'_>, String> {
+#[cfg(test)]
+fn table(tables: &BTreeMap<String, Value>) -> Result<Table<'_>, String> {
     Table::with_overlay(tables, OVERLAY_TABLE, TABLE_NAME, transport)
+}
+
+pub(crate) struct ModifierPack {
+    pub id: String,
+    pub attributes: BTreeMap<String, Scalar>,
+    pub modifiers: Value,
+    pub evidence: Value,
+}
+
+pub(crate) fn compile_pack(
+    tables: &BTreeMap<String, Value>,
+    id: &str,
+) -> Result<ModifierPack, String> {
+    if let Some(value) = tables.get(OVERLAY_TABLE) {
+        let table = Table::new(OVERLAY_TABLE, value)?;
+        let (id, row) = table.lookup(id)?;
+        let mut attributes = BTreeMap::new();
+        apply_additive_pack(&mut attributes, row)?;
+        return Ok(ModifierPack {
+            id: id.into(),
+            attributes,
+            modifiers: row["ModifyData"].clone(),
+            evidence: table.evidence(id),
+        });
+    }
+
+    let missing = || format!("missing native constant row {TABLE_NAME}:{id}");
+    let (prefix, coordinate) = id.rsplit_once('_').ok_or_else(missing)?;
+    let coordinate = coordinate.to_ascii_lowercase();
+    let (canonical, values) = if let Some(level) = coordinate.strip_prefix("lv") {
+        let level = level.parse::<usize>().map_err(|_| missing())?;
+        let group = levels::GROUPS
+            .iter()
+            .find(|group| group.prefix.eq_ignore_ascii_case(prefix))
+            .ok_or_else(missing)?;
+        let attack = level
+            .checked_sub(1)
+            .and_then(|index| group.attack.get(index))
+            .filter(|_| coordinate == format!("lv{level}"))
+            .ok_or_else(missing)?;
+        (
+            format!("{}_lv{level}", group.prefix),
+            vec![(
+                "AtkBase",
+                Scalar::new(u128::from(*attack), 1),
+                json!(attack),
+            )],
+        )
+    } else if let Some(stage) = coordinate.strip_prefix("stage") {
+        let stage = stage.parse::<usize>().map_err(|_| missing())?;
+        let group = breakthrough::GROUPS
+            .iter()
+            .find(|group| group.prefix.eq_ignore_ascii_case(prefix))
+            .ok_or_else(missing)?;
+        let attack = group
+            .attack
+            .get(stage)
+            .filter(|_| coordinate == format!("stage{stage}"))
+            .ok_or_else(missing)?;
+        let secondary = group.ten_thousandths[stage];
+        (
+            format!("{}_stage{stage}", group.prefix),
+            vec![
+                (
+                    "AtkBase",
+                    Scalar::new(u128::from(*attack), 1),
+                    json!(attack),
+                ),
+                (
+                    group.secondary.native_key(),
+                    Scalar::new(u128::from(secondary), 10_000),
+                    crate::native::decimal::<4>(secondary),
+                ),
+            ],
+        )
+    } else {
+        return Err(missing());
+    };
+    let attributes = values
+        .iter()
+        .map(|(name, value, _)| ((*name).into(), *value))
+        .collect();
+    // Raw modifier numbers are report evidence, never computational inputs.
+    let modifiers = json!(
+        values
+            .into_iter()
+            .map(|(name, _, value)| modifier(name, value))
+            .collect::<Vec<_>>()
+    );
+    let evidence = table_evidence(TABLE_NAME, &canonical);
+    Ok(ModifierPack {
+        id: canonical,
+        attributes,
+        modifiers,
+        evidence,
+    })
 }
 
 /// Explicit test/research overlay; no absent rows/fields merge with defaults.
@@ -104,6 +201,28 @@ pub fn overlay() -> Value {
 mod tests {
     use super::*;
     use std::collections::BTreeSet;
+
+    #[test]
+    fn typed_pack_projection_matches_every_transport_coordinate() {
+        let tables = BTreeMap::new();
+        for (id, row) in transport()["rows"].as_object().unwrap() {
+            let pack = compile_pack(&tables, &id.to_ascii_uppercase()).unwrap();
+            assert_eq!(pack.id, *id);
+            assert_eq!(pack.modifiers, row["ModifyData"]);
+            assert_eq!(
+                json!(pack.attributes),
+                json!(crate::native::additive_pack_receipts(row).unwrap())
+            );
+        }
+        for id in [
+            "Fork_rank5_1_lv0",
+            "Fork_rank5_1_lv01",
+            "Fork_rank5_1_lv81",
+            "fork_Rose_rank5_stage07",
+        ] {
+            assert!(compile_pack(&tables, id).is_err(), "{id}");
+        }
+    }
 
     #[test]
     fn retained_values_are_exactly_the_reached_level_and_terminal_packs() {

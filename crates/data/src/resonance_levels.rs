@@ -3,7 +3,7 @@
 //! effects. Chiz's source resonance uses a buff rather than SkillLevel entries;
 //! it declares no level additions. Other awakening mechanics belong to owners.
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, sync::OnceLock};
+use std::collections::BTreeMap;
 
 pub const TABLE_NAME: &str = "typed_resonance_levels";
 pub const SOURCE_ID: &str = "table:typed_resonance_levels";
@@ -162,27 +162,28 @@ pub const RESONANCES: &[ResonanceLevels] = &[
 ];
 
 pub fn transport() -> &'static Value {
-    static VALUE: OnceLock<Value> = OnceLock::new();
-    VALUE.get_or_init(|| {
-        let rows = RESONANCES
-            .iter()
-            .map(|row| {
-                let modifications = row
-                    .skills
-                    .iter()
-                    .map(|skill| json!({"SkillName":skill,"SkillLevel":1}))
-                    .collect::<Vec<_>>();
-                (
-                    row.native_id,
-                    json!({"AwakenEffectStructList":[{
-                        "EffectID":"resonance_3","AwakenType":"EAwakenEffect::Awaken_Resonance",
-                        "ModifyDataList":modifications
-                    }]}),
-                )
-            })
-            .collect::<BTreeMap<_, _>>();
-        json!({"schema_version":1,"source_id":SOURCE_ID,"rows":rows})
-    })
+    &crate::skill_levels::frozen::tables()[TABLE_NAME]
+}
+
+pub(crate) fn build_transport() -> Value {
+    let rows = RESONANCES
+        .iter()
+        .map(|row| {
+            let modifications = row
+                .skills
+                .iter()
+                .map(|skill| json!({"SkillName":skill,"SkillLevel":1}))
+                .collect::<Vec<_>>();
+            (
+                row.native_id,
+                json!({"AwakenEffectStructList":[{
+                    "EffectID":"resonance_3","AwakenType":"EAwakenEffect::Awaken_Resonance",
+                    "ModifyDataList":modifications
+                }]}),
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
+    json!({"schema_version":1,"source_id":SOURCE_ID,"rows":rows})
 }
 
 fn overlay_name(native_id: &str) -> String {

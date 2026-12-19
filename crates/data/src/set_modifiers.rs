@@ -116,10 +116,20 @@ pub(crate) fn compile_scalars(
     tables: &BTreeMap<String, Value>,
     pack_id: &str,
 ) -> Result<(BTreeMap<String, Scalar>, Value), String> {
-    let (name, value) = tables
-        .get(OVERLAY_TABLE)
-        .map_or((TABLE_NAME, transport()), |value| (OVERLAY_TABLE, value));
-    let table = Table::new(name, value)?;
+    let Some(value) = tables.get(OVERLAY_TABLE) else {
+        let modifier = MODIFIERS
+            .iter()
+            .find(|modifier| modifier.pack_id.eq_ignore_ascii_case(pack_id))
+            .ok_or_else(|| format!("missing native constant row {TABLE_NAME}:{pack_id}"))?;
+        return Ok((
+            BTreeMap::from([(
+                modifier.attribute.into(),
+                Scalar::new(u128::from(modifier.hundredths), 100),
+            )]),
+            crate::native::table_evidence(TABLE_NAME, modifier.pack_id),
+        ));
+    };
+    let table = Table::new(OVERLAY_TABLE, value)?;
     let (id, row) = table.lookup(pack_id)?;
     let mut attributes = BTreeMap::new();
     apply_additive_pack(&mut attributes, row).map_err(|error| format!("{error}: {id}"))?;

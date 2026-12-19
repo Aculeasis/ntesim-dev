@@ -20,6 +20,7 @@ pub use model::{
 };
 mod receipts;
 pub(crate) use receipts::{integer, nearest_integer, ratio, receipt};
+pub(crate) use receipts::{integral, native_fraction, native_scalar};
 mod stats;
 pub(crate) use stats::{CharacterStaticHp, project_max_hp};
 pub use stats::{element_attribute, project};

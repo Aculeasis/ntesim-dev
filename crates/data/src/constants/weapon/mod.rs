@@ -1,5 +1,5 @@
 //! In-memory native weapon constants; no passive execution or release inference.
-use crate::native::{Scalar, apply_additive_pack, text};
+use crate::native::{Scalar, accumulate_scalar, text};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -20,6 +20,27 @@ pub struct Request {
 /// Caller supplies normalized tables whose evidence integrity was checked by
 /// its loader. This function checks interpretation/schema, never filesystem IO.
 pub fn compile(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Value, String> {
+    Ok(project(tables, request)?.report())
+}
+
+pub(crate) struct Projection {
+    pub weapon_id: String,
+    pub attributes: BTreeMap<String, Scalar>,
+    pub evidence: Vec<Value>,
+    pub selected_refinement_row: String,
+    display_name: Value,
+    rarity: String,
+    weapon_type: String,
+    level: u32,
+    breakthrough: u32,
+    refinement: u32,
+    steps: Vec<Value>,
+}
+
+pub(crate) fn project(
+    tables: &BTreeMap<String, Value>,
+    request: &Request,
+) -> Result<Projection, String> {
     if request.schema_version != 1 || request.content_id != "ntesim-current" {
         return Err("unsupported weapon request schema/package".into());
     }
@@ -48,7 +69,6 @@ pub fn compile(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Va
     }
     let upgrade_table = &crate::weapon_upgrade_levels::table(tables)?;
     let break_table = &crate::weapon_breakthrough::table(tables)?;
-    let modify_table = &crate::weapon_modifiers::table(tables)?;
     let star_table = &crate::weapon_refinements::table(tables)?;
     let (level_id, level) = upgrade_table.lookup(&format!(
         "{}_{}",
@@ -78,12 +98,13 @@ pub fn compile(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Va
             text(breaking, "ModifyPackID")?,
         ),
     ] {
-        let (pack_id, modifier) = modify_table.lookup(pack)?;
-        apply_additive_pack(&mut attributes, modifier)?;
-        let modifiers = &modifier["ModifyData"];
-        steps.push(json!({"kind":kind,"parent_row":parent_id,"modifier_row":pack_id,"modifiers":modifiers}));
+        let modifier = crate::weapon_modifiers::compile_pack(tables, pack)?;
+        for (name, value) in modifier.attributes {
+            accumulate_scalar(&mut attributes, &name, value)?;
+        }
+        steps.push(json!({"kind":kind,"parent_row":parent_id,"modifier_row":modifier.id,"modifiers":modifier.modifiers}));
         evidence.push(parent_table.evidence(parent_id));
-        evidence.push(modify_table.evidence(pack_id));
+        evidence.push(modifier.evidence);
     }
     let (star_id, star) = star_table.lookup(&format!(
         "{}_{}",
@@ -92,22 +113,36 @@ pub fn compile(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Va
     ))?;
     star.as_object().ok_or("weapon refinement row malformed")?;
     evidence.push(star_table.evidence(star_id));
-    let attributes: BTreeMap<_, _> = attributes
-        .into_iter()
-        .map(|(key, value)| (key, value.receipt()))
-        .collect();
-    Ok(json!({
-        "schema_version":1,"kind":"weapon-constants-v1","content_id":request.content_id,
-        "weapon_id":format!("weapon:{item_id}"),"display_name":item["ItemName"]["LocalizedString"],
-        "rarity":text(item,"ItemQuality")?,"weapon_type":text(meta,"ApplyGroupType")?,
-        "level":request.level,"breakthrough":request.breakthrough,"refinement":request.refinement,
-        "attributes":attributes,"attribute_units":"native property units; no percentage conversion or rounding",
-        "arithmetic":"exact normalized JSON decimals","steps":steps,
-        "selected_refinement_row":star_id,"evidence":evidence,
+    Ok(Projection {
+        weapon_id: format!("weapon:{item_id}"),
+        attributes,
+        evidence,
+        selected_refinement_row: star_id.into(),
+        display_name: item["ItemName"]["LocalizedString"].clone(),
+        rarity: text(item, "ItemQuality")?.into(),
+        weapon_type: text(meta, "ApplyGroupType")?.into(),
+        level: request.level,
+        breakthrough: request.breakthrough,
+        refinement: request.refinement,
+        steps,
+    })
+}
+
+impl Projection {
+    pub(crate) fn report(self) -> Value {
+        json!({
+        "schema_version":1,"kind":"weapon-constants-v1","content_id":"ntesim-current",
+        "weapon_id":self.weapon_id,"display_name":self.display_name,
+        "rarity":self.rarity,"weapon_type":self.weapon_type,
+        "level":self.level,"breakthrough":self.breakthrough,"refinement":self.refinement,
+        "attributes":self.attributes,"attribute_units":"native property units; no percentage conversion or rounding",
+        "arithmetic":"exact normalized JSON decimals","steps":self.steps,
+        "selected_refinement_row":self.selected_refinement_row,"evidence":self.evidence,
         "quality":"incomplete","numeric_status":"source_bound_constant_stats",
         "release_status":"unverified","full_build_legality_checked":false,"passive_adapter_complete":false,
         "gaps":["release availability is not established by native tables","passive execution, recipients, triggers and clocks remain unbound","complete character/weapon compatibility and progression legality require the build contract"]
-    }))
+        })
+    }
 }
 
 #[cfg(test)]

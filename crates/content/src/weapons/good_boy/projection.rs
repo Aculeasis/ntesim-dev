@@ -52,12 +52,17 @@ fn parameters(native: &Value) -> Result<WeaponParameters<'_>, String> {
     )
 }
 
+pub(crate) struct StaticCharge {
+    pub bonus: crate::formula::Ratio,
+    pub report: Value,
+}
+
 pub(crate) fn static_charge(
     tables: &BTreeMap<String, Value>,
     content_id: &str,
     weapon_id: Option<&str>,
     tier: u32,
-) -> Result<Option<Value>, String> {
+) -> Result<Option<StaticCharge>, String> {
     let Some(weapon_id) = weapon_id.filter(|id| id.eq_ignore_ascii_case("weapon:fork_mofeikesi"))
     else {
         return Ok(None);
@@ -72,9 +77,10 @@ pub(crate) fn static_charge(
         },
     )?;
     let params = parameters(&native)?;
-    let bonus = params.fraction("buff_mofeikesi_ChargeGetEfficiency")?;
-    Ok(Some(
-        json!({"weapon_id":weapon_id,"refinement":tier,"charge_efficiency_bonus":ratio(bonus)?,
-        "native_parameter_report":native}),
-    ))
+    let bonus = ratio(params.fraction("buff_mofeikesi_ChargeGetEfficiency")?)?;
+    Ok(Some(StaticCharge {
+        bonus,
+        report: json!({"weapon_id":weapon_id,"refinement":tier,"charge_efficiency_bonus":bonus,
+            "native_parameter_report":native}),
+    }))
 }

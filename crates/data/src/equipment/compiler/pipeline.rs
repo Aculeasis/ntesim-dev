@@ -11,14 +11,14 @@ pub fn compile(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Va
         .weapon_level
         .unwrap_or(crate::stat_projection::DEFAULT_WEAPON_LEVEL);
     let weapon_stage = request.weapon_breakthrough.unwrap_or(6);
-    let character = character::compile(&character::Request {
+    let character = character::project(&character::Request {
         schema_version: request.schema_version,
         content_id: request.content_id.clone(),
         character_id: request.character_id.clone(),
         level: char_level,
         breakthrough: char_stage,
     })?;
-    let weapon = weapon::compile(
+    let weapon = weapon::project(
         tables,
         &weapon::Request {
             schema_version: request.schema_version,
@@ -34,33 +34,21 @@ pub fn compile(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Va
     let mut attributes = BTreeMap::new();
     let mut evidence = Vec::new();
     let mut contributions = Vec::new();
-    for (category, source) in [
-        ("character_base", &character),
-        ("weapon_constants", &weapon),
-        ("set", &set),
+    for (category, values, receipts) in [
+        ("character_base", &character.attributes, &character.evidence),
+        ("weapon_constants", &weapon.attributes, &weapon.evidence),
+        ("set", &set.attributes, &set.evidence),
     ] {
-        for (name, value) in source["attributes"]
-            .as_object()
-            .ok_or("source attributes missing")?
-        {
-            accumulate_scalar(&mut attributes, name, from_receipt(value)?)?;
+        for (name, value) in values {
+            accumulate_scalar(&mut attributes, name, *value)?;
         }
-        evidence.extend(
-            source["evidence"]
-                .as_array()
-                .ok_or("source evidence missing")?
-                .clone(),
-        );
+        evidence.extend(receipts.iter().cloned());
         if category != "set" {
-            contributions.push(json!({"category":category,"attributes":source["attributes"],"evidence":source["evidence"]}));
+            contributions
+                .push(json!({"category":category,"attributes":values,"evidence":receipts}));
         }
     }
-    contributions.extend(
-        set["contributions"]
-            .as_array()
-            .ok_or("set contributions missing")?
-            .clone(),
-    );
+    contributions.extend(set.contributions);
     for (name, value) in &request.additive_attributes {
         if !attributes.contains_key(name)
             && !matches!(name.as_str(), "HealUp" | "ShieldEfficiency" | "MagBase")
@@ -78,24 +66,22 @@ pub fn compile(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Va
     contributions
         .push(json!({"category":"authored_stats","attributes":request.additive_attributes}));
     let star = crate::weapon_refinements::table(tables)?;
-    let row = weapon["selected_refinement_row"]
-        .as_str()
-        .ok_or("refinement row missing")?;
+    let row = &weapon.selected_refinement_row;
     let refinement_evidence = star.evidence(row);
     evidence.push(refinement_evidence.clone());
     let base_atk = *attributes.get("AtkBase").ok_or("base ATK missing")?;
     let derived = derive_stats(&attributes, base_atk)?;
     Ok(
         json!({"kind":"static-build-constants-v1","schema_version":1,
-        "character_id":character["character_id"],"character_level":char_level,"character_breakthrough":char_stage,
-        "weapon_id":weapon["weapon_id"],"weapon_level":weapon_level,"weapon_breakthrough":weapon_stage,"weapon_tier":request.weapon_tier,
-        "weapon_group_binding":group,"set_id":set["set_id"],"set_count":request.set_count,
-        "base_atk":base_atk.receipt(),"character_base_atk":character["attributes"]["AtkBase"],"weapon_base_atk":weapon["attributes"]["AtkBase"],
+        "character_id":format!("character:{}",character.definition.native_id),"character_level":char_level,"character_breakthrough":char_stage,
+        "weapon_id":weapon.weapon_id,"weapon_level":weapon_level,"weapon_breakthrough":weapon_stage,"weapon_tier":request.weapon_tier,
+        "weapon_group_binding":group,"set_id":set.set_id,"set_count":request.set_count,
+        "base_atk":base_atk,"character_base_atk":character.attributes["AtkBase"],"weapon_base_atk":weapon.attributes["AtkBase"],
         "known_attributes":attributes.iter().map(|(k,v)|(k.clone(),json!({"receipt":v.receipt(),"value":v.to_f64()}))).collect::<BTreeMap<_,_>>(),
-        "known_derived_stats":derived,"contributions":contributions,"unresolved_set_buffs":set["buffs"],
-        "weapon_refinement_binding":{"row":weapon["selected_refinement_row"],"refinement":request.weapon_tier,"evidence":[refinement_evidence],"passive_execution_validated":false},
+        "known_derived_stats":derived,"contributions":contributions,"unresolved_set_buffs":set.buffs,
+        "weapon_refinement_binding":{"row":weapon.selected_refinement_row,"refinement":request.weapon_tier,"evidence":[refinement_evidence],"passive_execution_validated":false},
         "status":"INCOMPLETE","quality":"incomplete","combat_adapter_complete":false,"game_dps_computed":false,
-        "unresolved":{"weapon_passive_execution":true,"set_buff_execution":set["buffs"],"character_passive_and_awakening_execution":true},
+        "unresolved":{"weapon_passive_execution":true,"set_buff_execution":set.buffs,"character_passive_and_awakening_execution":true},
         "scope":"Character and weapon constants plus authored console stats and declared 2/4-piece set effects; console geometry and allocation are not modeled",
         "evidence":evidence}),
     )
