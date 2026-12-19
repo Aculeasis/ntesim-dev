@@ -34,7 +34,7 @@ pub(crate) fn qte_coordinate(actor: &GameActorConfig) -> Result<u32, String> {
         actor.character_level,
         actor.character_max_level,
     )?;
-    crate::build::preview_projection::effective_skill_array_index(
+    crate::build::skill_levels::effective_skill_array_index(
         tables,
         &actor.character_id,
         ability,

@@ -24,7 +24,7 @@ class CheckSelectionTests(unittest.TestCase):
             (("tools/pages_deploy.py",), {"python-tests"}, {"rust-tests", "web-tests"}),
             (("tools/studio_build.py",), {"python-tests", "web-tests", "wasm-build"}, {"rust-tests"}),
             (("tools/verifier-paths.txt",), {"python-tests"}, {"rust-tests", "wasm-build", "web-tests"}),
-            (("crates/research/tests/fixtures/profile-variants.csv",), {"rust-tests"}, {"rust-format", "rust-quality", "wasm-build", "web-tests"}),
+            (("crates/research/tests/fixtures/mint-variant.csv",), {"rust-tests"}, {"rust-format", "rust-quality", "wasm-build", "web-tests"}),
             (("presets/research/variants.csv",), {"rust-tests", "native-build", "wasm-build", "wasm-smoke"}, {"web-tests", "native-wasm-parity"}),
             (("crates/content/src/simulation/tests/ordinary_hit_energy.rs",),
              {"rust-tests", "rust-quality", "rust-format"}, {"wasm-build"}),
@@ -131,8 +131,10 @@ class CheckSelectionTests(unittest.TestCase):
         failed = next(item for item in full if item["name"] == "web-tests") | {"exit_code": 1}
         self.assertFalse(checkpoint.covers_check(failed, smoke))
         self.assertIn("target/wasm-bindgen/ntesim_wasm_bg.wasm", checkpoint.artifact_inputs(ROOT, smoke))
-        native = checkpoint.check("oracle:tools/verify_game_runner_cli.py", ["python"])
+        native = checkpoint.check("native-build", ["python"])
         self.assertNotIn("target/wasm-bindgen/ntesim_wasm_bg.wasm", checkpoint.artifact_inputs(ROOT, native))
+        self.assertIn("target/debug/ntesim.exe" if sys.platform == "win32" else "target/debug/ntesim",
+                      checkpoint.artifact_inputs(ROOT, native))
 
     def test_smoke_flags_are_available_without_running_a_full_browser_suite(self):
         result = subprocess.run([sys.executable, str(ROOT / "tools/checkpoint.py"), "plan", "--help"],
@@ -182,13 +184,13 @@ class CheckSelectionTests(unittest.TestCase):
     def test_dependency_scopes_keep_unknown_checks_uncached_and_include_new_paths(self):
         files = {name: {"sha256": name} for name in ("crates/core/src/lib.rs", "web/src/App.tsx",
                  "crates/cli/src/main.rs", "crates/wasm/src/lib.rs", ".cargo/config.toml", "tools/wasm_bindings.py",
-                 "docs/NTE_DSL.md", "data/package.json", "crates/research/tests/fixtures/profile-variants.csv", "presets/research/variants.csv", "README.md", "tools/checkpoint.py", "tools/browser_distribution.py", "tools/studio_teams.mts",
+                 "docs/NTE_DSL.md", "data/package.json", "crates/research/tests/fixtures/mint-variant.csv", "presets/research/variants.csv", "README.md", "tools/checkpoint.py", "tools/browser_distribution.py", "tools/studio_teams.mts",
                  "tools/native_distribution.py", "tools/studio_build.py", "tools/pages_deploy.py",
                  ".github/workflows/deploy-pages.yml", "LICENSE", "licenses/pcg32-NOTICE.txt")}
         runtime = checkpoint.check_inputs(checkpoint.check("rust-tests", ["python"]), files)
         self.assertIn("crates/core/src/lib.rs", runtime)
         self.assertIn("data/package.json", runtime)
-        self.assertIn("crates/research/tests/fixtures/profile-variants.csv", runtime)
+        self.assertIn("crates/research/tests/fixtures/mint-variant.csv", runtime)
         self.assertIn("presets/research/variants.csv", runtime)
         self.assertNotIn("web/src/App.tsx", runtime)
         self.assertNotIn("README.md", runtime)
@@ -249,17 +251,16 @@ class CheckSelectionTests(unittest.TestCase):
         self.assertNotIn("crates/research/src/lib.rs", content_inputs)
         self.assertNotIn("crates/cli/src/main.rs", content_inputs)
 
-    def test_oracle_edits_do_not_invalidate_rust_checks_but_do_invalidate_oracles(self):
-        files = {path: {} for path in ("crates/core/src/lib.rs", "tools/verify_zero_kit.py", "tools/cargo.py",
-                                      "tools/rust_quality_reports.py", "tools/quality/rust-quality-baseline.json")}
+    def test_parity_edits_do_not_invalidate_rust_checks_but_do_invalidate_parity(self):
+        files = {path: {} for path in ("crates/core/src/lib.rs", "tools/verify_wasm_parity.py", "tools/cargo.py")}
         for name in ("rust-tests", "rust-quality"):
             inputs = checkpoint.check_inputs(checkpoint.check(name, ["python"]), files)
-            self.assertNotIn("tools/verify_zero_kit.py", inputs)
+            self.assertNotIn("tools/verify_wasm_parity.py", inputs)
             self.assertIn("tools/cargo.py", inputs)
-        inputs = checkpoint.check_inputs(checkpoint.check("oracle:tools/verify_zero_kit.py", ["python"]), files)
-        self.assertIn("tools/verify_zero_kit.py", inputs)
+        inputs = checkpoint.check_inputs(checkpoint.check("native-wasm-parity", ["python"]), files)
+        self.assertIn("tools/verify_wasm_parity.py", inputs)
         browser = checkpoint.check_inputs(checkpoint.check("web-tests", ["node"]), files)
-        self.assertNotIn("tools/verify_zero_kit.py", browser)
+        self.assertNotIn("tools/verify_wasm_parity.py", browser)
         self.assertIn("crates/core/src/lib.rs", browser)
 
 

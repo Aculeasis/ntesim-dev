@@ -1,6 +1,6 @@
 use crate::registry::traits::CharacterKit;
 
-// One executable binding per owner. The historical catalog has a different population.
+// One executable binding per owner. Catalog presence alone does not imply a kit.
 macro_rules! roster {
     ($($id:expr => $variant:ident($state:ty), $owner:ident;)+) => {
         $(impl super::$owner::kit::Kit {

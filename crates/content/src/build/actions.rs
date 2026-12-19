@@ -72,8 +72,7 @@ pub(crate) fn supports_hp_packet(character_id: &str, ability_id: &str, effect_id
 }
 
 /// Compile one selected packet's coefficient from its frozen source row.
-/// Both scenario action projection and historical preview profiling use this
-/// function, so neither path can substitute a manual scalar.
+/// Scenario action projection derives every scaling term from this selected row.
 pub(crate) fn project_native_packet_coefficient(
     tables: &BTreeMap<String, Value>,
     projection: &PacketCoefficientRequest<'_>,

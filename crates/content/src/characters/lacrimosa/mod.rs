@@ -4,7 +4,6 @@ pub(crate) mod dot;
 pub(crate) mod gift;
 pub(crate) mod kit;
 mod parameters;
-pub(crate) mod preview;
 pub(crate) mod skill;
 pub(crate) mod sleep_in;
 pub(crate) mod support;

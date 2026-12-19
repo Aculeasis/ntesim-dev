@@ -19,10 +19,3 @@ pub(crate) fn variants(path: Option<&Path>) -> Result<String, String> {
         None => Ok(ntesim_data::research_inputs::VARIANTS_CSV.to_owned()),
     }
 }
-
-pub(crate) fn conditions(path: Option<&Path>) -> Result<String, String> {
-    match path {
-        Some(path) => fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display())),
-        None => Ok(ntesim_data::research_inputs::CONDITIONS_JSON.to_owned()),
-    }
-}

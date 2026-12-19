@@ -5,7 +5,6 @@ pub(crate) mod harmonics;
 pub(crate) mod kit;
 mod parameters;
 pub(crate) mod plunge;
-pub(crate) mod preview;
 pub(crate) mod riposte;
 pub(crate) mod skill;
 pub(crate) mod staccato;

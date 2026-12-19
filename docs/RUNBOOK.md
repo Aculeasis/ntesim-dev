@@ -58,9 +58,9 @@ A compile failure creates no directory. Partial exports exit 2. Replay verifies 
 
 `max_new_trials` (1–64,000) pauses between trials. Save the returned `checkpoint` as UTF-8 JSON and run `search-scripts REQUEST.json CHECKPOINT.json`. Only `max_new_trials` may change. Resume verifies the ordered prefix, inputs, builds, engine and cumulative budgets. Pauses, budget stops and rejected candidates exit 2.
 
-`pilot` and `acceptance-run` also take an extracted checkpoint after the request. Check `failed_units` before resuming a pilot. Completed failures persist. `verify-tabular` exits 2 even for [documented discrepancies](../openspec/specs/calibration/reference.md#status-and-report-interpretation).
+Historical manual-preview commands (`published-variants`, `built-variants`, `profile-audit`, `search-builds`, `acceptance-spec`, `pilot`, `acceptance-run` and `validate-finalist`) are retired. Author explicit builds and rotations in `.nte`, inspect them with `inspect-script`, and use source batches, comparisons and search instead. No preview defaults or optimized builds are inferred.
 
-For these three commands, the checkpoint file can retain the CLI's indentation. The reader allows 65 MiB excluding JSON whitespace outside strings and 260 MiB on disk. A search's separate `max_receipt_bytes` budget still applies.
+The source search checkpoint file can retain the CLI's indentation. The reader allows 65 MiB excluding JSON whitespace outside strings and 260 MiB on disk. The separate `max_receipt_bytes` budget still applies.
 
 ### Structured research examples
 
@@ -79,6 +79,8 @@ Prefix each command with `target/debug/ntesim`.
 | `batch-game examples/research-crit.json examples/research-game-batch.json` | [Budgeted seed batch](../openspec/specs/research-batches/reference.md) |
 
 `run-game-suite` accepts 1–512 independent requests (16 MiB), returns ordered reports and identifies invalid requests by index. `project-studio-actors` accepts 1–512 requests (4 MiB). For a [live program](../openspec/specs/combat-execution/reference.md) use `run-game-program PROGRAM.json`.
+
+`compositions` and `recommended-gear` retain explicit dataset inventories without inferring executable rotations. `verify-tabular` exits 2 even for [documented discrepancies](../openspec/specs/calibration/reference.md#status-and-report-interpretation).
 
 ## Agent checkpoints
 
@@ -118,7 +120,7 @@ python tools/cargo.py clippy --workspace --all-targets --locked --offline -- -D 
 python tools/check.py -- python tools/python_tests.py
 ```
 
-Use `--verbose` or `cache/tool-logs/` for full output. The Python runner isolates files and accepts `--pattern test_agent_checkpoint.py`. `python tools/ntetool.py verify --list` permits empty discovery. Executing an empty suite fails. For kits and weapons use the suggested Rust tests.
+Use `--verbose` or `cache/tool-logs/` for full output. The Python runner isolates files and accepts `--pattern test_agent_checkpoint.py`. `python tools/ntetool.py verify --list` lists maintained verifiers; select by name or `--filter REGEX`. Selected verifiers run serially and an empty execution fails. Kit and weapon checks run through Rust tests, not verifier categories or owner-specific aliases.
 
 ## Browser and WASM
 

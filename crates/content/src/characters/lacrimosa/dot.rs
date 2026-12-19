@@ -137,7 +137,7 @@ fn normal_coordinate(config: &crate::simulation::GameActorConfig) -> Result<usiz
     let purchased = config
         .talent_levels
         .map_or(config.purchased_skill_level, |levels| levels[0]);
-    let array_index = crate::build::preview_projection::effective_skill_array_index(
+    let array_index = crate::build::skill_levels::effective_skill_array_index(
         ntesim_data::skill_levels::frozen::tables(),
         &config.character_id,
         "GA_Lacrimosa_Melee",

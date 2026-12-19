@@ -41,8 +41,8 @@ pub(crate) use weapon_projection::{
     weapon_seconds_to_us, weapon_wearer_item,
 };
 mod compiler;
-pub mod preview_projection;
 mod public_actions;
+pub(crate) mod skill_levels;
 pub use public_actions::PublicAction;
 pub mod studio;
 mod studio_equipment;

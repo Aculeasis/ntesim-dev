@@ -7,7 +7,6 @@ pub(crate) mod dream;
 pub(crate) mod kit;
 mod parameters;
 pub(crate) mod plunge;
-pub(crate) mod preview;
 pub(crate) mod regression;
 pub(crate) mod resource;
 pub(crate) mod riposte;

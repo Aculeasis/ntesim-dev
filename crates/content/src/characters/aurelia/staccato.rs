@@ -118,7 +118,7 @@ pub(crate) fn handle_staccato_critical_dodge(ctx: &mut CastContext<'_>) -> Resul
             ctx.config.character_level,
             ctx.config.character_max_level,
         )?;
-        let level = crate::build::preview_projection::effective_skill_array_index(
+        let level = crate::build::skill_levels::effective_skill_array_index(
             ntesim_data::skill_levels::frozen::tables(),
             &ctx.config.character_id,
             "GA_Mitsuki_Melee",

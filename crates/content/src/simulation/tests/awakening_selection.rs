@@ -300,7 +300,7 @@ fn selected_effects_are_admitted_for_all_released_owners_without_promoting_kit_c
     for owner in crate::registry::character_descriptors().unwrap() {
         for index in 1..=6 {
             crate::registry::validate_awakening_selection(
-                owner.character_id,
+                &owner.character_id,
                 &ntesim_data::AwakeningSelection::selected([index]).unwrap(),
             )
             .unwrap();

@@ -40,8 +40,8 @@ Reports and manifests for the same operation SHALL derive dataset and execution 
 
 #### Scenario: Custom variant inventory
 - **GIVEN** a valid custom dataset contains one variant and one archetype
-- **WHEN** deliverables and their manifest are generated for that dataset
-- **THEN** both report one variant and one archetype
+- **WHEN** the composition inventory and its CSV are generated for that dataset
+- **THEN** the inventory reports one variant and one archetype and its CSV contains the same ordered compositions
 
 #### Scenario: Mixed execution outcomes
 - **GIVEN** a comparison evaluates a dataset with both completed and failed or unsupported variants

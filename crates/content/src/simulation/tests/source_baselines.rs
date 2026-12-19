@@ -312,7 +312,7 @@ fn source_build_access_reaches_every_weapon_refinement_and_set_threshold() {
         let owner = owners
             .iter()
             .find(|owner| {
-                ntesim_data::character::definition(owner.character_id)
+                ntesim_data::character::definition(&owner.character_id)
                     .unwrap()
                     .weapon_group
                     == weapon.group

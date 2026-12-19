@@ -203,55 +203,12 @@ fn parse_package_command<'a>(
 ) -> Result<Option<CliCommand<'a>>, String> {
     let cmd = match sub_name {
         "studio-build-catalog" => CliCommand::StudioBuildCatalog,
-        "published-variants" => CliCommand::PublishedVariants {
-            input: args.optional("variants"),
-        },
-        "built-variants" => {
-            let first = args.required("variants_or_request")?;
-            let second = args.optional("request");
-            let (csv_path, input) = match second {
-                Some(req) => (Some(first), req),
-                None => (None, first),
-            };
-            CliCommand::BuiltVariants { csv_path, input }
-        }
-        "profile-audit" => CliCommand::ProfileAudit {
-            input: args.optional("variants"),
-        },
         "recommended-gear" => CliCommand::RecommendedGear,
-        "search-builds" => CliCommand::SearchBuilds {
-            input: args.optional("variants"),
-        },
         "compositions" => CliCommand::Compositions {
             variants_csv: args.optional("variants"),
         },
-        "acceptance-spec" => CliCommand::AcceptanceSpec {
-            out_dir: args.optional("output_dir"),
-        },
-        "validate-finalist" => {
-            let first = args.required("variants_or_request")?;
-            let second = args.optional("request");
-            let (variants_csv, input) = match second {
-                Some(req) => (Some(first), req),
-                None => (None, first),
-            };
-            CliCommand::ValidateFinalist {
-                variants_csv,
-                input,
-            }
-        }
         "verify-tabular" => CliCommand::VerifyTabular {
             fixture_path: args.optional("fixture"),
-        },
-        "pilot" => CliCommand::Pilot {
-            input: args.optional("request"),
-            checkpoint: args.optional("checkpoint"),
-        },
-        "acceptance-run" => CliCommand::AcceptanceRun {
-            input: args.optional("request"),
-            checkpoint: args.optional("checkpoint"),
-            variants_csv: args.optional("variants"),
-            conditions_json: args.optional("conditions"),
         },
         _ => return Ok(None),
     };

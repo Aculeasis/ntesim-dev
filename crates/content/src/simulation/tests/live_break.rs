@@ -128,8 +128,7 @@ fn live_break_preserves_rng_and_excludes_dead_contributors_but_retains_off_field
     ally.slot = 1;
     ally.character_id = crate::registry::get_character_descriptor("zero")
         .unwrap()
-        .character_id
-        .into();
+        .character_id;
     request.actors.push(ally);
     request.targets[0]
         .elemental_resistances

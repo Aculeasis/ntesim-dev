@@ -3,7 +3,6 @@ pub(crate) mod katana;
 pub(crate) mod kit;
 mod parameters;
 pub(crate) mod plunge;
-pub(crate) mod preview;
 pub(crate) mod replay;
 pub(crate) mod skill;
 pub(crate) mod timepiece;

@@ -8,7 +8,6 @@ pub(crate) mod insight;
 pub(crate) mod kit;
 mod parameters;
 pub(crate) mod phantom;
-pub(crate) mod preview;
 pub(crate) mod resonance;
 pub(crate) mod secondary;
 pub(crate) mod skill;

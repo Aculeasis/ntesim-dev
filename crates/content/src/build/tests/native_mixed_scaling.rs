@@ -117,47 +117,51 @@ fn supported_hp_mixed_projection_preserves_all_three_native_coefficients() {
 }
 
 #[test]
-fn preview_and_purchased_level_projection_keep_mixed_weights_instead_of_an_atk_scalar() {
+fn purchased_level_projection_keeps_mixed_weights_instead_of_an_atk_scalar() {
     let (mut tables, mut scenario, mut policy) = action_fixture();
     let packet = "GE_Player_Mint_Skill1_Damage_New";
     tables.get_mut("DT_SkillDamageData").unwrap()["rows"][packet]["DefRateBaseArray"] =
         json!(vec![0.3; 13]);
-    let preview = super::super::preview_projection::project_preview_action(
+    let level = super::super::skill_levels::effective_skill_level(
         &tables,
-        &super::super::preview_projection::PreviewActionRequest {
+        "character:1019",
+        "GA_Mint019_Skill",
+        8,
+        6,
+        &ntesim_data::AwakeningSelection::prefix(3),
+    )
+    .unwrap();
+    assert_eq!(level["array_index"], 8);
+    let projected = project_native_packet_coefficient(
+        &tables,
+        &PacketCoefficientRequest {
             content_id: "ntesim-current",
             character_id: "character:1019",
             ability_id: "GA_Mint019_Skill",
             damage_effect_id: packet,
-            purchased_skill_level: 8,
-            awakening: ntesim_data::AwakeningSelection::prefix(3),
+            array_index: level["array_index"].as_u64().unwrap() as u32,
+            research_metadata: None,
         },
     )
     .unwrap();
-    assert_eq!(preview["array_index"], 8);
-    assert_eq!(preview["compiled_rate"], json!("1/1"));
+    assert_eq!(projected["array_index"], 8);
+    assert_eq!(projected["compiled_rate"], json!("1/1"));
     assert_eq!(
-        preview["compiled_scaling_stat"]["mixed"]["atk"],
+        projected["compiled_scaling_stat"]["mixed"]["atk"],
         json!("833/500")
     );
     assert_eq!(
-        preview["compiled_scaling_stat"]["mixed"]["def"],
+        projected["compiled_scaling_stat"]["mixed"]["def"],
         json!("3/10")
     );
 
     scenario.actions = vec![scenario.actions[1].clone()];
     policy.policy = ActionProjectionPolicy::NativeSkillLevelV1;
-    let levels = BTreeMap::from([(
-        0,
-        BTreeMap::from([(
-            "GA_Mint019_Skill".into(),
-            json!({"array_index":8,"effective_level":9}),
-        )]),
-    )]);
+    let levels = BTreeMap::from([(0, BTreeMap::from([("GA_Mint019_Skill".into(), level)]))]);
     let receipts = project_actions_with_levels(&tables, &mut scenario, &policy, &levels).unwrap();
     assert_eq!(
         receipts[0]["compiled_scaling_stat"],
-        preview["compiled_scaling_stat"]
+        projected["compiled_scaling_stat"]
     );
     assert_eq!(receipts[0]["compiled_array_index"], 8);
 }

@@ -657,8 +657,7 @@ fn echoes_on_hold_penetration_applies_to_cosmos_break_contribution() {
     teammate.slot = 1;
     teammate.character_id = crate::registry::get_character_descriptor("zero")
         .unwrap()
-        .character_id
-        .into();
+        .character_id;
     teammate.weapon_id.clear();
     teammate.gear_procs.clear();
     req.actors.push(teammate);

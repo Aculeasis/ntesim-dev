@@ -24,41 +24,25 @@ class NtetoolTests(unittest.TestCase):
         with (
             temporary_directory(prefix="ntetool-empty-") as root,
             patch.object(ntetool, "ROOT", Path(root)),
-            patch.object(ntetool, "ThreadPoolExecutor") as pool,
             patch.object(subprocess, "run") as child,
         ):
-            for category, owner in (("kit", "_kit::"), ("weapon", "weapon_critical_cycles")):
-                for cmd in (("verify", category), (f"verify-{category}",)):
-                    with self.subTest(cmd=cmd, mode="list"):
-                        status, stdout, stderr = invoke(*cmd, "--list")
-                        self.assertEqual(status, 0)
-                        self.assertIn("(0)", stdout)
-                        self.assertEqual(stderr, "")
-                    with self.subTest(cmd=cmd, mode="all"):
-                        status, stdout, stderr = invoke(*cmd, "--all")
-                        self.assertEqual(status, 1)
-                        self.assertEqual(stdout, "")
-                        self.assertIn("No checks ran", stderr)
-                        self.assertIn(f"python tools/cargo.py test -p ntesim-content --lib {owner}", stderr)
-                    with self.subTest(cmd=cmd, mode="unknown"):
-                        status, _, stderr = invoke(*cmd, "missing")
-                        self.assertEqual(status, 1)
-                        self.assertIn("Unknown", stderr)
-                        self.assertIn("missing", stderr)
-                        self.assertIn("(none)", stderr)
-            pool.assert_not_called()
+            status, stdout, stderr = invoke("verify", "--list")
+            self.assertEqual((status, stderr), (0, ""))
+            self.assertIn("Discovered 0", stdout)
+            for cmd in (("verify",), ("verify", "--all"), ("verify", "missing")):
+                with self.subTest(cmd=cmd):
+                    status, stdout, stderr = invoke(*cmd)
+                    self.assertEqual((status, stdout), (1, ""))
+                    self.assertIn("No checks ran", stderr)
+                    self.assertIn("--list", stderr)
             child.assert_not_called()
 
     def test_no_matching_verifiers(self):
         with (
             patch.object(ntetool, "discover_verifiers", return_value=[Path("verify_runtime.py")]),
-            patch.object(ntetool, "ThreadPoolExecutor") as pool,
             patch.object(subprocess, "run") as child,
         ):
-            for args, hint in (
-                (("--category", "kits"), "_kit::"),
-                (("--filter", "missing"), "--list"),
-            ):
+            for args in (("--filter", "missing"), ("missing",), ("kit",), ("weapon",)):
                 with self.subTest(args=args):
                     status, stdout, stderr = invoke("verify", *args, "--list")
                     self.assertEqual(status, 0)
@@ -68,20 +52,17 @@ class NtetoolTests(unittest.TestCase):
                     self.assertEqual(status, 1)
                     self.assertEqual(stdout, "")
                     self.assertIn("No checks ran", stderr)
-                    self.assertIn(hint, stderr)
-            pool.assert_not_called()
+                    self.assertIn("--list", stderr)
             child.assert_not_called()
 
     def test_nonempty_suite_propagates_runner_result(self):
-        kit = Path("verify_mint_kit.py")
-        weapon = Path("verify_weapon_groups.py")
-        with patch.object(ntetool, "discover_verifiers", return_value=[kit, weapon]):
+        parity = Path("verify_wasm_parity.py")
+        with patch.object(ntetool, "discover_verifiers", return_value=[parity]):
             for cmd, path, passed, expected in (
-                (("verify", "kit", "--all"), kit, True, 0),
-                (("verify-weapon", "--all"), weapon, False, 1),
-                (("verify", "weapon", "groups"), weapon, True, 0),
-                (("verify-kit", "mint"), kit, False, 1),
-                (("verify", "--filter", "weapon_groups"), weapon, True, 0),
+                (("verify", "--all"), parity, True, 0),
+                (("verify", "wasm_parity"), parity, False, 1),
+                (("verify", "parity"), parity, True, 0),
+                (("verify", "--filter", "WASM"), parity, False, 1),
             ):
                 with self.subTest(cmd=cmd), patch.object(ntetool, "run_single") as runner:
                     runner.return_value = (path, passed, 0.01, "")
@@ -91,13 +72,34 @@ class NtetoolTests(unittest.TestCase):
                     self.assertIn("[PASS]" if passed else "[FAIL]", stdout)
                     self.assertEqual(stderr, "")
 
-    def test_categorize(self):
-        self.assertEqual(ntetool.categorize(Path("verify_mint_kit.py")), "kits")
-        self.assertEqual(ntetool.categorize(Path("verify_bit_game_sources.py")), "sources")
-        self.assertEqual(ntetool.categorize(Path("verify_s1_fixture.py")), "scenarios")
-        self.assertEqual(ntetool.categorize(Path("verify_weapon_cli.py")), "mechanics")
-        self.assertEqual(ntetool.categorize(Path("verify_gear_stats.py")), "mechanics")
-        self.assertEqual(ntetool.categorize(Path("verify_lifecycle_cli.py")), "runtime")
+    def test_retired_aliases_options_and_invalid_filters_do_not_launch_children(self):
+        with patch.object(subprocess, "run") as child:
+            for cmd in (
+                ("verify-kit",), ("verify-weapon",),
+                ("verify", "--category", "kits"), ("verify", "--jobs", "2"),
+                ("verify", "--filter", "["),
+            ):
+                with self.subTest(cmd=cmd), redirect_stderr(StringIO()):
+                    with self.assertRaises(SystemExit) as result:
+                        ntetool.main(list(cmd))
+                    self.assertEqual(result.exception.code, 2)
+            child.assert_not_called()
+
+    def test_serial_suite_keeps_failure_and_fail_fast(self):
+        paths = [Path("verify_first.py"), Path("verify_second.py")]
+        for fail_fast, count in ((False, 2), (True, 1)):
+            with (
+                self.subTest(fail_fast=fail_fast),
+                patch.object(ntetool, "run_single", side_effect=[
+                    (paths[0], False, 0.01, "failure detail"),
+                    (paths[1], True, 0.01, ""),
+                ]) as run,
+                redirect_stdout(StringIO()) as stdout,
+            ):
+                self.assertEqual(ntetool.run_suite(paths, fail_fast=fail_fast), 1)
+                self.assertEqual(run.call_count, count)
+                self.assertEqual([call.args[0] for call in run.call_args_list], paths[:count])
+                self.assertIn("failure detail", stdout.getvalue())
 
     def test_check_file_syntax_valid_and_invalid(self):
         with temporary_directory(prefix='ntetool-syntax-') as tmpdir:

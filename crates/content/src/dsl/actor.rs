@@ -112,7 +112,7 @@ impl ActorDraft {
                 let value = integer(&evaluate(expression, scope, evaluator)?).map_err(at_value)?;
                 let purchased = u32::try_from(value)
                     .map_err(|_| at_value(format!("{label} level exceeds its integer range.")))?;
-                crate::build::preview_projection::effective_skill_array_index(
+                crate::build::skill_levels::effective_skill_array_index(
                     ntesim_data::skill_levels::frozen::tables(),
                     &character_id,
                     ability,

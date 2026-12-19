@@ -9,7 +9,7 @@ fn universal_skill_level_projection_covers_all_twenty_three_characters() {
 
         for (slot, ability) in owner.abilities.iter().enumerate() {
             // Level 1, Breakthrough 0, Awakening 0 -> Effective Level 1, Coordinate 0
-            let a0_receipt = super::preview_projection::effective_skill_level(
+            let a0_receipt = super::skill_levels::effective_skill_level(
                 &tables,
                 &character_id,
                 ability,
@@ -27,7 +27,7 @@ fn universal_skill_level_projection_covers_all_twenty_three_characters() {
             assert_eq!(a0_receipt["resonance"]["applied_bonus"], 0);
 
             // Level 10, Breakthrough 6, Awakening 6 -> Effective Level 10 or 11
-            let a6_receipt = super::preview_projection::effective_skill_level(
+            let a6_receipt = super::skill_levels::effective_skill_level(
                 &tables,
                 &character_id,
                 ability,
@@ -52,7 +52,7 @@ fn universal_skill_level_projection_covers_all_twenty_three_characters() {
 
             // Case insensitivity: lowercase ability resolves to the exact same canonical ability
             let lower_ability = ability.to_ascii_lowercase();
-            let case_receipt = super::preview_projection::effective_skill_level(
+            let case_receipt = super::skill_levels::effective_skill_level(
                 &tables,
                 &character_id,
                 &lower_ability,
@@ -64,7 +64,7 @@ fn universal_skill_level_projection_covers_all_twenty_three_characters() {
             assert_eq!(case_receipt["ability_id"], *ability);
 
             // Level 10 requires breakthrough >= 6; breakthrough 2 must fail
-            let bt_err = super::preview_projection::effective_skill_level(
+            let bt_err = super::skill_levels::effective_skill_level(
                 &tables,
                 &character_id,
                 ability,
@@ -79,7 +79,7 @@ fn universal_skill_level_projection_covers_all_twenty_three_characters() {
             );
 
             // Level 0 out of range
-            let zero_err = super::preview_projection::effective_skill_level(
+            let zero_err = super::skill_levels::effective_skill_level(
                 &tables,
                 &character_id,
                 ability,
@@ -94,7 +94,7 @@ fn universal_skill_level_projection_covers_all_twenty_three_characters() {
             );
 
             // Level 11 out of range
-            let high_err = super::preview_projection::effective_skill_level(
+            let high_err = super::skill_levels::effective_skill_level(
                 &tables,
                 &character_id,
                 ability,
@@ -110,7 +110,7 @@ fn universal_skill_level_projection_covers_all_twenty_three_characters() {
         }
 
         // Unknown ability must fail
-        let unknown_err = super::preview_projection::effective_skill_level(
+        let unknown_err = super::skill_levels::effective_skill_level(
             &tables,
             &character_id,
             "GA_UnknownAbility",

@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub const DEFAULT_VARIANTS_CSV: &str = ntesim_data::research_inputs::VARIANTS_CSV;
-pub const DEFAULT_CONDITIONS_JSON: &str = ntesim_data::research_inputs::CONDITIONS_JSON;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]

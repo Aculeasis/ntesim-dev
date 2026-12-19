@@ -147,7 +147,7 @@ fn project_build_skills(
                 .ok_or("compiled breakthrough missing")?
                 .try_into()
                 .map_err(|_| "breakthrough overflow")?;
-            let skill_receipt = super::preview_projection::effective_skill_level(
+            let skill_receipt = super::skill_levels::effective_skill_level(
                 tables,
                 &actor.character_id,
                 ability,

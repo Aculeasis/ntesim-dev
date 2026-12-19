@@ -202,40 +202,10 @@ fn gameplay_subcommands() -> Vec<Command> {
 fn package_subcommands() -> Vec<Command> {
     vec![
         Command::new("studio-build-catalog").about("Generate catalog for web studio"),
-        Command::new("published-variants")
-            .about("Enumerate published variants")
-            .arg(Arg::new("variants").required(false)),
-        Command::new("built-variants")
-            .about("Enumerate built variants")
-            .arg(Arg::new("variants_or_request").required(true))
-            .arg(Arg::new("request").required(false)),
-        Command::new("profile-audit")
-            .about("Audit character build profiles")
-            .arg(Arg::new("variants").required(false)),
         Command::new("recommended-gear").about("Query recommended gear"),
-        Command::new("search-builds")
-            .about("Search optimal build configurations")
-            .arg(Arg::new("variants").required(false)),
         Command::new("compositions")
             .about("Enumerate valid party compositions")
             .arg(Arg::new("variants").required(false)),
-        Command::new("acceptance-spec")
-            .about("Generate acceptance test specification")
-            .arg(Arg::new("output_dir").required(false)),
-        Command::new("pilot")
-            .about("Run research pilot evaluation")
-            .arg(Arg::new("request").required(false))
-            .arg(Arg::new("checkpoint").required(false)),
-        Command::new("acceptance-run")
-            .about("Execute full research acceptance pipeline")
-            .arg(Arg::new("request").required(false))
-            .arg(Arg::new("checkpoint").required(false))
-            .arg(Arg::new("variants").required(false))
-            .arg(Arg::new("conditions").required(false)),
-        Command::new("validate-finalist")
-            .about("Validate candidate finalist")
-            .arg(Arg::new("variants_or_request").required(true))
-            .arg(Arg::new("request").required(false)),
         Command::new("verify-tabular")
             .about("Verify tabular damage assertions")
             .arg(Arg::new("fixture").required(false)),

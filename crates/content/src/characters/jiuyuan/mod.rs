@@ -3,7 +3,6 @@ pub(crate) mod kit;
 pub(crate) mod normal;
 pub(crate) mod pact;
 mod parameters;
-pub(crate) mod preview;
 pub(crate) mod resource;
 pub(crate) mod skill;
 

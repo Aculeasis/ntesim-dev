@@ -380,7 +380,7 @@ def check_inputs(item, files, root=ROOT):
                  ".cargo/config.toml", "tools/cargo_workspace.py"}
         if name == "rust-quality":
             exact.add("clippy.toml")
-    elif name.startswith("oracle:") or name == "native-wasm-parity":
+    elif name == "native-wasm-parity":
         prefixes = ("crates/", "data/", "examples/", "presets/", "fixtures/", "research/", "reviews/")
         exact = {"Cargo.toml", "Cargo.lock", "rust-toolchain.toml"}
         exact.update(path for path in files if path.startswith("tools/") and path.endswith(".py"))
@@ -406,10 +406,10 @@ def artifact_inputs(root, item):
     native = "target/debug/ntesim.exe" if os.name == "nt" else "target/debug/ntesim"
     name = item["name"]
     names = []
-    if name in ("web-tests", "wasm-smoke", "native-wasm-parity", "native-build", "wasm-build") or name.startswith("oracle:"):
+    if name in ("web-tests", "wasm-smoke", "native-wasm-parity", "native-build", "wasm-build"):
         if name != "wasm-build":
             names.append(native)
-        if name not in ("oracle:tools/verify_game_runner_cli.py", "native-build"):
+        if name != "native-build":
             names.extend(("target/wasm-bindgen/ntesim_wasm_bg.wasm", "target/wasm-bindgen/bindings.js"))
     if name == "native-wasm-parity":
         names.append("cache/reviews/q10-research-batch/pilot-request.json")

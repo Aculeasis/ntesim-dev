@@ -8,7 +8,7 @@ Schema-1 research projections such as `character-stats`, `weapon-stats`, `team-s
 
 ## Research datasets
 
-The [maintained research inputs](../../../presets/research/README.md) define variant, gear and acceptance input formats. Default inputs are embedded in Rust. Operations that accept a custom dataset validate what they read and derive manifests and counts from that input and the actual execution outcomes.
+The [maintained research inputs](../../../presets/research/README.md) define variant and gear inventory formats. Default inputs are embedded in Rust. Operations that accept a custom dataset validate what they read and derive reports and counts from that input and the actual execution outcomes. Executable research uses authored builds and rotations rather than manual preview defaults.
 
 ## Evidence
 

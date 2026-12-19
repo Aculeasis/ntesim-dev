@@ -9,7 +9,6 @@ pub(crate) mod modifiers;
 pub(crate) mod normal;
 mod parameters;
 pub(crate) mod passives;
-pub(crate) mod preview;
 mod profile;
 pub(crate) mod scorch;
 pub(crate) mod secondary;

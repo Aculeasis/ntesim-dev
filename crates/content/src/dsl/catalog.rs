@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 
 pub(super) struct Catalog {
-    characters: BTreeMap<&'static str, &'static str>,
+    characters: BTreeMap<&'static str, String>,
     weapons: BTreeMap<String, String>,
     sets: BTreeMap<String, String>,
 }
@@ -12,7 +12,7 @@ pub(super) struct Catalog {
 impl Catalog {
     pub fn new(tables: &BTreeMap<String, Value>) -> Result<Self, String> {
         let characters = crate::registry::character_descriptors()?
-            .iter()
+            .into_iter()
             .map(|descriptor| (descriptor.slug, descriptor.character_id))
             .collect();
         let weapons = ntesim_data::weapon_definitions::rows(tables)?
@@ -55,7 +55,7 @@ impl Catalog {
 
     pub fn resolve(&self, category: &str, name: &str) -> Result<String, String> {
         match category {
-            "character" => self.characters.get(name).map(|id| (*id).to_owned()),
+            "character" => self.characters.get(name).cloned(),
             "weapon" => self.weapons.get(name).cloned(),
             "cartridge" => self.sets.get(name).cloned(),
             _ => return Err(format!("Unknown catalog category '{category}'.")),

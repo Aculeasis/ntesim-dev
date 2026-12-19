@@ -43,7 +43,7 @@ pub fn parse_published_variants_csv(csv_content: &str) -> Result<Vec<PublishedVa
         ];
 
         for s in &slots {
-            get_character_profile(s)?;
+            ntesim_content::registry::get_character_descriptor(s)?;
         }
 
         let mut set = std::collections::BTreeSet::new();

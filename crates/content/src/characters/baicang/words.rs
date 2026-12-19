@@ -224,7 +224,7 @@ fn resolve_burst_array_index(ctx: &CastContext<'_>) -> Result<u32, String> {
         ctx.config.character_level,
         ctx.config.character_max_level,
     )?;
-    crate::build::preview_projection::effective_skill_array_index(
+    crate::build::skill_levels::effective_skill_array_index(
         ntesim_data::skill_levels::frozen::tables(),
         &ctx.config.character_id,
         "GA_Cang_UltraSkill",

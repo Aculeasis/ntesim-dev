@@ -13,7 +13,7 @@ The [decision records](decisions/README.md) explain the trade-offs behind these 
 | [Research](../crates/research/src/lib.rs) | Trials, comparisons, search, verification and profiling |
 | [CLI](../crates/cli/src/main.rs) and [WASM](../crates/wasm/src/lib.rs) | Native and browser adapters over the same engine |
 
-Python tools prepare inputs and supply independent audits. Keep source URLs in evidence and domain names in runtime interfaces. Character `preview.rs` files retain historical manual inputs. Use the executable roster to determine support.
+Python tools prepare inputs and supply independent audits. Keep source URLs in evidence and domain names in runtime interfaces. Typed character definitions supply ordinary identity and element lookups independently of builds. Use the executable roster to determine support.
 
 ## Content ownership
 
@@ -21,7 +21,7 @@ Implemented character transitions live under `content/src/characters/<character>
 
 The content registry dispatches by stable native IDs. Typed character and equipment state belongs to its adapter. Owners enqueue typed `ContentEvent` callbacks through the runtime context, which assigns the sequence and preserves queue insertion policy. Scenario execution owns admission and hit settlement separately and retains exact packet receipts and quality boundaries.
 
-The [executable roster](../crates/content/src/characters/state.rs) binds a native ID, runtime variant, state storage and kit module in one entry. Lookup and state construction use the same entry. An unknown ID has no kit and starts in generic state. Historical descriptors have a different population.
+The [executable roster](../crates/content/src/characters/state.rs) binds a native ID, runtime variant, state storage and kit module in one entry. Lookup and state construction use the same entry. An unknown ID has no kit and starts in generic state. Catalog descriptors do not establish executable support.
 
 For an ordinary kit, follow [Exe](../crates/content/src/characters/exe/kit.rs). Implement the [kit policies](../crates/content/src/registry/traits.rs) beside its mechanics. Bind shared inputs through `ActionPolicy::inputs`, select actions without mutating state and apply accepted changes in `committed_input`. Keep packet and public timing choices there. `EnergyPolicy` binds hit grants and recipient exceptions. `FieldPolicy` handles transitions. Implement `OwnerState` beside the state for chain resets, clocks and summaries that need no access to the party. Register the module and roster entry. Add explicit validation or event registration only for new ordered work. Exercise the ordinary path with `python tools/cargo.py test -p ntesim-content --locked --offline -- source_normal`.
 
@@ -77,7 +77,7 @@ When adding an owner, gear proc, hit type or damage consumer, audit its random i
 
 Follow the [rolling data policy](../openspec/specs/product-scope/reference.md#rolling-data-policy). Preserve source bytes and attribution. Keep client binaries, archives, recordings and acquisition scripts out of runtime packages. Catalog presence alone establishes neither release nor execution support.
 
-For a new Studio statistic, follow the observation into [Collector](../crates/research/src/trials/studio/mod.rs). Validate the whole seed sequence and its rows before `commit_chunk` changes the time bins or accumulated totals. [Snapshot projections](../crates/research/src/trials/studio/snapshot.rs) read those totals. Exercise invalid rows after a valid prefix and reconcile both time bases with `python tools/cargo.py test -p ntesim-research --locked --offline -- trials::studio`. For ranked experiments, the [acceptance pipeline](../crates/research/src/acceptance/runner/pipeline.rs) restores a verified prefix, screens pending candidates and then evaluates finalists.
+For a new Studio statistic, follow the observation into [Collector](../crates/research/src/trials/studio/mod.rs). Validate the whole seed sequence and its rows before `commit_chunk` changes the time bins or accumulated totals. [Snapshot projections](../crates/research/src/trials/studio/snapshot.rs) read those totals. Exercise invalid rows after a valid prefix and reconcile both time bases with `python tools/cargo.py test -p ntesim-research --locked --offline -- trials::studio`. For ranked experiments, [source search](../crates/research/src/trials/source/search/mod.rs) evaluates authored candidates and restores a verified trial prefix.
 
 ## Browser boundary
 

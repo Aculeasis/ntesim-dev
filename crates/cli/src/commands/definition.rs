@@ -24,14 +24,6 @@ pub(crate) fn tabular_completion(report: Value) -> Result<(Value, bool), String>
     Ok((report, complete))
 }
 
-pub(crate) fn pilot_completion(report: Value) -> Result<(Value, bool), String> {
-    let complete = report["checkpoint"]["is_complete"] == true
-        && report["checkpoint"]["failed_units"]
-            .as_array()
-            .is_some_and(Vec::is_empty);
-    Ok((report, complete))
-}
-
 #[derive(Debug, PartialEq, Eq)]
 pub enum CliCommand<'a> {
     ExportScript {
@@ -162,41 +154,11 @@ pub enum CliCommand<'a> {
         input: &'a str,
         batch: &'a str,
     },
-    PublishedVariants {
-        input: Option<&'a str>,
-    },
-    BuiltVariants {
-        csv_path: Option<&'a str>,
-        input: &'a str,
-    },
-    ProfileAudit {
-        input: Option<&'a str>,
-    },
     RecommendedGear,
-    SearchBuilds {
-        input: Option<&'a str>,
-    },
     Compositions {
         variants_csv: Option<&'a str>,
     },
-    AcceptanceSpec {
-        out_dir: Option<&'a str>,
-    },
-    ValidateFinalist {
-        variants_csv: Option<&'a str>,
-        input: &'a str,
-    },
     VerifyTabular {
         fixture_path: Option<&'a str>,
-    },
-    Pilot {
-        input: Option<&'a str>,
-        checkpoint: Option<&'a str>,
-    },
-    AcceptanceRun {
-        input: Option<&'a str>,
-        checkpoint: Option<&'a str>,
-        variants_csv: Option<&'a str>,
-        conditions_json: Option<&'a str>,
     },
 }

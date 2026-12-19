@@ -97,7 +97,7 @@ fn normal_coordinate(config: &crate::simulation::GameActorConfig) -> Result<u32,
         config.character_level,
         config.character_max_level,
     )?;
-    crate::build::preview_projection::effective_skill_array_index(
+    crate::build::skill_levels::effective_skill_array_index(
         ntesim_data::skill_levels::frozen::tables(),
         &config.character_id,
         "GA_Kuhara_Melee",

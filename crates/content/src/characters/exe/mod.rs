@@ -5,7 +5,6 @@ pub(crate) mod combat;
 pub(crate) mod events;
 pub(crate) mod kit;
 pub(crate) mod passives;
-pub(crate) mod preview;
 pub(crate) mod timing;
 
 pub(crate) const ID: &str = "character:1074";

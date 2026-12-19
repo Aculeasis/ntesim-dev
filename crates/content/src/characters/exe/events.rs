@@ -29,7 +29,7 @@ impl EchoSource {
         let purchased = config
             .talent_levels
             .map_or(config.purchased_skill_level, |terms| terms[0]);
-        let coordinate = crate::build::preview_projection::effective_skill_array_index(
+        let coordinate = crate::build::skill_levels::effective_skill_array_index(
             ntesim_data::skill_levels::frozen::tables(),
             ID,
             MELEE,

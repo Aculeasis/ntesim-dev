@@ -106,15 +106,14 @@ fn help_and_version_use_stdout_and_missing_commands_show_usage_on_stderr() {
     for command in [
         "run-game-program",
         "run-synthetic",
-        "pilot",
-        "acceptance-run",
+        "batch-script",
+        "compare-scripts",
+        "search-scripts",
     ] {
         assert!(help.contains(command));
         assert!(usage.contains(command));
     }
-    for command in ["pilot", "acceptance-run"] {
-        assert!(cli(&[command, "-h"], 0).contains("[request] [checkpoint]"));
-    }
+    assert!(cli(&["search-scripts", "-h"], 0).contains("<request> [checkpoint]"));
     assert!(cli(&["run-game-program", "--help"], 0).contains("<program>"));
     let controls = cli(&["run-script", "--help"], 0);
     for option in [
@@ -129,4 +128,31 @@ fn help_and_version_use_stdout_and_missing_commands_show_usage_on_stderr() {
         cli(&["--version"], 0).trim(),
         concat!("ntesim ", env!("CARGO_PKG_VERSION"))
     );
+}
+
+#[test]
+fn retired_manual_preview_commands_are_not_advertised_or_executed() {
+    let help = cli(&["--help"], 0);
+    for command in [
+        "published-variants",
+        "built-variants",
+        "profile-audit",
+        "search-builds",
+        "acceptance-spec",
+        "pilot",
+        "acceptance-run",
+        "validate-finalist",
+    ] {
+        assert!(!help.contains(command));
+        assert!(cli(&[command], 1).contains("unrecognized subcommand"));
+    }
+    for command in [
+        "compositions",
+        "recommended-gear",
+        "verify-tabular",
+        "batch-game-built",
+    ] {
+        assert!(help.contains(command));
+        assert!(cli(&[command, "--help"], 0).contains("Usage:"));
+    }
 }

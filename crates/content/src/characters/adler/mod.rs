@@ -2,7 +2,6 @@ pub(crate) mod awakenings;
 pub(crate) mod callback;
 pub(crate) mod kit;
 pub(crate) mod plunge;
-pub(crate) mod preview;
 pub(crate) mod righteous_heart;
 pub(crate) mod riposte;
 pub(crate) mod skill;

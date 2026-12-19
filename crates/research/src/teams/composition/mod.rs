@@ -1,4 +1,4 @@
-use crate::published_teams::parse_published_variants_csv;
+use crate::teams::parse_published_variants_csv;
 use ntesim_contracts::{ENGINE_SOURCE_SHA256, ENGINE_VERSION, Quality};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -70,11 +70,8 @@ pub fn enumerate_compositions(
     // Content owns the registry; enumeration consumes the released intersection.
     let mut slug_to_id = BTreeMap::new();
     for descriptor in ntesim_content::registry::character_descriptors()? {
-        if released_char_ids.contains(descriptor.character_id) {
-            slug_to_id.insert(
-                descriptor.slug.to_string(),
-                descriptor.character_id.to_string(),
-            );
+        if released_char_ids.contains(descriptor.character_id.as_str()) {
+            slug_to_id.insert(descriptor.slug.to_string(), descriptor.character_id);
         }
     }
     if slug_to_id.values().collect::<BTreeSet<_>>().len() != released_char_ids.len() {

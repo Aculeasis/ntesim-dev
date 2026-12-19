@@ -143,7 +143,7 @@ fn equipped_break_bonuses_reach_hp_and_danzaburou_uses_one_strongest_same_elemen
         .map(|(slot, d)| {
             let mut actor = template.clone();
             actor.slot = slot;
-            actor.character_id = d.character_id.into();
+            actor.character_id = d.character_id.clone();
             if slot > 0 {
                 actor.weapon_id = "weapon:fork_tuansanlang".into();
                 actor.gear_procs = vec![GearProcConfig::TuansanlangTeam {

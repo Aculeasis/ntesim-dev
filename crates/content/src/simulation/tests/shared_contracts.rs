@@ -655,7 +655,7 @@ fn team_buff_damage_uses_each_recipients_base_atk_in_actual_execution() {
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
         let mut recipient = req.actors[0].clone();
         recipient.slot = 1;
-        recipient.character_id = descriptor.character_id.into();
+        recipient.character_id = descriptor.character_id;
         recipient.awakening = ntesim_data::AwakeningSelection::prefix(0);
         recipient.static_stats.atk = Ratio {
             numerator: 1000,
