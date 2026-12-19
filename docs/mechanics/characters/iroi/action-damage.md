@@ -10,36 +10,36 @@ Healing uses Iroi’s live final ATK and the native talent ratio. Outgoing and i
 
 ## Damage packets
 
-The October 19 model combines source values and tested assumptions. Reuse `DT_SkillDamageData`, `DT_OneiroiEffectFigure`, original/supplement `GA_Oneiroi_*`, `GA_Sheep_*`, `OneiroiLogicObj`, repaired projectiles and damage-trigger maps already investigated in this card, and permanent owner inputs (optional `iroi.json`). Full 13-level coefficient arrays are the source rows, effective talent minus one; displayed samples are **levels 1 /8 /9**. All selected outgoing damage is **Anima**, ordinary crit/DEF/RES and source category. Actual player attacks and A2 assists use **live Iroi finalATK**. Regression lamb Skill1/2 and lamb Support use **Iroi baseATK** (character+weapon, before ATK%/flat), while inheriting her live crit/bonuses/DEF-ignore/RES policy and source identity; a separate represented ally identity identifies Regression, not that ally's weapon/talent multipliers. This selected stat-inheritance inference follows the explicit current kit's “Base ATK Ratio” and [Regression review](https://neverness.app), superseding the ambiguous “inherit stats” shorthand. The Iroi-leader A4 coefficient helper changes the coefficient, not this base. It does not turn an AI class into an enemy-stat source. Player Support uses its own QTE talent; AI QTE rows have GAName=GA_Oneiroi_Skill and use Iroi Skill talent even though categoryH. Guang/Zhou select switch-element routing; their actual damage row remains Anima, not Cosmos/Incant damage inferred from the suffix.
+The October 19 model combines source values and tested assumptions. Reuse `DT_SkillDamageData`, `DT_OneiroiEffectFigure`, original/supplement `GA_Oneiroi_*`, `GA_Sheep_*`, `OneiroiLogicObj`, repaired projectiles and damage-trigger maps already investigated in this card, and permanent owner inputs (optional `iroi.json`). The [typed packet rows](../../../../crates/data/src/native_damage/oneiroi.rs) use zero-based coordinates (effective talent minus one). All selected outgoing damage is **Anima**, ordinary crit/DEF/RES and source category. Actual player attacks and A2 assists use **live Iroi finalATK**. Regression lamb Skill1/2 and lamb Support use **Iroi baseATK** (character+weapon, before ATK%/flat), while inheriting her live crit/bonuses/DEF-ignore/RES policy and source identity; a separate represented ally identity identifies Regression, not that ally's weapon/talent multipliers. This selected stat-inheritance inference follows the explicit current kit's “Base ATK Ratio” and [Regression review](https://neverness.app), superseding the ambiguous “inherit stats” shorthand. The Iroi-leader A4 coefficient helper changes the coefficient, not this base. It does not turn an AI class into an enemy-stat source. Player Support uses its own QTE talent; AI QTE rows have GAName=GA_Oneiroi_Skill and use Iroi Skill talent even though categoryH. Guang/Zhou select switch-element routing; their actual damage row remains Anima, not Cosmos/Incant damage inferred from the suffix.
 
-| Damage suffix after `GE_Player_Oneiroi_` | Full action multiplicity/category | Coefficient 1 /8 /9 | Raw energy / Cycle / Break per positive packet |
-| --- | --- | --- | --- |
-| Melee1_Damage | 1 Normal1 /A | .760 /1.303 /1.407 | 2.431 /4.048 /.484 |
-| Melee2_Damage | 3 Normal2 /A | .159 /.272 /.294 | .996 /1.659 /.198 each |
-| Melee3_Damage | 8 actor ticks Normal3 /A | .103 /.177 /.191 | .642 /1.069 /.128 each |
-| Melee4_Damage | 1 Normal4 /A | .702 /1.203 /1.299 | 5.525 /9.200 /1.100 |
-| Melee5_Damage | 3 Normal5 /A | .258 /.442 /.478 | 1.989 /3.312 /.396 each |
-| Branch1_Damage | 1 Gun in each Daydream stage /A | .368 /.631 /.681 | .533 /.900 /.100 |
-| Branch2_Damage | 1 Syringe in Daydream2/3 /A | .884 /1.515 /1.636 | 3.300 /2.700 /.700 |
-| Branch3_Damage | 1 Trumpet in Daydream3 /A | .398 /.682 /.737 | .700 /1.100 /.100 |
-| Branch5_Damage | up to 35 actual Lucid Dream shots /A | .237 /.406 /.439 | .766 /.200 /.186 each |
-| AirAttack_Damage | 1 landing /X | .360 /.617 /.666 | 2.300 /3.800 /.500 |
-| PerfectEvadeAttack_Damage | 1 actual Critical Riposte /Z | 1.340 /2.297 /2.480 | 3.400 /5.600 /2.500 |
-| QTE_Damage | 1 actual player Support /H | 2 /3.428 /3.702 | 3.900 /0 /2.500 |
-| Skill_Damage | **1 separate small packet** /E | .0001 /.0001 /.0001 | **10 /0 /0** |
-| Skill_Gun_Damage | 1 /E | 1.500 /2.571 /2.776 | .300 /.500 /.100 |
-| Skill_Syringe_Damage | 7 actor ticks /E | .179 /.307 /.331 | .614 /1.014 /.129 each |
-| Skill_Trumpet_Damage | 1 /E | 1.250 /2.142 /2.314 | .200 /.400 /0 |
-| UltraSkill_Damage | 1 direct initial **Ivory** Burst /Q | 3 /5.141 /5.553 | 0 /0 /1.500 |
-| UltraSkill1_Damage | 1 each admitted dream pulse /Q | .250 /.428 /.463 | 0 /0 /.125 each |
-| GunAI_Skill1_Damage | 1 per Gun Skill1 admission /E | .555 /.951 /1.027 | 0 /0 /0 |
-| GunAI_Skill2_Damage | **5** per Gun Skill2 admission /E | .416 /.713 /.770 | 0 /0 /0 each |
-| SyringeAI_Skill1_Damage | 1 per Syringe Skill1 admission /E | .892 /1.529 /1.651 | 0 /0 /0 |
-| SyringeAI_Skill2_Damage | 1 per Syringe Skill2 admission /E | 1.784 /3.057 /3.302 | 0 /0 /0 |
-| TrumpetAI_Skill1_Damage | 1 per Trumpet Skill1 admission /E | .942 /1.614 /1.744 | 0 /0 /0 |
-| TrumpetAI_Skill2_Damage | 1 per Trumpet Skill2 admission /E | 1.884 /3.229 /3.487 | 0 /0 /0 |
-| GunAI/SyringeAI/TrumpetAI_QTE_Guang_Damage | 1 selected lamb's Cosmos-pair Support /H | 2 /3.428 /3.702 | 3.900 /0 /2.500 |
-| GunAI/SyringeAI/TrumpetAI_QTE_Zhou_Damage | 1 selected lamb's Incant-pair Support /H | 2 /3.428 /3.702 | 3.900 /0 /2.500 |
+| Damage suffix after `GE_Player_Oneiroi_` | Full action multiplicity/category |
+| --- | --- |
+| Melee1_Damage | 1 Normal1 /A |
+| Melee2_Damage | 3 Normal2 /A |
+| Melee3_Damage | 8 actor ticks Normal3 /A |
+| Melee4_Damage | 1 Normal4 /A |
+| Melee5_Damage | 3 Normal5 /A |
+| Branch1_Damage | 1 Gun in each Daydream stage /A |
+| Branch2_Damage | 1 Syringe in Daydream2/3 /A |
+| Branch3_Damage | 1 Trumpet in Daydream3 /A |
+| Branch5_Damage | up to 35 actual Lucid Dream shots /A |
+| AirAttack_Damage | 1 landing /X |
+| PerfectEvadeAttack_Damage | 1 actual Critical Riposte /Z |
+| QTE_Damage | 1 actual player Support /H |
+| Skill_Damage | **1 separate small packet** /E |
+| Skill_Gun_Damage | 1 /E |
+| Skill_Syringe_Damage | 7 actor ticks /E |
+| Skill_Trumpet_Damage | 1 /E |
+| UltraSkill_Damage | 1 direct initial **Ivory** Burst /Q |
+| UltraSkill1_Damage | 1 each admitted dream pulse /Q |
+| GunAI_Skill1_Damage | 1 per Gun Skill1 admission /E |
+| GunAI_Skill2_Damage | **5** per Gun Skill2 admission /E |
+| SyringeAI_Skill1_Damage | 1 per Syringe Skill1 admission /E |
+| SyringeAI_Skill2_Damage | 1 per Syringe Skill2 admission /E |
+| TrumpetAI_Skill1_Damage | 1 per Trumpet Skill1 admission /E |
+| TrumpetAI_Skill2_Damage | 1 per Trumpet Skill2 admission /E |
+| GunAI/SyringeAI/TrumpetAI_QTE_Guang_Damage | 1 selected lamb's Cosmos-pair Support /H |
+| GunAI/SyringeAI/TrumpetAI_QTE_Zhou_Damage | 1 selected lamb's Incant-pair Support /H |
 
 **Normal/Skill corrections:** use original explicitly mapped full Normal16 (1/3/8/1/3), total **6.064 ATK /22.047 energy /36.713 Cycle /4.390 Break at 8**. Supplemental shorter ordinary montage tails omit2_2/2_3 and have halved end lengths, conflicting with both original full notify train and the existing independent 16-packet kit; select original full mapped train, not a merged five-hit Normal2 or a silently truncated chain. Normal3 actor cap 8 includes first delayed contact then seven. Direct Skill has **10**, not historical 9 packets: one bound `PlayerOneiroiSkill` actor carries `.0001ATK/10energy`, alongside1Gun+7Syringe+1Trumpet. The exact native source mapping at `GA_Oneiroi_Skill#/20..23` is an actual producer, so this small packet cannot be dropped because the tooltip rounds its damage away. At 8 total **6.8621 ATK /14.798 energy /7.998 Cycle /1.003 Break**. It remains ordinary fractional damage. The native clock selects effect application for its 10 energy award: at 1000 ATK/half DEF its .05 exact damage rounds to 0 integer HP loss, so requiring positive integer loss would incorrectly erase the explicitly sourced10 Charge. This is a disclosed rounding interpretation of the source carrier, not evidence of a universal zero-damage energy rule. A miss/immune target grants none; area multiplicity never gives 10 per dummy. Displayed9-hit tooltip totals remain the large-hit mask6.862 ATK, not evidence to disable this separate source resource callback.
 
@@ -63,35 +63,30 @@ The October 19 model combines source values and tested assumptions. Reuse `DT_Sk
 
 The October `Oneiroi_Melee1..4` JumpSections contain candidate offsets 466652, 984707, 649691 and 950171 µs, each with a separate 0.01 s trigger delay. The combined rule is unresolved, so the exact ordinary completion boundary remains the chain gate. Adjacent supported inputs use the finite caster clock and retain the existing Moon conditions, Dream release, held branch and bud delivery rules.
 
-The model projects `Oneiroi_*` montage notifies at rate one. Positive contacts apply owner pauses once per packet. Overlaps use the lowest active rate. Spawned actors keep their own clocks.
+The model projects `Oneiroi_*` montage notifies at rate one. Positive contacts apply owner pauses once per packet. Overlaps use the lowest active rate. Spawned actors keep their own clocks. The [consumed profiles](../../../../crates/content/src/characters/iroi/clock/profile.rs) retain delayed pause onset on Normals 4 and 5. Normal 3 supplies a rate without a positive duration and adds no owner pause.
 
-| Contact | Pause duration | Rate | Onset after hit |
-| --- | ---: | ---: | ---: |
-| Normal 1–2 and bound Branch packets | 33 ms | 0.1 | 0 ms |
-| Normal 4–5 | 33 ms | 0.1 | 33 ms |
-| Skill Gun, Syringe and Trumpet | 100 ms | 0.1 | 0 ms |
-| Riposte | 300 ms | 0.01 | 0 ms |
-| QTE | 300 ms | 0.3 | 0 ms |
+The native queued Basic candidates for Normals 1–4 start at
+0.166652 / 0.16803992 / 0.166358 / 0.333504 s, with frame offsets
+18 / 49 / 29 / 37 at 60 Hz and a separate 0.01 s trigger delay.
+The interplay with input buffering is unresolved, so the executable chain
+uses the queued completion boundary. Normal 5 restarts at completion.
+Normal 3's spawned actor can deliver after the next Normal starts.
 
-Normal 3 supplies a rate without a positive duration and adds no owner pause. [Consumed profiles](../../../../crates/content/src/characters/iroi/clock/profile.rs)
-
-| Ordinary action | Local damage or actor-spawn coordinates | Queued next Basic | Any / Skill / Jump / Move windows |
-| --- | --- | --- | --- |
-| Normal1/Entry | .31666666 (entry.316667) | .166652+18/60+.01 | .83611083 /.50732934 /.33359346 /.83611083 |
-| Normal2 | .43333334/.6166667/.8 | .16803992+49/60+.01 | 1.6132702 /1.0399694 /.48438618 /1.6132702 |
-| Normal3 | actor spawn.26877886; first+.2 then+.1*k k0..7 | .166358+29/60+.01 | 1.166324 /.7404267 /.287581 /1.33611 |
-| Normal4 | .41666666 | .333504+37/60+.01 | 1.276495 /.903427 /.43504694 /1.125417 |
-| Normal5 | .5833333/.63353205/.6835176 | 1.0510757 thenNormal1 | 1.0510757 /.87600696 /.6043447 /1.2340395 |
-
-The queued Basic column records candidate asset coordinates. The interaction between `nFrame`, the 0.01 s trigger delay and input buffering is unresolved. The executable Normal chain uses the queued completion boundary. Normal3’s spawned actor can deliver after the next Normal starts.
-
-**Tap Skill:** TriggerCooldown+.24977745, Skill.1+.49879867 produces team heal, self-excluded flatATK and the small resource-bearing damage actor; Skill.4+.49882668 produces Gun actor with first contact+1.2; Syringe actor Skill.2+.55111504 has first contact immediately and six further world+.1 contacts; Trumpet actor Skill.3+.6017753 contacts immediately. Actor cap includes the first contact, no extra immediate hit. Jump+.51978517, Any+.81990474, Move+1.0003724 are caster-montage coordinates and shift under the actually overlapping source intervals. Gun's late contact can occur after caster recovery/switch, with normal off-field source rules. Normalized cast cannot turn all ten damage packets into one coincident hit or charge all their source pauses sequentially. Team healing and small damage precede the later large Gun hit. Cooldown **12 World seconds from native notify**, continuing off field; cancellation before notify uses cancel-CD 3, after notify keeps12; no three-second surcharge on a completed action.
+**Tap Skill:** `TriggerCooldown` starts the cooldown, then `Skill.1` heals the team, grants flat ATK to other allies and requests the small resource-bearing hit. `Skill.4` spawns Gun, `Skill.2` spawns Syringe, and `Skill.3` spawns Trumpet. The [tap Skill schedule](actions.md#tap-skill) explains the independent actor timing and cancellation policy. Syringe's cap includes its immediate contact. Overlapping contact pauses shift the caster's Jump, AnySkill and Move windows while actor timers retain their own cadence. Gun can land after caster recovery or an early switch.
 
 **Held Redirect/Transform:** `Skill` montage has Transform section origin2.833333. Select held Transform after the explicit hold condition.3 s rather than also casting the tap packet train; at Transform section admission apply its native**.6 s** switch prohibition and Regression transition. The section's local Any+.2508748, Move+.29112, Jump 0 cannot bypass this separate .6 s switch lock. It still uses the Skill's12 s cooldown on actual committed held activation; no free repeated transformation via an omitted tap cooldown notify. Pressing Basic during a tap Skill can take the distinct Daydream shortcut at `.16798003+39/60+.01` (provided its hold .3 s condition), not an automatic held Redirect conversion. These two holds must remain distinct input intents; already emitted tap actors/heal are not retroactively erased by a later Basic shortcut.
 
 **Daydream/Lucid Dream:** enter Branch costs at section admission, select one charge result: release before source .6→stage 1, [.6,1.2666667)→stage 2, >=1.2666667→stage 3. At full natural charge sourceAtk starts 2.0666666 and Branch.3 tag2.3767512. Early-release result selects BranchAtk1/2/3, whose matching tag is+.3164371/.316437/.316437; Any/Move+.7274019/.727402/.727402, Jump+.33393103/.333931/.333931. At any stage Gun damage is its spawned trigger's **+.25** first delay, plus zero modeled flight; Syringe is+**.42**, Trumpet+**.3** from the corresponding tag. These separate delayed actor contacts survive valid subsequent caster actions. Full Branch Any/Move 2.7992926; Jump 0. Shortcut Branch33/Branch333 sends stage 3 tag+1.113241, Any/Move 1.2878278, Jump 0; its queued Lucid Dream transition at 0+76/60+.01 requires the held condition. Ordinary full Branch queues Branch5 at 2.0666666+42/60+.01; BranchAtk routes at 0+42/60+.01, all only on explicit renewed Basic hold. Do not emit all charge outcomes from one release or grant free35 shots merely by reaching a third charge.
 
-Lucid Dream finite Branch5/Branch55 shot source offsets are**.66924334,.8344347,1.0041621,1.1686726,1.3344486,1.498395,1.6707207,1.8343519,2.0015106,2.1655326,2.3329568,2.499105,2.6668007,2.8333251,3.0013027,3.168681,3.3337054,3.5011137,3.6656256,3.8329923,4.0017247,4.167952,4.3330874,4.501369,4.669203,4.835725,5.002131,5.16742,5.331114,5.5007176,5.666907,5.8342338,5.9985204,6.169262,6.3331738**, 35 exactly. Each fired projectile has zero modeled flight under the stationary recipient abstraction and its one source pause; next Any/Move is 7.104511 source units. Full connected fire therefore adds 35*.0297=1.0395 caster-clock loss, recovery **8.144011 real seconds**, last shot7.3429738; held release cancels unissued shots immediately and uses the current legal cancel window, never dumps35 at once. Branch5's10 Moon is per section entry, not 10 per shot. Branch55 is its Dream-free alternate source section, same damage/recovery; Dream end does not retroactively charge an already admitted free section, but removes permission for future free admissions.
+[Lucid Dream](../../../../crates/content/src/characters/iroi/clock/held.rs)
+uses the reached 35-shot `Branch5`/`Branch55` train, rounded to microseconds.
+Each projectile settles at launch and applies one caster pause on contact.
+With all shots connected, `35 × 0.0297 = 1.0395` s of lost progress moves
+recovery to 8.144011 s. Releasing hold cancels unissued shots and uses the
+current legal cancel window. `Branch5` spends 10 Moon at section entry.
+`Branch55` has the same damage and recovery, but is free during Dream.
+Dream ending removes permission for future free admissions without charging
+the already admitted section.
 
 **Burst and Dream clocks.** Burst spends 100 energy and starts its 16 s World cooldown at commitment. [Burst events](actions.md#burst) give the heal, damage, switch and recovery coordinates. The direct hit adds no local pause. Dream drain and periodic timers start at [cinematic release](#relative-combat-timer-binding), preserving the full lifetime of carriers installed during setup.
 
@@ -222,11 +217,11 @@ The source clock continues at the queued completion boundary and separates direc
 
 ## Packet bindings and awakening effects
 
-| Ability | Admitted primary | ATK coefficient at talent 1 / 8 / 9 |
-| --- | --- | ---: |
-| `GA_Oneiroi_Melee` | `GE_Player_Oneiroi_Melee1_Damage` | 0.760 / 1.303 / 1.407 |
-| `GA_Oneiroi_Skill` | `GE_Player_Oneiroi_Skill_Gun_Damage` | 1.500 / 2.571 / 2.776 |
-| `GA_Oneiroi_UltraSkill` | `GE_Player_Oneiroi_UltraSkill_Damage` | 3.000 / 5.141 / 5.553 |
+| Ability | Admitted primary |
+| --- | --- |
+| `GA_Oneiroi_Melee` | `GE_Player_Oneiroi_Melee1_Damage` |
+| `GA_Oneiroi_Skill` | `GE_Player_Oneiroi_Skill_Gun_Damage` |
+| `GA_Oneiroi_UltraSkill` | `GE_Player_Oneiroi_UltraSkill_Damage` |
 
 The caller-timed `iroi.skill_nine_packet_train_v1` delivers one Gun, seven Syringe and one Trumpet at the caller impact. Source timing schedules the additional small Skill hit and the individual actors. See [recipients](#recipients) for the Burst cap. The declared Dream and Moon state governs periodic damage and healing.
 

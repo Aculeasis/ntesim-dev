@@ -35,33 +35,11 @@ ten stacks immediately on Redirect Skill and extends Broken on damage from the
 wearer, once per Break Effect. The five `upgradestar_pack_fork_Rose` rows in
 `DT_ForkUpgradeStarDataTable` bind these `CT_ForkBuff` parameters.
 
-| Rank | ATK (`buff_Rose_AtkUp`) | CRIT DMG per stack (`buff_Rose_CritDamageUp`) | Thorn duration (`buff_Rose_CD`) | Broken extension (`buff_Rose_UnbalTime`) |
-| --- | ---: | ---: | ---: | ---: |
-| T1 | 14% | 6% | 3 s | 3 s |
-| T2 | 17.5% | 7.5% | 3 s | 3 s |
-| T3 | 21% | 9% | 3 s | 3 s |
-| T4 | 24.5% | 10.5% | 3 s | 3 s |
-| T5 | 28% | 12% | 3 s | 3 s |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
-## Base stats and scaling
+## Build notes
 
-`DT_ForkUpgradeData` and `DT_ForkBreakthroughData` each select one
-`DT_ForkModifyData` pack. Level 1 starts at 37 base ATK and 9.60% CRIT Rate.
-The table gives the stats at each breakthrough cap.
-
-| Stage | Level cap | Level ATK | Breakthrough ATK | Total base ATK | CRIT Rate (`CritBase`) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 128 | 0 | 128 | 9.60% |
-| 1 | 30 | 176 | 26 | 202 | 12.00% |
-| 2 | 40 | 224 | 51 | 275 | 14.40% |
-| 3 | 50 | 272 | 77 | 349 | 16.80% |
-| 4 | 60 | 320 | 102 | 422 | 19.20% |
-| 5 | 70 | 368 | 128 | 496 | 21.60% |
-| 6 | 80 | 416 | 154 | 570 | 24.00% |
-
-The Arc adds its base ATK to the wearer's base ATK and `CritBase` to the
-wearer's CRIT Rate. A wearer with 600 character base ATK reaches 1,170
-combined base ATK with the maxed Arc. [NTE DB item and tooltip](https://nte-db.pages.dev/en/forks/fork_Rose/)
+[NTE DB item and tooltip](https://nte-db.pages.dev/en/forks/fork_Rose/)
 
 ## Client evidence
 

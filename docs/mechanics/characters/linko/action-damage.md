@@ -83,13 +83,7 @@ The December 2 exports bind `GA_Radio072_Melee` to
 seconds. Normal transitions add the configured frame delay at 60 fps to
 `BP_JumpSection` progress.
 
-| Grounded action | Next Normal | Jump | Redirect | Burst |
-| --- | ---: | ---: | ---: | ---: |
-| Normal 1 | 0.332579 | 0.231121 | 1.017394 | 1.017394 |
-| Normal 2 | 0.682873 | 0.166090 | 0.934875 | 0.934875 |
-| Normal 3 | 0.350593 | 0.168689 | 1.018190 | 1.018190 |
-| Normal 4 | 1.580369 | 0.135418 | 1.497751 | 2.400811 |
-| Normal 5 | Ordinary completion | 0.591212 | 0.754457 | 0.754457 |
+The [grounded timing profile](../../../../crates/content/src/characters/linko/timing.rs) gives every Normal's combo, Jump, Redirect and Burst boundaries. A Normal after stage five uses ordinary completion to restart the chain.
 
 The separate Normal 4 Redirect notify uses `BreakSkill_Skill`. Its broader
 `AnySkill` window opens later. Connected final hits in Normals 1, 3, 4 and 5
@@ -165,19 +159,11 @@ The [simulator ignores these client immunity windows](../../shared/incoming-dama
 ## Resources and progression
 
 Full-Frequency Pulse has a 12 s cooldown. Oversync costs 100 Ultimate Energy
-and has a 20 s cooldown. Positive ordinary hits use the client's exact
-`ChargeAdd`, `HeterochromeAdd` and `UnbalValue`. Area attacks apply Break
-per target, with one opportunity for their Charge and Cycle.
-
-| Full hit sequence | Raw Charge | Cycle | Break |
-| --- | ---: | ---: | ---: |
-| Five Normal stages | 21.602 | 35.903 | 4.301 |
-| Held Normal | 5.000 | 8.300 | 1.000 |
-| Plunge | 2.800 | 4.600 | 0.600 |
-| Critical Riposte | 6.600 | 11.001 | 2.500 |
-| Skill barrage | 8.400 | 14.099 | 1.700 |
-| Spectral Cross | 5.200 | 0 | 2.500 |
-| Standard ally Synced Strike | 0 | 0 | 2.500 |
+and has a 20 s cooldown. Positive ordinary hits use `ChargeAdd`,
+`HeterochromeAdd` and `UnbalValue` from the
+[typed packet rows](../../../../crates/data/src/native_damage/radio072.rs).
+Area attacks apply Break per target, with one opportunity for their Charge
+and Cycle. Standard ally Synced Strikes apply Break without Charge or Cycle.
 
 An ambush mark gives 15 Cycle when consumed. Awake 6 can add Charge to a
 selected ally's Synced Strike. Oversync's finishing sequence applies 1.425

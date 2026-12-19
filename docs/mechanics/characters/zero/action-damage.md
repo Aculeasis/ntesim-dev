@@ -8,19 +8,10 @@
 
 ## Energy, Esper Cycle and Break
 
-The following totals use the current executable packet multiplicities and
-unmodified resources. Break is per hit recipient, with Break efficiency 1.
-The ultimate energy values are raw, before recipient efficiencies and carry.
-
-| Action | ATK at talent 8 | Raw Ultimate Energy | Esper Cycle | Raw Break |
-| --- | ---: | ---: | ---: | ---: |
-| Five Normal inputs, nine packets | 5.786 | 16.900 | 28.101 | 3.401 |
-| Appraise and Engrave, four packets per recipient | 5.142 | 8.801 | fills to 100 at admission | 1.800 |
-| Extra hit, standard / with A6 | 2.000 / 3.000 | 0 | 0 | 0 |
-| Divide by Zero, seven packets | 8.570 | 0, costs 100 | 0 | 1.501 |
-| Support, two packets | 3.428 | 7.700 | 0 | 2.500 |
-| Critical Riposte | 2.571 | 3.800 | 6.300 | 2.500 |
-| Plunge, before height bonus | 1.114 | 3.300 | 5.400 | 0.700 |
+The [typed packet rows](../../../../crates/data/src/native_damage/female046.rs)
+hold coefficients and raw gauges. Break settles per hit recipient. Divide by
+Zero spends 100 Ultimate Energy and its hits grant Break only. Support grants
+Energy and Break; the Skill's extra hit gives none of the three gauges.
 
 Normal hits use the source `HeterochromeAdd` values and the shared per-owner
 Cycle ledger, including efficiency, fractional carry, cap and overflow.
@@ -29,8 +20,9 @@ Cycle ledger, including efficiency, fractional carry, cap and overflow.
 activation component from `GA_Female051_Skill`, which requests this carrier
 and the A2 energy carrier on activation. Skill fills Zero's own Cycle pool to
 100 on admission, including semantic Hotori replay. The fill preserves prior
-fractional carry. The packet table also lists 14.599 `HeterochromeAdd` for the
-four hits, which the model leaves out because the cast already fills the pool.
+fractional carry. The model leaves out the [native Cycle values for the four
+hits](evidence.md#skill-cycle-values-in-the-client) because the cast already
+fills the pool.
 Eligible outgoing switches pay 100.
 
 Normal, Skill, Support, Critical Riposte and plunge hit energy use the client's `ChargeAdd` data and
@@ -59,15 +51,15 @@ Each armed request uses the [primary-first box limit](../../shared/dummy-targets
 
 ### Follow-up inputs
 
-Source rotations and scheduled source replay use the nominal armed 046 montage
-coordinates. The timings below use each reached
-section's rate-one origin. Native play-rate modifiers and buffered press
+Source rotations and scheduled source replay use the [armed montage
+profile](../../../../crates/content/src/characters/zero/timing.rs) at rate
+one for each reached section. Native play-rate modifiers and buffered press
 arbitration remain unmeasured.
 
-- `BP_JumpSection` connects Normal1–4 at 282772, 482540, 764884 and 750262 µs using the 60-frame convention. The corresponding windows close at 1010043, 1516840, 1761917 and 2510935 µs. After the section window, a Normal restarts through the broad gate. Normal5 restarts at 916762 µs. Skill and Burst use the five AnySkill gates at 998012, 1500388, 1750381, 2497885 and 916762 µs. Jump has separate markers at 281968, 215478, 716334, 634539 and 566360 µs. A Jump during Normal2 can keep the earlier hit and remove the later unissued direct montage request. Dash and direct swap keep the existing completion fallback.
+- `BP_JumpSection` connects Normals 1–4 using the 60-frame convention. After the section window closes, a fresh Normal restarts through the broad gate. Normal 5 also uses that gate to restart. Skill and Burst use AnySkill and Jump has separate markers. A Jump during Normal 2 can keep the earlier hit and remove the later unissued direct montage request. Dash and direct swap keep the completion fallback.
 - Armed Skill uses the 1640747 µs Jump and AnySkill gate for established ability inputs. The direct switch opens at 500000 µs by an explicit simulation assumption. The fourth request spawns `DamageActorFemale051Skill4` through `PlayerFemaleSkill4New` at 1131924 µs. After an admitted early switch, the simulator still schedules the cannon at that request with Zero's original cast and clock. The AnySkill notify and short evade-block carrier do not supply a measured swap time. Native initialization and the cannon's lifetime after a switch remain unmeasured.
 - Burst uses AnySkill and Jump at 4169685 µs. The inherited 051 pause component releases at `Common.EndAbilitySkill`, 4167317 µs, while the separate `BP_CantChangePlayerNS` prohibits switching until 4169965 µs. The switch still requires the team cooldown. All seven modeled damage requests precede these gates. The 1648919 µs floating actor request is separate from those packets.
-- Ordinary front and back Dodge grant Skill at zero. Jump opens at 82544 or 164091 µs and the Burst gate at 383099 or 382701 µs, respectively. In the authored successful Critical Dodge model the current time selects the appropriate PerfectEvade section. It opens Skill at 333716 or 333252 µs, Jump at 82544 or zero, and Burst at 1002075 or 1001267 µs. The `MeleePre` and `Atk` jumps have direction-specific frame, section and delay predicates. Native success timing and the `fDelayTriggerTime` interaction remain unresolved, so the existing Dodge-to-Normal and Dodge-to-Riposte fallback is used. A direct swap after either Dodge keeps its completion policy.
+- Ordinary Dodge allows Skill immediately, with distinct front and back Jump and Burst gates. An authored successful Critical Dodge uses its corresponding `PerfectEvade` section. It has a separate Skill gate; the back section allows Jump immediately. The `MeleePre` and `Atk` jumps have direction-specific frame, section and delay predicates. Native success timing and the `fDelayTriggerTime` interaction remain unresolved, so Dodge-to-Normal and Dodge-to-Riposte retain their completion fallback. A direct swap after either Dodge also uses completion.
 - In the reached `Atk` Riposte section, Skill and Jump open at zero. They can stop the pending 217569 µs `Melee.1` direct request before it is issued. An already due or delivered contact keeps its causal order and grants its ordinary resources. The inherited protection has its own deadline below. The `Melee1` jump and direct swap retain completion because the delay consumer and switch admission have no established earlier binding. Burst still uses AnySkill. A plunge continues to use its authored airtime, the established landing-section input window and the existing per-contact pause; the `AirAttack`/loop entry and landing gates are separate.
 - Unqualified Appear and the separate parry and airborne entry routes are outside the current entry implementation. `Appear` and `Appear_Parry` use inherited selector conditions and different `SwitchRole` and follow-up markers. The armed montage observations do not apply to the unarmed or boss-specific ability variants. No modeled charged or held Zero branch consumes those variants.
 

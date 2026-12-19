@@ -46,7 +46,8 @@ the live cancel windows and A4's eligibility on a miss or zero-HP-loss contact
 still need native observation. The simulator requires positive HP loss for A4
 and then waits for the stage's success marker.
 
-The installed client still ships the 1.5 ATK `GuangXiangFive_Damage` row.
+The installed client still ships the category P `GuangXiangFive_Damage` row:
+1.5 ATK at every inspected talent level and zero Charge, Cycle and Break.
 Gaze and GazeEx each request `Buff_HathorAnger_Gaze_GuangXiang` on application.
 Its gate checks for ordinary Remora on the target and Delay Warning on the
 instigator. The reached carrier grants a tag. The audited chain establishes
@@ -59,24 +60,7 @@ See [Reference guide](https://neverness.app) and [Neverness](https://neverness.a
 
 ### Alternate actions and packet inputs
 
-The existing `DT_SkillDamageData` rows establish native coefficients at talent levels 1 / 8 / 9, categories, and resource channels for Hathor (`GA_Hathor_*`):
-
-| Action / damage row (`GE_Player_Hathor_` prefix) | Native category | Coefficient at levels 1 / 8 / 9 | ChargeAdd / HeterochromeAdd / UnbalValue |
-| --- | --- | --- | --- |
-| Normal chain `Melee1_Damage` .. `Melee5_1_Damage` | A | 0.133–1.099 / 0.228–1.883 / 0.246–2.034 | 0.664–5.505 / 1.105–9.159 / 0.134–1.111 per hit |
-| Branch `Branch_Damage` | A | 2.400 / 4.113 / 4.442 | 12.000 / 20.000 / 2.400 |
-| Plunge `AirAttack_Damage` | X | 1.250 / 2.142 / 2.314 | 6.300 / 10.400 / 1.300 |
-| Critical Riposte `PerfectEvadeAttack_Damage` | Z | 0.680 / 1.165 / 1.259 | 1.717 / 2.851 / 0.859 |
-| Critical Riposte `PerfectEvadeAttack1_Damage` | Z | 1.300 / 2.228 / 2.406 | 3.283 / 5.449 / 1.641 |
-| Support `QTE1_Damage` | H | 0.639 / 1.095 / 1.183 | 2.620 / 0.000 / 0.799 |
-| Support `QTE2_Damage` | H | 1.361 / 2.333 / 2.519 | 5.580 / 0.000 / 1.701 |
-| Skill unheld `Skill1_Damage` (x2) | E | 1.000 / 1.714 / 1.851 | 2.833 / 4.733 / 0.567 |
-| Skill unheld `Skill11_Damage` (x1) | E | 1.000 / 1.714 / 1.851 | 2.833 / 4.733 / 0.567 |
-| Skill variants `Skill1Power`, `Skill2`..`Skill4` | E | 0.102–1.225 / 0.175–2.099 / 0.189–2.267 | 0.250–2.995 / 0.416–4.995 / 0.050–0.596 per hit |
-| Cyclone Strike / Skill2 `Skill5`..`Skill10_Damage` | E | 0.429–3.531 / 0.735–6.052 / 0.794–6.536 | 1.271–5.585 / 2.129–9.308 / 0.257–1.091 per hit |
-| Burst `UltraSkill1_Damage` (x2) | Q | 0.962 / 1.649 / 1.781 | 0.000 / 0.000 / 0.206 |
-| Burst `UltraSkill2_Damage` (x1) | Q | 5.076 / 8.699 / 9.395 | 0.000 / 0.000 / 1.088 |
-| Special / Reaction `GuangXiangFive_Damage` | P | 1.500 / 1.500 / 1.500 | 0.000 / 0.000 / 0.000 |
+The [typed packet rows](../../../../crates/data/src/native_damage/hathor.rs) retain the consumed `DT_SkillDamageData` coefficients, categories and resource inputs. See the [packet bindings](action-damage.md) for action order and multiplicity.
 
 Critical Riposte uses GAName `GA_Hathor_PerfectEvade`, Support QTE uses `GA_Hathor_QTE`. All damage rows deal LAKSHANA damage. Skill delivers 2x `Skill1_Damage` plus 1x `Skill11_Damage`. Burst delivers 2x `UltraSkill1_Damage` plus 1x `UltraSkill2_Damage` and activates Emergency Delivery (+15% ATK, 5 s). Cyclone Strike (`GA_Hathor_Skill2`) delivers multi-hit sequences (`Skill5` through `Skill10`) spending Express Delivery Power.
 

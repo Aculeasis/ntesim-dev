@@ -24,32 +24,7 @@ changes and the native timing of shield consumption remain unresolved.
 `DT_ForkUpgradeStarDataTable` lists the two `CT_ForkBuff` curves as shield,
 then HP. The text displays HP first. Rust binds both by curve name.
 
-| Rank | buff_bowenchanggui_shield | buff_bowenchanggui_HP |
-| --- | --- | --- |
-| T1 | 10.00% | 10.00% |
-| T2 | 12.00% | 12.00% |
-| T3 | 14.00% | 14.00% |
-| T4 | 16.00% | 16.00% |
-| T5 | 18.00% | 18.00% |
-
-## Base stats and scaling
-
-`DT_ForkUpgradeData` binds `upgrade_pack_Fork_rank4_3` to level ATK modifiers.
-Lv 1 starts at 25 base ATK. `DT_ForkBreakthroughData` binds
-`Breakthrough_pack_fork_yuren` to the stage modifiers in `DT_ForkModifyData`.
-The table shows each stage at its level cap.
-
-| Stage | Level cap | Level ATK | Stage ATK | Total base ATK | DEF |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 88 | 0 | 88 | 21.00% |
-| 1 | 30 | 121 | 18 | 139 | 26.25% |
-| 2 | 40 | 154 | 36 | 190 | 31.50% |
-| 3 | 50 | 187 | 54 | 241 | 36.75% |
-| 4 | 60 | 220 | 72 | 292 | 42.00% |
-| 5 | 70 | 253 | 90 | 343 | 47.25% |
-| 6 | 80 | 286 | 109 | 395 | 52.50% |
-
-A character with 600 base ATK and a maxed Umbrella has 995 combined base ATK.
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

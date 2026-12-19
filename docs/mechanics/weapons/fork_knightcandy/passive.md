@@ -25,30 +25,7 @@ Callback order, world-clock mapping and off-field attribution remain modeled.
 `DT_ForkUpgradeStarDataTable` binds `Buff_Fork_KnightCandy_Lv1` through `Lv5`
 and the two curves in `CT_ForkBuff`.
 
-| Rank | CRIT DMG per stack (`buff_KnightCandy_CritDamageUp`) | Stack duration (`buff_KnightCandy_CD`) |
-| --- | --- | --- |
-| T1 | 4.00% | 10 s |
-| T2 | 4.80% | 10 s |
-| T3 | 5.60% | 10 s |
-| T4 | 6.40% | 10 s |
-| T5 | 7.20% | 10 s |
-
-## Base stats and scaling
-
-`DT_ForkUpgradeData` binds levels to `Fork_rank52_1` and
-`DT_ForkBreakthroughData` binds stages to `fork_KnightCandy_rank5` modifiers in
-`DT_ForkModifyData`. Lv 1 starts at 33 base ATK and 11% ATK. The table shows
-each stage at its level cap.
-
-| Stage | Cap | Level ATK | Stage ATK | Total base ATK | ATK% |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 116 | 0 | 116 | 11.00% |
-| 1 | 30 | 160 | 21 | 181 | 13.75% |
-| 2 | 40 | 203 | 43 | 246 | 16.50% |
-| 3 | 50 | 247 | 66 | 313 | 19.25% |
-| 4 | 60 | 290 | 89 | 379 | 22.00% |
-| 5 | 70 | 334 | 112 | 446 | 24.75% |
-| 6 | 80 | 377 | 135 | 512 | 27.50% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

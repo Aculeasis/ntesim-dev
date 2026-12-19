@@ -16,29 +16,9 @@ The native dispatcher, condition-versus-counter ordering and final charge scalin
 
 `DT_ForkUpgradeStarDataTable` binds the corresponding `Buff_Fork_rishi1_Skill` variant and these `CT_ForkBuff` curves. The tooltip grants unconditional ATK and unlocks an Arc that restores Ultimate Energy when the wearer defeats an enemy during Eclipse. The source-language tooltip explicitly identifies the wearer as the killer.
 
-| Rank | ATK (`AtkUp`) | Field (`CD2`) | Energy per defeat (`energy`) | Defeat cap (`stack`) | Arc cooldown (`CD`) |
-| --- | --- | --- | --- | --- | --- |
-| T1 | 30% | 40 s | 6 | 5 | 300 s |
-| T2 | 35% | 40 s | 7 | 5 | 300 s |
-| T3 | 40% | 40 s | 8 | 5 | 300 s |
-| T4 | 45% | 40 s | 9 | 5 | 300 s |
-| T5 | 50% | 40 s | 10 | 5 | 300 s |
-
 Each curve uses the `buff_rishi_` prefix. `Buff_Fork_rishi1_Skill` applies additive `AtkUp` through `Cau_Fork_rishi2`, which selects the rank from the wearer's refinement buff. The bonus joins the base-ATK percentage sum. A wearer with 600 character base ATK has 1,112 combined base ATK with a maxed Day Off. Eclipse alone adds 333.6 ATK at T1 or 556 at T5.
 
-## Base stats and scaling
-
-The level 1 Arc starts at 33 base ATK and 13.20% Charge Efficiency. `DT_ForkUpgradeData` selects the level modifier, and `DT_ForkBreakthroughData` selects the cap and stage modifier. `DT_ForkModifyData` applies both ATK contributions and the stage's `ChargeGetEfficiencyBase` additively.
-
-| Stage | Level cap | Level ATK at cap | Breakthrough ATK | Total base ATK at cap | Charge Efficiency |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 116 | 0 | 116 | 13.20% |
-| 1 | 30 | 160 | 21 | 181 | 16.50% |
-| 2 | 40 | 203 | 43 | 246 | 19.80% |
-| 3 | 50 | 247 | 66 | 313 | 23.10% |
-| 4 | 60 | 290 | 89 | 379 | 26.40% |
-| 5 | 70 | 334 | 112 | 446 | 29.70% |
-| 6 | 80 | 377 | 135 | 512 | 33.00% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

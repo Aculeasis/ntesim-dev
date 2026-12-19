@@ -22,28 +22,7 @@ Native handling of defeated slots and competing carriers remains unresolved.
 `DT_ForkUpgradeStarDataTable` binds `Buff_Fork_Tuansanlang2_Lv1` through `Lv5`
 and the point-valued `CT_ForkBuff` curve `buff_tuansanlang_Unbal`.
 
-| Rank | Break Intensity points |
-| --- | --- |
-| T1 | 70 |
-| T2 | 84 |
-| T3 | 98 |
-| T4 | 112 |
-| T5 | 126 |
-
-## Base stats and scaling
-
-At level 1 the Arc gives 31 base ATK and
-48 Break Intensity points (`UnbalIntensityBase`).
-
-| Stage | Level cap | Level ATK at cap | Breakthrough ATK | Total base ATK at cap | Break Intensity points |
-| --- | --- | --- | --- | --- | --- |
-| 0 | 20 | 108 | 0 | 108 | 48 |
-| 1 | 30 | 149 | 21 | 170 | 60 |
-| 2 | 40 | 189 | 41 | 230 | 72 |
-| 3 | 50 | 230 | 62 | 292 | 84 |
-| 4 | 60 | 270 | 82 | 352 | 96 |
-| 5 | 70 | 311 | 103 | 414 | 108 |
-| 6 | 80 | 351 | 124 | 475 | 120 |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

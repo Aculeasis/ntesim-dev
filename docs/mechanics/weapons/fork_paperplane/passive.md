@@ -24,34 +24,7 @@ Paper Squadron increases the wearer's Anima Redirect Skill and Ultimate DMG.
 `DT_ForkUpgradeStarDataTable` binds each tier to a wearer-local
 `Buff_Fork_PaperPlane_LvN` and the `CT_ForkBuff` curve `buff_PaperPlane_Up`.
 
-| Rank | buff_PaperPlane_Up |
-| --- | --- |
-| T1 | 20.00% |
-| T2 | 23.75% |
-| T3 | 27.50% |
-| T4 | 31.25% |
-| T5 | 35.00% |
-
-## Base stats and scaling
-
-Level 1 starts at 31 Base ATK and 10% ATK. The table shows each breakthrough
-at its level cap.
-
-| Breakthrough | Level cap | Level ATK | Breakthrough ATK | Total Base ATK | ATK bonus |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 108 | 0 | 108 | 10% |
-| 1 | 30 | 149 | 21 | 170 | 12.5% |
-| 2 | 40 | 189 | 41 | 230 | 15% |
-| 3 | 50 | 230 | 62 | 292 | 17.5% |
-| 4 | 60 | 270 | 82 | 352 | 20% |
-| 5 | 70 | 311 | 103 | 414 | 22.5% |
-| 6 | 80 | 351 | 124 | 475 | 25% |
-
-`DT_ForkItemData` binds `upgrade_pack_Fork_rank4_1` and
-`Breakthrough_pack_fork_PaperPlane`. `DT_ForkUpgradeData` and
-`DT_ForkBreakthroughData` select the level `AtkBase` and breakthrough
-`AtkBase`/`AtkUp` modifiers in `DT_ForkModifyData`. A wearer with 600 native
-Base ATK reaches 1,075 Base ATK and gains 25 percentage points of ATK at level 80.
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

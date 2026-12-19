@@ -16,15 +16,7 @@ Repeated in-game checks confirm that Flammae in Unum costs no Ultimate Energy. I
 
 The 12 Malice extras use dynamic coefficients over native zero base arrays. The separate `_Damage_checkLV1` row has empty coefficient arrays and zero Charge, Cycle and Break. The cooldown table confirms 16 s for ordinary Skill and 20 s for transformation Burst. The team Charge table gives each eligible ally 0.6 of the raw packet amount before recipient efficiency. The `blackbird_base` row confirms 1280 HP, 84 ATK, 73 DEF, 100 Charge capacity, and base Charge and Break efficiencies of 1.
 
-| Action | Raw Ultimate Charge | Raw Esper Cycle from hits | Raw Break per surviving target |
-| --- | ---: | ---: | ---: |
-| Ordinary Normal chain (17 packets) | 19.564 | 27.097 | 3.298 |
-| Evolved Normal chain (20 primary packets) | 21.603 | 29.996 | 3.603 |
-| Ordinary Skill (4 packets) | 7.56 | 10.4 | 1.3 |
-| Evolved Skill (4 primary packets) | 5.04 | 7 | 0.8 |
-| Ordinary / evolved Support | 7.56 / 6 | 0 | 2.5 |
-| Coordinated bird | 2 | 3.34 | 0.4 |
-| Transformation Burst / finisher | 0 | 0 | 2.502 / 2.499 |
+The [combat reference](action-damage.md#damage-packets) records the corrected Normal-chain sums and the modeled packet counts.
 
 The ordinary Skill also fills Esper Cycle on admission in the simulator, independently of the target and the four per-hit grants. The captured `Female051_SkillEnergy` curve supplies 100 to the gauge helper. Native callback timing and final gauge settlement remain inferred.
 
@@ -42,19 +34,7 @@ See [Reference guide](https://neverness.app) and [Neverness](https://neverness.a
 
 ### Alternate actions and packet inputs
 
-The existing `DT_SkillDamageData` rows establish native coefficients at talent levels 1 / 8 / 9, categories, and resource channels for Blackbird (`GA_BlackBird_*`):
-
-| Action / damage row (`GE_Player_BlackBird_` prefix) | Native category | Coefficient at levels 1 / 8 / 9 | ChargeAdd / HeterochromeAdd / UnbalValue |
-| --- | --- | --- | --- |
-| Normal chain `Melee1_Damage` .. `Melee5_Damage` | A | 0.237–0.487 / 0.406–0.835 / 0.439–0.901 | 19.564 total / 27.097 total / 3.298 total |
-| Plunge `AirAttack_Damage` | X | 0.476 / 0.816 / 0.881 | 1.680 / 2.300 / 0.300 |
-| Hold branch `Branch1_Damage` | A | 1.139 / 1.952 / 2.108 | 4.080 / 5.600 / 0.700 |
-| Critical Riposte `PerfectEvade_Damage` | Z | 1.275 / 2.185 / 2.360 | 3.000 / 4.200 / 2.500 |
-| Support `QTE_Damage` | H | 2.000 / 3.428 / 3.702 | 7.560 / 0.000 / 2.500 |
-| Skill `Skill_Damage` (4 hits) | E | 1.000 / 1.714 / 1.851 | 1.890 / 2.600 / 0.325 per hit |
-| Skill assist `SkillAssist_Damage` | E | 2.000 / 3.428 / 3.702 | 2.000 / 3.340 / 0.400 |
-| Burst `UltraSkill_Damage` (9 hits) | Q | 0.467 / 0.800 / 0.864 | 0.000 / 0.000 / 0.278 per hit |
-| Evolve Burst `Evolve_UltraSkill_Damage` | Q | 0.900 / 1.542 / 1.666 | 0.000 / 0.000 / 0.357 |
+The [typed packet rows](../../../../crates/data/src/native_damage/blackbird.rs) retain the consumed `DT_SkillDamageData` coefficients, categories and resource inputs. See the [packet bindings](action-damage.md) for action order and multiplicity.
 
 Critical Riposte uses GAName `GA_BlackBird_PerfectEvade`, while Support QTE uses `GA_BlackBird_QTE`. All damage rows deal PSYCHE damage. In Evolve state (`GA_BlackBird_Evolve_*`), distinct attack rows (`Evolve_Melee1..5`, `Evolve_Branch1..2`, `Evolve_AirAttack`, `Evolve_Skill`, `Evolve_UltraSkill`) apply separate coefficients and resource channels.
 

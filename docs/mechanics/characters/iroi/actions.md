@@ -29,13 +29,7 @@ the old Normal gate. See [Iroi's action examples](../../../../crates/content/src
 
 ## Tap Skill
 
-| Montage progress (µs) | Event |
-| ---: | --- |
-| 249777 | Skill cooldown starts |
-| 498799 | Party heal and tiny damage carrier |
-| 498827 | Gun spawns and travels for 1200000 µs |
-| 551115 | Syringe spawns with seven contacts 100000 µs apart |
-| 601775 | Trumpet spawns |
+The [tap Skill schedule](../../../../crates/content/src/characters/iroi/clock/skill.rs) starts cooldown first, then emits the party heal and tiny damage carrier before spawning Gun, Syringe and Trumpet in that order. Gun travels for 1.2 s; Syringe has seven contacts spaced 100 ms apart.
 
 Positive actor contacts pause the player 100000 µs at
 rate .1 once per causal packet; overlapping windows use minimum rate. Already
@@ -64,14 +58,7 @@ Two taps at 0 and 12249777 µs give 20 packets per dummy and 29.596 raw Charge r
 
 ## Burst
 
-| Montage progress (µs) | Event |
-| ---: | --- |
-| 1925956 | One-time heal |
-| 3385389 | Initial Ivory damage |
-| 3764482 | Montage switch restriction ends. The cinematic still blocks switching. |
-| 3882835 | Pulse carrier installed |
-| 4004747 | `Common.EndAbilitySkill` releases the pause |
-| 4015812 | Ordinary recovery |
+The [Burst schedule](../../../../crates/content/src/characters/iroi/clock/burst.rs) heals once, applies the initial Ivory hit, then installs the pulse carrier. The montage switch restriction ends before carrier installation, but switching waits for `Common.EndAbilitySkill` to release the cinematic. Ordinary recovery follows the release.
 
 The 16 s cooldown follows the [shared pause policy](action-damage.md#relative-combat-timer-binding).
 A normal switch must wait for cinematic release at 4,004,747 µs. Subsequent local hitlag does not extend Dream. Each pulse retains the admitted Burst command and talent, samples live stats and follows the [Ivory target cap](action-damage.md#recipients).

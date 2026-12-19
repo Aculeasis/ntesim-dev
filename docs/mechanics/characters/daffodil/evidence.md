@@ -14,18 +14,7 @@ See [Reference guide](https://neverness.app) and [Neverness](https://neverness.a
 
 ### Alternate actions and packet inputs
 
-The existing `DT_SkillDamageData` rows establish native coefficients at talent levels 1 / 8 / 9, categories, and resource channels for Daffodil (`GA_Daffodill_*`):
-
-| Action / damage row (`GE_Player_Daffodill_` prefix) | Native category | Coefficient at levels 1 / 8 / 9 | ChargeAdd / HeterochromeAdd / UnbalValue |
-| --- | --- | --- | --- |
-| Normal chain through Melee5, including Melee6 packets | A | [Per-packet coefficients](action-damage.md#damage-packets) | 19.902 total / 33.196 total / 4.001 total |
-| Plunge `AirAttack_Damage` | X | 0.424 / 0.727 / 0.785 | 2.700 / 4.400 / 0.500 |
-| Branch attacks `Branch1_Damage` .. `Branch7_Damage` | A | 0.096–0.389 / 0.165–0.667 / 0.178–0.720 | 0.594–2.420 / 0.998–4.065 / 0.122–0.496 per hit |
-| Entry attacks `EntryAttack1_Damage` .. `EntryAttack3_Damage` | A | 0.553–0.681 / 0.948–1.167 / 1.024–1.260 | 0.470–0.579 / 0.782–0.962 / 0.097–0.119 per hit |
-| Critical Riposte `PerfectEvadeAttack_Damage` | Z | 1.040 / 1.782 / 1.925 | 2.600 / 4.300 / 2.500 |
-| Support `QTE_Damage` | H | 2.000 / 3.428 / 3.702 | 5.600 / 0.000 / 2.500 |
-| Skill `Skill1_Damage` .. `Skill9_Damage` | E | 0.337–0.911 / 0.578–1.561 / 0.624–1.686 | 0.685–1.853 / 1.134–3.068 / 0.135–0.365 per hit |
-| Burst `UltraSkill1_Damage` .. `UltraSkill6_Damage` | Q | 0.253–2.183 / 0.434–3.741 / 0.468–4.041 | 0.000 / 0.000 / 0.079–0.682 per hit |
+The [typed `DT_SkillDamageData` rows](../../../../crates/data/src/native_damage/daffodill.rs) retain the native coefficients, categories and resource inputs for modeled packets.
 
 Critical Riposte uses `GA_Daffodill_PerfectEvade` and Support uses `GA_Daffodill_QTE`. The [packet breakdown](action-damage.md#damage-packets) follows each montage event through its ability container. The shorter lists in `DT_GameplayAbilityTipsData` omit several distinct rows, including Skill6–9, UltraSkill3 and UltraSkill6.
 

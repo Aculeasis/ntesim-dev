@@ -51,32 +51,11 @@ The `DamageRange_Exe_*` boxes inherit `MaxCount = 10` from `BP_PlayerType_Damage
 
 The two `PassiveAbilityList[1]` entries use `LevelsCostItems.RequireTupoLevel`. Passives and Echo talent purchases share the [effective breakthrough stage](../../../../crates/data/src/skill_levels.rs). For a request without a cap, level 31 already implies stage 2 and level 51 implies stage 4. An explicit cap still selects its own stage.
 
-| Coordinate | HP | ATK | DEF | Ultimate capacity |
-| --- | ---: | ---: | ---: | ---: |
-| Lv. 1, stage 0 | 1,260 | 85 | 73 | 120 |
-| Lv. 80 level gain | 7,963 | 336 | 461 |  |
-| Stage 6 bonus | 6,048 | 255 | 350 |  |
-| Lv. 80, stage 6 | 15,271 | 676 | 884 | 120 |
-
-These are sums of the `Exe_base`, `Exe_lv_80` and `Exe_stage_6` rows in `DT_PlayerPackData` and `DT_PlayerModifyPackData`. The latter two terms are independent additive contributions. `DT_GameplayAbilityCostData[GA_Exe_UltraSkill]` sets the actual Ultimate cost to 120 and `CoolDwonCurveTable` sets 15 seconds for Redirect and 20 seconds for Ultimate. The Redirect montage requests the cooldown at 0.050195 seconds of action progress. The console trait is +8 percentage points CRIT Rate per Type III module, authored with `add stats`. [Console cross-check](https://www.prydwen.gg/neverness-to-everness/characters/exe)
+See [character progression](../../shared/character-progression.md) for Exe's base, level and breakthrough stats. `DT_GameplayAbilityCostData[GA_Exe_UltraSkill]` sets the actual Ultimate cost to 120 and `CoolDwonCurveTable` sets 15 seconds for Redirect and 20 seconds for Ultimate. The Redirect montage requests the cooldown at 0.050195 seconds of action progress. The console trait is +8 percentage points CRIT Rate per Type III module, authored with `add stats`. [Console cross-check](https://www.prydwen.gg/neverness-to-everness/characters/exe)
 
 ## Hit coefficients
 
-`DT_SkillDamageData` supplies 13 coordinates for each Exe damage effect. The table shows selected ratios as percentages of ATK and the exact native per-packet Break contributions. Check energy and Cycle separately against each row because a hit count and its scaling ratio do not determine `ChargeAdd` or `HeterochromeAdd`.
-
-| Effect suffix | Lv. 1 | Lv. 10 | Break |
-| --- | ---: | ---: | ---: |
-| Melee1 | 40.6% | 81.2% | 0.35 |
-| Melee2 | 34.6% | 69.2% | 0.299 |
-| Melee3 | 26.4% | 52.8% | 0.228 |
-| Melee4 / Melee4_1 / Melee4_2 | 18.6% / 25.7% / 26.6% | 37.2% / 51.4% / 53.2% | 0.161 / 0.222 / 0.230 |
-| Melee5 | 9.9% | 19.8% | 0.085 |
-| AirAttack / Branch | 53.6% / 78% | 107.1% / 155.9% | 0.5 / 0.7 |
-| PerfectEvadeAttack | 61.1% | 122.1% | 1.25 |
-| Skill / Skill1 | 36.5% / 60.5% | 73% / 120.9% | 0.113 / 0.187 |
-| UltraSkill1 / UltraSkill2 | 22.4% / 48.5% | 44.8% / 97% | 0.096 / 0.208 |
-| QTE / QTE1 | 20% / 200% | 40% / 399.8% | 0.25 / 2.5 |
-| CloneAtk / CloneBoom | 77.6% / 12.9% | 155.1% / 25.8% | 0 / 0 |
+The [typed packet rows](../../../../crates/data/src/native_damage/exe.rs) hold all 13 talent coordinates, Break and raw resource values. Hit count and damage scaling do not determine `ChargeAdd` or `HeterochromeAdd`.
 
 The QTE has two candidate effect rows. The QTE montage dispatches `Event.Montage.Player.QTE.2` at about 0.900 seconds. The reached `GA_Exe_QTE` spawn container for `Exe_QTE1` is the large hit identified in the release tooltip and includes `GE_Player_Exe_Melee4_Float`. The dummy records the launch result or control immunity at the hit without adding target movement. The presence of the small QTE effect and its trigger actor alone does not establish a second reached event. Echo and A5 shockwave scale from Basic Attack regardless of which action creates the Echo.
 
@@ -94,21 +73,7 @@ Burst Overclock grants 2.5 percentage points of damage bonus to Exe per qualifyi
 
 ## Montage and trigger actor evidence
 
-`GA_Exe_Melee` selects `Exe_Melee_001` through `Exe_Melee_005`, `Exe_Branch`, and the separate airborne startup and landing sections. `BP_JumpSection` attaches next-normal sections, `BP_CanBreakSkill` attaches cancel families, and `BP_TriggerEndAbilityEffect` supplies a separate end marker. The times below are montage seconds before any hitlag or projection into the simulation clock. The next-normal column is a notify span start. Input buffer time and actual section change are distinct.
-
-| Outgoing action | Next grounded section window starts | Jump | Move | General ability cancel | End marker |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Normal 1 | 0.083387 | 0.316969 | 0.550017 | 0.783467 | 0.550022 |
-| Normal 2 | 0.316617 | 0.550995 | 0.900128 | 1.116888 | 0.749988 |
-| Normal 3 | 0.200002 | 0.617300 | 0.750046 | 1.100025 | 1.666503 |
-| Normal 4 | 1.050001 | 1.200656 | 1.601257 | 2.850235 | 1.601257 |
-| Normal 5 |  | 0.521466 | 1.000383 | 0.618516 | 1.000417 |
-| Network Penetration |  | 0.517183 | 0.666912 | 0.666912 | 1.338051 |
-| Zero-Latency Response | 0.366790 | 0 | 0.844373 | 0.844373 | 0.833445 |
-| Vertical Breach landing |  | 0.233998 | 0.450320 | 0.333563 | 0.450258 |
-| Data Exfiltration |  | 1.250056 | 1.702463 | 1.500846 | 1.702829 |
-| Mesh Collision |  | 5.000688 | 5.000688 | 5.000688 | 5.000707 |
-| Remote Control |  | 1.400119 | 1.400119 | 1.400119 | 1.400061 |
+`GA_Exe_Melee` selects `Exe_Melee_001` through `Exe_Melee_005`, `Exe_Branch`, and the separate airborne startup and landing sections. `BP_JumpSection` attaches next-normal sections, `BP_CanBreakSkill` attaches cancel families, and `BP_TriggerEndAbilityEffect` supplies a separate end marker. The native next-section spans start at 0.083387, 0.316617, 0.200002 and 1.050001 montage seconds for Normals 1–4. These starts do not establish buffer acceptance or actual section change. The [timing profile](../../../../crates/content/src/characters/exe/timing.rs) supplies the modeled transition, cancellation and recovery coordinates.
 
 Normal 3 dispatches `Melee.3` at 0.39995277, 0.45003235 and 0.5168108 s in `Exe_Melee_003`. These give 399,953, 450,032 and 516,811 µs after rounding. `Exe_Branch` requests `Exe.Clone8` at 0.19995812 s. Its `GA_Exe_Melee` spawn container uses `ExeCanSpawnCloneEx`, which checks Shader Compile and at least 10 Frames. At rate one the Echo attacks at 0.499958 s, before `Branch.1` at 0.515942 s.
 
@@ -138,4 +103,4 @@ For each numbered `Exe_CloneAtk1..9` configuration, `DamageTriggerActorDataTable
 
 Normals 3 and 4 each have two distinct Shader-only Echo markers. In Normal 5, Clone7 at 0.099790 seconds uses the ordinary spawn condition and Clone8 at 0.516437 seconds requires Shader Compile. Redirect commits its cooldown at the 0.050195-second montage marker. An interruption before that marker cancels the cooldown event.
 
-The five grounded Normal sections have exclusive hold position bounds (0.2, 1.0), (0.55, 1.0), (0.7, 1.5), (1.3, 2.0) and (0.6, 1.2) seconds, respectively, in their `JumpSection_HoldTriggerCheck` entries. The simulator opens each at the next representable microsecond. The 0.05 s minimum hold is provisional. The serialized `TriggerCheckDuration` belongs to the separate `Play` to `Branch` custom check. Sequential taps use the next-section window with a conservative transition point at or just after the last scheduled direct hit. The general ability and movement notify coordinates in the table are inputs to the modeled follow-ups. Native movement versus dodge eligibility, queued press behavior and earlier direct switches after the Normals, Network Penetration, Zero-Latency Response and Vertical Breach remain unresolved. Their direct switches use the outgoing action's completion. The rate-one model uses the listed end markers for recovery.
+The five grounded Normal sections have exclusive hold position bounds (0.2, 1.0), (0.55, 1.0), (0.7, 1.5), (1.3, 2.0) and (0.6, 1.2) seconds, respectively, in their `JumpSection_HoldTriggerCheck` entries. The simulator opens each at the next representable microsecond. The 0.05 s minimum hold is provisional. The serialized `TriggerCheckDuration` belongs to the separate `Play` to `Branch` custom check. Sequential taps use the next-section window with a conservative transition point at or just after the last scheduled direct hit. Follow-ups use the appropriate general ability or movement marker; ordinary recovery uses the end marker. Native movement versus dodge eligibility, queued press behavior and earlier direct switches after the Normals, Network Penetration, Zero-Latency Response and Vertical Breach remain unresolved. Their direct switches use the outgoing action's completion.

@@ -5,8 +5,8 @@
 ## Simulator behavior
 
 `weapons.bopu_v1` grants one self-only general damage bonus on admitted Support
-QTE casts, for 10 s with an independent 20 s ICD. The five native refinement
-ratios are 18/21/24/27/30%. The buff adds in the ordinary damage-bonus zone,
+QTE casts, for 10 s with an independent 20 s ICD. The buff uses the equipped
+[refinement ratio](#refinement-scaling) in the ordinary damage-bonus zone,
 applies before the admitted Support impact, does not stack, and remains tied
 to the wearer while off field. Switching does not reset its clock or ICD.
 Support is the sole trigger. An admitted cast against an immune target still
@@ -22,28 +22,7 @@ Live hit ordering at expiry and clock behavior through switches remain unverifie
 
 **"Bopp"**
 
-| Rank | buff_haokewu_CD | buff_haokewu_Up | buff_haokewu_CD2 |
-| --- | --- | --- | --- |
-| T1 | 10.00 | 18.00% | 20.00 |
-| T2 | 10.00 | 21.00% | 20.00 |
-| T3 | 10.00 | 24.00% | 20.00 |
-| T4 | 10.00 | 27.00% | 20.00 |
-| T5 | 10.00 | 30.00% | 20.00 |
-
-## Base stats and scaling
-
-Lv 1 starts at 31 base ATK and 10% ATK. The table shows
-each breakthrough stage at its level cap.
-
-| Stage | Cap | Level ATK | Stage ATK | Total base ATK | ATK% |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 108 | 0 | 108 | 10.00% |
-| 1 | 30 | 149 | 21 | 170 | 12.50% |
-| 2 | 40 | 189 | 41 | 230 | 15.00% |
-| 3 | 50 | 230 | 62 | 292 | 17.50% |
-| 4 | 60 | 270 | 82 | 352 | 20.00% |
-| 5 | 70 | 311 | 103 | 414 | 22.50% |
-| 6 | 80 | 351 | 124 | 475 | 25.00% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Checks and calculations
 

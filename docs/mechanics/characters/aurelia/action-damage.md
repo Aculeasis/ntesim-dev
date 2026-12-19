@@ -8,25 +8,25 @@ Aurelia (`character:1070`, Mitsuki in client assets) deals Psyche damage. The pu
 
 ## Packet values
 
-Each row gives values per packet from `DT_SkillDamageData`. ATK coefficients below use talent level 1. Full talent curves and category data are in the [typed rows](../../../../crates/data/src/native_damage/mitsuki.rs). Ordinary Normal, plunge, riposte and jellyfish bullets use the Normal talent coordinate. Dissonance uses the separate Support coordinate.
+The [typed packet rows](../../../../crates/data/src/native_damage/mitsuki.rs) hold talent coefficients, categories and gauge inputs. Ordinary Normal, plunge, riposte and jellyfish bullets use the Normal talent coordinate. Plunge multiplies its landing coefficient by one plus the authored height bonus. Dissonance uses the separate Support coordinate.
 
 Staccato's Critical Dodge bullets use Cappella's Normal talent (slot 1, `Ability.Melee`). The ordinary and powered packets have distinct `GAName` values and both use damage category Z.
 
-| Packet | Count | ATK | Ultimate | Esper Cycle | Break |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Legato 1 | 1 | .347 | 2.168 | 3.619 | .428 |
-| Legato 2 | 1 | .630 | 3.936 | 6.570 | .776 |
-| Legato 3, ordinary / powered | 3 | .300 / .510 | 1.872 | 3.124 | .369 |
-| Legato 4 | 4 | .099 | .620 | 1.035 | .122 |
-| Staccato blast, ordinary / powered | 1 per slot | .258 / .438 | 1.300 / 1.288 | 2.100 / 2.146 | .300 / .258 |
-| Staccato Critical Dodge bullet, ordinary / powered | 4 | .400 / .680 | 1 | 1.675 | .625 |
-| Critical Riposte | 1 | 1.950 | 6.5 | 10.8 | 2.5 |
-| Plunge | 1 | 1.300 × (1 + height bonus) | 6.5 | 10.8 | 1.3 |
-| Dissonance | 1 | 2.000 | 5.3 | 0 | 2.5 |
-| Cadenza Aria | 1 | 1.000 | 6.7 | 11.1 | 1.3 |
-| Canon Chorus, initial | 5 | .890 | 0 | 0 | .445 |
-| Canon Chorus, final | 1 | .552 | 0 | 0 | .276 |
-| Harmonics | 3 | .500 | 0 | 0 | 0 |
+| Packet | Count |
+| --- | ---: |
+| Legato 1 | 1 |
+| Legato 2 | 1 |
+| Legato 3, ordinary / powered | 3 |
+| Legato 4 | 4 |
+| Staccato blast, ordinary / powered | 1 per slot |
+| Staccato Critical Dodge bullet, ordinary / powered | 4 |
+| Critical Riposte | 1 |
+| Plunge | 1 |
+| Dissonance | 1 |
+| Cadenza Aria | 1 |
+| Canon Chorus, initial | 5 |
+| Canon Chorus, final | 1 |
+| Harmonics | 3 |
 
 One full Legato chain contributes 14.2 Ultimate, 23.701 Cycle and 2.799 Break against a single eligible target at unit efficiency. Canon Chorus costs 120 Ultimate, the capacity of Aurelia's pool, and contributes 2.501 Break per eligible target. Ultimate grants require positive HP loss and distribute 100% of the row to Aurelia and 60% to each eligible ally, before each recipient's efficiency. Only Aurelia gains Cycle from her packets, scaled by Cycle gain efficiency. A packet with several recipients grants each resource once. Break settles separately for each eligible recipient with a declared gauge. [Energy accounting](../../shared/energy-accounting.md) · [Break](../../shared/content-break-model.md)
 
@@ -34,17 +34,7 @@ One full Legato chain contributes 14.2 Ultimate, 23.701 Cycle and 2.799 Break ag
 
 Times are seconds from admission, except plunge offsets, which are measured from authored landing. The finite profile uses rate-one montage coordinates and fixed Normal/Skill hitstop estimates. Burst uses its action completion as the [cinematic release](#relative-combat-timer-binding).
 
-| Action | Damage times | Recovery |
-| --- | --- | ---: |
-| Legato 1 | .195857 | 1.006006 |
-| Legato 2 | .171300 | .599307 |
-| Legato 3 | .151628, .290798, .461245 | 1.815171 |
-| Legato 4 | .289210, .389010, .488810, .588610 | .820717 |
-| Cadenza Aria | .834835 | 1.128081 |
-| Canon Chorus | 2.491249, 2.747718, 2.997487, 3.173966, 3.338998, 3.934946 | 4.560442 |
-| Dissonance | .805977 | 1.300967 plus .32 on contact |
-| Critical Riposte | .406143 | 1.610207 |
-| Plunge | .050169 | .215212 |
+See the [main timing profile](../../../../crates/content/src/characters/aurelia/timing.rs), [Dissonance](../../../../crates/content/src/characters/aurelia/mod.rs), [Critical Riposte](../../../../crates/content/src/characters/aurelia/riposte.rs) and [Plunge](../../../../crates/content/src/characters/aurelia/plunge.rs) for exact contacts and recovery. Dissonance adds 0.32 s on contact; the Riposte recovery includes a 0.297 s pause allowance.
 
 Legato loops after the fourth stage. A different ability, field exit or more than two seconds of idle time after recovery resets the chain. Ordinary third-stage projectiles stay on the locked target. Cadenza selects the powered row for each eligible slot and expands it to the other in-range dummies. The powered coefficient already includes the enhancement. Legato 1/2/4, Skill, Burst, Support, plunge and riposte use the all-in-range dummy model.
 

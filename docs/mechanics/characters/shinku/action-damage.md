@@ -22,52 +22,52 @@ The [combat effects](#combat-state-and-effects) cover Lone Stride, Wrathscale, M
 
 ## Damage packets
 
-Shinku's Cosmos hits scale with live ATK. The table shows effective talent levels 1, 8 and 9 of 13. [Packet checks](../../../../crates/content/src/simulation/tests/shinku_actions.rs)
+Shinku's Cosmos hits scale with live ATK. See the [typed packet rows](../../../../crates/data/src/native_damage/shinku.rs) for talent coefficients and raw gauges. [Packet checks](../../../../crates/content/src/simulation/tests/shinku_actions.rs)
 
-| Suffix after `GE_Player_Shinku_` | Hits and action / [category](../../shared/native-damage-values.md#damage-categories) | Coefficient 1 / 8 / 9 | Raw energy / Cycle / Break per packet |
-| --- | --- | --- | --- |
-| `Melee1_1_Damage` | 1 stage 1 slash / A | .182 / .312 / .337 | 0.760 / 1.266 / 0.151 |
-| `Melee1_2_Damage` | 1 stage 2 first slash / A | .308 / .528 / .570 | 1.285 / 2.140 / 0.256 |
-| `Melee1_2_1_Damage` | 1 stage 2 follow-up slash / A | .205 / .351 / .379 | 0.853 / 1.419 / 0.170 |
-| `Melee1_3_Damage` | 1 stage 3 flurry 1 / A | .294 / .504 / .544 | 1.225 / 2.039 / 0.244 |
-| `Melee1_3_1_Damage` | 1 stage 3 flurry 2 / A | .174 / .298 / .322 | 0.724 / 1.206 / 0.144 |
-| `Melee1_3_2_Damage` | 1 stage 3 flurry 3 / A | .197 / .338 / .365 | 0.820 / 1.365 / 0.163 |
-| `Melee1_3_3_Damage` | 1 stage 3 flurry 4 / A | .421 / .722 / .779 | 1.753 / 2.918 / 0.349 |
-| `Melee1_4_Damage` | 1 stage 4 dual strike 1 / A | .815 / 1.397 / 1.509 | 3.399 / 5.658 / 0.676 |
-| `Melee1_4_1_Damage` | 1 stage 4 dual strike 2 / A | .498 / .853 / .922 | 2.075 / 3.454 / 0.413 |
-| `Melee1_5_Damage` | 1 stage 5 heavy finish / A | 1.129 / 1.935 / 2.090 | 4.706 / 7.834 / 0.936 |
-| `Melee1_Rage_Damage` | 1 Rage stage 1 opening strike / A | .350 / .600 / .648 | 1.349 / 2.242 / 0.270 |
-| `Melee1_1_Rage_Damage` | 1 Rage stage 1 follow-up strike / A | .276 / .473 / .511 | 1.066 / 1.771 / 0.213 |
-| `Melee2_Rage_Damage` | 1 Rage stage 2 strike / A | .408 / .699 / .755 | 1.573 / 2.614 / 0.315 |
-| `Melee3_Rage_Damage` | 1 Rage stage 3 sweep / A | .254 / .435 / .470 | 0.981 / 1.629 / 0.196 |
-| `Melee3_1_Rage_Damage` | 5 Rage stage 3 slices / A | .078 / .134 / .144 | 0.302 / 0.502 / 0.060 |
-| `Melee4_Rage_Damage` | 1 Rage stage 4 burst 1 / A | .536 / .919 / .992 | 2.069 / 3.438 / 0.414 |
-| `Melee4_1_Rage_Damage` | 1 Rage stage 4 burst 2 / A | .687 / 1.177 / 1.272 | 2.654 / 4.410 / 0.531 |
-| `Melee5_Rage_Damage` | 1 Rage stage 5 finisher / A | .465 / .797 / .861 | 1.796 / 2.984 / 0.359 |
-| `Watch_Damage` | 1 Menacing Gaze Instant Strike / A | 1.000 / 1.714 / 1.851 per stack | 3.750 Charge and 6.250 Cycle per stack / 0.500 modeled Break per hit |
-| `WatchEx_Damage` | 1 A4 16-stack Instant Strike bonus (scaled by 16) / A | .200 / .343 / .370 | 0.000 / 0.000 / 0.000 |
-| `ReactionAOE_Damage` | 1 Passive 1 Lone Stride Cosmos AoE / A | 4.000 / 6.855 / 7.404 | 10.000 / 0.000 / 0.000 |
-| `Skill1_1_Damage` | 1 ordinary Skill opening / E | .173 / .296 / .320 | 0.750 / 1.255 / 0.144 |
-| `Skill1_2_Damage` | 1 ordinary Skill mid slash / E | .231 / .396 / .428 | 1.000 / 1.673 / 0.192 |
-| `Skill1_3_Damage` | 1 ordinary Skill finisher / E | .796 / 1.364 / 1.473 | 3.450 / 5.772 / 0.663 |
-| `Skill1_Rage_Damage` | 1 Rage Skill strike 1 / E | .224 / .384 / .415 | 0.000 / 0.832 / 0.103 |
-| `Skill2_Rage_Damage` | 1 Rage Skill strike 2 / E | 2.176 / 3.729 / 4.028 | 0.000 / 8.068 / 0.997 |
-| `UltraSkill1_Damage` | 1 Burst initial slash / Q | .185 / .317 / .342 | 0.000 / 0.000 / 0.046 |
-| `UltraSkill2_Damage` | 1 Burst second cut / Q | 1.200 / 2.057 / 2.221 | 0.000 / 0.000 / 0.300 |
-| `UltraSkill3_Damage` | 5 Burst rapid slashes / Q | .550 / .943 / 1.018 each | 0.000 / 0.000 / 0.138 each |
-| `UltraSkill4_Damage` | 1 Burst heavy cleave / Q | 1.440 / 2.468 / 2.665 | 0.000 / 0.000 / 0.360 |
-| `UltraSkill5_Damage` | 1 Burst ground slam / Q | .425 / .728 / .787 | 0.000 / 0.000 / 0.106 |
-| `UltraSkill7_Damage` | 1 final slash on Boss entry / Q | 3.065 / 5.253 / 5.673 | 0.000 / 0.000 / 0.766 |
-| `UltraSkillPre_Rage_Damage` | 4 Crimson Judgment hits / Q | .600 / 1.028 / 1.111 | 0.000 / 3.333 / 0.125 |
-| `UltraSkill_Rage_Damage` | 10 Dragonflame Verdict hits / Q | .200 / .343 / .370 | 0.000 / 0.000 / 0.050 |
-| `UltraSkill2_Rage_Damage` | 1 Dragonflame Verdict finisher / Q | 4.000 / 6.855 / 7.404 | 0.000 / 0.000 / 1.000 |
-| `QTE_Damage` | 1 Support QTE strike / H | 2.000 / 3.428 / 3.702 | 5.300 / 0.000 / 2.500 |
-| `PerfectEvadeAttack_Damage` | 1 Critical Riposte slash / Z | 1.425 / 2.442 / 2.638 | 2.900 / 4.800 / 2.500 |
-| `PerfectEvadeAttack_Rage_Damage` | 1 Rage Critical Riposte / Z | 1.675 / 2.871 / 3.100 | 3.400 / 5.600 / 2.500 |
-| `AirAttack1_Damage` | 1 air plunge landing / X | .770 / 1.320 / 1.425 | 1.560 / 2.560 / 0.800 |
-| `AirAttack_Rage_Damage` | 1 Rage air plunge / X | .600 / 1.028 / 1.111 | 1.200 / 2.000 / 0.600 |
+| Suffix after `GE_Player_Shinku_` | Hits and action / [category](../../shared/native-damage-values.md#damage-categories) |
+| --- | --- |
+| `Melee1_1_Damage` | 1 stage 1 slash / A |
+| `Melee1_2_Damage` | 1 stage 2 first slash / A |
+| `Melee1_2_1_Damage` | 1 stage 2 follow-up slash / A |
+| `Melee1_3_Damage` | 1 stage 3 flurry 1 / A |
+| `Melee1_3_1_Damage` | 1 stage 3 flurry 2 / A |
+| `Melee1_3_2_Damage` | 1 stage 3 flurry 3 / A |
+| `Melee1_3_3_Damage` | 1 stage 3 flurry 4 / A |
+| `Melee1_4_Damage` | 1 stage 4 dual strike 1 / A |
+| `Melee1_4_1_Damage` | 1 stage 4 dual strike 2 / A |
+| `Melee1_5_Damage` | 1 stage 5 heavy finish / A |
+| `Melee1_Rage_Damage` | 1 Rage stage 1 opening strike / A |
+| `Melee1_1_Rage_Damage` | 1 Rage stage 1 follow-up strike / A |
+| `Melee2_Rage_Damage` | 1 Rage stage 2 strike / A |
+| `Melee3_Rage_Damage` | 1 Rage stage 3 sweep / A |
+| `Melee3_1_Rage_Damage` | 5 Rage stage 3 slices / A |
+| `Melee4_Rage_Damage` | 1 Rage stage 4 burst 1 / A |
+| `Melee4_1_Rage_Damage` | 1 Rage stage 4 burst 2 / A |
+| `Melee5_Rage_Damage` | 1 Rage stage 5 finisher / A |
+| `Watch_Damage` | 1 Menacing Gaze Instant Strike / A |
+| `WatchEx_Damage` | 1 A4 16-stack Instant Strike bonus (scaled by 16) / A |
+| `ReactionAOE_Damage` | 1 Passive 1 Lone Stride Cosmos AoE / A |
+| `Skill1_1_Damage` | 1 ordinary Skill opening / E |
+| `Skill1_2_Damage` | 1 ordinary Skill mid slash / E |
+| `Skill1_3_Damage` | 1 ordinary Skill finisher / E |
+| `Skill1_Rage_Damage` | 1 Rage Skill strike 1 / E |
+| `Skill2_Rage_Damage` | 1 Rage Skill strike 2 / E |
+| `UltraSkill1_Damage` | 1 Burst initial slash / Q |
+| `UltraSkill2_Damage` | 1 Burst second cut / Q |
+| `UltraSkill3_Damage` | 5 Burst rapid slashes / Q |
+| `UltraSkill4_Damage` | 1 Burst heavy cleave / Q |
+| `UltraSkill5_Damage` | 1 Burst ground slam / Q |
+| `UltraSkill7_Damage` | 1 final slash on Boss entry / Q |
+| `UltraSkillPre_Rage_Damage` | 4 Crimson Judgment hits / Q |
+| `UltraSkill_Rage_Damage` | 10 Dragonflame Verdict hits / Q |
+| `UltraSkill2_Rage_Damage` | 1 Dragonflame Verdict finisher / Q |
+| `QTE_Damage` | 1 Support QTE strike / H |
+| `PerfectEvadeAttack_Damage` | 1 Critical Riposte slash / Z |
+| `PerfectEvadeAttack_Rage_Damage` | 1 Rage Critical Riposte / Z |
+| `AirAttack1_Damage` | 1 air plunge landing / X |
+| `AirAttack_Rage_Damage` | 1 Rage air plunge / X |
 
-**Action packet totals:** Normal 5-input chain (10 packets: 1 + 2 + 4 + 2 + 1) delivers **7.238 ATK / 17.600 ChargeAdd / 29.299 Cycle / 3.502 Break** at Level 8. Modeled ordinary Skill (3 packets: Skill1_1 + Skill1_2 + Skill1_3) delivers **2.056 ATK / 5.200 ChargeAdd / 8.700 Cycle / 0.999 Break**. Crimson Fury delivers **10.285 ATK / 0 ChargeAdd / 0 Cycle / 1.502 Break** through nine ordinary hits or seven Boss hits. Scarlet Descent (`Skill1_Rage` + `Skill2_Rage`) delivers **4.113 ATK / 0 ChargeAdd / 8.900 Cycle / 1.100 Break**. Critical Riposte delivers **2.442 ATK / 2.900 ChargeAdd / 4.800 Cycle / 2.500 Break**. Support QTE delivers **3.428 ATK / 5.300 ChargeAdd / 0.000 Cycle / 2.500 Break**.
+Crimson Fury uses nine hits against ordinary recipients or seven against a Boss. Its hits grant Break without Charge or Cycle. See [energy and gauges](#combat-state-and-effects) for how the stance changes resource settlement.
 
 ## Action timing
 

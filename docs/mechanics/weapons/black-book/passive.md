@@ -20,31 +20,11 @@ Native target priority, simultaneous link count and first designation time remai
 
 ## Refinement scaling
 
-Each refinement row in `DT_ForkUpgradeStarDataTable` grants the corresponding `Buff_Fork_BlackBook_Lv1` through `Lv5` and binds these `CT_ForkBuff` curves.
-
-| Rank | Break Intensity points (`Unbal`) | Summon (`CD`) | Designation (`CD2`) | Chaos DMG bonus (`DamageUpChaosBase`) | Follow-up ATK ratio (`SkillDamage`) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| T1 | 60 | 20 s | 5 s | 20% | 200% |
-| T2 | 67 | 20 s | 5 s | 24% | 230% |
-| T3 | 74 | 20 s | 5 s | 28% | 260% |
-| T4 | 81 | 20 s | 5 s | 32% | 290% |
-| T5 | 88 | 20 s | 5 s | 36% | 320% |
+Each refinement row in `DT_ForkUpgradeStarDataTable` grants the corresponding `Buff_Fork_BlackBook_Lv1` through `Lv5` and binds the `CT_ForkBuff` curves.
 
 All five curves use the `buff_BlackBook2_` prefix. `Cau_Fork_BlackBook_Main` reads the Break Intensity curve for the wearer's unconditional `UnbalIntensityBase`. The [live Break model](../../shared/content-break-model.md#live-break-hp-contributions) applies those points once at Break generation. `Cau_Fork_BlackBook_Link` reads the Chaos bonus curve for the wearer's additive `DamageUpChaosBase` against targets with `Ability.ForkSkill.BlackBook.Linked`.
 
-## Base stats and scaling
-
-`DT_ForkUpgradeData`, `DT_ForkBreakthroughData`, and `DT_ForkModifyData` supply the level ATK, breakthrough bonus, and `AtkUp`. At level 1 the Arc gives 37 base ATK and 12% ATK. At level 80 with stage 6 it gives 570 base ATK and 30% ATK.
-
-| Stage | Level cap | Level ATK at cap | Breakthrough ATK | Total base ATK at cap | ATK bonus |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 128 | 0 | 128 | 12% |
-| 1 | 30 | 176 | 26 | 202 | 15% |
-| 2 | 40 | 224 | 51 | 275 | 18% |
-| 3 | 50 | 272 | 77 | 349 | 21% |
-| 4 | 60 | 320 | 102 | 422 | 24% |
-| 5 | 70 | 368 | 128 | 496 | 27% |
-| 6 | 80 | 416 | 154 | 570 | 30% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

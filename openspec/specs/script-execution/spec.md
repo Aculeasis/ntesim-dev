@@ -163,9 +163,10 @@ Every script character declaration SHALL require one explicit `qte=<integer>` pu
 In normal rotation timing, adjacent player inputs and immediate inputs chosen by live `if` or `while` SHALL use the earliest supported transition for the active owner's outgoing action, state and next input, subject to cinematic release and ordinary admission. A missing transition SHALL use the owner's completion policy. Authored `delay()` calls SHALL preserve this relationship. Timing SHALL consume no RNG draws and add zero latency by default.
 
 #### Scenario: An ordinary Skill chains into an available Ultimate
-- **GIVEN** active Akane uses ordinary tap Skill at zero with sufficient Ultimate energy and no external pause
+- **GIVEN** active Akane uses [ordinary tap Skill](../../../docs/mechanics/characters/akane/action-damage.md#4-montage-timing-projectile-delivery-hitpause-and-cancelswitch-gates) with sufficient Ultimate Energy and no external pause
 - **WHEN** her first Ultimate immediately follows
-- **THEN** it starts at 908,030 µs and the Skill hit at 345,126 µs remains settled
+- **THEN** it starts at the Skill's AnySkill gate before ordinary recovery
+- **AND** the earlier Skill hit settles at its original deadline
 
 #### Scenario: Normal chain and fresh opener
 - **WHEN** consecutive ground attacks are written as separate statements, a comma list or an attack count
@@ -199,10 +200,10 @@ In normal rotation timing, adjacent player inputs and immediate inputs chosen by
 - **AND** previewing other paths produces no input, effects or diagnostics
 
 #### Scenario: Zero switches while the Skill is still casting
-- **GIVEN** Zero admits his armed Skill at 0 µs in normal rotation timing without a pause, switch restriction, authored delay or automatic entry action
+- **GIVEN** Zero admits his [armed Skill](../../../docs/mechanics/characters/zero/action-damage.md#follow-up-inputs) in normal rotation timing without a pause, switch restriction, authored delay or automatic entry action
 - **WHEN** an immediately following explicit swap or implicit switch brings in an eligible ally
-- **THEN** the switch starts at 500,000 µs, and an eligible subsequent ally action can start at that boundary
-- **AND** if combat advances through 1,131,924 µs without a later interruption or pause, Zero's fourth Skill contact settles there under the original Skill command
+- **THEN** the switch uses the Skill's provisional early switch opening, and an eligible subsequent ally action can start at that boundary
+- **AND** if combat advances to the fourth Skill contact without interruption or pause, it settles at its own deadline under Zero's original Skill command
 - **AND** replay preserves switch time, original cast attribution, resource settlement and causal order
 
 #### Scenario: Full recovery and delays retain their authored timing
@@ -293,9 +294,10 @@ The engine SHALL advance on the absolute combat-time axis through eligible event
 `options rotation_timing` SHALL accept `normal` and `full_recovery` and default to `normal`. In full recovery mode ordinary completion SHALL replace automatic input windows. Explicit windows, cinematic release, press delays, stop policies and ordinary admission SHALL retain their existing semantics.
 
 #### Scenario: An ordinary Skill recovers before an Ultimate
-- **GIVEN** active Akane uses ordinary tap Skill at zero with sufficient Ultimate energy and no external pause
+- **GIVEN** active Akane uses [ordinary tap Skill](../../../docs/mechanics/characters/akane/action-damage.md#4-montage-timing-projectile-delivery-hitpause-and-cancelswitch-gates) with sufficient Ultimate Energy and no external pause
 - **WHEN** her first Ultimate immediately follows with `rotation_timing=full_recovery`
-- **THEN** it starts at 1,498,994 µs and the Skill hit at 345,126 µs remains settled
+- **THEN** it starts at the Skill's ordinary recovery boundary rather than the earlier AnySkill gate
+- **AND** the earlier Skill hit settles at its original deadline
 - **AND** replay preserves these times
 
 #### Scenario: An immediate branch uses settled recovery state

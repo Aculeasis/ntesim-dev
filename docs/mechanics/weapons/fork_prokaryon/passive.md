@@ -30,32 +30,7 @@ Each `DT_ForkUpgradeStarDataTable` tier binds the wearer-only
 `Buff_Fork_Prokaryon_<tier>_1` and marks `CT_ForkBuff:buff_Prokaryon_Up` as a
 percentage.
 
-| Rank | buff_Prokaryon_Up |
-| --- | --- |
-| T1 | 12.00% |
-| T2 | 13.00% |
-| T3 | 14.00% |
-| T4 | 15.00% |
-| T5 | 16.00% |
-
-## Base stats and scaling
-
-`DT_ForkUpgradeData` binds all 80 levels to the `Fork_rank3_1` ATK curve in
-`DT_ForkModifyData`. `DT_ForkBreakthroughData` binds the seven cap rows to
-`fork_Prokaryon_rank3` modifiers. Level 1 starts at 24 base ATK and 8% ATK.
-
-| Breakthrough | Level cap | Curve ATK at cap | Breakthrough ATK | Base ATK at cap | ATK bonus |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 84 | 0 | 84 | 8% |
-| 1 | 30 | 116 | 17 | 133 | 10% |
-| 2 | 40 | 147 | 35 | 182 | 12% |
-| 3 | 50 | 179 | 53 | 232 | 14% |
-| 4 | 60 | 210 | 71 | 281 | 16% |
-| 5 | 70 | 242 | 89 | 331 | 18% |
-| 6 | 80 | 273 | 107 | 380 | 20% |
-
-At level 80, a character with 600 base ATK reaches 980 combined base ATK.
-The 20% secondary stat joins the regular `AtkUp` sum applied to that base.
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

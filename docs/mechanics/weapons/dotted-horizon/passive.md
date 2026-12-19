@@ -18,19 +18,13 @@ Same-time ordering, mitigation-to-zero, pauses and defeat remain simulator assum
 
 ## Refinement scaling
 
-The client English keys `buff_fork_exe_effect` and `Buff_Fork_Exe_Effect_Stack_des` describe permanent wearer CRIT DMG and ATK, plus a stacking bonus to damage from that wearer's summons. `Buff_Fork_Exe_Lv1` through `Lv5` bind `CritDamageBase` and `AtkUp`. The second curve retains its native `SummonDmgUp` name while contributing to ATK. `DT_ForkUpgradeStarDataTable` orders the following four `CT_ForkBuff` curves. The listed values evaluate the native linear keys at the five legal integer refinements.
+The client English keys `buff_fork_exe_effect` and `Buff_Fork_Exe_Effect_Stack_des` describe permanent wearer CRIT DMG and ATK, plus a stacking bonus to damage from that wearer's summons. `Buff_Fork_Exe_Lv1` through `Lv5` bind `CritDamageBase` and `AtkUp`. The second curve, `buff_Exe_SummonDmgUp`, contributes to ATK despite its name.
 
-| Refinement | `buff_Exe_CritDamageUp` | `buff_Exe_SummonDmgUp` (ATK) | `buff_Exe_StackDmgUp` | `buff_Exe_Stack_Dur` |
-| --- | ---: | ---: | ---: | ---: |
-| T1 | 28% | 28% | 2% | 20 s |
-| T2 | 31% | 35% | 2.5% | 20 s |
-| T3 | 34% | 42% | 3% | 20 s |
-| T4 | 37% | 49% | 3.5% | 20 s |
-| T5 | 40% | 56% | 4% | 20 s |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
-## Base stats and scaling
+## Build notes
 
-The stage caps are 20/30/40/50/60/70/80. The `DT_ForkModifyData` stage rows add 0/26/51/77/102/128/154 base ATK and 19.2/24/28.8/33.6/38.4/43.2/48% `CritDamageBase`. The `DT_ForkUpgradeData` rows for `upgrade_pack_Fork_rank5_1` select level modifiers from 37 ATK at Lv. 1 to 416 ATK at Lv. 80. The Arc contributes 37 base ATK and 19.2 percentage points of CRIT DMG at Lv. 1, and 570 base ATK and 48 percentage points of CRIT DMG at Lv. 80 and stage 6, before the passive. [Progression cross-check](https://gachafans.com/nte/weapons/dotted-horizon)
+[Progression cross-check](https://gachafans.com/nte/weapons/dotted-horizon)
 
 ## Client evidence
 

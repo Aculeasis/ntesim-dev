@@ -25,14 +25,6 @@ Each Gravitide row in `DT_ForkUpgradeStarDataTable` binds the wearer-local
 `Buff_Fork_Prism_Lv1` through `Lv5` and selects four percent curves and a
 15-second duration from `CT_ForkBuff`.
 
-| Rank | Crit Rate | Redirect Skill | Basic Attack | Lakshana |
-| --- | ---: | ---: | ---: | ---: |
-| T1 | 15% | 28% | 28% | 20% |
-| T2 | 18% | 35% | 35% | 25% |
-| T3 | 21% | 42% | 42% | 30% |
-| T4 | 24% | 49% | 49% | 35% |
-| T5 | 27% | 56% | 56% | 40% |
-
 Crit Rate and Lakshana DMG use separate curves for the wearer's tier.
 At T2, [linear interpolation](../../shared/weapon-refinement-values.md)
 gives 15% + (21% − 15%) / 2 = 18% Crit Rate and
@@ -42,26 +34,7 @@ The curves appear in tooltip order as `buff_Prism_CritUp`,
 `buff_Prism_DamageUp1`, `buff_Prism_DamageUp2`, `buff_Prism_LakshanaUp` and
 `buff_Prism_DamageUp2_CD`.
 
-## Base stats and scaling
-
-Level 1 starts at 37 Base ATK and 19.2% Crit DMG. Each breakthrough stage
-is shown at its level cap.
-
-| Breakthrough | Level cap | Level ATK | Breakthrough ATK | Total Base ATK | Crit DMG |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 128 | 0 | 128 | 19.2% |
-| 1 | 30 | 176 | 26 | 202 | 24% |
-| 2 | 40 | 224 | 51 | 275 | 28.8% |
-| 3 | 50 | 272 | 77 | 349 | 33.6% |
-| 4 | 60 | 320 | 102 | 422 | 38.4% |
-| 5 | 70 | 368 | 128 | 496 | 43.2% |
-| 6 | 80 | 416 | 154 | 570 | 48% |
-
-`DT_ForkItemData` binds `upgrade_pack_Fork_rank5_1` and
-`Breakthrough_pack_fork_prism`. `DT_ForkUpgradeData` and
-`DT_ForkBreakthroughData` select the level `AtkBase` and breakthrough
-`AtkBase` and `CritDamageBase` modifiers in `DT_ForkModifyData`. A wearer with 600 native Base ATK reaches 1,170 Base ATK and gains
-48 percentage points of Crit DMG at level 80 with breakthrough 6.
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Effect evidence
 

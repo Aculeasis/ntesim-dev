@@ -24,29 +24,7 @@ Native timing of the initial field entry and equal-time switches remains unverif
 
 > Increases `{1}` ATK every `{0}`s while the wearer is the active character, up to 5 stacks. Resets when the wearer leaves the field.
 
-| Rank | buff_MotorCandy_CD | buff_MotorCandy_AtkUp |
-| --- | --- | --- |
-| T1 | 1.00 | 5.00% |
-| T2 | 1.00 | 6.00% |
-| T3 | 1.00 | 7.00% |
-| T4 | 1.00 | 8.00% |
-| T5 | 1.00 | 9.00% |
-
-## Base stats and scaling
-
-Level 1 starts at 33 base ATK and +17.60% Crit DMG. `DT_ForkUpgradeData`
-and `DT_ForkBreakthroughData` each point to additive modifiers in
-`DT_ForkModifyData`. The table shows the stats at each stage's level cap.
-
-| Stage | Level cap | Level ATK | Breakthrough ATK | Weapon base ATK | Crit DMG |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 116 | +0 | 116 | +17.60% |
-| 1 | 30 | 160 | +21 | 181 | +22.00% |
-| 2 | 40 | 203 | +43 | 246 | +26.40% |
-| 3 | 50 | 247 | +66 | 313 | +30.80% |
-| 4 | 60 | 290 | +89 | 379 | +35.20% |
-| 5 | 70 | 334 | +112 | 446 | +39.60% |
-| 6 | 80 | 377 | +135 | 512 | +44.00% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Checks and calculations
 

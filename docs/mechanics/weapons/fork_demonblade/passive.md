@@ -28,30 +28,7 @@ Global release availability remains unverified in the frozen catalog.
 `DT_ForkUpgradeStarDataTable` selects `Buff_Fork_DemonBlade_Lv1` through
 `Buff_Fork_DemonBlade_Lv5` and binds these parameters to `CT_ForkBuff`.
 
-| Rank | `buff_DemonBlade_Crit` | `buff_DemonBlade_CritDamageUp` per stack | `buff_DemonBlade_CD` (seconds) |
-| --- | --- | --- | --- |
-| T1 | 16.00% | 9.00% | 15 |
-| T2 | 20.00% | 11.25% | 15 |
-| T3 | 24.00% | 13.50% | 15 |
-| T4 | 28.00% | 15.75% | 15 |
-| T5 | 32.00% | 18.00% | 15 |
-
-## Base stats and scaling
-
-`DT_ForkItemData`, `DT_ForkUpgradeData`, `DT_ForkBreakthroughData` and
-`DT_ForkModifyData` bind the level and selected breakthrough stage to their
-`AtkBase` modifiers. The selected stage also adds `CritBase`. Level 1 at
-stage 0 gives 37 base ATK and 9.60% Crit Rate.
-
-| Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total Arc ATK at cap | Crit Rate |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 128 | 0 | 128 | 9.60% |
-| 1 | 30 | 176 | 26 | 202 | 12.00% |
-| 2 | 40 | 224 | 51 | 275 | 14.40% |
-| 3 | 50 | 272 | 77 | 349 | 16.80% |
-| 4 | 60 | 320 | 102 | 422 | 19.20% |
-| 5 | 70 | 368 | 128 | 496 | 21.60% |
-| 6 | 80 | 416 | 154 | 570 | 24.00% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

@@ -14,29 +14,7 @@ The static assets leave native kill-credit and healing-execution details, along 
 
 The English tooltip says the wearer recovers HP upon defeating an enemy, at most once per cooldown. All five `DT_ForkUpgradeStarDataTable` rows order the percent-valued `buff_vine_Hp` before `buff_vine_CD` in seconds. Both curves come from `CT_ForkBuff`.
 
-| Rank | `buff_vine_Hp` (Max HP) | `buff_vine_CD` |
-| --- | ---: | ---: |
-| T1 | 12% | 20 s |
-| T2 | 14% | 20 s |
-| T3 | 16% | 20 s |
-| T4 | 18% | 20 s |
-| T5 | 20% | 20 s |
-
-## Base stats and scaling
-
-`DT_ForkItemData` binds `upgrade_pack_Fork_rank3_3` and `Breakthrough_pack_fork_vine`. The level rows in `DT_ForkUpgradeData` and stage rows in `DT_ForkBreakthroughData` select their respective `DT_ForkModifyData` modifiers. Add the selected level's ATK and the selected stage's ATK. The stage also adds `HPMaxUp` to the wearer's Max HP bonuses.
-
-| Stage | Level cap | Level ATK at cap | Stage ATK | Total base ATK at cap | `HPMaxUp` |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 72 | 0 | 72 | 12% |
-| 1 | 30 | 99 | 14 | 113 | 15% |
-| 2 | 40 | 126 | 27 | 153 | 18% |
-| 3 | 50 | 153 | 41 | 194 | 21% |
-| 4 | 60 | 180 | 55 | 235 | 24% |
-| 5 | 70 | 207 | 68 | 275 | 27% |
-| 6 | 80 | 234 | 82 | 316 | 30% |
-
-At level 1 and stage 0 the Arc adds 21 base ATK and 12 percentage points of Max HP.
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

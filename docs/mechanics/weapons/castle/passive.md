@@ -16,29 +16,11 @@ The listener uses Skill finish. The simulator uses admission in `weapons.call_of
 
 ## Refinement scaling
 
-Cardboard Castle's tooltip grants 12/14/16/18/20% Healing Bonus at T1–T5
-for 10 seconds after the wearer casts a Redirect Skill and specifies that it
-does not stack. `DT_ForkUpgradeStarDataTable` binds the description to the ratio
+Cardboard Castle's tooltip grants non-stacking Healing Bonus for 10 seconds
+after the wearer casts a Redirect Skill. `DT_ForkUpgradeStarDataTable` binds the description to the ratio
 `buff_Castle_HealUp` and duration `buff_Castle_CD`. [NTE DB tooltip](https://nte-db.pages.dev/en/forks/fork_Castle/)
 
-## Base stats and scaling
-
-Level 1 starts at 25 Base ATK and 15% HP. The table shows each
-breakthrough at its level cap.
-
-| Breakthrough | Level cap | Level ATK | Breakthrough ATK | Total Base ATK | HP |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 88 | 0 | 88 | 15% |
-| 1 | 30 | 121 | 18 | 139 | 18.75% |
-| 2 | 40 | 154 | 36 | 190 | 22.5% |
-| 3 | 50 | 187 | 54 | 241 | 26.25% |
-| 4 | 60 | 220 | 72 | 292 | 30% |
-| 5 | 70 | 253 | 90 | 343 | 33.75% |
-| 6 | 80 | 286 | 109 | 395 | 37.5% |
-
-`DT_ForkUpgradeData` and `DT_ForkBreakthroughData` select the two groups of
-`DT_ForkModifyData` rows. The Arc's final Base ATK adds to the wearer's Base
-ATK, and `HPMaxUp` adds to the wearer's HP percentage.
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

@@ -24,32 +24,7 @@ Native Parry admission, child timing and multiplicity, and modifier and callback
 per tier and uses `GE_Fork_yaodao_Skill_Damage` from `CT_ForkBuff`. The
 `bIsPercent` flag controls display. Each stored value is an ATK coefficient.
 
-| Tier | ATK coefficient | Display |
-| --- | ---: | ---: |
-| T1 | 2 | 200% |
-| T2 | 2.3 | 230% |
-| T3 | 2.6 | 260% |
-| T4 | 2.9 | 290% |
-| T5 | 3.2 | 320% |
-
-## Base stats and scaling
-
-`DT_ForkUpgradeData` binds levels 1–80 to `Fork_rank4_3` ATK modifiers, and
-`DT_ForkBreakthroughData` binds stages 0–6 to `fork_yaodao_rank4` modifiers in
-`DT_ForkModifyData`. Level 1 starts at 25 base ATK and 15% ATK.
-
-| Stage | Level cap | Level ATK at cap | Stage ATK | Total base ATK at cap | ATK bonus |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 88 | 0 | 88 | 15% |
-| 1 | 30 | 121 | 18 | 139 | 18.75% |
-| 2 | 40 | 154 | 36 | 190 | 22.5% |
-| 3 | 50 | 187 | 54 | 241 | 26.25% |
-| 4 | 60 | 220 | 72 | 292 | 30% |
-| 5 | 70 | 253 | 90 | 343 | 33.75% |
-| 6 | 80 | 286 | 109 | 395 | 37.5% |
-
-At level 80, a character with 600 base ATK reaches 995 combined base ATK.
-The 37.5% secondary stat joins the regular `AtkUp` sum applied to that base.
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

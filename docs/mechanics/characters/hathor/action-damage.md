@@ -25,41 +25,41 @@ Scripts support held inputs, paid parry, authored plunge and dummy events. The s
 
 Packet inputs come from `DT_SkillDamageData`, `DT_HathorEffectFigure`, `GA_Hathor_*`, montage notifies, actor timers and effect graphs. The public descriptions corroborate held finisher and Cyclone hit counts. [Client kit](https://neverness.app/characters/hathor) · [Independent kit table](https://www.icy-veins.com/neverness-to-everness/hathor-profile-skills)
 
-All selected packets deal **Lakshana**, scale from Hathor's **live ATK**, use normal crit/DEF/RES and their source category. Preserve full 13-entry arrays, samples **levels 1 /8 /9** below, effective talent minus one. Normal owns ordinary/Branch/plunge/riposte, Skill owns unheld/held/Cyclone (grant level 1 is an ability-grant parameter, not forced talent 1), Burst owns Q, purchased QTE unchanged by R3. The table lists raw energy, Cycle and Break values for one packet.
+All selected packets deal **Lakshana**, scale from Hathor's **live ATK**, use normal crit/DEF/RES and their source category. The [typed packet rows](../../../../crates/data/src/native_damage/hathor.rs) hold per-packet Energy, Cycle, Break and coefficients indexed by effective talent minus one. Normal owns ordinary/Branch/plunge/riposte, Skill owns unheld/held/Cyclone (grant level 1 is an ability-grant parameter, not forced talent 1), Burst owns Q, purchased QTE unchanged by R3.
 
-| Suffix after `GE_Player_Hathor_` | Count in complete action/category | Coefficient 1 /8 /9 | Energy / Cycle / Break |
-| --- | --- | --- | --- |
-| Melee1_Damage | 1 /A | .243 /.416 /.450 | 1.219 /2.028 /.246 |
-| Melee2_Damage | 1 /A | .161 /.276 /.298 | .807 /1.343 /.163 |
-| Melee2_1_Damage | 4 /A | .136 /.233 /.252 | .681 /1.132 /.137 each |
-| Melee3_Damage | 2 /A | .133 /.228 /.246 | .664 /1.105 /.134 each |
-| Melee4_Damage | 1 /A | .224 /.384 /.415 | 1.121 /1.865 /.226 |
-| Melee4_1_Damage | 1 /A | .479 /.821 /.887 | 2.403 /3.997 /.485 |
-| Melee4_2_Damage | 1 /A | .994 /1.704 /1.840 | 4.982 /8.289 /1.005 |
-| Melee5_Damage | 1 /A | .441 /.756 /.816 | 2.212 /3.680 /.446 |
-| Melee5_1_Damage | 1 /A | 1.099 /1.883 /2.034 | 5.505 /9.159 /1.111 |
-| Branch_Damage | 1 final BranchEnd impact /A | 2.400 /4.113 /4.442 | 12 /20 /2.4 |
-| AirAttack_Damage | 1 landing /X | 1.250 /2.142 /2.314 | 6.3 /10.4 /1.3 |
-| PerfectEvadeAttack_Damage | 1 first riposte /Z | .680 /1.165 /1.259 | 1.717 /2.851 /.859 |
-| PerfectEvadeAttack1_Damage | 1 second riposte /Z | 1.300 /2.228 /2.406 | 3.283 /5.449 /1.641 |
-| QTE1_Damage | 1 /H | .639 /1.095 /1.183 | 2.620 /0 /.799 |
-| QTE2_Damage | 1 /H | 1.361 /2.333 /2.519 | 5.580 /0 /1.701 |
-| Skill1_Damage | 2 unheld /E | 1 /1.714 /1.851 | 2.833 /4.733 /.567 each |
-| Skill11_Damage | 1 unheld final /E | 1 /1.714 /1.851 | 2.833 /4.733 /.567 |
-| Skill1Power_Damage | 1 per actual held actor tick /E | .556 /.953 /1.029 | 1.359 /2.267 /.270 |
-| Skill2_Damage | 4 held-End /E | .102 /.175 /.189 | .250 /.416 /.050 each |
-| Skill3_Damage | 1 held-End /E | 1.225 /2.099 /2.267 | 2.995 /4.995 /.596 |
-| Skill4_Damage | 5 held-End /E | .552 /.946 /1.022 | 1.348 /2.248 /.268 each |
-| Skill5_Damage | 7 Cyclone1 /E | .429 /.735 /.794 | 1.271 /2.129 /.257 each |
-| Skill6_Damage | 1 Cyclone2 /E | 1.432 /2.454 /2.651 | 2.435 /4.046 /.501 |
-| Skill7_Damage | 1 Cyclone2 /E | 1.136 /1.947 /2.103 | 1.931 /3.208 /.397 |
-| Skill8_Damage | 1 Cyclone2 /E | 1.432 /2.454 /2.651 | 2.435 /4.046 /.501 |
-| Skill9_Damage | 1 Cyclone3 /E | 1.969 /3.375 /3.644 | 3.115 /5.192 /.609 |
-| Skill10_Damage | 1 Cyclone3 /E | 3.531 /6.052 /6.536 | 5.585 /9.308 /1.091 |
-| UltraSkill1_Damage | 2 collision-window ticks /Q | .962 /1.649 /1.781 | 0 /0 /.206 each |
-| UltraSkill2_Damage | 1 landing /Q | 5.076 /8.699 /9.395 | 0 /0 /1.088 |
+| Suffix after `GE_Player_Hathor_` | Count in complete action/category |
+| --- | --- |
+| Melee1_Damage | 1 /A |
+| Melee2_Damage | 1 /A |
+| Melee2_1_Damage | 4 /A |
+| Melee3_Damage | 2 /A |
+| Melee4_Damage | 1 /A |
+| Melee4_1_Damage | 1 /A |
+| Melee4_2_Damage | 1 /A |
+| Melee5_Damage | 1 /A |
+| Melee5_1_Damage | 1 /A |
+| Branch_Damage | 1 final BranchEnd impact /A |
+| AirAttack_Damage | 1 landing /X |
+| PerfectEvadeAttack_Damage | 1 first riposte /Z |
+| PerfectEvadeAttack1_Damage | 1 second riposte /Z |
+| QTE1_Damage | 1 /H |
+| QTE2_Damage | 1 /H |
+| Skill1_Damage | 2 unheld /E |
+| Skill11_Damage | 1 unheld final /E |
+| Skill1Power_Damage | 1 per actual held actor tick /E |
+| Skill2_Damage | 4 held-End /E |
+| Skill3_Damage | 1 held-End /E |
+| Skill4_Damage | 5 held-End /E |
+| Skill5_Damage | 7 Cyclone1 /E |
+| Skill6_Damage | 1 Cyclone2 /E |
+| Skill7_Damage | 1 Cyclone2 /E |
+| Skill8_Damage | 1 Cyclone2 /E |
+| Skill9_Damage | 1 Cyclone3 /E |
+| Skill10_Damage | 1 Cyclone3 /E |
+| UltraSkill1_Damage | 2 collision-window ticks /Q |
+| UltraSkill2_Damage | 1 landing /Q |
 
-Level-eight derived totals: ordinary Normal13 packets **7.628 ATK /22.301 energy /37.099 Cycle /4.498 Break**; unheld Skill3 packets **5.142 /8.499 /14.199 /1.701**; held End 10 packets **7.529 /10.735 /17.899 /2.136**, plus each actually emitted Power tick; Cyclone stages 7/3/2 packets **5.145 /6.855 /9.427 ATK**, full 12 packets **21.427 /24.398 /40.703 /4.898**. Burst3 packets **11.997 ATK /0 /0 /1.500**; QTE2 packets3.428 ATK/8.2 energy/2.5 Break; riposte2 packets3.393 ATK/5 energy/8.3 Cycle/2.5 Break. Break is per surviving connected recipient with an explicit gauge. Energy and Cycle accrue once per connected causal packet in the clocked model. Source riposte's second 1.300 at 1 differs from a saved public1.500; choose actual row, not an unbound third/doubled actor hit. `Melee.4_3`, Branch1/2/4 are control effects, not more damage rows.
+Break is per surviving connected recipient with an explicit gauge. Energy and Cycle accrue once per connected causal packet in the clocked model. The native Riposte's second hit uses 1.300 ATK at talent level 1 rather than the 1.500 in the saved public reference. The model uses the native row and deduplicates the direct and actor routes. `Melee.4_3` and Branch1/2/4 are control effects without extra damage packets.
 
 **Held model:** actor manually requests one Power damage every**.25 s** after its spawn, with first tick+.25, no immediate damage. Native separate actor-table.5 s sentinel route has an empty damage payload and does not add a second timer. Entry held threshold .22, Power Skill.6 actor spawn at+.46666664 =>birth **input+.68666664**. For maximal **5 s total input hold**, actor ticks at **input+.93666664+.25*k**, k0..16 (17 ticks), then release cancels future actor ticks and enters its 10-packet End. Full selected hold therefore27 packets **23.730 ATK /33.838 energy /56.438 Cycle /6.726 Break**. The source 4.5 s displayed charge is rounded actor-working time after entry; do not expand it into another 20 ticks without accounting for startup. Early release uses only ticks already issued, then its appropriate End route; interrupted action cancels unissued End requests rather than dumping the full coefficient.
 
@@ -73,34 +73,38 @@ The installed `GA_Hathor_Melee` and `Hathor_Melee_001..005` bind the next ground
 
 The same window governs the live `.hathor.normal` query and a delayed press. The model treats the exported `EndLink.LinkValue` as an exclusive end at 1099139, 1415988, 1249114, 1761019 and 2248928 µs respectively, or 1099186 µs in `AppearMelee`. Both ends advance on the owner's hitlag-adjusted clock. Ordinary recovery retains its queued continuation, and a later idle press restarts the chain.
 
-**Mixed:** native montage coordinates advance1/s on one real clock, transformed by each connected packet's configured pause. Where a rate curve is bound, choose linear interpolation of its recorded knots in seconds since pause onset and integrate over `AttackDilationTime`; action-clock loss is duration minus that integral, with constant endpoints. This is a declared timing-consumer model, not measured game animation speed. Preserve delayed onset separately. Missing positive duration gives 0 extra pause; no global time stop, no per-dummy multiplication. Fraction audit  retains exact values and original curve knots; the following values/rules suffice without another source lookup.
+**Hit pause.** Native montage coordinates advance at rate one. The model
+integrates the linearly interpolated rate over `AttackDilationTime`, using
+constant endpoints; lost progress is duration minus that integral. Delayed
+onset is separate, and only a connected causal packet can add a pause. More
+recipients do not multiply it. The [profile's stored curves](../../../../crates/content/src/characters/hathor/clock/profile.rs)
+give the consumed values. For example, the source `Melee4_2` knot at
+0.016666 s has rate `1.389485e-8`. The source knots at 0 and 0.066666 s
+have rate zero; the 0.1 s knot has rate 0.5. Over the 0.05 s pause this
+gives a pre-rounding loss of `0.04999999957543668 s`. The simulator uses
+a 50,000 µs pause at rate zero. The final Burst rate curve supplies no positive duration by
+itself. Power ticks, initial and collision Burst hits, Riposte and Plunge
+have no reached positive-duration owner pause in this model.
 
-Pause losses: Melee1/2/3 each .033333 (Melee3 twice), Melee2_1 each .016666; Melee4/4_1 each .033333; Melee4_2**.04999999957543668**; Melee5.01649934; Melee5_1**.120874654833335**. Native curves: Melee1(0,0),(.016666,0),(.066666,0),(.1,.5); Melee2(0,0),(.033333,0),(.066666,.5); Melee3 last value1 instead .5; Melee4(0,0),(.05,0),(.066666,.5); Melee4_2(0,0),(.016666,1.389485e-8),(.066666,0),(.1,.5). Melee5_1(0,.075),(.016666,0),(.066666,0),(.083333,.01),(.1,.10000001),(.116666,.3),(.15,.9). Melee1/2/3 pause onset delay .016666; others0.
+For exact contacts and input gates see [ordinary actions](../../../../crates/content/src/characters/hathor/clock/profile.rs),
+[controls](../../../../crates/content/src/characters/hathor/clock/controls.rs),
+[held Skill](../../../../crates/content/src/characters/hathor/held.rs),
+[Cyclone](../../../../crates/content/src/characters/hathor/cyclone.rs),
+[Burst](../../../../crates/content/src/characters/hathor/burst.rs),
+[Support and Riposte](../../../../crates/content/src/characters/hathor/secondary.rs),
+and [Plunge](../../../../crates/content/src/characters/hathor/air.rs) and
+[BranchEnd](../../../../crates/content/src/characters/hathor/branch.rs).
+`AirAttack.2` at 0.08290854 s requests no second landing hit. BranchEnd's
+source offset of `9.313226e-10` s rounds to zero. Riposte admits Skill or
+Jump at its start, before either damage request.
 
-Branch loss**.0785831**, curve(0,.3),(.016666,.03),(.1,.03),(.216666,1), configured duration .083333. Skill1/11 share curve(0,.05),(.016666,0),(.066666,0),(.083333,.5), durations.033333/.083333 =>losses**.03291635/.0787496**. QTE1 loss .32, QTE2.03299967. Skill2/3/4 each .01649934, Skill5 each .03233301, Skill6.016666, Skill7/8zero duration, Skill9.0495, Skill10.07833302. Power ticks/initialBurst/collisionBurst/riposte/plunge have no reached positive-duration owner pause in this profile, hence0. The unused Burst final rate curve cannot create duration by itself.
-
-| Action | Damage coordinates / source events | Next ability / jump / move before caused pause |
-| --- | --- | --- |
-| Normal1 | .21674645 row 1 | 1.1009765 /.31691593 /.6337666 |
-| Normal2 | .19996408 row 2; .38319457,.48346406,.6332085,.75006443 row2_1 | 1.417339 /.8698995 /1.9172547 |
-| Normal3 | .29969767,.38374716 row 3 | 1.2505444 /.71656144 /1.5502797 |
-| Normal4 | .1997965 row 4,.41657436 row4_1,.799878 row4_2 | 1.7507477 /.9499469 /1.5006015 |
-| Normal5 | .3991964 row 5,.9409834 row5_1 | 2.2509708 /1.5002936 /1.7997766 |
-| Entry Normal1 | .21638927 | 1.1008182 /.31668073 /.6335462 |
-| Approach Normal1 | .21648204 | 1.1007631 /.3174634 /.6342689 |
-| Tap Skill | .51624507,.69950277 row 1; .9163689 row 11 | 1.4333775 /1.0578158 /1.7333286 |
-| ShortEnd route from released held action | .23336136,.41661298 row 1;.6334531 row 11 | 1.1500001 /.7666795 /1.4500123 |
-| PowerEnd after release | .3499315,.5332783,.7332178,.8498296 row 2;1.0498486 row 3;1.6162666,1.6498623,1.68302,1.7163224,1.7495753 row 4 | 2.0498233 /1.8334148 /2.2500243 |
-| Cyclone1 | .7499164,.8000236,.8500306,.90003324,.95003736,1.000019,1.0500342 row 5 | 1.914334 /1.5821643 /2.1001263 |
-| Cyclone2 | .5166235 row 6,.94992375 row 7,1.2664492 row 8 | 2.169196 /1.833353 /2.4182043 |
-| Cyclone3 | .28306246 row 9,.7666661 row 10 | 1.499682 /1.2483995 /1.6501306 |
-| Burst | state1.4999913; collision damage 2.4832872,2.8832872; final 3.8163476 | 4.5305605 all; switch lock 4.5228405 |
-| QTE | .6334618 row 1,.8242353 row 2 | 1.3500668 /1.183819 /1.8345151; switch lock 1.2104626 |
-| Riposte Atk | .34140253 row 0,.6498742 row 1 | 1.1835483 all; Skill/jump 0 |
-| Plunge landing | .11641741 (AirAttack.2 at .08290854 is not a second damage) | .5843476 /.48468775 /.7673271 |
-| BranchEnd | 0 (source 9.313226e-10 treated as0 at microsecond conversion) | .7372286 /.5498631 /.7532025 |
-
-Full Normal recovery is **8.22461439440877 s** under the curve model (exact sum retained by Fraction audit). Tap recovery **1.5779598**, ShortEnd1.2945824, held PowerEnd **2.2148167**, QTE1.70306647, ordinary Burst4.5305605. No coincident multi-hit replacement. Author next inputs at legal recovery/queued-combo windows, including all already caused pauses; an early jump/move cancels unissued events and cannot borrow their damage/resource grants. Field exit obeys switch locks and recovery. An eligible provisional Skill switch lets the cast finish. Ordinary field exit retires unissued montage work. Already emitted independent impacts and committed costs retain their usual rules. Normal resets on another admitted action/field exit or explicit unqueued idle; a queued ordinary chain follows five stages.
+Full connected Normal recovery is about **8.224615 s**. Author next inputs
+at legal recovery or queued-combo windows, including pauses already caused.
+An early Jump or Move cancels unissued requests and their resource grants.
+An eligible provisional Skill switch lets the cast finish. Ordinary field
+exit retires unissued montage work; independent impacts and committed costs
+retain their usual rules. Normal resets on another admitted action, field
+exit or explicit unqueued idle; a queued ordinary chain follows five stages.
 
 **Held Skill:** direct hold selects Power at input+.22, source Power montage spawns its actor at+.46666664. First timer is birth+.25; grow range at actor age1.5 and 3 inclusively, leaving coefficient unchanged. Max total input hold 5 transitions PowerEnd immediately and stops actor before later timer work. Release at hold<=1 selects ShortEnd; >1 selects PowerEnd; this is the selected inclusive threshold interpretation of the native release-map1/999. Early release before hold threshold takes ordinary tap. Power actor ends on release/interrupt/field exit/death, not after a final ghost timer callback from its source false branch. Full 5 s hold has17 ticks (range stages 5/6/6), lastinput+4.93666664, PowerEnd recoversinput+7.2148167. A release with no emitted tick still uses its appropriate end train; do not grant a full hidden20-tick loop. Held CD 16 starts **input+.23665186** (.22 + Power notify.01665186); tap starts .3000733; ShortEnd path uses its notify.016368438 from that section if the original marker has not fired. One CD starts once, never restarts for each section. Pre-marker interruption3 s from interruption; later interruption retains started 16 deadline.
 
@@ -116,7 +120,7 @@ The [clock model](../../shared/clocks-and-action-timing.md#clock-model) assumes 
 
 ## Modeled input and recipient policies
 
-- **Action timing profiles (`hathor.skill_animation_profile_v1`, `hathor.burst_animation_profile_v1`):** Action timing uses asset notify coordinates. For Skill (`Hathor_Skill1_Short`), `AnimNotify_TriggerCooldown` is at 0.300 s, gameplay events land at 0.283 s (`Skill.5`), 0.516 s & 0.700 s (`Skill.1`), and 0.916 s (`Skill.7`); cancel windows activate at 1.058 s (`BreakSkill_Jump`), 1.433 s (`BreakSkill_AnySkill`), and 1.733 s (`BreakSkill_Move`) with total duration 6.283 s. For Burst (`Hathor_UltraSkill`), gameplay events land at 1.500 s (`UltraSkill.3`) and 3.816 s (`UltraSkill.2`); cancel windows activate at 4.531 s (`BreakSkill_Move`, `BreakSkill_AnySkill`, `BreakSkill_Jump`) with total duration 9.500 s.
+- In `Hathor_Skill1_Short`, `Skill.5` awards Power before the cooldown notify and before the two `Skill.1` hits and `Skill.7` finisher. In `Hathor_UltraSkill`, `UltraSkill.3` grants Emergency before collision hits; `UltraSkill.2` is the separate landing hit.
 - [Recipient limits](#recipients) apply to each request at its own contact time.
 
 ## Resources and admission

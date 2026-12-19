@@ -10,15 +10,15 @@ talent coefficients and raw resource values.
 
 ## Actions and resources
 
-| Action | Direct packets and recipients | Raw Ultimate energy | Esper Cycle | Break per target |
-| --- | --- | ---: | ---: | ---: |
-| Normal chain | Five stages with 1, 2, 3, 4 and 1 packets. The last three hits of stage four each reach up to 10 living dummies. Other hits use the selected dummy. | 16.299 | 27.100 | 3.302 |
-| Aim | One aimed shot | 1 | 1.7 | 0.2 |
-| Skill | One opener, four projectiles and one slam, each reaching up to 10 living dummies | 7.100 | 11.802 | 1.400 |
-| Burst | One opener, three shots and seven rapid hits against up to 10 living dummies. The slam reaches up to 30. | 0 | 0 | 1.500 |
-| Qualified Support (QTE) | One packet across up to 10 living dummies | 4.9 | 0 | 2.5 |
+| Action | Direct packets and recipients |
+| --- | --- |
+| Normal chain | Five stages with 1, 2, 3, 4 and 1 packets. The last three hits of stage four each reach up to 10 living dummies. Other hits use the selected dummy. |
+| Aim | One aimed shot |
+| Skill | One opener, four projectiles and one slam, each reaching up to 10 living dummies |
+| Burst | One opener, three shots and seven rapid hits against up to 10 living dummies. The slam reaches up to 30. |
+| Qualified Support (QTE) | One packet across up to 10 living dummies |
 
-Totals assume all listed packets connect with the primary target. Area requests
+Area requests
 select living dummies at cast admission, starting with the primary target
 and then ascending target index. Ordinary energy and Cycle use positive HP loss on the primary target.
 QTE counts as one resource-granting packet across all targets it hits. Ordinary energy applies

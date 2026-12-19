@@ -27,37 +27,11 @@ Hotori's ability declares `Ability.Skill.LogicHandleRealFinish` without establis
 ## Refinement scaling
 
 `DT_ForkUpgradeStarDataTable` binds Hypervortex to the three `CT_ForkBuff`
-curves below and assigns each tier its corresponding
+curves and assigns each tier its corresponding
 `Buff_Fork_Worldrain_Lv1` through `Lv5` listener. The October and December
 client tables give the same values. [English tooltip](https://nte-db.pages.dev/en/forks/fork_worldrain/)
 
-| Tier | Cosmos Skill and Ultimate damage (`buff_worldrain_CosmosUp`) | CI points (`buff_worldrain_Mag`) | Duration (`buff_worldrain_CD`) |
-| --- | ---: | ---: | ---: |
-| T1 | 30% | 36 | 15 s |
-| T2 | 33% | 45 | 15 s |
-| T3 | 36% | 54 | 15 s |
-| T4 | 39% | 63 | 15 s |
-| T5 | 42% | 72 | 15 s |
-
-## Base stats and scaling
-
-`DT_ForkUpgradeData` and `DT_ForkBreakthroughData` join
-`upgrade_pack_Fork_rank52_1` and `Breakthrough_pack_fork_worldrain` to
-`DT_ForkModifyData`. Lv. 1 starts at 33 base ATK and 8.80% CRIT Rate. Each row
-shows the stage at its level cap.
-
-| Stage | Level cap | Level ATK | Stage ATK | Total base ATK | CRIT Rate (`CritBase`) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 116 | 0 | 116 | 8.80% |
-| 1 | 30 | 160 | 21 | 181 | 11.00% |
-| 2 | 40 | 203 | 43 | 246 | 13.20% |
-| 3 | 50 | 247 | 66 | 313 | 15.40% |
-| 4 | 60 | 290 | 89 | 379 | 17.60% |
-| 5 | 70 | 334 | 112 | 446 | 19.80% |
-| 6 | 80 | 377 | 135 | 512 | 22.00% |
-
-The Arc adds both stats to the wearer. For example, 600 character base ATK
-becomes 1,112 with the maxed Arc.
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

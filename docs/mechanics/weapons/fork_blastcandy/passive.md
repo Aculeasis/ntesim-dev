@@ -20,27 +20,7 @@ Native callback ordering, refresh and dispatch of `BUFF_EVENT_FINISH` remain unv
 
 > Increases ATK by `{0}` for `{1}`s after the wearer casts an Ultimate. Effect does not stack.
 
-| Rank | `buff_BlastCandy_AtkUp` | `buff_BlastCandy_CD` (seconds) |
-| --- | ---: | ---: |
-| T1 | 25% | 10 |
-| T2 | 30% | 10 |
-| T3 | 35% | 10 |
-| T4 | 40% | 10 |
-| T5 | 45% | 10 |
-
-## Base stats and scaling
-
-Level 1 at stage 0 grants 33 ATK and 8.80% CRIT Rate.
-
-| Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total Arc ATK at cap | CritBase |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 116 | 0 | 116 | 8.80% |
-| 1 | 30 | 160 | 21 | 181 | 11.00% |
-| 2 | 40 | 203 | 43 | 246 | 13.20% |
-| 3 | 50 | 247 | 66 | 313 | 15.40% |
-| 4 | 60 | 290 | 89 | 379 | 17.60% |
-| 5 | 70 | 334 | 112 | 446 | 19.80% |
-| 6 | 80 | 377 | 135 | 512 | 22.00% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

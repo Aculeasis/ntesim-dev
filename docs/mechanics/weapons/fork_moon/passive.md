@@ -23,30 +23,7 @@ deals Psyche DMG, up to 10 stacks and one grant per 0.1 seconds.
 `DT_ForkUpgradeStarDataTable` binds each tier to the corresponding
 `Buff_Fork_Moon_Lv1` through `Lv5` and three rows in `CT_ForkBuff`.
 
-| Rank | Psyche DMG (`buff_moon_PsycheUp`) | Crit DMG per stack (`buff_moon_CritDamageUp`) | Stack lifetime (`buff_moon_CD`, seconds) |
-| --- | ---: | ---: | ---: |
-| T1 | 12.00% | 2.00% | 5.00 |
-| T2 | 14.50% | 2.40% | 5.00 |
-| T3 | 17.00% | 2.80% | 5.00 |
-| T4 | 19.50% | 3.20% | 5.00 |
-| T5 | 21.00% | 3.60% | 5.00 |
-
-## Base stats and scaling
-
-`DT_ForkItemData` binds `upgrade_pack_Fork_rank52_1` and
-`Breakthrough_pack_fork_moon`. The level and stage rows resolve to two
-additive `AtkBase` modifiers in `DT_ForkModifyData`. The stage also adds
-`AtkUp`. At level 1, stage 0, the Arc gives 33 base ATK and 11% ATK.
-
-| Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total Arc ATK at cap | ATK bonus |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 116 | 0 | 116 | 11.00% |
-| 1 | 30 | 160 | 21 | 181 | 13.75% |
-| 2 | 40 | 203 | 43 | 246 | 16.50% |
-| 3 | 50 | 247 | 66 | 313 | 19.25% |
-| 4 | 60 | 290 | 89 | 379 | 22.00% |
-| 5 | 70 | 334 | 112 | 446 | 24.75% |
-| 6 | 80 | 377 | 135 | 512 | 27.50% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

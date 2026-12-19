@@ -15,20 +15,9 @@ See [Reference guide](https://neverness.app) and [Neverness](https://neverness.a
 
 ### Alternate actions and packet inputs
 
-The existing `DT_SkillDamageData` rows establish native coefficients at talent levels 1 / 8 / 9, categories, and resource channels for Sakiri (`GA_Sagiri_*`):
+The [typed packet rows](../../../../crates/data/src/native_damage/sagiri.rs) retain the consumed `DT_SkillDamageData` coefficients, categories and resource inputs. See the [packet bindings](action-damage.md) for action order and multiplicity.
 
-| Action / damage row (`GE_Player_Sagiri_` prefix) | Native category | Coefficient at levels 1 / 8 / 9 | ChargeAdd / HeterochromeAdd / UnbalValue |
-| --- | --- | --- | --- |
-| Normal chain `Melee1_Damage` .. `Melee8_Damage` | A | 0.016–1.062 / 0.027–1.820 / 0.030–1.966 | 0.081–5.311 / 0.135–8.842 / 0.016–1.057 per hit |
-| Plunge `AirAttack1_Damage` | X | 0.500 / 0.857 / 0.925 | 2.500 / 4.200 / 0.500 |
-| Critical Riposte `PerfectEvadeAttack_Damage` | Z | 2.140 / 3.668 / 3.961 | 5.400 / 8.900 / 2.500 |
-| Support `QTE1_Damage` | H | 2.000 / 3.428 / 3.702 | 10.900 / 0.000 / 2.500 |
-| Skill `Skill1_Damage` | E | 1.678 / 2.876 / 3.106 | 3.902 / 6.546 / 0.797 |
-| Skill `Skill2_Damage` | E | 2.322 / 3.979 / 4.298 | 5.398 / 9.054 / 1.103 |
-| Skill variants `Skill3` .. `Skill5_Damage` | E | 0.903–1.909 / 1.548–3.272 / 1.671–3.533 | 3.161–6.681 / 5.283–11.166 / 0.632–1.336 per hit |
-| Burst `UltraSkill1_Damage` | Q | 1.200 / 2.057 / 2.221 | 0.000 / 0.000 / 0.333 |
-| Burst `UltraSkill2_Damage` | Q | 3.000 / 5.141 / 5.553 | 0.000 / 0.000 / 0.833 |
-| Burst airborne bonus `UltraSkill_Damage_LV2` | Q | 0.030 / 0.030 / 0.030 | 0.000 / 0.000 / 0.000 |
+The unmodeled airborne A2 `UltraSkill_Damage_LV2` row is category Q with a constant 0.030 ATK ratio and no Charge, Cycle or Break. Its target-mass modifier is described in the [combat reference](action-damage.md#combat-state-and-effects).
 
 Critical Riposte uses GAName `GA_Sagiri_ExtremEvadeAtk`, Support QTE uses `GA_Sagiri_QTE`. All damage rows deal INCANTATION damage. Normal delivers 10 hits across 5 inputs. Skill delivers 2 hits (`Skill1` + `Skill2`). Burst delivers 5x `UltraSkill1` + 1x `UltraSkill2`.
 

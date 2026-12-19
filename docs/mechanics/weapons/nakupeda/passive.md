@@ -16,29 +16,11 @@ Native draw probabilities and indexing, defeated-member filtering, ties and the 
 
 The frozen `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff` bind these values at each refinement.
 
-| Rank | buff_Nakipeda_Hp | buff_Nakipeda_effect1 | buff_Nakipeda_effect2 | buff_Nakipeda_effect2CD | buff_Nakipeda_effect3 | buff_Nakipeda_CD |
-| --- | --- | --- | --- | --- | --- | --- |
-| T1 | 24.00% | 20.00% | 20.00% | 15.00 | 10.00% | 30.00 |
-| T2 | 28.00% | 25.00% | 25.00% | 15.00 | 12.50% | 30.00 |
-| T3 | 32.00% | 30.00% | 30.00% | 15.00 | 15.00% | 30.00 |
-| T4 | 36.00% | 35.00% | 35.00% | 15.00 | 17.50% | 30.00 |
-| T5 | 40.00% | 40.00% | 40.00% | 15.00 | 20.00% | 30.00 |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
-## Base stats and scaling
+## Build notes
 
-The `upgrade_pack_Fork_rank52_1` track starts at 33 base ATK at Lv 1. `Breakthrough_pack_fork_Nakupeda` supplies the stage cap and modifiers.
-
-| Stage | Level cap | Level ATK at cap | Breakthrough ATK | DEF |
-| --- | ---: | ---: | ---: | ---: |
-| 0 | 20 | 116 | +0 | +15.40% |
-| 1 | 30 | 160 | +21 | +19.25% |
-| 2 | 40 | 203 | +43 | +23.10% |
-| 3 | 50 | 247 | +66 | +26.95% |
-| 4 | 60 | 290 | +89 | +30.80% |
-| 5 | 70 | 334 | +112 | +34.65% |
-| 6 | 80 | 377 | +135 | +38.50% |
-
-At Lv 80, stage 6 contributes **512 base ATK** and **38.50% DEF**. A character with 600 base ATK has 1,112 combined base ATK. The passive's HP ratio contributes in the additive Max HP percent zone.
+The passive's HP ratio joins the additive Max HP percentage zone.
 
 ## Client evidence
 

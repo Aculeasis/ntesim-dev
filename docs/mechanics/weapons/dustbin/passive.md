@@ -28,31 +28,7 @@ Native event timing, carrier removal and revival behavior, and Global release av
 Each rank in `DT_ForkUpgradeStarDataTable` equips its wearer-local
 `Buff_Fork_Dustbin_<rank>_1`. `CT_ForkBuff` supplies the three curves.
 
-| Rank | BI points (`buff_dustbin_Unbal`) | Duration (`buff_dustbin_CD`) | Cooldown (`buff_dustbin_CD2`) |
-| --- | ---: | ---: | ---: |
-| T1 | 60 | 10 s | 20 s |
-| T2 | 66 | 10 s | 20 s |
-| T3 | 72 | 10 s | 20 s |
-| T4 | 78 | 10 s | 20 s |
-| T5 | 84 | 10 s | 20 s |
-
-## Base stats and scaling
-
-Level 1 starts at 24 Base ATK and 38 Break Intensity (BI) points. The table shows
-each breakthrough at its level cap.
-
-| Breakthrough | Level cap | Level ATK | Breakthrough ATK | Total Base ATK | BI points |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 84 | 0 | 84 | 38 |
-| 1 | 30 | 116 | 17 | 133 | 48 |
-| 2 | 40 | 147 | 35 | 182 | 58 |
-| 3 | 50 | 179 | 53 | 232 | 67 |
-| 4 | 60 | 210 | 71 | 281 | 77 |
-| 5 | 70 | 242 | 89 | 331 | 86 |
-| 6 | 80 | 273 | 107 | 380 | 96 |
-
-At level 80,
-the Arc adds 380 Base ATK and 96 BI points to the wearer's build.
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

@@ -23,27 +23,7 @@ Native dispatch of `BUFF_EVENT_FINISH` and its relationship to defeat remain unv
 
 > Increases Max HP by `{0}`. Increases Mental DMG dealt by `{1}` for `{2}`s after the wearer casts an Ultimate.
 
-| Rank | `buff_Arachne_Hp` | `buff_Arachne_Up` | `buff_Arachne_CD` (seconds) |
-| --- | --- | --- | --- |
-| T1 | 20.00% | 10.00% | 10 |
-| T2 | 23.00% | 12.00% | 10 |
-| T3 | 26.00% | 14.00% | 10 |
-| T4 | 29.00% | 16.00% | 10 |
-| T5 | 32.00% | 18.00% | 10 |
-
-## Base stats and scaling
-
-Level 1 at stage 0 grants 28 ATK and 16.50% HP.
-
-| Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total Arc ATK at cap | HPMaxUp |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 96 | 0 | 96 | 16.50% |
-| 1 | 30 | 132 | 18 | 150 | 20.62% |
-| 2 | 40 | 168 | 36 | 204 | 24.75% |
-| 3 | 50 | 204 | 55 | 259 | 28.87% |
-| 4 | 60 | 240 | 74 | 314 | 33.00% |
-| 5 | 70 | 276 | 93 | 369 | 37.12% |
-| 6 | 80 | 312 | 112 | 424 | 41.25% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

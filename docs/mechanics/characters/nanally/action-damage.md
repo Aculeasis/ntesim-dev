@@ -8,23 +8,23 @@
 
 ## Damage, energy, Esper Cycle and Break
 
-`DT_SkillDamageData` provides the [typed coefficients and packet values](../../../../crates/data/src/native_damage/nanally.rs). Totals below assume every direct packet lands. Charge and Cycle totals are raw values before recipient efficiency. Break is per affected dummy before Break Efficiency.
+`DT_SkillDamageData` provides the [typed coefficients and packet values](../../../../crates/data/src/native_damage/nanally.rs). The hit counts below assume every direct packet lands.
 
-| Action | Damage instances | Ultimate Charge | Esper Cycle | Break |
-| --- | ---: | ---: | ---: | ---: |
-| Five Normal stages | 1 + 1 + 3 + 7 + 2 | 16.599 | 27.701 | 3.299 |
-| Heavy 1 | 2 | 2.827 | 4.704 | 0.561 |
-| Heavy 2 | 3 | 4.163 | 6.928 | 0.826 |
-| Heavy 3 | 1 | 6.111 | 10.169 | 1.213 |
-| Aim | 1 | 0.7 | 1.1 | 0.1 |
-| Plunge | 1 | 2.5 | 4.2 | 0.5 |
-| Critical Riposte | 1 | 4.2 | 6.9 | 2.5 |
-| Skill | 5 | 6.3 | 10.4 | 1.3 |
-| Burst | 7 | 0 | 0 | 1.498 |
-| Support | 1 | 7 | 0 | 2.5 |
-| Underboss, Fair Duel, A3 | Per attack | 0 | 0 | 0 |
+| Action | Damage instances |
+| --- | ---: |
+| Five Normal stages | 1 + 1 + 3 + 7 + 2 |
+| Heavy 1 | 2 |
+| Heavy 2 | 3 |
+| Heavy 3 | 1 |
+| Aim | 1 |
+| Plunge | 1 |
+| Critical Riposte | 1 |
+| Skill | 5 |
+| Burst | 7 |
+| Support | 1 |
+| Underboss, Fair Duel, A3 | Per attack |
 
-A held opener also contributes any direct Normal or Riposte hits it completes. Plunge height scales only the direct landing damage. A packet with positive settled HP loss grants Ultimate Charge once across recipients. The owner gets the full raw amount and each eligible ally gets 0.6×, before their own Charge Efficiency. Cycle fills only the source owner's 100-point meter, using separate Cycle Gain Efficiency. Break applies to each hit dummy with an authored gauge. A1 is a separate self-only energy grant.
+A held opener also contributes any direct Normal or Riposte hits it completes. Plunge height scales only the direct landing damage. A packet with positive settled HP loss grants its Ultimate Charge once across recipients. The owner gets the full raw amount and each eligible ally gets 0.6×, before their own Charge Efficiency. Cycle fills only the source owner's 100-point meter, using separate Cycle Gain Efficiency. Break applies to each hit dummy with an authored gauge. Underboss, Fair Duel and A3 follow-up damage grant none of those three gauges. A1 is a separate self-only energy grant.
 
 The frozen dispatch maps bind direct Skill, Burst and Support to spheres with `MaxCount=10`. Normal, heavy, plunge and Riposte use ranges that inherit `MaxCount=10` from `BP_PlayerType_DamageBoxBase`. The simulator treats all living dummies as in range and uses declaration order with the designated player target first.
 

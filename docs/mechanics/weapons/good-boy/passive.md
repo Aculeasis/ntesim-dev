@@ -22,27 +22,7 @@ The exports leave the runtime activation of the TagChecks and the producer and t
 
 > Increases Charge Efficiency by `{0}`. Increases Team ATK by `{2}` for `{1}`s after the wearer casts an Ultimate. Increases Team ATK by an additional `{3}` if enemies are controlled by the Ultimate. Effects with the same name do not stack.
 
-| Rank | `buff_mofeikesi_ChargeGetEfficiency` | `buff_mofeikesi_CD` | `buff_mofeikesi_Atk` | `buff_mofeikesi_Up` |
-| --- | --- | --- | --- | --- |
-| T1 | 18% | 20 s | 10% | 6% |
-| T2 | 21% | 20 s | 11.5% | 7% |
-| T3 | 24% | 20 s | 13% | 8% |
-| T4 | 27% | 20 s | 14.5% | 9% |
-| T5 | 30% | 20 s | 16% | 10% |
-
-## Base stats and scaling
-
-`DT_ForkItemData` binds `upgrade_pack_Fork_rank5_3` in `DT_ForkUpgradeData` and `Breakthrough_pack_fork_mofeikesi` in `DT_ForkBreakthroughData`. The `DT_ForkModifyData` rows `Fork_rank5_3_lv1` through `lv80` supply level ATK. The `fork_mofeikesi_rank5_stage0` through `stage6` rows supply the stage's base ATK and `AtkUp` additions. The Arc starts at 31 base ATK and 18% ATK at level 1.
-
-| Breakthrough stage | Level cap | Level ATK at cap | Breakthrough ATK | Base ATK at cap | ATK secondary |
-| --- | --- | --- | --- | --- | --- |
-| 0 | 20 | 108 | 0 | 108 | 18% |
-| 1 | 30 | 149 | 21 | 170 | 22.5% |
-| 2 | 40 | 189 | 41 | 230 | 27% |
-| 3 | 50 | 230 | 62 | 292 | 31.5% |
-| 4 | 60 | 270 | 82 | 352 | 36% |
-| 5 | 70 | 311 | 103 | 414 | 40.5% |
-| 6 | 80 | 351 | 123 | 474 | 45% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

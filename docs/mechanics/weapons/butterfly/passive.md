@@ -22,20 +22,7 @@ Cast admission, World-clock sampling and exact expiry are simulator timing rules
 
 ## Refinement scaling
 
-| Refinement | Anima damage | Attachment damage | Attachment damage after Ultimate |
-| --- | ---: | ---: | ---: |
-| T1 | 15% | 10% | 20% |
-| T2 | 17.5% | 11.25% | 22.5% |
-| T3 | 20% | 12.5% | 25% |
-| T4 | 22.5% | 13.75% | 27.5% |
-| T5 | 25% | 15% | 30% |
-
-## Base stats and scaling
-
-The weapon contributes 37 base ATK and 12% ATK
-at level 1 and breakthrough 0. At level 80 and breakthrough 6, it contributes
-570 base ATK (416 from levels and 154 from breakthroughs) and 30% ATK. See
-[weapon progression](../../shared/weapon-progression.md).
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

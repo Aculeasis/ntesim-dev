@@ -10,22 +10,22 @@ Mint (`character:1019`) deals ATK-based Anima damage. The [Rust packet table](..
 
 ## Damage, energy and Break
 
-Values are per packet, before efficiency, recipient sharing and caps. The multiplier is at talent level 8. Packet names omit `GE_Player_Mint_`.
+Read coefficients and resource inputs per packet in the [typed packet rows](../../../../crates/data/src/native_damage/mint019.rs), before efficiency, sharing and caps. Packet names omit `GE_Player_Mint_`.
 
-| Action | Packet suffixes in order | ATK multiplier | Ultimate Charge | Esper Cycle | Break |
-| --- | --- | --- | --- | --- | --- |
-| Normal 1 | Melee1_Damage_New, Melee2_Damage_New | .178, .396 | .578, 1.283 | .966, 2.142 | .116, .257 |
-| Normal 2 | Melee3_Damage_New | .291 | .943 | 1.575 | .189 |
-| Normal 3 | Melee4_Damage_New, Melee5_Damage_New | .449, .584 | 1.455, 1.893 | 2.429, 3.161 | .291, .379 |
-| Normal 4 | Melee6_Damage_New | .315 | 1.023 | 1.708 | .205 |
-| Normal 5 | Melee7_Damage_New, Melee8_Damage_New | .437, .896 | 1.417, 2.907 | 2.366, 4.853 | .283, .581 |
-| Hold opener | Evade1_Damage ×3, Evade4_Damage | .485 ×3, .800 | 1.418 ×3, 2.335 | 2.361 ×3, 3.888 | .282 ×3, .465 |
-| Hold spin | Evade5_Damage, up to 30 hits | .228 | .667 | 1.111 | .133 |
-| Plunge | AirAttack1_Damage | 1.114 | 3.300 | 5.400 | .700 |
-| Critical Riposte | PerfectEvadeAttack_Damage | 2.982 | 4.400 | 7.300 | 2.500 |
-| Redirect Skill | Skill1_Damage_New ×2 | 1.542 each | 2.450 each | 4.100 each | .500 each |
-| Burst | UtraSkill1_Damage_New through UtraSkill7_Damage_New | 2.273, 1.008 ×5, 6.401 | 0 | 0 | .249, .110 ×5, .700 |
-| Support | QTE1_Damage | 3.428 | 8.400 | 0 | 2.500 |
+| Action | Packet suffixes in order |
+| --- | --- |
+| Normal 1 | Melee1_Damage_New, Melee2_Damage_New |
+| Normal 2 | Melee3_Damage_New |
+| Normal 3 | Melee4_Damage_New, Melee5_Damage_New |
+| Normal 4 | Melee6_Damage_New |
+| Normal 5 | Melee7_Damage_New, Melee8_Damage_New |
+| Hold opener | Evade1_Damage ×3, Evade4_Damage |
+| Hold spin | Evade5_Damage, up to 30 hits |
+| Plunge | AirAttack1_Damage |
+| Critical Riposte | PerfectEvadeAttack_Damage |
+| Redirect Skill | Skill1_Damage_New ×2 |
+| Burst | UtraSkill1_Damage_New through UtraSkill7_Damage_New |
+| Support | QTE1_Damage |
 
 - Each packet uses the [primary-first box limit](../../shared/dummy-targets.md#recipient-caps), including AirAttack1, Melee5 and Skill5. Each Redirect pass makes a separate request, so eleven surviving dummies receive twenty hits in total.
 - The shared [Ultimate Charge ledger](../../shared/energy-accounting.md) and Cycle ledger count a connected attack group once across dummies. Ultimate Charge uses the owner's and each eligible teammate's own efficiency/carry, with the Anima team-share coefficient .6. Cycle uses Mint's own pool. Break applies to each hit dummy with a [declared Break profile](../../shared/dummy-targets.md#break-and-incoming-damage).
@@ -38,13 +38,7 @@ Values are per packet, before efficiency, recipient sharing and caps. The multip
 
 The [native clock](../../../../crates/content/src/characters/mint/clock.rs) projects montage offsets at a nominal rate of one source unit per real second and applies actor-local hitstop on contact. Native playback, cache delivery and undocumented hitstop defaults lack live measurements.
 
-| Action | Nominal offsets from input (s) | Recovery (s) |
-| --- | --- | --- |
-| Skill | Cooldown notify .182791, A5/R6 `Display.1` .199568, hits .200178 and .515924 | .868323 |
-| Burst | 1.615911, 1.754891, 1.937954, 2.143918, 2.260660, 2.427269, 3.499036 | 3.907992 |
-| Support | .739424 | 1.366703 |
-| Riposte | .227216 | .443505 |
-| Plunge | .064514 after landing | .333451 after landing |
+The [ordinary action profiles](../../../../crates/content/src/characters/mint/clock/profile.rs) and [secondary action profiles](../../../../crates/content/src/characters/mint/clock/secondary.rs) give exact contacts and recovery. Plunge offsets start at the authored landing. Skill's cooldown notify comes first, then the A5/R6 `Display.1` notify, then its two hits.
 
 Skill starts its 6 s world cooldown at its notify. An explicit interruption before that notify starts a 3 s cancel cooldown. Interrupting before `Display.1` cancels its pending effects, including on scheduled Skill casts. Each connected Skill hit adds .0495 s of lost montage progress, so a connected two-hit cast recovers at .967323 s.
 

@@ -16,27 +16,11 @@ Native settlement timing and Break units retain the shared combat-model assumpti
 
 `DT_ForkUpgradeStarDataTable` binds one non-global buff per refinement, from `Buff_Fork_Quantao1` at T1 to `Buff_Fork_Quantao5` at T5. Its parameter list orders the two `CT_ForkBuff` curves.
 
-| Rank | Break Intensity points (`buff_oulaquantao_Unbal`) | Broken DMG bonus (`buff_oulaquantao_Up`) |
-| --- | ---: | ---: |
-| T1 | 48 | 10% |
-| T2 | 57 | 12% |
-| T3 | 66 | 14% |
-| T4 | 75 | 16% |
-| T5 | 84 | 18% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
-## Base stats and scaling
+## Build notes
 
-`DT_ForkUpgradeData`, `DT_ForkBreakthroughData`, and `DT_ForkModifyData` supply the level ATK, breakthrough ATK, and `AtkUp`. At level 1 the Arc gives 31 base ATK and 10% ATK. At level 80 with stage 6 it gives 475 base ATK and 25% ATK. [Public stat and tooltip cross-check](https://mythossian.com/games/neverness-to-everness/arcs/shiny-days)
-
-| Stage | Level cap | Level ATK at cap | Breakthrough ATK | Total base ATK at cap | ATK bonus |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 108 | 0 | 108 | 10% |
-| 1 | 30 | 149 | 21 | 170 | 12.5% |
-| 2 | 40 | 189 | 41 | 230 | 15% |
-| 3 | 50 | 230 | 62 | 292 | 17.5% |
-| 4 | 60 | 270 | 82 | 352 | 20% |
-| 5 | 70 | 311 | 103 | 414 | 22.5% |
-| 6 | 80 | 351 | 124 | 475 | 25% |
+[Public stat and tooltip cross-check](https://mythossian.com/games/neverness-to-everness/arcs/shiny-days)
 
 ## Client evidence
 

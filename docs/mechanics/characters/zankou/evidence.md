@@ -14,38 +14,40 @@ Full extraction across client asset data, ability blueprints, and combat tables 
 
 ### Serialized damage-row inventory (reachability unverified)
 
-| Ability ID | Gameplay Effect Class | Cat | Base Ratio (Lv 1/8/9) | ChargeAdd | Hetero | Unbalance | Description / Inferred Role |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee1_Damage` | A | 0.158 / 0.271 / 0.292 | 0.529 | 0.881 | 0.159 | Normal 1 hit 1 |
-| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee1_1_Damage` | A | 0.274 / 0.470 / 0.507 | 0.915 | 1.524 | 0.276 | Normal 1 hit 2 |
-| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee2_Damage` | A | 0.352 / 0.603 / 0.652 | 1.176 | 1.958 | 0.355 | Normal 2 hit |
-| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee3_Damage` | A | 0.578 / 0.991 / 1.070 | 1.930 | 3.214 | 0.582 | Normal 3 main strike |
-| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee3_1_Damage` | A | 0.183 / 0.314 / 0.339 | 0.611 | 1.018 | 0.184 | Normal 3 sub-hit 1 |
-| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee3_2_Damage` | A | 0.353 / 0.605 / 0.653 | 1.178 | 1.961 | 0.355 | Normal 3 sub-hit 2 |
-| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee4_Damage` | A | 0.682 / 1.169 / 1.262 | 2.276 | 3.789 | 0.686 | Normal 4 main strike |
-| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee4_1_Damage` | A | 0.247 / 0.423 / 0.457 | 0.824 | 1.372 | 0.248 | Normal 4 flurry hit 1 |
-| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee4_2_Damage` | A | 0.228 / 0.391 / 0.422 | 0.760 | 1.266 | 0.229 | Normal 4 flurry hit 2 |
-| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee4_3_Damage` | A | 0.522 / 0.895 / 0.966 | 1.743 | 2.903 | 0.526 | Normal 4 flurry hit 3 |
-| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee4_4_Damage` | A | 0.103 / 0.177 / 0.191 | 0.345 | 0.575 | 0.104 | Normal 4 flurry hit 4 |
-| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee5_Damage` | A | 0.364 / 0.624 / 0.674 | 1.215 | 2.023 | 0.366 | Normal 5 start hit |
-| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee5_1_Damage` | A | 0.126 / 0.216 / 0.233 | 0.421 | 0.701 | 0.127 | Normal 5 intermediate flurry |
-| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee5_2_Damage` | A | 0.965 / 1.654 / 1.786 | 3.222 | 5.365 | 0.971 | Normal 5 heavy slash |
-| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee6_Damage` | A | 0.634 / 1.087 / 1.173 | 2.117 | 3.526 | 0.638 | Normal finisher slash |
-| `GA_Zankou_PerfectEvade` | `GE_Player_Zankou_PerfectEvadeAttack_Damage` | Z | 1.750 / 2.999 / 3.239 | 2.500 | 4.200 | 2.500 | Perfect Evade counter |
-| `GA_Zankou_QTE` | `GE_Player_Zankou_QTE_Damage` | H | 2.000 / 3.428 / 3.702 | 5.200 | 0.000 | 2.500 | Switch-in QTE attack |
-| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill1_Damage` | E | 0.263 / 0.451 / 0.487 | 0.570 | 0.945 | 0.900 | Skill variant 1 hit 1 |
-| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill1_1_Damage` | E | 0.700 / 1.200 / 1.296 | 1.520 | 2.520 | 2.400 | Skill variant 1 hit 2 |
-| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill2_Damage` | E | 0.225 / 0.386 / 0.416 | 0.570 | 0.945 | 0.120 | Skill variant 2 hit 1 |
-| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill2_1_Damage` | E | 0.600 / 1.028 / 1.111 | 1.520 | 2.520 | 0.320 | Skill variant 2 hit 2 |
-| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill3_Damage` | E | 0.198 / 0.339 / 0.366 | 1.101 | 0.833 | 0.101 | Sanguine Dash / Skill 3 rapid hit |
-| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill3_1_Damage` | E | 0.401 / 0.687 / 0.742 | 2.230 | 1.686 | 0.205 | Sanguine Dash / Skill 3 mid strike |
-| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill3_2_Damage` | E | 2.498 / 4.281 / 4.624 | 13.877 | 10.491 | 1.277 | Sanguine Dash finisher slash |
-| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill4_Damage` | E | 0.132 / 0.226 / 0.244 | 0.502 | 0.833 | 0.101 | Soulcross / Skill 4 early hit |
-| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill4_1_Damage` | E | 0.268 / 0.459 / 0.496 | 1.017 | 1.686 | 0.205 | Soulcross / Skill 4 mid hit |
-| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill4_2_Damage` | E | 1.665 / 2.854 / 3.082 | 6.328 | 10.491 | 1.277 | Soulcross finisher slash |
-| `GA_Zankou_Skill` | `GE_Player_Zankou_SkillForce_Damage` | E | 0.000 / 0.000 / 0.000 | 0.000 | 0.000 | 999999.0 | Force stance unbalance/interrupt impulse |
-| `GA_Zankou_UltraSkill` | `GE_Player_Zankou_UltraSkill1_Damage` | Q | 1.251 / 2.144 / 2.316 | 0.000 | 0.000 | 0.744 | Burst: Oblivion hit 1 |
-| `GA_Zankou_UltraSkill` | `GE_Player_Zankou_UltraSkill2_Damage` | Q | 2.949 / 5.054 / 5.458 | 0.000 | 0.000 | 1.756 | Burst: Oblivion final blast |
+The [typed packet rows](../../../../crates/data/src/native_damage/zankou.rs) give the consumed coefficients and gauges. The associations below retain the historical extraction's route labels; use the [player Skill audit](action-damage.md#frozen-player-skill-audit-november-14-2026) for the resolved montage routes. The historical three-decimal `0.000` for SkillForce rounded the installed row's 0.0001 ATK ratio. Its `UnbalValue` is 999999; the [live A5 impulse](action-damage.md#current-a3-and-a5-owner-bindings) models gauge loss without an HP-damage packet.
+
+| Ability ID | Gameplay Effect Class | Description / Inferred Role |
+| :--- | :--- | :--- |
+| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee1_Damage` | Normal 1 hit 1 |
+| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee1_1_Damage` | Normal 1 hit 2 |
+| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee2_Damage` | Normal 2 hit |
+| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee3_Damage` | Normal 3 main strike |
+| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee3_1_Damage` | Normal 3 sub-hit 1 |
+| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee3_2_Damage` | Normal 3 sub-hit 2 |
+| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee4_Damage` | Normal 4 main strike |
+| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee4_1_Damage` | Normal 4 flurry hit 1 |
+| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee4_2_Damage` | Normal 4 flurry hit 2 |
+| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee4_3_Damage` | Normal 4 flurry hit 3 |
+| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee4_4_Damage` | Normal 4 flurry hit 4 |
+| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee5_Damage` | Normal 5 start hit |
+| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee5_1_Damage` | Normal 5 intermediate flurry |
+| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee5_2_Damage` | Normal 5 heavy slash |
+| `GA_Zankou_Melee` | `GE_Player_Zankou_Melee6_Damage` | Normal finisher slash |
+| `GA_Zankou_PerfectEvade` | `GE_Player_Zankou_PerfectEvadeAttack_Damage` | Perfect Evade counter |
+| `GA_Zankou_QTE` | `GE_Player_Zankou_QTE_Damage` | Switch-in QTE attack |
+| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill1_Damage` | Skill variant 1 hit 1 |
+| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill1_1_Damage` | Skill variant 1 hit 2 |
+| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill2_Damage` | Skill variant 2 hit 1 |
+| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill2_1_Damage` | Skill variant 2 hit 2 |
+| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill3_Damage` | Sanguine Dash / Skill 3 rapid hit |
+| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill3_1_Damage` | Sanguine Dash / Skill 3 mid strike |
+| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill3_2_Damage` | Sanguine Dash finisher slash |
+| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill4_Damage` | Soulcross / Skill 4 early hit |
+| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill4_1_Damage` | Soulcross / Skill 4 mid hit |
+| `GA_Zankou_Skill` | `GE_Player_Zankou_Skill4_2_Damage` | Soulcross finisher slash |
+| `GA_Zankou_Skill` | `GE_Player_Zankou_SkillForce_Damage` | Force stance unbalance/interrupt impulse |
+| `GA_Zankou_UltraSkill` | `GE_Player_Zankou_UltraSkill1_Damage` | Burst: Oblivion hit 1 |
+| `GA_Zankou_UltraSkill` | `GE_Player_Zankou_UltraSkill2_Damage` | Burst: Oblivion final blast |
 
 ### Passives, Awakenings, and Reactions
 

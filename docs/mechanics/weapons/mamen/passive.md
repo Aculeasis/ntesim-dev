@@ -17,31 +17,7 @@ The native path that reads the wallet and applies or updates effect stacks remai
 Mammon's tooltip grants one Cosmos DMG stack per 100,000 Fons held, up to ten
 stacks. [NTE DB tooltip](https://nte-db.pages.dev/en/forks/fork_mamen/)
 
-| Refinement | Fons per stack (`buff_mamen_fons`) | Cosmos DMG per stack (`buff_mamen_CosmosUp`) |
-| --- | ---: | ---: |
-| T1 | 100,000 | 2.5% |
-| T2 | 100,000 | 3% |
-| T3 | 100,000 | 3.5% |
-| T4 | 100,000 | 4% |
-| T5 | 100,000 | 4.5% |
-
-## Base stats and scaling
-
-Level 1 starts at 33 Base ATK and 17.6% Crit DMG. `DT_ForkUpgradeData`
-selects the level from `upgrade_pack_Fork_rank52_1`, and
-`DT_ForkBreakthroughData` selects the terminal stage from
-`Breakthrough_pack_fork_mamen`. The two `DT_ForkModifyData` rows supply the
-level ATK and the breakthrough's ATK and `CritDamageBase` additions.
-
-| Breakthrough | Level cap | Level ATK | Breakthrough ATK | Total Base ATK | Crit DMG |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 116 | 0 | 116 | 17.6% |
-| 1 | 30 | 160 | 21 | 181 | 22% |
-| 2 | 40 | 203 | 43 | 246 | 26.4% |
-| 3 | 50 | 247 | 66 | 313 | 30.8% |
-| 4 | 60 | 290 | 89 | 379 | 35.2% |
-| 5 | 70 | 334 | 112 | 446 | 39.6% |
-| 6 | 80 | 377 | 135 | 512 | 44% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

@@ -18,27 +18,7 @@ The native dispatcher and charge execution remain unresolved, including which ac
 
 Each `DT_ForkUpgradeStarDataTable/upgradestar_pack_fork_lingganzhongjiezhe_{1..5}` row binds `Buff_Fork_xiangdao_{rank}_1` and lists both parameters with `bIsPercent=false`. The cooldown curve has constant keys of 20 at T1 and T5.
 
-| Rank | `buff_xiangdao_energy` (points) | `buff_xiangdao_CD` (seconds) |
-| --- | --- | --- |
-| T1 | 10.00 | 20.00 |
-| T2 | 12.00 | 20.00 |
-| T3 | 14.00 | 20.00 |
-| T4 | 16.00 | 20.00 |
-| T5 | 18.00 | 20.00 |
-
-## Base stats and scaling
-
-`DT_ForkItemData/fork_lingganzhongjiezhe` binds `DT_ForkUpgradeData/upgrade_pack_Fork_rank4_5` and `DT_ForkBreakthroughData/Breakthrough_pack_fork_lingganzhongjiezhe` to additive modifiers in `DT_ForkModifyData`. Level 1 starts at 36 base ATK. The table shows each breakthrough stage at its level cap.
-
-| Stage | Level cap | Level ATK | Stage ATK | Total base ATK | Break Intensity |
-| --- | --- | --- | --- | --- | --- |
-| 0 | 20 | 124 | 0 | 124 | 24 |
-| 1 | 30 | 171 | 25 | 196 | 30 |
-| 2 | 40 | 217 | 51 | 268 | 36 |
-| 3 | 50 | 264 | 76 | 340 | 42 |
-| 4 | 60 | 310 | 102 | 412 | 48 |
-| 5 | 70 | 357 | 127 | 484 | 54 |
-| 6 | 80 | 403 | 152 | 555 | 60 |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

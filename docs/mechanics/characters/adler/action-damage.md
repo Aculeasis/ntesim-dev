@@ -8,28 +8,9 @@ Adler is `character:1033`. Packet coefficients and resource inputs come from the
 
 ## Damage and resources
 
-All packets deal Incantation damage. The coefficients below are level 1; runtime uses the native talent arrays. Each connected causal packet grants Ultimate Energy and Esper Cycle once after positive HP loss, including a lethal hit. Each recipient settles its own Break. Ultimate Energy uses the shared recipient efficiency and Incantation team distribution (0.6 to each eligible ally). Cycle accrues only to the source with its own multiplier and carry. Adler's Ultimate capacity and Tranquility cost are 120.
+All packets deal Incantation damage. Normals, Liberation (Aim), Ignorance (Plunge), Revelation (Critical Riposte) and Pristine Reflection (Support) use ATK; Evil's Bane and Tranquility use DEF. The [typed packet rows](../../../../crates/data/src/native_damage/adler.rs) hold the exact coefficients and gauges. Each connected causal packet with positive HP loss grants its Ultimate Energy and Esper Cycle once, even on a lethal hit. Each recipient settles its own Break. Ultimate Energy uses the shared recipient efficiency and Incantation team distribution (0.6 to each eligible ally). Cycle accrues only to the source with its own multiplier and carry. Adler's Ultimate capacity and Tranquility cost are 120.
 
-| Action | Level 1 per hit | Ultimate | Cycle | Break |
-| --- | ---: | ---: | ---: | ---: |
-| Normal 1 | 20.1% ATK | 1.254 | 2.095 | 0.248 |
-| Normal 2 | 57.7% ATK | 3.599 | 6.010 | 0.712 |
-| Normal 3, each of two shots | 15.4% ATK | 0.963 | 1.608 | 0.191 |
-| Normal 4, first | 21.9% ATK | 1.364 | 2.278 | 0.270 |
-| Normal 4, second | 23.1% ATK | 1.440 | 2.405 | 0.285 |
-| Normal 4, third | 74.6% ATK | 4.659 | 7.780 | 0.922 |
-| Normal 5 | 87.5% ATK | 5.458 | 9.115 | 1.080 |
-| Liberation (Aim) | 10.4% ATK | 0.700 | 1.100 | 0.100 |
-| Ignorance (Plunge) | 36.0% ATK before height bonus | 2.300 | 3.800 | 0.500 |
-| Revelation (Critical Riposte) | 176.0% ATK | 4.400 | 7.300 | 2.500 |
-| Pristine Reflection (Support) | 200.0% ATK | 6.100 | 0 | 2.500 |
-| Evil's Bane (Skill3), two hits | 70.0% DEF | 0 | 0 | 0 |
-| Evil's Bane (Skill2), one hit | 70.0% DEF | 4.000 | 6.700 | 0.800 |
-| Evil's Bane (DoT), ten ticks | 20.0% DEF | 0 | 0 | 0 |
-| Tranquility (Sunya), five strikes per target | 100.0% DEF | 0 | 0 | 0.500 |
-| Tranquility (Sunya rebound), five strikes | 100.0% DEF | 0 | 0 | 0 |
-
-A full Normal chain lands eight hits for **315.7% ATK at level 1, 19.700 Ultimate Energy, 32.899 Esper Cycle, 3.899 Break and eight Karma** before multipliers or caps on a single surviving dummy. Normal 3 fires twice, once per `Melee.3` event. Including all three Normal 4 hits gives `2.095 + 6.010 + 2 × 1.608 + 2.278 + 2.405 + 7.780 + 9.115 = 32.899` Cycle, consistent with the displayed 33.
+A full Normal chain lands eight hits and earns eight Karma on a single surviving dummy. Normal 3 fires twice, once per `Melee.3` event. Including all three Normal 4 hits gives 32.899 raw Cycle, consistent with the displayed 33. Only the Skill2 hit of Evil's Bane grants gauges; its two Skill3 hits and ten DoT ticks grant none. Tranquility's five Sunya strikes per target apply Break; its five rebound strikes grant no gauges.
 
 Normals 1, 2 and 4 use the 12-target melee cap. Normals 3 and 5 and Aim use the designated recipient. Skill selects up to 20 living dummies, aimed target first.
 
@@ -37,25 +18,13 @@ The damage effects' `InheritableAssetTags.CombinedTags` classify Skill2, Skill3 
 
 Karma is an integral pool from 0 to 20, initially zero unless authored. Each connected Normal or Plunge packet grants one stack. Aim grants two. The pool persists across switches and waits. Evil's Bane consumes it once and applies +2% final Skill damage per consumed stack (+3% with A2). The native `AdlerSkill_DamUp` calculator adds the A2 curve's 1 percentage point to the normal 2%. Each cast carries its own snapshot. The DoT uses live DEF, Critical DMG and target modifiers with fixed 50% Crit Rate. A new periodic carrier replaces the previous train only on its own recipients. [Zankou's spread](../zankou/vile-ash-dot-coefficient.md) copies the donor's cast and Karma snapshot. A live recipient keeps its tick phase, while a new recipient joins the donor's phase. Installed ticks keep Adler as their source after switching and stop on his defeat or their target's defeat.
 
-Ignorance uses the Normal talent. The [primary-first caps](../../shared/dummy-targets.md#recipient-caps) are 12 for Ignorance and Pristine Reflection and 10 for Revelation. Against 13 surviving dummies, Ignorance therefore grants 2.300 Ultimate Energy and one Karma while dealing 0.500 Break to each of 12 recipients.
+Ignorance uses the Normal talent and multiplies its landing coefficient by one plus the authored height bonus. The [primary-first caps](../../shared/dummy-targets.md#recipient-caps) are 12 for Ignorance and Pristine Reflection and 10 for Revelation. Against 13 surviving dummies, Ignorance therefore grants 2.300 Ultimate Energy and one Karma while dealing 0.500 Break to each of 12 recipients.
 
 ## Timing
 
 Authored times are rate-one montage projections in seconds. Cooldowns and periodic intervals use World time. Source packet research can supply explicit timings.
 
-| Action | Contacts or markers from admission | Next ability |
-| --- | --- | ---: |
-| Normal 1 | 0.157023 | 1.080578 |
-| Normal 2 | 0.092509 | 0.867303 |
-| Normal 3 | 0.117474, 0.558760 | 1.384166 |
-| Normal 4 | 0.236220, 0.481731, 0.734005 | 1.397777 |
-| Normal 5 | 0.599557 | 1.002205 |
-| Liberation | 0.052044 | 0.500000 |
-| Ignorance | 0.050169 after declared landing | 0.195412 after landing |
-| Revelation | 0.349299 after the Normal input following a paid Critical Dodge | 1.054915 plus 0.297000 on a connected hit in authored timing |
-| Evil's Bane | Cooldown begins at 0.049439 (16 s). Karma at 0.066641. Skill3 hits at 0.084078 and 0.333907. Blessing at 0.574703. Skill2 hits at 0.683512, including the actor's 0.1 s spawn delay. | 0.851610 |
-| Tranquility | First strikes at 2.185103. Rebound and selected A1/A5 callbacks at 2.343074. Swap at 3.034063. Cooldown 20 s from admission. | 3.082138 |
-| Pristine Reflection | 0.683333 after qualified entry | 1.040435 before connected hitstop |
+See the [Normal, Skill and Burst schedules](../../../../crates/content/src/characters/adler/timing.rs), [Aim](../../../../crates/content/src/characters/adler/skill.rs), [Plunge](../../../../crates/content/src/characters/adler/plunge.rs), [Riposte](../../../../crates/content/src/characters/adler/riposte.rs) and [Support](../../../../crates/content/src/characters/adler/mod.rs) for exact contacts and recovery. Plunge timing starts at the declared landing. Riposte follows a paid Critical Dodge and connected authored timing includes its contact pause. Evil's Bane starts cooldown, consumes Karma, lands two Skill3 hits, then applies Blessing before Skill2 arrives after its actor's 0.1 s spawn delay. Tranquility starts cooldown at admission; the first Sunya strikes precede the rebound and its A1/A5 callbacks. Support uses qualified entry.
 
 Evil's Bane starts its DoT when Skill2 arrives. The tooltip reads the 1 s `DT_AdlerEffectFigure/Adler_SkillDam_Period` curve. `GE_Player_Adler_Skill_Damage` multiplies that curve by `Period.Value = 0.99` and sets `bExecutePeriodicEffectOnApplication = false`. With a 10 s duration, ten ticks fall at 0.99 through 9.90 World seconds after arrival. For a cast at zero without pauses, the first tick lands at 1.673512 s, the last at 10.583512 s and the effect expires at 10.683512 s.
 

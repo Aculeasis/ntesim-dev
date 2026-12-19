@@ -30,32 +30,7 @@ The effect of overlapping tag requirements remains unverified.
 
 > Increases Lakshana DMG by `{3}`. Increases the wearer's Redirect Skill and Ultimate DMG by `{0}` for `{1}`s after casting Ultimate. Increases the wearer’s Redirect Skill DMG by `{2}` per cast while active, up to 2 stacks.
 
-| Rank | buff_wushoutieyu_Up | buff_wushoutieyu_CD | buff_wushoutieyu_Up2 | buff_wushoutieyu_UpLakshana |
-| --- | --- | --- | --- | --- |
-| T1 | 10.00% | 10 s | 5.00% | 15.00% |
-| T2 | 12.50% | 10 s | 6.00% | 17.50% |
-| T3 | 15.00% | 10 s | 7.00% | 20.00% |
-| T4 | 17.50% | 10 s | 8.00% | 22.50% |
-| T5 | 20.00% | 10 s | 9.00% | 25.00% |
-
-## Base stats and scaling
-
-The upgrade levels bind `Fork_rank5_5` and the breakthrough stages bind
-`fork_wushoutieyu_rank5` in `DT_ForkModifyData`. Level 1 at stage 0 gives
-43 base ATK and 9.60% CRIT DMG.
-
-| Stage | Level cap | Upgrade ATK | Breakthrough ATK | Total base ATK | CRIT DMG (`CritDamageBase`) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 148 | 0 | 148 | 9.60% |
-| 1 | 30 | 204 | 30 | 234 | 12.00% |
-| 2 | 40 | 259 | 61 | 320 | 14.40% |
-| 3 | 50 | 315 | 92 | 407 | 16.80% |
-| 4 | 60 | 370 | 123 | 493 | 19.20% |
-| 5 | 70 | 426 | 154 | 580 | 21.60% |
-| 6 | 80 | 481 | 185 | 666 | 24.00% |
-
-With 600 character base ATK, the maxed Arc brings combined base ATK to 1,266
-and adds 24 percentage points to CRIT DMG.
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

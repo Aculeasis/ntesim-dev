@@ -23,30 +23,7 @@ Native dispatch timing and off-field attribution remain modeled.
 `DT_ForkUpgradeStarDataTable` binds `Buff_Fork_BoxingCandy_Lv1` through `Lv5`
 and the two percentage curves in `CT_ForkBuff`.
 
-| Rank | Ordinary DMG (`buff_BoxingCandy_Up`) | DMG below 50% HP (`buff_BoxingCandy_Up2`) |
-| --- | --- | --- |
-| T1 | 22.00% | 28.00% |
-| T2 | 26.00% | 34.00% |
-| T3 | 30.00% | 40.00% |
-| T4 | 34.00% | 46.00% |
-| T5 | 38.00% | 52.00% |
-
-## Base stats and scaling
-
-`DT_ForkUpgradeData` binds levels to `Fork_rank52_1` and
-`DT_ForkBreakthroughData` binds stages to `fork_BoxingCandy_rank5` modifiers in
-`DT_ForkModifyData`. Lv 1 starts at 33 ATK and 11% ATK. The table shows each
-stage at its level cap.
-
-| Stage | Cap | Level ATK | Stage ATK | Total base ATK | ATK% |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 116 | 0 | 116 | 11.00% |
-| 1 | 30 | 160 | 21 | 181 | 13.75% |
-| 2 | 40 | 203 | 43 | 246 | 16.50% |
-| 3 | 50 | 247 | 66 | 313 | 19.25% |
-| 4 | 60 | 290 | 89 | 379 | 22.00% |
-| 5 | 70 | 334 | 112 | 446 | 24.75% |
-| 6 | 80 | 377 | 135 | 512 | 27.50% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

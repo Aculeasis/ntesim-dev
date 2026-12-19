@@ -8,20 +8,20 @@ Edgar (`character:1021`) deals Cosmos damage. The build-backed combat model uses
 
 ## Damage, energy, Esper Cycle and Break
 
-Damage packets scale with live ATK and use their native talent coordinate. Energy and Cycle accrue once per packet with positive applied HP loss, including when a packet hits several dummies. Break is per surviving hit recipient with an explicit [Break profile](../../shared/content-break-model.md). See [energy and gauge rules](../../shared/energy-and-gauges.md) for settlement and efficiency.
+Damage packets scale with live ATK at the talent coordinate selected from the [typed packet rows](../../../../crates/data/src/native_damage/edgar.rs). Energy and Cycle accrue once per packet with positive applied HP loss, including when a packet hits several dummies. Break is per surviving hit recipient with an explicit [Break profile](../../shared/content-break-model.md). See [energy and gauge rules](../../shared/energy-and-gauges.md) for settlement and efficiency.
 
-| Packet | Count | ATK at talent 1 / 8 / 9 | Base energy | Esper Cycle | Break |
-| --- | ---: | --- | ---: | ---: | ---: |
-| Normal 1 | 1 | .309 / .530 / .572 | 1.931 | 3.215 | .390 |
-| Normal 2 | 1 | .627 / 1.075 / 1.161 | 3.923 | 6.532 | .792 |
-| Normal 3 | 2 | .390 / .668 / .722 | 2.436 | 4.056 | .492 |
-| Normal 4 | 1 | .833 / 1.428 / 1.542 | 5.208 | 8.672 | 1.052 |
-| Normal 5 | 1 | .698 / 1.196 / 1.292 | 4.366 | 7.270 | .882 |
-| Plunge | 1 | .312 / .535 / .577 | 2 | 3.3 | .4 |
-| Critical Dodge follow-up | 1 | 1.040 / 1.782 / 1.925 | 2.6 | 4.3 | 2.5 |
-| Weight of Knowledge (Support) | 1 | 2 / 3.428 / 3.702 | 3.6 | 0 | 2.5 |
-| Wild Current (Skill) | 1 tap, up to 7 held | .800 / 1.371 / 1.481 | 3.2 | 5.329 | .643 |
-| Finnegan's Vigil (Burst) | 1 | 4 / 6.855 / 7.404 | 0 | 0 | 1.5 |
+| Packet | Count |
+| --- | ---: |
+| Normal 1 | 1 |
+| Normal 2 | 1 |
+| Normal 3 | 2 |
+| Normal 4 | 1 |
+| Normal 5 | 1 |
+| Plunge | 1 |
+| Critical Dodge follow-up | 1 |
+| Weight of Knowledge (Support) | 1 |
+| Wild Current (Skill) | 1 tap, up to 7 held |
+| Finnegan's Vigil (Burst) | 1 |
 
 A full Normal chain yields 20.3 energy, 33.801 Cycle and 4.1 Break before modifiers. A full held Skill yields 22.4 energy, 37.303 Cycle and 4.501 Break. Skill hits one locked dummy per pulse, choosing the lowest-index living dummy if that target dies. Other attacks hit all eligible dummies. Plunge uses the authored landing delay and a normalized fall bonus of 0–100% on damage.
 
@@ -31,21 +31,10 @@ Coordinates are montage seconds at unit play rate. A connected packet adds owner
 
 The October and installed Global PC exports bind `GA_Edgar_Melee` to `Edgar_Melee_001..005`. The first four `BP_JumpSection` starts plus `nFrame / 60` give candidate gates at 0.266652, 0.550000, 0.783025 and 0.816837 s, before local hit pause. Each also has a 0.01 s trigger delay. The simulator uses queued completion while their interaction is unresolved. Normal 5 restarts the chain. Ordinary Dodge and Riposte retain their separate queued transitions to `Melee1` and `Melee5`. The exact installed hotfix is unknown.
 
-| Action | Damage event | Any-ability gate | Jump gate | Connected action delay |
-| --- | --- | ---: | ---: | --- |
-| Normal 1 | .183333 | 1.096206 | .200726 | .0297 |
-| Normal 2 | .283333 | .950352 | .313329 | .0297 |
-| Normal 3 | .200357, .433734 | 1.166324 | .225131 | .0603 per hit, onset +.04 |
-| Normal 4 | .567506 | 1.276495 | .591627 | .0297, onset +.033 |
-| Normal 5 | .734407 | 1.335250 | .766480 | .0297, onset +.033 |
-| Plunge after landing | .049876 | .198548 | .082917 | 0 |
-| Critical Dodge follow-up | .517731 | .901881 | 0 | .297 |
-| Support | .716894 | 1.393653 | 1.393653 | .210 |
-| Tap Skill | .866099 | 1.350100 | .928624 | 0 |
-| Burst | 2.750956 | 3.398164 | 3.398164 | 0 |
+The [action timing profile](../../../../crates/content/src/characters/edgar/clock/profile.rs) and [secondary bindings](../../../../crates/content/src/characters/edgar/secondary.rs) give contacts and gates. Plunge is timed from landing and adds no contact pause. Normal 3's pause has a delayed onset on each contact; Normals 4 and 5 likewise delay the onset. Riposte can Jump from its start; Support and Burst use their ordinary ability gate for Jump.
 
 - **Wild Current** enters Loop at .8 s for held inputs. Damage and healing repeat separately at .821980 s and .821711 s plus .6 s per loop, strictly before release. Forced release is at 4.9 s. A tap heals at .867115 s. Tap cooldown starts at .849585 s. A released channel starts cooldown .096741 s after release, and ordinary recovery ends .430891 s after release. Cooldown is 16 s plus 1.676 times elapsed Loop time, capped to 3 s of extra cooldown with A2. Interruption before a cooldown marker or Loop entry incurs 3 s. Interruption after Loop entry settles the base plus accrued extension from the interruption time. Time in the End montage adds no extension.
-- **Dodge** uses the shared stamina profile. Ordinary front/back dodge uses .382994/.382437 s for the any-ability gate, .082544/.164091 s for jump, and immediate Skill cancel. Client-only immunity lasts .35 World seconds for an ordinary dodge and .8 for Critical Dodge. An authored paid Critical Dodge success restores 15 stamina, capped by the stamina pool. Its front/back any-ability gates are 1.004912/1.000811 s and the Skill gates are .328189/.428208 s. One Normal can branch to the follow-up from .033/.010 s through the queued recovery boundary. The follow-up can cancel into Skill immediately or chain into Normal 5 at ordinary recovery.
+- **Dodge** uses the shared stamina profile and the [directional input gates](../../../../crates/content/src/characters/edgar/clock/profile.rs). Ordinary Dodge admits Skill immediately. Client-only immunity lasts .35 World seconds for ordinary Dodge and .8 for Critical Dodge. An authored paid Critical Dodge success restores 15 stamina, up to the pool cap. One Normal can queue the follow-up from the [direction-specific opening](../../../../crates/content/src/characters/edgar/clock.rs) through recovery. Native input buffering around the trigger delay remains unresolved. The follow-up can cancel into Skill immediately or chain into Normal 5 at ordinary recovery.
 - **Burst** spends 100 energy and starts its 20 s cooldown at admission. Its damage and field spawn share the 2.750956 s marker. Cancellation before spawn leaves the key pool intact.
 
 ### Incoming damage

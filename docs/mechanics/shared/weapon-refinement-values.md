@@ -1,6 +1,6 @@
 # Weapon refinement parameters
 
-`weapon-passive-values REQUEST.json` binds an explicit native weapon ID and T1–T5 to [typed refinement definitions](../../../crates/data/src/weapon_refinements/mod.rs) and [typed weapon curves](../../../crates/data/src/weapon_curves/mod.rs). It complements constant weapon stats and gives later supported passive adapters source receipts rather than manually typed numeric values. It does not execute passives, convert units or establish released equipment availability. Original `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff` exports remain cache-only.
+`weapon-passive-values REQUEST.json` binds an explicit native weapon ID and T1–T5 to [typed refinement definitions](../../../crates/data/src/weapon_refinements/definitions.rs) and [typed weapon curves](../../../crates/data/src/weapon_curves/curves.rs). To resolve a tier, use the [example request](../../../examples/weapon-passive-values.json) with the desired native ID and refinement. When reading Rust, start from the Arc's [item definition](../../../crates/data/src/weapon_definitions/definitions.rs) to find the refinement pack, then look up its ordered parameter IDs and curves. The command does not execute passives or establish released equipment availability. Original `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff` exports remain cache-only.
 
 [Weapon cards](../weapons/README.md) describe which events apply the selected values. [Weapon progression](weapon-progression.md) covers base stats independently of refinement.
 
@@ -16,7 +16,7 @@ The typed table stores integer-tier samples in ten-thousandths and uses `RCIM_Co
 
 The generic parameter reader requires a nonempty curve, strictly increasing unsigned integer coordinates and nonnegative exact scalar values for every key. Missing curves, duplicate or non-ASCII parameter IDs and malformed percent hints fail closed. At most 32 listed parameters are supported. An empty list can still have passive behavior. The CLI limits request bytes to 1 MiB.
 
-The [Mind Royale owner card](../weapons/mind-royale/passive.md) owns its listed curve values and unit/trigger model. The report records the lookup in the supplied table without executing a passive.
+The [Mind Royale owner card](../weapons/mind-royale/passive.md) explains why its listed values mean Energy points and seconds, and when its passive consumes them.
 
 ## Reports, verification and quality
 

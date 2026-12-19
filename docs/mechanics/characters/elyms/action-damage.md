@@ -2,7 +2,7 @@
 
 `character:1090` · Cosmos · Crosstalk and Connection Strength
 
-[Damage](#2-damage-packets-dt_skilldamagedata-and-action-totals) · [Timing](#4-montage-timing-timer-pauses-htgacomponent_abilitygamepaused-hitpause-and-ranges) · [Effects](#5-core-state-machine-buffs-passives-and-awakenings) · [Costs and resources](#3-cooldowns-costs-and-dt_elymseffectfigure)
+[Damage](#2-damage-packets-dt_skilldamagedata) · [Timing](#4-montage-timing-timer-pauses-htgacomponent_abilitygamepaused-hitpause-and-ranges) · [Effects](#5-core-state-machine-buffs-passives-and-awakenings) · [Costs and resources](#3-cooldowns-costs-and-dt_elymseffectfigure)
 
 Signature weapon: [Echoes on Hold (`weapon:fork_elyms`)](../../weapons/echoes-on-hold/passive.md).
 
@@ -10,81 +10,63 @@ Signature weapon: [Echoes on Hold (`weapon:fork_elyms`)](../../weapons/echoes-on
 
 - **Canonical identity:** `1090` (`090_elyms`), S-rank **Cosmos** (`<Guang>` / 光属性) character wielding a **Solid Arc** (`CHARACTER_GROUP_TYPE_ONE`, matching `weapon:fork_elyms`).
   - `DT_Character["1090"].ElementData` identifies `player_090_elyms_C`, Cosmos, group one, `elyms_lv` and `elyms_Breakthrough`.
-- **Base combat stats (`DT_PlayerPackData["elyms_base"]` & `DT_PlayerModifyPackData`):**
-  - Base (Lv1 Stage 0): `HPMaxBase = 1270.0`, `AtkBase = 83.0`, `DefBase = 75.0`, `CritBase = 0.05` (`5%`), `CritDamageBase = 0.50` (`+50%`, before `Passive2`), `ChargeMax = 100.0`, `StrengthUseEfficiency = 1.0`, `StrengthGetEfficiency = 1.0`, `UnbalAccrueEfficiencyBase = 1.0`, `UnbalReduceNatur = 100.0`, `UnbalReduceReset = 200.0`, `TenacityRecoverSpeed = 10.0`, `TenacityResetTime = 3.0`, `SumCosmosEfficiency = 1.0`.
-  - `elyms_lv_80` adds: `HPMaxBase +8026.0`, `AtkBase +328.0`, `DefBase +474.0`.
-  - `elyms_stage_6` adds: `HPMaxBase +6096.0`, `AtkBase +249.0`, `DefBase +360.0`.
-  - **Lv80 Stage 6 innate totals (before `Passive2` and weapon):** `HP = 15,392`, `ATK = 660`, `DEF = 909`, `Crit Rate = 5%`, `Crit DMG = +50%` (`+60%` with `Passive2` unlocked at Stage 4). With `weapon:fork_elyms` Lv80 S6 (`570 ATK`, `24% Crit Rate`), pre-buff Lv80 totals are `ATK = 1,230`, `Crit Rate = 29%`, `Crit DMG = +60%`.
+- **Base stats:** See [character progression](../../shared/character-progression.md) for innate stats and [weapon progression](../../shared/weapon-progression.md) for the Arc's unconditional stats.
+  - The client `elyms_base` row also records `UnbalReduceNatur=100`, `UnbalReduceReset=200`, `TenacityRecoverSpeed=10` and `TenacityResetTime=3`. Its `StrengthUseEfficiency`, `StrengthGetEfficiency` and `SumCosmosEfficiency` are all 1. These fields are outside the character stat projection.
 - **Ability slots (`DT_CharacterAbilityConfig["1090"]` & `DT_CharacterAbilityEffectConfig`):**
   - Proactive (`AbilityIndex 1..4`): `GA_Elyms_Melee` (Normal Attack / Crosstalk / Branch / Aim / Plunge; tag `Ability.Melee`), `GA_Elyms_Skill` (Counting Electric Sheep: *The Ones Who Left*, *Intermittent Existence*, *Goodbye to You*; tag `Ability.Skill`), `GA_Elyms_UltraSkill` (+ `GA_Elyms_UltraSkillB` ST override; *Do You Get Deja Vu*; tag `Ability.UltraSkill`), `GA_Elyms_QTE` (*I'm Here*, Support Skill).
   - `DT_CharacterAbilityConfig["1090"].PassiveAbilityList[1]` binds `GA_Elyms_Passive1` and `GA_Elyms_Passive2` to `LevelsCostItems[0].RequireTupoLevel` 2 and 4. The simulator grants the passives at the effective breakthrough. Without an explicit cap, levels 31–40 and 51–60 first qualify for Relay Node and Pity System respectively. Explicit caps 40 and 60 qualify even at levels 30 and 50.
   - Non-combat Peculiarity: `GA_Elyms_Passive3` (*You There?* / `在吗在吗`).
 
-## 2. Damage Packets (`DT_SkillDamageData`) and Action Totals
+## 2. Damage Packets (`DT_SkillDamageData`)
 
-The current `DT_SkillDamageData` rows use `DamageTypeEX = DAMAGE_TYPE_COSMOS` and `DamageSourceCategory` A for Melee, MeleeB, Branch and Aim, X for AirAttack, E for Skills including Skill3Extra, Q for both Ultimates and Remembrance, Z for PerfectEvadeAttack and H for QTE. All have `FixedCritRate = 0`. The 13 `AtkRateBaseArray` entries use zero-based coordinates, so 9 is Lv10 and 10 is Lv11. The `HTGAComponent_FollowSkillLevel` references on MeleeB, UltraSkillB and XieTongSkillA/B follow Melee, UltraSkill, UltraSkill and UltraSkill respectively. R3 excludes QTE. Its Lv11 and Lv13 columns show native coordinates only.
+The current `DT_SkillDamageData` rows use `DamageTypeEX = DAMAGE_TYPE_COSMOS` and `DamageSourceCategory` A for Melee, MeleeB, Branch and Aim, X for AirAttack, E for Skills including Skill3Extra, Q for both Ultimates and Remembrance, Z for PerfectEvadeAttack and H for QTE. All have `FixedCritRate = 0`. The 13 `AtkRateBaseArray` entries use zero-based coordinates, so 9 is Lv10 and 10 is Lv11. The `HTGAComponent_FollowSkillLevel` references on MeleeB, UltraSkillB and XieTongSkillA/B follow Melee, UltraSkill, UltraSkill and UltraSkill respectively. R3 excludes QTE. See the [typed packet rows](../../../../crates/data/src/native_damage/elyms.rs) for coefficients and raw gauges.
 
 ### 2.1 Normal & Secondary Actions (`GA_Elyms_Melee`, `GA_Elyms_PerfectEvade`, `GA_Elyms_QTE`)
 
-| Damage GE | Skill Label | Asset Tags | Hit Count / Action | Lv1 | Lv10 | Lv11 (R3) | Lv13 | Charge | Cycle (`Hetero`) | Unbal |
-| :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `GE_Player_Elyms_Melee1_Damage` | Instant Glitch 1 | `State.Damage`, `TriggerParry`, `Melee` | 2 (`BulletActor_ElymsMelee1` x2) | 11.2% | 22.4% | 24.2% | 28.2% | 0.704 | 1.170 | 0.139 |
-| `GE_Player_Elyms_Melee2_Damage` | Instant Glitch 2 | `State.Damage`, `Melee` | 2 (`Melee.2` x2) | 15.7% | 31.4% | 33.9% | 39.5% | 0.982 | 1.633 | 0.194 |
-| `GE_Player_Elyms_Melee3_Damage` | Instant Glitch 3a | `State.Damage`, `Melee` | 2 (`Melee.3` x2) | 33.4% | 66.8% | 72.1% | 84.1% | 2.094 | 3.482 | 0.414 |
-| `GE_Player_Elyms_Melee3_1_Damage` | Instant Glitch 3b | `State.Damage`, `Melee` | 1 (`Melee.3_1` x1) | 16.6% | 33.2% | 35.8% | 41.8% | 1.039 | 1.728 | 0.206 |
-| `GE_Player_Elyms_Melee4_Damage` | Instant Glitch 4a | `State.Damage`, `Melee` | 3 (`Melee.4` x3) | 13.8% | 27.6% | 29.8% | 34.8% | 0.865 | 1.438 | 0.171 |
-| `GE_Player_Elyms_Melee4_1_Damage` | Instant Glitch 4b | `State.Damage`, `Melee` | 2 (`Melee.4_1` x2) | 14.2% | 28.4% | 30.7% | 35.8% | 0.888 | 1.476 | 0.176 |
-| `GE_Player_Elyms_Melee5_Damage` | Instant Glitch 5 | `State.Damage`, `Melee` | 1 (`Melee.5` x1; HitPause) | 91.5% | 182.9% | 197.5% | 230.4% | 5.733 | 9.534 | 1.134 |
-| `GE_Player_Elyms_Branch1_Damage` | Interference a | `State.Damage`, `Melee` | 2 (`Branch.1` x2) | 10.7% | 21.4% | 23.1% | 26.9% | 0.667 | 1.119 | 0.143 |
-| `GE_Player_Elyms_Branch2_Damage` | Interference b | `State.Damage`, `Melee` | 1 (`Branch.2` x1) | 10.7% | 21.4% | 23.1% | 26.9% | 0.667 | 1.119 | 0.143 |
-| `GE_Player_Elyms_Branch3_Damage` | Interference c | `State.Damage`, `Melee` | 1 (`Branch.3` x1; HitPause) | 12.8% | 25.6% | 27.6% | 32.2% | 0.800 | 1.343 | 0.171 |
-| `GE_Player_Elyms_MeleeB1_Damage` | Crosstalk 1a | `State.Damage`, `TriggerParry`, `Melee` | 1 (`Melee.1` x1) | 12.4% | 24.8% | 26.8% | 31.2% | 0.775 | 1.289 | 0.157 |
-| `GE_Player_Elyms_MeleeB1_1_Damage` | Crosstalk 1b | `State.Damage`, `TriggerParry`, `Melee` | 1 (`Melee.1_1` x1) | 13.5% | 27.0% | 29.1% | 34.0% | 0.845 | 1.406 | 0.171 |
-| `GE_Player_Elyms_MeleeB2_Damage` | Crosstalk 2a | `State.Damage`, `Melee` | 2 (`Melee.2` x2) | 9.3% | 18.6% | 20.1% | 23.4% | 0.580 | 0.964 | 0.117 |
-| `GE_Player_Elyms_MeleeB2_1_Damage` | Crosstalk 2b | `State.Damage`, `Melee` | 2 (`Melee.2_1` x2) | 9.5% | 19.0% | 20.5% | 23.9% | 0.596 | 0.992 | 0.121 |
-| `GE_Player_Elyms_MeleeB3_Damage` | Crosstalk 3a | `State.Damage`, `Melee` | 3 (`Melee.3` x3) | 10.6% | 21.2% | 22.9% | 26.7% | 0.664 | 1.104 | 0.134 |
-| `GE_Player_Elyms_MeleeB3_1_Damage` | Crosstalk 3b | `State.Damage`, `Melee` | 1 (`Melee.3_1` x1) | 47.0% | 94.0% | 101.5% | 118.4% | 2.936 | 4.882 | 0.594 |
-| `GE_Player_Elyms_Aim_Damage` | Memory Anchor | `State.Damage`, `Branch.AimAttack`, `Bullet`, `Melee` | 1 (`Branch.7` projectile) | 12.0% | 24.0% | 25.9% | 30.2% | 0.800 | 1.300 | 0.200 |
-| `GE_Player_Elyms_AirAttack_Damage` | Falling Dream | `State.Damage`, `Branch.AirAttack`, `Melee` | 1 (`AirAttack.1`, +up to 100% height) | 29.6% | 59.2% | 63.9% | 74.5% | 1.900 | 3.100 | 0.400 |
-| `GE_Player_Elyms_PerfectEvadeAttack_Damage` | Okay! Shake on It! | `State.Damage`, `PerfectEvadeDamage`, `TriggerParry` | 1 (`Melee.1`) | 100.0% | 199.9% | 215.9% | 251.8% | 2.500 | 4.200 | 2.500 |
-| `GE_Player_Elyms_QTE_Damage` | I'm Here | `State.Damage`, `TriggerParry`, `QTE` | 1 (`QTE.1`; HitPause) | 200.0% | 399.8% | 431.8% | 503.6% | 5.200 | 0.000 | 2.500 |
+| Damage GE | Skill Label | Asset Tags | Hit Count / Action |
+| :--- | :--- | :--- | :--- |
+| `GE_Player_Elyms_Melee1_Damage` | Instant Glitch 1 | `State.Damage`, `TriggerParry`, `Melee` | 2 (`BulletActor_ElymsMelee1` x2) |
+| `GE_Player_Elyms_Melee2_Damage` | Instant Glitch 2 | `State.Damage`, `Melee` | 2 (`Melee.2` x2) |
+| `GE_Player_Elyms_Melee3_Damage` | Instant Glitch 3a | `State.Damage`, `Melee` | 2 (`Melee.3` x2) |
+| `GE_Player_Elyms_Melee3_1_Damage` | Instant Glitch 3b | `State.Damage`, `Melee` | 1 (`Melee.3_1` x1) |
+| `GE_Player_Elyms_Melee4_Damage` | Instant Glitch 4a | `State.Damage`, `Melee` | 3 (`Melee.4` x3) |
+| `GE_Player_Elyms_Melee4_1_Damage` | Instant Glitch 4b | `State.Damage`, `Melee` | 2 (`Melee.4_1` x2) |
+| `GE_Player_Elyms_Melee5_Damage` | Instant Glitch 5 | `State.Damage`, `Melee` | 1 (`Melee.5` x1; HitPause) |
+| `GE_Player_Elyms_Branch1_Damage` | Interference a | `State.Damage`, `Melee` | 2 (`Branch.1` x2) |
+| `GE_Player_Elyms_Branch2_Damage` | Interference b | `State.Damage`, `Melee` | 1 (`Branch.2` x1) |
+| `GE_Player_Elyms_Branch3_Damage` | Interference c | `State.Damage`, `Melee` | 1 (`Branch.3` x1; HitPause) |
+| `GE_Player_Elyms_MeleeB1_Damage` | Crosstalk 1a | `State.Damage`, `TriggerParry`, `Melee` | 1 (`Melee.1` x1) |
+| `GE_Player_Elyms_MeleeB1_1_Damage` | Crosstalk 1b | `State.Damage`, `TriggerParry`, `Melee` | 1 (`Melee.1_1` x1) |
+| `GE_Player_Elyms_MeleeB2_Damage` | Crosstalk 2a | `State.Damage`, `Melee` | 2 (`Melee.2` x2) |
+| `GE_Player_Elyms_MeleeB2_1_Damage` | Crosstalk 2b | `State.Damage`, `Melee` | 2 (`Melee.2_1` x2) |
+| `GE_Player_Elyms_MeleeB3_Damage` | Crosstalk 3a | `State.Damage`, `Melee` | 3 (`Melee.3` x3) |
+| `GE_Player_Elyms_MeleeB3_1_Damage` | Crosstalk 3b | `State.Damage`, `Melee` | 1 (`Melee.3_1` x1) |
+| `GE_Player_Elyms_Aim_Damage` | Memory Anchor | `State.Damage`, `Branch.AimAttack`, `Bullet`, `Melee` | 1 (`Branch.7` projectile) |
+| `GE_Player_Elyms_AirAttack_Damage` | Falling Dream | `State.Damage`, `Branch.AirAttack`, `Melee` | 1 (`AirAttack.1`, +up to 100% height) |
+| `GE_Player_Elyms_PerfectEvadeAttack_Damage` | Okay! Shake on It! | `State.Damage`, `PerfectEvadeDamage`, `TriggerParry` | 1 (`Melee.1`) |
+| `GE_Player_Elyms_QTE_Damage` | I'm Here | `State.Damage`, `TriggerParry`, `QTE` | 1 (`QTE.1`; HitPause) |
 
 ### 2.2 Redirect Skills, Ultimates, and Coordinated Attacks (`GA_Elyms_Skill`, `GA_Elyms_UltraSkill*`, `GA_Elyms_XieTongSkill*`)
 
-| Damage GE | Skill Label | Asset Tags | Hit Count / Action | Lv1 | Lv10 | Lv11 (R3) | Lv13 | Charge | Cycle | Unbal |
-| :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `GE_Player_Elyms_Skill1_Damage` | The Ones Who Left a | `State.Damage`, `Skill.Elyms.Skill1` | 1 (`Skill.1`) | 26.9% | 53.8% | 58.1% | 67.7% | 0.808 | 1.331 | 0.158 |
-| `GE_Player_Elyms_Skill1_1_Damage` | The Ones Who Left b | `State.Damage`, `Skill.Elyms.Skill1` | 4 (`Skill.1_1` x4) | 23.6% | 47.2% | 51.0% | 59.4% | 0.707 | 1.164 | 0.139 |
-| `GE_Player_Elyms_Skill1_2_Damage` | The Ones Who Left c | `State.Damage`, `Skill.Elyms.Skill1` | 1 (`Skill.1_2`) | 48.8% | 97.6% | 105.4% | 122.9% | 1.464 | 2.412 | 0.287 |
-| `GE_Player_Elyms_Skill2_Damage` | Intermittent Existence a | `State.Damage`, `Skill.Elyms.PowerSkill1` | 5 (`Skill.2` x5) | 10.2% | 20.4% | 22.0% | 25.7% | 0.850 | 0.000 | 0.000 |
-| `GE_Player_Elyms_Skill2_1_Damage` | Intermittent Existence b | `State.Damage`, `Skill.Elyms.PowerSkill1` | 1 (`Skill.2_1`) | 48.8% | 97.6% | 105.4% | 122.9% | 4.050 | 0.000 | 0.000 |
-| `GE_Player_Elyms_Skill3_Damage` | Goodbye to You a | `State.Damage`, `Skill.Elyms.PowerSkill2` | 5 (`Skill.3` x5) | 13.1% | 26.2% | 28.3% | 33.0% | 0.850 | 0.000 | 0.000 |
-| `GE_Player_Elyms_Skill3_1_Damage` | Goodbye to You b | `State.Damage`, `Skill.Elyms.PowerSkill2` | 1 (`Skill.3_1`) | 62.2% | 124.3% | 134.3% | 156.6% | 4.050 | 0.000 | 0.000 |
-| `GE_Player_Elyms_Skill3Extra_Damage` | R6 Final Extra Hit (per stack `n`) | `State.Damage`, `Skill` | 1 (`Skill3_1` on `Con_Elyms_Lv6ExtraDam`) | 168.0% | 335.8% | 362.7% | 423.1% | 0.000 | 0.000 | 0.000 |
-| `GE_Player_Elyms_UltraSkillA1_Damage` | Do You Get Deja Vu (AoE) a | `State.Damage`, `UltraSkill`, `Elyms.UltraskillA` | 3 (`UltraSkill.1` x3) | 32.0% | 64.0% | 69.1% | 80.6% | 0.000 | 0.000 | 0.119 |
-| `GE_Player_Elyms_UltraSkillA2_Damage` | Do You Get Deja Vu (AoE) b | `State.Damage`, `UltraSkill`, `Elyms.UltraskillA` | 1 (`UltraSkill.2`; HitPause inside pause) | 309.0% | 617.7% | 667.1% | 778.1% | 0.000 | 0.000 | 1.144 |
-| `GE_Player_Elyms_UltraSkillB1_Damage` | Do You Get Deja Vu (ST) a | `State.Damage`, `UltraSkill`, `Elyms.UltraskillB` | 3 (`UltraSkill.1` x3) | 35.6% | 71.2% | 76.9% | 89.6% | 0.000 | 0.000 | 0.119 |
-| `GE_Player_Elyms_UltraSkillB2_Damage` | Do You Get Deja Vu (ST) b | `State.Damage`, `UltraSkill`, `Elyms.UltraskillB` | 4 (`UltraSkill.2` x4) | 69.8% | 139.5% | 150.7% | 175.8% | 0.000 | 0.000 | 0.233 |
-| `GE_Player_Elyms_UltraSkillB3_Damage` | Do You Get Deja Vu (ST) c | `State.Damage`, `UltraSkill`, `Elyms.UltraskillB` | 1 (`UltraSkill.3`) | 64.0% | 127.9% | 138.2% | 161.2% | 0.000 | 0.000 | 0.213 |
-| `GE_Player_Elyms_XieTongSkillA1_Damage` | Remembrance (AoE) | `State.Damage`, `Elyms.XieTongA`, `Nanally.XieTongDamage` | 4 per trigger (x6 max = 24) | 27.0% | 54.0% | 58.3% | 68.0% | 0.425 | 0.700 | 0.075 |
-| `GE_Player_Elyms_XieTongSkillB1_Damage` | Remembrance (ST) | `State.Damage`, `Elyms.XieTongB`, `Nanally.XieTongDamage` | 4 per trigger (x6 max = 24) | 30.0% | 60.0% | 64.8% | 75.5% | 0.425 | 0.700 | 0.075 |
+| Damage GE | Skill Label | Asset Tags | Hit Count / Action |
+| :--- | :--- | :--- | :--- |
+| `GE_Player_Elyms_Skill1_Damage` | The Ones Who Left a | `State.Damage`, `Skill.Elyms.Skill1` | 1 (`Skill.1`) |
+| `GE_Player_Elyms_Skill1_1_Damage` | The Ones Who Left b | `State.Damage`, `Skill.Elyms.Skill1` | 4 (`Skill.1_1` x4) |
+| `GE_Player_Elyms_Skill1_2_Damage` | The Ones Who Left c | `State.Damage`, `Skill.Elyms.Skill1` | 1 (`Skill.1_2`) |
+| `GE_Player_Elyms_Skill2_Damage` | Intermittent Existence a | `State.Damage`, `Skill.Elyms.PowerSkill1` | 5 (`Skill.2` x5) |
+| `GE_Player_Elyms_Skill2_1_Damage` | Intermittent Existence b | `State.Damage`, `Skill.Elyms.PowerSkill1` | 1 (`Skill.2_1`) |
+| `GE_Player_Elyms_Skill3_Damage` | Goodbye to You a | `State.Damage`, `Skill.Elyms.PowerSkill2` | 5 (`Skill.3` x5) |
+| `GE_Player_Elyms_Skill3_1_Damage` | Goodbye to You b | `State.Damage`, `Skill.Elyms.PowerSkill2` | 1 (`Skill.3_1`) |
+| `GE_Player_Elyms_Skill3Extra_Damage` | R6 Final Extra Hit (per stack `n`) | `State.Damage`, `Skill` | 1 (`Skill3_1` on `Con_Elyms_Lv6ExtraDam`) |
+| `GE_Player_Elyms_UltraSkillA1_Damage` | Do You Get Deja Vu (AoE) a | `State.Damage`, `UltraSkill`, `Elyms.UltraskillA` | 3 (`UltraSkill.1` x3) |
+| `GE_Player_Elyms_UltraSkillA2_Damage` | Do You Get Deja Vu (AoE) b | `State.Damage`, `UltraSkill`, `Elyms.UltraskillA` | 1 (`UltraSkill.2`; HitPause inside pause) |
+| `GE_Player_Elyms_UltraSkillB1_Damage` | Do You Get Deja Vu (ST) a | `State.Damage`, `UltraSkill`, `Elyms.UltraskillB` | 3 (`UltraSkill.1` x3) |
+| `GE_Player_Elyms_UltraSkillB2_Damage` | Do You Get Deja Vu (ST) b | `State.Damage`, `UltraSkill`, `Elyms.UltraskillB` | 4 (`UltraSkill.2` x4) |
+| `GE_Player_Elyms_UltraSkillB3_Damage` | Do You Get Deja Vu (ST) c | `State.Damage`, `UltraSkill`, `Elyms.UltraskillB` | 1 (`UltraSkill.3`) |
+| `GE_Player_Elyms_XieTongSkillA1_Damage` | Remembrance (AoE) | `State.Damage`, `Elyms.XieTongA`, `Nanally.XieTongDamage` | 4 per trigger (x6 max = 24) |
+| `GE_Player_Elyms_XieTongSkillB1_Damage` | Remembrance (ST) | `State.Damage`, `Elyms.XieTongB`, `Nanally.XieTongDamage` | 4 per trigger (x6 max = 24) |
 
-### 2.3 Per-Action Aggregate Totals
-
-| Action | Lv1 | Lv10 | Lv11 (R3) | Charge | Cycle | Unbal |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `Instant Glitch` N1 / N2 / N3 / N4 / N5 | 22.4% / 31.4% / 83.4% / 69.8% / 91.5% | 44.8% / 62.8% / 166.8% / 139.6% / 182.9% | 48.4% / 67.8% / 180.0% / 150.8% / 197.5% | 1.408 / 1.964 / 5.227 / 4.371 / 5.733 | 2.340 / 3.266 / 8.692 / 7.266 / 9.534 | 0.278 / 0.388 / 1.034 / 0.865 / 1.134 |
-| `Instant Glitch` Full N1–N5 | 298.5% | 596.9% | 644.5% | 18.703 | 31.098 (`~31` UI) | 3.699 |
-| `Interference` (Hold Basic, Weak) | 44.9% | 89.8% | 96.9% | 2.801 | 4.700 | 0.600 |
-| `Crosstalk` B1 / B2 / B3 | 25.9% / 37.6% / 78.8% | 51.8% / 75.2% / 157.6% | 55.9% / 81.2% / 170.2% | 1.620 / 2.352 / 4.928 | 2.695 / 3.912 / 8.194 | 0.328 / 0.476 / 0.996 |
-| `Crosstalk` Full B1–B3 | 142.3% | 284.6% | 307.3% | 8.900 | 14.801 (`~15` UI) | 1.800 |
-| `The Ones Who Left` (`Skill1`) | 170.1% | 340.2% (A5: 680.4%) | 367.5% (A5: 735.0%) | 5.100 | 8.399 (+100 via Buff) | 1.001 |
-| `Intermittent Existence` (`Skill2`) | 99.8% | 199.6% | 215.4% | 8.300 | 0.000 | 0.000 |
-| `Goodbye to You` (`Skill3` base) | 127.7% | 255.3% | 275.8% | 8.300 | 0.000 | 0.000 |
-| `Do You Get Deja Vu` AoE Base (Weak / Med +50% / Strong +100%) | 405.0% / 607.5% / 810.0% | 809.7% / 1214.55% / 1619.4% | 874.4% / 1311.6% / 1748.8% | 0.000 | 0.000 | 1.501 |
-| `Do You Get Deja Vu` ST Base (Weak / Med +50% / Strong +100%) | 450.0% / 675.0% / 900.0% | 899.5% / 1349.25% / 1799.0% | 971.7% / 1457.55% / 1943.4% | 0.000 | 0.000 | 1.502 |
-| `Remembrance` AoE 1 proc (x4 hits) / 6 procs | 108.0% / 648.0% (Strong: 1296.0%) | 216.0% / 1296.0% (Strong: 2592.0%) | 233.2% / 1399.2% (Strong: 2798.4%) | 1.700 / 10.200 | 2.800 / 16.800 | 0.300 / 1.800 |
-| `Remembrance` ST 1 proc (x4 hits) / 6 procs | 120.0% / 720.0% (Strong: 1440.0%) | 240.0% / 1440.0% (Strong: 2880.0%) | 259.2% / 1555.2% (Strong: 3110.4%) | 1.700 / 10.200 | 2.800 / 16.800 | 0.300 / 1.800 |
+A full Instant Glitch chain gives 31.098 raw Cycle and a full Crosstalk chain gives 14.801. The UI rounds them to 31 and 15 respectively.
 
 ## 3. Cooldowns, Costs, and `DT_ElymsEffectFigure`
 
@@ -121,7 +103,7 @@ Unlike standard characters that only attach `HTGAComponent_AbilityGamePaused` to
    - **`Elyms_Skill1` (*The Ones Who Left*)** has **NO** `BP_ANS_PlayCameraSequence_C`, **NO** `BP_CantChangePlayerNS_C`, and **NO** `EndAbilitySkill` notify -> **does NOT pause the timer**.
    - **`Elyms_Skill2` (*Intermittent Existence*)** and **`Elyms_Skill3` (*Goodbye to You*)** BOTH carry `BP_ANS_PlayCameraSequence_C`, `BP_CantChangePlayerNS_C`, `NotifyState_LimitPassiveSkillEffect`, `BP_AddLooseGameplayTagsNS_C` (`State.CantbreakSkill`, `State.Property.ImmuneDamage`, `State.Property.ImmuneAniState`, `State.Property.CantUseEvade`), and emit `Event.Montage.Player.Common.EndAbilitySkill` at **`1.719655s`** (`1_719_655 us`), ~`50ms` after `BP_TriggerEndAbilityEffect_C` (`1.669059s` on `Skill2` / `1.666238s` on `Skill3`) and `BP_CanBreakSkill_C(Move/AnySkill/Jump)` (`1.666549s` / `1.666667s`).
 
-### 4.2 HitPause (`HitPauseData`), Projectiles, and Frame Table
+### 4.2 HitPause (`HitPauseData`), Projectiles, and Montage Notifies
 
 - **HitPause (`HitPauseData`):**
   - `GE_Player_Elyms_Branch3_Damage`: `0.02s @ rate 0.01` (`19_800 us` lost progress on final `Branch.3` hit at `0.533002s`, before `0.649976s` `EndAbility`).
@@ -131,31 +113,35 @@ Unlike standard characters that only attach `HTGAComponent_AbilityGamePaused` to
 - **Projectiles:**
   - `Melee1` (`AppearMelee` / `Appear_Parry` / `MeleePre`): spawns `BulletActor_ElymsMelee1` at `0.131303s` (`Melee.1`) and `0.307749s` (`Melee.1_1`); `ProjectileNormalAccSpeed` has `DelayTime = 0.068s`, `NormalAccSpeed = 1,000,000.0`, `MaxSpeed = 16,000.0`, homing `InitOpenTrack = true`.
   - `Aim` (`Elyms_AimFire`): spawns `ElymsBranchProjectile` at `0.048313s` (`InitialSpeed = 40,000.0`, `MaxSpeed = 50,000.0`).
-- **Montage Notify & Cancel Timing Summary (`Animation/Skill/*.json`):**
 
-| Montage | `SeqLen` | Damage / Effect Notifies (montage seconds) | Cancel / Switch / Recovery Gates |
-| :--- | ---: | :--- | :--- |
-| `Elyms_Melee1` / `MeleePre` / `AppearMelee` | `4.8333335s` | `0.131303` (`Melee.1` projectile), `0.307749` (`Melee.1_1` projectile) | `JumpSection` `Melee2` at `0.084138` (`nFrame=23`); Jump `0.231503`, Skill `0.421018`, Move `0.599339`, EndAbility `0.657556`, AnySkill `1.084427` |
-| `Elyms_Melee2` | `10.0s` | `0.163746`, `0.261461` (`Melee.2` x2) | `JumpSection` `Melee3` at `0.083026` (`nFrame=25`); Jump `0.282946`, Skill `0.459984`, Move `0.779794`, EndAbility `0.788580`, AnySkill `1.084427` |
-| `Elyms_Melee3` | `4.1666665s` | `0.337874`, `0.624525` (`Melee.3` x2), `0.835709` (`Melee.3_1`) | `JumpSection` `Melee4` at `0.0846045` (`nFrame=65`); Jump `1.079452`, Skill `1.274223`, AnySkill `1.598623`, Move `1.598706`, EndAbility `2.018442` |
-| `Elyms_Melee4` | `7.8333335s` | `0.086976`, `0.307586`, `0.516182` (`Melee.4` x3); `0.194800`, `0.411490` (`Melee.4_1` x2) | `JumpSection` `Melee5` at `0.081980` (`nFrame=28`); Jump `0.178466`, AnySkill `0.812723`, Skill `0.955727`, Move `1.966650`, EndAbility `2.104604` |
-| `Elyms_Melee5` | `4.3333335s` | `0.605117` (`Melee.5` + HitPause), **`0.632180` (`Melee.Elyms.AddE` -> grants `PowerE1Dur` 12 s)** | Jump `0.769057`, AnySkill `1.038993`, Move `1.295037`, EndAbility `1.305152` |
-| `Elyms_Branch1` | `4.1666665s` | `0.070101` (`Branch.1`), `0.180677` (`Branch.2`), `0.314019` (`Branch.1`), `0.533002` (`Branch.3` + HitPause) | Jump `0.549787`, EndAbility `0.649976`, AnySkill/Move `0.650036` |
-| `Elyms_MeleeB1` / `MeleeBPre` / `AppearMeleeB` | `3.0s` | `0.164788` (`Melee.1`), `0.355115` (`Melee.1_1`) | `JumpSection` `MeleeB2` at `0.0846045` (`nFrame=22`); Skill `0.452851`, AnySkill `0.570405`, Move `0.984953`, Jump and EndAbility `1.001050` |
-| `Elyms_MeleeB2` | `3.0s` | `0.165958`, `0.301134` (`Melee.2` x2); `0.232924`, `0.365986` (`Melee.2_1` x2) | `JumpSection` `MeleeB3` at `0.081980` (`nFrame=18`); Skill `0.383873`, AnySkill `0.549281`, Jump `0.561142`, EndAbility `1.060205`, Move `1.067342` |
-| `Elyms_MeleeB3` | `4.116667s` | `0.148066`, `0.247854`, `0.380905` (`Melee.3` x3), **`0.617396` (`Melee.Elyms.AddE` -> grants `PowerE2Dur` 6 s)**, `0.665314` (`Melee.3_1`) | AnySkill/Jump `0.933511`, Skill `0.943447`, Move `1.415258`, EndAbility `1.508954` |
-| `Elyms_AimFire` | `0.75s` | `0.048313` (`Branch.7` projectile) | Jump/AnySkill `0.146353` |
-| `Elyms_AirAttackEnd` | `4.4s` | `0.050169` (`AirAttack.1`) | Jump `0.123557`, AnySkill `0.255141`, Move `0.749160`, EndAbility `0.766767` |
-| `Elyms_PerfectEvadeAtk` | `4.95s` | `0.182751` (`Melee.1`), `0.651798` (`EndAbilitySkill` buffer cleanup) | Jump/Skill `0.0`, AnySkill `0.387993`, EndAbility `0.651818`, Move `0.652065` |
-| `Elyms_EvadeForward` / `Elyms_EvadeBack` | `1.4833s` / `2.6667s` | None | Forward: Jump `0.082544`, AnySkill `0.332778`, EndAbility `0.431326`; Back: Jump/Skill/Falling `0.166629`, AnySkill `0.383426`, EndAbility `0.499987`, Move `0.583301` |
-| `Elyms_PerfectEvadeFront` / `Elyms_PerfectEvadeBack` | `1.6333s` / `3.4833s` | None | Front: Jump `0.082544`, Skill/Falling `0.333716`, EndAbility `0.644758`; Back: Jump `0.0`, Skill `0.494283`, Move `0.836966`, EndAbility `0.906387` |
-| `Elyms_QTE` | `4.1666665s` | `0.747546` (`QTE.1` + HitPause `18_000 us`), `1.368357` (`EndAbilitySkill`) | `CantChangePlayerNS` from `0.0` to `1.015589`; AnySkill/Jump `1.034234`, Move `1.240934`, EndAbility `1.246321` |
-| `Elyms_Skill1` | `3.3333333s` | `0.163746` (`Skill.1`), `0.461007 / 0.523651 / 0.625732 / 0.711157` (`Skill.1_1` x4), **`0.818769` (`AddE` -> `PowerE1Dur`)**, `0.821274` (`Skill.1_2`) | Jump `0.282946`, Skill `0.483052`, Move `1.003819`, AnySkill `1.084427`, EndAbility `1.309221` |
-| `Elyms_Skill2` | `3.8333333s` | `0.097422 / 0.288095 / 0.469234 / 0.664674 / 0.844009` (`Skill.2` x5), `0.604148` (`Manage` if R3) + `0.605117` (`Manage`), `1.186104` (`Skill.2_1`) | **`CantChangePlayerNS` & CameraSequence & `AbilityGamePaused`** -> Move/AnySkill/Jump `1.666549`, EndAbility `1.669059`, **`EndAbilitySkill` `1.719655s`** |
-| `Elyms_Skill3` | `4.1666665s` | `0.097422 / 0.288095 / 0.469234 / 0.664674 / 0.844009` (`Skill.3` x5), `1.137738` (`Manage`), `1.186104` (`Skill.3_1` + R6 Extra Hit) | **`CantChangePlayerNS` & CameraSequence & `AbilityGamePaused`** -> EndAbility `1.666238`, Move/AnySkill/Jump `1.666667`, **`EndAbilitySkill` `1.719655s`** |
-| `Elyms_UltraSkill` (AoE) | `13.5s` | `3.124098 / 3.328750 / 3.544312` (`UltraSkill.1` x3), `4.616667` (`UltraSkill.2` x1) | **`CantChangePlayerNS` & `AbilityGamePaused`** -> AnySkill/Jump `5.322640`, Move `5.484152`, **`EndAbilitySkill` `5.499266s`**, EndAbility `5.569568` |
-| `Elyms_UltraSkill2` (ST) | `13.5s` | `3.126049 / 3.328750 / 3.544312` (`UltraSkill.1` x3), `4.628571 / 4.741408 / 4.845375 / 4.987917` (`UltraSkill.2` x4), `5.166667` (`UltraSkill.3` x1) | **`CantChangePlayerNS` & `AbilityGamePaused`** -> AnySkill/Jump `5.316667`, Move `5.483333`, **`EndAbilitySkill` `5.499266s`**, EndAbility `5.566667` |
-| `Elyms_XieTongA` / `B` | `1.9166666s` / `1.25s` | Spawn `DamageTriggerActor` config `PlayerElymsXieTongA` (`Period=0.12s`, `MaxTriggerCount=4`, `TriggerOnSpawn=true`, `duration=2.0s`); montage `UltraSkill.1` at `0.254680` / `0.326896` | Off-field entity (`DamageRange_Elyms_XieTongA`: sphere `r=1000`, `MaxCount=10`; `DamageRange_Elyms_XieTongB`: sphere `r=1000`, `MaxCount=1`) |
+**Montage event bindings (`Animation/Skill/*.json`).** The [timing
+profile](../../../../crates/content/src/characters/elyms/clock/profile.rs),
+[input gates](../../../../crates/content/src/characters/elyms/clock/cancel.rs)
+and [event bindings](../../../../crates/content/src/characters/elyms/clock.rs)
+give exact modeled coordinates. Native sequence lengths include unused tails.
+
+- Ordinary `JumpSection` source starts for transitions to `Melee2` through
+  `Melee5` are 0.084138, 0.083026, 0.0846045 and 0.081980 s, with frame
+  offsets 23, 25, 65 and 28. The two Crosstalk starts are 0.0846045 and
+  0.081980 s with offsets 22 and 18. The standalone Skill markers at
+  0.955727 s on `Melee4` and 0.943447 s on `MeleeB3` are distinct from the
+  earlier AnySkill markers.
+- `Melee.Elyms.AddE` follows the final ordinary Normal hit but precedes the
+  last `MeleeB3` hit. `Interference` requests `Branch.1`, `Branch.2`,
+  `Branch.1`, then `Branch.3`. The Aim projectile uses `Branch.7`; the
+  landing uses `AirAttack.1`. Riposte's `EndAbilitySkill` cleans up the
+  buffer separately from the ordinary recovery boundary. The back Dodge
+  Move marker is at 0.583301 s.
+- `Skill1` requests `Skill.1` and four `Skill.1_1` hits before `AddE`, then
+  one `Skill.1_2`. `Skill2` has two `Manage` markers, the first conditional
+  on R3; Skill3's `Manage` precedes `Skill.3_1` and the conditional R6
+  extra. The final AoE Ultimate hit uses `UltraSkill.2`; single-target
+  Ultimate has four such contacts and a separate `UltraSkill.3` final hit.
+- Remembrance's source `Elyms_XieTongA` / `B` montages emit `UltraSkill.1`
+  at 0.254680 / 0.326896 s. The `PlayerElymsXieTongA` actor config declares
+  a 0.12 s period, cap four, immediate trigger and 2 s lifetime. Use the
+  [owner timer](../../../../crates/content/src/characters/elyms/on_the_line.rs)
+  for simulated off-field delivery.
 
 #### Incoming damage
 

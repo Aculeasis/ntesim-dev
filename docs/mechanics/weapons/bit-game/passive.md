@@ -31,30 +31,7 @@ between multiple wearers remain unresolved.
 `DT_ForkUpgradeStarDataTable` binds `Buff_Fork_BitGame2_Lv1` through
 `Lv5` and maps five `CT_ForkBuff` rows in this order.
 
-| Rank | Off-field ATK base | ATK per stack | Off-field ICD | On-field Psyche base | Psyche per stack |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| T1 | 10% | 2.0% | 2 s | 12% | 2.0% |
-| T2 | 11% | 2.3% | 2 s | 14% | 2.3% |
-| T3 | 12% | 2.6% | 2 s | 16% | 2.6% |
-| T4 | 13% | 2.9% | 2 s | 18% | 2.9% |
-| T5 | 14% | 3.2% | 2 s | 20% | 3.2% |
-
-## Base stats and scaling
-
-`DT_ForkUpgradeData` binds levels to `Fork_rank52_1` and
-`DT_ForkBreakthroughData` binds stages to `fork_BitGame_rank5` modifiers in
-`DT_ForkModifyData`. Lv 1 starts at 33 ATK and 11% ATK. The table shows each
-stage at its level cap.
-
-| Stage | Cap | Level ATK | Stage ATK | Total base ATK | ATK% |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 116 | 0 | 116 | 11.00% |
-| 1 | 30 | 160 | 21 | 181 | 13.75% |
-| 2 | 40 | 203 | 43 | 246 | 16.50% |
-| 3 | 50 | 247 | 66 | 313 | 19.25% |
-| 4 | 60 | 290 | 89 | 379 | 22.00% |
-| 5 | 70 | 334 | 112 | 446 | 24.75% |
-| 6 | 80 | 377 | 135 | 512 | 27.50% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

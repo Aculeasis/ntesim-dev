@@ -14,25 +14,17 @@ See [Reference guide](https://neverness.app) and [Neverness](https://neverness.a
 
 ### Alternate actions and packet inputs
 
-The existing `DT_SkillDamageData` rows establish native coefficients at talent levels 1 / 8 / 9, categories, and resource channels for Shinku (`GA_Shinku_*`):
+The [typed packet rows](../../../../crates/data/src/native_damage/shinku.rs) retain the consumed `DT_SkillDamageData` coefficients, categories and resource inputs. See the [packet bindings](action-damage.md) for action order and multiplicity.
 
-| Action / damage row (`GE_Player_Shinku_` prefix) | Native category | Coefficient at levels 1 / 8 / 9 | ChargeAdd / HeterochromeAdd / UnbalValue |
+The client rows below lack a simulator binding. Damage coefficients are for talent levels
+1 / 8 / 9; resources are raw per packet.
+
+| `GE_Player_Shinku_` suffix | Category | ATK | Charge / Cycle / Break |
 | --- | --- | --- | --- |
-| Normal chain `Melee1_1_Damage` .. `Melee1_5b_Damage` | A | 0.174–1.129 / 0.298–1.935 / 0.322–2.090 | 0.724–4.706 / 1.206–7.834 / 0.144–0.936 per hit |
-| Rage Normal `Melee1_Rage` .. `Melee5_Rage_Damage` | A | 0.078–0.687 / 0.134–1.177 / 0.144–1.272 | 0.302–2.654 / 0.502–4.410 / 0.060–0.531 per hit |
-| Menacing Gaze `Watch_Damage` | A | 1.000 / 1.714 / 1.851 | 3.750 / 6.250 / 0.500 |
-| Menacing Gaze extra `WatchEx_Damage` | A | 0.200 / 0.343 / 0.370 | 0.000 / 0.000 / 0.000 |
-| Critical Riposte `PerfectEvadeAttack_Damage` | Z | 1.425 / 2.442 / 2.638 | 2.900 / 4.800 / 2.500 |
-| Critical Riposte Rage `PerfectEvadeAttack_Rage_Damage` | Z | 1.675 / 2.871 / 3.100 | 3.400 / 5.600 / 2.500 |
-| Support `QTE_Damage` | H | 2.000 / 3.428 / 3.702 | 5.300 / 0.000 / 2.500 |
-| Skill Normal `Skill1_1_Damage` .. `Skill1_3_Damage` | E | 0.173–0.796 / 0.296–1.364 / 0.320–1.473 | 0.750–3.450 / 1.255–5.772 / 0.144–0.663 per hit |
-| Skill Rage `Skill1_Rage_Damage` | E | 0.224 / 0.384 / 0.415 | 0.000 / 0.832 / 0.103 |
-| Skill Rage `Skill2_Rage_Damage` | E | 2.176 / 3.729 / 4.028 | 0.000 / 8.068 / 0.997 |
-| Burst Normal `UltraSkill1` .. `UltraSkill7_Damage` | Q | 0.185–3.065 / 0.317–5.253 / 0.342–5.673 | 0.000 / 0.000 / 0.046–0.766 per hit |
-| Crimson Judgment `UltraSkillPre_Rage_Damage` | Q | 0.600 / 1.028 / 1.111 | 0.000 / 3.333 / 0.125 |
-| Dragonflame Verdict `UltraSkill_Rage_Damage` | Q | 0.200 / 0.343 / 0.370 | 0.000 / 0.000 / 0.050 |
-| Burst Rage Finisher `UltraSkill2_Rage_Damage` | Q | 4.000 / 6.855 / 7.404 | 0.000 / 0.000 / 1.000 |
-| Reaction AoE `ReactionAOE_Damage` | A | 4.000 / 6.855 / 7.404 | 10.000 / 0.000 / 0.000 |
+| `PerfectEvadeAttack_Damage` | Z | 1.425 / 2.442 / 2.638 | 2.900 / 4.800 / 2.500 |
+| `PerfectEvadeAttack_Rage_Damage` | Z | 1.675 / 2.871 / 3.100 | 3.400 / 5.600 / 2.500 |
+| `AirAttack1_Damage` | X | 0.770 / 1.320 / 1.425 | 1.560 / 2.560 / 0.800 |
+| `AirAttack_Rage_Damage` | X | 0.600 / 1.028 / 1.111 | 1.200 / 2.000 / 0.600 |
 
 Critical Riposte uses GAName `GA_Shinku_Skill` (Normal) or `GA_Shinku_Melee` (Rage), Support QTE uses `GA_Shinku_QTE`. All damage rows deal COSMOS damage. Ordinary Burst `GA_Shinku_UltraSkill` enters Surging Crimson (13 s duration) granting +30% DMG bonus (+60% at three-selection resonance_3); ordinary `GA_Shinku_Skill` does not enter Surging Crimson. A6 adds +30% ratio to Scarlet Descent, Crimson Judgment, and Dragonflame Verdict packets during Surging Crimson.
 

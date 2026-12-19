@@ -54,14 +54,6 @@ with the sixth hit dealing double damage.
 The refinement rows in `DT_ForkUpgradeStarDataTable` bind the values in
 `CT_ForkBuff` for T1 through T5.
 
-| Rank | Stack duration | CRIT DMG per stack | Current HP cost | Arc cooldown | Harsh packet | Nagging packet | Nagging final packet |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| T1 | 5 s | 12% | 5% | 25 s | 24% ATK | 18% ATK | 36% ATK |
-| T2 | 5 s | 14% | 5% | 25 s | 28% ATK | 21% ATK | 42% ATK |
-| T3 | 5 s | 16% | 5% | 25 s | 32% ATK | 24% ATK | 48% ATK |
-| T4 | 5 s | 18% | 5% | 25 s | 36% ATK | 27% ATK | 54% ATK |
-| T5 | 5 s | 20% | 5% | 25 s | 40% ATK | 30% ATK | 60% ATK |
-
 The six ordered tooltip bindings are `buff_tingyuan_CD`,
 `buff_tingyuan_CritDamageUp`, `buff_tingyuan_HPreduce`, `buff_tingyuan_CD2`,
 `GE_Fork_serenity_Skill1_Damage1` and `GE_Fork_serenity_Skill2_Damage`.
@@ -69,22 +61,7 @@ The six ordered tooltip bindings are `buff_tingyuan_CD`,
 `GE_Fork_serenity_Skill2_Damage2`. Every value is exactly twice the regular
 Nagging curve, which the simulator uses to derive the final coefficient.
 
-## Base stats and scaling
-
-The item row joins `upgrade_pack_Fork_rank5_5` and
-`Breakthrough_pack_fork_jingmotingyuan` through `DT_ForkUpgradeData` and
-`DT_ForkBreakthroughData` to `DT_ForkModifyData`. The weapon starts at 43
-base ATK and 4.80% CRIT Rate at level 1.
-
-| Stage | Level cap | Level ATK | Stage ATK | Total base ATK | CRIT Rate (`CritBase`) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 148 | 0 | 148 | 4.80% |
-| 1 | 30 | 204 | 30 | 234 | 6.00% |
-| 2 | 40 | 259 | 61 | 320 | 7.20% |
-| 3 | 50 | 315 | 92 | 407 | 8.40% |
-| 4 | 60 | 370 | 123 | 493 | 9.60% |
-| 5 | 70 | 426 | 154 | 580 | 10.80% |
-| 6 | 80 | 481 | 185 | 666 | 12.00% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

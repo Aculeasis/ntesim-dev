@@ -22,27 +22,7 @@ The summon’s choice of attack, native cadence and hit count remain unresolved.
 
 > Increases ATK by `{0}`. Increases damage dealt to Bosses by `{1}`. Unlocks Arc: Officer Whisker. Arc: Officer Whisker — Summons Officer Whisker to assist in combat. Officer Whisker continuously attacks enemies, dealing `{2}` of the wearer's ATK as damage per hit. Lasts 30s. Cooldown: `{3}`s.
 
-| Rank | `buff_PoliceRat_AtkUp` | `buff_PoliceRat_Up` | `buff_PoliceRat_SkillDamage` | `buff_Rat_CD` (s) |
-| --- | --- | --- | --- | --- |
-| T1 | 15.00% | 15.00% | 100.00% | 60.00 |
-| T2 | 17.50% | 17.50% | 125.00% | 60.00 |
-| T3 | 20.00% | 20.00% | 150.00% | 60.00 |
-| T4 | 22.50% | 22.50% | 175.00% | 60.00 |
-| T5 | 25.00% | 25.00% | 200.00% | 60.00 |
-
-## Base stats and scaling
-
-Level 1 starts at 33 base weapon ATK with an 11% ATK secondary stat.
-
-| Stage | Level cap | Level ATK at cap | Stage ATK | Base weapon ATK at cap | ATK secondary |
-| --- | --- | --- | --- | --- | --- |
-| 0 | 20 | 116 | +0 | 116 | 11% |
-| 1 | 30 | 160 | +21 | 181 | 13.75% |
-| 2 | 40 | 203 | +43 | 246 | 16.50% |
-| 3 | 50 | 247 | +66 | 313 | 19.25% |
-| 4 | 60 | 290 | +89 | 379 | 22% |
-| 5 | 70 | 334 | +112 | 446 | 24.75% |
-| 6 | 80 | 377 | +135 | 512 | 27.50% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

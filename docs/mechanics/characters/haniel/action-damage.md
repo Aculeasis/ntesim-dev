@@ -14,26 +14,25 @@ include [Hootie and Ace](../../../../examples/haniel-ace-ensemble.nte).
 All packets deal Psyche damage using Haniel's live ATK and the effective
 talent of the owning action, including damage triggered by an ally. The
 [typed packet rows](../../../../crates/data/src/native_damage/haniel.rs)
-retain all 13 talent levels from `DT_SkillDamageData`. The table shows
-per-packet values. A connected packet grants Energy and Esper Cycle once.
+hold all 13 talent levels and raw gauges. A connected packet grants Energy and Esper Cycle once.
 Break applies separately to each connected target with a Break gauge.
 
-| Packet | Count and category | Level 8 × ATK | Energy | Cycle | Break |
-| --- | --- | ---: | ---: | ---: | ---: |
-| Normal 1 | 1 Basic | 0.718 | 2.625 | 4.369 | 0.529 |
-| Normal 2 | 2 Basic | 0.192 | 0.701 | 1.166 | 0.141 |
-| Normal 3 | 1 Basic | 0.997 | 3.648 | 6.072 | 0.735 |
-| Normal 4 | 4 Basic | 0.267 | 0.979 | 1.629 | 0.197 |
-| Normal 5 | 1 Basic | 0.905 | 3.311 | 5.510 | 0.667 |
-| Paranormal Cannon | 1 Basic per primary or ricochet | 0.617 | 0.880 | 1.460 | 0.180 |
-| Plunge | 1 Plunge | 1.405 | 2.1 | 3.4 | 0.4 |
-| Ace Sweep | 1 Critical Riposte | 1.803 | 2.6 | 4.4 | 2.5 |
-| Easter Egg Time | 1 Support | 3.428 | 5.9 | 0 | 2.5 |
-| Skill startup | 2 Skill | 1.714 | 1.8 | 3 | 0.35 |
-| Ensemble | 1 Skill per trigger | 0.343 | 0 | 0 | 0 |
-| Burst impact | 1 Ultimate | 5.141 | 0 | 0 | 2.5 |
-| Symphony | 1 Ultimate per Ensemble during Ace | 0.514 | 0 | 0 | 0 |
-| Enhanced Hootie | 1 Ultimate per consumed token | 0.514 | 0 | 0 | 0 |
+| Packet | Count and category |
+| --- | --- |
+| Normal 1 | 1 Basic |
+| Normal 2 | 2 Basic |
+| Normal 3 | 1 Basic |
+| Normal 4 | 4 Basic |
+| Normal 5 | 1 Basic |
+| Paranormal Cannon | 1 Basic per primary or ricochet |
+| Plunge | 1 Plunge |
+| Ace Sweep | 1 Critical Riposte |
+| Easter Egg Time | 1 Support |
+| Skill startup | 2 Skill |
+| Ensemble | 1 Skill per trigger |
+| Burst impact | 1 Ultimate |
+| Symphony | 1 Ultimate per Ensemble during Ace |
+| Enhanced Hootie | 1 Ultimate per consumed token |
 
 Ultimate capacity and Burst cost are both 120. Esper Cycle is a separate
 0–100 pool. Energy uses the shared full source grant and 60% grant to each
@@ -50,23 +49,7 @@ Haniel uses the [default box limit](../../shared/dummy-targets.md#recipient-caps
 
 Times are seconds from input or authored Plunge landing. Recovery excludes connected-hit pauses.
 
-| Action | Hit or state change | Base recovery | Special input gate |
-| --- | --- | ---: | --- |
-| Normal 1 | 0.179633 | 0.887510 | Jump 0.208125 |
-| Normal 2 | 0.227892, 0.430246 | 0.722267 | Jump 0.522308 |
-| Normal 3 | 0.119031 | 0.417606 | Jump 0.439603 |
-| Normal 4 | 0.332637, 0.373916, 0.412088, 0.455757 | 0.655768 | Jump 0.758749 |
-| Normal 5 | 0.608633 | 0.950032 | Jump 0.831093 |
-| Entry Normal 1 | 0.179633 | 0.896381 | Jump 0.208125 |
-| Skill | 0.345126, 0.719512 | 1.309354 | Jump 1.229058 |
-| Burst | Ace at 2.869166, damage at 3.843514 | 4.240809 |  |
-| Plunge | 0.065670 after landing | 0.175616 after landing |  |
-| Ace Sweep | 0.400000 | 0.957007 | Skill or Jump from montage start |
-| QTE | 0.708202 | 1.177904 |  |
-| Front Dodge |  | 0.370901 | Skill from montage start, Jump 0.119728 |
-| Back Dodge |  | 0.384428 | Skill from montage start, Jump 0.169636 |
-| Front Critical Dodge |  | 0.836769 | Skill 0.333611, Jump 0.094234, Riposte 0.250000 |
-| Back Critical Dodge |  | 1.005710 | Skill 0.494283, Jump from montage start, Riposte 0.500000 |
+See the [action schedules](../../../../crates/content/src/characters/haniel/clock.rs), [timing profiles](../../../../crates/content/src/characters/haniel/clock/profile.rs) and [Dodge windows](../../../../crates/content/src/characters/haniel/clock/controls.rs) for exact contacts, recovery and special gates. Entry Normal shares Normal 1's hit and Jump gate but has different recovery. Burst enters Ace before it deals damage. Ace Sweep can cancel into Skill or Jump from montage start, and an ordinary Dodge can cancel into Skill immediately. Critical Dodge has direction-specific follow-up windows.
 
 A connected Ace Sweep, QTE or Cannon leg adds 0.297 s, 0.210 s or 0.020 s
 respectively to finite action progress, once per packet.

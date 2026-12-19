@@ -2,17 +2,17 @@
 
 ## Execution limits
 
-[Core limits](../../../crates/core/src/execution/limits.rs) and [compiler limits](../../../crates/content/src/dsl/compiler.rs) apply independently. See [diagnostic requirements](spec.md).
+The [bounded execution requirement](spec.md#requirement-bounded-execution) defines the guaranteed default budgets. [Core limits](../../../crates/core/src/execution/limits.rs) and [compiler limits](../../../crates/content/src/dsl/compiler.rs) apply independently and define the field defaults.
 
-| Field | Default | Scope |
-| --- | ---: | --- |
-| `max_events` | 100,000 | Settled events. Also bounds dummy count at preflight, independently of party and recipient caps. |
-| `maxSteps` | 60,000 | Evaluated expression nodes and live operations per trial. Configurable from 1 to 1,000,000. Expression depth is limited to 128. |
-| `maxActions` | 10,000 | Yielded actions, waits and commands including implicit switches. Configurable from 1 to 100,000. |
-| `max_horizon_us` | 3,600,000,000 | Absolute safety ceiling in microseconds, independent of relative duration and pauses. |
-| `max_proc_depth` | 4 | Nested callbacks |
-| `max_pool_capacity` | 1,000,000,000 | Resource capacity |
-| `max_active_shields` | 32 | Shields per actor |
+| Field | Scope |
+| --- | --- |
+| `max_events` | Settled events. Also bounds dummy count at preflight, independently of party and recipient caps. |
+| `maxSteps` | Evaluated expression nodes and live operations per trial. Configurable from 1 to 1,000,000. Expression depth is limited to 128. |
+| `maxActions` | Yielded actions, waits and commands including implicit switches. Configurable from 1 to 100,000. |
+| `max_horizon_us` | Absolute safety ceiling in microseconds, independent of relative duration and pauses. |
+| `max_proc_depth` | Nested callbacks; default 4. |
+| `max_pool_capacity` | Resource capacity; default 1,000,000,000. |
+| `max_active_shields` | Shields per actor; default 32. |
 
 Source failures retain partial reports and located `work_limit`, `action_limit`, `event_limit` or `horizon` diagnostics with the configured limit. Show relative progress separately from the absolute ceiling. [Live script completion](../script-execution/spec.md#requirement-flexible-stop-policy) depends on the selected stop policy.
 

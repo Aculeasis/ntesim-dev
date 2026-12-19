@@ -13,31 +13,9 @@ Native callback ordering, timer mapping, and carrier-end propagation remain unce
 
 ## Refinement scaling
 
-`DT_ForkUpgradeStarDataTable` binds `Buff_Fork_TwinBirds_Lv1` through `Lv5` and the five parameter curves below from `CT_ForkBuff`. Twinflight grants the wearer Cycle Intensity and Psyche DMG. An Ultimate grants team CRIT DMG and an additional wearer bonus for 15 seconds. Recasting resets the window. [Twinflight at all refinements](https://www.neverness.app/arcs/crime-and-punishment)
+`DT_ForkUpgradeStarDataTable` binds `Buff_Fork_TwinBirds_Lv1` through `Lv5` and five parameter curves from `CT_ForkBuff`. Twinflight grants the wearer Cycle Intensity and Psyche DMG. An Ultimate grants team CRIT DMG and an additional wearer bonus for 15 seconds. Recasting resets the window. [Twinflight at all refinements](https://www.neverness.app/arcs/crime-and-punishment)
 
-| Rank | Cycle Intensity points (`MagUp`) | Wearer Psyche DMG (`PsycheUp`) | Team CRIT DMG (`CritUp1`) | Additional wearer CRIT DMG (`CritUp3`) | Duration (`CritUp1_CD`) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| T1 | 72 | 20% | 16% | 32% | 15 s |
-| T2 | 90 | 25% | 20% | 40% | 15 s |
-| T3 | 108 | 30% | 24% | 48% | 15 s |
-| T4 | 126 | 35% | 28% | 56% | 15 s |
-| T5 | 144 | 40% | 32% | 64% | 15 s |
-
-## Base stats and scaling
-
-`DT_ForkUpgradeData` selects the level's `Fork_rank5_1_lv*` row in `DT_ForkModifyData`. `DT_ForkBreakthroughData` selects the level cap and `fork_twinbirds_rank5_stage*` row, which contributes flat `AtkBase` and additive `CritBase` (CRIT Rate). The Arc starts at 37 base ATK and 9.6% CRIT Rate at level 1, stage 0.
-
-| Stage | Level cap | Level ATK at cap | Stage ATK | Total base ATK at cap | CRIT Rate |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 128 | 0 | 128 | 9.6% |
-| 1 | 30 | 176 | 26 | 202 | 12.0% |
-| 2 | 40 | 224 | 51 | 275 | 14.4% |
-| 3 | 50 | 272 | 77 | 349 | 16.8% |
-| 4 | 60 | 320 | 102 | 422 | 19.2% |
-| 5 | 70 | 368 | 128 | 496 | 21.6% |
-| 6 | 80 | 416 | 154 | 570 | 24.0% |
-
-A wearer with 600 character base ATK reaches 1170 combined base ATK at level 80, stage 6, and gains 24 percentage points of CRIT Rate.
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

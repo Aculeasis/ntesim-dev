@@ -27,41 +27,14 @@ Warning Gaze to the enemies hit, reducing their outgoing damage. The effect
 does not stack.
 
 The tooltip comes from `DT_ForkUpgradeStarDataTable`. Damage reduction and
-duration use [typed sparse curves](../../../../crates/data/src/weapon_curves/mod.rs).
+duration use [typed sparse curves](../../../../crates/data/src/weapon_curves/curves.rs)
+that are not listed in the tooltip parameters.
 `buff_NestBird_down` retains signed native ratios which the owner explicitly
 converts to positive reduction magnitudes. `CT_ForkBuff` uses
 linear interpolation. At T3, the T2 and T5 keys for `buff_NestBird_down` give
 `−0.21 + (−0.30 + 0.21) / 3 = −0.24`. The T1 and T5 keys for
-`buff_NestBird_CD1` both give 20 seconds, so the
-[typed duration curve](../../shared/weapon-refinement-values.md) can use
+`buff_NestBird_CD1` both give 20 seconds, so the typed duration curve uses
 constant interpolation between them.
-
-| Rank | Outgoing damage reduction | Mark duration |
-| --- | --- | --- |
-| T1 | 18% | 20 s |
-| T2 | 21% | 20 s |
-| T3 | 24% | 20 s |
-| T4 | 27% | 20 s |
-| T5 | 30% | 20 s |
-
-## Base stats and scaling
-
-The item row in `DT_ForkItemData` binds `upgrade_pack_Fork_rank52_1` and
-`Breakthrough_pack_fork_NestBird`. Level 1 starts at 33 Base ATK and 11.00%
-ATK. The table shows each stage at its own level cap.
-
-| Stage | Level cap | Level ATK | Breakthrough ATK | Total Base ATK | ATK bonus (`AtkUp`) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 116 | 0 | 116 | 11.00% |
-| 1 | 30 | 160 | 21 | 181 | 13.75% |
-| 2 | 40 | 203 | 43 | 246 | 16.50% |
-| 3 | 50 | 247 | 66 | 313 | 19.25% |
-| 4 | 60 | 290 | 89 | 379 | 22.00% |
-| 5 | 70 | 334 | 112 | 446 | 24.75% |
-| 6 | 80 | 377 | 135 | 512 | 27.50% |
-
-For a character with 600 Base ATK, the maxed weapon gives 1,112 combined Base
-ATK and contributes 27.50 percentage points to the ATK bonus pool.
 
 ## Mark replacement
 

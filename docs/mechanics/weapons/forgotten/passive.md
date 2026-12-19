@@ -23,30 +23,7 @@ The order of simultaneous HP and Max HP notifications relative to damage remains
 
 > Increases ATK by `{0}` when the wearer’s HP is above 50%; increases DEF by `{1}` when HP is below 50%.
 
-| Rank | buff_kudangao_Atk | buff_kudangao_Def |
-| --- | --- | --- |
-| T1 | 20.00% | 20.00% |
-| T2 | 24.00% | 24.00% |
-| T3 | 28.00% | 28.00% |
-| T4 | 32.00% | 32.00% |
-| T5 | 36.00% | 36.00% |
-
-## Base stats and scaling
-
-`DT_ForkItemData` binds `upgrade_pack_Fork_rank4_1` and
-`Breakthrough_pack_fork_wuhuakuang`. `DT_ForkUpgradeData` and
-`DT_ForkBreakthroughData` select additive `DT_ForkModifyData` rows for each
-level and stage. At Lv 1, the weapon has 31 Base ATK and 10% Max HP.
-
-| Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total Base ATK at cap | Max HP |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 108 | 0 | 108 | 10% |
-| 1 | 30 | 149 | 21 | 170 | 12.5% |
-| 2 | 40 | 189 | 41 | 230 | 15% |
-| 3 | 50 | 230 | 62 | 292 | 17.5% |
-| 4 | 60 | 270 | 82 | 352 | 20% |
-| 5 | 70 | 311 | 103 | 414 | 22.5% |
-| 6 | 80 | 351 | 124 | 475 | 25% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

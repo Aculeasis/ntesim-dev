@@ -1,8 +1,8 @@
 # Weapon mechanics
 
-Find an Arc by its displayed name, effect or native ID. Each card starts with the simulator's trigger and recipients. Use the refinement tables for tier values and the client evidence for differences from the tooltip. Numbered placeholders in localized text refer to the ordered tooltip parameters. The client can assign them in a different order from their appearance in the sentence.
+Find an Arc by its displayed name, effect or native ID. Each card starts with the simulator's trigger and recipients. The client evidence explains differences from the tooltip. Numbered placeholders in localized text refer to the ordered tooltip parameters. The client can assign them in a different order from their appearance in the sentence.
 
-See [weapon progression](../shared/weapon-progression.md) for level and breakthrough stats, [refinement values](../shared/weapon-refinement-values.md) for curve selection and [equipment builds](../shared/equipment-builds.md) for compatibility. Source availability and Global release are separate questions. The native ID stays stable across research aliases.
+Look up exact values by the Arc's native ID: [weapon stats](../shared/weapon-progression.md) covers level and breakthrough, and [refinement parameters](../shared/weapon-refinement-values.md) covers tier values. See [equipment builds](../shared/equipment-builds.md) for compatibility. Source availability and Global release are separate questions. The native ID stays stable across research aliases.
 
 | Arc | Effect | Native ID |
 | --- | --- | --- |

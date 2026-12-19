@@ -25,31 +25,7 @@ The asset data leaves native shielded-hit eligibility, defeat handling, the timi
 
 `DT_ForkUpgradeStarDataTable` binds these parameters to the `CT_ForkBuff` curves.
 
-| Rank | `buff_BitterCake_DefUp` | `buff_BitterCake_CD` (s) | `buff_BitterCake_CD2` (s) |
-| --- | ---: | ---: | ---: |
-| T1 | 26% | 10 | 20 |
-| T2 | 31% | 10 | 20 |
-| T3 | 36% | 10 | 20 |
-| T4 | 41% | 10 | 20 |
-| T5 | 46% | 10 | 20 |
-
-## Base stats and scaling
-
-`DT_ForkItemData`, `DT_ForkUpgradeData` and `DT_ForkBreakthroughData` select
-the `Fork_rank4_1_lv*` and `fork_BitterCake_rank4_stage*` modifiers in
-`DT_ForkModifyData`. The level and selected breakthrough each add `AtkBase`
-to character base ATK. The breakthrough adds `HPMaxUp` to the HP-percent
-zone. Level 1 at stage 0 grants 31 ATK and 10% HP.
-
-| Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total Arc ATK at cap | HPMaxUp |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 108 | 0 | 108 | 10% |
-| 1 | 30 | 149 | 21 | 170 | 12.5% |
-| 2 | 40 | 189 | 41 | 230 | 15% |
-| 3 | 50 | 230 | 62 | 292 | 17.5% |
-| 4 | 60 | 270 | 82 | 352 | 20% |
-| 5 | 70 | 311 | 103 | 414 | 22.5% |
-| 6 | 80 | 351 | 124 | 475 | 25% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

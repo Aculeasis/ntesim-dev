@@ -24,28 +24,11 @@ Native callback order, clock behavior, listener cleanup and Rage follow-up event
 
 The T1–T5 parameters come from `DT_ForkUpgradeStarDataTable` and `CT_ForkBuff`.
 
-| Rank | `buff_LunarPhase_Atk` | `buff_LunarPhase_Up` | `buff_LunarPhase_DefIgnore` | `buff_LunarPhase_CD` (seconds) |
-| --- | --- | --- | --- | --- |
-| T1 | 20.00% | 32.00% | 12.00% | 20.00 |
-| T2 | 23.00% | 36.80% | 13.80% | 20.00 |
-| T3 | 26.00% | 41.60% | 15.60% | 20.00 |
-| T4 | 29.00% | 46.40% | 17.40% | 20.00 |
-| T5 | 32.00% | 51.20% | 19.20% | 20.00 |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
-## Base stats and scaling
+## Build notes
 
-Level 1 at stage 0 grants 37 ATK and 9.60% CRIT Rate. The localized item row
-describes Shinku's exclusive effect as a weapon skin.
-
-| Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total Arc ATK at cap | CRIT Rate |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 128 | 0 | 128 | 9.60% |
-| 1 | 30 | 176 | 26 | 202 | 12.00% |
-| 2 | 40 | 224 | 51 | 275 | 14.40% |
-| 3 | 50 | 272 | 77 | 349 | 16.80% |
-| 4 | 60 | 320 | 102 | 422 | 19.20% |
-| 5 | 70 | 368 | 128 | 496 | 21.60% |
-| 6 | 80 | 416 | 154 | 570 | 24.00% |
+The localized item row describes Shinku's exclusive effect as a weapon skin.
 
 ## Client evidence
 

@@ -6,7 +6,7 @@
 
 The [runner](../../../crates/research/src/trials/game_batch/mod.rs) accepts schema 1 with 1–1,000 distinct seeds and 1–3 distinct timing multipliers. Keep seed order within each condition. `scale_recovery_and_hit_delay_v1` requires factors ≥1 and rounds scaled recovery and hit delays up to whole microseconds. Equivalent fractions are duplicates. Command times, cooldowns, switches, buffs and horizon stay fixed. Retain collisions as failed trials.
 
-- `max_events_per_run` ranges from 1 to the [core default](../../../crates/core/src/execution/limits.rs) of 100,000. A smaller caller limit still applies.
+- `max_events_per_run` ranges from 1 to the [default execution event budget](../execution-safety/spec.md#requirement-bounded-execution). A smaller caller limit still applies.
 - Seeds × conditions × requested event cap must fit `max_total_events` (at most 1,000,000). Exhaustion leaves the next event pending.
 - `max_run_receipt_bytes` limits retained compact receipts to 64 MiB total. Preserve the retained prefix on exhaustion.
 

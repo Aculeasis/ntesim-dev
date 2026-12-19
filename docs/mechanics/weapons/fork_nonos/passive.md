@@ -25,30 +25,7 @@ The Noros tooltip grants the wearer ATK when casting a Redirect Skill.
 `DT_ForkUpgradeStarDataTable` binds each refinement to its own wearer-local
 `Buff_Fork_nonos_{tier}_1` listener and the same three `CT_ForkBuff` curves.
 
-| Tier | ATK (`buff_nonos_AtkUp`) | Duration (`buff_nonos_CD`) | Cooldown (`buff_nonos_CD2`) |
-| --- | ---: | ---: | ---: |
-| T1 | 12% | 10 s | 20 s |
-| T2 | 13% | 10 s | 20 s |
-| T3 | 14% | 10 s | 20 s |
-| T4 | 15% | 10 s | 20 s |
-| T5 | 16% | 10 s | 20 s |
-
-## Base stats and scaling
-
-`DT_ForkItemData` binds `upgrade_pack_Fork_rank3_1` and
-`Breakthrough_pack_fork_nonos`. The selected level and breakthrough rows
-point to `DT_ForkModifyData` packs. The Arc starts at 24 base ATK and 8% ATK
-at level 1. The table gives its stats at each breakthrough cap.
-
-| Breakthrough | Level cap | Level ATK | Breakthrough ATK | Total base ATK | ATK (`AtkUp`) |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 84 | 0 | 84 | 8% |
-| 1 | 30 | 116 | 17 | 133 | 10% |
-| 2 | 40 | 147 | 35 | 182 | 12% |
-| 3 | 50 | 179 | 53 | 232 | 14% |
-| 4 | 60 | 210 | 71 | 281 | 16% |
-| 5 | 70 | 242 | 89 | 331 | 18% |
-| 6 | 80 | 273 | 107 | 380 | 20% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

@@ -10,40 +10,40 @@
 
 ### Damage packets
 
-**Mixed.** Preserve full arrays from [consumed typed damage rows](../../../../crates/data/src/native_damage/blackbird.rs), effective normal/Skill/Burst investment shared with its evolved counterpart, QTE its own investment; R3 adds 1 to Normal/Skill/Burst/evolved counterparts, not QTE. All ordinary and Malice-extra packets are **Psyche/ATK**, ordinary live CR/CD (FixedCritRate0 is the no-override sentinel). Coefficients below are level 1/8/9 checks. Bird uses Skill talent. Each evolved extra's coefficient calculator explicitly reads **Normal level**, even on Skill/QTE/Burst; this is independent from the primary packet's talent.
+**Mixed.** Preserve full arrays from [consumed typed damage rows](../../../../crates/data/src/native_damage/blackbird.rs), effective normal/Skill/Burst investment shared with its evolved counterpart, QTE its own investment; R3 adds 1 to Normal/Skill/Burst/evolved counterparts, not QTE. All ordinary and Malice-extra packets are **Psyche/ATK**, ordinary live CR/CD (FixedCritRate0 is the no-override sentinel). Bird uses Skill talent. Each evolved extra's coefficient calculator explicitly reads **Normal level**, even on Skill/QTE/Burst; this is independent from the primary packet's talent.
 
-| Suffix after `GE_Player_BlackBird_` | Count | Coefficient 1 /8 /9 | Charge / Cycle / Break per primary packet |
-| --- | ---: | --- | --- |
-| Melee1_Damage | 1 | .237 /.406 /.439 | .838 /1.161 /.141 |
-| Melee2_Damage | 2 | .487 /.835 /.901 | 1.726 /2.391 /.291 |
-| Melee3_Damage | 4 | .301 /.516 /.557 | 1.066 /1.476 /.180 |
-| Melee4_Damage | 5 | .258 /.442 /.478 | .913 /1.265 /.154 |
-| Melee5_Damage | 5 | .364 /.624 /.674 | 1.289 /1.785 /.217 |
-| Branch1_Damage | 1, Roostcall from any eligible branch montage | 1.139 /1.952 /2.108 | 4.08 /5.6 /.7 |
-| AirAttack_Damage | 1 | .476 /.816 /.881 | 1.68 /2.3 /.3 |
-| PerfectEvade_Damage | 1 | 1.275 /2.185 /2.360 | 3 /4.2 /2.5 |
-| QTE_Damage | 1 | 2 /3.428 /3.702 | 7.56 /0 /2.5 |
-| Skill_Damage | 4 | 1 /1.714 /1.851 | 1.89 /2.6 /.325 |
-| SkillAssist_Damage | 1 per coordinated bird | 2 /3.428 /3.702 | 2 /3.34 /.4 |
-| UltraSkill_Damage | 9, transformation Burst | .467 /.800 /.864 | 0 /0 /.278 |
-| Evolve_Melee1_Damage | 2 | .325 /.557 /.602 | .974 /1.353 /.162 |
-| Evolve_Melee2_Damage | 5 | .222 /.380 /.411 | .665 /.924 /.111 |
-| Evolve_Melee3_Damage | 6 | .210 /.360 /.389 | .630 /.874 /.105 |
-| Evolve_Melee4_Damage | 1 | 1.355 /2.322 /2.508 | 4.066 /5.648 /.678 |
-| Evolve_Melee5_Damage | 6 | .471 /.807 /.872 | 1.414 /1.963 /.236 |
-| Evolve_Branch1_Damage | 5, Bestowed Grace | .432 /.740 /.800 | 1.302 /1.798 /.217 |
-| Evolve_Branch2_Damage | 5, Tidings Unto All | .404 /.692 /.748 | 1.218 /1.682 /.203 |
-| Evolve_AirAttack_Damage | 1 | .560 /.960 /1.037 | 1.68 /2.3 /.3 |
-| Evolve_PerfectEvade_Damage | 1 | 1.260 /2.159 /2.332 | 2.52 /3.5 /2.5 |
-| Evolve_QTE_Damage | 1 | 2 /3.428 /3.702 | 6 /0 /2.5 |
-| Evolve_Skill_Damage | 4 | 1.05 /1.800 /1.943 | 1.26 /1.75 /.2 |
-| Evolve_UltraSkill_Damage | 7, finishing Burst | .900 /1.542 /1.666 | 0 /0 /.357 |
+| Suffix after `GE_Player_BlackBird_` | Count |
+| --- | ---: |
+| Melee1_Damage | 1 |
+| Melee2_Damage | 2 |
+| Melee3_Damage | 4 |
+| Melee4_Damage | 5 |
+| Melee5_Damage | 5 |
+| Branch1_Damage | 1, Roostcall from any eligible branch montage |
+| AirAttack_Damage | 1 |
+| PerfectEvade_Damage | 1 |
+| QTE_Damage | 1 |
+| Skill_Damage | 4 |
+| SkillAssist_Damage | 1 per coordinated bird |
+| UltraSkill_Damage | 9, transformation Burst |
+| Evolve_Melee1_Damage | 2 |
+| Evolve_Melee2_Damage | 5 |
+| Evolve_Melee3_Damage | 6 |
+| Evolve_Melee4_Damage | 1 |
+| Evolve_Melee5_Damage | 6 |
+| Evolve_Branch1_Damage | 5, Bestowed Grace |
+| Evolve_Branch2_Damage | 5, Tidings Unto All |
+| Evolve_AirAttack_Damage | 1 |
+| Evolve_PerfectEvade_Damage | 1 |
+| Evolve_QTE_Damage | 1 |
+| Evolve_Skill_Damage | 4 |
+| Evolve_UltraSkill_Damage | 7, finishing Burst |
 
 Derived sums at 8: ordinary **17 packets/9.470 ATK/19.564 charge/27.097 Cycle/3.298 Break** (source-row arithmetic corrects historical 27.135/3.421); evolved **20primary packets/12.338 ATK/21.603 charge/29.996 Cycle/3.603 Break**. Four-hit ordinary Skill is 6.856, evolved Skill7.2; transformation Burst7.2 and finisher10.794, without later upgrade/Malice modifiers. Ordinary Branch1/2/3 montage names all map the **same single** Roostcall row, not three chained damage skills. Evolved Melee5 uses one spawned actor with period .12/cap 6, not six actors or 12 primary hits. Plunge main coefficient multiplies by `1+h`, explicit scenario height bonus 0..1; no arbitrary height-speed curve or automatic maximum. All source primary packet resource channels remain separate from Malice.
 
 **Separate Malice damage:** each successful evolved main impact that consumes resource produces **one** matching `Evolve_<action>_Extra_Damage` packet with coefficient `k_normal_level * consumed_malice`, or `(k+k3)*consumed_malice` with selected **individual A3**. Source base row is 0 and helper supplies **CoefAdd**, not CoefModify/general damage. Native `DT_BlackBirdEffectFigure` gives `k(1/8/9)=.28/.479871/.518260`, `k3=.14/.239935/.259130`; retain all 13 source entries. Choose atomic resource capture before spending, bounded at min(liveMalice,action threshold), never a later read of already spent 0. Extra uses captured amount/coefficient/causal action/recipients, live ATK/bonuses/DEF/RES and a separate ordinary critical draw at its own delivery. Do not merge it into the parent's critical roll/HP packet or grant raw energy/Cycle/Break: all Extra_Damage rows have zero resource channels and native **category A**, including QTE/Skill/Burst extras. Their primary category remains A/X/Z/H/E/Q as listed in native rows. A stale table name cannot turn an Extra into an E/Q action bonus.
 
-Thresholds per **connected primary packet**, not per dummy, are: Melee1 .541591;2 .369949;3 .349951;4 2.258020;5 .784891; Branch1 .719900;Branch2 .673240; plunge .933204; riposte2.099708; QTE1.666435; Skill3.25. Each has matching direct Extra request except Melee5's located .033 s intermediate FINISH route. At full stock an evolved chain spends **11.999999**, leaving all source decimals exact; its Malice coefficient sum is `11.999999*.479871=5.758451520129` at 8. A3 raises the gain curve by half, not another +.50 absolute ATK on each main packet. At Malice.1 the first Melee1 spends .1 and adds coefficient .0479871, not .479871 and not a.1% ordinary bonus. At 0 the primary still executes but no positive extra damage packet is fabricated.
+The [Malice thresholds](../../../../crates/content/src/characters/blackbird/parameters.rs) apply once per **connected primary packet**, across all dummies. Each has a matching direct Extra request except Melee5's separate .033 s intermediate FINISH route. At full stock an evolved chain spends **11.999999**, leaving all source decimals exact; its Malice coefficient sum is `11.999999*.479871=5.758451520129` at talent level 8. A3 raises the coefficient gain curve by half. At 0.1 Malice, the first Melee1 spends 0.1 and adds coefficient 0.0479871. At zero the primary can still hit without a Malice extra.
 
 **Finisher:** its first UltraSkill.1 request is the only mapped extra path; six UltraSkill.2 events are primary-only. With **A1**, a positive HP hit from the first packet captures and spends all remaining Malice once (max 60). It delivers one matching extra with coefficient `k*capturedMalice`, or `(k+k3)*capturedMalice` with individual A3. Without A1 **do not call the extra helper's unassigned absent-marker branch**; the main 7 packets still execute and preserve Malice. `Evolve_UltraSkill_Damage_checkLV1` is a conditional/resource caller with empty coefficient arrays, not an eighth main hit. This reconciles the source A1 gate, first-event mapping and finite resource conservation; native pre/post-spend call order remains an explicitly inferred implementation choice.
 
@@ -57,37 +57,13 @@ The timing model advances montage progress at one asset second per combat second
 
 `GE_Player_BlackBird_Evolve_Skill_Damage` explicitly sets `HitPauseData.AttackDilationTime=0.03` and `AttackDilationRate=0.01`. With four connected hits, the `Blackbird_Evolve_Skill` montage contacts occur at 133333, 307019, 509242 and 773094 µs. Recovery takes 894130 + 4 × 29700 = 1012930 µs. The finisher GE specifies rate 0.001 without a duration. Neither `GE_BlackBird_DamageBase` nor `GE_DamageBase` supplies that duration, so the model retains no finisher pause pending evidence of the native default.
 
-| Action | Primary hit progress coordinates | AnySkill recovery coordinate |
-| --- | --- | ---: |
-| Normal1 | .14994475 | .75591975 |
-| Normal2 | .10052954,.36498323 | .7339425 |
-| Normal3 | .33417627,.38361928,.45063588,.51631886 | 1.7302052 |
-| Normal4 | .26699644,.3338795,.40135658,.46760905,.5342906 | 1.2989099 |
-| Normal5 | .23370183,.35172206,.47744727,.60320276,.7178988 | .9164833 |
-| Roostcall, all 3 branch montages | .20047607 | .75721043 |
-| Ordinary plunge, after authored landing | .053784 | .28124905 |
-| Ordinary riposte | .28227764 | .9036751 |
-| Ordinary QTE | 1.0002216 | 1.3331809 |
-| Ordinary Skill | .067548856,.41632304,.7170708,.9017731 | 1.3326912 |
-| Transformation Burst | 3.2175567,3.458336,3.707061,4.149342,4.250603,4.349944,4.450082,4.54971,4.649931 | 5.118154 |
-| Evolved Normal1 | .16745183,.35073686 | .9869099 |
-| Evolved Normal2 | .093687,.23225366,.3675626,.39968485,.43489504 | .7626522 |
-| Evolved Normal3 | .18380167,.365976,.4173092,.46672165,.51726854,.56689256 | 1.7506349 |
-| Evolved Normal4 | .23295267 | 1.0643272 |
-| Evolved Normal5 | spawn at .3371184, then 6 real-time actor hits at spawn+.12*n, n=0..5 | 1.1781635 |
-| Bestowed Grace | .61771244,.7339041,.85248506,.96751726,1.08383 | 1.345821 |
-| Tidings Unto All | .14384507,.28379494,.44197342,.5824538,.7306768 | .97510856 |
-| Evolved plunge, after landing | .100642994 | .281249 |
-| Evolved riposte | .22595885 | .83927536 |
-| Evolved QTE | .8781806 | 1.1679292 |
-| Evolved Skill | .13333334,.2773192,.44984162,.6839939 | .8941296 |
-| Finishing Burst | 2.4333334,2.5833333,2.7333333,2.8833334,3.0333333,3.1833334,3.3505173 | 4.0833335 |
+The [action profile](../../../../crates/content/src/characters/blackbird/clock/profile.rs) and [secondary attacks](../../../../crates/content/src/characters/blackbird/secondary.rs) give montage contacts and AnySkill windows. All three Roostcall branch montages use the same modeled contact. Both plunges are timed from the authored landing. Evolved Normal 5 spawns an actor which hits immediately and five more times at 0.12 s real-time intervals.
 
 Derived uninterrupted ordinary chain **5.94036065 s**, evolved chain **6.2484877 s**, ordinary Skill1.4514912 s and transformation Burst5.540254 s. Actor periods are real-time, not montage progress: pausing its owner does not spread the six Melee5 hits over .675 s. Recovery still accounts for all 6 owner pauses, so it finishes after the last actor packet. This is checked against both the six-packet limit and the montage window, rather than treating one actor as six casts.
 
 The executable `blackbird.ordinary_clock_v1` binds ordinary Normal1..5 and Skill to these source coordinates, rounded to microseconds before the shared Rust hit-pause projection. Independent Rust checks establish17 primary contacts and full-chain recovery 5.940361 s, four Skill contacts 67,549/446,023/776,471/990,873 µs with recovery 1,451,491 µs, no pause on zero applied HP, one pause across all AoE recipients and an independent 16 s Skill cooldown. Normal continuity uses actual recovery plus 2 s, including the inclusive boundary. The legal native bird fixture also runs two continuing controllers with this clock, aggregation and seeded replay. Burst/form and transformed-secondary clocks plus early cancel gates remain separate required bindings; the historical caller-clock model remains available when this bounded clock is absent.
 
-Cancellation uses the **earliest applicable** gate, not always AnySkill. In stage order 1..5 ordinary Jump gates are `.18454874,.336276,.36836368,.88835806,.7656156`; Skill gates `.3330773,.50201637,.66792464,.6390141,AnySkill`; Move `.7543125,.7520547,1.0017732,1.3012999,1.2868648`. Evolved Jump `.17306578,.10392535,.17535761,.18590695,.52413434`; Skill `.6442127,.57939017,.9664505,AnySkill,AnySkill`; Move `1.0106286,.7696378,1.752073,1.0549064,1.8475844`. AnySkill also admits the next Normal. Roostcall Jump/Skill/Move `.250451,.66748893,1.010329`; Bestowed Grace `.66632885,1.1999046,AnySkill`; Tidings Jump .8402419/Move 1.762101/SkillAnySkill. Ordinary/evolved plunge Jump .149206, Move .77753407/.52225524. Ordinary/evolved riposte Jump/Skill0, Move=AnySkill. Ordinary Skill Jump .288606/Move 1.526221; evolved Skill Jump .83597463/Move 1.0074825. Transformation Burst Jump/Skill/Move 5.044123; finisher all gates4.0833335. QTE ordinary Jump=AnySkill/Move 1.3354977; evolved Jump 1.274009/Move 1.2715421. Add only pauses already caused before the gate. Gates permit early cancellation even before all hits: cancel removes remaining montage-bound requests; already spawned actors and captured extras continue.
+Cancellation uses the earliest applicable [gate in the owner profile](../../../../crates/content/src/characters/blackbird/clock/profile.rs), accounting only for pauses already caused. Ordinary and evolved Normals have distinct Jump, Skill and Move gates; AnySkill also admits the next Normal. Both Ripostes can Jump or use Skill from their start. Gates can open before all hits: cancellation removes pending montage requests, while already spawned actors and captured extras continue.
 
 The ordinary and evolved QTE switch locks end at 1.344509 and 1.266940 montage seconds. Both land after their respective attack recovery gates. The transformation and finisher use their distinct [cinematic and switch markers](#relative-combat-timer-binding). Source timing provisionally borrows the Skill Jump openings for switching. With all prior hits connected, ordinary Skill opens at 288606 + 29700 = 318306 µs and evolved Skill at 835975 + 4 × 29700 = 954775 µs. Those casts finish their pending requests after an eligible switch. After Normal, branch, Plunge, Riposte or Dodge the completion fallback still applies. Ordinary field-exit cleanup retains spawned effects and pauses form duration. AppearMelee uses the Normal1 model. Plunge landing starts its own montage clock after the authored airborne interval. The landing montage's Jump gate is 149206 µs after landing plus any reached hit pause, for either form.
 
@@ -101,7 +77,7 @@ The form clock advances on field. World cooldowns and party energy grants can co
 
 **Mixed.** Ultimate Energy has capacity 100 and defaults to 0. Primary `GA_BlackBird_UltraSkill` spends 100 at successful commit and starts its 20 s cooldown. The finishing Burst `GA_BlackBird_Evolve_UltraSkill` requires the transformed state. It [costs no Ultimate Energy and has no separate cooldown](evidence.md#malice-marks-and-form-cooldowns). Energy continues accumulating from allied and self hits during form. Form expiry and Malice depletion preserve the Energy pool. Other combat attacks have zero Ultimate Energy admission cost. Ordinary dodge costs 15 stamina from the declared [stamina scenario profile](../../shared/energy-and-gauges.md).
 
-Malice is an exact nonnegative resource capped60. Battle entry grants 20 once via TanFan ENTER_BATTLE; leaving combat schedules one further20 after 4 s if still out of combat (LeaveBattle duration 4.1, first periodic4, no immediate); re-enter cancels that pending out-of-combat callback and grants the distinct new entry20, clamped60. It is not 20 every4 combat seconds. Ordinary connected primary packets gain: Normal1 .857919,2 1.762896,3 1.089593,4 .933937,5 1.317647; plunge1.723077; riposte4.615385; Roostcall4.123077. One full ordinary chain gains **20.000003**, once per packet regardless target count. Gains require positive HP application, matching raw resource admission; never per dummy. Ordinary Skill's Skill.2 marker at 0 grants 40 once even if its later hits miss. QTE.2 at 1.0024883 grants 20 with B4, not the packet's zero Malice row. Successful parry grants 20 at its explicit PARRY_ATTACK event, separate from dodge damage. A6 accepted bird grants 4 only outside transformation. Transformation suppresses these ordinary gains; the specific R3 transformation-commit20 is an explicit exception. Both public no-gain-in-form and specific R3 grant remain meaningful.
+Malice is an exact nonnegative resource capped at 60. Battle entry grants 20 once via TanFan `ENTER_BATTLE`. Leaving combat schedules another 20 after 4 s if still out of combat (LeaveBattle duration 4.1 s, no immediate tick). Re-entry cancels that pending callback and grants the distinct entry award. [Ordinary hit gains](../../../../crates/content/src/characters/blackbird/malice.rs) require positive HP application and count once per primary packet across dummies; one full ordinary chain gives **20.000003**. Ordinary Skill's `Skill.2` marker grants 40 at entry even if later hits miss. With B4, `QTE.2` grants 20 separately from packet resources. Successful parry grants 20 at `PARRY_ATTACK`; an A6 bird grants 4 only outside transformation. Transformation suppresses ordinary gains. The R3 grant of 20 at transformation commitment is an explicit exception.
 
 Evolved packets spend only on successful positive primary HP application, using the thresholds in packets. Reserve/capture/spend once for the causal packet, then enqueue its extra; at 0 the primary is still legal. Miss/invulnerable/no living recipient spends nothing. Partial stock spends the remainder, without a negative pool or threshold-level admission restriction. With A1 the finisher's first packet spends all then-live Malice once if it applies positive HP loss; it does not prepay60 at cast. Resource conservation checks: full evolved chain11.999999; full evolved Skill13; two of each spend 49.999998 from 60, leaving10.000002. No integer rounding of Malice. Ordinary Skill activation also clears/rearms its bird controller and **fills Cycle gauge to 100 once**, before damage and even on miss; keep source HeterochromeExecution distinct from Ultimate Energy. Its four packets still have their own Cycle/charge rows and cap overflow. Duplicate hybrid callbacks share the same cast ID and cannot repeat the fill or 40 grant.
 
@@ -203,11 +179,7 @@ Use the [caller-timed chain](../../shared/action-timing.md#caller-timed-normal-c
 
 `blackbird.primary_packet_groups_v1` binds each ordinary Normal/Skill/transformation-Burst packet to all living in-range dummies, with recipients ordered within that packet and one causal resource group. The admitted primary's coefficient/metadata are cloned for additional recipients; child packets retain their own native coefficients. Equal-time packets remain distinct groups. A dead target 0 cannot suppress the resource opportunity of a surviving recipient.
 
-| Attack | Packet groups | Raw Energy | Cycle from hits |
-| --- | ---: | ---: | ---: |
-| Normal chain | 17 | 19.564 | 27.097 |
-| Ordinary Skill | 4 | 7.56 | 10.4 |
-| Transformation Burst | 9 | 0 | 0 |
+A full ordinary Normal chain emits 17 groups, ordinary Skill emits four and transformation Burst emits nine. Raw per-packet values come from the [typed packet rows](../../../../crates/data/src/native_damage/blackbird.rs).
 
 Custom primary coefficients stay independent of child rows. In the custom cases, Skill3 deals 1500 per recipient and Burst3 deals 1800 with team ATK. The [caller-timed rotation](../../../../examples/blackbird-primary-groups.nte) expands 42 groups into 84 HP packets. See [transformed actions](actions.md#transformed-secondary-actions-and-control-events) for form timing and Malice spending.
 

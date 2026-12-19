@@ -23,34 +23,13 @@ separate bonus. `DT_ForkUpgradeStarDataTable` binds all three parameters to
 `CT_ForkBuff`. The ATK calculation assets read the corresponding curve using
 the equipped `Buff_Fork_Spider_Lv1` through `_Lv5` effect.
 
-| Tier | ATK duration (`buff_spider_CD`) | ATK per stack (`buff_spider_AtkUp`) | Extra at eight (`buff_spider_AtkUp2`) | Total at eight |
-| --- | ---: | ---: | ---: | ---: |
-| T1 | 10 s | 1.00% | 2.00% | 10.00% |
-| T2 | 10 s | 1.15% | 2.30% | 11.50% |
-| T3 | 10 s | 1.30% | 2.60% | 13.00% |
-| T4 | 10 s | 1.45% | 2.90% | 14.50% |
-| T5 | 10 s | 1.60% | 3.20% | 16.00% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
-## Base stats and scaling
+## Build notes
 
-The level tables give 31 base ATK at level 1. `DT_ForkUpgradeData`,
-`DT_ForkBreakthroughData`, and `DT_ForkModifyData` give the following values at
-each breakthrough's level cap.
-
-| Stage | Level cap | Level ATK | Stage ATK | Total base ATK | Break Intensity |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 108 | 0 | 108 | 48 |
-| 1 | 30 | 149 | 21 | 170 | 60 |
-| 2 | 40 | 189 | 41 | 230 | 72 |
-| 3 | 50 | 230 | 62 | 292 | 84 |
-| 4 | 60 | 270 | 82 | 352 | 96 |
-| 5 | 70 | 311 | 103 | 414 | 108 |
-| 6 | 80 | 351 | 124 | 475 | 120 |
-
-The secondary is additive `UnbalIntensityBase` in points. At level 80, a
-wearer with 600 character base ATK has 1,075 combined base ATK. The Arc's
-120 Break Intensity contributes `120 / 300 = 0.4` to the [break damage
-formula](../../shared/content-break-model.md).
+The secondary stat adds `UnbalIntensityBase` in points. At level 80 and
+breakthrough 6, its 120 points contribute `120 / 300 = 0.4` to the
+[Break damage formula](../../shared/content-break-model.md).
 
 ## Client evidence
 

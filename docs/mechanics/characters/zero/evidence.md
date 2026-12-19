@@ -11,31 +11,20 @@ of the descriptions. [English](https://www.kaiden.gg/nte/characters/zero/)
 
 ## Native packet inventory
 
+The [typed armed rows](../../../../crates/data/src/native_damage/female046.rs)
+retain the consumed coefficients, categories and gauges. The [contact
+sequence](action-damage.md#contacts) maps the reached hits to each action.
+
+### Skill Cycle values in the client
+
+The native armed Skill rows `Skill1_Damage` through `Skill4_Damage` give
+`HeterochromeAdd` values of 0.973, 0.973, 6.110 and 6.543, totaling 14.599.
+The simulation uses the separate admission-time fill instead.
+
+### Unconsumed rows
+
 | Ability ID | Gameplay Effect Class | Cat | Base Ratio (Lv 1/8/9) | ChargeAdd | Hetero | Unbalance | Description / Inferred Role |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `GA_Female046_Melee` | `GE_Player_Female046_Melee1_Damage` | A | 0.230 / 0.394 / 0.426 | 1.151 | 1.914 | 0.232 | Normal 1 |
-| `GA_Female046_Melee` | `GE_Player_Female046_Melee2_Damage` | A | 0.259 / 0.444 / 0.479 | 1.297 | 2.157 | 0.261 | Normal 2 later hit |
-| `GA_Female046_Melee` | `GE_Player_Female046_Melee2_1_Damage` | A | 0.224 / 0.384 / 0.415 | 1.122 | 1.865 | 0.226 | Normal 2 earlier hit |
-| `GA_Female046_Melee` | `GE_Player_Female046_Melee3_Damage` | A | 0.379 / 0.650 / 0.702 | 1.900 | 3.158 | 0.382 | Normal 3 hit 1 |
-| `GA_Female046_Melee` | `GE_Player_Female046_Melee4_Damage` | A | 0.064 / 0.110 / 0.118 | 0.319 | 0.530 | 0.064 | Normal 3 hit 2 |
-| `GA_Female046_Melee` | `GE_Player_Female046_Melee5_Damage` | A | 0.385 / 0.660 / 0.713 | 1.927 | 3.205 | 0.388 | Normal 3 hit 3 |
-| `GA_Female046_Melee` | `GE_Player_Female046_Melee6_Damage` | A | 0.154 / 0.264 / 0.285 | 0.771 | 1.282 | 0.155 | Normal 4 hit 1 |
-| `GA_Female046_Melee` | `GE_Player_Female046_Melee7_Damage` | A | 0.997 / 1.709 / 1.845 | 4.993 | 8.303 | 1.005 | Normal 4 hit 2 |
-| `GA_Female046_Melee` | `GE_Player_Female046_Melee8_Damage` | A | 0.683 / 1.171 / 1.264 | 3.420 | 5.687 | 0.688 | Normal 5 hit |
-| `GA_Female046_Melee` | `GE_Player_Female046_AirAttack_Damage` | X | 0.650 / 1.114 / 1.203 | 3.300 | 5.400 | 0.700 | Aerial attack plunge |
-| `GA_Female046_ExtremEvadeAtk` | `GE_Player_Female046_PerfectEvadeAttack_Damage` | Z | 1.500 / 2.571 / 2.776 | 3.800 | 6.300 | 2.500 | Perfect Evade counter |
-| `GA_Female046_QTE` | `GE_Player_Female046_QTE1_Damage` | H | 0.753 / 1.291 / 1.394 | 2.899 | 0.000 | 0.941 | QTE hit 1 |
-| `GA_Female046_QTE` | `GE_Player_Female046_QTE2_Damage` | H | 1.247 / 2.137 / 2.308 | 4.801 | 0.000 | 1.559 | QTE hit 2 |
-| `GA_Female046_Skill` | `GE_Player_Female046_Skill1_Damage` | E | 0.200 / 0.343 / 0.370 | 0.587 | 0.973 | 0.120 | Skill: Appraise hit 1 |
-| `GA_Female046_Skill` | `GE_Player_Female046_Skill2_Damage` | E | 0.200 / 0.343 / 0.370 | 0.587 | 0.973 | 0.120 | Skill: Appraise hit 2 |
-| `GA_Female046_Skill` | `GE_Player_Female046_Skill3_Damage` | E | 1.256 / 2.153 / 2.325 | 3.683 | 6.110 | 0.753 | Skill: Engrave strike 1 |
-| `GA_Female046_Skill` | `GE_Player_Female046_Skill4_Damage` | E | 1.344 / 2.303 / 2.488 | 3.944 | 6.543 | 0.807 | Skill: Engrave finisher |
-| `GA_Female046_Skill` | `GE_Player_Female046_Skill_Kill_Damage_lv1` | E | 2.000 / 2.000 / 2.000 | 0.000 | 0.000 | 0.000 | Skill extra damage (level/marker predicate, tier 1) |
-| `GA_Female046_Skill` | `GE_Player_Female046_Skill_Kill_Damage_lv2` | E | 3.000 / 3.000 / 3.000 | 0.000 | 0.000 | 0.000 | Skill extra damage (level/marker predicate, tier 2 / A6) |
-| `GA_Female046_UltraSkill` | `GE_Player_Female046_UltraSkill1_Damage` | Q | 1.327 / 2.274 / 2.456 | 0.000 | 0.000 | 0.398 | Burst: Divide by Zero opening hit |
-| `GA_Female046_UltraSkill` | `GE_Player_Female046_UltraSkill2_Damage` | Q | 0.053 / 0.091 / 0.098 | 0.000 | 0.000 | 0.016 | Burst: Divide by Zero multi-ticks (x4) |
-| `GA_Female046_UltraSkill` | `GE_Player_Female046_UltraSkill3_Damage` | Q | 1.775 / 3.042 / 3.285 | 0.000 | 0.000 | 0.533 | Burst: Divide by Zero collapse hit |
-| `GA_Female046_UltraSkill` | `GE_Player_Female046_UltraSkill4_Damage` | Q | 1.686 / 2.890 / 3.121 | 0.000 | 0.000 | 0.506 | Burst: Divide by Zero finale blast |
 | `GA_Female046_UltraSkill_Fantasy` | `GE_Player_Female046_UltraSkill1_boss034_fantasy_Damage` | Q | 12.000 / 12.000 / 12.000 | 0.000 | 0.000 | 1.500 | Fantasy Boss special burst execution |
 | `GA_Female046_Melee_UnArmed` | `GE_Player_Female046_unarmed_Melee1_Damage` | A | 0.226 / 0.226 / 0.226 | 1.130 | 1.883 | 0.228 | Unarmed stance basic 1 |
 | `GA_Female046_Melee_UnArmed` | `GE_Player_Female046_unarmed_Melee2_Damage` | A | 0.272 / 0.272 / 0.272 | 1.362 | 2.270 | 0.274 | Unarmed stance basic 2 |
@@ -51,7 +40,7 @@ of the descriptions. [English](https://www.kaiden.gg/nte/characters/zero/)
 ### Armed Normal and awakening bindings
 
 `DT_Character.1046` names `player_046_male`, `Female_base` and `Female_lv`.
-The armed 046 bindings retain the packet values above. In particular,
+For the armed 046 bindings,
 `char_m_skill_melee2_Montage` requests `Melee.2_1` before `Melee.2`.
 The armed `SpawnActorMaps` on Melee is empty, and the fifth section requests
 `Melee.8` only. The older shared actor subobjects below do not establish

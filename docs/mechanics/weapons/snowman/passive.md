@@ -16,29 +16,7 @@ Global release availability remains unverified.
 
 `DT_ForkUpgradeStarDataTable` binds T1–T5 to wearer-local `Buff_Fork_snowman_Lv1`–`Lv5` and supplies the percentage hint for `CT_ForkBuff.buff_snowman_AtkUp`.
 
-| Rank | `buff_snowman_AtkUp` |
-| --- | --- |
-| T1 | 18.00% |
-| T2 | 21.00% |
-| T3 | 24.00% |
-| T4 | 27.00% |
-| T5 | 30.00% |
-
-## Base stats and scaling
-
-`DT_ForkUpgradeData` binds levels 1–80 through `upgrade_pack_Fork_rank4_3`. `DT_ForkBreakthroughData` binds the stage caps and modifiers. `DT_ForkModifyData` supplies the two additive `AtkBase` contributions and stage-based `DefUp`.
-
-| Stage | Level cap | Level ATK at cap | Stage ATK | Total base weapon ATK at cap | `DefUp` |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 88 | 0 | 88 | 21.00% |
-| 1 | 30 | 121 | 18 | 139 | 26.25% |
-| 2 | 40 | 154 | 36 | 190 | 31.50% |
-| 3 | 50 | 187 | 54 | 241 | 36.75% |
-| 4 | 60 | 220 | 72 | 292 | 42.00% |
-| 5 | 70 | 253 | 90 | 343 | 47.25% |
-| 6 | 80 | 286 | 109 | 395 | 52.50% |
-
-At level 1 and stage 0 the Arc grants 25 base weapon ATK and 21% DEF. At level 80 and stage 6 it grants 395 base weapon ATK and 52.50% DEF. The build adds weapon base ATK to character base ATK and applies `DefUp` in the DEF percentage zone.
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

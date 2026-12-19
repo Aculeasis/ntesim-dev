@@ -8,31 +8,29 @@
 
 ## Damage packets
 
-Sakiri's Incantation hits scale with live ATK. The table shows effective talent levels 1, 8 and 9 of 13. Both ground and air Skill hits use category E. [Packet checks](../../../../crates/content/src/simulation/tests/sakiri_actions.rs)
+Sakiri's Incantation hits scale with live ATK. See the [typed packet rows](../../../../crates/data/src/native_damage/sagiri.rs) for talent coefficients and raw gauges. Both ground and air Skill hits use category E. [Packet checks](../../../../crates/content/src/simulation/tests/sakiri_actions.rs)
 
-| Suffix after `GE_Player_Sagiri_` | Hits and action / [category](../../shared/native-damage-values.md#damage-categories) | Coefficient 1 / 8 / 9 | Raw energy / Cycle / Break per packet |
-| --- | --- | --- | --- |
-| `Melee1_Damage` | 1 stage 1 slash / A | .403 / .691 / .746 | 2.014 / 3.353 / .401 |
-| `Melee2_Damage` | 1 stage 2 opening cut / A | .138 / .237 / .255 | .690 / 1.148 / .137 |
-| `Melee3_Damage` | 1 stage 2 follow-up thrust / A | .757 / 1.297 / 1.401 | 3.785 / 6.302 / .753 |
-| `Melee8_Damage` | 1 stage 3 small lead cut / A | .016 / .027 / .030 | .081 / .135 / .016 |
-| `Melee4_Damage` | 1 stage 3 heavy sweep / A | .716 / 1.227 / 1.325 | 3.583 / 5.965 / .713 |
-| `Melee5_Damage` | 3 stage 4 rapid thrusts / A | .331 / .567 / .613 each | 1.654 / 2.754 / .329 each |
-| `Melee6_Damage` | 1 stage 5 lead flourish / A | .035 / .060 / .065 | .176 / .292 / .035 |
-| `Melee7_Damage` | 1 stage 5 finisher cleave / A | 1.062 / 1.820 / 1.966 | 5.311 / 8.842 / 1.057 |
-| `Skill1_Damage` | 1 ground Devour Whole initial bite / E | 1.678 / 2.876 / 3.106 | 3.902 / 6.546 / .797 |
-| `Skill2_Damage` | 1 ground Devour Whole devour strike / E | 2.322 / 3.979 / 4.298 | 5.398 / 9.054 / 1.103 |
-| `Skill3_Damage` | 1 air skill opening bite / E | 1.188 / 2.036 / 2.199 | 4.159 / 6.951 / .832 |
-| `Skill4_Damage` | 1 air skill midair swallow / E | 1.909 / 3.272 / 3.533 | 6.681 / 11.166 / 1.336 |
-| `Skill5_Damage` | 1 air skill slam / E | .903 / 1.548 / 1.671 | 3.161 / 5.283 / .632 |
-| `UltraSkill1_Damage` | 5 Feast of Gluttony opening sweeps / Q | 1.200 / 2.057 / 2.221 each | 0.000 / 0.000 / .333 each |
-| `UltraSkill2_Damage` | 1 Feast of Gluttony final execution / Q | 3.000 / 5.141 / 5.553 | 0.000 / 0.000 / .833 |
-| `UltraSkill_Damage_LV2` | 1 Feast of Gluttony A2 airborne extra hit (`UltraSkill.3`) / Q | .030 / .030 / .030 (scales w/ TargetMass to 6.000) | 0.000 / 0.000 / 0.000 |
-| `QTE1_Damage` | 1 Support QTE strike / H | 2.000 / 3.428 / 3.702 | 10.900 / 0.000 / 2.500 |
-| `PerfectEvadeAttack_Damage` | 1 Critical Riposte strike / Z | 2.140 / 3.668 / 3.961 | 5.400 / 8.900 / 2.500 |
-| `AirAttack1_Damage` | 1 air plunge landing / X | .500 / .857 / .925 | 2.500 / 4.200 / .500 |
-
-**Action packet totals:** Normal 5-input chain (10 packets: 1 + 2 + 2 + 3 + 2) delivers **7.060 ATK / 20.602 raw energy / 34.299 Cycle / 4.099 Break** at Level 8. Modeled ground Skill (`Devour Whole`: Skill1 + Skill2) delivers **6.855 ATK / 9.300 raw energy / 15.600 Cycle / 1.900 Break**. Modeled direct Burst (`Feast of Gluttony`: 5x UltraSkill1 + UltraSkill2) delivers **15.426 ATK / 0 raw energy / 0 Cycle / 2.498 Break** at Level 8. Air/Hold Skill (Skill3 + Skill4 + Skill5) delivers **6.856 ATK / 14.001 raw energy / 23.400 Cycle / 2.800 Break**. Critical Riposte delivers **3.668 ATK / 5.400 raw energy / 8.900 Cycle / 2.500 Break**. Support QTE delivers **3.428 ATK / 10.900 raw energy / 0 Cycle / 2.500 Break**.
+| Suffix after `GE_Player_Sagiri_` | Hits and action / [category](../../shared/native-damage-values.md#damage-categories) |
+| --- | --- |
+| `Melee1_Damage` | 1 stage 1 slash / A |
+| `Melee2_Damage` | 1 stage 2 opening cut / A |
+| `Melee3_Damage` | 1 stage 2 follow-up thrust / A |
+| `Melee8_Damage` | 1 stage 3 small lead cut / A |
+| `Melee4_Damage` | 1 stage 3 heavy sweep / A |
+| `Melee5_Damage` | 3 stage 4 rapid thrusts / A |
+| `Melee6_Damage` | 1 stage 5 lead flourish / A |
+| `Melee7_Damage` | 1 stage 5 finisher cleave / A |
+| `Skill1_Damage` | 1 ground Devour Whole initial bite / E |
+| `Skill2_Damage` | 1 ground Devour Whole devour strike / E |
+| `Skill3_Damage` | 1 air skill opening bite / E |
+| `Skill4_Damage` | 1 air skill midair swallow / E |
+| `Skill5_Damage` | 1 air skill slam / E |
+| `UltraSkill1_Damage` | 5 Feast of Gluttony opening sweeps / Q |
+| `UltraSkill2_Damage` | 1 Feast of Gluttony final execution / Q |
+| `UltraSkill_Damage_LV2` | 1 Feast of Gluttony A2 airborne extra hit (`UltraSkill.3`) / Q |
+| `QTE1_Damage` | 1 Support QTE strike / H |
+| `PerfectEvadeAttack_Damage` | 1 Critical Riposte strike / Z |
+| `AirAttack1_Damage` | 1 air plunge landing / X |
 
 ## Action timing
 
@@ -64,16 +62,18 @@ The model projects montage markers at rate one. Native playback rates, hit condi
 
 The `GA_Sagiri_*` montage maps and `BP_SendGamePlayEvent.TriggerEventTag` entries identify separate requests. Live source uses each notify's `LinkValue` in seconds from section start at rate one. These are estimates of contact, independent of input admission, switch and completion.
 
-| Montage suffix after `Sagiri_` | Events in order | Request times (s) |
-| --- | --- | --- |
-| `Melee_001` / loop `Melee_005_1` | Melee.1 | 0.316913 / 0.316134 |
-| `Melee_002` | Melee.2, 3 | 0.233636, 0.399254 |
-| `Melee_003` | Melee.8, 4 | 0.450400, 0.483333 |
-| `Melee_004` | Melee.5, 9, 10 | 0.150000, 0.333333, 0.500000 |
-| `Melee_005` | Melee.6, 7 | 0.755060, 0.799300 |
-| `Skill_001` | Skill.1, 2 | 0.464215, 1.249656 |
-| `Skill_002` | Skill.5, 3, 4 | 0.122752, 0.687779, 1.433755 |
-| `UltralSkill` | UltraSkill.3, 1, 1, 1, 1, 2 | 2.583450, 2.716527, 2.850084, 2.983022, 3.116353, 3.283418 |
+The [modeled packet schedule](../../../../crates/content/src/characters/sakiri/skill.rs) gives exact request offsets. At 2.583450 s, the native `UltraSkill.3` notify requests the conditional airborne A2 effect. The simulator leaves that effect unbound and uses the coordinate for its first ordinary `UltraSkill1_Damage` contact.
+
+| Montage suffix after `Sagiri_` | Events in order |
+| --- | --- |
+| `Melee_001` / loop `Melee_005_1` | Melee.1 |
+| `Melee_002` | Melee.2, 3 |
+| `Melee_003` | Melee.8, 4 |
+| `Melee_004` | Melee.5, 9, 10 |
+| `Melee_005` | Melee.6, 7 |
+| `Skill_001` | Skill.1, 2 |
+| `Skill_002` | Skill.5, 3, 4 |
+| `UltralSkill` | UltraSkill.3, 1, 1, 1, 1, 2 |
 
 For example, stage four sends three separate Melee5 requests before its 0.707760 s Normal transition. At 0.4 s only two have landed. The Skill3 packet identifies the second Skill montage at admission even though Skill5 is the first request. Its clock starts at the selected section. `JumpSection_HoldTriggerCheck` declares a 0.2 s threshold and a [0.2, 0.36) s transition interval in Skill1. Natural hold dispatch and any time carried from Skill1 remain unresolved.
 
@@ -175,10 +175,10 @@ The `sakiri.skill_animation_profile_v1` and `sakiri.burst_animation_profile_v1` 
 
 ## Action packets and owner effects
 
-- GA_Sagiri_Melee public primary packet is GE_Player_Sagiri_Melee1_Damage. Native coefficients at Normal levels 1/8/9 are 0.403/0.691/0.746; category A/Incantation metadata stays source-bound.
-- An explicit `GA_Sagiri_Melee` input may select `GE_Player_Sagiri_AirAttack1_Damage` as one direct packet with Normal coefficients 0.500/0.857/0.925 at levels 1/8/9 and category X. The effective Normal talent coordinate, including resonance_3, supplies the coefficient. This executable input records `sakiri.direct_plunge_packet_v1`, leaves the ordinary chain unchanged, and does not pass through the ordinary-hit energy adapter. Its separate direct-packet energy policy is documented below. Natural jump/plunge legality, cost, recovery and timing remain unresolved.
-- GA_Sagiri_Skill admits GE_Player_Sagiri_Skill1_Damage and delivers two native press hits with child packet GE_Player_Sagiri_Skill2_Damage. Native coefficients at Skill levels 1/8/9 are 1.678/2.876/3.106 (hit 1) and 2.322/3.979/4.298 (hit 2); category E/Incantation metadata stays source-bound.
-- GA_Sagiri_UltraSkill admits GE_Player_Sagiri_UltraSkill1_Damage and delivers six native hits with four additional GE_Player_Sagiri_UltraSkill1_Damage instances and one GE_Player_Sagiri_UltraSkill2_Damage instance. Native coefficients at Burst levels 1/8/9 are 1.200/2.057/2.221 (five hits) and 3.000/5.141/5.553 (one hit); category Q/Incantation metadata stays source-bound.
+- `GA_Sagiri_Melee` admits `GE_Player_Sagiri_Melee1_Damage` as its public primary, with category A.
+- An explicit `GA_Sagiri_Melee` input may select `GE_Player_Sagiri_AirAttack1_Damage` as one category X packet at the effective Normal talent, including resonance_3. This executable input records `sakiri.direct_plunge_packet_v1`, leaves the ordinary chain unchanged, and does not pass through the ordinary-hit energy adapter. Its separate direct-packet energy policy is documented below. Natural jump/plunge legality, cost, recovery and timing remain unresolved.
+- `GA_Sagiri_Skill` admits `GE_Player_Sagiri_Skill1_Damage` and delivers the second press hit through `GE_Player_Sagiri_Skill2_Damage`, both category E.
+- `GA_Sagiri_UltraSkill` admits `GE_Player_Sagiri_UltraSkill1_Damage`, repeats it four more times, then deals `GE_Player_Sagiri_UltraSkill2_Damage`. All six hits use category Q.
 - `sakiri.skill_burst_packets_v1` uses the live request times or the coincident caller-authored impact. Both use the all-in-range dummy policy. Eating Mode remains unbound.
 - Existing A4 Wishful Reliance grant on Feast of Gluttony (+30% base ATK for 20 s to allies, excluding Sakiri), A5 Sensory Collapse, and A3 kill-stack damage bonuses remain preserved as partial kit models. Frozen Effect5 text says Devour Whole making the target airborne fully restores Feast of Gluttony's Ultimate Energy and immediately resets its cooldown; the qualifying Skill hit tops Sakiri up to capacity with flat restoration, bypassing Charge Efficiency and preserving fractional carry.
 - Canonical arbitrary awakening selections: Effect3 defeat stacks, Effect4 Feast team ATK and Effect5 airborne reset use selected identity. Talent resonance_3 and debuff-conditioned resonance_6 damage use count; all existing timing and recipient hypotheses remain. Existing unsupported owner mechanics remain pending.

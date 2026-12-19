@@ -8,29 +8,29 @@
 
 ## Damage, energy, Esper Cycle and Break
 
-[Native packet rows](../../../../crates/data/src/native_damage/chaos071.rs) use live ATK and normal critical, DEF and RES rules. The table shows each contact's values. Talent levels 1, 8 and 9 are examples from the full native curves.
+[Native packet rows](../../../../crates/data/src/native_damage/chaos071.rs) use live ATK and normal critical, DEF and RES rules.
 
-| Action and packet | Contacts | ATK coefficient at Lv. 1 / 8 / 9 | Energy | Cycle | Break |
-| --- | ---: | --- | ---: | ---: | ---: |
-| Normal 1 | 1 | .182 / .312 / .337 | .913 | 1.519 | .181 |
-| Normal 2, first | 1 | .151 / .259 / .279 | .754 | 1.256 | .149 |
-| Normal 2, second | 1 | .390 / .668 / .722 | 1.951 | 3.247 | .386 |
-| Normal 3 | 2 | .144 / .247 / .267 | .719 | 1.197 | .142 |
-| Normal 4, first | 1 | .268 / .459 / .496 | 1.340 | 2.231 | .265 |
-| Normal 4, middle | 2 | .102 / .175 / .189 | .510 | .848 | .101 |
-| Normal 4, last | 1 | .860 / 1.474 / 1.592 | 4.300 | 7.159 | .851 |
-| Normal 5, first two | 2 | .249 / .427 / .461 | 1.246 | 2.074 | .246 |
-| Normal 5, last | 1 | .798 / 1.368 / 1.477 | 3.994 | 6.649 | .790 |
-| Final Verdict, initial stage | 2 | .575 / .985 / 1.064 | 2.900 | 4.800 | .600 |
-| Final Verdict, Settlement | 2 | 4.000 / 6.855 / 7.404 | 2.350 | 3.900 | .450 |
-| Plunge | 1 | .450 / .771 / .833 | 2.300 | 3.800 | .500 |
-| Critical Riposte | 1 | 1.060 / 1.817 / 1.962 | 2.700 | 4.400 | 2.500 |
-| Onslaught (Support) | 1 | 2.000 / 3.428 / 3.702 | 6.400 | 0 | 2.500 |
-| Doubtmark, first bite | 1 | .825 / 1.414 / 1.527 | 2.006 | 3.353 | .412 |
-| Doubtmark, second bite | 1 | 2.175 / 3.728 / 4.026 | 5.294 | 8.847 | 1.088 |
-| Retribution, suppression | 4 | 1.273 / 2.182 / 2.356 | 0 | 0 | .239 |
-| Retribution, final hit | 1 | 2.909 / 4.986 / 5.384 | 0 | 0 | .545 |
-| Justice in Time | 1 | 8.000 fixed | 0 | 0 | 0 |
+| Action and packet | Contacts |
+| --- | ---: |
+| Normal 1 | 1 |
+| Normal 2, first | 1 |
+| Normal 2, second | 1 |
+| Normal 3 | 2 |
+| Normal 4, first | 1 |
+| Normal 4, middle | 2 |
+| Normal 4, last | 1 |
+| Normal 5, first two | 2 |
+| Normal 5, last | 1 |
+| Final Verdict, initial stage | 2 |
+| Final Verdict, Settlement | 2 |
+| Plunge | 1 |
+| Critical Riposte | 1 |
+| Onslaught (Support) | 1 |
+| Doubtmark, first bite | 1 |
+| Doubtmark, second bite | 1 |
+| Retribution, suppression | 4 |
+| Retribution, final hit | 1 |
+| Justice in Time | 1 |
 
 Dread Echo swaps both Normal 2 rows, including their resource values. Normal, Final Verdict, plunge and Critical Riposte use Normal talent and retain source categories A, A, X and Z respectively. Qualification for Onslaught follows an adjacent-element switch that spends the outgoing actor's 100 Cycle. The next authored Normal after completed Support can use the Appear montage.
 
@@ -42,26 +42,9 @@ The October `char_Chaos_skill_melee_1..4_Montage` and their Ultra counterparts b
 
 Normal3 has a specific ambiguity in both forms. Its JumpSection starts at approximately 0.173820 s and specifies 20 frames. Adding 20/60 s gives 0.507153 s, while its serialized end is 0.506844 s. Ordinary recovery already opens at 0.506253 s of montage progress in the simulation. The native handling of the final JumpSection frame still needs confirmation.
 
-Coordinates below are montage seconds, before hitstop. The model projects contacts and cancels through the owner clock. Connected packet pauses are .0198 s for Normal 1 and each Normal 3 contact, .005/.016 s for the two Normal 2 contacts in both forms, .0495 s for the first Normal 4 contact and each Doubtmark bite, .297 s for riposte, and .185253 s for each Settlement contact.
+The model projects montage progress through the owner clock before applying connected pauses. Connected packet pauses are .0198 s for Normal 1 and each Normal 3 contact, .005/.016 s for the two Normal 2 contacts in both forms, .0495 s for the first Normal 4 contact and each Doubtmark bite, .297 s for riposte, and .185253 s for each Settlement contact.
 
-| Action | Contacts | AnySkill recovery |
-| --- | --- | ---: |
-| Normal 1 | .214573 | .499062 |
-| Normal 2 | .237320, .394444 | 1.153976 |
-| Normal 3 | .342045, .478629 | .506253 |
-| Normal 4 | .194213, .304919, .418481, .618425 | 1.968881 |
-| Normal 5 | .093479, .252913, .729399 | 1.072842 |
-| Dread Echo Normal 5 | .093479, .252913, .752119 | 1.090035 |
-| Appear Normal | .217820 | .499062 |
-| Initial Verdict | .166691, .883658 | .898334 |
-| Dread Echo initial Verdict | .167196, .883187 | .899451 |
-| Settlement | .065847, .466857 | .633193 |
-| Dread Echo Settlement | .065847, .431182 | .633193 |
-| Plunge after authored landing | .047594 | .159289 |
-| Critical Riposte | .250157 | .366207 |
-| Onslaught | .704643 | 1.376352 |
-| Doubtmark | .298280, .636395 | .955994 |
-| Retribution | 2.807466, 3.180295, 3.501765, 3.947290, 4.792259 | 4.915031 |
+Use the [normal, Skill and Burst profiles](../../../../crates/content/src/characters/chaos/clock/profile.rs), [Verdict profiles](../../../../crates/content/src/characters/chaos/clock/verdict.rs) and [secondary attack profiles](../../../../crates/content/src/characters/chaos/clock/secondary.rs) for exact contact and recovery coordinates. Plunge offsets are measured from authored landing.
 
 - Normal retains its next stage through recovery and two more action-clock seconds. A different admitted input, field exit or form transition resets the chain.
 - Combo Verdict uses an overlapping hold and the original montage's strict progress predicate. Supported parents are Normal, Appear, plunge and a live Settlement continuation. The latter requires progress beyond 1.06 s and a .2 s hold (.1 s in Dread Echo) before EndAbilitySkill at 1.088377 s (1.102773 s in Dread Echo). A cancelled montage drops future requests and keeps committed effects.

@@ -8,24 +8,24 @@
 
 ## Damage and resources
 
-Hotori's own attacks deal Cosmos damage and scale with live ATK. The table gives level 8 coefficient totals against one eligible target. Cycle and packet energy are credited once per connected damage packet. Break settles on each eligible target's gauge. [Energy, replay and progression](time-stop-resource-and-cooldown.md)
+Hotori's own attacks deal Cosmos damage and scale with live ATK. Cycle and packet energy are credited once per connected damage packet. Break settles on each eligible target's gauge. [Energy, replay and progression](time-stop-resource-and-cooldown.md)
 
-| Action | Packets | ATK coefficient | Raw ChargeAdd | Esper Cycle | Break |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Five ordinary Normal stages | 1 / 4 / 5 / 3 / 2 | 6.121 | 22.299 | 37.203 | 4.499 |
-| Present Replay | 7 | 5.146 | 7.101 | 11.802 | 1.400 |
-| World's Tide opening | 10 | 13.704 | 0 | 0 | 1.499 |
-| Five Katana stages | 1 / 2 / 4 / 4 / 2 | 9.426 | 0 | 0 | 0 |
-| Katana finisher | 1 | 5.141, or 10.283 at B4 | 0 | 0 | 0 |
-| Plunge in either form | 1 | 0.823 × (1 + height bonus) | 3.0 | 5.0 | 0.6 |
-| Support Skill | 1 | 3.428 | 9.5 | 0 | 2.5 |
+| Action | Packets |
+| --- | ---: |
+| Five ordinary Normal stages | 1 / 4 / 5 / 3 / 2 |
+| Present Replay | 7 |
+| World's Tide opening | 10 |
+| Five Katana stages | 1 / 2 / 4 / 4 / 2 |
+| Katana finisher | 1 |
+| Plunge in either form | 1 |
+| Support Skill | 1 |
 
-The Global client export of `DT_SkillDamageData` supplies the packet values. Normal, Skill, Support and plunge share their raw ChargeAdd with eligible living allies at 0.6 times each ally's Charge Efficiency. Hotori gains no Energy from hit packets. The game-side caller eligibility for ally sharing remains inferred. [Typed damage data](../../../../crates/data/src/native_damage/jin.rs)
+The Global client export of `DT_SkillDamageData` supplies the packet values. Normal, Skill, Support and plunge share their raw ChargeAdd with eligible living allies at 0.6 times each ally's Charge Efficiency. Hotori gains no Energy from hit packets. World's Tide's opening applies Break without Energy or Cycle. Katana stages and the finisher grant none of those gauges. The game-side caller eligibility for ally sharing remains inferred. [Typed damage data](../../../../crates/data/src/native_damage/jin.rs)
 
 ## Action timing and targeting
 
 - **Normal** uses five stage inputs, looping after stage five. The `Jin_Melee_001..004` `BP_JumpSection` markers and frame thresholds project consecutive Normal input at 298451, 1048201, 765060 and 1130530 µs. Stage five uses ordinary completion. Field exit, another admitted ability, Dash, Jump or an idle gap greater than 2 seconds resets the ordinary chain. Multihit stages use coincident impacts while their native actor-spawn timing remains unresolved.
-- **Present Replay** hits at 0.181953, 0.337641, 0.410283, 0.483224, 0.585734, 0.670257 and 0.955666 seconds from input. The first six hits use 0.686 ATK each at level 8 and the last uses 1.030. The `Jin_Skill` `AnySkill` marker plus local contact pauses gives the model's 1.408661-second general recovery. [Skill schedule](../../../../crates/content/src/characters/hotori/skill.rs)
+- **Present Replay** delivers six opening contacts and a separate finisher. The `Jin_Skill` AnySkill marker and local contact pauses determine recovery. The [Skill schedule](../../../../crates/content/src/characters/hotori/skill.rs) gives the modeled impact and recovery times.
 - **World's Tide** delivers opening hits from 2.316080 to 4.002235 seconds. The five-stage Katana chain then uses source count markers and queued attack windows. After ten markers, the next legal Normal input selects the finisher. The finisher ends Time Stop on its hit. Each cast keeps its finite animation recovery. [Katana schedule](../../../../crates/content/src/characters/hotori/katana.rs)
 - A held attack during Time Stop uses the same next Katana step with the declared hold as a minimum interval before the next input. Plunge selects the airborne packet for the form at admission. Its hit occurs 32.851 ms after the authored landing, using the Normal talent and the declared height bonus. Recovery after landing is modeled as 340.649 ms normally and 343.912 ms in Time Stop. Plunge preserves the Katana count and adds no stack.
 - Each Normal, plunge, Present Replay, World's Tide, Katana and Support damage request uses the [primary-first box limit](../../shared/dummy-targets.md#recipient-caps). Replayed actions use their original owner's recipient rules.

@@ -443,12 +443,12 @@ An admitted early switch under the Redirect Skill model SHALL transfer field con
 
 ### Requirement: Damage owner of an Esper Cycle switch
 
-For switch-admitted Blossom, Scorch and Nova, the simulator SHALL compare the participants' reaction base at their configured level multiplied by `1 + CI/600` using each actor's live Cycle Intensity at admission. The higher result SHALL determine the damage owner, with exact ties going to the incoming actor. The reaction SHALL capture the selected actor's own stats and retain both switch participants for provenance and participation effects.
+For switch-admitted Blossom, Scorch and Nova, damage SHALL belong to the participant with the higher pre-mitigation score at admission: their level's reaction base times their live [Cycle Intensity factor](../../../docs/mechanics/shared/damage-and-stat-zones.md#4-esper-cycle-effects). Exact ties SHALL favor the incoming actor. The reaction SHALL capture the winner's stats and retain both participants for provenance and participation effects.
 
 #### Scenario: Level changes the winner
 - **GIVEN** a level-80 outgoing actor with 162 Cycle Intensity and a level-70 incoming actor with 360 Cycle Intensity can trigger Blossom
 - **WHEN** the switch is admitted
-- **THEN** the outgoing actor owns the Blossom with an unmitigated score of 11,430 versus 11,200 for the incoming actor
+- **THEN** the outgoing actor's higher reaction base outweighs the incoming actor's higher Cycle Intensity, so the outgoing actor owns the Blossom
 
 #### Scenario: The switch entrants tie
 - **GIVEN** both participants have exactly the same pre-mitigation reaction score
@@ -589,7 +589,7 @@ Combat execution SHALL use the supported [mechanics](../../../docs/mechanics/REA
 #### Scenario: Effective resistance is negative
 - **GIVEN** applicable resistance reduction leaves effective resistance `R < 0`
 - **WHEN** direct damage, reaction damage, Break damage or a formula check evaluates that resistance
-- **THEN** the resistance factor is `1 − R / (1 − R)`
+- **THEN** all four paths use the same [rational negative-resistance factor](../../../docs/mechanics/shared/damage-and-stat-zones.md#resistance)
 
 ### Requirement: Actor inspection observations
 

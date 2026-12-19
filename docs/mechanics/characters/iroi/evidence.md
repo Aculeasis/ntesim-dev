@@ -14,23 +14,7 @@ See [Reference guide](https://neverness.app) and [Neverness](https://neverness.a
 
 ### Alternate actions and packet inputs
 
-The existing `DT_SkillDamageData` rows establish native coefficients at talent levels 1 / 8 / 9, categories, and resource channels for Iroi (`GA_Oneiroi_*`):
-
-| Action / damage row (`GE_` prefix) | Native category | Coefficient at levels 1 / 8 / 9 | ChargeAdd / HeterochromeAdd / UnbalValue |
-| --- | --- | --- | --- |
-| Normal chain `Player_Oneiroi_Melee1` .. `Melee5_Damage` | A | 0.103–0.760 / 0.177–1.303 / 0.191–1.407 | 0.642–5.525 / 1.069–9.200 / 0.128–1.100 per hit |
-| Branch attacks `Player_Oneiroi_Branch1..5_Damage` | A | 0.237–0.884 / 0.406–1.515 / 0.439–1.636 | 0.533–3.300 / 0.200–2.700 / 0.100–0.700 per hit |
-| Plunge `Player_Oneiroi_AirAttack_Damage` | X | 0.360 / 0.617 / 0.666 | 2.300 / 3.800 / 0.500 |
-| Critical Riposte `Player_Oneiroi_PerfectEvadeAttack_Damage` | Z | 1.340 / 2.297 / 2.480 | 3.400 / 5.600 / 2.500 |
-| Support `Player_Oneiroi_QTE_Damage` | H | 2.000 / 3.428 / 3.702 | 3.900 / 0.000 / 2.500 |
-| Skill `Player_Oneiroi_Skill_Gun_Damage` | E | 1.500 / 2.571 / 2.776 | 0.300 / 0.500 / 0.100 |
-| Skill `Player_Oneiroi_Skill_Syringe_Damage` | E | 0.179 / 0.307 / 0.331 | 0.614 / 1.014 / 0.129 |
-| Skill `Player_Oneiroi_Skill_Trumpet_Damage` | E | 1.250 / 2.142 / 2.314 | 0.200 / 0.400 / 0.000 |
-| Lamb AI Skills (`GunAI/SyringeAI/TrumpetAI_Skill1/2`) | E | 0.416–1.884 / 0.713–3.229 / 0.770–3.487 | 0.000 / 0.000 / 0.000 |
-| Lamb AI QTEs (`GunAI/SyringeAI/TrumpetAI_QTE`) | H | 2.000 / 3.428 / 3.702 | 3.900 / 0.000 / 2.500 |
-| A2 Lamb Assists (`sheep_gun/syringe/trumpet_awaken2`) | E | 0.286–2.000 / 0.286–2.000 / 0.286–2.000 | 0.000 / 0.000 / 0.000 |
-| Burst direct `Player_Oneiroi_UltraSkill_Damage` | Q | 3.000 / 5.141 / 5.553 | 0.000 / 0.000 / 1.500 |
-| Burst periodic `Player_Oneiroi_UltraSkill1_Damage` | Q | 0.250 / 0.428 / 0.463 | 0.000 / 0.000 / 0.125 |
+The [typed packet rows](../../../../crates/data/src/native_damage/oneiroi.rs) retain the consumed `DT_SkillDamageData` coefficients, categories and resource inputs. See the [packet bindings](action-damage.md) for action order and multiplicity.
 
 Critical Riposte uses GAName `GA_Oneiroi_PerfectEvade`, Support QTE uses `GA_Oneiroi_QTE`. The listed direct damage rows use NATURE (Anima). [Tap Skill](actions.md#tap-skill) issues a small carrier and nine lamb packets, heals the party once and grants a self-excluded Base ATK bonus capped at 500. The DEF ignore requires Passive 2. [Burst](actions.md#burst) heals before the direct Ivory hit.
 

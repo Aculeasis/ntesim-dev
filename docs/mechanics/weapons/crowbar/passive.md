@@ -27,34 +27,7 @@ and that the effect cannot stack. Arc: Picky summons Picky to unlock nearby
 lockable objects. `DT_ForkUpgradeStarDataTable` binds
 `Buff_Fork_Crowbar_Lv1` through `Lv5` and two absolute values in `CT_ForkBuff`.
 
-| Rank | `buff_Crowbar_Unbal` (points) | `buff_Crowbar_CD` (seconds) |
-| --- | ---: | ---: |
-| T1 | 90 | 50 |
-| T2 | 108 | 50 |
-| T3 | 126 | 50 |
-| T4 | 144 | 50 |
-| T5 | 162 | 50 |
-
-## Base stats and scaling
-
-`DT_ForkUpgradeData` binds levels to `Fork_rank4_1`, and
-`DT_ForkBreakthroughData` binds stages to `fork_Crowbar_rank4` modifiers in
-`DT_ForkModifyData`. Lv. 1 starts at 31 base ATK and 10% HP. Each row shows the
-stage at its level cap.
-
-| Stage | Cap | Level ATK | Stage ATK | Total base ATK | HP% |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 108 | 0 | 108 | 10.00% |
-| 1 | 30 | 149 | 21 | 170 | 12.50% |
-| 2 | 40 | 189 | 41 | 230 | 15.00% |
-| 3 | 50 | 230 | 62 | 292 | 17.50% |
-| 4 | 60 | 270 | 82 | 352 | 20.00% |
-| 5 | 70 | 311 | 103 | 414 | 22.50% |
-| 6 | 80 | 351 | 124 | 475 | 25.00% |
-
-The weapon adds its base ATK to the character's base ATK and its `HPMaxUp` to
-the character's HP% pool. A character with 600 base ATK has 1,075 combined base
-ATK when using the maxed Arc.
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

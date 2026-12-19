@@ -31,35 +31,9 @@ Exact native callback timestamps and duration-clock behavior remain unmeasured.
 The localized Golden Fleece tooltip grants the wearer permanent Lakshana DMG
 and a refreshable CRIT DMG bonus on Redirect Skill or Ultimate. Each
 `upgradestar_pack_fork_GoldWool_1..5` row in `DT_ForkUpgradeStarDataTable`
-binds the following `CT_ForkBuff` curves in order:
+binds the Lakshana DMG, CRIT DMG and duration curves in that order.
 
-| Rank | Lakshana DMG (`buff_GoldWool_Up`) | CRIT DMG (`buff_GoldWool_CritDamageUp`) | Duration (`buff_GoldWool_CD`) |
-| --- | ---: | ---: | ---: |
-| T1 | 20% | 40% | 20 s |
-| T2 | 25% | 50% | 20 s |
-| T3 | 30% | 60% | 20 s |
-| T4 | 35% | 70% | 20 s |
-| T5 | 40% | 80% | 20 s |
-
-## Base stats and scaling
-
-The level row in `DT_ForkUpgradeData` and the selected stage row in
-`DT_ForkBreakthroughData` each select a modifier pack in `DT_ForkModifyData`.
-Level 1 at stage 0 gives 37 base ATK and 9.60% Crit Rate. The table gives the
-stats at each stage cap.
-
-| Stage | Level cap | Upgrade ATK | Breakthrough ATK | Total base ATK | Crit Rate (`CritBase`) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 128 | 0 | 128 | 9.60% |
-| 1 | 30 | 176 | 26 | 202 | 12.00% |
-| 2 | 40 | 224 | 51 | 275 | 14.40% |
-| 3 | 50 | 272 | 77 | 349 | 16.80% |
-| 4 | 60 | 320 | 102 | 422 | 19.20% |
-| 5 | 70 | 368 | 128 | 496 | 21.60% |
-| 6 | 80 | 416 | 154 | 570 | 24.00% |
-
-With 600 character base ATK and a level 80, stage 6 weapon, combined base ATK
-is 1,170 and the weapon adds 24 percentage points to Crit Rate.
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

@@ -35,40 +35,13 @@ triggered Support Skill that deals damage grants Ultimate Crit DMG for
 three seconds, stacking up to three times and refreshing on each trigger.
 [Published Arc data](https://www.neverness.app/arcs/voice-of-the-voyager)
 
-| Tier | ATK | Support Crit DMG | Ultimate Crit DMG per stack | Duration |
-| --- | ---: | ---: | ---: | ---: |
-| T1 | 24% | 66% | 22% | 3 s |
-| T2 | 30% | 82.5% | 27.5% | 3 s |
-| T3 | 36% | 99% | 33% | 3 s |
-| T4 | 42% | 115.5% | 38.5% | 3 s |
-| T5 | 48% | 132% | 44% | 3 s |
-
-`DT_ForkUpgradeStarDataTable` binds the tooltip slots in table order to
+`DT_ForkUpgradeStarDataTable` binds the tooltip slots in parameter order to
 `CT_ForkBuff` rows `buff_GoldRecord_AtkUp`, `buff_GoldRecord_QteCritDmaUp`,
 `buff_GoldRecord_QCritDmaUp` and `buff_GoldRecord_CD`. The December 1.5 tables
 retain the same tooltip source text and rank values. Their linear curves omit
-some intermediate keys and interpolate to the values above at integer tiers.
+some intermediate keys; the typed values use their integer-tier interpolations.
 
-## Base stats and scaling
-
-Level 1 starts at 37 Base ATK and 9.60% Crit Rate. The table shows each
-breakthrough at its level cap.
-
-| Breakthrough | Level cap | Level ATK | Breakthrough ATK | Total Base ATK | Crit Rate |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 128 | 0 | 128 | 9.60% |
-| 1 | 30 | 176 | 26 | 202 | 12.00% |
-| 2 | 40 | 224 | 51 | 275 | 14.40% |
-| 3 | 50 | 272 | 77 | 349 | 16.80% |
-| 4 | 60 | 320 | 102 | 422 | 19.20% |
-| 5 | 70 | 368 | 128 | 496 | 21.60% |
-| 6 | 80 | 416 | 154 | 570 | 24.00% |
-
-`DT_ForkItemData` selects `upgrade_pack_Fork_rank5_1` and
-`Breakthrough_pack_fork_GoldRecord`. `DT_ForkUpgradeData` and
-`DT_ForkBreakthroughData` select the `DT_ForkModifyData` rows for level ATK,
-breakthrough ATK and the `CritBase` secondary stat. The compiled loadout
-adds the Arc's Base ATK to the wearer's Base ATK.
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

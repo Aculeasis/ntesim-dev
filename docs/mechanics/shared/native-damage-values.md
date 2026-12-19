@@ -17,7 +17,7 @@ The coordinate is **zero-based native array indexing**, not a purchased or
 effective skill level. There is no implicit level conversion, awakening
 bonus, interpolation, or default coordinate.
 
-The CLI resolves the selected rows from typed Rust damage constants. Native numeric units use integer millionths. The original `DT_SkillDamageData` export remains cache-only.
+The CLI resolves the selected rows from the [typed Rust damage constants](../../../crates/data/src/native_damage/), using the same packet IDs as the character cards. Damage coefficients use integer millionths. The original `DT_SkillDamageData` export remains cache-only.
 Consumed action identities and purchase prerequisites come from typed Rust
 `character_actions`; the original configuration export is cache-only.
 Typed character definitions and action

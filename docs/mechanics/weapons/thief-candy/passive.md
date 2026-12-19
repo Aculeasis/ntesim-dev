@@ -28,29 +28,7 @@ three stacks, and refreshes the duration on every trigger.
 `DT_ForkUpgradeStarDataTable` binds `Buff_Fork_ThiefCandy_Lv1` through `Lv5`
 and the two `CT_ForkBuff` curves.
 
-| Rank | Damage bonus per stack (`buff_ThiefCandy_Up`) | Duration (`buff_ThiefCandy_CD`) |
-| --- | ---: | ---: |
-| T1 | 8.00% | 10 s |
-| T2 | 9.60% | 10 s |
-| T3 | 11.20% | 10 s |
-| T4 | 12.80% | 10 s |
-| T5 | 14.40% | 10 s |
-
-## Base stats and scaling
-
-Lv 1 starts at 33 base ATK and +11% ATK. `DT_ForkUpgradeData` and
-`DT_ForkBreakthroughData` each bind additive modifiers in `DT_ForkModifyData`.
-The table shows each breakthrough stage at its level cap.
-
-| Stage | Level cap | Level ATK | Stage ATK | Weapon base ATK | ATK% |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 116 | 0 | 116 | 11.00% |
-| 1 | 30 | 160 | 21 | 181 | 13.75% |
-| 2 | 40 | 203 | 43 | 246 | 16.50% |
-| 3 | 50 | 247 | 66 | 313 | 19.25% |
-| 4 | 60 | 290 | 89 | 379 | 22.00% |
-| 5 | 70 | 334 | 112 | 446 | 24.75% |
-| 6 | 80 | 377 | 135 | 512 | 27.50% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

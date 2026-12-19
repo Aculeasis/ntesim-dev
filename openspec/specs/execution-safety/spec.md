@@ -8,7 +8,7 @@ Bound simulation work and preserve the cause and committed state of [partial exe
 
 ### Requirement: Bounded execution
 
-Execution SHALL enforce declared work, event and absolute elapsed-time limits independently of relative duration, retaining the stopping cause and partial report. Defaults SHALL allow 60000 script operations, 100000 events and a 3600-second absolute execution ceiling. Relative duration requests up to 3600 seconds SHALL pass preflight, subject to those independent runtime limits.
+Execution SHALL enforce declared work, event and absolute elapsed-time limits independently of relative duration, retaining the stopping cause and partial report. Defaults SHALL allow 60,000 script operations, 10,000 emitted actions, 100,000 settled events and a 3,600-second absolute execution ceiling. Relative duration requests up to 3,600 seconds SHALL pass preflight, subject to those independent runtime limits.
 
 #### Scenario: Event budget is exhausted
 - **GIVEN** execution has consumed its event budget with another event pending
@@ -16,7 +16,7 @@ Execution SHALL enforce declared work, event and absolute elapsed-time limits in
 - **THEN** the limit is reported without settling an extra event
 
 #### Scenario: Default limit boundaries
-- **GIVEN** a scenario with relative duration up to 3,600 seconds and up to 100,000 events
+- **GIVEN** a scenario at the supported relative-duration boundary with work within the default event budget
 - **WHEN** execution runs without overriding default safety limits
 - **THEN** preflight checks and execution accept the scenario without rejecting the declared duration or event count
 - **AND** a reached independent absolute safety ceiling remains an incomplete runtime stop if the relative target has not been achieved

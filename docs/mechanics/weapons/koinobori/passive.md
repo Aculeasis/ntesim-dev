@@ -22,33 +22,13 @@ Whether the native team count includes defeated party members remains unverified
 
 > Grants the wearer `{0}` ATK, `{1}` DEF, and `{2}` HP when the team has at least 3 different Esper Types.
 
-| Rank | buff_koinobori_AtkUp | buff_koinobori_DefUp | buff_koinobori_HpMaxUp |
-| --- | --- | --- | --- |
-| T1 | 10.00% | 10.00% | 10.00% |
-| T2 | 12.00% | 12.00% | 12.00% |
-| T3 | 14.00% | 14.00% | 14.00% |
-| T4 | 16.00% | 16.00% | 16.00% |
-| T5 | 18.00% | 18.00% | 18.00% |
-
-## Base stats and scaling
-
-Level 1 at stage 0 grants 31 ATK and 8% Crit Rate.
-
-| Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total Arc ATK at cap | Crit Rate |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 108 | 0 | 108 | 8% |
-| 1 | 30 | 149 | 21 | 170 | 10% |
-| 2 | 40 | 189 | 41 | 230 | 12% |
-| 3 | 50 | 230 | 62 | 292 | 14% |
-| 4 | 60 | 270 | 82 | 352 | 16% |
-| 5 | 70 | 311 | 103 | 414 | 18% |
-| 6 | 80 | 351 | 124 | 475 | 20% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 
 Removing any rank buff clears the effect from its wearer. The effect adds `AtkUp`, `DefUp` and `HPMaxUp` in
 one stack per source. Its three `Cau_Fork_Koinobori_*` calculations read the
-wearer's carrier and evaluate the matching `CT_ForkBuff` curves above.
+wearer's carrier and evaluate the matching ATK, DEF and HP curves in `CT_ForkBuff`.
 Both the carriers and the effect inherit an infinite duration policy, leaving
 the serialized 20-second `buff_haokewu_CD2` magnitude unused for timing.
 `GC_Buff_Fork_Koinobori` sets `NeedChar`

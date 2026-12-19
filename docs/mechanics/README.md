@@ -5,9 +5,13 @@ Start with the mechanic that triggered the event. A character card describes the
 | Look up | Start here |
 | --- | --- |
 | Attacks, follow-up inputs, resources, passives and awakenings | [Characters](characters/README.md) |
-| Arc effects, refinement tiers and level scaling | [Weapons](weapons/README.md) |
+| Arc triggers, recipients and stacking | [Weapons](weapons/README.md) |
 | Two-piece stats and four-piece triggers | [Equipment sets](sets/README.md) |
 | Formulas, clocks, targets, gauges and build rules | [Shared mechanics](shared/README.md) |
+
+For exact data, use the [damage coefficients](shared/native-damage-values.md),
+[character stats](shared/character-progression.md), [Arc stats](shared/weapon-progression.md)
+and [refinement parameters](shared/weapon-refinement-values.md) references.
 
 ## Following a rule
 
@@ -19,7 +23,7 @@ Start with the mechanic that triggered the event. A character card describes the
 
 Record what a reader cannot recover from Rust alone. Follow the [source policy](../../openspec/specs/product-scope/reference.md#rolling-data-policy). Explain conflicting observations, the chosen interpretation, uncertain fallbacks and what would change them. See [Call of the Twisted City](weapons/castle/passive.md).
 
-Keep executable values in Rust. Link to the relevant rule, script or test when it helps reproduce a result. Skip transcriptions of code, test lists and pass counts. A correction that implements an already documented rule needs no card edit.
+Link to Rust for complete curves, stat tables and timing profiles. Include exact values only for rotation-relevant thresholds, evidence discrepancies or a minimal worked example. A code fix that restores an already documented rule needs no card edit.
 
 ## Reading the evidence
 

@@ -8,17 +8,17 @@
 
 ## Packets and resources
 
-| Action | Modeled packets | Raw Energy | Esper Cycle | Raw Break |
-| --- | --- | ---: | ---: | ---: |
-| Five Normal stages | 1 + 3 + 2 + 1 + 2 | 21.500 | 35.900 | 4.299 |
-| Shadow Hound Chase | four Skill1, one Skill2 and one Skill3 | 5.400 | 9.000 | 1.100 |
-| Gnaw contact | one SkillShadowAtk | 1.814 | 3.029 | 0.364 |
-| The Pack | one spread, three converge | 0 | 0 | 1.501 |
-| Arrest Warrant | one QTE hit | 6.700 | 0 | 2.500 |
+| Action | Modeled packets |
+| --- | --- |
+| Five Normal stages | 1 + 3 + 2 + 1 + 2 |
+| Shadow Hound Chase | four Skill1, one Skill2 and one Skill3 |
+| Gnaw contact | one SkillShadowAtk |
+| The Pack | one spread, three converge |
+| Arrest Warrant | one QTE hit |
 
-Totals are for one recipient per packet. [Typed damage rows](../../../../crates/data/src/native_damage/skia.rs) retain the per-packet values and all 13 talent coordinates from `DT_SkillDamageData`. The direct Skill total is `4 × (1.080 / 1.800 / 0.220) + (0.166 / 0.277 / 0.034) + (0.914 / 1.523 / 0.186)` in Energy, Cycle and Break order.
+[Typed damage rows](../../../../crates/data/src/native_damage/skia.rs) retain the per-packet values and all 13 talent coordinates from `DT_SkillDamageData`. The direct Skill total is `4 × (1.080 / 1.800 / 0.220) + (0.166 / 0.277 / 0.034) + (0.914 / 1.523 / 0.186)` in Energy, Cycle and Break order.
 
-With the ordinary hit model, positive HP loss from a Normal, Skill or Gnaw packet uses the raw Energy value. Skia receives 100% and each eligible ally receives 60% before their own Charge Efficiency and fractional carry. The QTE row's 6.700 is a data value. Its native energy trigger and recipient remain unverified. Shared Cycle settlement uses the listed native values and the owner's Cycle efficiency. Break applies to each hit recipient through the shared Break gauge rules. The Pack costs 100 Ultimate Energy.
+With the ordinary hit model, positive HP loss from a Normal, Skill or Gnaw packet uses the raw Energy value. Skia receives 100% and each eligible ally receives 60% before their own Charge Efficiency and fractional carry. The QTE row's 6.700 is a data value. Its native energy trigger and recipient remain unverified. Shared Cycle settlement uses `HeterochromeAdd` from the [typed damage rows](../../../../crates/data/src/native_damage/skia.rs) and the owner's Cycle efficiency. Break applies to each hit recipient through the shared Break gauge rules. The Pack costs 100 Ultimate Energy.
 
 ## Target selection
 
@@ -28,23 +28,17 @@ Normal, Skill, Gnaw and Burst use the [primary-first box limit](../../shared/dum
 
 ## Actions and clocks
 
-- **Normal.** The five-input chain loops. Field exit, another ability and more than 2 seconds between Normal inputs reset it. Source timing also resets the chain after a grounded section window closes or a Dash is admitted. Source timing uses the montage event coordinates below. Explicit research timing keeps the supplied impact for the whole stage.
-- **Shadow Hound Chase.** The Skill contacts are at 0.153592, 0.216117, 0.296382, 0.369313, 0.871421 and 0.913168 seconds after cast. The separate cooldown marker starts a 15-second cooldown at 0.154028 seconds. Ordinary recovery is 1.335873 seconds. The Skill.3 effect list places three `Buff_Skia_ShadowBase` applications after the damage effect. Each surviving recipient that lost HP gains a three-fang lock at that last contact. The model approximates its lifetime with the Tailed duration of 6 World seconds or 12 with A4. Skill.4 separately applies `Buff_Skia_ShadowControl2` for Tailed. Individual native fangs use a custom duration, a three-stack target cap, no refresh on stack addition and duration refresh on expiration. Their actual attack and removal callbacks remain unresolved.
+- **Normal.** The five-input chain loops. Field exit, another ability and more than 2 seconds between Normal inputs reset it. Source timing also resets the chain after a grounded section window closes or a Dash is admitted. Source timing uses the [Normal contact schedule](../../../../crates/content/src/characters/skia/skill.rs). Explicit research timing keeps the supplied impact for the whole stage.
+- **Shadow Hound Chase.** The [Skill schedule](../../../../crates/content/src/characters/skia/entry_state.rs) starts the 15-second cooldown at a separate marker just after the first of six hits. The Skill.3 effect list places three `Buff_Skia_ShadowBase` applications after the damage effect. Each surviving recipient that lost HP gains a three-fang lock at that last contact. The model approximates its lifetime with the Tailed duration of 6 World seconds or 12 with A4. Skill.4 separately applies `Buff_Skia_ShadowControl2` for Tailed. Individual native fangs use a custom duration, a three-stack target cap, no refresh on stack addition and duration refresh on expiration. Their actual attack and removal callbacks remain unresolved.
 - **Gnaw.** The Skill's control marker at 1.048984 seconds grants up to 5 World seconds of Gnaw. Living locked dummies are treated as continuously in contact. The first hit comes 0.35 seconds after entry, then every 0.35 seconds while control and the lock last. The hits preserve the lock. A full window with continuous contact yields 14 hits per recipient. For example, two survivors take 28 Gnaw hits across 14 requests, the last at 1.048984 + 14 × 0.35 = 5.948984 seconds. Normal, QTE, Burst, field exit or defeat terminate the control path. An eligible teammate entry can inspect Gnaw before field exit clears it.
-- **The Pack.** The cast spends 100 Ultimate Energy. Source hit times are 2.482032, 3.232915, 3.336980 and 3.501793 seconds after cast. Recovery ends at 4.166666 seconds and cooldown is 15 seconds. UltraSkill.3 opens the 15-World-second damage window for fang attacks at commitment. The World clock already excludes cinematic pauses. With only the 4.162118-second release pause, the window expires at 19.162118 seconds elapsed.
+- **The Pack.** The cast spends 100 Ultimate Energy and has a 15-second cooldown. The [Burst schedule](../../../../crates/content/src/characters/skia/skill.rs) gives the spread and converge contacts and recovery. UltraSkill.3 opens the 15-World-second damage window for fang attacks at commitment. The World clock already excludes cinematic pauses. With only the 4.162118-second release pause, the window expires at 19.162118 seconds elapsed.
 - **Arrest Warrant.** The QTE hit is at 1.077783 montage seconds. Its distinct [input and switch gates](#follow-up-inputs) project the source contact pause.
 
 ## Follow-up inputs
 
 Grounded Normals start with `Melee1`. Each transition uses the `BP_JumpSection` marker plus `nFrame` at 60 fps, excluding the notify end. Contacts use `BP_SendGamePlayEvent` at nominal montage time. Native queue acceptance and contact pause projection for these sections remain unresolved.
 
-| Outgoing section | Contacts (µs) | Next grounded combo starts (µs) | Combo window ends (µs) | AnySkill for Skill, Burst or a Normal restart (µs) |
-| --- | ---: | ---: | ---: | ---: |
-| Melee1 | 183333 | 299696 | 1023111 | 1017045 |
-| Melee2 | 150000, 400000, 516667 | 665497 | 1276853 | 1266681 |
-| Melee3 | 149453, 683333 | 846395 | 1335521 | 1333000 |
-| Melee4 | 466913 | 867857 | 1504608 | 1499692 |
-| Melee5 | 150000, 561513 | — | — | 998486 |
+The [Normal contacts](../../../../crates/content/src/characters/skia/skill.rs) and [grounded timing profile](../../../../crates/content/src/characters/skia/timing.rs) give the exact section offsets. The fifth stage has no next-combo window and uses AnySkill to restart the chain.
 
 Direct switch and generic Dash after these grounded Normals keep the existing 800000 µs completion fallback. The section assets show neither an independent switch release nor an explicit Dash transition. Switch cooldown and incoming QTE qualification still apply. Grounded `BreakSkill_Jump` markers are separate from the combo and AnySkill windows. Skia's public input model has no Jump or plunge admission.
 

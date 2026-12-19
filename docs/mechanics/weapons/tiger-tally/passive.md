@@ -38,30 +38,7 @@ The six ordered tooltip bindings come from `DT_ForkUpgradeStarDataTable` and
 `CT_ForkBuff`. `AtkUp`, `NormalUp` and `Qup` are ratios. `CD`, `CD4` and `CD3`
 are seconds. The 20-second `CD2` row has no refinement or reached effect binding.
 
-| Tier | ATK (`AtkUp`) | Basic Attack / Critical Riposte per stack (`NormalUp`) | Stack duration (`CD`) | Pairing window (`CD4`) | Arc Boss damage (`Qup`) | Arc duration (`CD3`) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| T1 | 15% | 15% | 15 s | 15 s | 10% | 10 s |
-| T2 | 18.75% | 18.75% | 15 s | 15 s | 12.50% | 10 s |
-| T3 | 22.50% | 22.50% | 15 s | 15 s | 15% | 10 s |
-| T4 | 26.25% | 26.25% | 15 s | 15 s | 17.50% | 10 s |
-| T5 | 30% | 30% | 15 s | 15 s | 20% | 10 s |
-
-## Base stats and scaling
-
-`DT_ForkItemData/fork_TigerTally` joins `upgrade_pack_Fork_rank5_1` and
-`Breakthrough_pack_fork_TigerTally` through `DT_ForkUpgradeData` and
-`DT_ForkBreakthroughData` to `DT_ForkModifyData`. Level 1 starts at 37 base ATK
-and 9.60% CRIT Rate. Each stage reaches the following stats at its level cap.
-
-| Stage | Level cap | Level ATK | Stage ATK | Total base ATK | CRIT Rate (`CritBase`) |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 128 | 0 | 128 | 9.60% |
-| 1 | 30 | 176 | 26 | 202 | 12.00% |
-| 2 | 40 | 224 | 51 | 275 | 14.40% |
-| 3 | 50 | 272 | 77 | 349 | 16.80% |
-| 4 | 60 | 320 | 102 | 422 | 19.20% |
-| 5 | 70 | 368 | 128 | 496 | 21.60% |
-| 6 | 80 | 416 | 154 | 570 | 24.00% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

@@ -8,44 +8,34 @@ The native build binds `fadia.full_kit_v1` for `character:1039`, including off-f
 
 ## Damage and resources
 
-These are totals for a full connected sequence at talent level 8, before bonuses. Direct packets use the [primary-first box limit](../../shared/dummy-targets.md#recipient-caps). Destructive Experience selects marks separately.
+Direct packets use the [primary-first box limit](../../shared/dummy-targets.md#recipient-caps). Destructive Experience selects marks separately.
 
 Energy and Esper Cycle accrue once per connected packet with positive HP loss. Break accrues on each eligible target with a Break bar. [Typed packet rows](../../../../crates/data/src/native_damage/fadia.rs) contain all talent levels. [Energy and gauges](../../shared/energy-and-gauges.md) describes carry, efficiency and distribution.
 
-| Action | Packets | Base damage | Ultimate Energy | Esper Cycle | Break |
-| --- | ---: | --- | ---: | ---: | ---: |
-| Five Basic inputs | 8 | 6.087 × ATK, Psyche | 22.200 | 37.001 | 4.398 |
-| Plunge | 1 | 1.028 × ATK × (1 + height bonus), Psyche | 3 | 5 | 0.600 |
-| Critical Riposte | 1 | 3.051 × ATK, Psyche | 4.500 | 7.400 | 2.500 |
-| Qualified Support | 1 | 3.428 × ATK, Psyche | 7.600 | 0 | 2.500 |
-| Existence | 3 | 0.113 × MaxHP, Psyche | 4.595 | 7.591 | 0.899 |
-| Agony to Euphoria | 6 | 0.259 × MaxHP, Mental | 0 | 0 | 2.500 |
-| Five Lilith follow-ups | 13 | 0.599 × MaxHP, Mental | 18.898 | 31.401 | 3.799 |
-| Destructive Experience | per transfer | Fixed HP loss, Psyche | 0.005 | 0.008 | 0.001 |
+| Action | Packets |
+| --- | ---: |
+| Five Basic inputs | 8 |
+| Plunge | 1 |
+| Critical Riposte | 1 |
+| Qualified Support | 1 |
+| Existence | 3 |
+| Agony to Euphoria | 6 |
+| Five Lilith follow-ups | 13 |
+| Destructive Experience | per transfer |
 
 Ultimate costs 120 Energy and starts a 20 s cooldown at commitment. Existence starts a 16 s cooldown at its montage notify (0.198376 s). An explicit interruption before that notify starts a 3 s cooldown. Support uses the shared qualifying switch at 100 Esper Cycle. Skill's `Cau_Fadia039SkillAddCharge` reads `FadiaESkillAddEnergy = 0` for its separate Cycle callback.
 
-Mental Ultimate and Lilith hits use live MaxHP, Mental RES, ordinary critical hits and eligible damage bonuses. They bypass DEF. Plunge takes one explicit landing and a height bonus in [0, 1].
+Existence scales from live MaxHP and deals Psyche damage. Ultimate and Lilith hits also use live MaxHP, but deal Mental damage, using Mental RES and bypassing DEF. They use ordinary critical hits and eligible damage bonuses. Plunge takes one explicit landing and a height bonus in [0, 1].
 
 ## Action timing
 
 October montage gates advance Basic at 590396, 849392, 982877 and 756600 µs, and Lilith at 275209, 528804, 715339 and 1031741 µs, plus reached contact pause. Form expiry and terminal stages use completion. The native Lilith prefix delay remains unresolved.
 
-Times are montage seconds before hitpause. Ordinary Basic resumes its chain within the modeled 2 s idle window after recovery. Contact hitpause delays the owner's pending notifies and input windows. A later pause leaves already delivered events intact.
+Exact montage coordinates, recovery and hitpause are in the [main timing profile](../../../../crates/content/src/characters/fadia/clock/profile.rs) and the [Plunge, Riposte and Support bindings](../../../../crates/content/src/characters/fadia/secondary.rs). Ordinary Basic resumes its chain within the modeled 2 s idle window after recovery. Contact hitpause delays the owner's pending notifies and input windows. A later pause leaves already delivered events intact.
 
-| Action | Damage coordinates | Ordinary recovery |
-| --- | --- | ---: |
-| Basic 1–5 | 0.316667 / (0.350, 0.750) / 0.583333 / (0.266667, 0.566667) / (0.313870, 0.916135) | 1.084427 / 1.672247 / 1.452898 / 1.533110 / 1.616355 |
-| Existence | 0.215663, 0.728626, 0.906368; mark at 0.908426 | 1.246059 |
-| Ultimate | 2.707353, 3.101401, 3.226261, 3.352828, 3.483887, 3.893480 | 4.415921 |
-| Lilith 1–5 | First impacts at 0.166271 / 0.099251 / 0.199372 / 0.367187 / 0.329640 | 1.082411 / 0.616251 / 1.316099 / 1.342477 / 0.675917 |
-| Plunge landing | 0.032851 | 0.195920 |
-| Critical Riposte | 0.200709 | 0.874201 |
-| Support | 0.685983 | 1.476672 |
+The grounded Basic and Lilith sections supply their own Jump and Skill gates through `BP_CanBreakSkill`. Existence requests its mark at a [separate notify](../../../../crates/content/src/characters/fadia/clock.rs) after the final strike and can Jump after both. Plunge uses separate Jump and ordinary ability gates, both measured from landing. Voluntary input cancels remove pending montage requests. Existence's committed cooldown and applied World-clock marks survive field exit.
 
-The grounded Basic and Lilith sections supply their own Jump and Skill gates through `BP_CanBreakSkill`. Existence allows Jump after its final strike and mark notify. Plunge landing uses separate Jump and ordinary ability gates, both measured from landing. Voluntary input cancels remove pending montage requests. Existence's committed cooldown and applied World-clock marks survive field exit.
-
-Ordinary front/back Dodge opens the next-ability window at 0.333716 / 0.383060 s, Jump at 0.082544 / 0.164091 s and Skill immediately. Critical Dodge opens these windows at 1.006571 / 1.007017 s, 0.082544 / 0 s and 0.333754 / 0.494283 s, respectively. Critical Dodge arms one Riposte. Skill or Jump can cancel Riposte from the start of `Fadia_PerfectEvadeAtk`, before its 0.200709 s damage request. The directional Dodge sections offer dedicated Normal and Riposte transitions, and Riposte can queue `Melee1`. These section changes serialize both a frame predicate and a trigger delay. Their exact interaction remains open, so the model uses ordinary recovery for those transitions. [Consumed action and hitpause profile](../../../../crates/content/src/characters/fadia/clock/profile.rs).
+The [directional Dodge profiles](../../../../crates/content/src/characters/fadia/clock/controls.rs) distinguish Jump, Skill and general ability gates. Ordinary Dodge allows Skill immediately. Critical back Dodge allows Jump immediately, and either Critical Dodge arms one Riposte. Skill or Jump can cancel Riposte from the start of `Fadia_PerfectEvadeAtk`, before its damage request. The directional Dodge sections offer dedicated Normal and Riposte transitions, and Riposte can queue `Melee1`. These section changes serialize both a frame predicate and a trigger delay. Their exact interaction remains open, so the model uses ordinary recovery for those transitions.
 
 `GA_Fadia_QTE` selects `Fadia_QTE` and inherits `StartLimitChangePlayer` for `QTE` from `GA_QTEBase`. The retained October and installed Global PC exports put `BP_CantChangePlayerNS` release at 1.433797 s, after the 1.396777 s `Common.EndAbilitySkill` event and before the 1.476672 s ordinary input gate. Direct swap uses the switch release projected through the Action clock. A connected Support adds one 0.250 s pause regardless of recipient count, giving a 1.683797 s switch deadline before any shared switch restrictions. The Support packet has already settled by that boundary. The installed export's exact hotfix is unknown.
 

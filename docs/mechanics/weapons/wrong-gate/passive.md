@@ -41,34 +41,12 @@ Each `DT_ForkUpgradeStarDataTable` rank points to its `Buff_Fork_Door_LvN` asset
 The calculators `Cau_Fork_Door`, `Cau_Fork_Door_Self` and `Cau_Fork_Door_Other`
 select the corresponding rank in `CT_ForkBuff`.
 
-| Rank | ATK (`buff_Door_Atk`) | Wearer Anima DMG (`buff_Door_Up`) | Other allies' DMG (`buff_Door_OtherUp`) | Duration (`buff_Door_CD`) |
-| --- | ---: | ---: | ---: | ---: |
-| T1 | 16% | 30% | 15% | 20 s |
-| T2 | 20% | 37.5% | 18.75% | 20 s |
-| T3 | 24% | 45% | 22.5% | 20 s |
-| T4 | 28% | 52.5% | 26.25% | 20 s |
-| T5 | 32% | 60% | 30% | 20 s |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
-## Base stats and scaling
+## Build notes
 
-The level modifier from `DT_ForkUpgradeData` pack `upgrade_pack_Fork_rank5_1`
-adds base ATK. `DT_ForkBreakthroughData` pack `Breakthrough_pack_fork_Door`
-selects the cap and stage modifier. `DT_ForkModifyData` supplies both amounts.
-
-| Stage | Level cap | Level ATK at cap | Stage ATK | Total base ATK at cap | ATK secondary |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 128 | 0 | 128 | 12% |
-| 1 | 30 | 176 | 26 | 202 | 15% |
-| 2 | 40 | 224 | 51 | 275 | 18% |
-| 3 | 50 | 272 | 77 | 349 | 21% |
-| 4 | 60 | 320 | 102 | 422 | 24% |
-| 5 | 70 | 368 | 128 | 496 | 27% |
-| 6 | 80 | 416 | 154 | 570 | 30% |
-
-At level 1, stage 0, the Arc contributes 37 base ATK and 12% ATK. At level 80,
-stage 6, it contributes 570 base ATK and 30% ATK. A wearer with 600 character
-base ATK therefore has 1,170 combined base ATK. At T1, the secondary and
-passive add 46 percentage points to the wearer's ATK% pool.
+At level 80 and breakthrough 6 with T1, the Arc's secondary stat and
+passive add 46 percentage points to the same ATK% pool.
 
 ## Client evidence
 

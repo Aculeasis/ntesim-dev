@@ -12,47 +12,47 @@ Source inputs include `1054AwakenEffect`, the ability, montage and actor exports
 
 ### Damage packets
 
-**Mixed.** Direct packets use Chaos/ATK and live ordinary crit (FixedCritRate0=no override). Normal owns Melee/Branch/plunge/entry/riposte talent, Skill owns ordinary Resonance/Echoes, Burst owns Finale, Support owns QTE. R3 adds 1 to Normal/Skill/Burst including corresponding alternate rows, **not Support**. Preserve full 13-entry arrays; level 1/8/9 checks and per-packet channels below are portable values. The installed client matched all 45 modeled rows in damage type, category, ability ID, talent coefficients, fixed crit, Charge, Esper Cycle and Break gauge.
+**Mixed.** Direct packets use Chaos/ATK and live ordinary crit (FixedCritRate0=no override). Normal owns Melee/Branch/plunge/entry/riposte talent, Skill owns ordinary Resonance/Echoes, Burst owns Finale, Support owns QTE. R3 adds 1 to Normal/Skill/Burst including corresponding alternate rows, **not Support**. The [typed packet rows](../../../../crates/data/src/native_damage/daffodill.rs) hold all 13 talent coordinates and raw gauge inputs. The installed client matched all 45 modeled rows in damage type, category, ability ID, talent coefficients, fixed crit, Charge, Esper Cycle and Break gauge.
 
-| Suffix after GE_Player_Daffodill_ | Count in its full action | Coefficient 1 /8 /9 | Charge / Cycle / Break |
-| --- | ---: | --- | --- |
-| Melee1_Damage | 1 | .167 /.286 /.309 | 1.041 /1.737 /.209 |
-| Melee2_Damage; Melee2_1_Damage | 1 each | .153 /.262 /.283 | .957 /1.596 /.192 |
-| Melee3_Damage | 2 | .132 /.226 /.244 | .824 /1.374 /.166 |
-| Melee3_1_Damage | 2 | .062 /.106 /.115 | .389 /.648 /.078 |
-| Melee3_2_Damage | 1 | .141 /.242 /.261 | .878 /1.465 /.177 |
-| Melee3_3_Damage | 1 spawned actor impact | .263 /.451 /.487 | 1.638 /2.733 /.329 |
-| Melee4_Damage | 1 | .524 /.898 /.970 | 3.271 /5.457 /.658 |
-| Melee4_1_Damage | 1 | .193 /.331 /.357 | 1.205 /2.011 /.242 |
-| Melee4_2_Damage | 1 | .127 /.218 /.235 | .793 /1.323 /.159 |
-| Melee5_Damage; Melee6_Damage | 2;4 | .101 /.173 /.187 | .631 /1.052 /.127 |
-| Melee5_1_Damage | 1 | .473 /.811 /.875 | 2.95 /4.922 /.593 |
-| AirAttack_Damage | 1, landing | .424 /.727 /.785 | 2.7 /4.4 /.5 |
-| Branch1_Damage | 1 | .116 /.199 /.215 | .722 /1.213 /.148 |
-| Branch2_Damage | 1 | .096 /.165 /.178 | .594 /.998 /.122 |
-| Branch3_Damage | 1, final | .389 /.667 /.720 | 2.42 /4.065 /.496 |
-| Branch4_Damage | 1 | .113 /.194 /.209 | .702 /1.179 /.144 |
-| Branch5_Damage | 1 spawned actor impact | .158 /.271 /.292 | .984 /1.653 /.202 |
-| Branch6_Damage; Branch7_Damage | 2 each | .096 /.165 /.178 | .594 /.998 /.122 |
-| EntryAttack1_Damage; EntryAttack1_1_Damage | 1, route aliases | .681 /1.167 /1.260 | .579 /.962 /.119 |
-| EntryAttack2_Damage; EntryAttack2_1_Damage | 1 each | .553 /.948 /1.024 | .470 /.782 /.097 |
-| EntryAttack3_Damage | 1 | .553 /.948 /1.024 | .470 /.782 /.097 |
-| EntryAttack3_1_Damage | 1 with A2 notify condition | .553 /.948 /1.024 | .470 /.782 /.097 |
-| EntryAttack4_Damage | 1 | 1.105 /1.894 /2.045 | .940 /1.561 /.193 |
-| AppearSuccess_Damage | 1 conditional parry/A2 finisher | 3 /5.141 /5.553 | 0 /0 /2 |
-| PerfectEvadeAttack_Damage | 1 | 1.040 /1.782 /1.925 | 2.6 /4.3 /2.5 |
-| QTE_Damage | 1 | 2 /3.428 /3.702 | 5.6 /0 /2.5 |
-| Skill1_Damage | 2 in ordinary Resonance | .409 /.701 /.757 | .831 /1.376 /.164 |
-| Skill2_Damage; Skill6..9_Damage | 1 each, ordinary Resonance | .337 /.578 /.624 | .685 /1.134 /.135 |
-| Skill5_Damage | 1, ordinary final | .498 /.853 /.922 | 1.012 /1.676 /.199 |
-| Skill3_Damage | 6 in Echoes | .348 /.596 /.644 | .708 /1.172 /.139 |
-| Skill4_Damage | 1, Echoes final | .911 /1.561 /1.686 | 1.853 /3.068 /.365 |
-| UltraSkill1_Damage | 1 | .493 /.845 /.913 | 0 /0 /.154 |
-| UltraSkill3_Damage | 2 | .493 /.845 /.913 | 0 /0 /.154 |
-| UltraSkill2_Damage | 1 | .253 /.434 /.468 | 0 /0 /.079 |
-| UltraSkill6_Damage | 2 | .254 /.435 /.470 | 0 /0 /.079 |
-| UltraSkill4_Damage | 7 | .511 /.876 /.946 | 0 /0 /.160 |
-| UltraSkill5_Damage | 1 | 2.183 /3.741 /4.041 | 0 /0 /.682 |
+| Suffix after GE_Player_Daffodill_ | Count in its full action |
+| --- | ---: |
+| Melee1_Damage | 1 |
+| Melee2_Damage; Melee2_1_Damage | 1 each |
+| Melee3_Damage | 2 |
+| Melee3_1_Damage | 2 |
+| Melee3_2_Damage | 1 |
+| Melee3_3_Damage | 1 spawned actor impact |
+| Melee4_Damage | 1 |
+| Melee4_1_Damage | 1 |
+| Melee4_2_Damage | 1 |
+| Melee5_Damage; Melee6_Damage | 2;4 |
+| Melee5_1_Damage | 1 |
+| AirAttack_Damage | 1, landing |
+| Branch1_Damage | 1 |
+| Branch2_Damage | 1 |
+| Branch3_Damage | 1, final |
+| Branch4_Damage | 1 |
+| Branch5_Damage | 1 spawned actor impact |
+| Branch6_Damage; Branch7_Damage | 2 each |
+| EntryAttack1_Damage; EntryAttack1_1_Damage | 1, route aliases |
+| EntryAttack2_Damage; EntryAttack2_1_Damage | 1 each |
+| EntryAttack3_Damage | 1 |
+| EntryAttack3_1_Damage | 1 with A2 notify condition |
+| EntryAttack4_Damage | 1 |
+| AppearSuccess_Damage | 1 conditional parry/A2 finisher |
+| PerfectEvadeAttack_Damage | 1 |
+| QTE_Damage | 1 |
+| Skill1_Damage | 2 in ordinary Resonance |
+| Skill2_Damage; Skill6..9_Damage | 1 each, ordinary Resonance |
+| Skill5_Damage | 1, ordinary final |
+| Skill3_Damage | 6 in Echoes |
+| Skill4_Damage | 1, Echoes final |
+| UltraSkill1_Damage | 1 |
+| UltraSkill3_Damage | 2 |
+| UltraSkill2_Damage | 1 |
+| UltraSkill6_Damage | 2 |
+| UltraSkill4_Damage | 7 |
+| UltraSkill5_Damage | 1 |
 
 The client's display curves round several channel totals. `UltraInsight_Unbal_Show` displays 3 under Parry Attack Extra Break, while the finishing damage row specifies `UnbalValue=2`. The simulator uses the row for the finisher and settles the preceding entry hits separately. The UI value alone does not identify a second gauge producer.
 
@@ -72,29 +72,15 @@ For a reaction entry with an earned Phantom Step, the observed QTE animation pla
 
 Montage progress advances 1/s plus each connected packet's explicit owner pause `duration*(1-rate)`: Melee2_1 .0099 s; Normal3_3 actor .0576; Normal5_1 .0768; branch final .1188; Phantom Step Entry1 .0594/Entry4 .080; plunge.0396; riposte.297; QTE.34965; ordinary Skill final .0475; Echoes final .1188. Omitted duration in reached CDO adds 0, not another universal pause. Count once per causal packet, never per dummy. Local contact pauses affect the owner montage. Spawned actors keep their own clocks. Cooldowns, Insight and Phantom Step expiry follow the [World clock](../../shared/clocks-and-action-timing.md#clock-model). This is an explicit checked timing model from source Notifies/HitPauseData, not measured animation speed or a universal Time Stop of the whole party.
 
-| Action | Primary hit progress / source event | AnySkill recovery |
-| --- | --- | ---: |
-| Normal1 | .18530756 | 1.0030121 |
-| Normal2 | .12462029 row 2,.34545302 row2_1 | .70544714 |
-| Normal3 | .186126,.22842233 row 3; .35535678,.39773178 row3_1; .56924194 row3_2; .907714 actor3_3 | 1.6077594 |
-| Normal4 | .25233728 row 4,.4901387 row4_1,.6389153 row4_2 | 1.3798112 |
-| Normal5 | .2501529/.4835633 row 5; .3000073,.42494434,.5344058,.59725183 row 6; .8003871 row5_1 | 1.1613348 |
-| Mirror on Water | .10405359 actorBranch5; .40008837 Branch4; .40078044 Branch1; .78410625 Branch2; .83313024,.8927235 Branch6; .9350618,1.0077134 Branch7;1.2080154 Branch3 | 1.4333231 |
-| Phantom Step | .2539521 Entry1,.610256 Entry2,.700212 Entry2_1,.789783 Entry3, A2-only .877311 Entry3_1,1.3173304 Entry4, conditional1.3176104 AppearSuccess | 1.5056272 |
-| Plunge, after authored landing | .05378426 | .281249 |
-| Close Call riposte | .22976089 | .874201 |
-| QTE | .7450327 | .90069103 |
-| Ordinary Resonance | .19667533/.33190313 Skill1; .67002934 Skill2,.7498901 Skill6,.8326246 Skill7,.9165188 Skill8,1.000193 Skill9;1.1055893 Skill5 | 1.2104917 |
-| Echoes | .1189588,.19501123,.28375718,.39368528,.47179937,.5459915 Skill3; .78439486 Skill4 | .9886282 |
-| Finale | 2.8493748 Ultra1;2.9060674/2.960202 Ultra3;3.04996 Ultra2;3.100386/3.1496067 Ultra6;3.7759802,3.8360596,3.891205,3.9523182,4.0195265,4.0979834,4.154141 Ultra4;4.657557 Ultra5 | 5.0889783 |
+The [action clock profile](../../../../crates/content/src/characters/daffodil/clock/profile.rs), [secondary attack bindings](../../../../crates/content/src/characters/daffodil/secondary.rs) and [Phantom Step](../../../../crates/content/src/characters/daffodil/phantom.rs) hold the exact contacts and ordinary recovery. The model rounds source notify coordinates to microseconds. Phantom Step's Entry3_1 requires A2; the separate AppearSuccess request uses its own predicate. Plunge offsets start at the authored landing.
 
 Derived full ordinary chain **6.00166464 s**, branch1.5521231, Phantom Step1.6450272 at A0 (including the .08 final primary pause), ordinary Skill1.2579917, Echoes1.1074282, riposte1.171201, standalone QTE1.25034103. A charge-backed QTE owns its guarded handoff at 1.499650 real seconds with a connected hit. A live eligible parry extends the handoff to the shifted final marker at 1.667260, including its .34965 pause. A late, dead-target or cancelled parry does not spend a charge on the finisher. Finale has no explicit positive-duration hitpause in these rows, so its general recovery is 5.0889783 before the separate cinematic release. Normal3_3 and Branch5 each spawn an immediate one-impact actor. Entry's conditional finisher follows Entry4's.08 pause. The target mark, self buff and charge reset event **UltraSkill.Daffodill.Appear is at 0**, before its first 2.849 s hit.
 
-Earliest cancellation gates, before adding only already caused pause: ordinary Normal Jump stages 1..5 `.21649006,.16153404,.90169144,.29100367,.89238024`; Skill `.28317827,.4270513,1.1789385,.77037495,.98510677`; Move `.3834363,.6002742,1.8493471,1.5609148,1.4127365`. Branch Jump 1.2661986/Skill1.2999074/Move 1.7125585; Step Jump 1.3669974/Move 1.9989663/SkillAnySkill. Plunge Jump .149206/Move .750726/SkillAnySkill; riposte Jump/Skill0, MoveAnySkill. QTE JumpAnySkill/Move 1.2911102. Ordinary Skill Jump .2886063/Move 1.7130674/SkillAnySkill; Echoes Jump .20848411/Skill.86328506/Move 1.5994873. Finale Move 5.0848727/Jump 5.0862412/SkillAnySkill. Cancellation drops future montage requests but retains already spawned actor/captured proc entries; no refund of committed cost/stack/entry charge. Field exit follows this same packet rule, not an automatic whole-cast packet dump at first impact.
+Use the earliest applicable [cancel gate](../../../../crates/content/src/characters/daffodil/clock/cancel.rs), including only pauses already caused. Riposte allows Jump or Skill immediately. Echoes has a separate Skill gate, while ordinary Resonance uses AnySkill. Cancelling or leaving the field drops unissued montage requests. Spawned actors and captured procs continue, and committed costs, stacks and entry charges remain spent.
 
 The QTE and Finale assets explicitly prohibit switching through montage progress .86302876 and 5.087548 respectively. Finale also has the selected cinematic release at 5.099006. The current `Daffodill_Skill1` and `Daffodill_Skill2` confirm the Jump, Skill where present, and AnySkill markers for the selected Resonance and Echoes routes. No reached Skill asset or parent binds AnySkill to direct switching. Normal source timing provisionally uses the Jump opening on each reached montage clock, at 288606 µs for Resonance or 208484 µs for Echoes before applicable pause. The original cast continues issuing the pending Skill contacts after an eligible switch. Native timing and continuation remain unverified. The other actions also use their completion fallback where the direct window is unknown. A legal switch preserves committed costs, cooldowns and independent effects.
 
-`GA_Daffodill_Evade` uses `Daffodill_EvadeForward` and `Daffodill_EvadeBack` for the neutral ordinary directions. They open Skill at 0, Jump at .082544 or .164091, and AnySkill at .383193 or .382595, respectively. Their separate Critical Dodge routes use `GA_Daffodill_PerfectEvade`. Critical front opens Jump at .082544, Skill at .333754 and AnySkill at 1.014541. Critical back opens Jump at 0, Skill at .494283, Move at .836966 and AnySkill at 1.007068. The [client-only](../../shared/incoming-damage-harness.md#scope-of-scripted-hits) common Dodge effects grant neutral damage immunity for .35 and .8 World seconds respectively and remove it on field exit. This immunity can outlast an admitted Skill or Jump. The Riposte-specific long immunity effect has a separate source path whose complete execution is unresolved.
+`GA_Daffodill_Evade` uses distinct front and back sections. Both ordinary routes admit Skill immediately. The [Critical Dodge profiles](../../../../crates/content/src/characters/daffodil/clock/profile.rs) use `GA_Daffodill_PerfectEvade`, with an immediate Jump on the back route and a separate window on the front route. The [client-only](../../shared/incoming-damage-harness.md#scope-of-scripted-hits) common Dodge effects grant neutral damage immunity for .35 and .8 World seconds for ordinary and Critical Dodge respectively, ending on field exit. This immunity can outlast an admitted Skill or Jump. Riposte has a separate long immunity source path whose complete execution is unresolved.
 
 The selected Displaced Edge model still uses the live Normal's Jump gate, pays dodge15 and suspends the unfinished Normal for 1.014541 seconds. It keeps the earlier hits and returns to the saved stage. The proposed immunity interval runs until suspension ends or the action is cancelled. Scripted damage still applies throughout. A dodge after ordinary Normal recovery uses the neutral route. The client also names `AttackEvade` during Melee and has a conditional section map back to the combo. The interrupted Normal's native continuation and packet lifetime across this transition remain unverified.
 

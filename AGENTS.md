@@ -40,6 +40,8 @@ target/            Build artifacts
 
 Read only relevant sections. Change a document when a claim becomes wrong or a new decision, contract, assumption or [source](openspec/specs/product-scope/reference.md#rolling-data-policy) needs recording. A code fix can leave docs untouched. Keep each fact with [one owner](openspec/README.md) and link to it. Skip implementation summaries, test inventories, catalog counts and generated results. Leave archived changes, decision history and review receipts alone unless investigating or correcting history.
 
+Keep [mechanics cards](docs/mechanics/README.md#responsibility-and-authority) focused on rotation rules, evidence and assumptions. Link to Rust for full stat tables, coefficient curves and timing profiles.
+
 ## Product boundaries
 
 [Rust](docs/ARCHITECTURE.md#content-ownership) owns CLI and WASM behavior. Keep core independent of content. [TypeScript](docs/WEB_ARCHITECTURE.md) owns presentation and integration. Update contracts, consumers and tests together without compatibility shims.

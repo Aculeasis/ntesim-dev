@@ -26,30 +26,7 @@ not establish a second heal trigger.
 
 > Increases ATK by `{0}`. Increases the wearer's damage to Broken enemies by `{1}`. Restores `{2}` HP to the wearer if a Broken enemy is defeated. Triggers at most 1 every `{3}`s.
 
-| Rank | buff_Whale_AtkUp | buff_Whale_Up | buff_Whale_Hp | buff_Whale_CD (s) |
-| --- | --- | --- | --- | --- |
-| T1 | 12.00% | 12.00% | 30.00% | 30.00 |
-| T2 | 14.00% | 14.00% | 30.00% | 30.00 |
-| T3 | 16.00% | 16.00% | 30.00% | 30.00 |
-| T4 | 18.00% | 18.00% | 30.00% | 30.00 |
-| T5 | 20.00% | 20.00% | 30.00% | 30.00 |
-
-## Base stats and scaling
-
-At Lv 1 and stage 0 the Arc has 33 base ATK and 11% ATK. The
-`DT_ForkUpgradeData` pack `upgrade_pack_Fork_rank52_1` selects level ATK
-independently of breakthrough. `DT_ForkBreakthroughData` selects the level
-cap and the stage's additive `AtkBase` and `AtkUp` in `DT_ForkModifyData`.
-
-| Breakthrough | Level cap | Level ATK at cap | Breakthrough ATK | Total base ATK at cap | ATK secondary |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 116 | 0 | 116 | 11% |
-| 1 | 30 | 160 | 21 | 181 | 13.75% |
-| 2 | 40 | 203 | 43 | 246 | 16.50% |
-| 3 | 50 | 247 | 66 | 313 | 19.25% |
-| 4 | 60 | 290 | 89 | 379 | 22% |
-| 5 | 70 | 334 | 112 | 446 | 24.75% |
-| 6 | 80 | 377 | 135 | 512 | 27.50% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 

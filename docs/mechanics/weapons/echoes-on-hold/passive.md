@@ -30,31 +30,13 @@ A controlled client observation is still needed for positive-HP-loss gating, pac
 
 The English client key `buff_fork_elyms_effect` describes permanent wearer ATK and two independently refreshed effects that are unique within the team. Both effects activate on combat entry. The wearer refreshes DEF Ignore through three Follow-up Attack hits after their Ultimate and Cosmos Resistance Penetration through a Redirect Skill. [Release tooltip transcription](https://nte-db.pages.dev/en/forks/fork_elyms/)
 
-All five `DT_ForkUpgradeStarDataTable.upgradestar_pack_fork_elyms` rows use the same six `CT_ForkBuff` curves in the order shown below. Values are exact linear evaluations at the five legal integer refinements.
+All five `DT_ForkUpgradeStarDataTable.upgradestar_pack_fork_elyms` rows use the same six `CT_ForkBuff` curves. Values are exact linear evaluations at the five legal integer refinements.
 
-| Rank | `buff_Elyms_AtkUp` | `buff_Elyms_DefIgnore` (team) | `buff_Elyms_DefIgnore2` (wearer) | `buff_Elyms_Up_Dur` | `buff_Elyms_Penetrate` | `buff_Elyms_Penetrate_Dur` |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| T1 | 15% | 12% | 10% | 20 s | 8% | 20 s |
-| T2 | 18.75% | 14% | 12.5% | 20 s | 11% | 20 s |
-| T3 | 22.5% | 16% | 15% | 20 s | 14% | 20 s |
-| T4 | 26.25% | 18% | 17.5% | 20 s | 17% | 20 s |
-| T5 | 30% | 20% | 20% | 20 s | 20% | 20 s |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
-## Base stats and scaling
+## Build notes
 
-Level 1 at stage 0 contributes 37 base ATK and 9.60% CRIT Rate. [Progression cross-check](https://gachafans.com/nte/weapons/echoes-on-hold)
-
-| Breakthrough Stage | Max Level | Curve ATK at Max Level | Breakthrough ATK Add | CRIT Rate |
-| --- | ---: | ---: | ---: | ---: |
-| 0 | 20 | 128 | +0 | 9.60% |
-| 1 | 30 | 176 | +26 | 12.00% |
-| 2 | 40 | 224 | +51 | 14.40% |
-| 3 | 50 | 272 | +77 | 16.80% |
-| 4 | 60 | 320 | +102 | 19.20% |
-| 5 | 70 | 368 | +128 | 21.60% |
-| 6 | 80 | 416 | +154 | 24.00% |
-
-Level 80 at stage 6 contributes **570 base ATK** (416 + 154) and **24 percentage points of CRIT Rate** (`CritBase`) before the passive.
+[Progression cross-check](https://gachafans.com/nte/weapons/echoes-on-hold)
 
 ## Client evidence
 

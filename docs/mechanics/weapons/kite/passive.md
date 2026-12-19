@@ -24,30 +24,7 @@ The executable target branch queries the actual recipient's live modeled Stain o
 
 > Increases ATK by `{0}` and Lakshana DMG to targets affected by Remora and Stain by `{1}` for `{2}`s after the wearer casts a Redirect Skill. Effect does not stack.
 
-| Rank | `buff_Kite_AtkUp` | `buff_Kite_Up` | `buff_Kite_CD` (seconds) |
-| --- | --- | --- | --- |
-| T1 | 10.00% | 10.00% | 15.00 |
-| T2 | 12.00% | 12.00% | 15.00 |
-| T3 | 14.00% | 14.00% | 15.00 |
-| T4 | 16.00% | 16.00% | 15.00 |
-| T5 | 18.00% | 18.00% | 15.00 |
-
-## Base stats and scaling
-
-`DT_ForkUpgradeData` binds levels to `Fork_rank4_1`, and
-`DT_ForkBreakthroughData` binds stages to `fork_Kite_rank4` modifiers in
-`DT_ForkModifyData`. Lv. 1 starts at 31 base ATK and 16% CRIT DMG. Each row
-shows the stage at its level cap.
-
-| Stage | Cap | Level ATK | Stage ATK | Total base ATK | CRIT DMG |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 20 | 108 | 0 | 108 | 16% |
-| 1 | 30 | 149 | 21 | 170 | 20% |
-| 2 | 40 | 189 | 41 | 230 | 24% |
-| 3 | 50 | 230 | 62 | 292 | 28% |
-| 4 | 60 | 270 | 82 | 352 | 32% |
-| 5 | 70 | 311 | 103 | 414 | 36% |
-| 6 | 80 | 351 | 124 | 475 | 40% |
+See [refinement parameters](../../shared/weapon-refinement-values.md) for the tier values.
 
 ## Client evidence
 
