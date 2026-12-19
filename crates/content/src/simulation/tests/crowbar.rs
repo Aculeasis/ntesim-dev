@@ -121,7 +121,7 @@ fn crowbar_validate_config_rejects_mismatches() {
         actor_index: 0,
         limits: &limits,
     };
-    let validation = crate::weapons::crowbar::validate_config(&valid, &ctx).unwrap();
+    let validation = crate::gear::validation::validate_proc(&valid, &ctx).unwrap();
     assert_eq!(validation.kind, "crowbar");
     assert_eq!(validation.duration_us, 50_000_000);
 
@@ -131,7 +131,7 @@ fn crowbar_validate_config_rejects_mismatches() {
         actor_index: 0,
         limits: &limits,
     };
-    let err = crate::weapons::crowbar::validate_config(&valid, &ctx)
+    let err = crate::gear::validation::validate_proc(&valid, &ctx)
         .err()
         .expect("expected weapon mismatch rejection");
     assert!(err.contains("weapon:fork_Crowbar"));
@@ -149,7 +149,7 @@ fn crowbar_validate_config_rejects_mismatches() {
         },
         duration_us: 0,
     };
-    let err = crate::weapons::crowbar::validate_config(&zero_duration, &ctx)
+    let err = crate::gear::validation::validate_proc(&zero_duration, &ctx)
         .err()
         .expect("expected zero duration rejection");
     assert!(err.contains("positive duration"));
@@ -160,7 +160,7 @@ fn crowbar_validate_config_rejects_mismatches() {
         },
         duration_us: 50_000_000,
     };
-    assert!(crate::weapons::crowbar::validate_config(&bad_ratio, &ctx).is_err());
+    assert!(crate::gear::validation::validate_proc(&bad_ratio, &ctx).is_err());
 }
 
 #[test]

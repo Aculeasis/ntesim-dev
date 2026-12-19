@@ -1,6 +1,4 @@
 pub(crate) mod arc;
-mod config;
-pub(crate) use config::validate_config;
 pub(crate) mod projection;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::state::TimedBuffDeclaration;

@@ -110,7 +110,7 @@ fn snowman_config_rejects_invalid_proc() {
         actor_index: 0,
         limits: &limits,
     };
-    match crate::weapons::snowman::validate_config(&t1_proc(), &bad_ctx) {
+    match crate::gear::validation::validate_proc(&t1_proc(), &bad_ctx) {
         Ok(_) => panic!("snowman proc accepted on the wrong weapon"),
         Err(error) => assert!(error.contains("fork_snowman"), "unexpected error: {error}"),
     }
@@ -125,7 +125,7 @@ fn snowman_config_rejects_invalid_proc() {
         actor_index: 0,
         limits: &limits,
     };
-    assert!(crate::weapons::snowman::validate_config(&bad_ratio, &bad_ratio_ctx).is_err());
+    assert!(crate::gear::validation::validate_proc(&bad_ratio, &bad_ratio_ctx).is_err());
     let mut right_weapon = req.actors[0].clone();
     right_weapon.weapon_id = "weapon:fork_SNOWMAN".into();
     let ci_ctx = crate::gear::validation::ConfigContext {
@@ -133,7 +133,7 @@ fn snowman_config_rejects_invalid_proc() {
         actor_index: 0,
         limits: &limits,
     };
-    let validation = crate::weapons::snowman::validate_config(&t1_proc(), &ci_ctx)
+    let validation = crate::gear::validation::validate_proc(&t1_proc(), &ci_ctx)
         .unwrap_or_else(|error| panic!("valid snowman proc rejected: {error}"));
     assert_eq!(validation.kind, "snowman");
 }

@@ -1,5 +1,12 @@
-mod config;
-pub(crate) use config::{validate_config, validate_deadline};
+pub(crate) fn validate_deadline(
+    _ctx: &crate::gear::validation::DeadlineContext<'_>,
+    duration_us: &u64,
+) -> Result<(), String> {
+    if *duration_us == 0 {
+        return Err("Bittercake requires a positive duration".into());
+    }
+    Ok(())
+}
 pub(crate) mod projection;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt, GearProcConfig};

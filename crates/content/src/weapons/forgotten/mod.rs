@@ -1,5 +1,3 @@
-mod config;
-pub(crate) use config::validate_config;
 pub(crate) mod projection;
 use crate::runtime_api::{CastContext, DamageContext, HitModifiers};
 use crate::simulation::state::{ActorRuntime, effective_hp_max};

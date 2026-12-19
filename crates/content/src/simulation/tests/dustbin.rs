@@ -99,7 +99,7 @@ fn dustbin_validate_config_rejects_mismatches() {
         actor_index: 0,
         limits: &limits,
     };
-    let validation = crate::weapons::dustbin::validate_config(&valid, &ctx).unwrap();
+    let validation = crate::gear::validation::validate_proc(&valid, &ctx).unwrap();
     assert_eq!(validation.kind, "dustbin");
     assert_eq!(validation.duration_us, 20_000_000);
 
@@ -109,7 +109,7 @@ fn dustbin_validate_config_rejects_mismatches() {
         actor_index: 0,
         limits: &limits,
     };
-    let err = crate::weapons::dustbin::validate_config(&valid, &ctx)
+    let err = crate::gear::validation::validate_proc(&valid, &ctx)
         .err()
         .expect("expected weapon mismatch rejection");
     assert!(err.contains("weapon:fork_dustbin"));
@@ -128,7 +128,7 @@ fn dustbin_validate_config_rejects_mismatches() {
         duration_us: 0,
         cooldown_us: 20_000_000,
     };
-    let err = crate::weapons::dustbin::validate_config(&zero_duration, &ctx)
+    let err = crate::gear::validation::validate_proc(&zero_duration, &ctx)
         .err()
         .expect("expected zero duration rejection");
     assert!(err.contains("positive duration"));
@@ -140,7 +140,7 @@ fn dustbin_validate_config_rejects_mismatches() {
         duration_us: 10_000_000,
         cooldown_us: 0,
     };
-    let err = crate::weapons::dustbin::validate_config(&zero_cooldown, &ctx)
+    let err = crate::gear::validation::validate_proc(&zero_cooldown, &ctx)
         .err()
         .expect("expected zero cooldown rejection");
     assert!(err.contains("positive trigger cooldown"));
@@ -152,7 +152,7 @@ fn dustbin_validate_config_rejects_mismatches() {
         duration_us: 10_000_000,
         cooldown_us: 20_000_000,
     };
-    assert!(crate::weapons::dustbin::validate_config(&bad_ratio, &ctx).is_err());
+    assert!(crate::gear::validation::validate_proc(&bad_ratio, &ctx).is_err());
 }
 
 fn tagged_packet() -> PacketMetadata {

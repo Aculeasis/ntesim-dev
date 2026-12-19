@@ -1,6 +1,8 @@
 use super::*;
 use crate::simulation::GameActorConfig;
 
+mod standard;
+
 type PlainProjector = fn(
     &BTreeMap<String, Value>,
     u32,
@@ -58,7 +60,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Twinflight",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::Twinbirds { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::twinbirds::projection::project),
+        projector: WeaponProjector::Plain(standard::twinbirds),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_DemonBlade",
@@ -66,7 +68,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Ravenous Blade",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::DemonBlade { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::demon_blade::projection::project),
+        projector: WeaponProjector::Plain(standard::demon_blade),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_moon",
@@ -74,7 +76,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Moon",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::Moon { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::moon::projection::project),
+        projector: WeaponProjector::Plain(standard::moon),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_lunarphase",
@@ -82,7 +84,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Blushing Mirage",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::LunarPhase { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::lunarphase::projection::project),
+        projector: WeaponProjector::Plain(standard::lunarphase),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_lingganzhongjiezhe",
@@ -165,7 +167,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Appliance",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::ApplianceDamage { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::appliance::projection::project),
+        projector: WeaponProjector::Plain(standard::appliance),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_Prokaryon",
@@ -173,7 +175,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Prokaryon",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::ProkaryonDamage { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::prokaryon::projection::project),
+        projector: WeaponProjector::Plain(standard::prokaryon),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_PaperPlane",
@@ -181,7 +183,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Paper Plane",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::PaperPlaneDamage { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::paper_plane::projection::project),
+        projector: WeaponProjector::Plain(standard::paper_plane),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_Worldrain",
@@ -197,7 +199,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Boxing Candy",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::BoxingCandyDamage { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::boxing_candy::projection::project),
+        projector: WeaponProjector::Plain(standard::boxing_candy),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_nonos",
@@ -205,7 +207,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Noros",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::NorosAtk { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::noros::projection::project),
+        projector: WeaponProjector::Plain(standard::noros),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_GoldWool",
@@ -213,7 +215,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Gold Wool",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::GoldWool { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::gold_wool::projection::project),
+        projector: WeaponProjector::Plain(standard::gold_wool),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_MotorCandy",
@@ -221,7 +223,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Motor Candy",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::MotorCandyAtk { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::motor_candy::projection::project),
+        projector: WeaponProjector::Plain(standard::motor_candy),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_KnightCandy",
@@ -229,7 +231,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Knight Candy",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::KnightCandyCritDamage { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::knight_candy::projection::project),
+        projector: WeaponProjector::Plain(standard::knight_candy),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_bopu",

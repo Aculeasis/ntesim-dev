@@ -49,6 +49,7 @@ pub(crate) mod thief_candy;
 pub(crate) mod tiger_tally;
 pub(crate) mod tuansanlang;
 pub(crate) mod twinbirds;
+pub(crate) mod validation;
 pub(crate) mod whale;
 pub(crate) mod worldrain;
 pub(crate) mod wrong_gate;

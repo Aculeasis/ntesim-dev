@@ -1,3 +1,5 @@
+use super::hathor_clock::normal;
+use super::support::trace_times;
 use super::*;
 use crate::simulation::tests::support::formula_damage_total;
 use serde_json::{Value, json};
@@ -14,9 +16,6 @@ fn branch(can_be_launched: bool, landing_delay_us: u64, height: Ratio) -> GameBr
         height_bonus: height,
     }
 }
-fn normal(time: u64) -> GameActionCommand {
-    super::hathor_clock::normal(time)
-}
 use crate::simulation::tests::support::run_completed as run;
 fn effects(report: &Value) -> Vec<&str> {
     report["hit_receipts"]
@@ -32,15 +31,6 @@ fn times(report: &Value) -> Vec<u64> {
         .unwrap()
         .iter()
         .map(|hit| hit["time_us"].as_u64().unwrap())
-        .collect()
-}
-fn trace_times(report: &Value, event_kind: &str) -> Vec<u64> {
-    report["trace"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|event| event["event_kind"] == event_kind)
-        .map(|event| event["time_us"].as_u64().unwrap())
         .collect()
 }
 

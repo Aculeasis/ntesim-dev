@@ -1,9 +1,8 @@
 /// Live target HP selects one source-bound damage bonus before each hit.
 mod config;
-pub(crate) use config::validate_config;
-pub(crate) mod projection;
 use crate::runtime_api::{CastContext, DamageContext, HitModifiers};
 use crate::simulation::{ExactFraction, GearProcConfig};
+pub(crate) use config::validate_config;
 
 pub(crate) fn on_cast(_ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())

@@ -1,5 +1,15 @@
-mod config;
-pub(crate) use config::{validate_config, validate_deadline};
+pub(crate) fn validate_deadline(
+    ctx: &crate::gear::validation::DeadlineContext<'_>,
+    cooldown_us: &u64,
+) -> Result<(), String> {
+    let t = ctx.time_us;
+    let hit_delay_us = ctx.hit_delay_us;
+    let i = ctx.action_index;
+    t.checked_add(hit_delay_us)
+        .and_then(|hit_t| hit_t.checked_add(*cooldown_us))
+        .ok_or_else(|| format!("action {i} Be Happy deadline overflow"))?;
+    Ok(())
+}
 pub(crate) mod projection;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::{ExactFraction, GearProcConfig};

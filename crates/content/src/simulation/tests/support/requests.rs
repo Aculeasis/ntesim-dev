@@ -1,5 +1,29 @@
 use super::*;
 
+/// Normalize the coefficient fixtures without changing their authored action
+/// or timing policy. Character-specific resources remain explicit at the call site.
+pub(crate) fn action_request(character_id: &str, action: GameActionCommand) -> GameScenarioRequest {
+    let mut req = sample_s1_request();
+    let actor = &mut req.actors[0];
+    actor.character_id = character_id.into();
+    actor.weapon_id.clear();
+    actor.gear_procs.clear();
+    actor.set_id = None;
+    actor.talent_levels = Some([1; 3]);
+    actor.character_max_level = Some(80);
+    actor.character_level = 80;
+    actor.static_stats.base_atk = 1000;
+    actor.static_stats.atk = Ratio {
+        numerator: 1000,
+        denominator: 1,
+    };
+    actor.static_stats.elemental_bonus = Ratio::zero();
+    req.targets[0].resistance = Ratio::zero();
+    req.targets[0].level = 80;
+    req.actions = vec![action];
+    req
+}
+
 pub(crate) fn sample_s1_request() -> GameScenarioRequest {
     let stats = GameActorStaticStats {
         base_atk: 1151,

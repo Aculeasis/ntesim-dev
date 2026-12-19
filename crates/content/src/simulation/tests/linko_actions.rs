@@ -5,31 +5,17 @@ use serde_json::{Value, json};
 use crate::simulation::tests::support::make_action;
 
 pub(super) fn request() -> GameScenarioRequest {
-    let mut req = sample_s1_request();
-    req.actors[0].character_id = "character:1072".into();
-    req.actors[0].weapon_id.clear();
-    req.actors[0].gear_procs.clear();
-    req.actors[0].set_id = None;
-    req.actors[0].talent_levels = Some([1; 3]);
-    req.actors[0].character_max_level = Some(80);
-    req.actors[0].character_level = 80;
-    req.actors[0].static_stats.base_atk = 1000;
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-    req.targets[0].resistance = Ratio::zero();
-    req.targets[0].level = 80;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Radio072_Melee",
-        "GE_Player_Radio072_Melee1_Damage",
-        0,
-        0,
-    )];
-    req
+    super::support::action_request(
+        "character:1072",
+        make_action(
+            0,
+            0,
+            "GA_Radio072_Melee",
+            "GE_Player_Radio072_Melee1_Damage",
+            0,
+            0,
+        ),
+    )
 }
 
 const NORMAL: &str = "GA_Radio072_Melee";

@@ -1,6 +1,24 @@
 pub(crate) mod arc;
-mod config;
-pub(crate) use config::{validate_config, validate_deadline};
+pub(crate) fn validate_deadline(
+    ctx: &crate::gear::validation::DeadlineContext<'_>,
+    proc: &crate::simulation::GearProcConfig,
+) -> Result<(), String> {
+    let crate::simulation::GearProcConfig::TigerTallyAtk {
+        duration_us,
+        talisman_window_us,
+        ..
+    } = proc
+    else {
+        return Err("deadline validator received the wrong proc kind".into());
+    };
+    let full_decay_us = duration_us
+        .checked_mul(2)
+        .ok_or("Commander Tiger Talisman stack expiry overflow")?;
+    for duration in [full_decay_us, *talisman_window_us] {
+        crate::gear::validation::validate_cast_deadline(ctx, duration)?;
+    }
+    Ok(())
+}
 pub(crate) mod projection;
 use crate::runtime_api::{CastContext, DamageContext, HitModifiers};
 use crate::simulation::metadata::InputActionRole;

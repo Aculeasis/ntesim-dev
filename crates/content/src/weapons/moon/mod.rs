@@ -1,6 +1,3 @@
-mod config;
-pub(crate) use config::validate_config;
-pub(crate) mod projection;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext, HitModifiers};
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};

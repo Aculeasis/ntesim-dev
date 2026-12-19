@@ -1,5 +1,3 @@
-mod config;
-pub(crate) use config::validate_config;
 pub(crate) mod projection;
 
 pub(crate) fn grant_time_shield_bonus(

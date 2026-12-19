@@ -1,6 +1,3 @@
-mod config;
-pub(crate) use config::validate_config;
-pub(crate) mod projection;
 use crate::runtime_api::{CastContext, HitModifiers};
 use crate::simulation::metadata::{DamageElement, PacketMetadata};
 use crate::simulation::{ExactFraction, GameActorConfig, GearProcConfig};

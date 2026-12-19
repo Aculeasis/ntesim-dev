@@ -1,5 +1,14 @@
-mod config;
-pub(crate) use config::{validate_config, validate_deadline};
+pub(crate) fn validate_deadline(
+    ctx: &crate::gear::validation::DeadlineContext<'_>,
+    duration_us: &u64,
+) -> Result<(), String> {
+    if ctx.action.input_role == Some(crate::simulation::metadata::InputActionRole::RedirectSkill) {
+        ctx.time_us
+            .checked_add(*duration_us)
+            .ok_or_else(|| format!("action {} Worldrain deadline overflow", ctx.action_index))?;
+    }
+    Ok(())
+}
 pub(crate) mod projection;
 use crate::runtime_api::{CastContext, HitModifiers};
 use crate::simulation::metadata::{DamageElement, InputActionRole, PacketMetadata};

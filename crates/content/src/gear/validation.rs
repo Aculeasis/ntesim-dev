@@ -1,6 +1,6 @@
 mod deadlines;
 use crate::execution::ExecutionLimits;
-use crate::simulation::{GameActorConfig, GearProcConfig};
+use crate::simulation::{ExactFraction, GameActorConfig, GearProcConfig};
 pub(crate) use deadlines::*;
 
 pub(crate) struct ConfigContext<'a> {
@@ -14,156 +14,67 @@ pub(crate) struct ProcValidation {
     pub duration_us: u64,
 }
 
-fn validate_proc(proc: &GearProcConfig, ctx: &ConfigContext<'_>) -> Result<ProcValidation, String> {
-    match proc {
-        GearProcConfig::DevilsBloodDamage { .. } => {
-            crate::sets::devils_blood::validate_config(proc, ctx)
+// Preserve validation order: equipped identity, ratios, then ordered scalar
+// checks. Deadline contributions are explicit: not every cooldown extends one.
+macro_rules! proc_validators {
+    (
+        weapons {
+            $($variant:ident { $($field:ident),* $(,)? } => {
+                $weapon:literal, $label:literal, $kind:literal;
+                [$($ratio:ident),* $(,)?]; $duration:expr;
+                $($invalid:expr => $message:literal;)*
+            })*
         }
-        GearProcConfig::DiabolosChaosIgnore { .. } => {
-            crate::sets::diabolos::validate_config(proc, ctx)
-        }
-        GearProcConfig::StreetBoxerCrit { .. } => {
-            crate::sets::street_boxer::validate_config(proc, ctx)
-        }
-        GearProcConfig::QuietManorMental { .. } => {
-            crate::sets::quiet_manor::validate_config(proc, ctx)
-        }
-        GearProcConfig::HpSuitMaxHp { .. } => crate::sets::hp_suit::validate_config(proc, ctx),
-        GearProcConfig::CrimsonAtk { .. } => crate::sets::crimson::validate_config(proc, ctx),
-        GearProcConfig::NorosAtk { .. } => crate::weapons::noros::validate_config(proc, ctx),
-        GearProcConfig::BopuDamage { .. } => crate::weapons::bopu::validate_config(proc, ctx),
-        GearProcConfig::GoldWool { .. } => crate::weapons::gold_wool::validate_config(proc, ctx),
-        GearProcConfig::MotorCandyAtk { .. } => {
-            crate::weapons::motor_candy::validate_config(proc, ctx)
-        }
-        GearProcConfig::ShadowCreedAtk { .. } => {
-            crate::sets::shadow_creed::validate_config(proc, ctx)
-        }
-        GearProcConfig::LostRadianceDefIgnore { .. } => {
-            crate::sets::lost_radiance::validate_config(proc, ctx)
-        }
-        GearProcConfig::KnightCandyCritDamage { .. } => {
-            crate::weapons::knight_candy::validate_config(proc, ctx)
-        }
-        GearProcConfig::OraoraBasicAttackDamage { .. } => {
-            crate::weapons::oraora::validate_config(proc, ctx)
-        }
-        GearProcConfig::BoxingCandyDamage { .. } => {
-            crate::weapons::boxing_candy::validate_config(proc, ctx)
-        }
-        GearProcConfig::ForgottenHpStats { .. } => {
-            crate::weapons::forgotten::validate_config(proc, ctx)
-        }
-        GearProcConfig::KoinoboriStats { .. } => {
-            crate::weapons::koinobori::validate_config(proc, ctx)
-        }
-        GearProcConfig::ApplianceDamage { .. } => {
-            crate::weapons::appliance::validate_config(proc, ctx)
-        }
-        GearProcConfig::ProkaryonDamage { .. } => {
-            crate::weapons::prokaryon::validate_config(proc, ctx)
-        }
-        GearProcConfig::PaperPlaneDamage { .. } => {
-            crate::weapons::paper_plane::validate_config(proc, ctx)
-        }
-        GearProcConfig::WorldrainDamage { .. } => {
-            crate::weapons::worldrain::validate_config(proc, ctx)
-        }
-        GearProcConfig::ButterflyDamage { .. } => {
-            crate::weapons::butterfly::validate_config(proc, ctx)
-        }
-        GearProcConfig::MamenFons { .. } => crate::weapons::mamen::validate_config(proc, ctx),
-        GearProcConfig::KiteAtk { .. } => crate::weapons::kite::validate_config(proc, ctx),
-        GearProcConfig::WhaleAtk { .. } => crate::weapons::whale::validate_config(proc, ctx),
-        GearProcConfig::CrowbarBreak { .. } => crate::weapons::crowbar::validate_config(proc, ctx),
-        GearProcConfig::NestBirdGaze { .. } => {
-            crate::weapons::nest_bird::validate_config(proc, ctx)
-        }
-        GearProcConfig::JiaojuanBreak { .. } => {
-            crate::weapons::jiaojuan::validate_config(proc, ctx)
-        }
-        GearProcConfig::SnowmanShieldAtk { .. } => {
-            crate::weapons::snowman::validate_config(proc, ctx)
-        }
-        GearProcConfig::YurenHp { .. } => crate::weapons::yuren::validate_config(proc, ctx),
-        GearProcConfig::TuansanlangTeam { .. } => {
-            crate::weapons::tuansanlang::validate_config(proc, ctx)
-        }
-        GearProcConfig::YaodaoParry { .. } => crate::weapons::yaodao::validate_config(proc, ctx),
-        GearProcConfig::ThiefCandyDodge { .. } => {
-            crate::weapons::thief_candy::validate_config(proc, ctx)
-        }
-        GearProcConfig::DustbinBreak { .. } => crate::weapons::dustbin::validate_config(proc, ctx),
-        GearProcConfig::PoliceRatBoss { .. } => {
-            crate::weapons::police_rat::validate_config(proc, ctx)
-        }
-        GearProcConfig::RoseThorn { .. } => crate::weapons::rose::validate_config(proc, ctx),
-        GearProcConfig::TigerTallyAtk { .. } => {
-            crate::weapons::tiger_tally::validate_config(proc, ctx)
-        }
-        GearProcConfig::Nakupeda { .. } => crate::weapons::nakupeda::validate_config(proc, ctx),
-        GearProcConfig::BlackBookBreak { .. } => {
-            crate::weapons::black_book::validate_config(proc, ctx)
-        }
-        GearProcConfig::JingmotingyuanCrit { .. } => {
-            crate::weapons::jingmotingyuan::validate_config(proc, ctx)
-        }
-        GearProcConfig::RishiAtk { .. } => crate::weapons::rishi::validate_config(proc, ctx),
-        GearProcConfig::Twinbirds { .. } => crate::weapons::twinbirds::validate_config(proc, ctx),
-        GearProcConfig::EternalWaltz { .. } => {
-            crate::weapons::eternal_waltz::validate_config(proc, ctx)
-        }
-        GearProcConfig::CastleHealingBonus { .. } => {
-            crate::weapons::castle::validate_config(proc, ctx)
-        }
-        GearProcConfig::WrongGate { .. } => crate::weapons::wrong_gate::validate_config(proc, ctx),
-        GearProcConfig::RagingFlames { .. } => {
-            crate::weapons::raging_flames::validate_config(proc, ctx)
-        }
-        GearProcConfig::LunarPhase { .. } => crate::weapons::lunarphase::validate_config(proc, ctx),
-        GearProcConfig::DemonBlade { .. } => {
-            crate::weapons::demon_blade::validate_config(proc, ctx)
-        }
-        GearProcConfig::Moon { .. } => crate::weapons::moon::validate_config(proc, ctx),
-        GearProcConfig::FarSideMoon { .. } => {
-            crate::weapons::far_side_moon::validate_config(proc, ctx)
-        }
-        GearProcConfig::BlastCandyAtk { .. } => {
-            crate::weapons::blast_candy::validate_config(proc, ctx)
-        }
-        GearProcConfig::ChargeEfficiency { .. } => {
-            crate::gear::charge_efficiency::validate_config(proc, ctx)
-        }
-        GearProcConfig::SpeedyHedgehogTeamAtk { .. } => {
-            crate::sets::speedy_hedgehog::validate_config(proc, ctx)
-        }
-        GearProcConfig::MindRoyaleEnergy { .. } => {
-            crate::weapons::mind_royale::validate_config(proc, ctx)
-        }
-        GearProcConfig::FirefliesCritDamage { .. } => {
-            crate::sets::fireflies::validate_config(proc, ctx)
-        }
-        GearProcConfig::GoodBoyTeamAtk { .. } => {
-            crate::weapons::good_boy::validate_config(proc, ctx)
-        }
-        GearProcConfig::GoldRecord { .. } => {
-            crate::weapons::gold_record::validate_config(proc, ctx)
-        }
-        GearProcConfig::MarchingBeyondTime { .. } => {
-            crate::weapons::marching_beyond_time::validate_config(proc, ctx)
-        }
-        GearProcConfig::BeHappy { .. } => crate::weapons::be_happy::validate_config(proc, ctx),
-        GearProcConfig::BitterCake { .. } => crate::weapons::bittercake::validate_config(proc, ctx),
-        GearProcConfig::SpiderTeamAtk { .. } => crate::weapons::spider::validate_config(proc, ctx),
-        GearProcConfig::BitGame { .. } => crate::weapons::bit_game::validate_config(proc, ctx),
-        GearProcConfig::EchoesOnHold { .. } => {
-            crate::weapons::echoes_on_hold::validate_config(proc, ctx)
-        }
-        GearProcConfig::DottedHorizon { .. } => {
-            crate::weapons::dotted_horizon::validate_config(proc, ctx)
+        custom { $($custom:ident => $validator:path;)* }
+    ) => {
+        pub(crate) fn validate_proc(
+            proc: &GearProcConfig,
+            ctx: &ConfigContext<'_>,
+        ) -> Result<ProcValidation, String> {
+            match proc {
+                $(GearProcConfig::$variant { $($field),* } => {
+                    if !ctx.actor.weapon_id.eq_ignore_ascii_case($weapon) {
+                        return Err(format!(
+                            "actor {} {} proc requires equipped {}",
+                            ctx.actor_index, $label, $weapon,
+                        ));
+                    }
+                    $(ExactFraction::from_ratio(*$ratio)?;)*
+                    $(if $invalid {
+                        return Err($message.into());
+                    })*
+                    Ok(ProcValidation { kind: $kind, duration_us: $duration })
+                })*
+                $(GearProcConfig::$custom { .. } => $validator(proc, ctx),)*
+            }
         }
     }
 }
+
+crate::weapons::validation::with_weapon_validators!(proc_validators, {
+    DevilsBloodDamage => crate::sets::devils_blood::validate_config;
+    DiabolosChaosIgnore => crate::sets::diabolos::validate_config;
+    StreetBoxerCrit => crate::sets::street_boxer::validate_config;
+    QuietManorMental => crate::sets::quiet_manor::validate_config;
+    HpSuitMaxHp => crate::sets::hp_suit::validate_config;
+    CrimsonAtk => crate::sets::crimson::validate_config;
+    ShadowCreedAtk => crate::sets::shadow_creed::validate_config;
+    LostRadianceDefIgnore => crate::sets::lost_radiance::validate_config;
+    ChargeEfficiency => crate::gear::charge_efficiency::validate_config;
+    SpeedyHedgehogTeamAtk => crate::sets::speedy_hedgehog::validate_config;
+    FirefliesCritDamage => crate::sets::fireflies::validate_config;
+    BoxingCandyDamage => crate::weapons::boxing_candy::validate_config;
+    EchoesOnHold => crate::weapons::echoes_on_hold::validate_config;
+    DottedHorizon => crate::weapons::dotted_horizon::validate_config;
+    GoodBoyTeamAtk => crate::weapons::good_boy::validate_config;
+    MamenFons => crate::weapons::mamen::validate_config;
+    MindRoyaleEnergy => crate::weapons::mind_royale::validate_config;
+    Nakupeda => crate::weapons::nakupeda::validate_config;
+    NestBirdGaze => crate::weapons::nest_bird::validate_config;
+    RishiAtk => crate::weapons::rishi::validate_config;
+    TuansanlangTeam => crate::weapons::tuansanlang::validate_config;
+    YaodaoParry => crate::weapons::yaodao::validate_config;
+});
 
 pub(crate) fn validate_config(
     actor: &GameActorConfig,

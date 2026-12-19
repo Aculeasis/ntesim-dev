@@ -1,6 +1,15 @@
-mod config;
-pub(crate) use config::{validate_config, validate_deadline};
-pub(crate) mod projection;
+pub(crate) fn validate_deadline(
+    ctx: &crate::gear::validation::DeadlineContext<'_>,
+    duration_us: &u64,
+) -> Result<(), String> {
+    let t = ctx.time_us;
+    let hit_delay_us = ctx.hit_delay_us;
+    let i = ctx.action_index;
+    t.checked_add(hit_delay_us)
+        .and_then(|hit_t| hit_t.checked_add((*duration_us).max(COOLDOWN_US)))
+        .ok_or_else(|| format!("action {i} gear proc deadline overflow"))?;
+    Ok(())
+}
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::GearProcConfig;

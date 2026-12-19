@@ -1,5 +1,10 @@
-mod config;
-pub(crate) use config::{validate_config, validate_deadline};
+pub(crate) fn validate_deadline(
+    ctx: &crate::gear::validation::DeadlineContext<'_>,
+    duration_us: &u64,
+    cooldown_us: &u64,
+) -> Result<(), String> {
+    crate::gear::validation::validate_delivery_deadline(ctx, (*duration_us).max(*cooldown_us))
+}
 pub(crate) mod projection;
 use crate::simulation::state::{TimedBuffDeclaration, apply_timed_buff};
 use crate::simulation::{ExactFraction, GearProcConfig};

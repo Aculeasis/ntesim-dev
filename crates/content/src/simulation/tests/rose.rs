@@ -112,7 +112,7 @@ fn rose_validate_config_rejects_bad_proc() {
         actor_index: 0,
         limits: &limits,
     };
-    match crate::weapons::rose::validate_config(&t1_proc(), &bad_ctx) {
+    match crate::gear::validation::validate_proc(&t1_proc(), &bad_ctx) {
         Err(err) => assert!(err.contains("fork_Rose"), "unexpected error: {err}"),
         Ok(_) => panic!("wrong weapon id should reject"),
     }
@@ -135,7 +135,7 @@ fn rose_validate_config_rejects_bad_proc() {
         duration_us: 0,
         broken_extension_us: 3_000_000,
     };
-    match crate::weapons::rose::validate_config(&zero_duration, &good_ctx) {
+    match crate::gear::validation::validate_proc(&zero_duration, &good_ctx) {
         Err(err) => assert!(err.contains("positive"), "unexpected error: {err}"),
         Ok(_) => panic!("zero duration should reject"),
     }
@@ -151,11 +151,11 @@ fn rose_validate_config_rejects_bad_proc() {
         duration_us: 3_000_000,
         broken_extension_us: 0,
     };
-    match crate::weapons::rose::validate_config(&zero_extension, &good_ctx) {
+    match crate::gear::validation::validate_proc(&zero_extension, &good_ctx) {
         Err(err) => assert!(err.contains("positive"), "unexpected error: {err}"),
         Ok(_) => panic!("zero Broken extension should reject"),
     }
-    assert!(crate::weapons::rose::validate_config(&t1_proc(), &good_ctx).is_ok());
+    assert!(crate::gear::validation::validate_proc(&t1_proc(), &good_ctx).is_ok());
 }
 
 fn scenario_request() -> GameScenarioRequest {

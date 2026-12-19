@@ -51,27 +51,12 @@ fn burst(timestamp_us: u64, level: u32) -> GameActionCommand {
 }
 
 fn request() -> GameScenarioRequest {
-    let mut req = sample_s1_request();
-    req.actors[0].character_id = "character:1039".into();
-    req.actors[0].weapon_id.clear();
-    req.actors[0].gear_procs.clear();
-    req.actors[0].set_id = None;
-    req.actors[0].talent_levels = Some([1; 3]);
-    req.actors[0].character_max_level = Some(80);
-    req.actors[0].character_level = 80;
-    req.actors[0].static_stats.base_atk = 1000;
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    req.actors[0].static_stats.elemental_bonus = Ratio::zero();
+    let mut req = super::support::action_request("character:1039", action(0));
     req.actors[0].static_stats.elemental_bonuses.clear();
     req.actors[0].initial_hp = 10_000;
     req.actors[0].initial_hp_max = 10_000;
     req.actors[0].initial_energy = 120;
     req.actors[0].energy_capacity = 120;
-    req.targets[0].resistance = Ratio::zero();
-    req.actions = vec![action(0)];
     req
 }
 

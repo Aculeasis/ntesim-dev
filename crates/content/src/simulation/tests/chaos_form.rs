@@ -1,6 +1,6 @@
 use super::*;
 use crate::simulation::tests::support::make_action;
-use serde_json::{Value, json};
+use serde_json::json;
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::chaos_clock::request(targets);
@@ -20,16 +20,8 @@ pub(super) fn request(targets: usize) -> GameScenarioRequest {
 use super::chaos_actions::normal;
 
 use super::chaos_actions::crime;
+use super::support::trace_times as times;
 use crate::simulation::tests::support::run_json as run;
-fn times(report: &Value, kind: &str) -> Vec<u64> {
-    report["trace"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|event| event["event_kind"] == kind)
-        .map(|event| event["time_us"].as_u64().unwrap())
-        .collect()
-}
 
 #[test]
 fn chaos_primary_form_has_sixty_world_ticks_and_final_endpoint_precedes_form_cleanup() {

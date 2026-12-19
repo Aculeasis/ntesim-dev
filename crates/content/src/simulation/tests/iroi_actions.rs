@@ -29,31 +29,8 @@ fn ivory_fixture(req: &mut GameScenarioRequest) {
 use crate::simulation::tests::support::make_action;
 
 fn request() -> GameScenarioRequest {
-    let mut req = sample_s1_request();
+    let mut req = super::support::action_request("character:1075", normal(0));
     req.action_timing = GameActionTiming::Source;
-    req.actors[0].character_id = "character:1075".into();
-    req.actors[0].weapon_id.clear();
-    req.actors[0].gear_procs.clear();
-    req.actors[0].set_id = None;
-    req.actors[0].talent_levels = Some([1; 3]);
-    req.actors[0].character_max_level = Some(80);
-    req.actors[0].character_level = 80;
-    req.actors[0].static_stats.base_atk = 1000;
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-    req.targets[0].resistance = Ratio::zero();
-    req.targets[0].level = 80;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Oneiroi_Melee",
-        "GE_Player_Oneiroi_Melee1_Damage",
-        0,
-        0,
-    )];
     req
 }
 

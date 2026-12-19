@@ -1,6 +1,22 @@
-mod config;
-pub(crate) use config::{validate_config, validate_deadline};
-pub(crate) mod projection;
+pub(crate) fn validate_deadline(
+    ctx: &crate::gear::validation::DeadlineContext<'_>,
+    duration_us: &u64,
+) -> Result<(), String> {
+    let action = ctx.action;
+    let t = ctx.time_us;
+    let i = ctx.action_index;
+    if matches!(
+        action.input_role,
+        Some(
+            crate::simulation::metadata::InputActionRole::RedirectSkill
+                | crate::simulation::metadata::InputActionRole::Ultimate
+        )
+    ) {
+        t.checked_add(*duration_us)
+            .ok_or_else(|| format!("action {i} gear proc deadline overflow"))?;
+    }
+    Ok(())
+}
 use crate::runtime_api::{CastContext, HitModifiers};
 use crate::simulation::metadata::{DamageElement, InputActionRole, PacketMetadata};
 use crate::simulation::{ExactFraction, GameActorConfig, GameEventPayload, GearProcConfig};

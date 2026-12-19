@@ -194,7 +194,7 @@ fn tiger_tally_config_rejects_invalid() {
         actor_index: 0,
         limits: &limits,
     };
-    let validation = crate::weapons::tiger_tally::validate_config(&t1_proc(), &ctx).unwrap();
+    let validation = crate::gear::validation::validate_proc(&t1_proc(), &ctx).unwrap();
     assert_eq!(validation.kind, "tiger_tally");
     assert_eq!(validation.duration_us, 15_000_000);
 
@@ -206,7 +206,7 @@ fn tiger_tally_config_rejects_invalid() {
         limits: &limits,
     };
     assert!(
-        crate::weapons::tiger_tally::validate_config(&t1_proc(), &ctx)
+        crate::gear::validation::validate_proc(&t1_proc(), &ctx)
             .err()
             .expect("expected weapon mismatch rejection")
             .contains("weapon:fork_TigerTally")
@@ -235,7 +235,7 @@ fn tiger_tally_config_rejects_invalid() {
         limits: &limits,
     };
     assert!(
-        crate::weapons::tiger_tally::validate_config(&zero_duration, &ctx)
+        crate::gear::validation::validate_proc(&zero_duration, &ctx)
             .err()
             .expect("expected zero duration rejection")
             .contains("positive durations")
@@ -257,7 +257,7 @@ fn tiger_tally_config_rejects_invalid() {
         },
         boss_damage_duration_us: 10_000_000,
     };
-    assert!(crate::weapons::tiger_tally::validate_config(&bad_ratio, &ctx).is_err());
+    assert!(crate::gear::validation::validate_proc(&bad_ratio, &ctx).is_err());
 }
 
 fn atk_request() -> GameScenarioRequest {
