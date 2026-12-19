@@ -97,10 +97,10 @@ pub use model::{
     SourceFixedDamageAssumption, SourcePeriodicDamageAssumption, SourceScenarioAssumptions,
 };
 pub use runtime::{
-    BorrowedGameScenarioReport, CompletedSourceTrial, PreparedGameProgram, PreparedGameScenario,
-    PreparedSourceScenario, SourceBoundary, SourceCheckpoint, SourceControlReport,
-    SourceTrialOutcome, run_compiled_source, run_game_program_report, run_game_scenario,
-    run_game_scenario_report, run_source,
+    BorrowedGameScenarioReport, CompletedSourceTrial, FlattenedScript, PreparedGameProgram,
+    PreparedGameScenario, PreparedSourceScenario, SourceBoundary, SourceCheckpoint,
+    SourceControlReport, SourceTrialOutcome, run_compiled_source, run_game_program_report,
+    run_game_scenario, run_game_scenario_report, run_source,
 };
 pub use validation::validate_game_request;
 pub(crate) use validation::validate_target_break_profile;

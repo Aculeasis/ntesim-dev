@@ -158,7 +158,7 @@ pub(crate) fn run_json(req: &GameScenarioRequest) -> Value {
     run_game_scenario(req, &ExecutionLimits::default()).unwrap()
 }
 
-fn prepare_source(source: &str) -> PreparedSourceScenario {
+pub(crate) fn prepare_source(source: &str) -> PreparedSourceScenario {
     PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap()
 }
 

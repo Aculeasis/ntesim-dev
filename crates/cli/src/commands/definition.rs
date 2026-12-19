@@ -114,6 +114,19 @@ pub(crate) enum CliCommand {
         #[arg(value_name = "output")]
         output: String,
     },
+    /// Export and verify a concrete single-seed rotation as a standalone NTE script
+    FlattenScript {
+        #[arg(value_name = "source")]
+        source: String,
+        #[arg(value_name = "output")]
+        output: String,
+        /// Override the authored seed (nonnegative safe integer)
+        #[arg(long, allow_negative_numbers = true, value_name = "SEED")]
+        seed: Option<String>,
+        /// Omit per-input timestamp and source-location comments
+        #[arg(long)]
+        no_timing_comments: bool,
+    },
     /// Reconcile a saved report.json against source execution and native replay
     ReplayScript {
         #[arg(value_name = "input")]

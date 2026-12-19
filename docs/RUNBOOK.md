@@ -52,6 +52,17 @@ Use a new directory. Export writes `report.json`, `manifest.json` and [seven CSV
 
 A compile failure creates no directory. Partial exports exit 2. Replay verifies identities, the full source rerun and native replay. Exit 0 means the saved outcome reconciled, even for an incomplete trial. Inspect `success` and `execution_completed`.
 
+### Concrete rotation scripts
+
+```sh
+target/debug/ntesim flatten-script presets/native/live-control.nte cache/live-control-linear.nte --seed 42
+target/debug/ntesim run-script cache/live-control-linear.nte
+```
+
+`flatten-script SOURCE OUTPUT [--seed SEED] [--no-timing-comments]` exports one concrete rotation without variables, branches or loops. Omission uses the authored seed; `--no-timing-comments` omits per-input time/source comments.
+
+The output is verified by a same-engine rerun matching commands, timing, RNG, final state and termination. Existing files are refused; both scripts are limited to 4 MiB. Verified admission failures exit 2; other failed/incomplete runs or mismatches create no output.
+
 ### Search and checkpoints
 
 `target/debug/ntesim search-scripts examples/native-source-search.json` ranks 1–64 authored candidates by `mean_damage` or `mean_dps`, minimizing or maximizing. Paths are relative to the request. Ties keep authored order. Only candidates eligible on every seed rank. `complete` means all trials ran. `success` also requires every candidate to qualify.

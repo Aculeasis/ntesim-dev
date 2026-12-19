@@ -83,6 +83,11 @@ impl From<i64> for ExactNumber {
 }
 
 impl ExactNumber {
+    /// Exact DSL expression, never a floating-point presentation conversion.
+    pub(crate) fn script_literal(&self) -> String {
+        self.0.to_string()
+    }
+
     pub(crate) fn from_unsigned(value: u64) -> Self {
         Self(BigRational::from_integer(value.into()))
     }

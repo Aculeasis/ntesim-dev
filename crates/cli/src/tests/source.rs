@@ -140,6 +140,101 @@ fn cli_exports_lossless_reports_and_replays_relocated_complete_and_failed_prefix
 }
 
 #[test]
+fn cli_flatten_writes_only_verified_new_scripts_with_authored_or_overridden_seed() {
+    let directory = workspace("flatten");
+    let input = directory.join("input.nte");
+    let original = "options stop=victory seed=71;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        target hp=100000000 def=0 resist%=0; active mint;
+        let count=2; repeat count {mint attack;}";
+    std::fs::write(&input, original).unwrap();
+    for (name, args, seed, timing_comments) in [
+        ("authored.nte", vec![], 71, true),
+        ("override.nte", vec!["--seed".into(), "42".into()], 42, true),
+        ("joined.nte", vec!["--seed=42".into()], 42, true),
+        ("plain.nte", vec!["--no-timing-comments".into()], 71, false),
+        (
+            "plain-override.nte",
+            vec!["--seed=42".into(), "--no-timing-comments".into()],
+            42,
+            false,
+        ),
+    ] {
+        let output = directory.join(name);
+        let mut command = vec![
+            "flatten-script".into(),
+            input.to_str().unwrap().into(),
+            output.to_str().unwrap().into(),
+        ];
+        command.extend(args);
+        let (verification, complete) = execute(&command).unwrap();
+        assert!(complete);
+        assert_eq!(verification["verified"], true);
+        assert_eq!(verification["seed"], seed);
+        let bytes = std::fs::read(&output).unwrap();
+        let text = std::str::from_utf8(&bytes).unwrap();
+        assert_eq!(text.contains("# at="), timing_comments);
+        assert!(text.contains("# engine="));
+        assert_eq!(
+            verification["flattened_sha256"],
+            ntesim_contracts::sha256(&bytes)
+        );
+        assert!(execute(&command).is_err());
+        assert_eq!(std::fs::read(&output).unwrap(), bytes);
+        // A generated script uses the ordinary CLI and needs no original source.
+        let moved = directory.join(&format!("relocated-{name}"));
+        std::fs::rename(&output, &moved).unwrap();
+        let (rerun, complete) =
+            execute(&["run-script".into(), moved.to_str().unwrap().into()]).unwrap();
+        assert!(complete);
+        assert_eq!(rerun["execution"]["report"]["seed"], seed);
+    }
+    for args in [
+        vec!["--seed", "-1"],
+        vec!["--seed=-1"],
+        vec!["--seed=9007199254740992"],
+        vec!["--seed=0.5"],
+    ] {
+        let output = directory.join("invalid-seed.nte");
+        let mut command = vec![
+            "flatten-script".into(),
+            input.to_str().unwrap().into(),
+            output.to_str().unwrap().into(),
+        ];
+        command.extend(args.into_iter().map(str::to_owned));
+        assert!(execute(&command).is_err());
+        assert!(!output.exists());
+    }
+    std::fs::write(
+        &input,
+        original.replace("let count=2; repeat count {mint attack;}", "mint burst;"),
+    )
+    .unwrap();
+    let failed = directory.join("rejected.nte");
+    let (verification, complete) = execute(&[
+        "flatten-script".into(),
+        input.to_str().unwrap().into(),
+        failed.to_str().unwrap().into(),
+    ])
+    .unwrap();
+    assert!(!complete);
+    assert_eq!(verification["verified"], true);
+    assert_eq!(verification["success"], false);
+    assert!(failed.exists());
+    std::fs::write(&input, original.replace("let count=2;", "let count=1/0;")).unwrap();
+    let invalid = directory.join("invalid.nte");
+    assert!(
+        execute(&[
+            "flatten-script".into(),
+            input.to_str().unwrap().into(),
+            invalid.to_str().unwrap().into(),
+        ])
+        .is_err()
+    );
+    assert!(!invalid.exists());
+}
+
+#[test]
 fn cli_source_experiments_read_native_scripts_and_preserve_rejections() {
     let directory = workspace("experiment");
     let request_path = directory.join("seeds.json");

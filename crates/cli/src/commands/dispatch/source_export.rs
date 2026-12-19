@@ -50,6 +50,49 @@ fn write_bundle(output: &str, export: &SourceReportExport) -> Result<Value, Stri
 
 pub(super) fn dispatch(command: &CliCommand) -> Result<Option<(Value, bool)>, String> {
     match command {
+        CliCommand::FlattenScript {
+            source,
+            output,
+            seed,
+            no_timing_comments,
+        } => {
+            if Path::new(output)
+                .try_exists()
+                .map_err(|e| format!("{output}: {e}"))?
+            {
+                return Err(format!("{output}: destination already exists"));
+            }
+            let source = read_bounded_utf8(source, MAX_SOURCE_BYTES)?;
+            let program = ntesim_content::simulation::PreparedSourceScenario::new(
+                &source,
+                Default::default(),
+                &Default::default(),
+            )
+            .map_err(|diagnostics| format!("Invalid source: {diagnostics:?}"))?;
+            let seed = seed
+                .as_ref()
+                .map(|seed| {
+                    seed.parse::<u64>()
+                        .ok()
+                        .filter(|seed| *seed <= ntesim_contracts::MAX_SAFE_INTEGER)
+                        .ok_or_else(|| "Seed must be a nonnegative safe integer.".to_string())
+                })
+                .transpose()?
+                .unwrap_or_else(|| program.seed());
+            let flattened = program.flatten(seed, !no_timing_comments)?;
+            let complete =
+                flattened.verification.success && flattened.verification.execution_completed;
+            OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(output)
+                .and_then(|mut file| file.write_all(flattened.source.as_bytes()))
+                .map_err(|e| format!("{output}: {e}"))?;
+            Ok(Some((
+                serde_json::to_value(flattened.verification).map_err(|e| e.to_string())?,
+                complete,
+            )))
+        }
         CliCommand::ExportScript { source, output } => {
             let source = read_bounded_utf8(source, MAX_SOURCE_BYTES)?;
             let response = ntesim_content::simulation::run_source(

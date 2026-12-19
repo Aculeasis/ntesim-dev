@@ -18,7 +18,7 @@ mod stopping;
 mod time;
 pub use batch::{CompletedSourceTrial, SourceTrialOutcome};
 pub use source::{
-    PreparedSourceScenario, SourceBoundary, SourceCheckpoint, SourceControlReport,
+    FlattenedScript, PreparedSourceScenario, SourceBoundary, SourceCheckpoint, SourceControlReport,
     run_compiled_source, run_source,
 };
 

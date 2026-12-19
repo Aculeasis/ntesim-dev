@@ -18,6 +18,8 @@ use crate::simulation::{
 
 mod actions;
 mod diagnostics;
+mod flatten;
+pub use flatten::FlattenedScript;
 mod lifecycle;
 pub use lifecycle::{SourceBoundary, SourceCheckpoint, SourceControlReport};
 mod observation;
@@ -410,6 +412,18 @@ impl PreparedSourceScenario {
         count: u64,
         mut cancel: impl FnMut(SourceBoundary) -> Result<bool, String>,
     ) -> Result<(Trial<'_>, Option<SourceCheckpoint>), String> {
+        self.execute_trial_with_hook(seed, resume, recording, count, &mut cancel, |_, _| Ok(()))
+    }
+
+    fn execute_trial_with_hook(
+        &self,
+        seed: u64,
+        resume: Option<&SourceCheckpoint>,
+        recording: Recording,
+        count: u64,
+        mut cancel: impl FnMut(SourceBoundary) -> Result<bool, String>,
+        mut before_input: impl FnMut(&mut Trial<'_>, &Occurrence<'_>) -> Result<(), String>,
+    ) -> Result<(Trial<'_>, Option<SourceCheckpoint>), String> {
         let record_timeline = !matches!(recording, Recording::Batch);
         if let Some(checkpoint) = resume {
             checkpoint.validate(self, seed)?;
@@ -472,22 +486,25 @@ impl PreparedSourceScenario {
         let mut verified = resume.is_none();
         let mut checkpoint = None;
         if trial.execution.success && trial.execution.execution_completed {
-            trial.execute(&mut |trial| {
-                if let Some(saved) = resume.filter(|_| !verified) {
-                    if trial.occurrences.len() < saved.completed_inputs {
+            trial.execute(
+                &mut |trial| {
+                    if let Some(saved) = resume.filter(|_| !verified) {
+                        if trial.occurrences.len() < saved.completed_inputs {
+                            return Ok(false);
+                        }
+                        if trial.boundary_digest()? != saved.prefix_sha256 {
+                            return Err("Source checkpoint prefix mismatch.".into());
+                        }
+                        verified = true;
+                    }
+                    if !cancel(trial.boundary())? {
                         return Ok(false);
                     }
-                    if trial.boundary_digest()? != saved.prefix_sha256 {
-                        return Err("Source checkpoint prefix mismatch.".into());
-                    }
-                    verified = true;
-                }
-                if !cancel(trial.boundary())? {
-                    return Ok(false);
-                }
-                checkpoint = Some(SourceCheckpoint::capture(trial, seed)?);
-                Ok(true)
-            })?;
+                    checkpoint = Some(SourceCheckpoint::capture(trial, seed)?);
+                    Ok(true)
+                },
+                &mut before_input,
+            )?;
         }
         if !verified {
             return Err("Source checkpoint boundary was not reached.".into());
@@ -541,6 +558,7 @@ impl Trial<'_> {
     fn execute(
         &mut self,
         boundary: &mut impl FnMut(&Self) -> Result<bool, String>,
+        before_input: &mut impl FnMut(&mut Self, &Occurrence<'_>) -> Result<(), String>,
     ) -> Result<(), String> {
         let mut rotation = Rotation::new(
             &self.program.config.rotation,
@@ -598,6 +616,7 @@ impl Trial<'_> {
                 command_indices: Vec::new(),
             };
             self.current_occurrence = Some(record);
+            before_input(self, &occurrence)?;
             let first_command = self.request.actions.len();
             self.failure_code = DiagnosticCode::Evaluation;
             if let Err(message) = self.input(&occurrence, &rotation) {
