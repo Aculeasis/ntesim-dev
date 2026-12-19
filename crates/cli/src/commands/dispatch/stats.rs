@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::fs;
 
 pub(crate) fn dispatch_package_and_stats(
-    cmd: &CliCommand<'_>,
+    cmd: &CliCommand,
 ) -> Result<Option<(Value, bool)>, String> {
     match cmd {
         CliCommand::StudioBuildCatalog => Ok(Some((studio_build_catalog()?, true))),

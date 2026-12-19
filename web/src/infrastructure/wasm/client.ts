@@ -145,18 +145,6 @@ export class NtesimWasm {
   parseOptionInput(name: string, text: string): OptionValue {
     return this.invoke<OptionValue>('parse_option_input', { name, text }).data;
   }
-  simulateRotation(fixture: unknown, rotation: string, seed?: number | bigint) {
-    return this.runtime.simulateRotation(fixture, rotation, seed);
-  }
-  runBatch(scenario: unknown, request: unknown) {
-    return this.runtime.runBatch(scenario, request);
-  }
-  verifyTabular(cases?: unknown[]) {
-    return this.runtime.verifyTabular(cases);
-  }
-  enumerateCompositions(variantsCsv?: string) {
-    return this.runtime.enumerateCompositions(variantsCsv);
-  }
   invoke<T = unknown>(action: string, payload: unknown) {
     return this.runtime.invoke<T>(action, payload);
   }

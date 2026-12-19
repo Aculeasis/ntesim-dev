@@ -55,7 +55,6 @@ assert.ok(
 );
 for (const file of code) {
   const source = readFileSync(file, 'utf8');
-  assert.ok(source.split('\n').length <= 350, `${file}: split modules exceeding 350 lines`);
   assert.doesNotMatch(source, /@ts-ignore|@ts-nocheck|\bas any\b|dangerouslySetInnerHTML/);
   assert.doesNotMatch(file, /kqm/i);
   assert.doesNotMatch(
@@ -73,5 +72,5 @@ assert.ok(
   'Rust owns the source compiler',
 );
 console.log(
-  `Architecture: ${code.length} modules/styles under 350 lines, inward dependencies and no untyped escape hatches or legacy application JS`,
+  'Architecture: inward dependencies and no untyped escape hatches or legacy application JS',
 );

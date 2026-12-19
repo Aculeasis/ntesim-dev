@@ -1,4 +1,5 @@
 use super::*;
+use crate::characters::mint::clock::secondary::PLUNGE_PACKET;
 use crate::simulation::tests::support::formula_damage_total;
 
 fn scenario() -> GameScenarioRequest {
@@ -39,7 +40,7 @@ fn plunge(req: &mut GameScenarioRequest, time: u64, height: Ratio) {
         damage_effect_id, ..
     } = &mut cmd
     {
-        *damage_effect_id = crate::characters::mint::plunge::PACKET.into();
+        *damage_effect_id = PLUNGE_PACKET.into();
     }
     req.plunge_inputs.insert(
         req.actions.len(),
@@ -196,7 +197,7 @@ fn mint_secondary_jump_landing_and_two_height_endpoints_preserve_one_plunge_per_
     req.actions.push(input(816850, PlayerInput::Jump, false));
     plunge(&mut req, 816850, Ratio::one());
     let report = run(&req);
-    let landings = hits(&report, crate::characters::mint::plunge::PACKET);
+    let landings = hits(&report, PLUNGE_PACKET);
     assert_eq!(landings.len(), 2);
     assert_eq!(
         (
@@ -428,10 +429,7 @@ fn mint_secondary_landing_prefix_can_hold_and_interruptions_clear_both_flight_ro
     );
     req.actions.push(action(3000000, "GA_Mint019_Melee"));
     let report = run(&req);
-    assert_eq!(
-        hits(&report, crate::characters::mint::plunge::PACKET)[0]["time_us"],
-        564514
-    );
+    assert_eq!(hits(&report, PLUNGE_PACKET)[0]["time_us"], 564514);
     assert_eq!(hits(&report, "GE_Player_Mint_Evade1_Damage").len(), 2);
     assert_eq!(
         serde_json::json!(formula_damage_total(&report)),
@@ -455,7 +453,7 @@ fn mint_secondary_landing_prefix_can_hold_and_interruptions_clear_both_flight_ro
             report["interrupt_receipts"][0]["interrupted_command_index"],
             usize::from(during_plunge)
         );
-        assert!(hits(&report, crate::characters::mint::plunge::PACKET).is_empty());
+        assert!(hits(&report, PLUNGE_PACKET).is_empty());
         assert_eq!(
             hits(&report, "GE_Player_Mint_Skill1_Damage_New")[0]["time_us"],
             500178

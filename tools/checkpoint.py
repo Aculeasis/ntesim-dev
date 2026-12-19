@@ -217,7 +217,7 @@ def game_script_checks(root, changed, *, full):
     return [check(f"validate-script:{path}", [str(cli), "validate-script", path])
             for path in sorted(candidates)
             if path.startswith(("examples/", "presets/")) and path.endswith(".nte")
-            and not re.fullmatch(r"examples/synthetic-[^/]*\.nte", path) and (root / path).is_file()]
+            and (root / path).is_file()]
 
 
 def is_scenario_fixture(name):
@@ -266,7 +266,7 @@ def check_plan(root, changed, *, full=False, wasm_smoke=False):
     scenarios = any(name.startswith(("examples/", "presets/")) and not name.endswith(".md") for name in changed)
     # Check browser integration when its API or delivery boundary is affected.
     browser, wasm = browser_boundaries(changed, full=full, wasm_smoke=wasm_smoke)
-    parity = browser or any(name in ("tools/verify_wasm_parity.py", "tools/verification_engine.py") for name in changed)
+    parity = browser or "tools/verify_wasm_parity.py" in changed
     wasm = wasm or parity or "tools/wasm_bindings.py" in changed
     tooling = any(name.startswith(("tools/", "tests/", ".codex/", ".githooks/"))
                   or name == ".github/workflows/deploy-pages.yml"
@@ -316,7 +316,6 @@ def check_plan(root, changed, *, full=False, wasm_smoke=False):
     if browser:
         commands.append(check("web-types", ["node", "tools/web.mjs", "check"]))
     if parity:
-        commands.append(check("parity-inputs", ["python", "tools/verification_engine.py", "--prepare-batch-inputs"]))
         commands.append(check("native-wasm-parity", ["python", "tools/verify_wasm_parity.py", "--output",
                                                     "cache/verification/checkpoint-wasm-parity.json"]))
     if browser:
@@ -411,8 +410,6 @@ def artifact_inputs(root, item):
             names.append(native)
         if name != "native-build":
             names.extend(("target/wasm-bindgen/ntesim_wasm_bg.wasm", "target/wasm-bindgen/bindings.js"))
-    if name == "native-wasm-parity":
-        names.append("cache/reviews/q10-research-batch/pilot-request.json")
     if name in ("web-format", "web-types", "web-tests", "wasm-smoke"):
         modules = "cache/web/node_modules/"
         launcher = {"web-format": "prettier/bin/prettier.cjs", "web-types": "typescript/bin/tsc"}

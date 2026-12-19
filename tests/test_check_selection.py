@@ -18,14 +18,14 @@ class CheckSelectionTests(unittest.TestCase):
             (("docs/DEVELOPMENT.md",), {"local-links-and-formats"}, {"rust-tests", "web-tests"}),
             (("clippy.toml",), {"rust-quality"}, {"rust-tests", "native-build"}),
             (("tools/wasm_bindings.py",), {"wasm-smoke", "wasm-build"}, {"web-tests"}),
-            (("tools/verify_wasm_parity.py",), {"native-build", "wasm-build", "parity-inputs", "native-wasm-parity"}, {"web-tests"}),
+            (("tools/verify_wasm_parity.py",), {"native-build", "wasm-build", "native-wasm-parity"}, {"web-tests", "parity-inputs"}),
             (("tools/checkpoint.py",), {"python-tests"}, {"rust-quality", "web-tests"}),
             ((".github/workflows/deploy-pages.yml",), {"python-tests"}, {"rust-tests", "web-tests"}),
             (("tools/pages_deploy.py",), {"python-tests"}, {"rust-tests", "web-tests"}),
             (("tools/studio_build.py",), {"python-tests", "web-tests", "wasm-build"}, {"rust-tests"}),
             (("tools/verifier-paths.txt",), {"python-tests"}, {"rust-tests", "wasm-build", "web-tests"}),
-            (("crates/research/tests/fixtures/mint-variant.csv",), {"rust-tests"}, {"rust-format", "rust-quality", "wasm-build", "web-tests"}),
-            (("presets/research/variants.csv",), {"rust-tests", "native-build", "wasm-build", "wasm-smoke"}, {"web-tests", "native-wasm-parity"}),
+            (("crates/research/tests/fixtures/source-mean-overflow.json",), {"rust-tests"}, {"rust-format", "rust-quality", "wasm-build", "web-tests"}),
+            (("presets/research/recommended-gear.csv",), {"rust-tests", "native-build", "wasm-build", "wasm-smoke"}, {"web-tests", "native-wasm-parity"}),
             (("crates/content/src/simulation/tests/ordinary_hit_energy.rs",),
              {"rust-tests", "rust-quality", "rust-format"}, {"wasm-build"}),
             (("crates/content/src/characters/mint/kit.rs",),
@@ -105,15 +105,15 @@ class CheckSelectionTests(unittest.TestCase):
             self.assertLess(names.index(formatter), names.index("python-tests"))
             self.assertLess(names.index(formatter), names.index("rust-tests"))
 
-    def test_browser_checks_follow_their_build_and_batch_inputs(self):
+    def test_browser_parity_follows_builds_without_retired_batch_inputs(self):
         plan = checkpoint.check_plan(ROOT, ['web/src/App.tsx'])
         names = [item['name'] for item in plan]
         self.assertLess(names.index('wasm-build'), names.index('web-types'))
-        self.assertLess(names.index('web-types'), names.index('parity-inputs'))
-        self.assertLess(names.index('native-build'), names.index('parity-inputs'))
-        self.assertLess(names.index('parity-inputs'), names.index('native-wasm-parity'))
-        self.assertIn('cache/reviews/q10-research-batch/pilot-request.json',
-                      checkpoint.artifact_inputs(ROOT, checkpoint.check('native-wasm-parity', ['python'])))
+        for prerequisite in ('web-types', 'native-build', 'wasm-build'):
+            self.assertLess(names.index(prerequisite), names.index('native-wasm-parity'))
+        self.assertNotIn('parity-inputs', names)
+        self.assertFalse(any(path.startswith('cache/reviews/') for path in
+                             checkpoint.artifact_inputs(ROOT, checkpoint.check('native-wasm-parity', ['python']))))
 
     def test_milestone_smoke_is_bounded_and_full_browser_receipt_covers_it(self):
         path = "crates/content/src/characters/mint/kit.rs"
@@ -184,14 +184,14 @@ class CheckSelectionTests(unittest.TestCase):
     def test_dependency_scopes_keep_unknown_checks_uncached_and_include_new_paths(self):
         files = {name: {"sha256": name} for name in ("crates/core/src/lib.rs", "web/src/App.tsx",
                  "crates/cli/src/main.rs", "crates/wasm/src/lib.rs", ".cargo/config.toml", "tools/wasm_bindings.py",
-                 "docs/NTE_DSL.md", "data/package.json", "crates/research/tests/fixtures/mint-variant.csv", "presets/research/variants.csv", "README.md", "tools/checkpoint.py", "tools/browser_distribution.py", "tools/studio_teams.mts",
+                 "docs/NTE_DSL.md", "data/package.json", "crates/research/tests/fixtures/source-mean-overflow.json", "presets/research/recommended-gear.csv", "README.md", "tools/checkpoint.py", "tools/browser_distribution.py", "tools/studio_teams.mts",
                  "tools/native_distribution.py", "tools/studio_build.py", "tools/pages_deploy.py",
                  ".github/workflows/deploy-pages.yml", "LICENSE", "licenses/pcg32-NOTICE.txt")}
         runtime = checkpoint.check_inputs(checkpoint.check("rust-tests", ["python"]), files)
         self.assertIn("crates/core/src/lib.rs", runtime)
         self.assertIn("data/package.json", runtime)
-        self.assertIn("crates/research/tests/fixtures/mint-variant.csv", runtime)
-        self.assertIn("presets/research/variants.csv", runtime)
+        self.assertIn("crates/research/tests/fixtures/source-mean-overflow.json", runtime)
+        self.assertIn("presets/research/recommended-gear.csv", runtime)
         self.assertNotIn("web/src/App.tsx", runtime)
         self.assertNotIn("README.md", runtime)
         browser = checkpoint.check_inputs(checkpoint.check("web-types", ["node"]), files)

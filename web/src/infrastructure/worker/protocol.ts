@@ -27,10 +27,6 @@ export type WorkerCommand =
       payload: { baseline: string; candidate: string; request: ExperimentRequest };
     }
   | { type: 'SIMULATE_GAME'; payload: ScenarioRequest | ScenarioProgramRequest }
-  | { type: 'SIMULATE_ROTATION'; payload: { fixture: unknown; rotation: string; seed: number } }
-  | { type: 'RUN_BATCH'; payload: { scenario: unknown; batchRequest: unknown } }
-  | { type: 'VERIFY_TABULAR'; payload: { cases?: unknown[] } }
-  | { type: 'ENUMERATE_COMPOSITIONS'; payload: { variantsCsv?: string } }
   | {
       type: 'RUN_SOURCE_CHUNK';
       payload: ChunkRequest;

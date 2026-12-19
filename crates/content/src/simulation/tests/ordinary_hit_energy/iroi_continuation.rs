@@ -7,30 +7,16 @@ const RELEASE_AT: u64 = BURST_AT + 4_004_747;
 const CONTINUE_AT: u64 = BURST_AT + 4_015_812;
 
 fn iroi_skill_burst_energy_request(case: &Case) -> GameScenarioRequest {
-    let mut req = request(case, false);
+    let mut req = continuation_request(case);
     req.action_timing = GameActionTiming::Source;
     req.actors[0].talent_levels = Some([1; 3]);
-    req.actors[0].static_stats.base_atk = 1000;
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    req.actors[0].static_stats.damage_bonus = Ratio::zero();
-    req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-    req.actors[0].static_stats.elemental_bonuses.clear();
     req.actors[0].static_stats.crit_rate = Ratio::zero();
-    req.actors[0].initial_energy = 0;
-    req.actors[0].energy_capacity = 100;
     req.actors[0].initial_hp = 10_000;
     req.actors[0].initial_hp_max = 20_000;
     req.actors[1].initial_hp = 10_000;
     req.actors[1].initial_hp_max = 20_000;
     req.actors[2].initial_hp = 20_000;
     req.actors[2].initial_hp_max = 20_000;
-    req.targets[0].hp_max = 100_000_000;
-    req.targets[0].hp_current = 100_000_000;
-    req.targets[0].defense = 1080;
-    req.targets[0].resistance = Ratio::zero();
     req.relative_duration_us = 42_000_000;
 
     let chain = |start| {

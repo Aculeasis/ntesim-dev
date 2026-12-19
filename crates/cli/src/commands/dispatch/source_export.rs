@@ -48,7 +48,7 @@ fn write_bundle(output: &str, export: &SourceReportExport) -> Result<Value, Stri
     Ok(manifest)
 }
 
-pub(super) fn dispatch(command: &CliCommand<'_>) -> Result<Option<(Value, bool)>, String> {
+pub(super) fn dispatch(command: &CliCommand) -> Result<Option<(Value, bool)>, String> {
     match command {
         CliCommand::ExportScript { source, output } => {
             let source = read_bounded_utf8(source, MAX_SOURCE_BYTES)?;

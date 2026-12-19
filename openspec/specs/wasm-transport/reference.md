@@ -4,7 +4,7 @@
 
 ## 1. Engine and client
 
-[ntesim-wasm](../../../crates/wasm/Cargo.toml) builds as `cdylib` and `rlib` over the same Rust engine as the CLI. [Research inputs](../../../crates/data/src/research_inputs.rs) are embedded at compile time. Use the processed WASM and version-matched glue in `target/wasm-bindgen/`. Studio calls `compile_source` for live programs. `inspect_script` returns a party and diagnostics without execution.
+[ntesim-wasm](../../../crates/wasm/Cargo.toml) builds as `cdylib` and `rlib` over the same Rust engine as the CLI. Typed content is embedded at compile time. Use the processed WASM and version-matched glue in `target/wasm-bindgen/`. Studio calls `compile_source` for live programs. `inspect_script` returns a party and diagnostics without execution.
 
 ## 2. Typed bindings and binary transport
 
@@ -50,7 +50,7 @@ Reaction ownership replacement preserves the originating switch separately from 
 
 An implicit owner change emits a separate switch command before the requested action. Support belongs to the switch. Recovery can reject the next command while preserving the admitted Support and settled hits. The rejected command has no admission receipt and the partial run cannot enter successful statistics.
 
-The [router](../../../crates/wasm/src/transport.rs) handles version and build metadata, simulations, batches, verification, enumeration and `invoke`. Batches reject seed ranges that overflow u64. Preparation can reuse immutable metadata. Each execution starts with fresh state, queue and RNG.
+The [router](../../../crates/wasm/src/transport.rs) handles version/build metadata, structured game/program execution, prepared seed chunks and `invoke` for authored-source operations. Seed chunks reject ranges that overflow u64. Preparation can reuse immutable metadata. Each execution starts with fresh state, queue and RNG. Retired `simulate_rotation`, `run_batch`, `verify_tabular` and `enumerate_compositions` actions reject at both direct and invoke boundaries; their JavaScript convenience methods and Worker commands are unavailable.
 
 ## 3. Live source trial sessions
 

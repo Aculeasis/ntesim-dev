@@ -1,18 +1,6 @@
 use ntesim_contracts::sha256;
-use ntesim_research::tabular_verification::TabularTestCase;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-
-pub const DEFAULT_VARIANTS_CSV: &str = ntesim_data::research_inputs::VARIANTS_CSV;
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct WasmRotationRequest {
-    pub fixture: Value,
-    pub rotation: String,
-    #[serde(default)]
-    pub seed: Option<u64>,
-}
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -28,27 +16,6 @@ pub struct WasmGameProgramBatchRequest {
     pub program: ntesim_content::simulation::GameScenarioProgramRequest,
     pub start_seed: u64,
     pub count: u32,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct WasmBatchRequest {
-    pub scenario: Value,
-    pub request: Value,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct WasmTabularRequest {
-    #[serde(default)]
-    pub cases: Option<Vec<TabularTestCase>>,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct WasmCompositionRequest {
-    #[serde(default)]
-    pub variants_csv: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -96,7 +63,6 @@ pub struct WasmVersionInfo {
     pub adapter: String,
     pub target_arch: String,
     pub coverage_sha256: String,
-    pub variants_sha256: String,
     pub build_started_at: String,
 }
 
@@ -137,7 +103,6 @@ pub fn version_info() -> WasmVersionInfo {
                 .to_string()
                 .as_bytes(),
         ),
-        variants_sha256: sha256(DEFAULT_VARIANTS_CSV.as_bytes()),
         build_started_at: WASM_BUILD_STARTED_AT.to_string(),
     }
 }

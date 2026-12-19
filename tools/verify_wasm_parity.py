@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Stage H1 verification script: Native CLI vs WebAssembly parity.
+"""Native CLI vs WebAssembly parity for retained source/game APIs.
 
 Validates that ntesim-wasm produces identical deterministic gameplay output,
-RNG draws, arithmetic fractions, event timelines, and tabular results as
+RNG draws, arithmetic fractions and event timelines as
 the native Rust engine across all canonical scenarios.
 """
 
@@ -18,7 +18,6 @@ from verification_workspace import temporary_directory
 ROOT = Path(__file__).resolve().parents[1]
 CLI_PATH = ROOT / "target" / "debug" / ("ntesim.exe" if os.name == "nt" else "ntesim")
 WASM_PATH = ROOT / "target" / "wasm-bindgen" / "ntesim_wasm_bg.wasm"
-REVIEW_DIR = ROOT / "reviews" / "stage-h-wasm-parity"
 VERIFICATION_JSON = ROOT / "cache" / "verification" / "wasm-parity.json"
 
 
@@ -29,14 +28,8 @@ def compare_exact_report(pair):
     native = json.loads(pair["native"])
     if kind == "game_suite":
         native = native["reports"]
-    else:
-        # CLI-only file provenance is not part of the engine result.
-        native.pop("input_hashes" if kind == "compositions" else "request_sha256", None)
-        if kind == "batch":
-            # The CLI hashes files, WASM hashes the deserialized envelope.
-            for field in ("input_sha256", "scenario_sha256", "batch_request_sha256"):
-                native.pop(field)
-                wasm.pop(field)
+    elif kind.startswith("source:"):
+        wasm = wasm["data"]
     # Python equality alone accepts true in place of 1. Preserve JSON types
     # and arbitrary-size integers while ignoring object key order.
     if json.dumps(wasm, sort_keys=True) != json.dumps(native, sort_keys=True):
@@ -71,33 +64,31 @@ async function main() {{
         target_arch: wasmVer.target_arch,
     }};
 
-    // 2. Tabular battery parity
-    const wasmTabular = wasm.verifyTabular();
-    const cliTabularRaw = execFileSync(cliPath, ['verify-tabular'], {{ encoding: 'utf8' }});
-    const wasmTabularExact = wasm.exportJson('verify_tabular', {{}});
-    assert.deepStrictEqual(wasmTabular, parseLosslessJson(wasmTabularExact), 'Binary/JSON tabular mismatch');
-    results.exact_reports.push({{id: 'tabular', wasm: wasmTabularExact, native: cliTabularRaw}});
-    results['tabular'] = {{
-        total_cases: wasmTabular.total_cases,
-        passed_cases: wasmTabular.passed_cases,
-        failed_cases: wasmTabular.failed_cases,
-        discrepancies_isolated: wasmTabular.documented_discrepancies.length,
-    }};
+    // Authored source parity includes the complete source execution, not just totals.
+    results['source_scenarios'] = {{}};
+    for (const path of [
+        './presets/native/live-control.nte',
+        './presets/studio/s1.nte',
+        './presets/studio/hotori-blossom.nte',
+    ]) {{
+        const source = fs.readFileSync(path, 'utf8');
+        const payload = {{ source }};
+        const binary = wasm.invoke('run_script', payload);
+        const raw = wasm.exportJson('invoke', {{ action: 'run_script', payload }});
+        assert.deepStrictEqual(binary, parseLosslessJson(raw), 'Binary/JSON source mismatch');
+        const native = execFileSync(cliPath, ['run-script', path], {{ encoding: 'utf8', maxBuffer: 80 * 1024 * 1024 }});
+        assert.deepStrictEqual(binary.data, parseLosslessJson(native), 'Complete source report differs: ' + path);
+        const report = binary.data.execution.report;
+        assert.equal(report.execution_completed, true);
+        assert.equal(report.invariants_passed, true);
+        results.exact_reports.push({{id: 'source:' + path, wasm: raw, native}});
+        results['source_scenarios'][path] = {{
+            total_damage_exact: report.total_damage_exact,
+            events_processed: report.total_events_processed,
+        }};
+    }}
 
-    // 3. Compositions enumeration parity
-    const wasmComps = wasm.enumerateCompositions();
-    const cliCompsRaw = execFileSync(cliPath, ['compositions'], {{ encoding: 'utf8', maxBuffer: 40 * 1024 * 1024 }});
-    const wasmCompsExact = wasm.exportJson('enumerate_compositions', {{}});
-    assert.deepStrictEqual(wasmComps, parseLosslessJson(wasmCompsExact), 'Binary/JSON compositions mismatch');
-    results.exact_reports.push({{id: 'compositions', wasm: wasmCompsExact, native: cliCompsRaw}});
-    results['compositions'] = {{
-        total_compositions: wasmComps.total_compositions,
-        published_variants: wasmComps.published_variants_count,
-        unconventional_compositions: wasmComps.unconventional_compositions,
-        csv_sha256: wasmComps.csv_sha256,
-    }};
-
-    // 4. S1 through S5 Game Scenarios parity
+    // S1 through S5 structured game scenarios remain an independent integration boundary.
     const gameScenarios = [
         {{ id: 's1', name: 'S1 Mint A0', path: './examples/game-scenario.json' }},
         {{ id: 's2', name: 'S2 Mint+Sakiri', path: './examples/s2-game-scenario.json' }},
@@ -142,30 +133,7 @@ async function main() {{
     // native reports from parsed JavaScript objects.
     results.exact_reports.push({{id: 'game_suite', wasm: '[' + wasmReportRaws.join(',') + ']', native: cliSuiteRaw}});
 
-    // 5. Research Batch parity (3,000 runs)
-    const scPath = './examples/research-crit.json';
-    const batchPath = './cache/reviews/q10-research-batch/pilot-request.json';
-    if (!fs.existsSync(batchPath)) throw new Error('Generate current batch inputs first: python tools/check.py -- python tools/verification_engine.py --prepare-batch-inputs');
-    const scRaw = fs.readFileSync(scPath, 'utf8');
-    const batchRaw = fs.readFileSync(batchPath, 'utf8');
-    // Build the wrapper envelope from the two original JSON documents so large
-    // integer inputs stay exact without converting them to JavaScript Numbers.
-    const wasmBatch = wasm.call('ntesim_wasm_run_batch', `{{"scenario":${{scRaw}},"request":${{batchRaw}}}}`);
-    const wasmBatchRaw = wasm.exportJson('run_batch', `{{"scenario":${{scRaw}},"request":${{batchRaw}}}}`);
-    assert.deepStrictEqual(wasmBatch, parseLosslessJson(wasmBatchRaw), 'Binary/JSON batch mismatch');
-    const cliBatchRaw = execFileSync(cliPath, ['batch-game', scPath, batchPath], {{ encoding: 'utf8', maxBuffer: 50 * 1024 * 1024 }});
-    results.exact_reports.push({{id: 'batch', wasm: wasmBatchRaw, native: cliBatchRaw}});
-    assert.equal(wasmBatch.requested_runs, 3000);
-    assert.equal(wasmBatch.runs.length, 3000);
-    for (const run of wasmBatch.runs) assert.match(run.total_damage_exact, /^[0-9]+[/][1-9][0-9]*$/);
-    results['research_batch'] = {{
-        requested_runs: wasmBatch.requested_runs,
-        events_processed: wasmBatch.events_processed,
-        first_run_damage: wasmBatch.runs[0].total_damage_exact,
-        last_run_damage: wasmBatch.runs[2999].total_damage_exact,
-    }};
-
-    // 6. Universal invoke metadata isolation check
+    // Universal invoke metadata isolation check
     const invokeRes = wasm.invoke('version', {{}});
     results['invoke_envelope'] = {{
         status: invokeRes.status,
@@ -197,11 +165,9 @@ main().catch(err => {{
     for pair in results.pop("exact_reports"):
         compare_exact_report(pair)
     # Emit the existing receipt flags only after all comparisons succeeded.
-    results["tabular"]["cli_match"] = True
-    results["compositions"]["sha256_match"] = True
-    for report in results["game_scenarios"].values():
-        report["zero_epsilon_match"] = True
-    results["research_batch"]["zero_epsilon_match"] = True
+    for group in ("source_scenarios", "game_scenarios"):
+        for report in results[group].values():
+            report["zero_epsilon_match"] = True
     return results
 
 
@@ -210,7 +176,7 @@ def main():
     parser.add_argument('--output', type=Path, default=VERIFICATION_JSON, help='Verification receipt destination')
     parser.add_argument('--scenario', type=Path, action='append', default=[], help='Additional compiled game scenario to compare')
     args = parser.parse_args()
-    print("Running Stage H1 Native/WASM parity verification...")
+    print("Running retained source/game Native/WASM parity verification...")
     if not CLI_PATH.exists():
         print(f"Error: native CLI binary not found at {CLI_PATH}", file=sys.stderr)
         sys.exit(1)
@@ -249,17 +215,13 @@ def main():
         "wasm_binary_sha256": hashlib.sha256(WASM_PATH.read_bytes()).hexdigest(),
         "parity_summary": {
             "version_parity": parity_results["version"],
-            "tabular_verification_battery": parity_results["tabular"],
-            "composition_enumeration_parity": parity_results["compositions"],
+            "source_scenarios_zero_epsilon_parity": parity_results["source_scenarios"],
             "game_scenarios_zero_epsilon_parity": parity_results["game_scenarios"],
-            "research_batch_3000_runs_parity": parity_results["research_batch"],
             "invoke_envelope_metadata_isolation": parity_results["invoke_envelope"],
         },
         "all_parity_scenarios_passed": (
-            parity_results["tabular"]["cli_match"]
-            and parity_results["compositions"]["sha256_match"]
+            all(sc["zero_epsilon_match"] for sc in parity_results["source_scenarios"].values())
             and all(sc["zero_epsilon_match"] for sc in parity_results["game_scenarios"].values())
-            and parity_results["research_batch"]["zero_epsilon_match"]
             and parity_results["invoke_envelope"]["metadata_isolated"]
         ),
     }
@@ -269,7 +231,7 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(verification_data, indent=2), encoding="utf-8")
     print(f"Wrote verification artifact to {args.output}")
-    print("All Stage H1 native/WASM parity checks PASSED with 100% zero epsilon!")
+    print("All retained source/game native/WASM parity checks PASSED with zero epsilon!")
 
 
 if __name__ == "__main__":

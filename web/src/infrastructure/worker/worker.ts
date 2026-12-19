@@ -69,22 +69,6 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
             ? engine.simulateGameProgram(message.payload as ScenarioProgramRequest)
             : engine.simulateGame(message.payload);
         break;
-      case 'SIMULATE_ROTATION':
-        result = engine.simulateRotation(
-          message.payload.fixture,
-          message.payload.rotation,
-          message.payload.seed,
-        );
-        break;
-      case 'RUN_BATCH':
-        result = engine.runBatch(message.payload.scenario, message.payload.batchRequest);
-        break;
-      case 'VERIFY_TABULAR':
-        result = engine.verifyTabular(message.payload.cases);
-        break;
-      case 'ENUMERATE_COMPOSITIONS':
-        result = engine.enumerateCompositions(message.payload.variantsCsv);
-        break;
       case 'RUN_SOURCE_CHUNK': {
         const chunk = engine.runSourceChunkBin(message.payload);
         result = chunk;

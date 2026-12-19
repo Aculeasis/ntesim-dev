@@ -1,8 +1,7 @@
 # Reproducible RNG streams
 
-The Rust core exposes a synthetic simulation service with version
-`pcg32-xsh-rr-64-32-v1`. Both synthetic runners bind explicit weighted random
-damage to this service; fixtures without streams retain the unused-seed report.
+The Rust core exposes reproducible RNG streams with version
+`pcg32-xsh-rr-64-32-v1`, used by explicit simulator sampling policies.
 Game distributions, shared/independent crit or proc rolls, draw timing and
 native RNG semantics remain unknown and cannot become strict game defaults.
 
@@ -65,39 +64,3 @@ tentative rejections. No partial receipt/result is promoted on failure.
 Changing this policy or the algorithm requires a new RNG version.
 
 An independent check for uniform bounded draws enumerates every 8-bit input for each bound from 1 through 256. After rejection, each residue must occur equally often. This establishes a property of the mapping, independent of the game's RNG.
-
-## Synthetic effect binding
-
-Fixtures may declare `rng_streams` as a map of names to sequence selectors;
-omitting it means no streams, and random effects then fail dependency checks.
-`random_damage` specifies target, stream, ordered `outcomes` (each with positive
-integer `weight` and nonnegative integer health-quantum `amount`) and local
-`hit_delay_us`. The sum of weights must fit 1..=2^32. There is no automatic
-normalization, inferred crit multiplier, shared-roll rule or floating probability.
-Target/stream/weight dependencies are validated before simulation for each
-selected effect, including actor leaf effects. Invalid unselected actor effects
-do not enter the selected command's dependency closure.
-
-At effect execution, one bounded sample selects the first cumulative weight
-interval containing the sample value. Its receipt records all raw words,
-the sampled integer, zero-based outcome index and selected amount. A causal
-hit stores that amount and settles against the target's then-current state.
-Selection happens at effect time even if the hit is beyond the run horizon.
-RNG advances only after hit scheduling succeeds; deadline/causal/ID errors
-leave it unchanged and retain a `RANDOM_EFFECT` diagnostic in the partial trace.
-Earlier successful effects and an already-admitted actor's cost are retained;
-no refund or transaction across an entire action is inferred.
-
-Configured streams add a final `rng` audit snapshot and the version tag to
-JSON reports, even when zero words were drawn. With no declared streams the
-snapshot is omitted and `rng_version` remains `unused; no random operations`.
-Same inputs and seed produce byte-identical reports. Rotation repeats retain
-stream state and source/actor origins. The example's three actions consume
-the first three golden words, select amounts 25, 25 and 10, and end at HP 140
-with 12 causal events. This primitive schedules one target per random effect;
-no multi-target or game shared-roll policy is supplied.
-
-The [synthetic seed ensemble service](../../../openspec/specs/synthetic-batches/reference.md) now reports explicit
-seed lists, failures/pending events, exact totals and approximate uncertainty.
-Real game RNG dependencies and game Monte Carlo remain subject to the strict
-coverage gate.

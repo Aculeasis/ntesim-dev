@@ -8,12 +8,12 @@
   gap: 10px;
   align-items: center;
   margin: 11px 0;
-  font: 12px var(--mono);
+  font: 11px var(--mono);
 }
 
 .chart-name {
   white-space: nowrap;
-  text-align: right;
+  text-align: left;
   text-overflow: ellipsis;
   overflow: hidden;
   color: #c3b4d0;
@@ -32,6 +32,7 @@
 }
 
 .chart-bar {
+  border-radius: 2px;
   height: 100%;
   background: var(--series);
   min-width: 0;
@@ -54,12 +55,12 @@
   max-width: 75vw;
   padding: 10px;
   z-index: 15;
-  border: 1px solid var(--border);
+  border: 1px solid #8f799e;
   border-radius: 6px;
-  background: #302631;
+  background: #211d25;
   box-shadow: 0 5px 15px #0008;
   font: 12px/1.5 var(--mono);
-  color: #ded2e9;
+  color: #efe8f5;
   pointer-events: none;
   overflow-wrap: anywhere;
 }
@@ -71,6 +72,10 @@
 .bar-space:hover > .chart-tooltip,
 .bar-space:focus > .chart-tooltip {
   display: block;
+}
+
+.bar-space:hover > .chart-tooltip {
+  z-index: 25;
 }
 
 .bar-error {

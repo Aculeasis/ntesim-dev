@@ -132,7 +132,7 @@ class CargoToolchainTests(unittest.TestCase):
             root = Path(temporary)
             source = root / "crates/example/src/lib.rs"
             test = source.parent / "tests/cases.rs"
-            preset = root / "presets/research/variants.csv"
+            preset = root / "presets/research/recommended-gear.csv"
             test.parent.mkdir(parents=True)
             preset.parent.mkdir(parents=True)
             source.write_text("pub const VALUE: u32 = 1;", encoding="utf-8")

@@ -3,20 +3,7 @@ use crate::simulation::tests::support::formula_damage_total;
 use crate::simulation::tests::support::run_completed;
 
 fn mint_zero_start_request(case: &Case) -> GameScenarioRequest {
-    let mut req = request(case, false);
-    req.actors[0].talent_levels = Some([8, 8, 8]);
-    req.actors[0].static_stats.base_atk = 1000;
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    req.actors[0].static_stats.damage_bonus = Ratio::zero();
-    req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-    req.actors[0].static_stats.elemental_bonuses.clear();
-    req.targets[0].hp_max = 100_000_000;
-    req.targets[0].hp_current = 100_000_000;
-    req.targets[0].defense = 1080;
-    req.targets[0].resistance = Ratio::zero();
+    let mut req = continuation_request(case);
     req.relative_duration_us = 63_000_000;
 
     let chain = |start: u64| {
@@ -193,21 +180,8 @@ fn mint_empty_energy_normal_skill_burst_rotation_spends_and_continues() {
 }
 
 fn sakiri_zero_start_request(case: &Case) -> GameScenarioRequest {
-    let mut req = request(case, false);
-    req.actors[0].talent_levels = Some([8; 3]);
+    let mut req = continuation_request(case);
     req.actors[0].energy_capacity = 120;
-    req.actors[0].static_stats.base_atk = 1000;
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    req.actors[0].static_stats.damage_bonus = Ratio::zero();
-    req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-    req.actors[0].static_stats.elemental_bonuses.clear();
-    req.targets[0].hp_max = 100_000_000;
-    req.targets[0].hp_current = 100_000_000;
-    req.targets[0].defense = 1080;
-    req.targets[0].resistance = Ratio::zero();
     req.relative_duration_us = 35_000_000;
 
     let mut actions = Vec::new();

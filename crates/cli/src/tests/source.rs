@@ -1,5 +1,5 @@
-use super::matches;
-use crate::commands::{CliCommand, parse_command};
+use super::parse;
+use crate::commands::CliCommand;
 
 struct Workspace(std::path::PathBuf);
 
@@ -28,7 +28,7 @@ fn workspace(case: &str) -> Workspace {
 }
 
 fn execute(args: &[String]) -> Result<(serde_json::Value, bool), String> {
-    crate::commands::execute(&matches(args)?)
+    crate::commands::execute(&parse(args)?.command)
 }
 
 #[test]
@@ -277,10 +277,9 @@ fn cli_compiles_and_validates_the_same_source_as_the_wasm_frontend() {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../presets/studio/s1.nte");
     let args = vec!["compile-script".into(), path.into()];
     assert_eq!(
-        parse_command(&matches(&args).unwrap()).unwrap(),
+        parse(&args).unwrap().command,
         CliCommand::CompileScript {
-            source: path,
-            validate_only: false
+            source: path.into(),
         }
     );
     let (response, valid) = execute(&args).unwrap();
@@ -325,9 +324,9 @@ fn cli_runs_source_directly_and_exports_the_same_native_trial() {
         );
         let args = vec!["run-script".into(), path.clone()];
         assert_eq!(
-            parse_command(&matches(&args).unwrap()).unwrap(),
+            parse(&args).unwrap().command,
             CliCommand::RunScript {
-                source: &path,
+                source: path.clone(),
                 stop_after_inputs: None,
                 resume: None,
                 cancel_file: None

@@ -13,7 +13,6 @@ pub(crate) mod controls;
 pub(crate) mod held;
 mod profile;
 pub(crate) mod secondary;
-pub(crate) mod source;
 pub(crate) mod tenacity;
 const SKILL: &str = "GA_Mint019_Skill";
 const TARGET_CAP: usize = 10;
@@ -141,7 +140,7 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
                 "GA_Mint019_Melee" | SKILL | "GA_Mint019_UltraSkill"
             ) || !(Some(damage_effect_id.as_str()) == super::primary_packet(ability_id)
                 || (ability_id == "GA_Mint019_Melee"
-                    && damage_effect_id == super::plunge::PACKET
+                    && damage_effect_id == secondary::PLUNGE_PACKET
                     && req.plunge_inputs.contains_key(&command))))
         {
             return Err(

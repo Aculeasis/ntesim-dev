@@ -69,7 +69,7 @@ The [language reference](NTE_DSL.md) describes authored inputs. The [execution c
 
 ## Research and migration
 
-Research binds a compiled build and its original inputs in `trials::game_batch::run_built`. The CLI reads and writes the artifacts. For prepared Studio runs, [execute_trials](../crates/research/src/trials/studio/observe.rs) selects the detailed sample at offset zero, compact observations at later offsets and detailed reports on failure. WASM manages prepared sessions and chunk transport. A Worker can start at a nonzero offset, so its first local trial need not be the sample.
+Research runs authored programs through `trials::source`, retaining original source identities. The CLI reads and writes the artifacts. For prepared Studio runs, [execute_trials](../crates/research/src/trials/studio/observe.rs) selects the detailed sample at offset zero, compact observations at later offsets and detailed reports on failure. WASM manages prepared sessions and chunk transport. A Worker can start at a nonzero offset, so its first local trial need not be the sample.
 
 [Compact groups](../crates/content/src/simulation/runtime/batch/group.rs) evaluate adjacent trials together while the live interpreter, event order and non-damage state agree. Each seed has fresh RNG streams and its own checked damage ledger. Hits draw in causal order, including Scorch, Hexed from the rounded parent, and Blackbird's pending Nova value. No timeline or prior seed result is replayed. A group never outlives its chunk.
 

@@ -4,7 +4,7 @@ use ntesim_content::simulation::{PreparedSourceScenario, SourceCheckpoint};
 use serde_json::Value;
 use std::path::Path;
 
-pub(super) fn dispatch(command: &CliCommand<'_>) -> Result<Option<(Value, bool)>, String> {
+pub(super) fn dispatch(command: &CliCommand) -> Result<Option<(Value, bool)>, String> {
     let CliCommand::RunScript {
         source,
         stop_after_inputs,
@@ -18,6 +18,7 @@ pub(super) fn dispatch(command: &CliCommand<'_>) -> Result<Option<(Value, bool)>
         return Ok(None);
     }
     let stop_after = stop_after_inputs
+        .as_deref()
         .map(|value| {
             value
                 .parse::<usize>()
@@ -25,6 +26,7 @@ pub(super) fn dispatch(command: &CliCommand<'_>) -> Result<Option<(Value, bool)>
         })
         .transpose()?;
     let checkpoint: Option<SourceCheckpoint> = resume
+        .as_deref()
         .map(|path| serde_json::from_slice(&read_bounded(path, 4096)?).map_err(|e| e.to_string()))
         .transpose()?;
     let source = read_bounded_utf8(source, MAX_SOURCE_BYTES)?;
@@ -35,6 +37,7 @@ pub(super) fn dispatch(command: &CliCommand<'_>) -> Result<Option<(Value, bool)>
         .map_or(0, |saved| saved.completed_inputs);
     let report = program.run_controlled(program.seed(), checkpoint.as_ref(), |boundary| {
         let cancelled = cancel_file
+            .as_deref()
             .map(|path| {
                 Path::new(path)
                     .try_exists()

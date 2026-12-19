@@ -1,12 +1,11 @@
 mod checkpoint;
-mod clap_app;
 mod commands;
 mod profiling;
 mod report_context;
 mod reports;
 
-use clap_app::build_cli;
-use commands::execute;
+use clap::Parser;
+use commands::{Cli, execute};
 use serde_json::Value;
 use std::{
     io::{self, Write},
@@ -19,8 +18,8 @@ fn write_report(writer: &mut impl Write, value: &Value) -> io::Result<()> {
 }
 
 fn main() -> ExitCode {
-    let matches = match build_cli().try_get_matches() {
-        Ok(matches) => matches,
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
         Err(error) => {
             let _ = error.print();
             return if error.use_stderr() {
@@ -30,14 +29,14 @@ fn main() -> ExitCode {
             };
         }
     };
-    let profile = match profiling::Profile::start(&matches) {
+    let profile = match profiling::Profile::start(cli.profile.as_deref()) {
         Ok(profile) => profile,
         Err(error) => {
             let _ = writeln!(io::stderr().lock(), "{error}");
             return ExitCode::from(1);
         }
     };
-    match execute(&matches) {
+    match execute(&cli.command) {
         Ok((value, valid)) => {
             if let Some(profile) = profile
                 && let Err(error) = profile.finish(&value, valid)

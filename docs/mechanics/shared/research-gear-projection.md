@@ -1,6 +1,6 @@
 # Equipment projection for research runs
 
-The optional `gear_projection` step compiles equipment parameters in `run-game-built`/`batch-game-built`, preserving caller and native source receipts. The [build projector](native-build-projection.md) validates static loadouts; the [refinement reader](weapon-refinement-values.md) resolves native parameters.
+The optional `gear_projection` step compiles equipment parameters in `run-game-built`, preserving caller and native source receipts. The [build projector](native-build-projection.md) validates static loadouts; the [refinement reader](weapon-refinement-values.md) resolves native parameters.
 
 ## Supported effects
 
@@ -12,7 +12,6 @@ Check actor/build identity, weapon group, selected refinement, equipped set/shap
 
 Replace an existing matching proc at its original position or insert it once; retain `replaced_proc:null` for insertion. The receipt preserves actor slot, item identity, refinement where applicable, old and new configurations and the native parameter report. The Mind Royale receipt sets `runtime_execution_validated` to `true` for its modeled cast trigger. The separate Fireflies receipt sets it to `false`. Neither flag establishes native execution parity. Other caller proc hypotheses and static/action projection assumptions retain separate identities. Compilation never mutates caller inputs.
 
-`batch-game-built` compiles the same receipts once, hashes the canonical scenario including projected proc values and executes the requested seed/timing rows without a pilot. Failure/statistics follow the [built batch contract](../../../openspec/specs/source-bound-batches/reference.md). Every output retains incomplete quality and `game_dps_computed:false`.
 
 ## Consumers and verification
 

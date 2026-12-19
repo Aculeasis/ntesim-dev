@@ -3,21 +3,8 @@ use crate::simulation::tests::support::formula_damage_total;
 use crate::simulation::tests::support::run_completed;
 
 fn continuing_request(case: &Case, owner: &str) -> GameScenarioRequest {
-    let mut req = request(case, false);
-    req.actors[0].talent_levels = Some([8; 3]);
-    req.actors[0].static_stats.base_atk = 1000;
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    req.actors[0].static_stats.damage_bonus = Ratio::zero();
-    req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-    req.actors[0].static_stats.elemental_bonuses.clear();
+    let mut req = continuation_request(case);
     req.actors[0].static_stats.crit_rate = Ratio::zero();
-    req.targets[0].hp_max = 100_000_000;
-    req.targets[0].hp_current = 100_000_000;
-    req.targets[0].defense = 1080;
-    req.targets[0].resistance = Ratio::zero();
     let skill = case.skill.expect("continuing owner has a modeled Skill");
     let (
         chain_starts,
@@ -523,18 +510,8 @@ fn lacrimosa_timed_action(
 }
 
 fn lacrimosa_rose_continuing_request(case: &Case) -> GameScenarioRequest {
-    let mut req = request(case, false);
-    req.actors[0].talent_levels = Some([8; 3]);
-    req.actors[0].static_stats.base_atk = 1000;
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    req.actors[0].static_stats.damage_bonus = Ratio::zero();
-    req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-    req.actors[0].static_stats.elemental_bonuses.clear();
+    let mut req = continuation_request(case);
     req.actors[0].static_stats.crit_rate = Ratio::zero();
-    req.actors[0].initial_energy = 0;
     req.actors[0].energy_capacity = 120;
     req.actors[0].weapon_id = "weapon:fork_Rose".into();
     req.actors[0].weapon_tier = 1;
@@ -550,10 +527,6 @@ fn lacrimosa_rose_continuing_request(case: &Case) -> GameScenarioRequest {
         duration_us: 3_000_000,
         broken_extension_us: 3_000_000,
     }];
-    req.targets[0].hp_max = 100_000_000;
-    req.targets[0].hp_current = 100_000_000;
-    req.targets[0].defense = 1080;
-    req.targets[0].resistance = Ratio::zero();
     req.relative_duration_us = 56_000_000;
 
     let (normal_ability, normal_effect, _) = case.melee;

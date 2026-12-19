@@ -27,16 +27,14 @@ pub(crate) struct Profile {
 }
 
 impl Profile {
-    pub(crate) fn start(matches: &clap::ArgMatches) -> Result<Option<Self>, String> {
-        matches
-            .get_one::<String>("profile")
-            .map(|path| {
-                Ok(Self {
-                    output: File::create_new(path).map_err(|e| format!("{path}: {e}"))?,
-                    started: Instant::now(),
-                })
+    pub(crate) fn start(path: Option<&str>) -> Result<Option<Self>, String> {
+        path.map(|path| {
+            Ok(Self {
+                output: File::create_new(path).map_err(|e| format!("{path}: {e}"))?,
+                started: Instant::now(),
             })
-            .transpose()
+        })
+        .transpose()
     }
 
     pub(crate) fn finish(mut self, report: &Value, success: bool) -> Result<(), String> {

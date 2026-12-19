@@ -144,19 +144,6 @@ class NtesimWasm {
   }
 
   /**
-   * @param {any} fixture
-   * @param {string} rotation
-   * @param {number | bigint} [seed]
-   */
-  simulateRotation(fixture, rotation, seed) {
-    return this.call("ntesim_wasm_simulate_rotation", {
-      fixture,
-      rotation,
-      seed,
-    });
-  }
-
-  /**
    * @param {any} scenario
    */
   simulateGame(scenario) {
@@ -190,30 +177,6 @@ class NtesimWasm {
       program,
       start_seed: startSeed,
       count,
-    });
-  }
-
-  /**
-   * @param {any} scenario
-   * @param {any} request
-   */
-  runBatch(scenario, request) {
-    return this.call("ntesim_wasm_run_batch", { scenario, request });
-  }
-
-  /**
-   * @param {any[]} [cases]
-   */
-  verifyTabular(cases) {
-    return this.call("ntesim_wasm_verify_tabular", { cases });
-  }
-
-  /**
-   * @param {string} [variantsCsv]
-   */
-  enumerateCompositions(variantsCsv) {
-    return this.call("ntesim_wasm_enumerate_compositions", {
-      variants_csv: variantsCsv,
     });
   }
 

@@ -1,4 +1,3 @@
-pub(crate) mod awakenings;
 pub(crate) mod cannon;
 pub(crate) mod clock;
 pub(crate) mod hootie;

@@ -8,9 +8,9 @@ Each clock owns a deadline heap. Global monotonically assigned event IDs order e
 
 `pop_before(horizon)` advances all clocks to the earliest eligible event, or to the explicit horizon if none is due. Backward horizons fail. Cancellation removes pending eligibility without emitting an event. Rates can change while tasks retain their local deadlines. Checked arithmetic rejects overflow before partial time advancement. There is no ambient system time, sleep or IO in the kernel.
 
-`clock_readings()` returns all clock rates, integer local readings and retained fractional phases without mutation. Fraction denominators are 1,000,000; overflow fails instead of truncating. Synthetic [state observations](../state-observations/reference.md) bind these readings to current actor/resource/target/RNG state in a causal effect trace.
+`clock_readings()` returns all clock rates, integer local readings and retained fractional phases without mutation. Fraction denominators are 1,000,000; overflow fails instead of truncating.
 
-`schedule_batch_after` enqueues a same-clock, same-deadline batch with contiguous IDs after checking the clock, delivered cause, deadline and ID capacity. Even empty batches validate references. Errors preserve IDs, tasks and clocks. Synthetic actor invocation schedules leaf effects atomically with admission and costs. See the [timeline compiler](../synthetic-rotations/reference.md).
+`schedule_batch_after` enqueues a same-clock, same-deadline batch with contiguous IDs after checking the clock, delivered cause, deadline and ID capacity. Even empty batches validate references. Errors preserve IDs, tasks and clocks.
 
 ## Resource and health settlement
 

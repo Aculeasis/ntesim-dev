@@ -55,7 +55,7 @@ pub(super) fn pause(effect: &str) -> (u64, u32, u64) {
         "GE_Player_Mint_Melee3_Damage_New" => 30000,
         "GE_Player_Mint_Melee5_Damage_New" => 50000,
         "GE_Player_Mint_Melee6_Damage_New" | "GE_Player_Mint_Melee8_Damage_New" => 60000,
-        "GE_Player_Mint_Skill1_Damage_New" | super::super::hold::EVADE1 => 50000,
+        "GE_Player_Mint_Skill1_Damage_New" | super::held::EVADE1 => 50000,
         super::super::riposte::PACKET => 300000,
         super::secondary::SUPPORT_PACKET => return (400000, 200000, 100000),
         _ => 0,

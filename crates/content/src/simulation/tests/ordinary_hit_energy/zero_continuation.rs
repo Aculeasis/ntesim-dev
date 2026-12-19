@@ -2,23 +2,8 @@ use super::owner_rotations::{assert_hit_oracle, assert_one_burst_spend, push_pac
 use super::*;
 
 fn zero_continuing_request(case: &Case) -> GameScenarioRequest {
-    let mut req = request(case, false);
-    req.actors[0].talent_levels = Some([8; 3]);
-    req.actors[0].static_stats.base_atk = 1000;
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    req.actors[0].static_stats.damage_bonus = Ratio::zero();
-    req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-    req.actors[0].static_stats.elemental_bonuses.clear();
+    let mut req = continuation_request(case);
     req.actors[0].static_stats.crit_rate = Ratio::zero();
-    req.actors[0].initial_energy = 0;
-    req.actors[0].energy_capacity = 100;
-    req.targets[0].hp_max = 100_000_000;
-    req.targets[0].hp_current = 100_000_000;
-    req.targets[0].defense = 1080;
-    req.targets[0].resistance = Ratio::zero();
     req.actors[0].static_stats.break_efficiency_multiplier = Ratio::one();
     req.targets[0].break_profile = Some(GameTargetBreakProfileConfig {
         capacity: Ratio {

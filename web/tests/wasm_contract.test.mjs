@@ -10,6 +10,7 @@ import { buildSearchItems } from '../src/features/editor/snippets.ts';
 import { ScriptError } from '../src/infrastructure/wasm/script.ts';
 import { validateRejectedAction } from '../src/domain/reports/rejection.ts';
 import { nativeSourceFixtures } from './native_source_fixtures.mjs';
+import { openWorker } from './fixtures/worker.mjs';
 
 const { NtesimWasm: Universal } = createRequire(import.meta.url)('../../crates/wasm/js/ntesim.js');
 const typed = await NtesimWasm.create(bytes);
@@ -145,3 +146,48 @@ assert.throws(
 const request = compiled.request;
 assert.deepEqual(typed.simulateGame(request), universal.simulateGame(request));
 assert.throws(() => typed.simulateGame({ schema_version: 1 }), /wasm error/);
+
+const legacy = [
+  ['SIMULATE_ROTATION', 'simulate_rotation', 'simulateRotation'],
+  ['RUN_BATCH', 'run_batch', 'runBatch'],
+  ['VERIFY_TABULAR', 'verify_tabular', 'verifyTabular'],
+  ['ENUMERATE_COMPOSITIONS', 'enumerate_compositions', 'enumerateCompositions'],
+];
+const worker = openWorker();
+try {
+  for (const [command, action, method] of legacy) {
+    assert.equal(method in typed, false);
+    assert.equal(method in universal, false);
+    for (const json of [false, true]) {
+      for (const name of [action, `ntesim_wasm_${action}`]) {
+        assert.throws(() => universal.call(name, {}, json), /unsupported action/);
+      }
+      assert.throws(
+        () => universal.call('invoke', { action, payload: {} }, json),
+        /unsupported action/,
+      );
+      for (const [operation, payload] of [
+        [action, {}],
+        ['invoke', { action, payload: {} }],
+      ]) {
+        assert.deepEqual(
+          universal.bindings.transport_bytes(
+            operation,
+            new TextEncoder().encode(JSON.stringify(payload)),
+            json,
+          ),
+          universal.responseBytes(operation, payload, json),
+        );
+      }
+    }
+    const rejected = await worker.request(command, {});
+    assert.equal(rejected.type, 'ERROR');
+    assert.match(rejected.error, /Unsupported worker request type/);
+    const invoked = await worker.request('INVOKE', { action, payload: {} });
+    assert.equal(invoked.type, 'ERROR');
+    assert.match(invoked.error, /unsupported action/);
+  }
+  assert.deepEqual(await worker.success('VERSION'), typed.version());
+} finally {
+  await worker.terminate();
+}

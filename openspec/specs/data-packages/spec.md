@@ -34,14 +34,14 @@ Supplemental implementation parameters SHALL retain their applicability, units a
 - **WHEN** the parameters are projected
 - **THEN** their distinction remains available to the consuming validation and model
 
-### Requirement: Consistent dataset reports
+### Requirement: Retained dataset consistency
 
 Reports and manifests for the same operation SHALL derive dataset and execution counts from validated inputs and actual results. Custom datasets SHALL retain their own counts and incomplete or unsupported outcomes.
 
-#### Scenario: Custom variant inventory
-- **GIVEN** a valid custom dataset contains one variant and one archetype
-- **WHEN** the composition inventory and its CSV are generated for that dataset
-- **THEN** the inventory reports one variant and one archetype and its CSV contains the same ordered compositions
+#### Scenario: Retained recommendation dataset
+- **GIVEN** a valid recommendation dataset
+- **WHEN** recommended gear is reported
+- **THEN** its rows and counts derive from that dataset without a published composition inventory
 
 #### Scenario: Mixed execution outcomes
 - **GIVEN** a comparison evaluates a dataset with both completed and failed or unsupported variants

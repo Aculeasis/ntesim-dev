@@ -5,23 +5,9 @@ const CHAIN_US: u64 = 3_633_183;
 const BURST_START_US: u64 = 8 * CHAIN_US + 1_309_354;
 
 fn haniel_continuing_request(case: &Case) -> GameScenarioRequest {
-    let mut req = request(case, false);
-    req.actors[0].talent_levels = Some([8; 3]);
-    req.actors[0].static_stats.base_atk = 1000;
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    req.actors[0].static_stats.damage_bonus = Ratio::zero();
-    req.actors[0].static_stats.elemental_bonus = Ratio::zero();
-    req.actors[0].static_stats.elemental_bonuses.clear();
+    let mut req = continuation_request(case);
     req.actors[0].static_stats.crit_rate = Ratio::zero();
-    req.actors[0].initial_energy = 0;
     req.actors[0].energy_capacity = 120;
-    req.targets[0].hp_max = 100_000_000;
-    req.targets[0].hp_current = 100_000_000;
-    req.targets[0].defense = 1080;
-    req.targets[0].resistance = Ratio::zero();
     req.relative_duration_us = 40_000_000;
 
     let chain = |start| {

@@ -1,11 +1,11 @@
 :root {
   color-scheme: dark;
   --page: #242124;
-  --surface: #302a33;
-  --surface-2: #44384a;
-  --border: #69586f;
+  --surface: #2d2830;
+  --surface-2: #403545;
+  --border: #514754;
   --text: #f8f5fc;
-  --muted: #b4b7d3;
+  --muted: #c1b3cc;
   --accent: #d8b4f8;
   --mono: Consolas, 'Cascadia Code', monospace;
   font-family: Arial, Helvetica, sans-serif;
@@ -141,16 +141,35 @@ code {
   display: flex;
   align-items: center;
   gap: 32px;
-  padding: 13px 28px;
-  background: #1d1b20;
+  height: 64px;
+  min-height: 0;
+  padding: 10px max(24px, calc((100vw - 1432px) / 2));
+  background: #2d2830;
   border-bottom: 1px solid #56485e;
 }
 
 .brand {
-  font-size: 25px;
+  display: flex;
+  align-items: center;
+  font-size: 24px;
+  gap: 2px;
+  letter-spacing: -1px;
   font-weight: bold;
   color: white;
   text-decoration: none;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #c5a1e6;
+  transform: skew(-9deg);
+  margin-right: 10px;
+  border-radius: 8px;
+  font: italic bold 23px Georgia;
+  box-shadow: 0 0 25px #c5a1e615;
 }
 
 .brand span {
@@ -230,9 +249,48 @@ code {
 }
 
 main {
-  max-width: 1880px;
+  max-width: 1480px;
   margin: 0 auto;
-  padding: 15px 30px;
+  padding: 0 24px 20px;
+}
+
+.view-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  padding-top: 8px;
+  margin-bottom: 17px;
+}
+
+.view-tabs button {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 12px 22px;
+}
+
+.view-tabs button[aria-selected='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: #b18ad608;
+}
+
+.view-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.view-heading h1 {
+  font-size: 20px;
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.3px;
 }
 
 .intro {
@@ -240,9 +298,10 @@ main {
   gap: 12px;
   align-items: center;
   flex-wrap: wrap;
-  font-size: 15px;
+  font-size: 12px;
+  color: var(--muted);
   line-height: 1.5;
-  margin: 4px 0 22px;
+  margin: 4px 0 14px;
 }
 
 .text-button {

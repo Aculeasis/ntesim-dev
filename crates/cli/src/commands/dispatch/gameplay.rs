@@ -3,7 +3,7 @@ use crate::commands::definition::{CliCommand, completion, game_completed, source
 use crate::reports::*;
 use serde_json::Value;
 
-pub(crate) fn dispatch_gameplay(cmd: &CliCommand<'_>) -> Result<Option<(Value, bool)>, String> {
+pub(crate) fn dispatch_gameplay(cmd: &CliCommand) -> Result<Option<(Value, bool)>, String> {
     match cmd {
         CliCommand::BatchScript { source, request } => {
             let request = read_experiment(request)?;
@@ -68,10 +68,7 @@ pub(crate) fn dispatch_gameplay(cmd: &CliCommand<'_>) -> Result<Option<(Value, b
                 valid,
             )))
         }
-        CliCommand::CompileScript {
-            source,
-            validate_only,
-        } => {
+        CliCommand::CompileScript { source } | CliCommand::ValidateScript { source } => {
             let source = read_bounded_utf8(source, MAX_SOURCE_BYTES)?;
             let response = ntesim_content::dsl::source::compile_response(
                 &ntesim_content::dsl::compiler::SourceRequest {
@@ -80,7 +77,7 @@ pub(crate) fn dispatch_gameplay(cmd: &CliCommand<'_>) -> Result<Option<(Value, b
                 },
             );
             let valid = response.diagnostics.is_empty();
-            let value = if *validate_only {
+            let value = if matches!(cmd, CliCommand::ValidateScript { .. }) {
                 serde_json::to_value(response.diagnostics)
             } else {
                 serde_json::to_value(response)
@@ -106,22 +103,6 @@ pub(crate) fn dispatch_gameplay(cmd: &CliCommand<'_>) -> Result<Option<(Value, b
         CliCommand::RunGameBuilt { input } => {
             let report = game_build_report(&read_bounded(input, MAX_JSON_BYTES)?)?;
             let complete = game_completed(&report["execution"]);
-            Ok(Some((report, complete)))
-        }
-        CliCommand::BatchGame { input, batch } => {
-            let report = game_batch_report(
-                &read_bounded(input, MAX_JSON_BYTES)?,
-                &read_bounded(batch, MAX_JSON_BYTES)?,
-            )?;
-            let complete = report["complete"] == true;
-            Ok(Some((report, complete)))
-        }
-        CliCommand::BatchGameBuilt { input, batch } => {
-            let report = game_built_batch_report(
-                &read_bounded(input, MAX_JSON_BYTES)?,
-                &read_bounded(batch, MAX_JSON_BYTES)?,
-            )?;
-            let complete = report["complete"] == true;
             Ok(Some((report, complete)))
         }
         _ => Ok(None),

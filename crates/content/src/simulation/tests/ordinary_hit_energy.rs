@@ -421,6 +421,27 @@ fn request(case: &Case, skill: bool) -> GameScenarioRequest {
     req
 }
 
+/// Lv8, 1000-ATK continuation baseline; critical stats and owner rules stay local.
+fn continuation_request(case: &Case) -> GameScenarioRequest {
+    let mut req = request(case, false);
+    let actor = &mut req.actors[0];
+    actor.talent_levels = Some([8; 3]);
+    actor.static_stats.base_atk = 1000;
+    actor.static_stats.atk = Ratio {
+        numerator: 1000,
+        denominator: 1,
+    };
+    actor.static_stats.damage_bonus = Ratio::zero();
+    actor.static_stats.elemental_bonus = Ratio::zero();
+    actor.static_stats.elemental_bonuses.clear();
+    let target = &mut req.targets[0];
+    target.hp_max = 100_000_000;
+    target.hp_current = 100_000_000;
+    target.defense = 1080;
+    target.resistance = Ratio::zero();
+    req
+}
+
 fn grants<'a>(report: &'a Value, case: &Case) -> Vec<&'a Value> {
     report["trace"]
         .as_array()

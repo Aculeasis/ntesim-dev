@@ -1,4 +1,4 @@
-use crate::simulation::GameScenarioReport;
+use ntesim_content::simulation::GameScenarioReport;
 
 pub(crate) fn validate_completed(report: &GameScenarioReport) -> Result<(), String> {
     if !report.success

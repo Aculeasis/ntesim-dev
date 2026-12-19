@@ -9,7 +9,6 @@ export interface NtesimVersionInfo {
   adapter: string;
   target_arch: string;
   coverage_sha256: string;
-  variants_sha256: string;
 }
 
 export interface WasmEnvironmentMetadata {
@@ -54,7 +53,6 @@ export declare class NtesimWasm {
 
   version(): NtesimVersionInfo;
   buildStartedAt(): string;
-  simulateRotation(fixture: any, rotation: string, seed?: number | bigint): any;
   simulateGame<T = any>(scenario: unknown): T;
   simulateGameBatch<T = any>(scenario: unknown, startSeed: number | bigint, count: number): T[];
   simulateGameProgram<T = any>(program: unknown): T;
@@ -63,9 +61,6 @@ export declare class NtesimWasm {
     startSeed: number | bigint,
     count: number,
   ): T[];
-  runBatch(scenario: any, request: any): any;
-  verifyTabular(cases?: any[]): any;
-  enumerateCompositions(variantsCsv?: string): any;
   invoke<T = any>(action: string, payload: any): WasmInvokeSuccessResponse<T>;
   runSourceChunkBin<Execution = any>(
     payload: SourceChunkRequest,

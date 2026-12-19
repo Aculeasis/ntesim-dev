@@ -38,7 +38,9 @@ impl ActionPolicy for Kit {
         _actor: &ActorRuntime,
         command: &mut crate::runtime_api::SourceAbility<'_>,
     ) -> Result<(), String> {
-        super::clock::source::select(command);
+        if command.ability_id == "GA_Mint019_UltraSkill" {
+            command.cooldown_us = 15_000_000;
+        }
         Ok(())
     }
     fn validate_plunge(
@@ -114,7 +116,7 @@ impl ActionPolicy for Kit {
         Ok(())
     }
     fn normal_plunge(&self) -> Option<(&'static str, Option<(u64, u64)>)> {
-        Some((super::plunge::PACKET, None))
+        Some((super::clock::secondary::PLUNGE_PACKET, None))
     }
     fn supports_approach(&self, action: &str) -> bool {
         action == "attack"

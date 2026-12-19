@@ -14,7 +14,7 @@ target/debug/ntesim run-compiled-script target/program.json
 
 [Inspection](../openspec/specs/script-inspection/reference.md) returns the ordered party, static stats and initial resources without running the rotation. Validation returns diagnostics. Pass the entire successful UTF-8 compile response to `run-compiled-script`. See [native examples](../presets/native/README.md) and [calibration](NATIVE_BASELINES.md).
 
-The CLI writes JSON to stdout. Exit 0 means the command succeeded, 2 preserves a failed or incomplete result, and 1 signals an input, engine or I/O error. Check report quality separately. See `--help` and [command definitions](../crates/cli/src/clap_app.rs).
+The CLI writes JSON to stdout. Exit 0 means the command succeeded, 2 preserves a failed or incomplete result, and 1 signals an input, engine or I/O error. Check report quality separately. See `--help` and [command definitions](../crates/cli/src/commands/definition.rs).
 
 ### Cancellation and resume
 
@@ -76,11 +76,10 @@ Prefix each command with `target/debug/ntesim`.
 | `team-stats examples/team-loadout.json` | [Team loadout](mechanics/shared/team-loadouts.md) |
 | `weapon-stats examples/weapon-constants.json` | [Weapon progression](mechanics/shared/weapon-progression.md) |
 | `damage-values examples/mint-skill-values.json` | [Scalar damage projection](mechanics/shared/native-damage-values.md) |
-| `batch-game examples/research-crit.json examples/research-game-batch.json` | [Budgeted seed batch](../openspec/specs/research-batches/reference.md) |
 
 `run-game-suite` accepts 1–512 independent requests (16 MiB), returns ordered reports and identifies invalid requests by index. `project-studio-actors` accepts 1–512 requests (4 MiB). For a [live program](../openspec/specs/combat-execution/reference.md) use `run-game-program PROGRAM.json`.
 
-`compositions` and `recommended-gear` retain explicit dataset inventories without inferring executable rotations. `verify-tabular` exits 2 even for [documented discrepancies](../openspec/specs/calibration/reference.md#status-and-report-interpretation).
+`recommended-gear` retains the explicit recommendation dataset without inferring executable rotations. Synthetic fixture/timeline commands, `batch-game`, `batch-game-built`, `compositions` and `verify-tabular` are retired. Use authored-source batches and comparisons; independent formula checks live in the owning Rust tests.
 
 ## Agent checkpoints
 
@@ -136,10 +135,9 @@ node tools/web.mjs test
 
 Cargo generates bindings under `target/wasm-bindgen/`. Vite bundles these into `target/web/`. Select files with `node tools/web.mjs test tests/wasm_contract.test.mjs`. Offline tests trigger a production build. Set `NTESIM_TEST_LOOPBACK=1` to test URL loading over local HTTP. The default uses in-process Fetch. Override the overall timeout with `NTESIM_TEST_TIMEOUT_MS`.
 
-For [parity](../openspec/specs/wasm-transport/reference.md) generate fresh inputs first. Keep S3/S5 source bytes and line endings intact for UTF-16 locations.
+The [parity check](../openspec/specs/wasm-transport/reference.md) compares complete retained source and structured game reports without generated research-batch inputs. Keep S3/S5 source bytes and line endings intact for UTF-16 locations.
 
 ```sh
-python tools/check.py -- python tools/verification_engine.py --prepare-batch-inputs
 python tools/check.py -- python tools/verify_wasm_parity.py --output cache/verification/wasm-parity.json
 node tools/web.mjs build
 python -m http.server 5174 --bind 127.0.0.1 --directory target/web

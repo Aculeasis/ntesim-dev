@@ -196,7 +196,7 @@ Checkpoint SHALL run native `validate-script` after building the CLI for added o
 
 #### Scenario: Full selection
 - **WHEN** the gameplay compiler changes or `--full` runs
-- **THEN** validate all present commit-eligible gameplay scripts, excluding synthetic fixtures
+- **THEN** validate all present commit-eligible gameplay scripts without legacy synthetic-fixture exclusions
 
 ### Requirement: Verifier execution requires a nonempty selection
 

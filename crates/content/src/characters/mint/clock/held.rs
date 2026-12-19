@@ -2,11 +2,14 @@
 use super::{Clock, Event, Kind, Marker, due, profile::Hit, push};
 use crate::runtime_api::{CallbackContext, CastContext};
 
+pub(super) const EVADE1: &str = "GE_Player_Mint_Evade1_Damage";
+const EVADE4: &str = "GE_Player_Mint_Evade4_Damage";
+const EVADE5: &str = "GE_Player_Mint_Evade5_Damage";
 const OPEN: &[Hit] = &[
-    (super::super::hold::EVADE1, 302511),
-    (super::super::hold::EVADE1, 601565),
-    (super::super::hold::EVADE1, 730626),
-    (super::super::hold::EVADE4, 1196146),
+    (EVADE1, 302511),
+    (EVADE1, 601565),
+    (EVADE1, 730626),
+    (EVADE4, 1196146),
 ];
 pub(super) const SPINS: [u64; 30] = [
     1432981, 1567344, 1699972, 1831936, 1966199, 2099678, 2231232, 2366688, 2499738, 2632322,
@@ -195,7 +198,7 @@ pub(super) fn event(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                     event.owner,
                     ctx.request.aim_target(event.command),
                     |cast| {
-                        let group = super::schedule_area(cast, super::super::hold::EVADE5)?;
+                        let group = super::schedule_area(cast, EVADE5)?;
                         cast.actor
                             .character
                             .mint_mut()?

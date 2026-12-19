@@ -93,6 +93,7 @@ pub(super) fn activate_ace(ctx: &mut CastContext<'_>) -> Result<(), String> {
         BTreeMap::from([("atk_add".into(), burst_grant)]),
     )?;
     ctx.actor.character.haniel_mut()?.paranormal_ace_until_us = Some(new_ace_until);
+    // Timed awakening modifiers expire through the shared buff manager.
     let mut self_stats = BTreeMap::new();
     if ctx.config.awakening.has_effect(3) {
         self_stats.insert(

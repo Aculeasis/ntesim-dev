@@ -37,7 +37,7 @@ fn read(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-pub(super) fn dispatch(command: &CliCommand<'_>) -> Result<Option<(Value, bool)>, String> {
+pub(super) fn dispatch(command: &CliCommand) -> Result<Option<(Value, bool)>, String> {
     let CliCommand::SearchScripts {
         request,
         checkpoint,
@@ -68,6 +68,7 @@ pub(super) fn dispatch(command: &CliCommand<'_>) -> Result<Option<(Value, bool)>
         });
     }
     let checkpoint: Option<Checkpoint> = checkpoint
+        .as_deref()
         .map(|path| crate::checkpoint::read(Path::new(path)))
         .transpose()?;
     let report = search::run(

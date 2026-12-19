@@ -15,12 +15,6 @@ Choose [Direct or OpenSpec](../docs/DEVELOPMENT.md#direct-workflow). Find the ca
 | Combat execution and reports | [combat-execution](specs/combat-execution/spec.md) |
 | Live script execution | [script-execution](specs/script-execution/spec.md) |
 | Script inspection and diagnostics | [script-inspection](specs/script-inspection/spec.md) |
-| Synthetic seed batches | [synthetic-batches](specs/synthetic-batches/spec.md) |
-| Paired synthetic comparisons | [synthetic-comparison](specs/synthetic-comparison/spec.md) |
-| Finite cycle evaluation | [cycle-evaluation](specs/cycle-evaluation/spec.md) |
-| Causal state observations | [state-observations](specs/state-observations/spec.md) |
-| Synthetic rotation timelines | [synthetic-rotations](specs/synthetic-rotations/spec.md) |
-| Source-bound research batches | [source-bound-batches](specs/source-bound-batches/spec.md) |
 | Budgeted research experiments | [research-batches](specs/research-batches/spec.md) |
 | Studio application | [studio-application](specs/studio-application/spec.md) |
 | Native WASM and Worker transport | [wasm-transport](specs/wasm-transport/spec.md) |
@@ -28,7 +22,6 @@ Choose [Direct or OpenSpec](../docs/DEVELOPMENT.md#direct-workflow). Find the ca
 | Runtime content and authored builds | [runtime-content](specs/runtime-content/spec.md) |
 | Distribution requirements | [distribution](specs/distribution/spec.md) |
 | Independent calibration and arithmetic checks | [calibration](specs/calibration/spec.md) |
-| Bounded synthetic search | [synthetic-search](specs/synthetic-search/spec.md) |
 | Repository workflow | [development-workflow](specs/development-workflow/spec.md) |
 
 The project skills retain [OpenSpec attribution](THIRD_PARTY_NOTICES.md).

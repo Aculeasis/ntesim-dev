@@ -4,12 +4,6 @@ use ntesim_content::simulation::{
     self, GameScenarioProgramRequest, GameScenarioReport, GameScenarioRequest,
 };
 use ntesim_core::execution::ExecutionLimits;
-use ntesim_research::{
-    composition::{self, CompositionReport},
-    game_batch,
-    rotation::{self, Report as RotationReport},
-    tabular_verification::{self, TabularVerificationReport},
-};
 
 use super::model::*;
 use super::source_api;
@@ -21,18 +15,6 @@ thread_local! {
         const { RefCell::new(None) };
     pub(crate) static PREPARED_GAME_PROGRAM: RefCell<Option<(Vec<u8>, simulation::PreparedGameProgram)>> =
         const { RefCell::new(None) };
-}
-
-pub fn dispatch_simulate_rotation(input: &[u8]) -> Result<RotationReport, String> {
-    let req: WasmRotationRequest =
-        serde_json::from_slice(input).map_err(|e| format!("invalid rotation request: {e}"))?;
-    let fixture_bytes = serde_json::to_vec(&req.fixture)
-        .map_err(|e| format!("failed to serialize rotation fixture: {e}"))?;
-    if let Some(seed) = req.seed {
-        rotation::run_seeded(&fixture_bytes, &req.rotation, seed)
-    } else {
-        rotation::run(&fixture_bytes, &req.rotation)
-    }
 }
 
 pub fn dispatch_simulate_game(input: &[u8]) -> Result<GameScenarioReport, String> {
@@ -151,37 +133,6 @@ pub(crate) fn with_prepared_game<T>(
     })
 }
 
-pub fn dispatch_run_batch(input: &[u8]) -> Result<game_batch::Report, String> {
-    let req: WasmBatchRequest =
-        serde_json::from_slice(input).map_err(|e| format!("invalid batch request: {e}"))?;
-    let scenario_bytes = serde_json::to_vec(&req.scenario)
-        .map_err(|e| format!("failed to serialize batch scenario: {e}"))?;
-    let request_bytes = serde_json::to_vec(&req.request)
-        .map_err(|e| format!("failed to serialize batch request: {e}"))?;
-    game_batch::run(&scenario_bytes, &request_bytes)
-}
-
-pub fn dispatch_verify_tabular(input: &[u8]) -> Result<TabularVerificationReport, String> {
-    let req: WasmTabularRequest = if input.is_empty() {
-        WasmTabularRequest { cases: None }
-    } else {
-        serde_json::from_slice(input)
-            .map_err(|e| format!("invalid tabular verification request: {e}"))?
-    };
-    tabular_verification::run_tabular_verification(req.cases.as_deref())
-}
-
-pub fn dispatch_enumerate_compositions(input: &[u8]) -> Result<CompositionReport, String> {
-    let req: WasmCompositionRequest = if input.is_empty() {
-        WasmCompositionRequest { variants_csv: None }
-    } else {
-        serde_json::from_slice(input).map_err(|e| format!("invalid composition request: {e}"))?
-    };
-    let coverage_val = ntesim_data::character::released_inventory();
-    let variants_csv = req.variants_csv.as_deref().unwrap_or(DEFAULT_VARIANTS_CSV);
-    composition::enumerate_compositions(&coverage_val, variants_csv)
-}
-
 pub(super) trait InvokeSink<R> {
     fn emit<T: serde::Serialize + ?Sized>(&mut self, action: &str, data: &T) -> Result<R, String>;
 }
@@ -290,10 +241,6 @@ fn dispatch_invoke_with<R>(input: &[u8], sink: &mut impl InvokeSink<R>) -> Resul
         }
         "version" => sink.emit(action, &version_info()),
         "build_started_at" => sink.emit(action, WASM_BUILD_STARTED_AT),
-        "simulate_rotation" => {
-            let res = dispatch_simulate_rotation(payload_bytes)?;
-            sink.emit(action, &res)
-        }
         "simulate_game" => {
             let res = dispatch_simulate_game(payload_bytes)?;
             sink.emit(action, &res)
@@ -308,18 +255,6 @@ fn dispatch_invoke_with<R>(input: &[u8], sink: &mut impl InvokeSink<R>) -> Resul
         }
         "simulate_game_program_batch" => {
             let res = dispatch_simulate_game_program_batch(payload_bytes)?;
-            sink.emit(action, &res)
-        }
-        "run_batch" => {
-            let res = dispatch_run_batch(payload_bytes)?;
-            sink.emit(action, &res)
-        }
-        "verify_tabular" => {
-            let res = dispatch_verify_tabular(payload_bytes)?;
-            sink.emit(action, &res)
-        }
-        "enumerate_compositions" => {
-            let res = dispatch_enumerate_compositions(payload_bytes)?;
             sink.emit(action, &res)
         }
         other => Err(format!("unsupported action: {other}")),

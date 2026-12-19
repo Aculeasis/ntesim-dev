@@ -1,6 +1,127 @@
 use super::*;
 
 #[test]
+fn direct_hit_reference_oracles_preserve_independent_expected_values() {
+    // Raw physical packets only: no owner passives, timeline or captured game hits.
+    // Each expected number was calculated independently, not by the evaluator.
+    for (name, base_atk, atk_percent, atk_flat, bonus, ratio, shred, resistance, noncrit, crit) in [
+        // 1151 * 2.014725 = 2318.948475 ATK; then *1.542*1.1*.5*.8.
+        // Guaranteed critical multiplies by 1.94.
+        (
+            "mint_like",
+            1151.0,
+            1.014725,
+            0.0,
+            0.10,
+            1.542,
+            0.0,
+            0.20,
+            1573.360161318,
+            Some((0.94, 3052.31871295692)),
+        ),
+        // Pinned Drive Calculator positive-RES formula agrees here:
+        // 2000*2*1.2*.5*.8 = 1920; critical *2 = 3840.
+        // docs/DRIVE_CALCULATOR_RESEARCH.md records source and limits.
+        (
+            "positive_res",
+            1000.0,
+            1.0,
+            0.0,
+            0.20,
+            2.0,
+            0.0,
+            0.20,
+            1920.0,
+            Some((1.0, 3840.0)),
+        ),
+        // Selected rational negative RES: 1000*.5*(7/6) = 1750/3.
+        // This does not resolve the documented external calculator conflict.
+        (
+            "negative_res",
+            1000.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.0,
+            -0.20,
+            1750.0 / 3.0,
+            None,
+        ),
+        // Effective DEF 1080*.7 = 756: 1000*1080/(1080+756) = 10000/17.
+        (
+            "defense_shred",
+            1000.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.30,
+            0.0,
+            10000.0 / 17.0,
+            None,
+        ),
+        // (1200*1.5+100)*1.3*.5*.8 = 988; critical *2 = 1976.
+        (
+            "flat_atk",
+            1200.0,
+            0.50,
+            100.0,
+            0.30,
+            1.0,
+            0.0,
+            0.20,
+            988.0,
+            Some((1.0, 1976.0)),
+        ),
+    ] {
+        let mut stats = DynamicStats::new(base_atk, 10000.0, 500.0);
+        stats.atk_percent = atk_percent;
+        stats.atk_flat = atk_flat;
+        stats.damage_bonus = bonus;
+        stats.defense_shred = shred;
+        stats.crit_rate = 0.57; // Fixed rules below must ignore expected-roll weighting.
+        let mut hit = DirectHitSpec {
+            base: None,
+            ratio: Some(ratio),
+            stat: "atk".into(),
+            flat: 0.0,
+            element: "Physical".into(),
+            kind: DamageKind::Elemental,
+            crit_rule: CritRule::None,
+            action_type: None,
+            damage_bonus: 0.0,
+            crit_damage_bonus: 0.0,
+            final_multiplier: 1.0,
+            special_multiplier: 1.0,
+        };
+        for (rule, crit_damage, expected) in std::iter::once((CritRule::None, 0.5, noncrit))
+            .chain(crit.map(|(damage, expected)| (CritRule::Fixed100, damage, expected)))
+        {
+            hit.crit_rule = rule;
+            stats.crit_damage = crit_damage;
+            let result = evaluate_direct_damage(&DirectDamageEvaluationRequest {
+                attacker_level: 80,
+                attacker_stats: &stats,
+                target_defense: 1080.0,
+                target_resistance: resistance,
+                target_vulnerability: 0.0,
+                hit: &hit,
+                crit_mode: EvaluationCritMode::Expected,
+                rounding: Rounding::Floor,
+            })
+            .unwrap();
+            // 1e-10 percent allows only binary-float evaluation error.
+            assert!(
+                (result.raw_damage - expected).abs() / expected <= 1e-12,
+                "{name}: {} != {expected}",
+                result.raw_damage,
+            );
+        }
+    }
+}
+
+#[test]
 fn direct_damage_matches_independent_hand_calculation() {
     // Lv80 attacker vs Lv80 enemy (DEF 1080, RES 0.20)
     // base = 1000, bonus = 0.50, crit_rate = 0.50, crit_damage = 1.00

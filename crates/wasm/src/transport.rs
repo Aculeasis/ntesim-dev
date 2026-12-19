@@ -86,12 +86,6 @@ pub fn dispatch_transport(action: &str, input: &[u8], json: bool) -> Result<Vec<
         "simulate_game_program_batch" => {
             serialize_transport(&dispatch_simulate_game_program_batch(input)?, json)
         }
-        "simulate_rotation" => serialize_transport(&dispatch_simulate_rotation(input)?, json),
-        "run_batch" => serialize_transport(&dispatch_run_batch(input)?, json),
-        "verify_tabular" => serialize_transport(&dispatch_verify_tabular(input)?, json),
-        "enumerate_compositions" => {
-            serialize_transport(&dispatch_enumerate_compositions(input)?, json)
-        }
         "invoke" => dispatch_invoke_encoded(input, json),
         other => Err(format!("unsupported action: {other}")),
     }

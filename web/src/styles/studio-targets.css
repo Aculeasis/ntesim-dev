@@ -6,7 +6,7 @@
   border: 1px solid var(--border);
   padding: 12px;
   background: #3b303f;
-  font: 12px var(--mono);
+  font: 11px var(--mono);
 }
 
 .target-card > strong {
@@ -67,7 +67,7 @@
 }
 
 .chart-note {
-  font: 11px/1.5 var(--mono);
+  font: 10px/1.5 var(--mono);
   color: #b3a6bf;
   margin: 8px 0;
 }

@@ -5,7 +5,7 @@ import type { OptionValue } from '../../domain/contracts/display';
 import type { CompiledOptions } from '../../domain/contracts/script';
 import { Dialog } from '../../components/ui/Dialog';
 import { errorMessage } from '../../components/ui/format';
-import { optionInput } from './option-input';
+import { loadEngine } from '../../infrastructure/wasm/load';
 
 function optionError(field: string, cause: unknown) {
   const message = errorMessage(cause);
@@ -103,7 +103,7 @@ export function SettingsDialog({
     const changes: Record<string, OptionValue> = {};
     for (const [field] of fields) {
       try {
-        changes[field] = await optionInput(field, values[field]);
+        changes[field] = (await loadEngine()).parseOptionInput(field, values[field]);
       } catch (cause) {
         setError({ field, message: optionError(field, cause) });
         document.getElementById('setting-' + field)?.focus();

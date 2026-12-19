@@ -94,28 +94,3 @@ pub(crate) fn game_build_report(input: &[u8]) -> Result<Value, String> {
         )?,
     )
 }
-
-pub(crate) fn game_built_batch_report(input: &[u8], batch: &[u8]) -> Result<Value, String> {
-    let request = parse_game_build_request(input)?;
-    if batch.len() > 1024 * 1024 {
-        return Err("built batch request exceeds 1 MiB".into());
-    }
-    let compiled = ntesim_content::build::compile(
-        frozen_tables(),
-        &released_inventory(),
-        &request,
-        &ntesim_core::execution::ExecutionLimits::default(),
-    )?;
-    with_identity(
-        input,
-        ntesim_research::game_batch::run_built(compiled, input, batch)?,
-    )
-}
-
-pub(crate) fn game_batch_report(scenario: &[u8], request: &[u8]) -> Result<Value, String> {
-    with_identity(
-        scenario,
-        serde_json::to_value(ntesim_research::game_batch::run(scenario, request)?)
-            .map_err(|e| e.to_string())?,
-    )
-}

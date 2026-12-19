@@ -20,7 +20,7 @@ Source failures retain partial reports and located `work_limit`, `action_limit`,
 
 The [execution harness queue](../../../crates/core/src/execution/engine/queue.rs) orders by `(time_us, priority, sequence_id)`. At equal time and priority, the lower u64 sequence runs first. [CausalPriority](../../../crates/core/src/execution/limits.rs) orders phases from `mode_pause` through admission, resource costs, buff updates, hits, reactions, callbacks and settlement to `observation`.
 
-The [synthetic clock scheduler](../simulation-kernel/reference.md) breaks real-time ties by global event ID. [Live script inputs](../script-execution/reference.md#translation) follow already settled same-time work. Advance directly to eligible events and deadlines, recalculating the absolute endpoint at timer-pause transitions.
+The [multi-clock scheduler](../simulation-kernel/reference.md) breaks real-time ties by global event ID. [Live script inputs](../script-execution/reference.md#translation) follow already settled same-time work. Advance directly to eligible events and deadlines, recalculating the absolute endpoint at timer-pause transitions.
 
 ## Atomicity and replay
 

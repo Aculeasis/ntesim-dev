@@ -138,7 +138,7 @@ class CheckpointTests(unittest.TestCase):
         self.assertEqual((checked.returncode, checked.stdout, checked.stderr), (0, "", ""))
         self.git("commit", "-qm", "Checked change")
 
-    def test_cached_batch_artifact_is_separate_from_tracked_curated_inputs(self):
+    def test_built_artifact_is_separate_from_tracked_curated_inputs(self):
         curated = self.root / 'reviews/curated.csv'
         curated.parent.mkdir()
         curated.write_bytes(b'consumed,fixture\n')
@@ -146,9 +146,9 @@ class CheckpointTests(unittest.TestCase):
         before = checkpoint.worktree_files(self.root)
         item = checkpoint.check('native-wasm-parity', ['python'])
         artifacts = checkpoint.artifact_inputs(self.root, item)
-        cached = self.root / 'cache/reviews/q10-research-batch/pilot-request.json'
+        cached = self.root / 'target/wasm-bindgen/ntesim_wasm_bg.wasm'
         cached.parent.mkdir(parents=True)
-        cached.write_bytes(b'{"current":true}')
+        cached.write_bytes(b'current WASM bytes')
         self.assertEqual(checkpoint.worktree_files(self.root), before)
         self.assertIn('reviews/curated.csv', checkpoint.check_inputs(item, before))
         self.assertNotEqual(checkpoint.artifact_inputs(self.root, item), artifacts)
@@ -633,18 +633,17 @@ class CheckpointTests(unittest.TestCase):
         edited = "presets/studio/team rotation.nte"
         added = "examples/baselines/new.nte"
         deleted = "presets/native/old.nte"
-        synthetic = "examples/synthetic-rotation.nte"
         ignored = "presets/studio/scratch.nte"
-        for name in (edited, added, deleted, synthetic, ignored):
+        for name in (edited, added, deleted, ignored):
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("test input", encoding="utf-8")
-        self.git("add", edited, deleted, synthetic)
+        self.git("add", edited, deleted)
         (self.root / deleted).unlink()
         with (self.root / ".gitignore").open("a", encoding="utf-8") as ignore:
             ignore.write(ignored + "\n")
 
-        plan = checkpoint.check_plan(self.root, [edited, deleted, synthetic])
+        plan = checkpoint.check_plan(self.root, [edited, deleted])
         names = [item["name"] for item in plan]
         self.assertLess(names.index("native-build"), names.index("validate-script:" + edited))
         focused = [item for item in plan if item["name"].startswith("validate-script:")]

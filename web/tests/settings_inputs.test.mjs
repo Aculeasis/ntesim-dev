@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SettingsDialog } from '../src/features/settings/SettingsDialog.tsx';
-import { optionInput } from '../src/features/settings/option-input.ts';
 import { loadEngine } from '../src/infrastructure/wasm/load.ts';
 
 const originalFetch = globalThis.fetch;
@@ -13,28 +12,31 @@ globalThis.fetch = async () => {
   return new Response(bytes, { headers: { 'Content-Type': 'application/wasm' } });
 };
 try {
-  await assert.rejects(optionInput('mode', 'research'), /Unsupported option 'mode'/);
-  assert.equal(await optionInput('crit', 'random'), 'random');
-  await assert.rejects(optionInput('start_fons', '0'), /Unsupported option 'start_fons'/);
-  await assert.rejects(optionInput('seed', '1.5'), /integer/);
   const engine = await loadEngine();
+  assert.throws(() => engine.parseOptionInput('mode', 'research'), /Unsupported option 'mode'/);
+  assert.equal(engine.parseOptionInput('crit', 'random'), 'random');
+  assert.throws(
+    () => engine.parseOptionInput('start_fons', '0'),
+    /Unsupported option 'start_fons'/,
+  );
+  assert.throws(() => engine.parseOptionInput('seed', '1.5'), /integer/);
   const source =
     'options duration=3; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist%=0; active mint; mint attack;';
   const defaults = engine.compileSource(source).options;
-  const blank = await optionInput('puka', '');
+  const blank = engine.parseOptionInput('puka', '');
   assert.equal(blank, null);
   assert.equal(engine.editOptions(source, { puka: blank }), source);
-  const untrained = engine.editOptions(source, { puka: await optionInput('puka', '0') });
+  const untrained = engine.editOptions(source, { puka: engine.parseOptionInput('puka', '0') });
   assert.equal(untrained, source.replace('duration=3;', 'duration=3 puka=0;'));
-  const trained = engine.editOptions(untrained, { puka: await optionInput('puka', '20') });
+  const trained = engine.editOptions(untrained, { puka: engine.parseOptionInput('puka', '20') });
   assert.equal(trained, untrained.replace('puka=0', 'puka=20'));
   assert.equal(engine.editOptions(trained, { puka: blank }), trained.replace('puka=20', ''));
-  await assert.rejects(optionInput('puka', '21'), /puka/);
+  assert.throws(() => engine.parseOptionInput('puka', '21'), /puka/);
   assert.equal(defaults.input_delay_us, 0);
   assert.equal(defaults.swap_delay_us, 0);
   const changes = {
-    input_delay: await optionInput('input_delay', '20.125'),
-    swap_delay: await optionInput('swap_delay', '60.375'),
+    input_delay: engine.parseOptionInput('input_delay', '20.125'),
+    swap_delay: engine.parseOptionInput('swap_delay', '60.375'),
   };
   const delayed = engine.editOptions(source, changes);
   const catSource =
@@ -60,8 +62,8 @@ try {
   assert.equal(delayedOptions.input_delay_us, 20_125);
   assert.equal(delayedOptions.swap_delay_us, 60_375);
   const zeroes = engine.editOptions(source, {
-    input_delay: await optionInput('input_delay', '0'),
-    swap_delay: await optionInput('swap_delay', '0'),
+    input_delay: engine.parseOptionInput('input_delay', '0'),
+    swap_delay: engine.parseOptionInput('swap_delay', '0'),
   });
   assert.equal(zeroes, source.replace('duration=3;', 'duration=3 input_delay=0ms swap_delay=0ms;'));
   for (const [options, input, swap, puka] of [
@@ -91,24 +93,24 @@ try {
     assert.equal(markup.match(/id="setting-swap_delay"[^>]*value="([^"]*)"/)?.[1], swap);
   }
   assert.equal(
-    engine.editOptions(delayed, { swap_delay: await optionInput('swap_delay', '') }),
+    engine.editOptions(delayed, { swap_delay: engine.parseOptionInput('swap_delay', '') }),
     delayed.replace('swap_delay=60.375ms', ''),
   );
   assert.equal(
-    engine.editOptions(delayed, { input_delay: await optionInput('input_delay', '') }),
+    engine.editOptions(delayed, { input_delay: engine.parseOptionInput('input_delay', '') }),
     delayed.replace('input_delay=20.125ms', ''),
   );
   assert.equal(
     engine.editOptions(delayed, {
-      input_delay: await optionInput('input_delay', ''),
-      swap_delay: await optionInput('swap_delay', ''),
+      input_delay: engine.parseOptionInput('input_delay', ''),
+      swap_delay: engine.parseOptionInput('swap_delay', ''),
     }),
     delayed.replace('input_delay=20.125ms swap_delay=60.375ms', ' '),
   );
-  await assert.rejects(optionInput('swap_delay', '-1'));
-  await assert.rejects(optionInput('swap_delay', '0.0001'));
-  const normal = await optionInput('rotation_timing', 'normal');
-  const recovery = await optionInput('rotation_timing', 'full_recovery');
+  assert.throws(() => engine.parseOptionInput('swap_delay', '-1'));
+  assert.throws(() => engine.parseOptionInput('swap_delay', '0.0001'));
+  const normal = engine.parseOptionInput('rotation_timing', 'normal');
+  const recovery = engine.parseOptionInput('rotation_timing', 'full_recovery');
   assert.equal(engine.compileSource(source).options.rotation_timing, undefined);
   assert.equal(engine.editOptions(source, { rotation_timing: normal }), source);
   const edited = engine.editOptions(source, { rotation_timing: recovery });
@@ -120,6 +122,7 @@ try {
       source.replace('duration=3;', 'duration=3 ;'),
     );
   }
+  assert.equal(await loadEngine(), engine);
   assert.equal(loads, 1, 'Settings reuse the shared WASM loader');
 } finally {
   globalThis.fetch = originalFetch;

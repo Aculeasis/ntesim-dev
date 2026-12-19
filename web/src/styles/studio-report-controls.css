@@ -1,11 +1,8 @@
-main {
-  padding-bottom: 110px;
-}
-
 .editor-actions {
   position: relative;
   z-index: 40;
   display: flex;
+  justify-content: flex-end;
   gap: 8px;
   width: fit-content;
   max-width: 100%;

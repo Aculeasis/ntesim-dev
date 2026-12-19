@@ -39,8 +39,8 @@ Authored `ci` and `bi` additions SHALL contribute exact flat Cycle Intensity and
 The data catalog, simulation, research tools and Studio SHALL agree on the released roster, canonical IDs, script names, compatible equipment, progression and supported actions. Localized display names, portraits and energy labels SHALL resolve to the same content as native execution.
 
 #### Scenario: Enumerate teams
-- **WHEN** [research](../../../crates/research/src/teams/composition/mod.rs) enumerates teams from the released roster
-- **THEN** each unordered four-member combination of distinct canonical IDs appears exactly once, regardless of aliases or slot order
+- **WHEN** Studio Team list and authored source resolve released party members
+- **THEN** they use the same canonical registry without requiring an unordered composition inventory or published-variant CSV
 
 #### Scenario: Inspect and execute a build
 - **GIVEN** a character with a compatible weapon and a supported action

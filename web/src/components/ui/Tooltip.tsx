@@ -34,6 +34,7 @@ export function Tooltip({ label, children }: { label: string; children?: ReactNo
     const host = ref.current?.closest<HTMLElement>('.hint,.stat-row');
     if (!host) return;
     let anchor: DOMRect | undefined;
+    let activated = false;
     const hide = () => {
       anchor = undefined;
       setTarget(null);
@@ -45,6 +46,30 @@ export function Tooltip({ label, children }: { label: string; children?: ReactNo
       setTarget(host);
       host.setAttribute('aria-describedby', id);
     };
+    const activate = () => {
+      // Passive hints keep their focus tooltip after a touch-generated click.
+      if (!host.matches('button')) return;
+      activated = true;
+      hide();
+    };
+    const hover = () => {
+      if (!activated) show();
+    };
+    const move = () => {
+      if (!activated) return;
+      activated = false;
+      show();
+    };
+    const focus = (event: FocusEvent) => {
+      // Restoring a closed modal's opener is not a new tooltip interaction.
+      if (
+        event.relatedTarget instanceof Element &&
+        event.relatedTarget.closest('dialog:not([open])')
+      )
+        return;
+      activated = false;
+      show();
+    };
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') hide();
     };
@@ -54,18 +79,23 @@ export function Tooltip({ label, children }: { label: string; children?: ReactNo
       const { left, top } = host.getBoundingClientRect();
       if (left !== anchor.left || top !== anchor.top) hide();
     };
-    host.addEventListener('pointerenter', show);
+    host.addEventListener('pointerenter', hover);
+    // Modal removal can synthesize pointerenter without any actual movement.
+    host.addEventListener('pointermove', move);
     host.addEventListener('pointerleave', hide);
-    host.addEventListener('focusin', show);
+    host.addEventListener('focusin', focus);
     host.addEventListener('focusout', hide);
+    host.addEventListener('click', activate);
     document.addEventListener('keydown', key);
     document.addEventListener('scroll', scroll, true);
     window.addEventListener('resize', hide);
     return () => {
-      host.removeEventListener('pointerenter', show);
+      host.removeEventListener('pointerenter', hover);
+      host.removeEventListener('pointermove', move);
       host.removeEventListener('pointerleave', hide);
-      host.removeEventListener('focusin', show);
+      host.removeEventListener('focusin', focus);
       host.removeEventListener('focusout', hide);
+      host.removeEventListener('click', activate);
       document.removeEventListener('keydown', key);
       document.removeEventListener('scroll', scroll, true);
       window.removeEventListener('resize', hide);

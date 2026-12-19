@@ -1,4 +1,20 @@
+use clap::{Parser, Subcommand};
 use serde_json::Value;
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "ntesim",
+    version,
+    about = "Universal combat and damage simulator for Neverness to Everness (NTE)",
+    arg_required_else_help = true
+)]
+pub(crate) struct Cli {
+    /// Save command/JSON-encoding measurements to a new file
+    #[arg(long, global = true, value_name = "NEW_JSON_PATH")]
+    pub profile: Option<String>,
+    #[command(subcommand)]
+    pub command: CliCommand,
+}
 
 pub(crate) fn completion(report: Value, pointers: &[&str]) -> Result<(Value, bool), String> {
     let complete = pointers
@@ -19,146 +35,170 @@ pub(crate) fn source_completion(response: impl serde::Serialize) -> Result<(Valu
     Ok((value, complete))
 }
 
-pub(crate) fn tabular_completion(report: Value) -> Result<(Value, bool), String> {
-    let complete = report["failed_cases"] == 0 && report["passed_cases"] == report["total_cases"];
-    Ok((report, complete))
-}
-
-#[derive(Debug, PartialEq, Eq)]
-pub enum CliCommand<'a> {
-    ExportScript {
-        source: &'a str,
-        output: &'a str,
-    },
-    ReplayScript {
-        input: &'a str,
-    },
-    SearchScripts {
-        request: &'a str,
-        checkpoint: Option<&'a str>,
-    },
-    BatchScript {
-        source: &'a str,
-        request: &'a str,
-    },
-    CompareScripts {
-        baseline: &'a str,
-        candidate: &'a str,
-        request: &'a str,
-    },
-    RunScript {
-        source: &'a str,
-        stop_after_inputs: Option<&'a str>,
-        resume: Option<&'a str>,
-        cancel_file: Option<&'a str>,
-    },
-    RunCompiledScript {
-        input: &'a str,
-    },
-    InspectScript {
-        source: &'a str,
-    },
-    CompileScript {
-        source: &'a str,
-        validate_only: bool,
-    },
-    CheckCyclesSynthetic {
-        input: &'a str,
-        source: &'a str,
-        checks: &'a str,
-    },
-    SearchRotationSynthetic {
-        input: &'a str,
-        request: &'a str,
-    },
-    CompareRotationSynthetic {
-        left_input: &'a str,
-        left_source: &'a str,
-        right_input: &'a str,
-        right_source: &'a str,
-        request: &'a str,
-    },
-    BatchRotationSynthetic {
-        input: &'a str,
-        rotation: &'a str,
-        request: &'a str,
-    },
-    RunRotationSynthetic {
-        input: &'a str,
-        rotation: &'a str,
-        seed: Option<u64>,
-    },
-    RunSynthetic {
-        input: &'a str,
-    },
-    StudioBuildCatalog,
-    ProjectStudioActors {
-        input: &'a str,
-    },
+#[derive(Debug, PartialEq, Eq, Subcommand)]
+pub(crate) enum CliCommand {
+    /// Project static stats for a single actor
     ProjectStudioActor {
-        input: &'a str,
+        #[arg(value_name = "request")]
+        input: String,
     },
+    /// Project static stats for multiple actors
+    ProjectStudioActors {
+        #[arg(value_name = "requests")]
+        input: String,
+    },
+    /// Compute character progression stats
     CharacterStats {
-        input: &'a str,
+        #[arg(value_name = "request")]
+        input: String,
     },
+    /// Compute weapon base and scaling stats
     WeaponStats {
-        input: &'a str,
+        #[arg(value_name = "request")]
+        input: String,
     },
+    /// Extract weapon passive parameter figures
     WeaponPassiveValues {
-        input: &'a str,
+        #[arg(value_name = "request")]
+        input: String,
     },
+    /// Extract damage effect rows and parameters
     DamageValues {
-        input: &'a str,
+        #[arg(value_name = "request")]
+        input: String,
     },
+    /// Compile full character build stats
     BuildStats {
-        input: &'a str,
+        #[arg(value_name = "request")]
+        input: String,
     },
+    /// Compile team synergy and static buffs
     TeamStats {
-        input: &'a str,
+        #[arg(value_name = "request")]
+        input: String,
     },
+    /// Inspect combat attribute calculations
     CombatStats {
-        input: &'a str,
+        #[arg(value_name = "request")]
+        input: String,
     },
+    /// Inspect actor lifecycle timeline
     LifecycleStats {
-        input: &'a str,
+        #[arg(value_name = "request")]
+        input: String,
     },
+    /// Inspect event dispatching
     DispatchStats {
-        input: &'a str,
+        #[arg(value_name = "request")]
+        input: String,
     },
+    /// Inspect hit and ability delays
     TimingStats {
-        input: &'a str,
+        #[arg(value_name = "request")]
+        input: String,
     },
+    /// Inspect elemental reaction tables
     ReactionStats {
-        input: &'a str,
+        #[arg(value_name = "request")]
+        input: String,
     },
+    /// Inspect low-level execution engine stats
     ExecutionStats {
-        input: &'a str,
+        #[arg(value_name = "request")]
+        input: String,
     },
-    RunGameSuite {
-        input: &'a str,
+    /// Export exact native source reports and causal CSV tables into a new directory
+    ExportScript {
+        #[arg(value_name = "source")]
+        source: String,
+        #[arg(value_name = "output")]
+        output: String,
     },
+    /// Reconcile a saved report.json against source execution and native replay
+    ReplayScript {
+        #[arg(value_name = "input")]
+        input: String,
+    },
+    /// Run an authored native script over explicit seeds and budgets
+    BatchScript {
+        #[arg(value_name = "source")]
+        source: String,
+        #[arg(value_name = "request")]
+        request: String,
+    },
+    /// Search explicit authored source variants with trial-boundary checkpoints
+    SearchScripts {
+        #[arg(value_name = "request")]
+        request: String,
+        #[arg(value_name = "checkpoint")]
+        checkpoint: Option<String>,
+    },
+    /// Compare native scripts on common seeds and compatible dummy assumptions
+    CompareScripts {
+        #[arg(value_name = "baseline")]
+        baseline: String,
+        #[arg(value_name = "candidate")]
+        candidate: String,
+        #[arg(value_name = "request")]
+        request: String,
+    },
+    /// Return the complete party and exact static stats without running a rotation
+    InspectScript {
+        #[arg(value_name = "source")]
+        source: String,
+    },
+    /// Compile an NTE script using the shared Rust frontend
+    CompileScript {
+        #[arg(value_name = "source")]
+        source: String,
+    },
+    /// Execute one source trial using the authored seed and live combat state
+    RunScript {
+        #[arg(value_name = "source")]
+        source: String,
+        /// Stop after N additional complete source inputs, retaining a replay checkpoint
+        // Keep unsigned validation in the handler, including both negative spellings.
+        #[arg(long, allow_negative_numbers = true, value_name = "N")]
+        stop_after_inputs: Option<String>,
+        /// Resume a source checkpoint JSON on the same source and engine
+        #[arg(long, value_name = "TOKEN.json")]
+        resume: Option<String>,
+        /// Cooperatively stop at the next source input boundary when this file exists
+        #[arg(long, value_name = "PATH")]
+        cancel_file: Option<String>,
+    },
+    /// Execute a saved native source compile response with matching identities
+    RunCompiledScript {
+        #[arg(value_name = "input")]
+        input: String,
+    },
+    /// Return structured NTE source diagnostics
+    ValidateScript {
+        #[arg(value_name = "source")]
+        source: String,
+    },
+    /// Execute a single game scenario JSON
     RunGame {
-        input: &'a str,
+        #[arg(value_name = "scenario")]
+        input: String,
     },
+    /// Execute a scenario with dynamic live program conditions
     RunGameProgram {
-        input: &'a str,
+        #[arg(value_name = "program")]
+        input: String,
     },
+    /// Execute a suite of scenario requests
+    RunGameSuite {
+        #[arg(value_name = "scenarios")]
+        input: String,
+    },
+    /// Compile a scenario from build request and execute
     RunGameBuilt {
-        input: &'a str,
+        #[arg(value_name = "request")]
+        input: String,
     },
-    BatchGame {
-        input: &'a str,
-        batch: &'a str,
-    },
-    BatchGameBuilt {
-        input: &'a str,
-        batch: &'a str,
-    },
+    /// Generate catalog for web studio
+    StudioBuildCatalog,
+    /// Query recommended gear
     RecommendedGear,
-    Compositions {
-        variants_csv: Option<&'a str>,
-    },
-    VerifyTabular {
-        fixture_path: Option<&'a str>,
-    },
 }

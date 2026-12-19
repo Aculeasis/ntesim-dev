@@ -24,50 +24,36 @@ fn version_reports_incomplete_and_cutoff() {
 use serde_json::json;
 
 #[test]
-fn tabular_verification_dispatch_passes_all_cases() {
-    let req = WasmTabularRequest { cases: None };
-    let input = serde_json::to_vec(&req).unwrap();
-    let report = dispatch_verify_tabular(&input).unwrap();
-    assert_eq!(report.total_cases, 5);
-    assert_eq!(report.passed_cases, 5);
-    assert_eq!(report.failed_cases, 0);
-    assert_eq!(report.documented_discrepancies.len(), 2);
-}
-
-#[test]
-fn composition_enumeration_dispatch_matches_exact_14950() {
-    let req = WasmCompositionRequest { variants_csv: None };
-    let input = serde_json::to_vec(&req).unwrap();
-    let report = dispatch_enumerate_compositions(&input).unwrap();
-    assert_eq!(report.total_characters, 26);
-    assert_eq!(report.total_compositions, 14950);
-    assert_eq!(report.published_variants_count, 45);
-    assert_eq!(report.unconventional_compositions, 14905);
+fn retired_operations_reject_direct_invoke_and_byte_transport() {
+    for action in [
+        "simulate_rotation",
+        "run_batch",
+        "verify_tabular",
+        "enumerate_compositions",
+    ] {
+        let envelope = json!({"action":action,"payload":{}});
+        let envelope = serde_json::to_vec(&envelope).unwrap();
+        let expected = format!("unsupported action: {action}");
+        assert_eq!(dispatch_invoke(&envelope).unwrap_err(), expected);
+        for json in [false, true] {
+            assert_eq!(
+                dispatch_transport(action, b"{}", json).unwrap_err(),
+                expected
+            );
+            assert_eq!(
+                dispatch_transport("invoke", &envelope, json).unwrap_err(),
+                expected
+            );
+        }
+        let response: Value =
+            serde_json::from_slice(&transport_bytes(action, b"{}", true)).unwrap();
+        assert_eq!(response["status"], "error");
+        assert_eq!(response["error"], expected);
+    }
 }
 
 #[test]
 fn wasm_dispatch_wrappers_reject_unknown_fields() {
-    assert!(
-        serde_json::from_value::<WasmRotationRequest>(
-            json!({"fixture":{},"rotation":"","seed":1,"seed_typo":2})
-        )
-        .is_err()
-    );
-    assert!(
-        serde_json::from_value::<WasmBatchRequest>(
-            json!({"scenario":{},"request":{},"request_typo":{}})
-        )
-        .is_err()
-    );
-    assert!(
-        serde_json::from_value::<WasmTabularRequest>(json!({"cases":[],"cases_typo":[]})).is_err()
-    );
-    assert!(
-        serde_json::from_value::<WasmCompositionRequest>(
-            json!({"variants_csv":"","variants_typo":""})
-        )
-        .is_err()
-    );
     assert!(
         serde_json::from_value::<WasmGameBatchRequest>(
             json!({"scenario":{},"start_seed":0,"count":1,"unknown":1})

@@ -5,6 +5,7 @@ use crate::simulation::{
     ExactFraction, GameActionCommand, GameScenarioRequest, state::GameSimulatorState,
 };
 pub(crate) const SUPPORT_PACKET: &str = "GE_Player_Mint_QTE1_Damage";
+pub(crate) const PLUNGE_PACKET: &str = "GE_Player_Mint_AirAttack1_Damage";
 const SUPPORT: SupportEntry = SupportEntry {
     ability_id: "GA_Mint019_QTE",
     damage_effect_id: SUPPORT_PACKET,
@@ -14,7 +15,7 @@ const SUPPORT: SupportEntry = SupportEntry {
 };
 const SUPPORT_HITS: &[Hit] = &[(SUPPORT_PACKET, 739424)];
 const RIPOSTE_HITS: &[Hit] = &[(super::super::riposte::PACKET, 227216)];
-const PLUNGE_HITS: &[Hit] = &[(super::super::plunge::PACKET, 64514)];
+const PLUNGE_HITS: &[Hit] = &[(PLUNGE_PACKET, 64514)];
 pub(super) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
     for &command in &req.approach_inputs {
         if !matches!(req.actions.get(command),Some(GameActionCommand::InvokeAbility { actor_index, ability_id, damage_effect_id, .. }) if req.actors.get(*actor_index).is_some_and(|a|a.character_id == "character:1019") && ability_id == "GA_Mint019_Melee" && damage_effect_id == "GE_Player_Mint_Melee1_Damage_New")
@@ -69,7 +70,7 @@ pub(super) const APPROACH_HITS: &[Hit] = &[
 ];
 pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String> {
     if ctx.metadata.action.ability_id != "GA_Mint019_Melee"
-        || ctx.metadata.packet.damage_effect_id != super::super::plunge::PACKET
+        || ctx.metadata.packet.damage_effect_id != PLUNGE_PACKET
     {
         return Err("Mint plunge requires its native landing packet".into());
     }
@@ -94,7 +95,7 @@ pub(super) fn selection(
         .map(|p| p.damage_effect_id.as_str())
         .unwrap_or_default();
     let result = match effect {
-        super::super::plunge::PACKET => {
+        PLUNGE_PACKET => {
             let input = *ctx
                 .request
                 .plunge_inputs

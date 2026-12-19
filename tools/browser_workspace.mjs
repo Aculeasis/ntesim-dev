@@ -173,11 +173,151 @@ export async function verifyWorkspace({
   receipt.checks.push(
     "Share links: clipboard, 390px control, subpath open and reload, draft protection, stale and invalid navigation, card edits, error navigation and replay inspection",
   );
+  await verifyBuildTooltip(page, root, output);
+  receipt.checks.push(
+    "Set tooltip: activation dismissal, modal focus restoration, fresh hover, keyboard focus and Escape; passive hints after mouse click and touch",
+  );
   await page.reload();
   await page.waitForFunction(
     () => document.querySelector("#run-btn")?.disabled === false,
   );
   return { build, workerURL, wasmURL };
+}
+
+export async function verifyBuildTooltip(page, root, output) {
+  const preset = fs.readFileSync(
+    path.join(root, "presets/studio/akane-stain.nte"),
+    "utf8",
+  );
+  await source(page, preset);
+  const trigger = page.getByRole("button", {
+    name: "Edit Akane Rin set",
+    exact: true,
+  });
+  const tooltip = page.locator(".floating-card-tooltip");
+  const dialog = page.locator("#build-dialog");
+  const shown = async () => {
+    await tooltip.waitFor();
+    assert.equal(await tooltip.textContent(), "Street Boxer");
+    assert.equal(await tooltip.getAttribute("role"), "tooltip");
+    assert.equal(
+      await trigger.getAttribute("aria-describedby"),
+      await tooltip.getAttribute("id"),
+    );
+  };
+  const dismissed = async () => {
+    // Closing the dialog restores focus synchronously and then renders the tooltip.
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    assert.equal(await tooltip.count(), 0, "No stale tooltip after activation");
+    assert.equal(await trigger.getAttribute("aria-describedby"), null);
+    assert.ok(
+      await trigger.evaluate((node) => node === document.activeElement),
+    );
+  };
+
+  await page.mouse.move(0, 0);
+  await trigger.hover();
+  await shown();
+  await trigger.click();
+  await dialog.waitFor();
+  await tooltip.waitFor({ state: "hidden" });
+  await dialog.getByRole("button", { name: "Stats", exact: true }).click();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await dismissed();
+  await page.screenshot({
+    path: path.join(output, "set-tooltip-dismissed.png"),
+  });
+
+  // Restored focus must not prevent a genuine new hover or keyboard focus.
+  await trigger.hover();
+  await shown();
+  await page.mouse.move(0, 0);
+  await tooltip.waitFor({ state: "hidden" });
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+Tab");
+  await shown();
+  assert.notEqual(
+    await trigger.evaluate((node) => getComputedStyle(node).outlineStyle),
+    "none",
+  );
+  await page.keyboard.press("Escape");
+  await dismissed();
+  await page.keyboard.press("Enter");
+  await dialog.waitFor();
+  await tooltip.waitFor({ state: "hidden" });
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await dismissed();
+
+  // Modal removal can synthesize pointerenter even when the pointer has not moved.
+  await trigger.hover();
+  await shown();
+  await trigger.click();
+  await dialog.waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await dismissed();
+  await page.mouse.move(0, 0);
+  await trigger.hover();
+  await shown();
+  await page.mouse.move(0, 0);
+  await tooltip.waitFor({ state: "hidden" });
+  await page.keyboard.press("Shift+Tab");
+  await tooltip.waitFor();
+  assert.equal(await tooltip.textContent(), "Lakshana");
+  await page.keyboard.press("Escape");
+  await tooltip.waitFor({ state: "hidden" });
+
+  // Informational hints have no action to dismiss their tooltip on click.
+  const element = page.locator(".character-card .element-item.hint").first();
+  await element.locator("img").click();
+  await tooltip.waitFor();
+  assert.equal(await tooltip.textContent(), "Lakshana");
+  assert.equal(
+    await element.getAttribute("aria-describedby"),
+    await tooltip.getAttribute("id"),
+  );
+  await page.keyboard.press("Escape");
+  await tooltip.waitFor({ state: "hidden" });
+
+  const touchContext = await page
+    .context()
+    .browser()
+    .newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      reducedMotion: "reduce",
+    });
+  try {
+    const touchPage = await touchContext.newPage();
+    await touchPage.goto(page.url());
+    await touchPage.waitForFunction(
+      () => document.querySelector("#run-btn")?.disabled === false,
+    );
+    await source(touchPage, preset);
+    const touchElement = touchPage
+      .locator(".character-card .element-item.hint")
+      .first();
+    const touchTooltip = touchPage.locator(".floating-card-tooltip");
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await touchElement.locator("img").tap();
+      await touchTooltip.waitFor();
+      assert.equal(await touchTooltip.textContent(), "Lakshana");
+      assert.ok(
+        await touchElement.evaluate((node) => node === document.activeElement),
+      );
+      assert.equal(
+        await touchElement.getAttribute("aria-describedby"),
+        await touchTooltip.getAttribute("id"),
+      );
+      await touchPage.locator("#tab-config").tap();
+      await touchTooltip.waitFor({ state: "hidden" });
+      assert.equal(await touchElement.getAttribute("aria-describedby"), null);
+    }
+  } finally {
+    await touchContext.close();
+  }
 }
 
 export async function verifyReplayPlayer(page) {
