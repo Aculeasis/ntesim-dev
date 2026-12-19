@@ -11,37 +11,21 @@ fn gold_wool_native_lakshana_packets_keep_one_refreshed_crit_window_through_swit
     ] {
         let source = include_str!("../../../../../examples/gold-wool-refresh-cycles.nte")
             .replace("refine=1", &format!("refine={tier}"));
-        let (script, mut config) = crate::dsl::inspection::prepare(&source).unwrap();
-        let stats = &mut config.actors[0].actor.static_stats;
-        stats.base_atk = 1000;
-        stats.atk = Ratio {
-            numerator: 1000,
-            denominator: 1,
-        };
-        stats.crit_rate = Ratio::one();
-        stats.crit_damage_bonus = Ratio {
-            numerator: 1,
-            denominator: 2,
-        };
-        stats.elemental_bonus = Ratio::zero();
-        stats.elemental_bonuses.clear();
-        config.actors[0].projection.static_stats = stats.clone();
-        let result = PreparedSourceScenario::from_configuration(
-            &source,
-            config,
-            Default::default(),
-            &ExecutionLimits::default(),
-            &script,
-        )
-        .unwrap()
-        .run(42)
-        .unwrap();
-        assert!(
-            result.report.success && result.report.execution_completed,
-            "{:?}",
-            result.diagnostic
-        );
-        super::assert_native_replay(&result);
+        let result = support::run_source_with(&source, |config| {
+            let stats = &mut config.actors[0].actor.static_stats;
+            stats.base_atk = 1000;
+            stats.atk = Ratio {
+                numerator: 1000,
+                denominator: 1,
+            };
+            stats.crit_rate = Ratio::one();
+            stats.crit_damage_bonus = Ratio {
+                numerator: 1,
+                denominator: 2,
+            };
+            stats.elemental_bonus = Ratio::zero();
+            stats.elemental_bonuses.clear();
+        });
         let req = result.request;
         let mut baseline = req.clone();
         baseline.actors[0]

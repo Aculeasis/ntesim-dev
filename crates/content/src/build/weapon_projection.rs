@@ -83,7 +83,7 @@ pub(crate) fn compile_static_hp_weapon(
             (
                 "fork_yuren",
                 "Rainman",
-                crate::weapons::yuren::projection::PARAMETERS,
+                crate::weapons::yuren::PARAMETERS,
                 "buff_bowenchanggui_HP",
             )
         } else if weapon_id.eq_ignore_ascii_case("weapon:fork_Nakupeda") {

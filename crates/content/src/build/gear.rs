@@ -1,7 +1,7 @@
 use super::*;
 use crate::simulation::GameActorConfig;
 
-mod standard;
+pub(crate) mod standard;
 
 type PlainProjector = fn(
     &BTreeMap<String, Value>,
@@ -44,7 +44,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Dotted Horizon",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::DottedHorizon { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::dotted_horizon::projection::project),
+        projector: WeaponProjector::Plain(standard::dotted_horizon),
     },
     WeaponAdapter {
         weapon_id: crate::weapons::echoes_on_hold::WEAPON_ID,
@@ -52,7 +52,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Echoes on Hold",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::EchoesOnHold { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::echoes_on_hold::projection::project),
+        projector: WeaponProjector::Plain(standard::echoes_on_hold),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_twinbirds",
@@ -143,7 +143,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Far Side of the Moon",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::FarSideMoon { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::far_side_moon::projection::project),
+        projector: WeaponProjector::Plain(standard::far_side_moon),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_oulaquantao",
@@ -151,7 +151,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Oraora!",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::OraoraBasicAttackDamage { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::oraora::projection::project),
+        projector: WeaponProjector::Plain(standard::oraora),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_wuhuakuang",
@@ -191,7 +191,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Worldrain",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::WorldrainDamage { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::worldrain::projection::project),
+        projector: WeaponProjector::Plain(standard::worldrain),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_BoxingCandy",
@@ -239,7 +239,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Cosmos Daze, Wild Reverie",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::BopuDamage { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::bopu::projection::project),
+        projector: WeaponProjector::Plain(standard::bopu),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_koinobori",
@@ -316,7 +316,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Reality Refuge",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::ButterflyDamage { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::butterfly::projection::project),
+        projector: WeaponProjector::Plain(standard::butterfly),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_mamen",
@@ -332,7 +332,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Watch Your Heads!",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::KiteAtk { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::kite::projection::project),
+        projector: WeaponProjector::Plain(standard::kite),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_Whale",
@@ -340,7 +340,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Song of the Whale",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::WhaleAtk { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::whale::projection::project),
+        projector: WeaponProjector::Plain(standard::whale),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_Crowbar",
@@ -348,7 +348,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Time Bandit",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::CrowbarBreak { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::crowbar::projection::project),
+        projector: WeaponProjector::Plain(standard::crowbar),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_NestBird",
@@ -364,7 +364,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Film - MANISH",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::JiaojuanBreak { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::jiaojuan::projection::project),
+        projector: WeaponProjector::Plain(standard::jiaojuan),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_snowman",
@@ -372,7 +372,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Solifugae Vita",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::SnowmanShieldAtk { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::snowman::projection::project),
+        projector: WeaponProjector::Plain(standard::snowman),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_yuren",
@@ -380,7 +380,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "\"Rainman\"",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::YurenHp { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::yuren::projection::project),
+        projector: WeaponProjector::Plain(standard::yuren),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_tuansanlang",
@@ -388,7 +388,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Danzaburou",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::TuansanlangTeam { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::tuansanlang::projection::project),
+        projector: WeaponProjector::Plain(standard::tuansanlang),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_yaodao",
@@ -396,7 +396,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Crimson Hexblade",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::YaodaoParry { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::yaodao::projection::project),
+        projector: WeaponProjector::Plain(standard::yaodao),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_ThiefCandy",
@@ -404,7 +404,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Thief's Candy",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::ThiefCandyDodge { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::thief_candy::projection::project),
+        projector: WeaponProjector::Plain(standard::thief_candy),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_dustbin",
@@ -412,7 +412,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "\"Decomposer\"",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::DustbinBreak { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::dustbin::projection::project),
+        projector: WeaponProjector::Plain(standard::dustbin),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_PoliceRat",
@@ -420,7 +420,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Justice Executioner",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::PoliceRatBoss { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::police_rat::projection::project),
+        projector: WeaponProjector::Plain(standard::police_rat),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_Rose",
@@ -436,7 +436,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Commander Tiger Talisman",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::TigerTallyAtk { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::tiger_tally::projection::project),
+        projector: WeaponProjector::Plain(standard::tiger_tally),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_Nakupeda",
@@ -452,7 +452,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "\"Black Tome\"",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::BlackBookBreak { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::black_book::projection::project),
+        projector: WeaponProjector::Plain(standard::black_book),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_jingmotingyuan",
@@ -460,7 +460,7 @@ pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
         label: "Silent Garden",
         case_sensitive: false,
         matches_proc: |proc| matches!(proc, GearProcConfig::JingmotingyuanCrit { .. }),
-        projector: WeaponProjector::Plain(crate::weapons::jingmotingyuan::projection::project),
+        projector: WeaponProjector::Plain(standard::jingmotingyuan),
     },
     WeaponAdapter {
         weapon_id: "weapon:fork_rishi",

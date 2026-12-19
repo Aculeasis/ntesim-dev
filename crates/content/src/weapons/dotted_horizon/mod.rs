@@ -1,5 +1,3 @@
-pub(crate) mod projection;
-
 use crate::callbacks::ContentEvent;
 use crate::characters::packet_semantics::SUMMON_DAMAGE_TAG;
 use crate::gear::validation::{ConfigContext, ProcValidation};

@@ -3,7 +3,7 @@ use crate::formula::Ratio;
 use crate::runtime_api::CallbackContext;
 use crate::simulation::state::{TimedBuffDeclaration, apply_timed_buff};
 use crate::simulation::{ExactFraction, GameActorConfig, GearProcConfig};
-use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
+use ntesim_core::buffs::dispatch::BuffRecipient;
 use std::collections::BTreeMap;
 
 pub(crate) const ABILITY: &str = "GA_ForkTrigger_TigerTally_ready";
@@ -64,20 +64,16 @@ pub(crate) fn activate(
         .ok_or("Arc: Commander Tiger Talisman duration overflow")?;
     apply_timed_buff(
         &mut ctx.state.buffs,
-        TimedBuffDeclaration {
-            id: ARC_BUFF_ID.into(),
-            source: SOURCE.into(),
-            recipient: BuffRecipient::SelfActor,
-            duration_us: parameters.duration_us,
-            stacking_scope: BuffStackingScope::PerSource,
-            refresh_policy: RefreshPolicy::Disallow,
-            max_stacks: 1,
-            decay_policy: DecayPolicy::AllAtOnce,
-            stat_modifiers: BTreeMap::from([(
+        TimedBuffDeclaration::nonrefreshing(
+            ARC_BUFF_ID,
+            SOURCE,
+            BuffRecipient::SelfActor,
+            parameters.duration_us,
+            BTreeMap::from([(
                 BOSS_DAMAGE_BONUS_STAT.into(),
                 ExactFraction::from_ratio(parameters.damage_bonus)?,
             )]),
-        },
+        ),
         actor_index,
         now,
     )

@@ -33,7 +33,7 @@ fn snowman_projection_binds_t1_t5_rejects_group_and_unit_changes() {
     ];
     for (tier, numerator, denominator) in expected {
         actor.weapon_tier = tier;
-        let report = crate::weapons::snowman::projection::project(
+        let report = crate::build::weapon_projections::snowman(
             &tables,
             1,
             "ntesim-current",
@@ -67,7 +67,7 @@ fn snowman_projection_binds_t1_t5_rejects_group_and_unit_changes() {
     cross_group.weapon_tier = 1;
     cross_group.gear_procs.clear();
     assert!(
-        crate::weapons::snowman::projection::project(
+        crate::build::weapon_projections::snowman(
             &tables,
             1,
             "ntesim-current",
@@ -87,7 +87,7 @@ fn snowman_projection_binds_t1_t5_rejects_group_and_unit_changes() {
     hint_tables.get_mut("DT_ForkUpgradeStarDataTable").unwrap()["rows"]["upgradestar_pack_fork_snowman_1"]
         ["DataList"][0]["bIsPercent"] = json!(false);
     assert!(
-        crate::weapons::snowman::projection::project(
+        crate::build::weapon_projections::snowman(
             &hint_tables,
             1,
             "ntesim-current",

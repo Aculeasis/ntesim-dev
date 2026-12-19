@@ -12,42 +12,12 @@ fn bitgame_refinements_use_real_off_field_ensembles_across_continuing_cycles() {
     ] {
         let source = include_str!("../../../../../examples/bitgame-hootie-cycles.nte")
             .replace("refine=1", &format!("refine={tier}"));
-        let (script, mut config) = crate::dsl::inspection::prepare(&source).unwrap();
-        for compiled in &mut config.actors {
-            let actor = &mut compiled.actor;
-            actor.static_stats.base_atk = 1000;
-            actor.static_stats.atk = Ratio {
-                numerator: 1000,
-                denominator: 1,
-            };
-            actor.static_stats.crit_rate = Ratio::zero();
-            actor.static_stats.damage_bonus = Ratio::zero();
-            actor.static_stats.elemental_bonus = Ratio::zero();
-            actor.static_stats.elemental_bonuses.clear();
-            compiled.projection.static_stats = actor.static_stats.clone();
-        }
-        let result = crate::simulation::PreparedSourceScenario::from_configuration(
-            &source,
-            config,
-            Default::default(),
-            &ExecutionLimits::default(),
-            &script,
-        )
-        .unwrap()
-        .run(42)
-        .unwrap();
-        assert!(
-            result.report.success && result.report.execution_completed,
-            "{:?}",
-            result.diagnostic
-        );
-        super::assert_native_replay(&result);
+        let result = support::run_source_with(&source, |config| {
+            for compiled in &mut config.actors {
+                support::isolate_atk_damage(&mut compiled.actor.static_stats);
+            }
+        });
         let report = serde_json::to_value(result.report).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{}",
-            report["rejected_action"]
-        );
         let hits = report["hit_receipts"].as_array().unwrap();
         let ensemble: Vec<_> = hits
             .iter()

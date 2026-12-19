@@ -196,17 +196,11 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>, kind: Kind) -> Result<(), Strin
     if let Some(previous) = clock.action.take() {
         ctx.queue.retain(|event| !belongs(event, &previous));
     }
-    let mut tracker = HitlagTracker::default();
-    for window in
-        clock.tracker.windows().iter().filter(|window| {
-            window.start_real_us.saturating_add(window.duration_real_us) > ctx.time_us
-        })
-    {
-        tracker
-            .add_window(window.clone())
-            .map_err(|error| format!("Akane inherited hitlag: {error:?}"))?;
-    }
-    clock.tracker = tracker;
+    clock.tracker = crate::characters::clock::carry_active_windows(
+        &clock.tracker,
+        ctx.time_us,
+        "Akane inherited hitlag",
+    )?;
     clock.connected.clear();
     let start = ctx
         .time_us

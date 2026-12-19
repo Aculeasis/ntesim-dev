@@ -65,14 +65,9 @@ fn yuren_projection_binds_five_tiers_with_description_placeholder_mapping() {
     for tier in 1..=5u32 {
         actor.weapon_tier = tier;
         actor.gear_procs.clear();
-        let report = crate::weapons::yuren::projection::project(
-            &tables,
-            1,
-            "ntesim-current",
-            &mut actor,
-            &[],
-        )
-        .unwrap();
+        let report =
+            crate::build::weapon_projections::yuren(&tables, 1, "ntesim-current", &mut actor, &[])
+                .unwrap();
         let proc = &report["compiled_proc"];
         assert_eq!(proc["kind"], "yuren_hp");
         let expected = ExactFraction::new(u128::from(8 + 2 * tier), 100).unwrap();
@@ -104,7 +99,7 @@ fn yuren_hp_parameter_binds_by_name_not_datalist_position() {
         json!(0.99);
     let mut actor = projection_actor();
     let report =
-        crate::weapons::yuren::projection::project(&tables, 1, "ntesim-current", &mut actor, &[])
+        crate::build::weapon_projections::yuren(&tables, 1, "ntesim-current", &mut actor, &[])
             .unwrap();
     let proc = &report["compiled_proc"];
     let hp: Ratio = serde_json::from_value(proc["hp_bonus"].clone()).unwrap();
@@ -125,7 +120,7 @@ fn yuren_projection_rejects_group_mismatch_and_changed_units() {
     let mut actor = projection_actor();
     actor.character_id = "character:1003".into();
     assert!(
-        crate::weapons::yuren::projection::project(&tables, 1, "ntesim-current", &mut actor, &[])
+        crate::build::weapon_projections::yuren(&tables, 1, "ntesim-current", &mut actor, &[])
             .unwrap_err()
             .contains("incompatible")
     );
@@ -134,7 +129,7 @@ fn yuren_projection_rejects_group_mismatch_and_changed_units() {
         ["DataList"][0]["bIsPercent"] = json!(false);
     let mut unit_actor = projection_actor();
     assert!(
-        crate::weapons::yuren::projection::project(
+        crate::build::weapon_projections::yuren(
             &changed,
             1,
             "ntesim-current",

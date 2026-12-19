@@ -45,7 +45,7 @@ fn crowbar_projection_binds_five_refinement_tiers() {
     for (tier, bonus) in (1..=5).zip(expected_bonus) {
         actor.weapon_tier = tier as u32;
         actor.gear_procs.clear();
-        let report = crate::weapons::crowbar::projection::project(
+        let report = crate::build::weapon_projections::crowbar(
             &tables,
             1,
             "ntesim-current",
@@ -73,15 +73,9 @@ fn crowbar_projection_rejects_group_mismatch_and_changed_units() {
     let mut actor = projection_actor();
     actor.character_id = "character:1003".into();
     assert!(
-        crate::weapons::crowbar::projection::project(
-            &tables,
-            1,
-            "ntesim-current",
-            &mut actor,
-            &[],
-        )
-        .unwrap_err()
-        .contains("group is incompatible")
+        crate::build::weapon_projections::crowbar(&tables, 1, "ntesim-current", &mut actor, &[],)
+            .unwrap_err()
+            .contains("group is incompatible")
     );
     actor.character_id = "character:1052".into();
     let mut changed = tables.clone();
@@ -93,15 +87,9 @@ fn crowbar_projection_rejects_group_mismatch_and_changed_units() {
         .find(|entry| entry["NameID"] == "buff_Crowbar_Unbal")
         .unwrap()["bIsPercent"] = json!(true);
     assert!(
-        crate::weapons::crowbar::projection::project(
-            &changed,
-            1,
-            "ntesim-current",
-            &mut actor,
-            &[],
-        )
-        .unwrap_err()
-        .contains("unit hint")
+        crate::build::weapon_projections::crowbar(&changed, 1, "ntesim-current", &mut actor, &[],)
+            .unwrap_err()
+            .contains("unit hint")
     );
 }
 

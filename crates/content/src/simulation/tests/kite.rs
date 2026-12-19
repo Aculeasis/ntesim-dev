@@ -131,14 +131,9 @@ fn kite_projection_binds_five_refinements_with_independent_curve_oracles() {
     for (tier, (numerator, denominator)) in (1..=5u32).zip(expected) {
         actor.weapon_tier = tier;
         actor.gear_procs.clear();
-        let report = crate::weapons::kite::projection::project(
-            &tables,
-            1,
-            "ntesim-current",
-            &mut actor,
-            &[],
-        )
-        .unwrap();
+        let report =
+            crate::build::weapon_projections::kite(&tables, 1, "ntesim-current", &mut actor, &[])
+                .unwrap();
         assert_eq!(
             report["compiled_proc"]["atk_bonus"],
             json!(format!("{}/{}", numerator, denominator)),
@@ -169,7 +164,7 @@ fn kite_projection_rejects_incompatible_group() {
     let mut actor: GameActorConfig =
         super::support::projection_wearer("character:1019", "weapon:fork_Kite");
     assert!(
-        crate::weapons::kite::projection::project(&tables, 1, "ntesim-current", &mut actor, &[],)
+        crate::build::weapon_projections::kite(&tables, 1, "ntesim-current", &mut actor, &[],)
             .unwrap_err()
             .contains("incompatible")
     );

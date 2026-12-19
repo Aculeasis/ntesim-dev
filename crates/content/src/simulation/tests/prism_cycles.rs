@@ -137,38 +137,13 @@ use crate::simulation::tests::support::charge_sum;
 
 fn cycles(tier: u32) -> crate::simulation::SourceScenarioReport {
     let source = SOURCE.replace("refine=1", &format!("refine={tier}"));
-    let (script, mut config) = crate::dsl::inspection::prepare(&source).unwrap();
     // Flat ATK 1000 with zeroed static bonus zones leaves the weapon zones as
     // the only damage modifiers; the crit-rate receipt keeps the weapon bonus.
-    for compiled in &mut config.actors {
-        let stats = &mut compiled.actor.static_stats;
-        stats.elemental_bonuses.clear();
-        stats.base_atk = 1000;
-        stats.atk = Ratio {
-            numerator: 1000,
-            denominator: 1,
-        };
-        stats.crit_rate = Ratio::zero();
-        stats.damage_bonus = Ratio::zero();
-        stats.elemental_bonus = Ratio::zero();
-        compiled.projection.static_stats = compiled.actor.static_stats.clone();
-    }
-    let result = crate::simulation::PreparedSourceScenario::from_configuration(
-        &source,
-        config,
-        Default::default(),
-        &ExecutionLimits::default(),
-        &script,
-    )
-    .unwrap()
-    .run(42)
-    .unwrap();
-    assert!(
-        result.report.success && result.report.execution_completed,
-        "{:?}",
-        result.diagnostic
-    );
-    result
+    support::run_source_with(&source, |config| {
+        for compiled in &mut config.actors {
+            support::isolate_atk_damage(&mut compiled.actor.static_stats);
+        }
+    })
 }
 
 /// M_bonus = 1 + zone (zones 1/3); DEF and RES factors are 1 at def=0/resist%=0.

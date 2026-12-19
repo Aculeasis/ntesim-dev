@@ -1,6 +1,5 @@
 mod config;
 pub(crate) use config::{validate_config, validate_deadline};
-pub(crate) mod projection;
 
 use crate::modifiers::{BuffGrantBuilder, TimedBuffGrant};
 use crate::runtime_api::{

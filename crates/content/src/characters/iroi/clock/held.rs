@@ -292,17 +292,11 @@ pub(super) fn cast_normal(
         .clock
         .take()
         .unwrap_or_default();
-    let mut live = HitlagTracker::default();
-    for window in clock
-        .lag
-        .windows()
-        .iter()
-        .filter(|w| w.start_real_us.saturating_add(w.duration_real_us) > ctx.time_us)
-    {
-        live.add_window(window.clone())
-            .map_err(|e| format!("Iroi inherited pause: {e:?}"))?;
-    }
-    clock.lag = live;
+    clock.lag = crate::characters::clock::carry_active_windows(
+        &clock.lag,
+        ctx.time_us,
+        "Iroi inherited pause",
+    )?;
     clock.active = Some(Action {
         owner: ctx.actor_index,
         command,
@@ -354,17 +348,11 @@ pub(super) fn cast_skill(ctx: &mut CastContext<'_>, command: usize) -> Result<bo
         .clock
         .take()
         .unwrap_or_default();
-    let mut live = HitlagTracker::default();
-    for window in clock
-        .lag
-        .windows()
-        .iter()
-        .filter(|w| w.start_real_us.saturating_add(w.duration_real_us) > ctx.time_us)
-    {
-        live.add_window(window.clone())
-            .map_err(|e| format!("Iroi inherited pause: {e:?}"))?;
-    }
-    clock.lag = live;
+    clock.lag = crate::characters::clock::carry_active_windows(
+        &clock.lag,
+        ctx.time_us,
+        "Iroi inherited pause",
+    )?;
     clock.active = Some(Action {
         owner: ctx.actor_index,
         command,
@@ -394,17 +382,11 @@ pub(super) fn cast_burst(ctx: &mut CastContext<'_>, command: usize) -> Result<bo
         .clock
         .take()
         .unwrap_or_default();
-    let mut live = HitlagTracker::default();
-    for window in clock
-        .lag
-        .windows()
-        .iter()
-        .filter(|w| w.start_real_us.saturating_add(w.duration_real_us) > ctx.time_us)
-    {
-        live.add_window(window.clone())
-            .map_err(|e| format!("Iroi inherited pause: {e:?}"))?;
-    }
-    clock.lag = live;
+    clock.lag = crate::characters::clock::carry_active_windows(
+        &clock.lag,
+        ctx.time_us,
+        "Iroi inherited pause",
+    )?;
     clock.active = Some(Action {
         owner: ctx.actor_index,
         command,

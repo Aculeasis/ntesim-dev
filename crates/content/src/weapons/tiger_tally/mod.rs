@@ -19,7 +19,6 @@ pub(crate) fn validate_deadline(
     }
     Ok(())
 }
-pub(crate) mod projection;
 use crate::runtime_api::{CastContext, DamageContext, HitModifiers};
 use crate::simulation::metadata::InputActionRole;
 use crate::simulation::state::TimedBuffDeclaration;

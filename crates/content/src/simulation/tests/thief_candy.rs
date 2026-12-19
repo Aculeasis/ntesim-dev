@@ -100,7 +100,7 @@ fn thief_candy_projection_binds_five_refinement_tiers() {
     for (tier, (numerator, denominator)) in (1..=5u32).zip(expected) {
         actor.weapon_tier = tier;
         actor.gear_procs.clear();
-        let report = crate::weapons::thief_candy::projection::project(
+        let report = crate::build::weapon_projections::thief_candy(
             &tables,
             1,
             "ntesim-current",
@@ -127,7 +127,7 @@ fn thief_candy_projection_rejects_group_mismatch_and_changed_units() {
     let mut actor = projection_actor();
     actor.character_id = "character:1052".into();
     assert!(
-        crate::weapons::thief_candy::projection::project(
+        crate::build::weapon_projections::thief_candy(
             &tables,
             1,
             "ntesim-current",
@@ -147,7 +147,7 @@ fn thief_candy_projection_rejects_group_mismatch_and_changed_units() {
         .find(|entry| entry["NameID"] == "buff_ThiefCandy_Up")
         .unwrap()["bIsPercent"] = json!(false);
     assert!(
-        crate::weapons::thief_candy::projection::project(
+        crate::build::weapon_projections::thief_candy(
             &changed,
             1,
             "ntesim-current",

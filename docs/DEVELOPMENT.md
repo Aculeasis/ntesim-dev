@@ -42,7 +42,7 @@ When upgrading the CLI pin, generate upstream skills in `cache/` and merge relev
 | --- | --- |
 | Packet Cycle | [Dispatch](../crates/content/src/registry/dispatch/combat.rs) converts the native grant. Override `CharacterKit::grants_packet_cycle` for eligibility, as in [Blackbird](../crates/content/src/characters/blackbird/kit.rs) or [Linko](../crates/content/src/characters/linko/kit.rs). Check groups and caps in the [ledger](../crates/content/src/simulation/cycle.rs). |
 | Hit energy | Bind `OrdinaryHitEnergyBasis` through `hit_basis` and extend [energy tests](../crates/content/src/simulation/tests/ordinary_hit_energy.rs). For replacement Ultimates reuse the Energy gauge, `.energy` and `start_energy`. |
-| Weapon | Register once in [gear](../crates/content/src/build/gear.rs). Follow [projection](../crates/content/src/weapons/dotted_horizon/projection.rs) through [runtime](../crates/content/src/weapons/dotted_horizon/mod.rs), [refinement checks](../crates/content/src/build/tests/registered_weapon_adapters.rs) and [native cast tests](../crates/content/src/build/tests/native_weapon_damage.rs). |
+| Weapon | Register once in [gear](../crates/content/src/build/gear.rs). Follow [standard projections](../crates/content/src/build/gear/standard.rs) through [runtime](../crates/content/src/weapons/dotted_horizon/mod.rs), [refinement checks](../crates/content/src/build/tests/registered_weapon_adapters.rs) and [native cast tests](../crates/content/src/build/tests/native_weapon_damage.rs). |
 | Research | Bind critical eligibility to admitted primary effects from the registry. A preview can identify a child packet. |
 
 ## Local configuration

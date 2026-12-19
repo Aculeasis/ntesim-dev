@@ -1,4 +1,3 @@
-pub(crate) mod projection;
 use crate::runtime_api::{DamageContext, HitModifiers};
 use crate::simulation::metadata::PacketMetadata;
 use crate::simulation::{ExactFraction, GearProcConfig};

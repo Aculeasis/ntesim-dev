@@ -1,5 +1,12 @@
 pub(crate) mod arc;
-pub(crate) mod projection;
+pub(crate) const PARAMETERS: &[(&str, bool)] = &[
+    ("buff_tingyuan_CD", false),
+    ("buff_tingyuan_CritDamageUp", true),
+    ("buff_tingyuan_HPreduce", true),
+    ("buff_tingyuan_CD2", false),
+    (arc::HARSH, true),
+    (arc::NAGGING, true),
+];
 use crate::runtime_api::CallbackContext;
 use crate::simulation::state::TimedBuffDeclaration;
 use crate::simulation::{ExactFraction, GearProcConfig};

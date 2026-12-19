@@ -24,7 +24,7 @@ fn oraora_binds_five_curves_to_legal_group_three_wearers() {
         for (tier, expected) in (1..=5).zip([(1, 50), (3, 125), (7, 250), (4, 125), (9, 250)]) {
             actor.weapon_tier = tier;
             actor.gear_procs.clear();
-            let report = crate::weapons::oraora::projection::project(
+            let report = crate::build::weapon_projections::oraora(
                 &tables,
                 1,
                 "ntesim-current",
@@ -47,7 +47,7 @@ fn oraora_binds_five_curves_to_legal_group_three_wearers() {
     }
     actor.character_id = "character:1003".into();
     assert!(
-        crate::weapons::oraora::projection::project(&tables, 1, "ntesim-current", &mut actor, &[])
+        crate::build::weapon_projections::oraora(&tables, 1, "ntesim-current", &mut actor, &[])
             .unwrap_err()
             .contains("group is incompatible")
     );
@@ -64,7 +64,7 @@ fn oraora_binds_five_curves_to_legal_group_three_wearers() {
         .find(|entry| entry["NameID"] == "buff_wujinjieti_Up")
         .unwrap()["bIsPercent"] = json!(false);
     assert!(
-        crate::weapons::oraora::projection::project(&changed, 1, "ntesim-current", &mut actor, &[])
+        crate::build::weapon_projections::oraora(&changed, 1, "ntesim-current", &mut actor, &[])
             .unwrap_err()
             .contains("unit hint")
     );

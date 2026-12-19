@@ -1,4 +1,3 @@
-pub(crate) mod projection;
 use crate::runtime_api::CastContext;
 use crate::simulation::state::{TimedBuffDeclaration, apply_timed_buff};
 use crate::simulation::{ExactFraction, GearProcConfig};

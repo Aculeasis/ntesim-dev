@@ -18,6 +18,27 @@ pub(crate) struct TimedBuffDeclaration {
 }
 
 impl TimedBuffDeclaration {
+    /// One per-source stack whose original deadline cannot be refreshed.
+    pub(crate) fn nonrefreshing(
+        id: &str,
+        source: &str,
+        recipient: ntesim_core::buffs::dispatch::BuffRecipient,
+        duration_us: u64,
+        stat_modifiers: BTreeMap<String, ExactFraction>,
+    ) -> Self {
+        Self {
+            refresh_policy: ntesim_core::buffs::dispatch::RefreshPolicy::Disallow,
+            ..Self::reset(
+                id,
+                source,
+                recipient,
+                duration_us,
+                ntesim_core::buffs::dispatch::BuffStackingScope::PerSource,
+                stat_modifiers,
+            )
+        }
+    }
+
     pub(crate) fn reset(
         id: &str,
         source: &str,

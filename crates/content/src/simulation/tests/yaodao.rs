@@ -33,7 +33,7 @@ fn yaodao_projection_binds_five_refinement_tiers() {
     let expected = [(1, 2, 1), (2, 23, 10), (3, 13, 5), (4, 29, 10), (5, 16, 5)];
     for (tier, numerator, denominator) in expected {
         actor.weapon_tier = tier;
-        let report = crate::weapons::yaodao::projection::project(
+        let report = crate::build::weapon_projections::yaodao(
             &tables,
             1,
             "ntesim-current",
@@ -72,7 +72,7 @@ fn yaodao_projection_rejects_group_mismatch_and_changed_units() {
     cross_group.weapon_tier = 1;
     cross_group.gear_procs.clear();
     assert!(
-        crate::weapons::yaodao::projection::project(
+        crate::build::weapon_projections::yaodao(
             &tables,
             1,
             "ntesim-current",
@@ -93,7 +93,7 @@ fn yaodao_projection_rejects_group_mismatch_and_changed_units() {
     unit_actor.weapon_tier = 5;
     unit_actor.gear_procs.clear();
     assert!(
-        crate::weapons::yaodao::projection::project(
+        crate::build::weapon_projections::yaodao(
             &mutated,
             1,
             "ntesim-current",

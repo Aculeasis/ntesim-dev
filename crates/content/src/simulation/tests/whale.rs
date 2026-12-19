@@ -35,7 +35,7 @@ fn whale_projection_binds_five_curves_rejects_group_and_unit_changes() {
     actor.gear_procs.clear();
     for tier in 1..=5u32 {
         actor.weapon_tier = tier;
-        let report = crate::weapons::whale::projection::project(
+        let report = crate::build::weapon_projections::whale(
             &tables,
             1,
             "ntesim-current",
@@ -76,7 +76,7 @@ fn whale_projection_binds_five_curves_rejects_group_and_unit_changes() {
     cross_group.weapon_tier = 1;
     cross_group.gear_procs.clear();
     assert!(
-        crate::weapons::whale::projection::project(
+        crate::build::weapon_projections::whale(
             &tables,
             1,
             "ntesim-current",
@@ -95,7 +95,7 @@ fn whale_projection_binds_five_curves_rejects_group_and_unit_changes() {
     cooldown_actor.weapon_tier = 5;
     cooldown_actor.gear_procs.clear();
     assert!(
-        crate::weapons::whale::projection::project(
+        crate::build::weapon_projections::whale(
             &mutated,
             1,
             "ntesim-current",

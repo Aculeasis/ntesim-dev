@@ -88,17 +88,13 @@ pub(crate) fn grant_thorn_stacks(
     if respect_icd {
         crate::simulation::state::apply_timed_buff(
             buffs,
-            TimedBuffDeclaration {
-                id: ICD_BUFF_ID.into(),
-                source: SOURCE.into(),
-                recipient: BuffRecipient::SelfActor,
-                duration_us: ICD_US,
-                stacking_scope: BuffStackingScope::PerSource,
-                refresh_policy: RefreshPolicy::Disallow,
-                max_stacks: 1,
-                decay_policy: DecayPolicy::AllAtOnce,
-                stat_modifiers: BTreeMap::new(),
-            },
+            TimedBuffDeclaration::nonrefreshing(
+                ICD_BUFF_ID,
+                SOURCE,
+                BuffRecipient::SelfActor,
+                ICD_US,
+                BTreeMap::new(),
+            ),
             actor_index,
             now_us,
         )

@@ -6,38 +6,17 @@ fn crowbar_native_redirect_cycles_capture_live_self_bi_without_refresh_or_break_
     for (tier, intensity) in [(1, 90), (2, 108), (3, 126), (4, 144), (5, 162)] {
         let source = include_str!("../../../../../examples/time-bandit-break-cycles.nte")
             .replace("refine=1", &format!("refine={tier}"));
-        let (script, mut config) = crate::dsl::inspection::prepare(&source).unwrap();
-        for compiled in &mut config.actors {
-            let actor = &mut compiled.actor;
-            actor.static_stats.crit_rate = Ratio::zero();
-            actor.static_stats.damage_bonus = Ratio {
-                numerator: 9,
-                denominator: 1,
-            };
-            compiled.projection.static_stats = actor.static_stats.clone();
-        }
-        let result = crate::simulation::PreparedSourceScenario::from_configuration(
-            &source,
-            config,
-            Default::default(),
-            &ExecutionLimits::default(),
-            &script,
-        )
-        .unwrap()
-        .run(42)
-        .unwrap();
-        assert!(
-            result.report.success && result.report.execution_completed,
-            "{:?}",
-            result.diagnostic
-        );
-        super::assert_native_replay(&result);
+        let result = support::run_source_with(&source, |config| {
+            for compiled in &mut config.actors {
+                let stats = &mut compiled.actor.static_stats;
+                stats.crit_rate = Ratio::zero();
+                stats.damage_bonus = Ratio {
+                    numerator: 9,
+                    denominator: 1,
+                };
+            }
+        });
         let report = serde_json::to_value(result.report).unwrap();
-        assert_eq!(
-            report["execution_completed"], true,
-            "{}",
-            report["rejected_action"]
-        );
         let breaks: Vec<_> = report["hit_receipts"]
             .as_array()
             .unwrap()

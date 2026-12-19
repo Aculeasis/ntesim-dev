@@ -1,9 +1,8 @@
-pub(crate) mod projection;
 use crate::runtime_api::CastContext;
 use crate::simulation::metadata::InputActionRole;
 use crate::simulation::state::{TimedBuffDeclaration, apply_timed_buff};
 use crate::simulation::{ExactFraction, GameActorConfig, GearProcConfig};
-use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy};
+use ntesim_core::buffs::dispatch::BuffRecipient;
 use std::collections::BTreeMap;
 
 pub(crate) const BUFF_ID: &str = "crowbar.break_intensity";
@@ -31,17 +30,13 @@ pub(crate) fn grant(
             continue;
         };
         let bonus = ExactFraction::from_ratio(*break_intensity_bonus)?;
-        let declaration = TimedBuffDeclaration {
-            id: BUFF_ID.into(),
-            source: SOURCE.into(),
-            recipient: BuffRecipient::SpecificActor(actor_index),
-            duration_us: *duration_us,
-            stacking_scope: BuffStackingScope::PerSource,
-            refresh_policy: RefreshPolicy::Disallow,
-            max_stacks: 1,
-            decay_policy: DecayPolicy::AllAtOnce,
-            stat_modifiers: BTreeMap::from([("break_intensity".into(), bonus)]),
-        };
+        let declaration = TimedBuffDeclaration::nonrefreshing(
+            BUFF_ID,
+            SOURCE,
+            BuffRecipient::SpecificActor(actor_index),
+            *duration_us,
+            BTreeMap::from([("break_intensity".into(), bonus)]),
+        );
         apply_timed_buff(buffs, declaration, actor_index, world_time_us)
             .map_err(|error| format!("Time Bandit buff failed: {error:?}"))?;
     }

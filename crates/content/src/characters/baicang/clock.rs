@@ -89,15 +89,11 @@ pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
     clock.aim_target = ctx.target_index;
     // Past windows are only needed until the next action starts. Carry the
     // unexpired tail, including a projectile pause from an earlier command.
-    let mut carried = HitlagTracker::default();
-    for window in clock.tracker.windows() {
-        if window.start_real_us.saturating_add(window.duration_real_us) > ctx.time_us {
-            carried
-                .add_window(window.clone())
-                .map_err(|e| format!("Baicang hitstop: {e:?}"))?;
-        }
-    }
-    clock.tracker = carried;
+    clock.tracker = crate::characters::clock::carry_active_windows(
+        &clock.tracker,
+        ctx.time_us,
+        "Baicang hitstop",
+    )?;
     clock.current = Some(action);
     project(
         ctx.actor,

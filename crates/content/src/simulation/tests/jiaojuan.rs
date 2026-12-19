@@ -30,7 +30,7 @@ fn jiaojuan_projection_binds_five_curves_rejects_group_and_unit_changes() {
     actor.gear_procs.clear();
     for tier in 1..=5u32 {
         actor.weapon_tier = tier;
-        let report = crate::weapons::jiaojuan::projection::project(
+        let report = crate::build::weapon_projections::jiaojuan(
             &tables,
             1,
             "ntesim-current",
@@ -73,7 +73,7 @@ fn jiaojuan_projection_binds_five_curves_rejects_group_and_unit_changes() {
     cross_group.weapon_tier = 1;
     cross_group.gear_procs.clear();
     assert!(
-        crate::weapons::jiaojuan::projection::project(
+        crate::build::weapon_projections::jiaojuan(
             &tables,
             1,
             "ntesim-current",
@@ -92,7 +92,7 @@ fn jiaojuan_projection_binds_five_curves_rejects_group_and_unit_changes() {
     unit_actor.weapon_tier = 5;
     unit_actor.gear_procs.clear();
     assert!(
-        crate::weapons::jiaojuan::projection::project(
+        crate::build::weapon_projections::jiaojuan(
             &mutated,
             1,
             "ntesim-current",
@@ -418,14 +418,8 @@ fn jiaojuan_unbal_unit_hint_falsifier() {
     actor.weapon_tier = 5;
     actor.gear_procs.clear();
     assert!(
-        crate::weapons::jiaojuan::projection::project(
-            &mutated,
-            1,
-            "ntesim-current",
-            &mut actor,
-            &[]
-        )
-        .unwrap_err()
-        .contains("unit hint")
+        crate::build::weapon_projections::jiaojuan(&mutated, 1, "ntesim-current", &mut actor, &[])
+            .unwrap_err()
+            .contains("unit hint")
     );
 }

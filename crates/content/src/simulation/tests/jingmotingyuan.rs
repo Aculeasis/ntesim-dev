@@ -379,7 +379,7 @@ fn jingmotingyuan_projection_binds_five_refinement_tiers() {
     for (tier, (numerator, denominator)) in (1..=5u32).zip(expected) {
         actor.weapon_tier = tier;
         actor.gear_procs.clear();
-        let report = crate::weapons::jingmotingyuan::projection::project(
+        let report = crate::build::weapon_projections::jingmotingyuan(
             &tables,
             1,
             "ntesim-current",
@@ -406,7 +406,7 @@ fn jingmotingyuan_projection_rejects_group_mismatch_and_changed_units() {
     let mut actor = projection_actor();
     actor.character_id = "character:1003".into();
     assert!(
-        crate::weapons::jingmotingyuan::projection::project(
+        crate::build::weapon_projections::jingmotingyuan(
             &tables,
             1,
             "ntesim-current",
@@ -426,7 +426,7 @@ fn jingmotingyuan_projection_rejects_group_mismatch_and_changed_units() {
         .find(|entry| entry["NameID"] == "buff_tingyuan_CritDamageUp")
         .unwrap()["bIsPercent"] = json!(false);
     assert!(
-        crate::weapons::jingmotingyuan::projection::project(
+        crate::build::weapon_projections::jingmotingyuan(
             &changed,
             1,
             "ntesim-current",
@@ -633,7 +633,7 @@ fn jingmotingyuan_projection_reports_runtime_execution_validated() {
     // crit-damage zone), so the true flag is verified, not aspirational.
     let tables = projection_tables();
     let mut actor = projection_actor();
-    let report = crate::weapons::jingmotingyuan::projection::project(
+    let report = crate::build::weapon_projections::jingmotingyuan(
         &tables,
         1,
         "ntesim-current",

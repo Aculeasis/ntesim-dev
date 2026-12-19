@@ -11,36 +11,21 @@ fn twinbirds_native_blackbird_cycles_keep_psyche_and_team_self_critical_zones_se
     ] {
         let source = include_str!("../../../../../examples/twinbirds-critical-cycles.nte")
             .replace("refine=1", &format!("refine={tier}"));
-        let (script, mut config) = crate::dsl::inspection::prepare(&source).unwrap();
-        for compiled in &mut config.actors {
-            let actor = &mut compiled.actor;
-            actor.static_stats.base_atk = 1000;
-            actor.static_stats.atk = Ratio {
-                numerator: 1500,
-                denominator: 1,
-            };
-            actor.static_stats.crit_rate = Ratio::one();
-            actor.static_stats.crit_damage_bonus = Ratio {
-                numerator: 1,
-                denominator: 2,
-            };
-            compiled.projection.static_stats = actor.static_stats.clone();
-        }
-        let source_run = PreparedSourceScenario::from_configuration(
-            &source,
-            config,
-            Default::default(),
-            &ExecutionLimits::default(),
-            &script,
-        )
-        .unwrap()
-        .run(42)
-        .unwrap();
-        assert!(
-            source_run.report.execution_completed,
-            "{:?}",
-            source_run.diagnostic
-        );
+        let source_run = support::run_source_with(&source, |config| {
+            for compiled in &mut config.actors {
+                let stats = &mut compiled.actor.static_stats;
+                stats.base_atk = 1000;
+                stats.atk = Ratio {
+                    numerator: 1500,
+                    denominator: 1,
+                };
+                stats.crit_rate = Ratio::one();
+                stats.crit_damage_bonus = Ratio {
+                    numerator: 1,
+                    denominator: 2,
+                };
+            }
+        });
         let req = source_run.request;
         let mut control = req.clone();
         control.actors[0]

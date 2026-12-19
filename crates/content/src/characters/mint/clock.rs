@@ -474,17 +474,8 @@ fn start(
     Ok(())
 }
 fn inherit(clock: &mut Clock, now: u64) -> Result<(), String> {
-    let mut lag = HitlagTracker::default();
-    for window in clock
-        .lag
-        .windows()
-        .iter()
-        .filter(|w| w.start_real_us.saturating_add(w.duration_real_us) > now)
-    {
-        lag.add_window(window.clone())
-            .map_err(|e| format!("Mint inherited pause: {e:?}"))?;
-    }
-    clock.lag = lag;
+    clock.lag =
+        crate::characters::clock::carry_active_windows(&clock.lag, now, "Mint inherited pause")?;
     clock.timer_lag = clock.lag.clone();
     for window in clock.tenacity_sources.values() {
         clock

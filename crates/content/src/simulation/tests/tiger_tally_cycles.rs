@@ -67,7 +67,7 @@ fn tiger_tally_continuing_native_cycles_preserve_zones_sequential_decay_and_ener
                 matches!(proc, GearProcConfig::TigerTallyAtk { .. }).then_some(index)
             })
             .collect::<Vec<_>>();
-        crate::weapons::tiger_tally::projection::project(
+        crate::build::weapon_projections::tiger_tally(
             &BTreeMap::new(),
             1,
             &original.content_id,

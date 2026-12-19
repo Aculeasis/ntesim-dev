@@ -32,7 +32,7 @@ fn police_rat_projection_binds_curves_rejects_group_and_unit_changes() {
     for (tier, (numerator, denominator)) in expected.iter().enumerate() {
         let tier = tier as u32 + 1;
         actor.weapon_tier = tier;
-        let report = crate::weapons::police_rat::projection::project(
+        let report = crate::build::weapon_projections::police_rat(
             &tables,
             1,
             "ntesim-current",
@@ -70,7 +70,7 @@ fn police_rat_projection_binds_curves_rejects_group_and_unit_changes() {
     cross_group.weapon_tier = 1;
     cross_group.gear_procs.clear();
     assert!(
-        crate::weapons::police_rat::projection::project(
+        crate::build::weapon_projections::police_rat(
             &tables,
             1,
             "ntesim-current",
@@ -89,7 +89,7 @@ fn police_rat_projection_binds_curves_rejects_group_and_unit_changes() {
     unit_actor.weapon_tier = 5;
     unit_actor.gear_procs.clear();
     assert!(
-        crate::weapons::police_rat::projection::project(
+        crate::build::weapon_projections::police_rat(
             &mutated,
             1,
             "ntesim-current",
@@ -280,14 +280,9 @@ fn police_rat_projection_reports_runtime_execution_validated_true() {
     actor.weapon_id = "weapon:fork_PoliceRat".into();
     actor.weapon_tier = 5;
     actor.gear_procs.clear();
-    let report = crate::weapons::police_rat::projection::project(
-        &tables,
-        1,
-        "ntesim-current",
-        &mut actor,
-        &[],
-    )
-    .unwrap();
+    let report =
+        crate::build::weapon_projections::police_rat(&tables, 1, "ntesim-current", &mut actor, &[])
+            .unwrap();
     assert_eq!(report["runtime_execution_validated"], true);
 }
 

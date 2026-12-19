@@ -5,12 +5,9 @@ pub(crate) fn validate_deadline(
 ) -> Result<(), String> {
     crate::gear::validation::validate_delivery_deadline(ctx, (*duration_us).max(*cooldown_us))
 }
-pub(crate) mod projection;
 use crate::simulation::state::{TimedBuffDeclaration, apply_timed_buff};
 use crate::simulation::{ExactFraction, GearProcConfig};
-use ntesim_core::buffs::dispatch::{
-    BuffDuration, BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy,
-};
+use ntesim_core::buffs::dispatch::{BuffDuration, BuffRecipient};
 use std::collections::BTreeMap;
 
 pub(crate) const BUFF_ID: &str = "dustbin.break_intensity";
@@ -50,30 +47,22 @@ pub(crate) fn try_grant_break_buff(
         return Ok(false);
     }
     let bonus = ExactFraction::from_ratio(*break_intensity_bonus)?;
-    let buff = TimedBuffDeclaration {
-        id: BUFF_ID.into(),
-        source: SOURCE.into(),
-        recipient: BuffRecipient::SpecificActor(actor_index),
-        duration_us: *duration_us,
-        stacking_scope: BuffStackingScope::PerSource,
-        refresh_policy: RefreshPolicy::Disallow,
-        max_stacks: 1,
-        decay_policy: DecayPolicy::AllAtOnce,
-        stat_modifiers: BTreeMap::from([("break_intensity".into(), bonus)]),
-    };
+    let buff = TimedBuffDeclaration::nonrefreshing(
+        BUFF_ID,
+        SOURCE,
+        BuffRecipient::SpecificActor(actor_index),
+        *duration_us,
+        BTreeMap::from([("break_intensity".into(), bonus)]),
+    );
     apply_timed_buff(buffs, buff, actor_index, time_us)
         .map_err(|error| format!("Decomposer buff failed: {error:?}"))?;
-    let cooldown = TimedBuffDeclaration {
-        id: ICD_BUFF_ID.into(),
-        source: SOURCE.into(),
-        recipient: BuffRecipient::SpecificActor(actor_index),
-        duration_us: *cooldown_us,
-        stacking_scope: BuffStackingScope::PerSource,
-        refresh_policy: RefreshPolicy::Disallow,
-        max_stacks: 1,
-        decay_policy: DecayPolicy::AllAtOnce,
-        stat_modifiers: BTreeMap::new(),
-    };
+    let cooldown = TimedBuffDeclaration::nonrefreshing(
+        ICD_BUFF_ID,
+        SOURCE,
+        BuffRecipient::SpecificActor(actor_index),
+        *cooldown_us,
+        BTreeMap::new(),
+    );
     apply_timed_buff(buffs, cooldown, actor_index, time_us)
         .map_err(|error| format!("Decomposer cooldown marker failed: {error:?}"))?;
     Ok(true)

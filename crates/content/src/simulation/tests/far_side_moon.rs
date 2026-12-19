@@ -471,7 +471,7 @@ fn akane_rin_far_side_of_the_moon_redirect_and_perfect_pitch_synergy() {
     let tables = projection_tables();
     let mut actor = projection_actor();
     actor.character_id = "character:1057".into();
-    let report = crate::weapons::far_side_moon::projection::project(
+    let report = crate::build::weapon_projections::far_side_moon(
         &tables,
         1,
         "ntesim-current",

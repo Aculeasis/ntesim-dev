@@ -36,7 +36,7 @@ fn bopu_binds_three_curves_and_rejects_changed_units() {
         for (tier, expected) in (1..=5).zip(expected_ratios) {
             actor.weapon_tier = tier;
             actor.gear_procs.clear();
-            let report = crate::weapons::bopu::projection::project(
+            let report = crate::build::weapon_projections::bopu(
                 &tables,
                 1,
                 "ntesim-current",
@@ -64,15 +64,9 @@ fn bopu_binds_three_curves_and_rejects_changed_units() {
     for incompatible in ["character:1010", "character:1019"] {
         actor.character_id = incompatible.into();
         assert!(
-            crate::weapons::bopu::projection::project(
-                &tables,
-                1,
-                "ntesim-current",
-                &mut actor,
-                &[]
-            )
-            .unwrap_err()
-            .contains("group is incompatible")
+            crate::build::weapon_projections::bopu(&tables, 1, "ntesim-current", &mut actor, &[])
+                .unwrap_err()
+                .contains("group is incompatible")
         );
     }
     actor.character_id = "character:1003".into();
@@ -88,7 +82,7 @@ fn bopu_binds_three_curves_and_rejects_changed_units() {
         .find(|entry| entry["NameID"] == "buff_haokewu_Up")
         .unwrap()["bIsPercent"] = json!(false);
     assert!(
-        crate::weapons::bopu::projection::project(&changed, 1, "ntesim-current", &mut actor, &[])
+        crate::build::weapon_projections::bopu(&changed, 1, "ntesim-current", &mut actor, &[])
             .unwrap_err()
             .contains("unit hint")
     );

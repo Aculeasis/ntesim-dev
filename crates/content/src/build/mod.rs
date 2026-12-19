@@ -33,6 +33,8 @@ pub(crate) use actions::project_native_packet_coefficient;
 pub(crate) use actions::supports_hp_packet;
 pub(crate) use actions::{PacketCoefficientRequest, resolve_native_packet_coefficient};
 mod gear;
+#[cfg(test)]
+pub(crate) use gear::standard as weapon_projections;
 mod weapon_projection;
 pub(crate) use gear::{proc_positions, project_gear};
 pub(crate) use weapon_projection::{

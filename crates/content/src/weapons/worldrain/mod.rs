@@ -9,7 +9,6 @@ pub(crate) fn validate_deadline(
     }
     Ok(())
 }
-pub(crate) mod projection;
 use crate::runtime_api::{CastContext, HitModifiers};
 use crate::simulation::metadata::{DamageElement, InputActionRole, PacketMetadata};
 use crate::simulation::{ExactFraction, GameActorConfig, GearProcConfig};

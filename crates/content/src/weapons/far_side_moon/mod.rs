@@ -1,4 +1,3 @@
-pub(crate) mod projection;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext, DamageContext, HitModifiers};
 use crate::simulation::metadata::{DamageElement, InputActionRole, PacketMetadata};

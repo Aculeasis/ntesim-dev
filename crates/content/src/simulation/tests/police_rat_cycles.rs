@@ -8,35 +8,10 @@ fn request(tier: u32) -> GameScenarioRequest {
 }
 
 fn native_request(source: &str) -> GameScenarioRequest {
-    let (script, mut config) = crate::dsl::inspection::prepare(source).unwrap();
-    let stats = &mut config.actors[0].actor.static_stats;
-    stats.base_atk = 1000;
-    stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    stats.crit_rate = Ratio::zero();
-    stats.damage_bonus = Ratio::zero();
-    stats.elemental_bonus = Ratio::zero();
-    stats.elemental_bonuses.clear();
-    config.actors[0].projection.static_stats = stats.clone();
-    let result = crate::simulation::PreparedSourceScenario::from_configuration(
-        source,
-        config,
-        Default::default(),
-        &ExecutionLimits::default(),
-        &script,
-    )
-    .unwrap()
-    .run(42)
-    .unwrap();
-    assert!(
-        result.report.success && result.report.execution_completed,
-        "{:?}",
-        result.diagnostic
-    );
-    super::assert_native_replay(&result);
-    result.request
+    support::run_source_with(source, |config| {
+        support::isolate_atk_damage(&mut config.actors[0].actor.static_stats);
+    })
+    .request
 }
 
 fn whisker(report: &Value) -> Vec<&Value> {

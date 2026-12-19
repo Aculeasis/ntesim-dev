@@ -20,7 +20,7 @@ fn far_side_of_the_moon_binds_all_five_refinement_curves_and_ignores_cosmetic_ex
     let mut incompatible = actor.clone();
     incompatible.character_id = "character:1003".into();
     assert!(
-        crate::weapons::far_side_moon::projection::project(
+        crate::build::weapon_projections::far_side_moon(
             &tables,
             1,
             "ntesim-current",
@@ -42,7 +42,7 @@ fn far_side_of_the_moon_binds_all_five_refinement_curves_and_ignores_cosmetic_ex
     for (tier, values) in (1..=5).zip(expected) {
         actor.weapon_tier = tier;
         actor.gear_procs.clear();
-        let report = crate::weapons::far_side_moon::projection::project(
+        let report = crate::build::weapon_projections::far_side_moon(
             &tables,
             1,
             "ntesim-current",
@@ -77,7 +77,7 @@ fn far_side_of_the_moon_binds_all_five_refinement_curves_and_ignores_cosmetic_ex
             .find(|entry| entry["NameID"] == name)
             .unwrap()["bIsPercent"] = json!(wrong_unit);
         assert!(
-            crate::weapons::far_side_moon::projection::project(
+            crate::build::weapon_projections::far_side_moon(
                 &changed,
                 1,
                 "ntesim-current",

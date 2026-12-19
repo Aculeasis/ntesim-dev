@@ -24,7 +24,7 @@ fn tuansanlang_projection_binds_five_refinement_tiers() {
     for (tier, bonus) in (1..=5).zip(expected_bonus) {
         actor.weapon_tier = tier as u32;
         actor.gear_procs.clear();
-        let report = crate::weapons::tuansanlang::projection::project(
+        let report = crate::build::weapon_projections::tuansanlang(
             &tables,
             1,
             "ntesim-current",
@@ -49,7 +49,7 @@ fn tuansanlang_projection_rejects_group_mismatch_and_changed_units() {
     let mut actor = projection_actor();
     actor.character_id = "character:1052".into();
     assert!(
-        crate::weapons::tuansanlang::projection::project(
+        crate::build::weapon_projections::tuansanlang(
             &tables,
             1,
             "ntesim-current",
@@ -69,7 +69,7 @@ fn tuansanlang_projection_rejects_group_mismatch_and_changed_units() {
         .find(|entry| entry["NameID"] == "buff_tuansanlang_Unbal")
         .unwrap()["bIsPercent"] = json!(true);
     assert!(
-        crate::weapons::tuansanlang::projection::project(
+        crate::build::weapon_projections::tuansanlang(
             &changed,
             1,
             "ntesim-current",

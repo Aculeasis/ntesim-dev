@@ -26,7 +26,7 @@ fn black_book_projection_binds_five_curves_rejects_group_and_unit_changes() {
     let expected_bi = [60u128, 67, 74, 81, 88];
     for tier in 1..=5u32 {
         actor.weapon_tier = tier;
-        let report = crate::weapons::black_book::projection::project(
+        let report = crate::build::weapon_projections::black_book(
             &tables,
             1,
             "ntesim-current",
@@ -54,7 +54,7 @@ fn black_book_projection_binds_five_curves_rejects_group_and_unit_changes() {
     cross_group.weapon_tier = 1;
     cross_group.gear_procs.clear();
     assert!(
-        crate::weapons::black_book::projection::project(
+        crate::build::weapon_projections::black_book(
             &tables,
             1,
             "ntesim-current",
@@ -73,7 +73,7 @@ fn black_book_projection_binds_five_curves_rejects_group_and_unit_changes() {
     unit_actor.weapon_tier = 5;
     unit_actor.gear_procs.clear();
     assert!(
-        crate::weapons::black_book::projection::project(
+        crate::build::weapon_projections::black_book(
             &mutated,
             1,
             "ntesim-current",
@@ -191,14 +191,9 @@ fn black_book_projection_reports_runtime_execution_validated_true() {
     actor.weapon_id = "weapon:fork_BlackBook".into();
     actor.weapon_tier = 5;
     actor.gear_procs.clear();
-    let report = crate::weapons::black_book::projection::project(
-        &tables,
-        1,
-        "ntesim-current",
-        &mut actor,
-        &[],
-    )
-    .unwrap();
+    let report =
+        crate::build::weapon_projections::black_book(&tables, 1, "ntesim-current", &mut actor, &[])
+            .unwrap();
     assert_eq!(report["runtime_execution_validated"], true);
 }
 

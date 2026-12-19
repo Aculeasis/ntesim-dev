@@ -64,7 +64,7 @@ pub(crate) fn parameters(actor: &GameActorConfig) -> Result<Parameters, String> 
         "ntesim-current",
         actor,
     )?;
-    let values = WeaponParameters::new(&native, super::projection::PARAMETERS, "Silent Garden")?;
+    let values = WeaponParameters::new(&native, super::PARAMETERS, "Silent Garden")?;
     Ok(Parameters {
         cooldown_us: weapon_seconds_to_us(
             values.fraction("buff_tingyuan_CD2")?,

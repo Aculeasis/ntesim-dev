@@ -32,7 +32,7 @@ fn echoes_on_hold_binds_six_native_curves_at_each_refinement() {
     let mut actor: GameActorConfig = projection_wearer("character:1020", "weapon:fork_elyms");
     actor.character_id = "character:1019".into();
     assert!(
-        crate::weapons::echoes_on_hold::projection::project(
+        crate::build::weapon_projections::echoes_on_hold(
             &tables,
             1,
             "ntesim-current",
@@ -53,7 +53,7 @@ fn echoes_on_hold_binds_six_native_curves_at_each_refinement() {
     for tier in 1..=5 {
         actor.weapon_tier = tier as u32;
         actor.gear_procs.clear();
-        let report = crate::weapons::echoes_on_hold::projection::project(
+        let report = crate::build::weapon_projections::echoes_on_hold(
             &tables,
             1,
             "ntesim-current",
@@ -82,7 +82,7 @@ fn echoes_on_hold_binds_six_native_curves_at_each_refinement() {
     let mut changed = tables;
     changed.get_mut("CT_ForkBuff").unwrap()["rows"]["buff_Elyms_Penetrate_Dur"]["Keys"][0]["Value"] =
         json!(19);
-    let report = crate::weapons::echoes_on_hold::projection::project(
+    let report = crate::build::weapon_projections::echoes_on_hold(
         &changed,
         1,
         "ntesim-current",
@@ -106,7 +106,7 @@ fn echoes_on_hold_binds_six_native_curves_at_each_refinement() {
         .find(|entry| entry["NameID"] == "buff_Elyms_DefIgnore")
         .unwrap()["bIsPercent"] = json!(false);
     assert!(
-        crate::weapons::echoes_on_hold::projection::project(
+        crate::build::weapon_projections::echoes_on_hold(
             &changed,
             1,
             "ntesim-current",

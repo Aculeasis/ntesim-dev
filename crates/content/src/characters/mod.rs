@@ -8,6 +8,7 @@ pub(crate) mod blackbird;
 pub(crate) mod chaos;
 pub(crate) mod chiz;
 pub(crate) mod cinematics;
+pub(crate) mod clock;
 pub(crate) mod daffodil;
 pub(crate) mod edgar;
 pub(crate) mod elyms;

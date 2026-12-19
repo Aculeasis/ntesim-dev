@@ -1,6 +1,4 @@
 mod config;
-pub(crate) use config::validate_config;
-pub(crate) mod projection;
 use crate::runtime_api::{CastContext, DamageContext, HitModifiers};
 use crate::simulation::GearProcConfig;
 use crate::simulation::NativeScalingStat;
@@ -11,6 +9,7 @@ use crate::simulation::metadata::{
     PacketMetadata,
 };
 use crate::{execution::CausalPriority, formula::Ratio};
+pub(crate) use config::validate_config;
 use std::collections::BTreeSet;
 
 pub(crate) const PARRY_ATTACK_TAG: &str = "ntesim.trigger.parry_attack";

@@ -1,5 +1,44 @@
 use super::*;
 
+/// Isolate ATK-based packet arithmetic without changing HP, resources, crit
+/// damage, or action timing. Tests needing other zones keep those explicit.
+pub(crate) fn isolate_atk_damage(stats: &mut GameActorStaticStats) {
+    stats.base_atk = 1000;
+    stats.atk = Ratio {
+        numerator: 1000,
+        denominator: 1,
+    };
+    stats.crit_rate = Ratio::zero();
+    stats.damage_bonus = Ratio::zero();
+    stats.elemental_bonus = Ratio::zero();
+    stats.elemental_bonuses.clear();
+}
+
+/// Override numeric fixtures before live admission, keeping inspection and
+/// actor statistics in sync. Retain the source/native wire roundtrip check.
+pub(crate) fn run_source_with(
+    source: &str,
+    configure: impl FnOnce(&mut crate::dsl::configuration::CompiledConfiguration),
+) -> SourceScenarioReport {
+    let (script, mut config) = crate::dsl::inspection::prepare(source).unwrap();
+    configure(&mut config);
+    for compiled in &mut config.actors {
+        compiled.projection.static_stats = compiled.actor.static_stats.clone();
+    }
+    let result = PreparedSourceScenario::from_configuration(
+        source,
+        config,
+        Default::default(),
+        &ExecutionLimits::default(),
+        &script,
+    )
+    .unwrap()
+    .run(42)
+    .unwrap();
+    assert_completed_source(&result);
+    result
+}
+
 /// Normalize the coefficient fixtures without changing their authored action
 /// or timing policy. Character-specific resources remain explicit at the call site.
 pub(crate) fn action_request(character_id: &str, action: GameActionCommand) -> GameScenarioRequest {

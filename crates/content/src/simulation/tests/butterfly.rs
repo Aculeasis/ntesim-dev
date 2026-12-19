@@ -37,7 +37,7 @@ fn butterfly_projection_binds_four_curves_and_rejects_group_and_unit_changes() {
     {
         actor.weapon_tier = tier;
         actor.gear_procs.clear();
-        let report = crate::weapons::butterfly::projection::project(
+        let report = crate::build::weapon_projections::butterfly(
             &tables,
             1,
             "ntesim-current",
@@ -69,15 +69,9 @@ fn butterfly_projection_binds_four_curves_and_rejects_group_and_unit_changes() {
 
     actor.character_id = "character:1019".into();
     assert!(
-        crate::weapons::butterfly::projection::project(
-            &tables,
-            1,
-            "ntesim-current",
-            &mut actor,
-            &[]
-        )
-        .unwrap_err()
-        .contains("group is incompatible")
+        crate::build::weapon_projections::butterfly(&tables, 1, "ntesim-current", &mut actor, &[])
+            .unwrap_err()
+            .contains("group is incompatible")
     );
 
     actor.character_id = "character:1046".into();
@@ -91,15 +85,9 @@ fn butterfly_projection_binds_four_curves_and_rejects_group_and_unit_changes() {
         .find(|entry| entry["NameID"] == "buff_Butterfly_CD")
         .unwrap()["bIsPercent"] = json!(true);
     assert!(
-        crate::weapons::butterfly::projection::project(
-            &changed,
-            1,
-            "ntesim-current",
-            &mut actor,
-            &[]
-        )
-        .unwrap_err()
-        .contains("unit hint")
+        crate::build::weapon_projections::butterfly(&changed, 1, "ntesim-current", &mut actor, &[])
+            .unwrap_err()
+            .contains("unit hint")
     );
 }
 

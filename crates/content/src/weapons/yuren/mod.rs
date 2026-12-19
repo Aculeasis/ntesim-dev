@@ -1,4 +1,7 @@
-pub(crate) mod projection;
+pub(crate) const PARAMETERS: &[(&str, bool)] = &[
+    ("buff_bowenchanggui_HP", true),
+    ("buff_bowenchanggui_shield", true),
+];
 
 pub(crate) fn grant_time_shield_bonus(
     actor: &crate::simulation::GameActorConfig,

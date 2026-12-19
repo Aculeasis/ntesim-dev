@@ -1,5 +1,10 @@
 pub(crate) mod arc;
-pub(crate) mod projection;
+pub(crate) const PARAMETERS: &[(&str, bool)] = &[
+    ("buff_PoliceRat_AtkUp", true),
+    ("buff_PoliceRat_Up", true),
+    ("buff_PoliceRat_SkillDamage", true),
+    ("buff_Rat_CD", false),
+];
 use crate::runtime_api::{DamageContext, HitModifiers};
 use crate::simulation::metadata::PacketMetadata;
 use crate::simulation::{ExactFraction, GearProcConfig};

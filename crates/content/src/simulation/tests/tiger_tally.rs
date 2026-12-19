@@ -50,7 +50,7 @@ fn tiger_tally_projection_t1_to_t5() {
     actor.gear_procs.clear();
     for tier in 1..=5u32 {
         actor.weapon_tier = tier;
-        let report = crate::weapons::tiger_tally::projection::project(
+        let report = crate::build::weapon_projections::tiger_tally(
             &tables,
             1,
             "ntesim-current",
@@ -102,7 +102,7 @@ fn tiger_tally_projection_rejects_group_and_unit_changes() {
     actor.weapon_tier = 1;
     actor.gear_procs.clear();
     assert!(
-        crate::weapons::tiger_tally::projection::project(
+        crate::build::weapon_projections::tiger_tally(
             &tables,
             1,
             "ntesim-current",
@@ -123,7 +123,7 @@ fn tiger_tally_projection_rejects_group_and_unit_changes() {
     legal.weapon_tier = 5;
     legal.gear_procs.clear();
     assert!(
-        crate::weapons::tiger_tally::projection::project(
+        crate::build::weapon_projections::tiger_tally(
             &mutated,
             1,
             "ntesim-current",
@@ -144,7 +144,7 @@ fn tiger_tally_projection_binds_talisman_curves() {
     actor.weapon_id = "weapon:fork_TigerTally".into();
     actor.weapon_tier = 1;
     actor.gear_procs.clear();
-    let report = crate::weapons::tiger_tally::projection::project(
+    let report = crate::build::weapon_projections::tiger_tally(
         &tables,
         1,
         "ntesim-current",

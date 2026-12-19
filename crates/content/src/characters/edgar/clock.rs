@@ -248,17 +248,11 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .take()
         .ok_or("Edgar clock not initialized")?;
     // Retain only a still-live owner pause from the cancelled action.
-    let mut lag = HitlagTracker::default();
-    for window in clock
-        .lag
-        .windows()
-        .iter()
-        .filter(|w| w.start_real_us.saturating_add(w.duration_real_us) > ctx.time_us)
-    {
-        lag.add_window(window.clone())
-            .map_err(|e| format!("Edgar inherited pause: {e:?}"))?;
-    }
-    clock.lag = lag;
+    clock.lag = crate::characters::clock::carry_active_windows(
+        &clock.lag,
+        ctx.time_us,
+        "Edgar inherited pause",
+    )?;
     let start = ctx
         .time_us
         .checked_add(landing)

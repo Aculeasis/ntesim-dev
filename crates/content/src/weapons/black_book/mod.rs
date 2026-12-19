@@ -1,5 +1,11 @@
 pub(crate) mod arc;
-pub(crate) mod projection;
+pub(crate) const PARAMETERS: &[(&str, bool)] = &[
+    ("buff_BlackBook2_Unbal", false),
+    ("buff_BlackBook2_CD", false),
+    ("buff_BlackBook2_CD2", false),
+    ("buff_BlackBook2_DamageUpChaosBase", true),
+    ("buff_BlackBook2_SkillDamage", true),
+];
 
 pub(crate) use arc::State;
 
