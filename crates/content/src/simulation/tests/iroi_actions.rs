@@ -839,53 +839,48 @@ fn iroi_daydream_branch_spends_moon_and_falls_back_on_insufficient_moon() {
 }
 
 #[test]
-fn iroi_dream_state_ivory_vs_horn_selection_and_pulses() {
-    let mut req = request();
-    req.relative_duration_us = 20_000_000;
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Oneiroi_UltraSkill",
-        "GE_Player_Oneiroi_UltraSkill_Damage",
-        100,
-        16_000_000,
-    )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{}",
-        report["halt_diagnostic"]
-    );
-    let direct_hits = packets(&report, "GE_Player_Oneiroi_UltraSkill_Damage");
-    assert_eq!(direct_hits.len(), 1);
-    let pulse_hits = packets(&report, "GE_Player_Oneiroi_UltraSkill1_Damage");
-    assert_eq!(
-        pulse_hits.len(),
-        12,
-        "expected 12 pulses, got {}",
-        pulse_hits.len()
-    );
-
-    let mut req = request();
-    req.relative_duration_us = 20_000_000;
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(0);
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Oneiroi_UltraSkill",
-        "GE_Player_Oneiroi_UltraSkill_Damage",
-        100,
-        16_000_000,
-    )];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{}",
-        report["halt_diagnostic"]
-    );
-    assert!(packets(&report, "GE_Player_Oneiroi_UltraSkill_Damage").is_empty());
-    assert!(packets(&report, "GE_Player_Oneiroi_UltraSkill1_Damage").is_empty());
+fn iroi_explicit_burst_hits_with_or_without_a1_and_only_ivory_pulses() {
+    for (awakening, pulses, remaining_gauge) in [(0, 0, "17/2"), (1, 12, "7/1")] {
+        let mut req = request();
+        req.action_timing = GameActionTiming::Explicit;
+        req.relative_duration_us = 20_000_000;
+        req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
+        req.actors[0].talent_levels = Some([1, 1, 10]);
+        let gauge = Ratio {
+            numerator: 10,
+            denominator: 1,
+        };
+        req.targets[0].break_profile = Some(GameTargetBreakProfileConfig {
+            capacity: gauge,
+            current_gauge: gauge,
+            broken_duration_us: 1_000_000,
+            discord_fraction: None,
+        });
+        req.actions = vec![make_action(
+            0,
+            0,
+            "GA_Oneiroi_UltraSkill",
+            "GE_Player_Oneiroi_UltraSkill_Damage",
+            100,
+            16_000_000,
+        )];
+        let report = run_completed(&req);
+        let direct = packets(&report, "GE_Player_Oneiroi_UltraSkill_Damage");
+        assert_eq!(direct.len(), 1);
+        assert_eq!(
+            direct[0]["non_crit_damage"],
+            json!(ExactFraction::new(5997 * 20, 39).unwrap())
+        );
+        assert_eq!(
+            packets(&report, "GE_Player_Oneiroi_UltraSkill1_Damage").len(),
+            pulses
+        );
+        // Each cast applies 1.5 Break directly, with another 0.125 per Ivory pulse.
+        assert_eq!(
+            report["final_target_states"][0]["break_state"]["gauge"],
+            remaining_gauge
+        );
+    }
 }
 
 #[test]

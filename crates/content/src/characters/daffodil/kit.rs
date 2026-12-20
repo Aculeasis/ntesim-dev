@@ -281,6 +281,7 @@ impl CharacterKit for Kit {
         actor: &ActorRuntime,
         command_index: usize,
         ability: &str,
+        _effect: &str,
     ) -> Result<ExactFraction, String> {
         if ability != "GA_Daffodill_Skill" {
             return ExactFraction::new(0, 1);

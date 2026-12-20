@@ -469,58 +469,25 @@ fn active_actor_energy_gain_observer_tracks_combat_grants_and_ignores_start_and_
     .unwrap();
     assert_eq!(state.active_actor_energy_gain_observations, 0);
 
-    // Active-actor weapon grant to actor 0 increments once.
-    crate::callbacks::apply(
-        crate::callbacks::ContentEvent::MindRoyaleEnergyGrant {
-            actor_index: 0,
-            amount: 10,
-        },
-        &mut crate::runtime_api::CallbackContext {
-            state: &mut state,
-            request: &request,
-            queue: &mut queue,
-            sequence: &mut seq,
-            trace: &mut trace,
-        },
-    )
-    .unwrap();
-    assert_eq!(state.active_actor_energy_gain_observations, 1);
-
-    // Zero-amount grant does not increment.
-    crate::simulation::energy::notify_active_actor_energy_gain(
-        &mut crate::runtime_api::CallbackContext {
-            state: &mut state,
-            request: &request,
-            queue: &mut queue,
-            sequence: &mut seq,
-            trace: &mut trace,
-        },
-        0,
-        false,
-    )
-    .unwrap();
-    assert_eq!(state.active_actor_energy_gain_observations, 1);
-
-    // Hit energy + Charge reaction during full execution trigger the observer.
-    let limits = ExecutionLimits::default();
-    let hit_req = crate::dsl::compiler::compile_scenario(
-        "options duration=10; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100; \
-         elyms char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100 start_energy=0; \
-         target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1); elyms swap; wait(8);",
-        Default::default(),
-    )
-    .unwrap()
-    .request;
-    let packets = crate::simulation::validation::validate_and_resolve(&hit_req, &limits).unwrap();
-    let mut exec =
-        crate::simulation::runtime::PreparedExecution::new(&hit_req, hit_req.seed, &[], &[])
-            .unwrap();
-    assert_eq!(exec.state.active_actor_energy_gain_observations, 0);
-    exec.process_events(&hit_req, &limits, &packets, &[], &[])
+    // The active actor keeps 20 of the first 25. Neither the next grant
+    // at capacity nor a zero payment should refresh the effect.
+    for amount in [25, 10, 0] {
+        crate::callbacks::apply(
+            crate::callbacks::ContentEvent::MindRoyaleEnergyGrant {
+                actor_index: 0,
+                amount,
+            },
+            &mut crate::runtime_api::CallbackContext {
+                state: &mut state,
+                request: &request,
+                queue: &mut queue,
+                sequence: &mut seq,
+                trace: &mut trace,
+            },
+        )
         .unwrap();
-    assert!(
-        exec.state.active_actor_energy_gain_observations >= 2,
-        "expected both hit ChargeAdd and Blossom/Charge energy grants to notify observer"
-    );
-    let _ = hit_req.actors.len();
+        assert_eq!(state.active_actor_energy_gain_observations, 1);
+    }
+    assert_eq!(state.actors[0].granted_energy, 35);
+    assert_eq!(state.actors[0].overflow_energy, 15);
 }

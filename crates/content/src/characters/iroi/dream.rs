@@ -21,7 +21,7 @@ pub(crate) fn defeat(actor: &mut crate::simulation::state::ActorRuntime) {
     }
 }
 
-pub(crate) fn start_dream(ctx: &mut CastContext<'_>, coordinate: u32) -> Result<bool, String> {
+pub(crate) fn start_dream(ctx: &mut CastContext<'_>, coordinate: u32) -> Result<(), String> {
     let state = ctx.actor.character.iroi_mut()?;
     // Reserve the current balance, including a continuing Dream's actual remainder.
     let moon = super::resource::remaining(state, ctx.time_us, ctx.actor.world_time_us)?;
@@ -38,9 +38,8 @@ pub(crate) fn start_dream(ctx: &mut CastContext<'_>, coordinate: u32) -> Result<
         .checked_add(1)
         .ok_or("Iroi Dream generation overflow")?;
     state.moon = moon;
-    let is_ivory = state.moon.numerator >= 30 * state.moon.denominator;
     state.dream_active = true;
-    state.dream_is_ivory = is_ivory;
+    state.dream_is_ivory = state.moon.numerator >= 30 * state.moon.denominator;
     state.revive_used_in_dream = false;
     state.revived_ally = None;
     state.dream_generation = generation_id;
@@ -93,7 +92,7 @@ pub(crate) fn start_dream(ctx: &mut CastContext<'_>, coordinate: u32) -> Result<
             generation: generation_id,
         }),
     });
-    Ok(is_ivory)
+    Ok(())
 }
 
 pub(crate) fn release(

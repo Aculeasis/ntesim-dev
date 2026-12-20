@@ -61,14 +61,30 @@ fn schedule_watch_start(
     sequence: &mut u64,
     state: &mut super::awakenings::State,
     owner: usize,
-    at_us: u64,
+    now_us: u64,
+    idle_us: u64,
 ) -> Result<(), String> {
     state.watch_generation = state.watch_generation.wrapping_add(1);
-    state.watch_next_tick_us = 0;
     let generation = state.watch_generation;
+    state.menacing_gaze_active = idle_us >= PARAMETERS.watch_unattack_us;
+    if state.menacing_gaze_active {
+        // Skip missed grants, including a tick exactly at entry. The phase survives the cap.
+        let phase = (idle_us - PARAMETERS.watch_unattack_us) % PARAMETERS.watch_tick_us;
+        return schedule_watch_tick(
+            queue,
+            sequence,
+            owner,
+            generation,
+            now_us
+                .checked_add(PARAMETERS.watch_tick_us - phase)
+                .ok_or("Shinku Watch tick deadline overflow")?,
+        );
+    }
     crate::runtime_api::increment_sequence(sequence)?;
     queue.push(ScheduledGameEvent {
-        time_us: at_us,
+        time_us: now_us
+            .checked_add(PARAMETERS.watch_unattack_us - idle_us)
+            .ok_or("Shinku Watch start deadline overflow")?,
         priority: CausalPriority::BuffTickOrExpiry,
         seq: *sequence,
         data: GameEventData::Content(ContentEvent::Shinku(Event::WatchStart {
@@ -82,12 +98,10 @@ fn schedule_watch_start(
 fn schedule_watch_tick(
     queue: &mut crate::simulation::timer_queue::EventQueue,
     sequence: &mut u64,
-    state: &mut super::awakenings::State,
     owner: usize,
     generation: u64,
     at_us: u64,
 ) -> Result<(), String> {
-    state.watch_next_tick_us = at_us;
     crate::runtime_api::increment_sequence(sequence)?;
     queue.push(ScheduledGameEvent {
         time_us: at_us,
@@ -106,14 +120,7 @@ pub(crate) fn initialize_combat(ctx: &mut CallbackContext<'_>, owner: usize) -> 
     if ctx.state.active_actor_index == owner || has_a3 {
         let now = ctx.state.current_time_us;
         let state = ctx.state.actors[owner].character.shinku_mut()?;
-        schedule_watch_start(
-            ctx.queue,
-            ctx.sequence,
-            state,
-            owner,
-            now.checked_add(PARAMETERS.watch_unattack_us)
-                .ok_or("Shinku Watch start deadline overflow")?,
-        )?;
+        schedule_watch_start(ctx.queue, ctx.sequence, state, owner, now, 0)?;
     }
     Ok(())
 }
@@ -124,14 +131,8 @@ pub(crate) fn on_field_entry(ctx: &mut CallbackContext<'_>, owner: usize) -> Res
     }
     let now = ctx.state.current_time_us;
     let state = ctx.state.actors[owner].character.shinku_mut()?;
-    schedule_watch_start(
-        ctx.queue,
-        ctx.sequence,
-        state,
-        owner,
-        now.checked_add(PARAMETERS.watch_unattack_us)
-            .ok_or("Shinku Watch entry deadline overflow")?,
-    )
+    let idle_us = ctx.state.mode_clock.relative_us() - state.watch_idle_since_world_us;
+    schedule_watch_start(ctx.queue, ctx.sequence, state, owner, now, idle_us)
 }
 
 pub(crate) fn on_field_exit(
@@ -155,7 +156,6 @@ pub(crate) fn on_field_exit(
     if !has_a3 {
         state.menacing_gaze_active = false;
         state.watch_stacks = 0;
-        state.watch_next_tick_us = 0;
         state.watch_generation = state.watch_generation.wrapping_add(1);
     }
     Ok(())
@@ -164,16 +164,8 @@ pub(crate) fn on_field_exit(
 pub(crate) fn on_attack_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let actor = ctx.actor_index;
     let state = ctx.actor.character.shinku_mut()?;
-    state.menacing_gaze_active = false;
-    schedule_watch_start(
-        ctx.queue,
-        ctx.sequence,
-        state,
-        actor,
-        ctx.time_us
-            .checked_add(PARAMETERS.watch_unattack_us)
-            .ok_or("Shinku Watch attack reset overflow")?,
-    )
+    state.watch_idle_since_world_us = ctx.world_time_us;
+    schedule_watch_start(ctx.queue, ctx.sequence, state, actor, ctx.time_us, 0)
 }
 
 pub(crate) fn on_critical_dodge(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -209,7 +201,6 @@ pub(crate) fn on_watch_start(
     schedule_watch_tick(
         ctx.queue,
         ctx.sequence,
-        state,
         owner,
         generation,
         now.checked_add(PARAMETERS.watch_tick_us)
@@ -236,12 +227,10 @@ pub(crate) fn on_watch_tick(
         return Ok(());
     }
     state.watch_stacks = state.watch_stacks.saturating_add(1).min(cap);
-    state.watch_next_tick_us = 0;
     if state.watch_stacks < cap {
         schedule_watch_tick(
             ctx.queue,
             ctx.sequence,
-            state,
             owner,
             generation,
             now.checked_add(PARAMETERS.watch_tick_us)
@@ -327,9 +316,10 @@ pub(crate) fn try_trigger_watch_hits(ctx: &mut ActorHitContext<'_>) -> Result<()
                 packet_id,
                 coord,
             )?;
+            // Watch and WatchEx add one base coefficient per consumed stack via CoefModify.
             rate.numerator = rate
                 .numerator
-                .checked_mul(u64::from(stacks))
+                .checked_mul(1 + u64::from(stacks))
                 .ok_or("Shinku Watch packet rate overflow")?;
             let mut metadata = crate::simulation::metadata::resolve_packet_for_action(
                 &ctx.request.content_id,

@@ -46,9 +46,19 @@ Critical Riposte uses GAName `GA_Shinku_Skill` (Normal) or `GA_Shinku_Melee` (Ra
 
 ### Menacing Gaze requirement bodies
 
+In seven recorded A0 switches the off-field portrait showed zero stacks. Six returns showed a first stack within a second of the portrait change. One showed no readable stack during the visit. The two visible second stacks followed about a second after the first. The HUD cannot establish when the game starts its timer.
+
+The client sets `UnAttackDuration` to 2 s. The Watch effect has a 1 s period with no immediate periodic execution. Below A3, `Con_Shinku_Watch` requires control and leaving the field removes Watch. The `NeverReset` policy preserves the period when stacking an existing effect. It leaves the phase after removal and reapplication unresolved.
+
 The initial bundle's `Con_Shinku_AddWatch:CanApplyGameplayEffectContent` (`#/2`) reads the **instigator ASC**. Presence of `Buff_Shinku076_Level4` explicitly returns true; otherwise successful lookup of `Shinku_Watch_Stack_L0=8` accepts only **current `Buff_Shinku_Watch` count < 8**. This locates the base add predicate; it does not prove the final A4 storage cap or the number of grants per tick.
 
 `Con_Shinku_WatchEx#/2` accepts **IsUsingEvade OR `Buff_Shinku_ParryMark` present** on its first valid-character branch. Otherwise it requires both Level 4 marker and **Watch count >= `Shinku_WatchExStackL4=16`**. These are alternatives, not a requirement to accumulate 16 stacks for every enhanced Instant Strike. The expansion's `Calc_Shinku_WatchStack#/2` returns `max(instigator Watch count,0)` and does not consume it. Actual event frequency, off-field delivery, subsequent consumption/reset and Rage input cleanup remain open; a requirement query must not mutate the count merely to predict eligibility. All cited functions are warning-free.
+
+Both `GE_Player_Shinku_Watch_Damage` and `GE_Player_Shinku_WatchEx_Damage` bind additive `CoefModify` to `Calc_Shinku_WatchStack` in `CustomApplicationModifierInfos`. Their respective `DT_ShinkuEffectFigure` curves, `Shinku_Watch_Coef` and `Shinku_WatchEx_Coef`, are constant at 1. Each stack therefore adds one copy of the corresponding packet's base coefficient.
+
+On `GE_Player_Shinku_Watch_Damage`, additive `SumCosmosEfficiency` uses that calculator with `Shinku_Watch_SumCosmos` fixed at 1. Each stack adds one copy of the [native Cycle grant](../../../../crates/data/src/native_damage/shinku.rs). The recorded Support switch after two Skills is reachable from zero Cycle with this base grant included.
+
+The same effect gives `UnbalAccrueEfficiencyAdd` a constant +1. The model applies it once per Instant Strike. Across the two opening Skill windows, the observed gauge loss was 43 pixels. The model predicts 44.30 pixels with the bonus and 33.22 without it. The windows include Skill hits, so they cannot isolate the proc. The exact timing of the later Break remains unresolved.
 
 Individual Effect3 describes off-field Watch persistence. Three-selection resonance_3 describes an additional **30%** during Surging Crimson; the source below explains how eligible ordinary Rage packets reach **60% total**, rather than treating that as a single 60% resonance grant. This research does not change runtime awakening selection.
 

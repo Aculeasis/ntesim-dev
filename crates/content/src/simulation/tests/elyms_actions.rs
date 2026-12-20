@@ -1,6 +1,6 @@
 use crate::simulation::{GameActionCommand, PreparedSourceScenario};
 
-use crate::simulation::tests::support::run_script;
+use crate::simulation::tests::support::{fraction, run_completed_source, run_script};
 
 use crate::simulation::tests::support::json_hits as hits;
 
@@ -493,43 +493,80 @@ fn elyms_ultra_aoe_vs_st_atkbase_followup_and_on_the_line_pause_resume() {
 }
 
 #[test]
-fn elyms_relay_node_charge_enhancement_and_remora_cooperation() {
-    // 1. Charge Enhancement ignores start_energy and stacks on active-actor energy gain up to 8 stacks (+30% Cosmos).
-    let charge_res = PreparedSourceScenario::new(
-        "options stop=victory iteration=1 crit=fixed;\n\
-         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;\n\
-         target hp=100000000 def=0 resist%=0;\n\
-         active elyms;\n\
-         elyms skill;\n\
-         elyms attack:5;\n",
-        Default::default(),
-        &Default::default(),
-    )
-    .unwrap()
-    .run(1)
-    .expect("charge_res run");
-    assert!(
-        charge_res.report.execution_completed,
-        "{:?}",
-        charge_res.diagnostic
-    );
-    let cjson = serde_json::to_value(&charge_res.report).unwrap();
-    let ce_events: Vec<_> = cjson["trace"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|e| e["event_kind"] == "elyms_charge_enhancement")
-        .collect();
-    assert!(
-        ce_events.len() >= 8,
-        "expected >= 8 active-actor energy gain events after t=0 start_energy: {ce_events:?}"
-    );
-    assert!(
-        ce_events.iter().all(|e| e["time_us"].as_u64().unwrap() > 0),
-        "start_energy at t=0 must never trigger Charge Enhancement"
-    );
+fn elyms_relay_node_observes_fractional_hit_gains_only_below_capacity() {
+    // Skill grants 0.808, 4 × 0.707 and 1.464. At 99, the first two
+    // packets count, including the first packet that only increases carry.
+    // With +200% CE even the opener overflows. Two 0.704 Normal
+    // packets follow the Skill so the low-energy case earns eight stacks.
+    for (start, ce, expected) in [(1_u64, 0, 8), (99, 0, 2), (99, 2, 1), (100, 0, 0)] {
+        let result = run_completed_source(&format!(
+            "options stop=victory crit=fixed;
+             elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy={start};
+             elyms add stats ce%={ce};
+             target hp=100000000 def=0 resist%=0;
+             active elyms;
+             elyms skill;
+             elyms attack;"
+        ));
+        let report = &result.report;
+        let actor = &report.final_actor_states[0];
+        let generated = 6508 * (1 + ce);
+        assert_eq!(actor.granted_energy, generated / 1000);
+        assert_eq!(
+            actor.overflow_energy,
+            (start + generated / 1000).saturating_sub(100)
+        );
+        assert_eq!(
+            actor.charge_remainder,
+            Some(fraction((generated % 1000).into(), 1000))
+        );
+        let triggers = report
+            .trace
+            .iter()
+            .filter(|e| e.event_kind == "elyms_charge_enhancement")
+            .map(|e| e.time_us)
+            .collect::<Vec<_>>();
+        let hit_times = report.hit_receipts[..expected]
+            .iter()
+            .map(|hit| hit.time_us)
+            .collect::<Vec<_>>();
+        assert_eq!(triggers, hit_times, "start_energy={start}");
+    }
+}
 
-    // 2. Remora Enhancement: Elyms + Akane trigger Remora -> Elyms schedules +7.5s delayed Remora which fires Akane Perfect Pitch without infinite recursion!
+#[test]
+fn elyms_relay_node_ignores_full_shinku_and_off_field_gains() {
+    for (start, expected) in [(59, 1), (60, 0)] {
+        let result = run_completed_source(&format!(
+            "options stop=victory crit=fixed;
+             shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy={start};
+             elyms char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+             target hp=100000000 def=0 resist%=0;
+             active shinku;
+             set shinku.res.menacing_gaze = 8;
+             shinku skill;"
+        ));
+        let report = &result.report;
+        assert_eq!(report.final_actor_states[0].granted_energy, 35);
+        assert_eq!(
+            report.final_actor_states[0].overflow_energy,
+            start + 35 - 60
+        );
+        assert!(report.final_actor_states[1].energy > 0);
+        assert_eq!(
+            report
+                .trace
+                .iter()
+                .filter(|e| e.event_kind == "elyms_charge_enhancement")
+                .count(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn elyms_relay_node_remora_cooperation() {
+    // Remora Enhancement: Elyms + Akane trigger Remora -> Elyms schedules +7.5s delayed Remora which fires Akane Perfect Pitch without infinite recursion!
     let remora_res = PreparedSourceScenario::new(
         "options stop=victory iteration=1 crit=fixed;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100 start_energy=0;\n\
@@ -714,7 +751,7 @@ fn redirected_skill1_loses_unissued_hits_and_power_when_elyms_is_defeated() {
     for (incoming, contacts, power) in
         [("", 6, 1), ("incoming elyms at=3.31 damage=1000000;", 1, 0)]
     {
-        let result = crate::simulation::tests::support::run_completed_source(&format!(
+        let result = run_completed_source(&format!(
             "options stop=victory crit=fixed;
             iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
             elyms char lvl=80/80 awakening=0 talent=8,8,8 qte=8;

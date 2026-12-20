@@ -193,7 +193,6 @@ impl FieldPolicy for Kit {
             state.crimson_judgment_stacks = 0;
             state.menacing_gaze_active = false;
             state.watch_stacks = 0;
-            state.watch_next_tick_us = 0;
             state.watch_generation = state.watch_generation.wrapping_add(1);
             if let Some(pool) = &mut state.fading_reason
                 && let Ok(max) =
@@ -265,6 +264,21 @@ impl CharacterKit for Kit {
     }
     fn on_hit(&self, ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         super::skill::on_hit(ctx)
+    }
+    fn packet_cycle_multiplier(&self, effect: &str, resource_multiplier: u32) -> u64 {
+        // Watch adds the captured stacks to base Cycle through SumCosmosEfficiency.
+        u64::from(resource_multiplier) + u64::from(effect == "GE_Player_Shinku_Watch_Damage")
+    }
+    fn break_efficiency_bonus(
+        &self,
+        _config: &GameActorConfig,
+        _actor: &ActorRuntime,
+        _command_index: usize,
+        _ability: &str,
+        effect: &str,
+    ) -> Result<ExactFraction, String> {
+        // Watch's UnbalAccrueEfficiencyAdd is fixed at +1 regardless of stack count.
+        ExactFraction::new(u128::from(effect == "GE_Player_Shinku_Watch_Damage"), 1)
     }
     fn initialize_combat(
         &self,

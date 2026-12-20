@@ -19,7 +19,7 @@ pub(crate) struct State {
     pub(crate) watch_generation: u64,
     pub(crate) menacing_gaze_active: bool,
     pub(crate) watch_stacks: u32,
-    pub(crate) watch_next_tick_us: u64,
+    pub(crate) watch_idle_since_world_us: u64,
     pub(crate) granted_resource_groups: BTreeSet<String>,
 }
 
@@ -201,7 +201,6 @@ impl crate::characters::OwnerState for State {
         if world {
             future(&mut self.surging_crimson_until_us, from, delta)?;
             future(&mut self.passive1_aoe_icd_until_us, from, delta)?;
-            future(&mut self.watch_next_tick_us, from, delta)?;
         }
         Ok(())
     }

@@ -119,9 +119,10 @@ impl GaugeChange {
         actor: &super::state::ActorRuntime,
         command_index: usize,
         ability: &str,
-        value: Option<ExactFraction>,
+        packet: &super::metadata::PacketMetadata,
     ) -> Result<Option<Self>, String> {
-        value
+        packet
+            .unbal_value
             .map(|unbal_value| {
                 Ok(Self {
                     unbal_value,
@@ -130,6 +131,7 @@ impl GaugeChange {
                         actor,
                         command_index,
                         ability,
+                        &packet.damage_effect_id,
                     )?,
                 })
             })

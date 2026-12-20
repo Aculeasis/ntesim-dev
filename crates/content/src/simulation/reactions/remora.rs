@@ -323,7 +323,7 @@ pub(super) fn charge(
         sequence: ctx.sequence,
         trace: ctx.trace,
     };
-    let positive_grant = if let Some(kit) = cb.state.actors[recipient].character.kit()
+    let gained = if let Some(kit) = cb.state.actors[recipient].character.kit()
         && let Some(granted) =
             kit.charge_grant(&mut cb, recipient, snapshot.owner_index, raw, bud_id)?
     {
@@ -354,10 +354,10 @@ pub(super) fn charge(
                 ..Default::default()
             }),
         });
-        gross > 0
+        gross > 0 && before.gained(actor)
     };
     crate::registry::on_charge_grant(&mut cb, recipient)?;
     crate::registry::on_charge_reaction(&mut cb, recipient, snapshot.command_index, raw)?;
-    crate::simulation::energy::notify_active_actor_energy_gain(&mut cb, recipient, positive_grant)?;
+    crate::simulation::energy::notify_active_actor_energy_gain(&mut cb, recipient, gained)?;
     Ok(())
 }

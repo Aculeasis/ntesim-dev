@@ -34,7 +34,7 @@ fn source_set_menacing_gaze_preserves_passive_timing_and_feeds_the_next_hit() {
         .unwrap();
     assert_eq!(
         super::ExactFraction::from_ratio(hit.scaling_rate).unwrap(),
-        super::ExactFraction::new(8, 1).unwrap()
+        super::ExactFraction::new(9, 1).unwrap()
     );
     super::assert_native_replay(&result);
 }

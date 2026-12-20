@@ -128,22 +128,25 @@ fn shinku_defiant_spirit_ignores_charge_efficiency_and_ordinary_ally_hits() {
 }
 
 #[test]
-fn shinku_two_gaze_skills_add_each_consumed_stack_to_both_gauges() {
+fn shinku_two_gaze_skills_fund_support_while_spirit_remains_below_burst_cost() {
     let result = dsl_run(
         "options stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=0 start_cycle=0;
+        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=0;
         target hp=100000000 def=0 resist%=0; active shinku;
         set shinku.res.menacing_gaze = 8;
         shinku skill;
-        if .shinku.energy!=35 || .shinku.res.cycle!=58 {let fail=1/0;}
+        if .shinku.energy!=35 || .shinku.res.cycle!=64 {let fail=1/0;}
         wait_until(3);
         set shinku.res.menacing_gaze = 5;
         shinku skill;
-        if .shinku.energy!=58 || .shinku.res.cycle!=98 {let fail=1/0;}
-        shinku attack:2;
-        if !.shinku.burst.ready || .shinku.res.cycle!=100 {let fail=1/0;}",
+        if .shinku.energy!=58 || .shinku.burst.ready || .shinku.res.cycle!=100 {let fail=1/0;}
+        mint swap;",
     );
     assert!(result.report.success, "{:?}", result.diagnostic);
+    let cycle = result.report.final_actor_states[0].cycle.as_ref().unwrap();
+    assert_eq!((cycle.granted, cycle.overflow, cycle.spent), (111, 11, 100));
+    assert_eq!(cycle.carry, ExactFraction::new(3, 20).unwrap());
     super::super::assert_native_replay(&result);
 }
 
@@ -454,6 +457,123 @@ fn shinku_passive2_wrathscale_applies_only_bt4_and_non_boss() {
 }
 
 #[test]
+fn shinku_instant_strike_adds_stacks_to_damage_and_cycle_but_has_fixed_break() {
+    let cases = [
+        (0, None, 8, 70),
+        (1, Some(3998), 21, 20),
+        (5, Some(11994), 46, 20),
+        (8, Some(17991), 64, 95),
+    ];
+    for (stacks, expected_milli, whole, hundredths) in cases {
+        let result = dsl_run(&format!(
+            "options stop=victory crit=fixed;
+            shinku char lvl=80/80 awakening=[] talent=10,1,1 qte=1;
+            target hp=100000000 def=0 resist%=0 break_gauge=50 broken_duration=1; active shinku;
+            set shinku.res.menacing_gaze = {stacks};
+            shinku skill;"
+        ));
+        assert!(result.report.success, "{:?}", result.diagnostic);
+        let mut rates = result.report.hit_receipts.iter().filter_map(|hit| {
+            let packet = &result.report.hit_metadata(hit).unwrap().packet;
+            (packet.damage_effect_id == "GE_Player_Shinku_Watch_Damage")
+                .then(|| ExactFraction::from_ratio(hit.scaling_rate).unwrap())
+        });
+        assert_eq!(
+            rates.next(),
+            expected_milli.map(|rate| ExactFraction::new(rate, 1000).unwrap()),
+            "stacks={stacks}"
+        );
+        assert_eq!(rates.next(), None);
+        let cycle = result.report.final_actor_states[0].cycle.as_ref().unwrap();
+        assert_eq!(cycle.current, whole);
+        assert_eq!(cycle.carry, ExactFraction::new(hundredths, 100).unwrap());
+        // The three Skill packets remove 0.999 before the optional 1.0 from Watch.
+        let target = &result.report.final_target_states[0];
+        let remaining = if stacks == 0 { 49_001 } else { 48_001 };
+        assert_eq!(
+            target.break_state.as_ref().unwrap().gauge,
+            ExactFraction::new(remaining, 1000).unwrap()
+        );
+    }
+}
+
+#[test]
+fn shinku_gaze_preserves_world_phase_across_switches() {
+    for (awakening, rotation) in [
+        // The opening cinematic consumes no idle time. Missed A0 ticks earn nothing.
+        (
+            0,
+            "active mint;
+            mint burst;
+            wait(4.75-.time);
+            if .shinku.menacing_gaze.active || .shinku.res.menacing_gaze {let fail=1/0;}
+            shinku swap;
+            if !.shinku.menacing_gaze.active || .shinku.res.menacing_gaze {let fail=1/0;}
+            wait(0.249999);
+            if .shinku.res.menacing_gaze {let fail=1/0;}
+            wait(0.000001);
+            if .shinku.res.menacing_gaze!=1 {let fail=1/0;}
+            wait(1);
+            if .shinku.res.menacing_gaze!=2 {let fail=1/0;}",
+        ),
+        // The cast shifts the phase. The old activation and the re-entry timer must not double tick.
+        (
+            0,
+            "active shinku;
+            wait(0.25);
+            shinku skill;
+            mint swap;
+            wait_until(1.75);
+            shinku swap;
+            wait_until(2.249999);
+            if .shinku.menacing_gaze.active {let fail=1/0;}
+            wait_until(2.25);
+            if !.shinku.menacing_gaze.active {let fail=1/0;}
+            wait_until(3.249999);
+            if .shinku.res.menacing_gaze {let fail=1/0;}
+            wait_until(3.25);
+            if .shinku.res.menacing_gaze!=1 {let fail=1/0;}",
+        ),
+        // The cap stops scheduled ticks. Entry exactly on a boundary waits a full period.
+        (
+            0,
+            "active shinku;
+            wait(10.5);
+            if .shinku.res.menacing_gaze!=8 {let fail=1/0;}
+            mint swap;
+            wait_until(12);
+            shinku swap;
+            if !.shinku.menacing_gaze.active || .shinku.res.menacing_gaze {let fail=1/0;}
+            wait_until(13);
+            if .shinku.res.menacing_gaze!=1 {let fail=1/0;}",
+        ),
+        (
+            3,
+            "active mint;
+            wait(4);
+            if !.shinku.menacing_gaze.active || .shinku.res.menacing_gaze!=2 {let fail=1/0;}
+            shinku swap;
+            wait(1);
+            if .shinku.res.menacing_gaze!=3 {let fail=1/0;}",
+        ),
+    ] {
+        let result = dsl_run(&format!(
+            "options stop=victory crit=fixed;
+            shinku char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1;
+            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+            target hp=100000000 def=0 resist%=0;
+            {rotation}"
+        ));
+        assert!(
+            result.report.success && result.report.execution_completed,
+            "{rotation}\n{:?} {:?}",
+            result.diagnostic,
+            result.report.halt_diagnostic
+        );
+    }
+}
+
+#[test]
 fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
     // 1. A0: 2s idle -> Menacing Gaze active -> 3 ticks + 1 Critical Dodge = 4 stacks.
     // Switching off-field clears A0 stacks.
@@ -504,9 +624,9 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
         .iter()
         .find(|h| crate::simulation::tests::support::hit_metadata(&a0_report, h)["packet"]["damage_effect_id"] == "GE_Player_Shinku_Watch_Damage")
         .expect("Watch hit present");
-    // 4 stacks * 1.0 Lv1 ATK * 1000 * 1/2 DEF = 2000/1.
-    assert_eq!(watch["non_crit_damage"], json!("2000/1"));
-    assert_eq!(a0_report["final_actor_states"][0]["cycle"]["current"], 26); // 1.266 + 4 * 6.250
+    // (1 + 4 stacks) * 1.0 Lv1 ATK * 1000 * 1/2 DEF = 2500/1.
+    assert_eq!(watch["non_crit_damage"], json!("2500/1"));
+    assert_eq!(a0_report["final_actor_states"][0]["cycle"]["current"], 32); // 1.266 + 5 * 6.250
     assert_eq!(a0_report["final_actor_states"][0]["energy"], 15);
     assert_eq!(
         a0_report["final_actor_states"][0]["charge_remainder"],
@@ -516,6 +636,17 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
     // 2. A3 retains stacks & ticks off-field; A4 raises cap to 16 and triggers WatchEx at 16 stacks.
     let mut a4_req = request();
     a4_req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(4);
+    let two = Ratio {
+        numerator: 2,
+        denominator: 1,
+    };
+    a4_req.actors[0].static_stats.break_efficiency_multiplier = two;
+    a4_req.targets[0].break_profile = Some(crate::simulation::GameTargetBreakProfileConfig {
+        capacity: two,
+        current_gauge: two,
+        broken_duration_us: 1_000_000,
+        discord_fraction: None,
+    });
     let mut ally2 = a4_req.actors[0].clone();
     ally2.slot = 1;
     ally2.character_id = "character:1019".into();
@@ -549,9 +680,9 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
         .find(|h| crate::simulation::tests::support::hit_metadata(&a4_report, h)["packet"]["damage_effect_id"] == "GE_Player_Shinku_WatchEx_Damage")
         .expect("WatchEx 16-stack A4 hit");
     // A4 has A1 (12% DEF ignore -> 25/47) + R3 (+1 level: Watch Lv2 = 1.08, WatchEx Lv2 = 0.216).
-    assert_eq!(watch_16["scaling_rate"], json!("432/25")); // 1.08 * 16 = 17.28
-    assert_eq!(watch_ex["scaling_rate"], json!("432/125")); // 0.216 * 16 = 3.456
-    assert_eq!(watch_ex["non_crit_damage"], json!("86400/47")); // 1000 * (432/125) * (25/47)
+    assert_eq!(watch_16["scaling_rate"], json!("459/25")); // 1.08 * 17 = 18.36
+    assert_eq!(watch_ex["scaling_rate"], json!("459/125")); // 0.216 * 17 = 3.672
+    assert_eq!(watch_ex["non_crit_damage"], json!("91800/47")); // 1000 * (459/125) * (25/47)
     assert_eq!(a4_report["final_actor_states"][0]["cycle"]["current"], 100);
     let watch_cycle: Vec<_> = a4_report["trace"]
         .as_array()
@@ -560,7 +691,12 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
         .filter(|e| e["event_kind"] == "packet_cycle_grant")
         .map(|e| &e["data"]["exact_raw"])
         .collect();
-    assert_eq!(watch_cycle, [&json!("633/500"), &json!("100/1")]);
+    assert_eq!(watch_cycle, [&json!("633/500"), &json!("425/4")]);
+    // At 2x efficiency, Normal removes 0.151 × 2, Watch 0.5 × (2 + 1), WatchEx zero.
+    assert_eq!(
+        a4_report["final_target_states"][0]["break_state"]["gauge"],
+        "99/500"
+    );
 
     // 3. DSL A0 switch clears Menacing Gaze whereas A3 preserves it.
     let swap_check = dsl_run(
@@ -612,9 +748,9 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
     };
     let r0_hit = watch_damage(&watch_rage_a0.report);
     let r3_hit = watch_damage(&watch_rage_r3.report);
-    assert_eq!(r0_hit, json!("636/1")); // 636 * 1.0 * (1 + 0% Rage)
-    // 636 * 1.08 (Lv2) * (1 + 0.30 R3 Rage) * (12/11 A2 -10% Cosmos RES) = 1339416/1375
-    assert_eq!(r3_hit, json!("1339416/1375"));
+    assert_eq!(r0_hit, json!("1272/1")); // 636 * 2 * 1.0 * (1 + 0% Rage)
+    // 636 * 2 * 1.08 (Lv2) * (1 + 0.30 R3 Rage) * (12/11 A2 -10% Cosmos RES)
+    assert_eq!(r3_hit, json!("2678832/1375"));
 }
 
 #[test]

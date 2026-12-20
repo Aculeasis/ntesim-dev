@@ -24,9 +24,25 @@ impl EnergySnapshot {
         }
     }
 
+    // Fractional grants can increase carry without adding a whole unit.
+    // Carry still settles at capacity, but then it cannot count as a gain.
+    pub(super) fn gained(&self, actor: &ActorRuntime) -> bool {
+        actor.energy.current() > self.current
+            || (self.current < actor.energy.capacity()
+                && actor.charge_remainder != self.charge_remainder)
+    }
+
+    pub(crate) fn notify_gain(
+        self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        recipient: usize,
+    ) -> Result<(), String> {
+        notify_active_actor_energy_gain(ctx, recipient, self.gained(&ctx.state.actors[recipient]))
+    }
+
     #[inline]
     pub(crate) fn receipt(
-        self,
+        &self,
         actor: &ActorRuntime,
         source: GameEnergySource,
         source_actor_index: usize,
@@ -71,12 +87,9 @@ impl EnergySnapshot {
 pub(crate) fn notify_active_actor_energy_gain(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     recipient: usize,
-    positive_grant: bool,
+    gained: bool,
 ) -> Result<(), String> {
-    if positive_grant
-        && recipient == ctx.state.active_actor_index
-        && ctx.state.actors[recipient].hp > 0
-    {
+    if gained && recipient == ctx.state.active_actor_index && ctx.state.actors[recipient].hp > 0 {
         #[cfg(test)]
         {
             ctx.state.active_actor_energy_gain_observations = ctx
@@ -211,11 +224,11 @@ pub(crate) fn ordinary_hit_grants(
             relations::peer(source_element, recipient.element.clone()?)
         };
         let gross = base.mul(coefficient)?;
-        if recipient_index == active_actor_index && !gross.is_zero() {
-            active_gained = true;
-        }
         let snapshot = EnergySnapshot::capture(recipient);
         recipient.grant_fractional_energy(gross)?;
+        if recipient_index == active_actor_index {
+            active_gained = snapshot.gained(recipient);
+        }
         let receipt = snapshot.receipt(
             recipient,
             owner.source,

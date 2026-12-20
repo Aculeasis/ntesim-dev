@@ -286,7 +286,7 @@ pub(crate) fn grant_charge(
     source: usize,
     raw: u64,
     bud_id: Option<u64>,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let now = ctx.state.current_time_us;
     let timepiece = &mut ctx.state.actors[recipient]
         .character
@@ -316,7 +316,7 @@ pub(crate) fn grant_charge(
             ..Default::default()
         }),
     });
-    Ok(())
+    Ok(!applied.is_zero())
 }
 
 fn schedule_content(

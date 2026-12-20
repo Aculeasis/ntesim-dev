@@ -401,7 +401,7 @@ fn shinku_empty_energy_rotation_spends_burst_and_continues() {
     push_packets(
         &mut expected_hits,
         "GA_Shinku_Skill",
-        &[("GE_Player_Shinku_Watch_Damage", 1714 * 3, 2)],
+        &[("GE_Player_Shinku_Watch_Damage", 1714 * 4, 2)],
     );
     // Burst at 31.2s (+30% Surging Crimson + +50% Passive 2 non-boss = 9/5, over 1/2 DEF = 18/20)
     push_packets(
@@ -420,7 +420,7 @@ fn shinku_empty_energy_rotation_spends_burst_and_continues() {
             push_packets(
                 &mut expected_hits,
                 "GA_Shinku_Melee",
-                &[("GE_Player_Shinku_Watch_Damage", 1714 * 4, 2)],
+                &[("GE_Player_Shinku_Watch_Damage", 1714 * 5, 2)],
             );
         }
     }
@@ -465,10 +465,10 @@ fn shinku_empty_energy_rotation_spends_burst_and_continues() {
         .collect();
     assert_eq!(shinku_grants.len(), 67);
     // Total non-crit damage (/20):
-    //   Pre-burst Normal (6*7238*10) + Skill (2*2056*10) + Watch#1 (5142*10)
-    //   + Burst (10285*18) + Tidal (5770*13) + Watch#2 (6856*10)
-    // = 434280 + 41120 + 51420 + 185130 + 75010 + 68560 = 855520 / 20 = 42776/1
-    assert_hit_oracle(&report, &expected_hits, (42_776, 1));
+    //   Pre-burst Normal (6*7238*10) + Skill (2*2056*10) + Watch#1 (6856*10)
+    //   + Burst (10285*18) + Tidal (5770*13) + Watch#2 (8570*10)
+    // = 434280 + 41120 + 68560 + 185130 + 75010 + 85700 = 889800 / 20 = 44490/1
+    assert_hit_oracle(&report, &expected_hits, (44_490, 1));
     // Crimson Fury spends 60 Defiant Spirit directly from Shinku's 60-capacity Ultimate Energy bar.
     assert_eq!(report["final_actor_states"][0]["energy"], 0);
     assert_eq!(report["final_actor_states"][0]["granted_energy"], 129);

@@ -242,7 +242,7 @@ fn blackbird_cycle_binding_rejects_other_owners() {
         "GE_Player_Mint_Skill1_Damage_New",
     ] {
         assert!(
-            crate::registry::packet_cycle_grant(&req.actors[0], packet, None)
+            crate::registry::packet_cycle_grant(&req.actors[0], packet, None, 1)
                 .unwrap()
                 .is_none()
         );

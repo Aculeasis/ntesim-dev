@@ -99,7 +99,7 @@ fn shinku_surging_crimson_a1_a2_a6_and_resonance_6() {
     assert_eq!(
         damages_a6,
         vec![
-            462, 462, 107, 368, 971, 1311, 601, 601, 601, 601, 601, 1573, 464, 520, 11555
+            462, 462, 107, 368, 971, 1311, 601, 601, 601, 601, 601, 1573, 464, 520, 12518
         ]
     );
     let packet_ids: Vec<&str> = report_a6["hit_receipts"]

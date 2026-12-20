@@ -161,6 +161,25 @@ fn charge_is_once_per_emission_across_remora_targets_and_preserves_efficiency_ca
 }
 
 #[test]
+fn charge_reaction_observes_only_energy_that_fits_the_active_pool() {
+    // At 4s, Hotori has recovered 24 Timepiece. Only the first case
+    // accepts any of the 10-point Charge grant. Hathor starts full.
+    for (initial, expected) in [(95, 1), (100, 0)] {
+        let mut req = request(0);
+        req.actors[1].initial_energy = initial;
+        req.actors[2].initial_energy = 100;
+        req.actions
+            .push(crate::simulation::tests::support::switch(3_500_000, 1));
+        let limits = ExecutionLimits::default();
+        let packets = crate::simulation::validation::validate_and_resolve(&req, &limits).unwrap();
+        let mut exec = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
+        exec.process_events(&req, &limits, &packets, &[], &[])
+            .unwrap();
+        assert_eq!(exec.state.active_actor_energy_gain_observations, expected);
+    }
+}
+
+#[test]
 fn charge_uses_live_active_recipient_skips_dead_and_retains_an_independent_bud() {
     let mut req = request(0);
     req.actions.push(GameActionCommand::SwitchActor {

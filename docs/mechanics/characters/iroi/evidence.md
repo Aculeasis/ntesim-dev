@@ -16,7 +16,9 @@ See [Reference guide](https://neverness.app) and [Neverness](https://neverness.a
 
 The [typed packet rows](../../../../crates/data/src/native_damage/oneiroi.rs) retain the consumed `DT_SkillDamageData` coefficients, categories and resource inputs. See the [packet bindings](action-damage.md) for action order and multiplicity.
 
-Critical Riposte uses GAName `GA_Oneiroi_PerfectEvade`, Support QTE uses `GA_Oneiroi_QTE`. The listed direct damage rows use NATURE (Anima). [Tap Skill](actions.md#tap-skill) issues a small carrier and nine lamb packets, heals the party once and grants a self-excluded Base ATK bonus capped at 500. The DEF ignore requires Passive 2. [Burst](actions.md#burst) heals before the direct Ivory hit.
+Critical Riposte uses GAName `GA_Oneiroi_PerfectEvade`, Support QTE uses `GA_Oneiroi_QTE`. The listed direct damage rows use NATURE (Anima). [Tap Skill](actions.md#tap-skill) issues a small carrier and nine lamb packets, heals the party once and grants a self-excluded Base ATK bonus capped at 500. The DEF ignore requires Passive 2.
+
+[Burst](actions.md#burst) heals before the direct hit. In `GA_Oneiroi_UltraSkill.EffectContainerMap`, `UltraSkill.2` applies `GE_Player_Oneiroi_UltraSkill_Damage` before the field entry notify. `UltraSkill.3` applies a separate periodic damage buff. Three casts modeled as Horn in Heart Circle 12 each showed a gauge drop consistent with the direct packet's 1.5 Break. This supports a direct hit in both forms. The [30 Moon gate](action-damage.md#combat-state-and-effects) still applies to damage pulses and revival.
 
 ### Passives and reaction enhancements
 

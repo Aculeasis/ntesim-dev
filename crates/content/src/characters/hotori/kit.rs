@@ -192,8 +192,7 @@ impl EnergyPolicy for Kit {
         raw: u64,
         bud_id: u64,
     ) -> Result<Option<bool>, String> {
-        super::timepiece::grant_charge(ctx, recipient, source, raw, Some(bud_id))?;
-        Ok(Some(raw > 0))
+        super::timepiece::grant_charge(ctx, recipient, source, raw, Some(bud_id)).map(Some)
     }
 }
 

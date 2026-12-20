@@ -210,8 +210,10 @@ pub(super) fn after_damage(
         )?;
     }
     let mut control_applications = Vec::new();
-    let active_granted_before = state.actors[state.active_actor_index].granted_energy;
     if connected_hit && !separate_parry_packet && !arc_packet {
+        // Kit hits have always observed whole units (e.g. Shinku's Defiant
+        // Spirit). Keep that threshold while excluding overflow.
+        let active_energy_before = state.actors[state.active_actor_index].energy.current();
         crate::registry::on_hit(&mut crate::runtime_api::ActorHitContext {
             hit_index: outcome.hit_index,
             packet_group_id: metadata.binding.energy_group_id.as_deref(),
@@ -246,7 +248,7 @@ pub(super) fn after_damage(
                 .clone_from(&control_applications);
         }
         let active_actor = ctx.state.active_actor_index;
-        let active_gained = ctx.state.actors[active_actor].granted_energy > active_granted_before;
+        let active_gained = ctx.state.actors[active_actor].energy.current() > active_energy_before;
         crate::simulation::energy::notify_active_actor_energy_gain(
             &mut crate::runtime_api::CallbackContext {
                 state: ctx.state,
@@ -306,7 +308,7 @@ pub(super) fn after_damage(
                 &state.actors[actor_index],
                 command_index,
                 ability_id,
-                metadata.packet.unbal_value,
+                &metadata.packet,
             )?,
             connected_hit,
             target_defeated,

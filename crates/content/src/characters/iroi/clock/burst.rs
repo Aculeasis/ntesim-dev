@@ -156,31 +156,15 @@ pub(super) fn notify(
                 .with_cast(ctx, action.owner, 0, super::super::skill::native_burst_heal)
         }
         Notify::BurstHit => {
-            if ctx.state.actors[action.owner]
-                .character
-                .iroi()?
-                .dream_is_ivory
-            {
-                let target = ctx.request.aim_target(action.command);
-                let target = if target < ctx.state.targets.len()
-                    && ctx.state.targets[target].hp_current > 0
-                {
-                    target
-                } else {
-                    ctx.state
-                        .targets
-                        .iter()
-                        .position(|t| t.hp_current > 0)
-                        .unwrap_or(0)
-                };
-                action.source.with_cast(ctx, action.owner, target, |cast| {
-                    cast.schedule_native_capped_aoe_packet(
-                        "GE_Player_Oneiroi_UltraSkill_Damage",
-                        cast.time_us,
-                        20,
-                    )
-                })?;
-            }
+            // UltraSkill.2 applies the direct hit before Dream field entry.
+            let target = ctx.request.aim_target(action.command);
+            action.source.with_cast(ctx, action.owner, target, |cast| {
+                cast.schedule_native_capped_aoe_packet(
+                    "GE_Player_Oneiroi_UltraSkill_Damage",
+                    cast.time_us,
+                    20,
+                )
+            })?;
             Ok(())
         }
         Notify::BurstCarrier => {

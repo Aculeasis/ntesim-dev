@@ -197,7 +197,9 @@ The [default box limit](../../shared/dummy-targets.md#recipient-caps) applies to
 ### 5.2 Passives and Awakenings (`1090AwakenEffect.json` & `Upgrade/*`)
 
 - **Passive 1 (`Relay Node` / `中继节点`) from breakthrough 2:**
-  1. *Charge Enhancement:* Whenever the **active character** gains Ultimate Energy, whole team gains `+3.75%` Cosmos DMG for `30s`, max `8` stacks (`+30%`), refreshes duration (`DT_ReactionEffectFigure`).
+  1. *Charge Enhancement:* Each eligible Ultimate Energy gain by the **active character** grants the team `+3.75%` Cosmos DMG and refreshes the `30s` duration, up to `8` stacks (`+30%`). A grant that fills the pool and partly overflows counts once. A grant to an already full pool neither adds a stack nor refreshes the duration.
+     - Observed Skill damage at full energy supports this rule for ordinary hits and Shinku's Defiant Spirit. The simulator applies the same cap rule to eligible reaction, kit and equipment grants. Starting energy and off-field-only grants do not count.
+     - Below capacity, the model counts ordinary hit energy even when it only increases [fractional carry](../../shared/energy-accounting.md). Shinku's own hit requires an increase in whole Defiant Spirit. Gameplay evidence does not settle these fractional cases.
   2. *Remora Enhancement:* When any ally applies **Remora**, Elyms reapplies **Remora** to the same target **`7.5s`** later (`7.0s` ICD; self-applied Remora cannot re-trigger this). Both the `7.5s` delay and `7.0s` ICD operate on relative combat time (`ClockDomain::World`, pausing during `Skill2`/`Skill3`/`UltraSkill` pauses alongside the Remora status itself, rather than advancing on `ClockDomain::Absolute`).
 - **Passive 2 (`Pity System` / `保底机制`):** From breakthrough 4, `+10%` Crit DMG (`CritDamageBase += 0.10`) for Elyms.
 - **Awakenings & Resonances:**
@@ -223,4 +225,4 @@ Read `.elyms.res.connection`, `.elyms.res.optical_illusion` and `.elyms.res.cons
 
 ## Implementation references
 
-Charge Enhancement counts eligible active-actor gains from hits, reactions, kit and equipment. Starting energy and off-field-only grants do not count. Delayed Remora checks that Elyms and the target are still alive and cannot retrigger itself. Both Remembrance damage rows carry `State.Damage.Followup`. [Rust checks](../../../../crates/content/src/simulation/tests/elyms_actions.rs)
+Delayed Remora checks that Elyms and the target are still alive and cannot retrigger itself. Both Remembrance damage rows carry `State.Damage.Followup`. [Rust checks](../../../../crates/content/src/simulation/tests/elyms_actions.rs)

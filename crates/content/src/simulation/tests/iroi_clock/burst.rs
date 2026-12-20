@@ -44,7 +44,7 @@ fn heals(report: &Value, kind: &str) -> Vec<u64> {
 }
 
 #[test]
-fn iroi_clock_burst_separates_initial_heal_ivory_hit_release_and_periodic_expiry() {
+fn iroi_clock_burst_hits_in_both_dreams_and_only_ivory_pulses_deal_damage() {
     for (moon, ivory, periodic, dummies) in [
         (Ratio::zero(), false, 0, 1),
         (
@@ -54,7 +54,7 @@ fn iroi_clock_burst_separates_initial_heal_ivory_hit_release_and_periodic_expiry
             },
             false,
             3,
-            1,
+            25,
         ),
         (
             Ratio {
@@ -87,10 +87,7 @@ fn iroi_clock_burst_separates_initial_heal_ivory_hit_release_and_periodic_expiry
         let mut req = request_with_moon(moon, dummies);
         req.actions = vec![burst(0)];
         let report = run(&req);
-        assert_eq!(
-            hits(&report, DIRECT),
-            if ivory { vec![3_385_389] } else { vec![] }
-        );
+        assert_eq!(hits(&report, DIRECT), [3_385_389]);
         assert_eq!(
             hits(&report, PULSE),
             if ivory {
@@ -107,27 +104,22 @@ fn iroi_clock_burst_separates_initial_heal_ivory_hit_release_and_periodic_expiry
             periodic as usize
         );
         let effective_dummies = dummies.min(20);
+        let damage_pulses = if ivory { periodic } else { 0 };
         assert_eq!(
             report["hits_settled"],
-            if ivory {
-                (periodic + 1) * effective_dummies as u64
-            } else {
-                0
-            }
+            (damage_pulses + 1) * effective_dummies as u64
         );
         assert_eq!(report["final_actor_states"][0]["energy"], 0);
-        // Initial2422 healing installs B4 before Q; its separate zone gives20/39 DEF.
-        if ivory {
-            let damage = ExactFraction::new(
-                (5141 + periodic as u128 * 428) * 20 * effective_dummies as u128,
-                39,
-            )
-            .unwrap();
-            assert_eq!(
-                serde_json::json!(formula_damage_total(&report)),
-                serde_json::to_value(damage).unwrap()
-            );
-        }
+        // Initial healing installs B4 before the direct hit, giving a 20/39 DEF multiplier.
+        let damage = ExactFraction::new(
+            (5141 + damage_pulses as u128 * 428) * 20 * effective_dummies as u128,
+            39,
+        )
+        .unwrap();
+        assert_eq!(
+            serde_json::json!(formula_damage_total(&report)),
+            serde_json::to_value(damage).unwrap()
+        );
     }
 }
 

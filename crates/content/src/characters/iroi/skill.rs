@@ -228,43 +228,6 @@ pub(super) fn native_burst_heal(ctx: &mut CastContext<'_>) -> Result<(), String>
     )
 }
 
-fn handle_ultra_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    burst_entry(ctx)?;
-    if ctx
-        .packet_metadata
-        .map(|packet| packet.damage_effect_id.as_str())
-        != super::primary_packet(ctx.ability_id)
-    {
-        return Err("Iroi Burst requires its modeled direct UltraSkill packet as input".into());
-    }
-    let coordinate = heal_coordinate(ctx, "Burst")?;
-    let atk_ratio = heal_ratio(HealKind::Burst, coordinate)?;
-    schedule_team_heal(ctx, atk_ratio, ctx.hit_time_us, true)?;
-
-    {
-        let is_ivory = super::dream::start_dream(ctx, coordinate)?;
-
-        if !is_ivory {
-            ctx.cancel_primary_delivery()?;
-        } else if ctx.request.targets.len() > 1 {
-            let max_targets = ctx.request.targets.len().min(20);
-            for target_index in (0..ctx.targets.len())
-                .filter(|&index| index != ctx.target_index)
-                .take(max_targets - 1)
-                .collect::<Vec<_>>()
-            {
-                ctx.schedule_native_child_packet(
-                    "GE_Player_Oneiroi_UltraSkill_Damage",
-                    target_index,
-                    ctx.hit_time_us,
-                )?;
-            }
-        }
-    }
-
-    Ok(())
-}
-
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let actor_config = ctx.config;
     let ability_id = ctx.ability_id;
@@ -295,10 +258,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 
     if ability_id == "GA_Oneiroi_Skill" {
         handle_skill(ctx)?;
-    }
-
-    if ability_id == "GA_Oneiroi_UltraSkill" {
-        handle_ultra_skill(ctx)?;
     }
 
     Ok(())

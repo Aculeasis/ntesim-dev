@@ -58,10 +58,10 @@ Two taps at 0 and 12249777 µs give 20 packets per dummy and 29.596 raw Charge r
 
 ## Burst
 
-The [Burst schedule](../../../../crates/content/src/characters/iroi/clock/burst.rs) heals once, applies the initial Ivory hit, then installs the pulse carrier. The montage switch restriction ends before carrier installation, but switching waits for `Common.EndAbilitySkill` to release the cinematic. Ordinary recovery follows the release.
+The [Burst schedule](../../../../crates/content/src/characters/iroi/clock/burst.rs) heals once, applies the direct hit in either Dream, then installs the pulse carrier. The montage switch restriction ends before carrier installation, but switching waits for `Common.EndAbilitySkill` to release the cinematic. Ordinary recovery follows the release.
 
 The 16 s cooldown follows the [shared pause policy](action-damage.md#relative-combat-timer-binding).
-A normal switch must wait for cinematic release at 4,004,747 µs. Subsequent local hitlag does not extend Dream. Each pulse retains the admitted Burst command and talent, samples live stats and follows the [Ivory target cap](action-damage.md#recipients).
+A normal switch must wait for cinematic release at 4,004,747 µs. Subsequent local hitlag does not extend Dream. Each pulse retains the admitted Burst command and talent, samples live stats and follows the [Burst target cap](action-damage.md#recipients).
 
 Cancellation removes unissued setup notifications. **Selected lifecycle
 inference:** before any carrier installation, interruption retains reserved,

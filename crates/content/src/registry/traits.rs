@@ -731,6 +731,9 @@ pub(crate) trait CharacterKit: Sync + ActionPolicy + FieldPolicy + EnergyPolicy 
     fn grants_packet_cycle(&self, _effect: &str, _group: Option<&str>) -> bool {
         true
     }
+    fn packet_cycle_multiplier(&self, _effect: &str, resource_multiplier: u32) -> u64 {
+        u64::from(resource_multiplier)
+    }
     fn intercept_fatal_hit(
         &self,
         _ctx: &mut crate::runtime_api::IncomingHpContext<'_>,
@@ -776,6 +779,7 @@ pub(crate) trait CharacterKit: Sync + ActionPolicy + FieldPolicy + EnergyPolicy 
         _actor: &ActorRuntime,
         _command_index: usize,
         _ability: &str,
+        _effect: &str,
     ) -> Result<ExactFraction, String> {
         ExactFraction::new(0, 1)
     }

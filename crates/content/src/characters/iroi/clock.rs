@@ -323,7 +323,10 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         }
     }
 
-    if ctx.ability_id == burst::ABILITY && is_primary {
+    if ctx.ability_id == burst::ABILITY {
+        if !is_primary {
+            return Err("Iroi Burst requires its modeled direct UltraSkill packet as input".into());
+        }
         return held::cast_burst(ctx, command);
     }
 

@@ -141,12 +141,13 @@ pub(crate) fn break_efficiency_bonus(
     actor: &ActorRuntime,
     command_index: usize,
     ability: &str,
+    effect: &str,
 ) -> Result<ExactFraction, String> {
     actor
         .character
         .kit()
         .map_or(ExactFraction::new(0, 1), |kit| {
-            kit.break_efficiency_bonus(config, actor, command_index, ability)
+            kit.break_efficiency_bonus(config, actor, command_index, ability, effect)
         })
 }
 
@@ -206,13 +207,25 @@ pub(crate) fn packet_cycle_grant(
     config: &GameActorConfig,
     effect: &str,
     group: Option<&str>,
+    resource_multiplier: u32,
 ) -> Result<Option<ExactFraction>, String> {
-    if !lookup_kit(&config.character_id).is_some_and(|kit| kit.grants_packet_cycle(effect, group)) {
+    let Some(kit) =
+        lookup_kit(&config.character_id).filter(|kit| kit.grants_packet_cycle(effect, group))
+    else {
         return Ok(None);
-    }
-    ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
-        .map(crate::simulation::native_fraction)
-        .transpose()
+    };
+    let Some(value) =
+        ntesim_data::native_damage::cycle_add(ntesim_data::skill_levels::frozen::tables(), effect)?
+    else {
+        return Ok(None);
+    };
+    let grant = crate::simulation::native_fraction(value)?;
+    let multiplier = kit.packet_cycle_multiplier(effect, resource_multiplier);
+    Ok(Some(if multiplier == 1 {
+        grant
+    } else {
+        grant.mul(ExactFraction::new(multiplier.into(), 1)?)?
+    }))
 }
 
 pub(crate) fn before_hit_handler(
