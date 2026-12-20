@@ -68,7 +68,7 @@ pub(super) fn damages(report: &Value) -> Vec<Value> {
 #[test]
 fn stain_uses_damage_actor_live_intensity_in_a_separate_zone_and_expires_exactly() {
     for element in ["PSYCHE", "LAKSHANA", "NATURE", "PSYCHICALLY"] {
-        let mut req = fixture(&[2_000_000, 11_999_999, 12_000_000], element);
+        let mut req = fixture(&[2_000_000, 12_633_461, 12_633_462], element);
         req.actors[0].static_stats.damage_bonus = Ratio::one();
         let report = run(&req);
         assert_eq!(
@@ -124,13 +124,13 @@ fn stain_live_twinflight_ci_and_devils_blood_target_bonus_compose_once() {
 
 #[test]
 fn stain_refresh_replaces_expiry_without_stacking_or_resetting_cycle() {
-    let mut req = fixture(&[12_000_000, 13_000_000, 21_999_999, 22_000_000], "PSYCHE");
+    let mut req = fixture(&[12_000_000, 13_000_000, 23_000_221, 23_000_222], "PSYCHE");
     req.actors[1].initial_cycle = 100;
     if let GameActionCommand::SwitchActor { timestamp_us, .. } = &mut req.actions[1] {
         *timestamp_us = 10_000_000;
     }
     req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 23_000_000,
+        timestamp_us: 23_500_000,
         target_actor_index: 1,
         cooldown_us: 0,
     });

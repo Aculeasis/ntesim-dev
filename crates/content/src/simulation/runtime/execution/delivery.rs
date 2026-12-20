@@ -202,6 +202,7 @@ impl PreparedExecution {
                 self.queue_action_parry(command_index)?;
             }
             event @ (GameEventData::ReactionPistil(_)
+            | GameEventData::ReactionPistilImpact(_)
             | GameEventData::ReactionScorchTick(_)
             | GameEventData::ReactionNovaDetonate(_)
             | GameEventData::ReactionNovaEnd(_)
@@ -271,6 +272,9 @@ impl PreparedExecution {
         let mut ctx = self.event_context(request, prepared_packets);
         match event {
             GameEventData::ReactionPistil(event) => {
+                crate::simulation::reactions::launch_pistil(&mut ctx, event)
+            }
+            GameEventData::ReactionPistilImpact(event) => {
                 crate::simulation::reactions::settle_pistil(&mut ctx, *event)
             }
             GameEventData::ReactionScorchTick(event) => {

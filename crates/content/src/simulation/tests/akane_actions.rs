@@ -813,10 +813,10 @@ fn akane_overtone_damage_bonus_expires_on_world_pause_boundary() {
 
 #[test]
 fn fresh_remora_can_schedule_perfect_pitch_after_a_missed_tick() {
-    // At 2s the switch unlocks Perfect Pitch and starts Elyms's delayed
-    // enhancement. Akane falls before the first tick at 5s. Only a fresh
+    // At 2.747546s Support contact unlocks Perfect Pitch and starts Elyms's delayed
+    // enhancement. Akane falls before the first tick at 5.747546s. Only a fresh
     // Remora while she is alive can schedule the next three-second interval.
-    for (revive, expected) in [(13_504_746, vec![16_504_747]), (13_504_747, vec![])] {
+    for (revive, expected) in [(14_252_292, vec![17_252_293]), (14_252_293, vec![])] {
         let result = crate::simulation::tests::support::run_completed_source(&format!(
             "options stop=victory crit=fixed;
             akane char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
@@ -835,7 +835,7 @@ fn fresh_remora_can_schedule_perfect_pitch_after_a_missed_tick() {
             report
                 .trace
                 .iter()
-                .any(|e| e.event_kind == "elyms_remora_enhancement" && e.time_us == 13_504_747)
+                .any(|e| e.event_kind == "elyms_remora_enhancement" && e.time_us == 14_252_293)
         );
         let procs: Vec<_> = report
             .hit_receipts

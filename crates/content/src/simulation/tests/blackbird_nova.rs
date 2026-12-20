@@ -86,7 +86,7 @@ fn blackbird_nova_counts_phantom_step_and_its_break_under_the_support_switch() {
             active daffodil; daffodil burst; blackbird swap; wait(2);
             set target.t0.break_gauge={gauge}; daffodil swap; wait(30);"
             ),
-            12_199_006,
+            12_944_039,
             eligible,
         );
     }
@@ -106,7 +106,7 @@ fn blackbird_nova_counts_discord_break_but_excludes_break_from_the_triggering_qt
                 max_break_gauge=30 broken_duration=5 discord_fraction%=0.5;
             active adler; lacrimosa swap; wait_until(2); blackbird swap; wait(22);"
             ),
-            7_100_000,
+            8_100_222,
             eligible,
         );
     }
@@ -126,7 +126,7 @@ fn blackbird_nova_counts_a_fresh_playback_of_the_triggering_qte_and_its_echoes()
         wait_until(7); hotori skill; wait_until(9); blackbird swap;
         wait_until(12.12); exe swap; wait_until(14); hotori swap;
         wait_until(17.18); hotori burst; wait(45);",
-        31_403_333,
+        32_203_048,
         3574 + 927 + 3 * 60,
     );
 }
@@ -135,7 +135,7 @@ fn blackbird_nova_counts_a_fresh_playback_of_the_triggering_qte_and_its_echoes()
 fn blackbird_nova_counts_burst_hits_during_the_parent_and_child_world_windows() {
     // At 3s the parent is active. At 8s its one automatic child is active.
     // All Finale hits land during the cinematic, after the unpaused deadline.
-    for (burst, expiry) in [(3, 10_199_006), (8, 15_299_006)] {
+    for (burst, expiry) in [(3, 10_944_039), (8, 16_044_039)] {
         let result = super::support::run_completed_source(&format!(
             "options duration=12 seed=42 crit=fixed;
             blackbird char lvl=80/80 awakening=[] talent=8,8,8 qte=8 start_cycle=100;
@@ -176,7 +176,7 @@ fn blackbird_nova_settles_actual_hp_once_per_generation_and_child_cannot_reapply
     );
     let extra = extras(&report);
     assert_eq!(extra.len(), 2);
-    for (hit, time, value) in [(extra[0], 5_100_000, 2000), (extra[1], 10_200_000, 1000)] {
+    for (hit, time, value) in [(extra[0], 5_200_000, 2000), (extra[1], 10_300_000, 1000)] {
         assert_eq!(hit["time_us"], time);
         assert_eq!(hit["actor_index"], 0);
         assert_eq!(hit["non_crit_damage"], json!(format!("{}/{}", value, 1)));
@@ -219,8 +219,8 @@ fn blackbird_nova_zero_accumulator_has_two_shared_ticks_and_no_fabricated_fixed_
         .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.nova")
         .collect();
     assert_eq!(hits.len(), 2);
-    assert_eq!(hits[0]["time_us"], 5_000_000);
-    assert_eq!(hits[1]["time_us"], 10_100_000);
+    assert_eq!(hits[0]["time_us"], 5_100_000);
+    assert_eq!(hits[1]["time_us"], 10_200_000);
 }
 
 #[test]
@@ -246,12 +246,7 @@ fn blackbird_nova_cap_is_base_atk_and_fixed_value_bypasses_res_def_bonuses_and_c
     };
     req.action_metadata.get_mut(&1).unwrap().damage_type_ex =
         Some("EExecutionDamageTypeEX::DAMAGE_TYPE_TRUE".into());
-    let report = run(&req);
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = super::support::run_completed(&req);
     let extra = extras(&report);
     assert_eq!(extra.len(), 1);
     // 20% of10m is2m; captured base1000 caps at1m, independent of live ATK9000.
@@ -343,7 +338,7 @@ fn blackbird_nova_source_defeat_stops_extra_and_child_but_keeps_shared_pending_d
     );
     assert!(extras(&report).is_empty());
     assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 3);
-    assert_eq!(report["hit_receipts"][2]["time_us"], 5_000_000);
+    assert_eq!(report["hit_receipts"][2]["time_us"], 5_100_000);
     req.incoming_damage_events.clear();
     req.targets[0].hp_current = 1;
     let report = run(&req);
@@ -389,7 +384,7 @@ fn blackbird_nova_waits_for_final_expiry_and_discards_replaced_accumulation() {
     );
     let extra = extras(&report);
     assert_eq!(extra.len(), 1);
-    assert_eq!(extra[0]["time_us"], 8_100_000);
+    assert_eq!(extra[0]["time_us"], 9_100_222);
     assert_eq!(extra[0]["applied_hp_loss"], 1000);
     assert_eq!(
         report["trace"]
@@ -407,15 +402,14 @@ fn blackbird_nova_fixed_overkill_is_clipped_to_hp_and_cannot_create_a_child_afte
     let mut req = request(&[(1_000_000, 10_000)]);
     req.targets[0].hp_current = 11000;
     req.targets[0].hp_max = 11000;
-    req.targets[0].resistance = Ratio::one();
+    // Keep a connected Support while suppressing the Mental Nova hit.
+    req.targets[0].resistance = Ratio {
+        numerator: 999_999,
+        denominator: 1_000_000,
+    };
     req.action_metadata.get_mut(&1).unwrap().damage_type_ex =
         Some("EExecutionDamageTypeEX::DAMAGE_TYPE_TRUE".into());
-    let report = run(&req);
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
+    let report = super::support::run_completed(&req);
     let extra = extras(&report);
     assert_eq!(extra.len(), 1);
     assert_eq!(extra[0]["rounded_damage"], 2000);
@@ -534,7 +528,7 @@ fn blackbird_nova_keeps_aurelia_end_callbacks_and_only_child_collects_their_late
     );
     let extra = extras(&report);
     assert_eq!(extra.len(), 1);
-    assert_eq!(extra[0]["time_us"], 10_200_000);
+    assert_eq!(extra[0]["time_us"], 10_300_000);
     // Parent ends before its three500HP Harmonics, which feed the child only.
     assert_eq!(extra[0]["damage"], json!("300/1"));
     assert_eq!(

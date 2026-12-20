@@ -77,9 +77,48 @@ fn direct_damages(report: &Value) -> Vec<Value> {
 }
 
 #[test]
+fn no_participation_before_contact_or_when_only_a_secondary_target_connects() {
+    for cutoff in [1_000_221, 3_000_000] {
+        let mut req = participation_fixture("character:1042", &[], None);
+        req.actions.truncate(1);
+        req.relative_duration_us = cutoff;
+        if cutoff > 1_000_222 {
+            let mut immune = req.targets[0].clone();
+            immune.target_index = 1;
+            immune.resistance = Ratio::one();
+            req.targets.push(immune);
+            req.aim_targets.insert(0, 1);
+        }
+        let report = run(&req);
+        assert_eq!(report["execution_completed"], true);
+        assert_eq!(report["final_actor_states"][0]["cycle"]["spent"], 100);
+        assert_eq!(report["reaction_counts"]["Nova"].as_u64().unwrap_or(0), 0);
+        assert!(
+            !report["trace"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|e| e["event_kind"] == "reaction_equipment_window")
+        );
+        let hits = report["hit_receipts"].as_array().unwrap();
+        if cutoff < 1_000_222 {
+            assert!(hits.is_empty());
+        } else {
+            assert!(
+                hits.iter()
+                    .any(|h| h["target_index"] == 0 && h["applied_hp_loss"].as_u64().unwrap() > 0)
+            );
+        }
+    }
+}
+
+#[test]
 fn diabolos_nova_and_scorch_participation_replace_ignore_and_expire_exactly() {
-    for other in ["character:1042", "character:1033"] {
-        let req = participation_fixture(other, &[19_999_999, 20_000_000, 20_000_001], None);
+    for (other, expiry) in [
+        ("character:1042", 21_000_222),
+        ("character:1033", 20_683_333),
+    ] {
+        let req = participation_fixture(other, &[expiry - 1, expiry, expiry + 1], None);
         let report = run(&req);
         assert_eq!(
             report["execution_completed"], true,
@@ -180,7 +219,7 @@ fn diabolos_incoming_participant_does_not_need_reaction_ownership() {
 fn diabolos_second_cycle_refreshes_one_window_and_other_elements_stay_unchanged() {
     let mut req = participation_fixture(
         "character:1042",
-        &[11_000_000, 29_999_999, 30_000_000],
+        &[11_000_000, 30_099_999, 30_100_000],
         Some(10_000_000),
     );
     req.action_metadata.get_mut(&2).unwrap().damage_type_ex =
@@ -248,7 +287,7 @@ fn diabolos_grants_both_participants_but_not_a_third_equipped_actor_or_blossom()
     for (owner, window) in windows.iter().enumerate() {
         assert_eq!(window["owner_actor"], owner);
         assert_eq!(window["stacks"], 1);
-        assert_eq!(window["duration"]["expires_at_us"], 20_000_000);
+        assert_eq!(window["duration"]["expires_at_us"], 21_000_222);
     }
     let mut blossom = participation_fixture("character:1019", &[2_350_000], Some(1_750_000));
     blossom.actors[0].character_id = "character:1046".into();

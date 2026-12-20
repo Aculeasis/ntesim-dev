@@ -110,7 +110,7 @@ fn kite_continuing_native_skia_cycles_observe_live_stain_remora_and_expiry_at_al
             let time = hit["time_us"].as_u64().unwrap();
             let window =
                 (1_400_000..16_400_000).contains(&time) || (21_400_000..36_400_000).contains(&time);
-            let marked = time < 12_000_000 || (20_000_000..27_313_168).contains(&time);
+            let marked = time < 13_077_783 || (16_900_000..27_313_168).contains(&time);
             let (n, d, index) = if !window {
                 (1, 1, 0)
             } else if marked {

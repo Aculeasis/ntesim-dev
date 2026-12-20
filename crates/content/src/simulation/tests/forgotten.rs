@@ -357,6 +357,7 @@ fn forgotten_samples_the_off_field_wearers_live_hp_at_hit_delivery() {
             | crate::simulation::events::GameEventData::TargetBreakDamage(_)
             | crate::simulation::events::GameEventData::TargetBreakRecovery { .. }
             | crate::simulation::events::GameEventData::ReactionPistil(_)
+            | crate::simulation::events::GameEventData::ReactionPistilImpact(_)
             | crate::simulation::events::GameEventData::ReactionScorchTick(_)
             | crate::simulation::events::GameEventData::ReactionNovaDetonate(_)
             | crate::simulation::events::GameEventData::ReactionNovaEnd(_)

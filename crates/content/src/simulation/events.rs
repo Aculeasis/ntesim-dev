@@ -77,6 +77,7 @@ pub(crate) enum GameEventData {
         generation: u64,
     },
     ReactionPistil(Box<super::reactions::PistilEvent>),
+    ReactionPistilImpact(Box<super::reactions::PistilEvent>),
     ReactionScorchTick(Box<super::reactions::ScorchTickEvent>),
     ReactionScorchRefresh {
         source_actor_index: usize,

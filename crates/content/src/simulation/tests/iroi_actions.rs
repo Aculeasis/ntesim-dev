@@ -887,12 +887,12 @@ fn iroi_explicit_burst_hits_with_or_without_a1_and_only_ivory_pulses() {
 fn source_iroi_mirror_image_preserves_pistils_during_charge_cooldown() {
     use crate::simulation::PreparedSourceScenario;
 
-    let script = "options duration=15 crit=fixed;
+    let script = "options duration=17 crit=fixed;
         hathor char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
         shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
         iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active hathor;
-        shinku swap; iroi swap; wait_until(14); wait(.duration);";
+        shinku swap; iroi swap; wait_until(16); wait(.duration);";
     let result = PreparedSourceScenario::new(script, Default::default(), &Default::default())
         .unwrap()
         .run(42)
@@ -981,6 +981,10 @@ fn iroi_b2_blossom_bud_mirror_image_ratio_and_cap() {
         .filter(|hit| hit["non_crit_damage"] == json!("2700/1"))
         .collect();
     assert_eq!(copied_hits.len(), 20);
+    assert_eq!(hits[0]["time_us"], 784_391 + 2_500_000);
+    for (index, hit) in copied_hits.iter().enumerate() {
+        assert_eq!(hit["time_us"], 784_391 + 4_000_000 + index as u64 * 500_000);
+    }
 
     // Four generations reach the copy boundary before the first copy's own
     // ten-second lifetime ends. Replacing a parent must not delete its copy;

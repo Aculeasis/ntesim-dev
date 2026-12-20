@@ -88,7 +88,7 @@ mod scorch;
 mod stain;
 
 pub(crate) use blossom::{BLOSSOM_PARTY_BUD_CAP, BudGeneration, PistilEvent};
-pub(super) use blossom::{create_blossom, settle_pistil};
+pub(super) use blossom::{create_blossom, launch_pistil, settle_pistil};
 pub(crate) use damage::{ReactionSnapshot, element_from_key};
 use damage::{base_with_intensity, settle_damage};
 pub(super) use damage::{
@@ -154,8 +154,22 @@ pub(crate) struct NovaGeneration {
     pub expires_at_us: u64,
 }
 
+#[derive(Clone, Debug)]
+enum PendingSupport {
+    Switch {
+        incoming: usize,
+        outgoing: usize,
+        snapshot: ReactionSnapshot,
+    },
+    Substitute {
+        owner: usize,
+        partner: usize,
+    },
+}
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ReactionRuntime {
+    pending_support: BTreeMap<usize, (ReactionResult, PendingSupport)>,
     remora: BTreeMap<usize, remora::Generation>,
     charge_ready_world_us: BTreeMap<usize, u64>,
     seed: u64,
@@ -522,10 +536,10 @@ pub(super) fn validate_on_switch(
     if let Some(qualified) = reaction {
         let result = qualified.kind;
         record_switch_models(request, state, result, target_index)?;
-        validate_discord_pair_admission(request, state, result, target_index)?;
         let duration = match result {
             ntesim_data::reaction_values::ReactionResult::Blossom => {
                 u64::from(blossom::BLOSSOM_PISTIL_COUNT) * blossom::BLOSSOM_PISTIL_INTERVAL_US
+                    + blossom::PISTIL_FLIGHT_US
             }
             ntesim_data::reaction_values::ReactionResult::Hexed => hexed::DURATION_US,
             ntesim_data::reaction_values::ReactionResult::Scorch => scorch::SCORCH_DURATION_US,
@@ -553,8 +567,7 @@ pub(super) fn validate_on_switch(
     Ok(reaction)
 }
 
-/// Validate every model/input that Discord would reach before switch admission
-/// mutates field ownership, Cycle, statuses or reaction generations.
+/// A pair can form or expire while the Support is in progress.
 fn validate_discord_pair_admission(
     request: &super::GameScenarioRequest,
     state: &super::state::GameSimulatorState,
@@ -624,14 +637,14 @@ fn incoming_owns_reaction(
     Ok(!fraction_greater(&outgoing, &incoming)?)
 }
 
-/// Qualified switches capture reaction ownership, admit equipment windows,
-/// spend outgoing Cycle and create the reaction on the switch's locked aim.
+/// Capture ownership and pay once. Only a connected Support can activate the pair.
 pub(super) fn admit_on_switch(
     ctx: &mut EventContext<'_>,
     command_index: usize,
     old_actor: usize,
     new_actor: usize,
     reaction: Option<QualifiedSwitchReaction>,
+    support_admitted: bool,
 ) -> Result<(), String> {
     let Some(qualified) = reaction else {
         return Ok(());
@@ -680,6 +693,102 @@ pub(super) fn admit_on_switch(
                 .add(buff_stat(ctx, owner_index, "crit_damage_bonus")?)?
         },
     };
+    if qualified.free_entry {
+        crate::registry::lookup_kit(&request.actors[new_actor].character_id)
+            .ok_or("unbound free entry")?
+            .consume_free_entry(
+                &mut crate::runtime_api::CallbackContext {
+                    state: ctx.state,
+                    request,
+                    queue: ctx.queue,
+                    sequence: ctx.sequence,
+                    trace: ctx.trace,
+                },
+                new_actor,
+            )?;
+    } else {
+        ctx.state.actors[old_actor]
+            .cycle
+            .spend(SWITCH_CYCLE_COST)
+            .map_err(|error| format!("Cycle spend failed: {error:?}"))?;
+        ctx.state.actors[old_actor]
+            .cycle_ledger
+            .spend(SWITCH_CYCLE_COST)?;
+    }
+    if support_admitted {
+        ctx.state.reactions.pending_support.insert(
+            command_index,
+            (
+                result,
+                PendingSupport::Switch {
+                    incoming: new_actor,
+                    outgoing: old_actor,
+                    snapshot,
+                },
+            ),
+        );
+    }
+    Ok(())
+}
+
+pub(super) fn admit_substitute_reaction(
+    reactions: &mut ReactionRuntime,
+    command_index: usize,
+    owner: usize,
+    partner: usize,
+    result: ReactionResult,
+) {
+    reactions.pending_support.insert(
+        command_index,
+        (result, PendingSupport::Substitute { owner, partner }),
+    );
+}
+
+pub(super) fn on_support_contact(
+    ctx: &mut EventContext<'_>,
+    command_index: usize,
+    actor: usize,
+    target_index: usize,
+    original_support: bool,
+) -> Result<(), String> {
+    let std::collections::btree_map::Entry::Occupied(entry) =
+        ctx.state.reactions.pending_support.entry(command_index)
+    else {
+        return Ok(());
+    };
+    let eligible = match &entry.get().1 {
+        PendingSupport::Switch { incoming, .. } => original_support && actor == *incoming,
+        // A substitute command dispatches only the lamb's hits under Iroi's Skill.
+        PendingSupport::Substitute { owner, .. } => actor == *owner,
+    };
+    let request = ctx.request;
+    if !eligible || target_index != ctx.state.origins.aim_target(request, command_index) {
+        return Ok(());
+    }
+    let (result, pending) = entry.remove();
+    if ctx.state.targets[target_index].hp_current == 0 {
+        return Ok(());
+    }
+    let (old_actor, new_actor, snapshot) = match pending {
+        PendingSupport::Switch {
+            incoming,
+            outgoing,
+            snapshot,
+        } => (outgoing, incoming, snapshot),
+        PendingSupport::Substitute { owner, partner } => {
+            return direct_anima_reaction(
+                ctx,
+                command_index,
+                owner,
+                Some(GameSwitchOrigin::EsperCycle {
+                    outgoing_actor_index: owner,
+                    incoming_actor_index: partner,
+                }),
+                result,
+            );
+        }
+    };
+    validate_discord_pair_admission(request, ctx.state, result, target_index)?;
     // Participation windows do not change the already captured CI owner.
     crate::gear::on_reaction_participation(
         &mut crate::runtime_api::CallbackContext {
@@ -703,63 +812,16 @@ pub(super) fn admit_on_switch(
         [old_actor, new_actor],
         &result,
     )?;
-    if qualified.free_entry {
-        crate::registry::lookup_kit(&request.actors[new_actor].character_id)
-            .ok_or("unbound free entry")?
-            .consume_free_entry(
-                &mut crate::runtime_api::CallbackContext {
-                    state: ctx.state,
-                    request,
-                    queue: ctx.queue,
-                    sequence: ctx.sequence,
-                    trace: ctx.trace,
-                },
-                new_actor,
-            )?;
-    } else {
-        ctx.state.actors[old_actor]
-            .cycle
-            .spend(SWITCH_CYCLE_COST)
-            .map_err(|error| format!("Cycle spend failed: {error:?}"))?;
-        ctx.state.actors[old_actor]
-            .cycle_ledger
-            .spend(SWITCH_CYCLE_COST)?;
-    }
     let now_us = ctx.state.current_time_us;
     record_esper_cycle(ctx, result)?;
     match result {
-        ntesim_data::reaction_values::ReactionResult::Blossom => {
-            create_blossom(ctx, now_us, snapshot)
-        }
-        ntesim_data::reaction_values::ReactionResult::Scorch => {
-            apply_scorch(ctx, now_us, request.aim_target(command_index), snapshot)
-        }
-        ntesim_data::reaction_values::ReactionResult::Nova => {
-            apply_nova(ctx, now_us, request.aim_target(command_index), snapshot)
-        }
-        ntesim_data::reaction_values::ReactionResult::Stain => stain::apply(ctx, snapshot),
-        ntesim_data::reaction_values::ReactionResult::Remora => remora::apply(ctx, snapshot),
-        ntesim_data::reaction_values::ReactionResult::Hexed => hexed::apply(ctx, snapshot),
+        ReactionResult::Blossom => create_blossom(ctx, now_us, snapshot),
+        ReactionResult::Scorch => apply_scorch(ctx, now_us, target_index, snapshot),
+        ReactionResult::Nova => apply_nova(ctx, now_us, target_index, snapshot),
+        ReactionResult::Stain => stain::apply(ctx, snapshot),
+        ReactionResult::Remora => remora::apply(ctx, snapshot),
+        ReactionResult::Hexed => hexed::apply(ctx, snapshot),
     }
-}
-
-pub(in crate::simulation) fn execute_substitute_reaction(
-    ctx: &mut EventContext<'_>,
-    command_index: usize,
-    old_actor: usize,
-    target_actor: usize,
-    result: ntesim_data::reaction_values::ReactionResult,
-) -> Result<(), String> {
-    direct_anima_reaction(
-        ctx,
-        command_index,
-        old_actor,
-        Some(GameSwitchOrigin::EsperCycle {
-            outgoing_actor_index: old_actor,
-            incoming_actor_index: target_actor,
-        }),
-        result,
-    )
 }
 
 pub(in crate::simulation) fn execute_hit_anima_reaction(

@@ -255,8 +255,8 @@ fn haniel_secondary_support_is_engine_qualified_and_ordinary_entry_has_no_attack
             }
             assert_eq!(
                 r["hit_receipts"][0]["non_crit_damage"],
-                // Qualified Lakshana -> Psyche Stain adds20% to3428*1000*.5.
-                json!("10284/5")
+                // The opening hit applies Stain after dealing damage.
+                json!("1714/1")
             );
             assert_eq!(r["final_actor_states"][0]["energy"], 5);
             req.actions.push(normal(1_387_903));

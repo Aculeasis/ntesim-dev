@@ -52,7 +52,7 @@ fn discord_switch_request(fraction: Option<Ratio>) -> GameScenarioRequest {
 }
 
 #[test]
-fn daffodil_discord_admission_errors_leave_switch_state_unchanged() {
+fn daffodil_checks_discord_on_contact_before_changing_break_capacity() {
     for target in [0, 1] {
         let fraction = None;
         let mut request = discord_switch_request(fraction);
@@ -62,52 +62,19 @@ fn daffodil_discord_admission_errors_leave_switch_state_unchanged() {
         request.aim_targets = [(0, target), (1, target)].into();
         let mut execution = PreparedExecution::new(&request, request.seed, &[], &[]).unwrap();
         execution
-            .advance_to(&request, &ExecutionLimits::default(), &[], 1_299_999)
+            .advance_to(&request, &ExecutionLimits::default(), &[], 2_008_201)
             .unwrap();
 
-        let active_before = execution.state.active_actor_index;
-        let cycle_before = execution.state.actors[1].cycle.current();
-        let queue_before = execution.queue.len();
-        let sequence_before = execution.seq;
-        let trace_before = execution.trace.len();
-        let buff_ids_before = execution
-            .state
-            .buffs
-            .instances()
-            .iter()
-            .map(|buff| buff.id.clone())
-            .collect::<Vec<_>>();
-        let break_before = execution.state.targets[target]
-            .break_state
-            .as_ref()
-            .unwrap();
-        let cap_before = break_before.capacity;
-        let gauge_before = break_before.gauge;
-
-        let error = execution.switch_actor(&request, &[], 1, 2, 0).unwrap_err();
+        assert_eq!(execution.state.active_actor_index, 2);
+        let error = execution
+            .advance_to(&request, &ExecutionLimits::default(), &[], 2_008_202)
+            .unwrap_err();
         assert!(error.contains("discord_fraction"), "{error}");
-        assert_eq!(execution.state.active_actor_index, active_before);
-        assert_eq!(execution.state.actors[1].cycle.current(), cycle_before);
-        assert_eq!(execution.queue.len(), queue_before);
-        assert_eq!(execution.seq, sequence_before);
-        assert_eq!(execution.trace.len(), trace_before);
-        assert_eq!(
-            execution
-                .state
-                .buffs
-                .instances()
-                .iter()
-                .map(|buff| buff.id.clone())
-                .collect::<Vec<_>>(),
-            buff_ids_before
-        );
         let break_after = execution.state.targets[target]
             .break_state
             .as_ref()
             .unwrap();
-        assert_eq!(break_after.capacity, cap_before);
-        assert_eq!(break_after.gauge, gauge_before);
-        assert_eq!(cap_before, ExactFraction::new(100, 1).unwrap());
+        assert_eq!(break_after.capacity, ExactFraction::new(100, 1).unwrap());
     }
 }
 
@@ -125,10 +92,9 @@ fn discord_with_locked_blade_draw_deducts_gauge_without_reducing_capacity() {
     daffodil.purchased_qte_level = Some(1);
     let mut execution = PreparedExecution::new(&request, request.seed, &[], &[]).unwrap();
     execution
-        .advance_to(&request, &ExecutionLimits::default(), &[], 1_299_999)
+        .advance_to(&request, &ExecutionLimits::default(), &[], 2_008_202)
         .unwrap();
-    assert!(execution.switch_actor(&request, &[], 1, 2, 0).unwrap());
     let bar = execution.state.targets[0].break_state.as_ref().unwrap();
     assert_eq!(bar.capacity, ExactFraction::new(100, 1).unwrap());
-    assert_eq!(bar.gauge, ExactFraction::new(155, 2).unwrap());
+    assert_eq!(bar.gauge, ExactFraction::new(75, 1).unwrap());
 }

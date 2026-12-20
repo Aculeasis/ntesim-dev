@@ -28,7 +28,7 @@ fn chiz_hanahaki_augments_only_actual_charge_once_with_live_receiver_efficiency(
     for extra_target in [false, true] {
         let mut req = charge_request();
         if let GameActionCommand::SwitchActor { timestamp_us, .. } = &mut req.actions[1] {
-            *timestamp_us = 1_603_615;
+            *timestamp_us = 1_700_000;
         }
         req.actors[2]
             .gear_procs
@@ -111,7 +111,7 @@ fn chiz_active_hanahaki_and_hoarding_use_one_raw_bonus_then_one_additive_efficie
     // Retain two active-Chiz pistils after native Support's recovery, plus
     // one earlier pistil delivered to Hathor during that same continuing bud.
     if let GameActionCommand::SwitchActor { timestamp_us, .. } = &mut req.actions[1] {
-        *timestamp_us = 1_603_615;
+        *timestamp_us = 1_700_000;
     }
     req.actions.push(GameActionCommand::SwitchActor {
         timestamp_us: 3_500_000,

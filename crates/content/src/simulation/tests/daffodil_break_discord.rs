@@ -189,7 +189,7 @@ fn third_discord_at_cap_two_does_not_repeat_a_live_break_transition() {
         .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.scorch")
         .map(|hit| hit["time_us"].as_u64().unwrap())
         .collect::<Vec<_>>();
-    assert_eq!(scorch_ticks.first(), Some(&990_000));
+    assert_eq!(scorch_ticks.first(), Some(&1_735_033));
     assert_eq!(
         trace
             .iter()

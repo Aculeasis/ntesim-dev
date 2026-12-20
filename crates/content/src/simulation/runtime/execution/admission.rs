@@ -79,13 +79,13 @@ impl PreparedExecution {
                     old_actor,
                     target_actor_index,
                 )?;
-                crate::simulation::reactions::execute_substitute_reaction(
-                    &mut self.event_context(request, &[]),
+                crate::simulation::reactions::admit_substitute_reaction(
+                    &mut self.state.reactions,
                     command_index,
                     old_actor,
                     target_actor_index,
                     reaction,
-                )?;
+                );
                 self.trace.detail(|| receipt);
                 return Ok(true);
             }
@@ -236,20 +236,23 @@ impl PreparedExecution {
             crate::gear::on_switch(&mut context, old_actor)?;
         }
         let mut ctx = self.event_context(request, prepared_packets);
-        if let Some(entry) = owner_entry {
+        let support_admitted = if let Some(entry) = owner_entry {
             crate::simulation::support::dispatch_owner_entry(
                 &mut ctx,
                 command_index,
                 target_actor_index,
                 entry,
-            )?;
-        }
+            )?
+        } else {
+            false
+        };
         crate::simulation::reactions::admit_on_switch(
             &mut ctx,
             command_index,
             old_actor,
             target_actor_index,
             reaction,
+            support_admitted,
         )?;
         Ok(true)
     }

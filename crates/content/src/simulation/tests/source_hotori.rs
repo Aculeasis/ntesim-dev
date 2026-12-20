@@ -368,7 +368,7 @@ fn source_hotori_buds_preserve_their_owner_pause_policy_and_restored_lifetimes()
         } else {
             [2_000_000, 4_000_000, 6_000_000, 8_000_000, 10_000_000]
                 .into_iter()
-                .map(|time| time + setup)
+                .map(|time| 750_000 + time + 500_000 + setup)
                 .collect()
         };
         assert_eq!(pistils, expected, "level {level}, entry {entry}");
@@ -395,9 +395,9 @@ fn source_hotori_b2_allows_mirror_image_to_start_during_time_stop() {
         })
         .map(|e| e.time_us)
         .collect();
-    // The parent starts at zero. Only Burst setup pauses the three-second delay.
+    // Iroi connects at 784391 us. Each launch travels for 0.5 s. Only Burst setup pauses the three-second delay.
     let expected: Vec<_> = (1..=20)
-        .map(|i| 2_183_333 + 3_000_000 + i * 500_000)
+        .map(|i| 784_391 + 2_183_333 + 3_000_000 + 500_000 + i * 500_000)
         .collect();
     assert_eq!(copies, expected);
 }

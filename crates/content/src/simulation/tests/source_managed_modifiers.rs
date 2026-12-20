@@ -69,10 +69,10 @@ fn source_mint_managed_buffs_keep_independent_reaction_refresh_and_skill_deadlin
         if !.mint.crit_damage.active || .mint.mods.crit_damage!=6.199568-.time {let assertion_failure=1/0;}
         let leave=.time;
         zero swap;
-        if !.mint.attendance.active || .mint.mods.attendance!=leave+15-.time {let assertion_failure=1/0;}
+        if !.mint.attendance.active || .mint.mods.attendance!=leave+15.633333-.time {let assertion_failure=1/0;}
         let enter=.time;
         mint swap;
-        if .mint.mods.attendance!=enter+15-.time {let assertion_failure=1/0;}
+        if .mint.mods.attendance!=enter+15.739424-.time {let assertion_failure=1/0;}
         wait_until(6.199567);
         if !.mint.crit_damage.active || .mint.mods.crit_damage!=0.000001 {let assertion_failure=1/0;}
         wait(0.000001);
@@ -83,7 +83,7 @@ fn source_mint_managed_buffs_keep_independent_reaction_refresh_and_skill_deadlin
         if !.mint.crit_damage.active || .mint.mods.crit_damage!=next+6.199568-.time {let assertion_failure=1/0;}
         wait_until(next+6.199568);
         if .mint.crit_damage.active || .mint.mods.crit_damage || !.mint.attendance.active {let assertion_failure=1/0;}
-        wait_until(enter+15);
+        wait_until(enter+15.739424);
         if .mint.attendance.active || .mint.mods.attendance {let assertion_failure=1/0;}");
     assert!(
         result.report.success && result.report.execution_completed,

@@ -84,6 +84,8 @@ fn mixed_durations_include_instant_damage_in_the_first_bucket() {
 #[test]
 fn timeline_closes_only_the_longest_trial_endpoint() {
     // Seed 43 clears the opening damage threshold. Seed 44 adds a cinematic.
+    // Align the fourth volley with the endpoint: 0.683165 s to Support,
+    // 8 s to launch and 0.5 s of flight.
     // At 240 s the second trial also forces the grid to double in width.
     for (duration, width) in [(10_u64, 1_u64), (240, 2)] {
         let source = format!(
@@ -92,9 +94,9 @@ fn timeline_closes_only_the_longest_trial_endpoint() {
              jiuyuan char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
              jiuyuan add stats cr%=0.4 cd%=1;
              target hp=10000000 def=1080 resist%=0.2; active zero;
-             wait_until(.duration-10); jiuyuan swap; jiuyuan skill;
+             wait_until(.duration-9.183165); jiuyuan swap; jiuyuan skill;
              wait_until(.duration-3.5);
-             if .target.hp > 9975000 {{ jiuyuan burst; }} wait(20);"
+             if .target.hp > 9981000 {{ jiuyuan burst; }} wait(20);"
         );
         let program =
             PreparedSourceScenario::new(&source, Default::default(), &Default::default()).unwrap();

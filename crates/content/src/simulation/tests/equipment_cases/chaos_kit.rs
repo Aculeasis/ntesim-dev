@@ -42,7 +42,7 @@ fn chaos_qualified_support_leads_into_the_native_skill_and_burst_warrant() {
         let hits = report["hit_receipts"].as_array().unwrap();
         assert_eq!(hits.len(), 9);
         assert_eq!(hits[0]["switch_origin"]["kind"], "support");
-        assert_eq!(hits[0]["non_crit_damage"], "1300/1");
+        assert_eq!(hits[0]["non_crit_damage"], "1000/1");
         let (skill1, skill2, burst1, burst2, normal, burst_crit) = if awakening == 6 {
             (
                 "810/1", "23490/11", "1250/1", "31420/11", "1970/11", "1625/1",

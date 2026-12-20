@@ -144,7 +144,7 @@ fn haniel_nova_waits_for_the_last_expiry_after_reapplication_or_overlap() {
         assert_eq!(r["final_actor_states"][1]["hp"], 0);
         let rows = r["atk_transfers"].as_array().unwrap();
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0]["time_us"], 7_100_000);
+        assert_eq!(rows[0]["time_us"], 7_200_000);
         assert_eq!(rows[0]["party_flat_atk_after"], json!("80/1"));
         assert_eq!(r["final_target_states"][0]["attack"], json!("960/1"));
     }

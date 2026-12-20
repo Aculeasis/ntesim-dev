@@ -3,6 +3,8 @@ use super::*;
 pub(crate) const BLOSSOM_PARTY_BUD_CAP: usize = 3;
 pub(super) const BLOSSOM_PISTIL_INTERVAL_US: u64 = 2_000_000;
 pub(super) const BLOSSOM_PISTIL_COUNT: u32 = 5;
+// Fixed travel proxy for stationary targets, shared by originals and copies.
+pub(super) const PISTIL_FLIGHT_US: u64 = 500_000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PistilEvent {
@@ -134,24 +136,37 @@ pub(crate) fn expire_bud(
     Ok(())
 }
 
+pub(in crate::simulation) fn launch_pistil(
+    ctx: &mut EventContext<'_>,
+    event: Box<PistilEvent>,
+) -> Result<(), String> {
+    // Cleanup can cancel pending launches, but never a projectile already in flight.
+    if !event.is_copy {
+        let buds = &mut ctx.state.reactions.buds;
+        let Some(pos) = buds.iter().position(|bud| bud.id == event.bud_id) else {
+            return Ok(());
+        };
+        let bud = &mut buds[pos];
+        bud.emissions_left = bud
+            .emissions_left
+            .checked_sub(1)
+            .ok_or("Blossom emission underflow")?;
+        if bud.emissions_left == 0 {
+            buds.remove(pos);
+        }
+    }
+    let arrival = ctx
+        .state
+        .current_time_us
+        .checked_add(PISTIL_FLIGHT_US)
+        .ok_or("Blossom impact deadline overflow")?;
+    schedule(ctx, arrival, GameEventData::ReactionPistilImpact(event))
+}
+
 pub(in crate::simulation) fn settle_pistil(
     ctx: &mut EventContext<'_>,
     event: PistilEvent,
 ) -> Result<(), String> {
-    let position = if !event.is_copy {
-        let Some(pos) = ctx
-            .state
-            .reactions
-            .buds
-            .iter()
-            .position(|bud| bud.id == event.bud_id)
-        else {
-            return Ok(());
-        };
-        Some(pos)
-    } else {
-        None
-    };
     let snapshot = event.snapshot;
     let kind = if event.is_copy {
         ReactionDamage::BlossomCopy
@@ -230,18 +245,6 @@ pub(in crate::simulation) fn settle_pistil(
     }
     if charge_eligible {
         remora::charge(ctx, &snapshot, event.bud_id)?;
-    }
-    // The final emission removes the bud; earlier emissions keep it alive so
-    // replacement accounting and pending-event guards stay exact.
-    if let Some(pos) = position {
-        let bud = &mut ctx.state.reactions.buds[pos];
-        bud.emissions_left = bud
-            .emissions_left
-            .checked_sub(1)
-            .ok_or("Blossom emission underflow")?;
-        if bud.emissions_left == 0 {
-            ctx.state.reactions.buds.remove(pos);
-        }
     }
     Ok(())
 }

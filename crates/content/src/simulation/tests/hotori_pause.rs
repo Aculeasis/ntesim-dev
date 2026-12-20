@@ -166,10 +166,10 @@ fn hotori_pause_forced_cancellation_clips_setup_and_active_stop_without_refund()
 #[test]
 fn hotori_time_stop_pauses_vita_buds_only_without_b2() {
     for (max_level, expected) in [
-        (30, vec![30_000_000]),
+        (30, vec![]),
         (
             80,
-            vec![30_000_000, 34_183_333, 36_183_333, 38_183_333, 40_183_333],
+            vec![33_422_757, 35_422_757, 37_422_757, 39_422_757, 41_422_757],
         ),
     ] {
         let mut req = super::hotori_actions::request();

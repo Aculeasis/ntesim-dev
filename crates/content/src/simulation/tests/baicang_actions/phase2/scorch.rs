@@ -52,12 +52,12 @@ fn refreshes(report: &serde_json::Value) -> usize {
 fn word_refresh_preserves_original_snapshot_source_phase_and_ordinary_cap() {
     let report = run(&scenario());
     // Qualified Support generates the first Word; third Normal generates Bless at 4.166255.
-    // Ordinary .99s phase continues through18.81, not19.016255 after a reset.
+    // Ticks stay aligned with the Support impact at 1.000358s.
     assert_eq!(refreshes(&report), 2);
     let ticks = ticks(&report);
-    assert_eq!(ticks.len(), 19);
+    assert_eq!(ticks.len(), 18);
     for (index, tick) in ticks.iter().enumerate() {
-        assert_eq!(tick["time_us"], (index as u64 + 1) * 990_000);
+        assert_eq!(tick["time_us"], 1_000_358 + (index as u64 + 1) * 990_000);
         assert_eq!(
             tick["actor_index"], 1,
             "Chaos keeps its original CI600 snapshot"
@@ -66,7 +66,7 @@ fn word_refresh_preserves_original_snapshot_source_phase_and_ordinary_cap() {
         assert_eq!(tick["crit_damage"], json!("4050/1"));
         assert_eq!(tick["switch_origin"]["kind"], "esper_cycle");
     }
-    assert_eq!(report["reaction_rng"]["streams"]["scorch:1"]["draws"], 19);
+    assert_eq!(report["reaction_rng"]["streams"]["scorch:1"]["draws"], 18);
 }
 
 #[test]
@@ -87,16 +87,10 @@ fn word_refresh_retains_zankou_three_stack_policy_without_tick_recursion() {
     ]);
     let report = run(&req);
     assert_eq!(refreshes(&report), 4);
-    assert_eq!(ticks(&report).len(), 26);
+    assert_eq!(ticks(&report).len(), 25);
     for (index, tick) in ticks(&report).iter().enumerate() {
         // Zankou self CI does not modify the original Baicang capture.
-        let expected = if index == 0 {
-            2700
-        } else if index < 4 {
-            5400
-        } else {
-            8100
-        };
+        let expected = if index < 3 { 5400 } else { 8100 };
         assert_eq!(
             tick["non_crit_damage"],
             json!(format!("{}/{}", expected, 1))
@@ -119,7 +113,7 @@ fn absent_expired_or_locked_passive_scorch_is_not_created() {
         .extend([normal(17_000_000), normal(18_000_000), normal(19_000_000)]);
     let report = run(&req);
     assert_eq!(refreshes(&report), 1);
-    assert_eq!(ticks(&report).len(), 16);
+    assert_eq!(ticks(&report).len(), 15);
 
     let mut req = scenario();
     req.actors[0].character_level = 20;

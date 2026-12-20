@@ -1,5 +1,5 @@
 use super::*;
-use crate::simulation::GameActionCommand;
+use crate::simulation::{GameActionCommand, GameTargetConfig};
 use serde_json::json;
 
 pub(super) fn request(remora_at: u64) -> GameScenarioRequest {
@@ -74,10 +74,40 @@ pub(super) fn charges(report: &Value) -> Vec<&Value> {
 }
 
 #[test]
+fn remora_starts_once_on_the_aimed_support_hit_and_can_catch_a_launched_pistil() {
+    // Hotori hits at 0.75s. The first projectile travels from 2.75 to 3.25s.
+    for (swap_at, first_charge) in [(2_400_000, 3_250_000), (2_616_539, 5_250_000)] {
+        let mut req = request(swap_at);
+        req.targets.push(GameTargetConfig {
+            target_index: 1,
+            ..req.targets[0].clone()
+        });
+        req.aim_targets.insert(1, 1);
+        let report = run(&req, false);
+        assert_eq!(report["reaction_counts"]["Blossom"], 1);
+        assert_eq!(report["reaction_counts"]["Remora"], 1);
+        let applied = report["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["event_kind"] == "reaction_remora_applied")
+            .map(|e| {
+                (
+                    e["time_us"].as_u64().unwrap(),
+                    e["data"]["target_index"].as_u64().unwrap(),
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(applied, [(swap_at + 633_462, 1)]);
+        assert_eq!(charges(&report)[0]["time_us"], first_charge);
+    }
+}
+
+#[test]
 fn remora_charge_observes_half_open_five_seconds_and_the_fifth_pistil() {
     for (remora_at, times) in [
-        (3_000_000, vec![4_000_000, 6_000_000]),
-        (7_000_000, vec![8_000_000, 10_000_000]),
+        (3_000_000, vec![5_250_000, 7_250_000]),
+        (7_000_000, vec![9_250_000, 11_250_000]),
     ] {
         let req = request(remora_at);
         let report = run(&req, false);
@@ -162,9 +192,9 @@ fn charge_is_once_per_emission_across_remora_targets_and_preserves_efficiency_ca
 
 #[test]
 fn charge_reaction_observes_only_energy_that_fits_the_active_pool() {
-    // At 4s, Hotori has recovered 24 Timepiece. Only the first case
+    // At 5.25s, Hotori has recovered 31.5 Timepiece. Only the first case
     // accepts any of the 10-point Charge grant. Hathor starts full.
-    for (initial, expected) in [(95, 1), (100, 0)] {
+    for (initial, expected) in [(88, 1), (100, 0)] {
         let mut req = request(0);
         req.actors[1].initial_energy = initial;
         req.actors[2].initial_energy = 100;
@@ -181,9 +211,10 @@ fn charge_reaction_observes_only_energy_that_fits_the_active_pool() {
 
 #[test]
 fn charge_uses_live_active_recipient_skips_dead_and_retains_an_independent_bud() {
-    let mut req = request(0);
+    let mut req = request(1_700_000);
     req.actions.push(GameActionCommand::SwitchActor {
-        timestamp_us: 3_500_000,
+        // The second pistil is already in flight at the switch.
+        timestamp_us: 5_000_000,
         target_actor_index: 0,
         cooldown_us: 0,
     });
@@ -201,7 +232,7 @@ fn charge_uses_live_active_recipient_skips_dead_and_retains_an_independent_bud()
         unreachable!()
     };
     *target_actor_index = 1;
-    hotori_active.actors[1].initial_energy = 95;
+    hotori_active.actors[1].initial_energy = 88;
     hotori_active.actors[1]
         .gear_procs
         .push(crate::simulation::GearProcConfig::ChargeEfficiency {
@@ -222,12 +253,12 @@ fn charge_uses_live_active_recipient_skips_dead_and_retains_an_independent_bud()
         .iter()
         .find(|event| event["event_kind"] == "hotori_timepiece_charge")
         .unwrap();
-    assert_eq!(event["time_us"], 4_000_000);
+    assert_eq!(event["time_us"], 5_250_000);
     assert_eq!(event["to_actor"], 1);
-    assert_eq!(event["data"]["exact_before"], "119/1");
+    assert_eq!(event["data"]["exact_before"], "239/2");
     assert_eq!(event["data"]["exact_raw"], "10/1");
     assert_eq!(event["data"]["exact_after"], "120/1");
-    assert_eq!(event["data"]["exact_overflow"], "9/1");
+    assert_eq!(event["data"]["exact_overflow"], "19/2");
     req.actions.pop();
     req.incoming_damage_events = vec![crate::simulation::GameActorDamageEvent {
         timestamp_us: 3_500_000,
@@ -279,7 +310,7 @@ fn remora_refresh_preserves_one_status_and_target_death_cleans_it() {
         .collect();
     assert_eq!(statuses.len(), 1);
     assert_eq!(statuses[0]["stacks"], 1);
-    assert_eq!(statuses[0]["duration"]["expires_at_us"], 9_000_000);
+    assert_eq!(statuses[0]["duration"]["expires_at_us"], 9_633_462);
     let mut killed = request(3_000_000);
     // Keep the dummy alive through both Supports and the first bud. The
     // second bud supplies the killing connected hit during live Remora.
@@ -288,11 +319,11 @@ fn remora_refresh_preserves_one_status_and_target_death_cleans_it() {
         .as_array()
         .unwrap()
         .iter()
-        .filter(|hit| hit["time_us"].as_u64().unwrap() < 4_000_000)
+        .filter(|hit| hit["time_us"].as_u64().unwrap() < 5_250_000)
         .map(|hit| hit["applied_hp_loss"].as_u64().unwrap())
         .sum();
     killed.targets[0].hp_current = support_loss + 1;
-    killed.relative_duration_us = 4_000_001;
+    killed.relative_duration_us = 5_250_001;
     let report = run(&killed, false);
     assert_eq!(
         charges(&report).len(),
@@ -320,7 +351,7 @@ fn hathor_enhanced_remora_extends_charge_eligibility_without_extra_emissions() {
     );
     let grants = charges(&report);
     assert_eq!(grants.len(), 5);
-    assert_eq!(grants.last().unwrap()["time_us"], 10_000_000);
+    assert_eq!(grants.last().unwrap()["time_us"], 11_250_000);
     assert_eq!(report["final_actor_states"][2]["granted_energy"], 63);
     assert_eq!(
         report["final_actor_states"][2]["charge_remainder"],

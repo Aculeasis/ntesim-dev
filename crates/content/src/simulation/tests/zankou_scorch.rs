@@ -57,7 +57,10 @@ fn silent_sunset_adds_capped_stacks_recaptures_zankou_and_preserves_the_original
     let switch = req.actions[1].timestamp_us();
     assert_eq!(hits.len(), 24);
     for (index, hit) in hits.iter().enumerate() {
-        assert_eq!(hit["time_us"], switch + 990_000 * (index as u64 + 1));
+        assert_eq!(
+            hit["time_us"],
+            switch + 100_000 + 990_000 * (index as u64 + 1)
+        );
         assert_eq!(
             hit["actor_index"], 2,
             "neither original switch participant owns the replacement"

@@ -132,7 +132,7 @@ fn temperance_refresh_updates_only_the_drawn_status_and_uses_world_expiry() {
     ]);
     req.targets[0].original_atk = Some(1000);
     req.actions = vec![switch(0, 1), switch(1_200_000, 0)];
-    req.relative_duration_us = 15_000_000;
+    req.relative_duration_us = 15_100_000;
     for (seed, expected_live, expected_attack) in [
         (2, "adler.temperance_atk", "800/1"),
         (3, "adler.temperance_break", "1000/1"),
@@ -154,12 +154,12 @@ fn temperance_refresh_updates_only_the_drawn_status_and_uses_world_expiry() {
             .collect();
         assert_eq!(live.len(), 1);
         assert_eq!(live[0]["id"], expected_live);
-        assert_eq!(live[0]["expires_at_us"], 16_200_000);
+        assert_eq!(live[0]["expires_at_us"], 16_300_000);
         assert_eq!(live[0]["source_actor_index"], 2);
         assert_eq!(live[0]["stacks"], 1);
         assert_eq!(target["attack"], expected_attack);
     }
-    req.relative_duration_us = 16_200_000;
+    req.relative_duration_us = 16_300_000;
     assert!(
         run(&req)["final_target_states"][0]["statuses"]
             .as_array()
@@ -174,9 +174,9 @@ fn temperance_refresh_updates_only_the_drawn_status_and_uses_world_expiry() {
 #[test]
 fn blossom_next_birth_obeys_the_live_cap_after_jiuyuan_falls() {
     for (death, expected) in [
-        (5_499_999, [0, 4, 10, 5]),
-        (5_500_000, [0, 4, 10, 5]),
-        (5_500_001, [0, 10, 10, 10]),
+        (6_133_332, [0, 4, 10, 5]),
+        (6_133_333, [0, 4, 10, 5]),
+        (6_133_334, [0, 10, 10, 10]),
     ] {
         let result = super::support::run_completed_source(&format!(
             "options duration=17 crit=fixed;
@@ -217,11 +217,15 @@ fn blossom_pistils_explode_with_captured_owner_intensity() {
     assert_eq!(trace_count(&report, "reaction_blossom_created"), 1);
     assert_eq!(report["reaction_counts"]["Blossom"], 1);
     let hits = reaction_hits(&report, "ntesim.reaction.blossom");
-    // Five pistils at +2..+10s; the incoming NATURE actor owns the higher CI
+    // Mint connects at 739424 us. Each launch travels for another 500000 us.
+    // Five hits at +2.5..+10.5s after Support contact. The incoming NATURE actor owns the higher CI
     // (600 -> Q=2), so every explosion is 9000*2*1/2*4/5 = 7200.
     assert_eq!(hits.len(), 5);
     for (index, hit) in hits.iter().enumerate() {
-        assert_eq!(hit["time_us"], json!(2_000_000 * (index as u64 + 1)));
+        assert_eq!(
+            hit["time_us"],
+            json!(739_424 + 2_000_000 * (index as u64 + 1) + 500_000)
+        );
         assert_eq!(hit["actor_index"], 1);
         assert_eq!(hit["non_crit_damage"], json!("7200/1"));
         assert_eq!(hit["critical"], false);
@@ -407,7 +411,7 @@ fn scorch_ticks_sample_fixed_fifty_crit_and_keep_phase_on_refresh() {
             ("character:1004".into(), 55),
         ]),
     });
-    // First switch applies Scorch at t=0; the second at t=1.2s re-applies it
+    // Support hits at 0.1 and 1.3 seconds apply Scorch
     // with the same tick phase and a refreshed expiry.
     req.actions = vec![switch(0, 1), switch(1_200_000, 0)];
     req.relative_duration_us = 17_000_000;
@@ -427,10 +431,10 @@ fn scorch_ticks_sample_fixed_fifty_crit_and_keep_phase_on_refresh() {
         .map(|hit| hit["time_us"].as_u64().unwrap())
         .collect();
     times.sort_unstable();
-    assert_eq!(times[0], 990_000);
-    assert_eq!(times[1], 1_980_000);
-    assert_eq!(times[14], 14_850_000);
-    assert_eq!(times[15], 15_840_000);
+    assert_eq!(times[0], 1_090_000);
+    assert_eq!(times[1], 2_080_000);
+    assert_eq!(times[14], 14_950_000);
+    assert_eq!(times[15], 15_940_000);
     for hit in &hits {
         assert_eq!(hit["crit_rate"], json!("1/2"));
         assert_eq!(
@@ -463,7 +467,7 @@ fn sakiri_passive1_scorch_dot_bonus_requires_bt2_and_counts_dot_handles() {
     bt0_req.actors[1].purchased_skill_level = 1;
     bt0_req.actors[1].purchased_qte_level = Some(1);
     bt0_req.actions = vec![switch(0, 1)];
-    bt0_req.relative_duration_us = 2_000_000;
+    bt0_req.relative_duration_us = 2_100_000;
     let bt0_report = run(&bt0_req);
     let bt0_ticks = reaction_hits(&bt0_report, "ntesim.reaction.scorch");
     assert_eq!(bt0_ticks.len(), 2);
@@ -472,7 +476,7 @@ fn sakiri_passive1_scorch_dot_bonus_requires_bt2_and_counts_dot_handles() {
 
     let mut bt2_req = request(&[(0, "character:1004", 100, 0), (1, "character:1003", 0, 0)]);
     bt2_req.actions = vec![switch(0, 1)];
-    bt2_req.relative_duration_us = 2_000_000;
+    bt2_req.relative_duration_us = 2_100_000;
     let bt2_report = run(&bt2_req);
     let bt2_ticks = reaction_hits(&bt2_report, "ntesim.reaction.scorch");
     assert_eq!(bt2_ticks.len(), 2);
@@ -495,7 +499,7 @@ fn scorch_reapplication_after_expiry_anchors_a_fresh_phase() {
         ]),
     });
     // The second switch lands after the 15s expiry: the expired generation
-    // must not resurrect its phase, so a fresh 15-tick window starts at 16s.
+    // must not resurrect its phase, so a fresh 15-tick window starts at 16.1s.
     req.actions = vec![switch(0, 1), switch(16_000_000, 0)];
     req.relative_duration_us = 31_000_000;
     let report = run(&req);
@@ -506,15 +510,15 @@ fn scorch_reapplication_after_expiry_anchors_a_fresh_phase() {
         .map(|hit| hit["time_us"].as_u64().unwrap())
         .collect();
     times.sort_unstable();
-    assert_eq!(times[14], 14_850_000);
-    assert_eq!(times[15], 16_990_000);
-    assert_eq!(times[29], 30_850_000);
+    assert_eq!(times[14], 14_950_000);
+    assert_eq!(times[15], 17_090_000);
+    assert_eq!(times[29], 30_950_000);
 }
 
 #[test]
 fn nova_reapplication_uses_the_damage_owner_and_bypasses_defense() {
     for (haniel_ci, first_hit_us, second_owner, damage) in
-        [(0, 5_000_000, 0, "36000/1"), (60, 2_000_000, 1, "39600/1")]
+        [(0, 5_708_202, 0, "36000/1"), (60, 2_100_000, 1, "39600/1")]
     {
         let mut req = request(&[
             (0, "character:1004", 100, 0),
@@ -526,7 +530,7 @@ fn nova_reapplication_uses_the_damage_owner_and_bypasses_defense() {
         let hits = reaction_hits(&report, "ntesim.reaction.nova");
         assert_eq!(hits.len(), 2);
         assert_eq!(hits[0]["time_us"], first_hit_us);
-        assert_eq!(hits[1]["time_us"], 7_000_000);
+        assert_eq!(hits[1]["time_us"], 7_100_000);
         assert_eq!(hits[0]["actor_index"], 1);
         assert_eq!(hits[1]["actor_index"], second_owner);
         for hit in &hits {

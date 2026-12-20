@@ -306,6 +306,7 @@ fn qualified_sheep_support_requires_100_cycle_and_delivers_reaction() {
     );
 
     let report = run(&req);
+    assert_eq!(report["reaction_counts"]["Blossom"], 1);
     // Cycle deducted from 100 to 0 on Iroi
     let final_states = report["final_actor_states"].as_array().unwrap();
     assert_eq!(final_states[0]["cycle"]["current"], 0);

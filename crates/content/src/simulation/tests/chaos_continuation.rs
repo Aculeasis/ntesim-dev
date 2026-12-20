@@ -22,7 +22,7 @@ fn assert_chaos_continuation_damage(report: &serde_json::Value) {
         "GE_Player_Chaos_QTE1_Damage"
     );
     assert_eq!(receipts[65]["time_us"], SUPPORT_AT + 704_643);
-    assert_eq!(receipts[65]["non_crit_damage"], json!("1300/1"));
+    assert_eq!(receipts[65]["non_crit_damage"], json!("1000/1"));
     assert_eq!(
         crate::simulation::tests::support::hit_metadata(report, &receipts[66])["packet"]["damage_effect_id"],
         "GE_Player_Chaos_UltraSkill1_Damage"
@@ -48,9 +48,9 @@ fn assert_chaos_continuation_damage(report: &serde_json::Value) {
         })
         .unwrap();
     // Five full A0 chains, then the first three Normals of the sixth.
-    // The qualified swap's Stain multiplies Support, all five Burst contacts,
+    // The qualified swap's Stain multiplies all five Burst contacts,
     // and the Dread Echo Normal by 1.30. Warrant also applies after Support.
-    assert_eq!(total_damage, ExactFraction::new(3_563_527, 200).unwrap());
+    assert_eq!(total_damage, ExactFraction::new(3_503_527, 200).unwrap());
 }
 
 fn assert_chaos_continuation_energy(report: &serde_json::Value) {

@@ -6,7 +6,7 @@ use serde_json::json;
 fn blackbird_b2_stain_has_additive_base_live_damage_actor_ci_and_twenty_second_expiry() {
     for element in ["PSYCHE", "LAKSHANA", "NATURE", "PSYCHICALLY"] {
         let mut request =
-            super::stain::fixture(&[2_000_000, 12_000_000, 19_999_999, 20_000_000], element);
+            super::stain::fixture(&[2_000_000, 12_000_000, 20_633_461, 20_633_462], element);
         request.actors[0].character_level = 80;
         request.actors[0].character_max_level = Some(80);
         let report = run_completed(&request);
@@ -28,8 +28,8 @@ fn blackbird_b2_stain_has_additive_base_live_damage_actor_ci_and_twenty_second_e
 #[test]
 fn blackbird_b2_stain_refresh_replaces_expiry_and_preserves_captured_bonus_after_source_defeat() {
     let mut request =
-        super::stain::fixture(&[12_000_000, 20_000_000, 29_999_999, 30_000_000], "PSYCHE");
-    request.relative_duration_us = 31_000_000;
+        super::stain::fixture(&[12_000_000, 20_000_000, 31_000_221, 31_000_222], "PSYCHE");
+    request.relative_duration_us = 32_000_000;
     request.actors[0].character_level = 80;
     request.actors[0].character_max_level = Some(80);
     request.actors[1].initial_cycle = 100;
@@ -67,7 +67,7 @@ fn blackbird_b2_stain_refresh_replaces_expiry_and_preserves_captured_bonus_after
 
 #[test]
 fn blackbird_b2_stain_new_generation_after_passive_source_defeat_uses_ordinary_policy() {
-    let mut request = super::stain::fixture(&[12_000_000, 21_999_999, 22_000_000], "PSYCHE");
+    let mut request = super::stain::fixture(&[12_000_000, 22_708_201, 22_708_202], "PSYCHE");
     request.actors[0].character_id = "character:1020".into();
     request.actors[1].initial_cycle = 100;
     let mut blackbird = request.actors[0].clone();

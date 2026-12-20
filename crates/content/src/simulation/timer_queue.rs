@@ -255,6 +255,7 @@ impl EventQueue {
         matches!(
             event,
             GameEventData::ReactionPistil(_)
+                | GameEventData::ReactionPistilImpact(_)
                 | GameEventData::Content(crate::callbacks::ContentEvent::IroiBudCopyCheck { .. })
         )
     }

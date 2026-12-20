@@ -466,7 +466,7 @@ fn dustbin_uses_the_discord_gauge_owner_before_capturing_break_intensity() {
         ("lacrimosa", "1", false),
     ] {
         let run = super::support::run_completed_source(&format!(
-            "options duration=2000001us crit=fixed;
+            "options duration=2685984us crit=fixed;
             sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
             lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
             fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;

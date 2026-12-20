@@ -11,7 +11,7 @@ fn cycle_stacks_follow_the_living_damage_owner_and_count_each_recipient() {
             "lacrimosa",
             "crimsontwinbutterflies",
             "crimson_atk_stack",
-            990_000,
+            1_920_483,
             1,
         ),
         (
@@ -19,7 +19,7 @@ fn cycle_stacks_follow_the_living_damage_owner_and_count_each_recipient() {
             "zero",
             "firefliesandtheforest",
             "fireflies_crit_stack",
-            2_000_000,
+            3_133_333,
             2,
         ),
     ] {
@@ -40,7 +40,7 @@ fn cycle_stacks_follow_the_living_damage_owner_and_count_each_recipient() {
                 skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
                 {winner} add stats ci=600; skia add cartridge={set} count=4;
                 target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
-                {damage} active {outgoing}; {incoming} swap; wait(3);"
+                {damage} active {outgoing}; {incoming} swap; wait(4);"
             ));
             assert_completed_source(&result);
             let report = &result.report;
@@ -94,13 +94,13 @@ fn hexed_copy_grants_a_stack_for_its_inherited_element() {
 #[test]
 fn scorch_freezes_general_crit_damage_until_the_next_application() {
     let result = run_completed_source(
-        "options duration=2 crit=fixed;
+        "options duration=3.3 crit=fixed;
         exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         elyms char lvl=80/80 awakening=[4] talent=1,1,1 qte=1;
         exe add weapon=fork_exe lvl=80/80 refine=1; exe add stats ci=600;
         target hp=100000000 def=0 resist%=0; incoming elyms at=0.5 damage=10000000;
-        active exe; sakiri swap; wait_until(1.3); exe swap; wait(2);",
+        active exe; sakiri swap; wait_until(2.2); exe swap; wait(2);",
     );
     let report = &result.report;
     let ticks: Vec<_> = report
@@ -166,7 +166,7 @@ fn off_field_reactions_use_the_damage_owners_weapon_and_shared_world_cooldown() 
             "knightcandy",
             "knight_candy_crit_stack",
             "knight_candy",
-            2_970_000,
+            3_900_483,
             300_000,
         ),
         (
@@ -175,7 +175,7 @@ fn off_field_reactions_use_the_damage_owners_weapon_and_shared_world_cooldown() 
             "demonblade",
             "demon_blade_crit_stack",
             "demon_blade",
-            990_000,
+            1_920_483,
             300_000,
         ),
         (
@@ -184,7 +184,7 @@ fn off_field_reactions_use_the_damage_owners_weapon_and_shared_world_cooldown() 
             "bitgame",
             "bit_game_off_field_stack",
             "bit_game.off_field",
-            2_000_000,
+            3_239_424,
             2_000_000,
         ),
         (
@@ -193,7 +193,7 @@ fn off_field_reactions_use_the_damage_owners_weapon_and_shared_world_cooldown() 
             "bitgame",
             "bit_game_off_field_stack",
             "bit_game.off_field",
-            5_000_000,
+            5_930_483,
             2_000_000,
         ),
     ] {
@@ -239,13 +239,13 @@ fn off_field_reactions_extend_only_a_live_broken_generation_once() {
     for (partner, duration, defense, repeat, expected) in [
         (
             "sakiri",
-            "2",
+            "2.5",
             1_000_000_000,
-            "wait_until(5); set target.t0.break_gauge=0;",
-            vec![(990_000, 5_000_000), (5_940_000, 10_000_000)],
+            "wait_until(5.5); set target.t0.break_gauge=0;",
+            vec![(2_239_921, 5_500_000), (6_199_921, 11_000_000)],
         ),
-        ("blackbird", "5", 0, "", vec![]),
-        ("blackbird", "5.000001", 0, "", vec![(5_000_000, 8_000_001)]),
+        ("blackbird", "6.000222", 0, "", vec![]),
+        ("blackbird", "6.000223", 0, "", vec![(6_000_222, 9_000_223)]),
     ] {
         let result = run_completed_source(&format!(
             "options duration=11 crit=fixed;
@@ -264,9 +264,14 @@ fn off_field_reactions_extend_only_a_live_broken_generation_once() {
             .collect();
         assert_eq!(extensions, expected);
         if defense > 0 {
-            assert!(report.hit_receipts.iter().any(|hit| hit.time_us == 990_000
-                && hit.actor_index == 0
-                && hit.applied_hp_loss == 0));
+            assert!(
+                report
+                    .hit_receipts
+                    .iter()
+                    .any(|hit| hit.time_us == 2_239_921
+                        && hit.actor_index == 0
+                        && hit.applied_hp_loss == 0)
+            );
         }
         crate::simulation::tests::assert_native_replay(&result);
     }

@@ -319,8 +319,8 @@ fn source_break_captures_timed_defense_ignore_before_and_at_expiry() {
 #[test]
 fn source_break_combines_team_resistance_ignore_with_the_wearers_live_diabolos() {
     for (at, factor) in [
-        (19_999_999, fraction(33, 29)),
-        (20_000_000, fraction(27, 26)),
+        (20_745_032, fraction(33, 29)),
+        (20_745_033, fraction(27, 26)),
     ] {
         let run = run_completed_source(&format!(
             "options duration=22 crit=fixed;

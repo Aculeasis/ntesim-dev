@@ -150,12 +150,13 @@ fn admit_support(
     result
 }
 
+/// Returns whether a Support cast was admitted for this switch.
 pub(super) fn dispatch_owner_entry(
     ctx: &mut EventContext<'_>,
     command_index: usize,
     actor_index: usize,
     entry: crate::runtime_api::OwnerEntryAction,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let entry = match entry {
         crate::runtime_api::OwnerEntryAction::Attack(entry) => entry,
         crate::runtime_api::OwnerEntryAction::Support(entry) => {
@@ -181,7 +182,7 @@ pub(super) fn dispatch_owner_entry(
             return if let Some(entry) = support {
                 dispatch_entry(ctx, command_index, actor_index, entry)
             } else {
-                Ok(())
+                Ok(false)
             };
         }
     };
@@ -204,7 +205,7 @@ pub(super) fn dispatch_owner_entry(
                 ..Default::default()
             }),
         });
-        return Ok(());
+        return Ok(false);
     }
     let coordinate =
         u32::try_from(entry.coordinate).map_err(|_| "entry talent coordinate overflow")?;
@@ -259,7 +260,7 @@ pub(super) fn dispatch_owner_entry(
         energy_fanout: None,
         data: Some(data),
     });
-    Ok(())
+    Ok(false)
 }
 
 fn dispatch_entry(
@@ -267,7 +268,7 @@ fn dispatch_entry(
     command_index: usize,
     actor_index: usize,
     entry: &crate::runtime_api::SupportEntry,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let request = ctx.request;
     let config = &request.actors[actor_index];
     let now_us = ctx.state.current_time_us;
@@ -291,7 +292,7 @@ fn dispatch_entry(
     };
     if ctx.state.actors[actor_index].locked_until_us > now_us {
         skip(ctx, "recovery_lock".into());
-        return Ok(());
+        return Ok(false);
     }
     let array_index = super::talents::qte_coordinate(config)?;
     for effect in entry.extra_damage_effects {
@@ -336,11 +337,11 @@ fn dispatch_entry(
                     ..Default::default()
                 }),
             });
-            Ok(())
+            Ok(true)
         }
         Ok(Some(failure)) => {
             skip(ctx, failure.message);
-            Ok(())
+            Ok(false)
         }
         Err(reason) => Err(reason),
     }

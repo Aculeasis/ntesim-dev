@@ -45,6 +45,7 @@ pub(crate) fn domain(event: &GameEventData) -> ClockDomain {
         Content(event) => event.timer_clock(),
         TargetBreakRecovery { .. }
         | ReactionPistil(_)
+        | ReactionPistilImpact(_)
         | ReactionScorchTick(_)
         | ReactionScorchRefresh { .. }
         | ReactionNovaDetonate(_)

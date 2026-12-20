@@ -36,8 +36,11 @@ fn nanally_blossom_off_field_b2_enhances_two_continuing_generations_without_taki
     let hits = pistils(&report);
     assert_eq!(hits.len(), 20);
     for (index, hit) in hits.iter().enumerate() {
-        let birth = if index < 10 { 0 } else { 15_000_000 };
-        assert_eq!(hit.time_us, birth + (index as u64 % 10 + 1) * 1_000_000);
+        let birth = if index < 10 { 739_424 } else { 15_100_000 };
+        assert_eq!(
+            hit.time_us,
+            birth + (index as u64 % 10 + 1) * 1_000_000 + 500_000
+        );
         assert_eq!(hit.actor_index, 1); // Mint owns both captured CI600 reactions; Nanally stays off field.
         // Native level80 base9000, Q(CI600)=2, DEF1/2, resistance factor4/5.
         assert_eq!(hit.non_crit_damage, ExactFraction::new(7200, 1).unwrap());
@@ -66,7 +69,7 @@ fn nanally_blossom_locked_or_defeated_provider_keeps_the_base_schedule() {
         assert_eq!(hits.len(), 5);
         assert_eq!(
             hits.iter().map(|hit| hit.time_us).collect::<Vec<_>>(),
-            [2, 4, 6, 8, 10].map(|s| s * 1_000_000)
+            [2, 4, 6, 8, 10].map(|s| 739_424 + s * 1_000_000 + 500_000)
         );
     }
 }
@@ -87,8 +90,8 @@ fn nanally_blossom_provider_defeat_preserves_existing_buds_and_rechecks_new_birt
             .map(|hit| hit.time_us)
             .collect::<Vec<_>>(),
         (1..=10)
-            .map(|s| s * 1_000_000)
-            .chain([17, 19, 21, 23, 25].map(|s| s * 1_000_000))
+            .map(|s| 739_424 + s * 1_000_000 + 500_000)
+            .chain([17, 19, 21, 23, 25].map(|s| s * 1_000_000 + 600_000))
             .collect::<Vec<_>>()
     );
 }
@@ -127,7 +130,7 @@ fn nanally_blossom_profile_combines_with_jiuyuan_bud_count_without_replacing_its
     for second in 1..=10 {
         assert_eq!(
             hits.iter()
-                .filter(|hit| hit.time_us == second * 1_000_000)
+                .filter(|hit| hit.time_us == 739_424 + second * 1_000_000 + 500_000)
                 .count(),
             2
         );

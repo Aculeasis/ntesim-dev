@@ -698,7 +698,7 @@ fn lacrimosa_passive_triggers_only_on_discord_against_an_already_broken_target()
             .unwrap()
             .iter()
             .any(|event| {
-                event["event_kind"] == "target_broken" && event["time_us"] == 1_000_000
+                event["event_kind"] == "target_broken" && event["time_us"] == 1_708_202
             })
     );
     assert!(

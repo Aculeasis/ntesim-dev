@@ -320,13 +320,22 @@ Native report summaries SHALL calculate DPS, retained/granted EPS and gross HPS 
 
 ### Requirement: Reaction-qualified Support Skill entry
 
-An admitted real switch that triggers a qualifying reaction SHALL automatically attempt the incoming character's Support Skill once. Support Skills SHALL have no independent cooldown. Explicit and input-driven switches SHALL use the same rules and spend the outgoing Cycle once on a standard reaction switch. Support readiness SHALL use the same qualification and action guards without changing combat state.
+Qualified explicit and implicit switches SHALL attempt Support once with no independent cooldown. Standard entry SHALL spend outgoing Cycle once. The first original Support hit on the locked target SHALL trigger the [reaction](../../../docs/mechanics/shared/cycles-and-break.md#switch-ownership-blossom-and-hexed) and its observers once if the target survives. Substitute Support SHALL follow the same contact rule. Readiness SHALL check the same guards without changing state.
 
 #### Scenario: Consecutive qualified entries
 - **GIVEN** the party can fund two qualifying reaction switches into the same character less than 15 seconds apart and all switch and action locks permit them
 - **WHEN** both switches are admitted
-- **THEN** each triggers its reaction on its locked target, pays the outgoing Cycle cost once and admits one incoming Support Skill
+- **THEN** each pays the outgoing Cycle cost once and admits one incoming Support Skill
 - **AND** elapsed time since the first Support Skill adds no cooldown gate to the second
+
+#### Scenario: Multiple packets and recipients
+- **WHEN** a paid Support hits its locked target repeatedly and also hits a second dummy
+- **THEN** the first connection on the locked target starts one reaction and its duration
+
+#### Scenario: No Support contact
+- **WHEN** a switch pays for a Support that never connects to the locked target
+- **THEN** no switch reaction, participation buff or reaction count is produced
+- **AND** an ordinary attack or playback cannot trigger it later
 
 #### Scenario: Unqualified entry or same-character switch
 - **GIVEN** a switch cannot trigger a qualifying reaction, or a command selects the actor already on field
@@ -345,7 +354,7 @@ A qualified [free entry](../../../docs/mechanics/characters/lacrimosa/action-dam
 
 #### Scenario: Both payment paths qualify
 - **GIVEN** the incoming actor has a live free entry and the outgoing actor has full Cycle
-- **WHEN** a qualifying switch is admitted
+- **WHEN** a qualifying switch is admitted and its Support connects
 - **THEN** the reaction and Support each occur once, the outgoing pool stays full and any eligible Discord resolves
 
 #### Scenario: Permission has expired or is on cooldown
@@ -689,3 +698,15 @@ Live scripts and replay SHALL resolve each modeled sequential contact at its [ow
 - **WHEN** Shinku switches out immediately after committing her ordinary Skill against two surviving targets
 - **THEN** both receive the three contacts at matching deadlines across targets
 - **AND** each contact grants at most one share of personal energy
+
+### Requirement: Blossom projectile flight
+
+Each original and copied [Blossom](../../../docs/mechanics/shared/cycles-and-break.md#blossom) pistil SHALL travel for 500000 microseconds of Bud activity time after launch. Damage and hit effects SHALL use the preserved source and resolve at impact. Bud cleanup SHALL cancel only future launches.
+
+#### Scenario: The final copy shot outlives its bud
+- **WHEN** a copy fires its last pistil and expires at the same instant
+- **THEN** the last pistil still hits eligible targets 0.5 activity seconds later
+
+#### Scenario: Charge eligibility changes in flight
+- **WHEN** a pistil launches before a target gains Remora and lands while Remora is active
+- **THEN** the active recipient at impact can trigger Charge subject to the existing cooldowns and suppressions

@@ -33,7 +33,7 @@ fn probe_hits(report: &Value) -> Vec<&Value> {
 #[test]
 fn hathor_b2_remora_boosts_allied_ordinary_crit_until_exact_twelve_second_expiry() {
     for element in ["COSMOS", "LAKSHANA", "NATURE", "PSYCHICALLY"] {
-        let req = fixture(&[5_000_000, 11_999_999, 12_000_000], element);
+        let req = fixture(&[5_000_000, 12_749_999, 12_750_000], element);
         let report = run(&req);
         assert_eq!(
             report["execution_completed"], true,
@@ -125,7 +125,7 @@ fn hathor_remora_native_aoe_bonus_is_specific_to_the_status_target() {
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 10);
     for hit in hits {
-        let expected = if hit["target_index"] == 0 {
+        let expected = if hit["target_index"] == 0 && hit["time_us"].as_u64().unwrap() > 633_462 {
             json!("3/10")
         } else {
             json!("1/5")
@@ -136,7 +136,7 @@ fn hathor_remora_native_aoe_bonus_is_specific_to_the_status_target() {
 
 #[test]
 fn hathor_remora_refresh_is_one_status_and_dead_source_cannot_enhance_a_new_generation() {
-    let mut req = fixture(&[15_999_999, 16_000_000], "COSMOS");
+    let mut req = fixture(&[16_633_461, 16_633_462], "COSMOS");
     req.actors[1].initial_cycle = 100;
     req.actions.insert(
         1,

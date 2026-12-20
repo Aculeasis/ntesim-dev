@@ -5,9 +5,9 @@ use crate::simulation::tests::support::switch;
 #[test]
 fn nova_damage_and_removal_have_separate_deadlines_and_keep_the_tag_between_them() {
     for (horizon, overlapping, ends, active) in [
-        (5_050_000, false, 0, 1),
-        (5_100_000, false, 1, 0),
-        (5_100_000, true, 1, 1),
+        (5_758_202, false, 0, 1),
+        (5_808_202, false, 1, 0),
+        (5_808_202, true, 1, 1),
     ] {
         let mut req = request(&[(0, "character:1004", 100, 0), (1, "character:1020", 100, 0)]);
         req.relative_duration_us = horizon;
@@ -25,7 +25,7 @@ fn nova_damage_and_removal_have_separate_deadlines_and_keep_the_tag_between_them
             .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.nova")
             .collect();
         assert_eq!(hits.len(), 1);
-        assert_eq!(hits[0]["time_us"], 5_000_000);
+        assert_eq!(hits[0]["time_us"], 5_708_202);
         let end: Vec<_> = report["trace"]
             .as_array()
             .unwrap()
@@ -34,7 +34,7 @@ fn nova_damage_and_removal_have_separate_deadlines_and_keep_the_tag_between_them
             .collect();
         assert_eq!(end.len(), ends);
         if ends == 1 {
-            assert_eq!(end[0]["time_us"], 5_100_000);
+            assert_eq!(end[0]["time_us"], 5_808_202);
         }
         let statuses = report["final_target_states"][0]["statuses"].as_array();
         assert_eq!(
@@ -54,7 +54,7 @@ fn nova_refresh_after_fired_damage_still_ends_once_without_duplicate_or_stale_cl
         (1, "character:1020", 100, 60),
     ]);
     req.relative_duration_us = 11_000_000;
-    req.actions = vec![switch(0, 1), switch(5_050_000, 0)];
+    req.actions = vec![switch(0, 1), switch(5_658_202, 0)];
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     let hits: Vec<_> = report["hit_receipts"]
         .as_array()
@@ -63,8 +63,8 @@ fn nova_refresh_after_fired_damage_still_ends_once_without_duplicate_or_stale_cl
         .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.nova")
         .collect();
     assert_eq!(hits.len(), 2);
-    assert_eq!(hits[0]["time_us"], 5_000_000);
-    assert_eq!(hits[1]["time_us"], 10_050_000);
+    assert_eq!(hits[0]["time_us"], 5_708_202);
+    assert_eq!(hits[1]["time_us"], 10_758_202);
     let ends: Vec<_> = report["trace"]
         .as_array()
         .unwrap()
@@ -72,7 +72,7 @@ fn nova_refresh_after_fired_damage_still_ends_once_without_duplicate_or_stale_cl
         .filter(|event| event["event_kind"] == "reaction_nova_ended")
         .map(|event| event["time_us"].as_u64().unwrap())
         .collect();
-    assert_eq!(ends, [5_050_000, 10_150_000]);
+    assert_eq!(ends, [5_758_202, 10_858_202]);
 }
 
 #[test]
@@ -92,7 +92,7 @@ fn nova_removal_listeners_follow_settled_damage_and_dead_targets_have_no_end_dam
         .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "GE_Reaction_4_new_1070_Damage")
         .map(|hit| hit["time_us"].as_u64().unwrap())
         .collect();
-    assert_eq!(times, [5_400_000, 5_700_000, 6_000_000]);
+    assert_eq!(times, [5_500_000, 5_800_000, 6_100_000]);
     let origin = &report["autonomous_events"][0];
     assert_eq!(
         origin["trigger"],

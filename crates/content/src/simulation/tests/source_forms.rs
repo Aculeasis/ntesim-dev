@@ -689,7 +689,7 @@ fn source_zankou_scorch_kill_exposes_the_native_r6_interval_and_kindling() {
         wait_until(2);
         if .target.hp || !.zankou.scorch_enhancement.active || .zankou.res.kindling!=1 {let assertion_failure=1/0;}
         let end=.time+.zankou.mods.scorch_enhancement;
-        if end!=60.99 {let assertion_failure=1/0;}
+        if end!=61.920483 {let assertion_failure=1/0;}
         wait(end-.time-0.000001);
         if .zankou.mods.scorch_enhancement!=0.000001 {let assertion_failure=1/0;}
         wait(0.000001);

@@ -94,6 +94,15 @@ pub(super) fn settle(
         identity.resource_multiplier,
         &delivery.metadata,
     )?;
+    if outcome.connected && !playback {
+        super::reactions::on_support_contact(
+            ctx,
+            identity.command_index,
+            identity.actor_index,
+            identity.target_index,
+            original_support.is_some(),
+        )?;
+    }
     effects::after_damage(ctx, &delivery, &outcome)?;
     if !outcome.connected {
         crate::registry::on_zero_periodic_delivery(

@@ -200,8 +200,8 @@ fn hathor_secondary_support_is_qualified_and_keeps_both_packets_and_native_qte_t
                 assert_eq!(hits[1]["time_us"], 1_144_235);
                 assert_eq!(
                     hits[0]["non_crit_damage"],
-                    // Qualified Psyche -> Lakshana Stain adds one20% damage zone.
-                    json!("657/1")
+                    // Only the second hit benefits from Stain.
+                    json!("1095/2")
                 );
                 assert_eq!(hits[1]["non_crit_damage"], json!("6999/5"));
                 r.actions.push(normal(1_703_066));

@@ -78,10 +78,10 @@ fn run(req: &GameScenarioRequest, removal: Option<u64>) -> Value {
 #[test]
 fn chaos_remora_end_preserves_native_eight_atk_and_separate_exact_elapsed_factor() {
     for (enhanced, removal, time, damage) in [
-        (false, None, 5_000_000, 8000),
-        (true, Some(4_000_000), 4_000_000, 8000),
-        (true, Some(10_000_000), 10_000_000, 26000),
-        (true, None, 12_000_000, 32000),
+        (false, None, 5_704_643, 8000),
+        (true, Some(4_704_643), 4_704_643, 8000),
+        (true, Some(10_704_643), 10_704_643, 26000),
+        (true, None, 12_704_643, 32000),
     ] {
         let req = request(enhanced);
         let report = run(&req, removal);
@@ -153,7 +153,7 @@ fn chaos_remora_refresh_replaces_elapsed_without_explosion_and_preserves_off_fie
     let report = run(&req, None);
     let packets = hits(&report);
     assert_eq!(packets.len(), 1);
-    assert_eq!(packets[0]["time_us"], 16_000_000);
+    assert_eq!(packets[0]["time_us"], 16_750_000);
     assert_eq!(packets[0]["non_crit_damage"], json!("32000/1"));
     assert_eq!(packets[0]["actor_index"], 1);
     assert_eq!(
@@ -162,7 +162,7 @@ fn chaos_remora_refresh_replaces_elapsed_without_explosion_and_preserves_off_fie
     );
     let mut req = request(false);
     req.actions.push(swap(2_000_000, 0)); // After native QTE recovery; no Cycle to refresh Remora.
-    assert_eq!(hits(&run(&req, None))[0]["time_us"], 5_000_000);
+    assert_eq!(hits(&run(&req, None))[0]["time_us"], 5_704_643);
 }
 
 #[test]
@@ -193,7 +193,10 @@ fn chaos_remora_uses_live_warrant_b4_bonus_and_misses_grant_no_resources() {
         target.resistance = crate::formula::Ratio::one();
     }
     let report = run(&req, None);
-    assert_eq!(hits(&report)[0]["applied_hp_loss"], 0);
+    assert!(
+        hits(&report).is_empty(),
+        "a missed Support cannot apply Remora"
+    );
     assert_eq!(report["final_actor_states"][1]["energy"], 0);
 }
 
@@ -237,7 +240,9 @@ fn chaos_remora_samples_live_atk_after_its_real_listener_was_armed() {
     let limits = ExecutionLimits::default();
     let packets = crate::simulation::validation::validate_and_resolve(&req, &limits).unwrap();
     let mut execution = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
-    execution.advance_to(&req, &limits, &packets, 0).unwrap();
+    execution
+        .advance_to(&req, &limits, &packets, 704_643)
+        .unwrap();
     assert!(
         !execution.state.actors[1]
             .character
@@ -326,11 +331,11 @@ fn chaos_remora_expiry_preserves_the_latest_application_parent() {
     use crate::simulation::tests::support::{assert_completed_source, run_source};
 
     let result = run_source(
-        "options duration=13;
+        "options duration=14;
         chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         elyms char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active chaos;
-        elyms swap; wait(13);",
+        elyms swap; wait(14);",
     );
     assert_completed_source(&result);
     let events = &result.report.autonomous_events;
@@ -347,11 +352,11 @@ fn chaos_remora_expiry_preserves_the_latest_application_parent() {
         packets,
         [
             (
-                5_000_000,
+                5_747_546,
                 GameCausalTrigger::FieldEntry { command_index: 0 }
             ),
             (
-                12_500_000,
+                13_247_546,
                 GameCausalTrigger::OwnerDeadline {
                     autonomous_event_index: enhancement
                 }

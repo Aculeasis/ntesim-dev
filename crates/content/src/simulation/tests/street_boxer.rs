@@ -86,7 +86,7 @@ fn street_boxer_team_stain_and_remora_refresh_living_off_field_wearers_only() {
             assert_eq!(window["owner_actor"], owner);
             assert_eq!(window["stacks"], 1);
             assert_eq!(window["recipient"]["type"], "self_actor");
-            assert_eq!(window["duration"]["expires_at_us"], 23_000_000);
+            assert_eq!(window["duration"]["expires_at_us"], 23_633_462);
         }
         let hit = report["hit_receipts"]
             .as_array()
@@ -117,7 +117,7 @@ fn street_boxer_team_stain_and_remora_refresh_living_off_field_wearers_only() {
 
 #[test]
 fn street_boxer_adds_the_frozen_powered_bonus_until_exact_expiry() {
-    let mut req = reaction_fixture("character:1042", &[22_999_999, 23_000_000]);
+    let mut req = reaction_fixture("character:1042", &[23_633_461, 23_633_462]);
     let report = run(&req);
     let hit_rates: Vec<_> = report["hit_receipts"]
         .as_array()
@@ -149,7 +149,7 @@ fn street_boxer_adds_the_frozen_powered_bonus_until_exact_expiry() {
 
 #[test]
 fn street_boxer_compiled_baseline_is_only_counted_once_during_the_window() {
-    let mut req = reaction_fixture("character:1042", &[22_999_999, 23_000_000]);
+    let mut req = reaction_fixture("character:1042", &[23_633_461, 23_633_462]);
     for actor in &mut req.actors {
         for proc in &mut actor.gear_procs {
             if let GearProcConfig::StreetBoxerCrit {

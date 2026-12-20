@@ -49,7 +49,7 @@ fn fadia_nova_extraction_waits_for_the_last_natural_expiry() {
             .filter(|change| change["cause"] == "transfer")
             .map(|change| change["time_us"].as_u64().unwrap())
             .collect();
-        assert_eq!(times, [7_100_000; 3]);
+        assert_eq!(times, [7_785_983; 3]);
     }
 }
 

@@ -91,7 +91,7 @@ fn nanally_fair_duel_uses_normal_talent_and_keeps_both_real_parents_across_two_c
         assert_eq!(hits.len(), 10);
         let times = [2, 4, 6, 8, 10, 22, 24, 26, 28, 30];
         for (hit, time) in hits.iter().zip(times) {
-            assert_eq!(hit["time_us"], time * 1_000_000);
+            assert_eq!(hit["time_us"], time * 1_000_000 + 166_410);
             // Normal8 Fair Duel1.028, ATK1000, mitigation1/2. Skill1/Burst10 do not select its curve.
             assert_eq!(hit["non_crit_damage"], json!("514/1"));
             assert!(hit["command_index"].is_null());
@@ -197,8 +197,8 @@ fn nanally_fair_duel_can_trigger_a3_without_recursion_or_shared_guard() {
             .iter()
             .filter(|hit| crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == crate::characters::nanally::authority::PACKET)
             .collect::<Vec<_>>();
-        // Skill1.4001; own one-second Pistils3..10, or foreign Fair Duel4/6/8/10.
-        assert_eq!(a3.len(), if foreign { 5 } else { 9 });
+        // The first eligible own pistil now arrives at 3.166410 s. All nine remaining shots can proc.
+        assert_eq!(a3.len(), if foreign { 5 } else { 10 });
         for hit in a3 {
             assert_eq!(hit["non_crit_damage"], json!("250/1"));
         }
@@ -279,14 +279,14 @@ fn nanally_fair_duel_two_second_guard_coalesces_overlapping_buds() {
         ),
     ];
     let report = run(&req);
-    // Buds born1.5/3s interleave. Authority starts7.029917, so7s is ineligible;
-    // after7.5s the independent2s guard coalesces the intervening emissions.
+    // The first eligible impact after Authority starts at 7.029917 s
+    // starts the two-second guard against the intervening hits.
     assert_eq!(
         fair(&report)
             .iter()
             .map(|hit| hit["time_us"].as_u64().unwrap())
             .collect::<Vec<_>>(),
-        [7_500_000, 9_500_000, 11_500_000]
+        [7_366_410, 9_366_410, 11_366_410, 13_366_410]
     );
 }
 
@@ -296,7 +296,7 @@ fn nanally_fair_duel_fatal_cycle_captures_lowest_surviving_recipient() {
     let mut second = req.targets[0].clone();
     second.target_index = 1;
     req.targets.push(second);
-    req.targets[0].hp_current = 10000; // Support1714 + Pistil4500 + five Skill500 leaves1286.
+    req.targets[0].hp_current = 8000; // The first eligible impact must defeat target zero.
     req.targets[0].hp_max = 10000;
     let report = run(&req);
     let hits = fair(&report);
