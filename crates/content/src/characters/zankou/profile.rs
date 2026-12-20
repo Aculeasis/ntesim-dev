@@ -55,10 +55,11 @@ const H8: &[Hit] = &[
     ("GE_Player_Zankou_MagicMelee4_Damage", 114984),
     ("GE_Player_Zankou_MagicMelee4_1_Damage", 623714),
 ];
+const LAST_LIGHT_HIT_US: u64 = 309_436;
 const H9: &[Hit] = &[
     ("GE_Player_Zankou_Branch1_Damage", 50454),
     ("GE_Player_Zankou_Branch2_Damage", 179547),
-    ("GE_Player_Zankou_Branch1_Damage", 309436),
+    ("GE_Player_Zankou_Branch1_Damage", LAST_LIGHT_HIT_US),
     ("GE_Player_Zankou_Branch3_Damage", 850204),
 ];
 const H10: &[Hit] = &[
@@ -122,7 +123,7 @@ pub(crate) fn skill(kind: Kind) -> u64 {
         Kind::Normal(true, 1) => 616365,
         Kind::Normal(true, 2) => 941312,
         Kind::Normal(true, 3) => 892160,
-        Kind::Held(false) => 1041360,
+        Kind::Held(false) => LAST_LIGHT_HIT_US,
         Kind::Held(true) => 1430433,
         Kind::Plunge(landing) => landing + 281249,
         Kind::Riposte => 0,
@@ -143,6 +144,13 @@ pub(crate) fn skill(kind: Kind) -> u64 {
         Kind::Burst(variant) => variant.recovery(),
         Kind::Skill(variant) => variant.recovery(),
         Kind::Normal(..) => unreachable!("Zankou stage outside its finite chain"),
+    }
+}
+pub(crate) fn held_start(kind: Kind) -> u64 {
+    match kind {
+        // Provisional commitment after Normal1's ordinary Skill window opens.
+        Kind::Normal(false, 0) => 500_000,
+        _ => next_normal(kind),
     }
 }
 pub(crate) fn next_normal(kind: Kind) -> u64 {

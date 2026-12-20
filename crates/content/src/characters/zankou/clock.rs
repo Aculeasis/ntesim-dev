@@ -266,7 +266,7 @@ pub(crate) fn recovery(
                 now,
             ) =>
         {
-            super::profile::next_normal(action.kind)
+            super::profile::held_start(action.kind)
         }
         "GA_Zankou_Melee" if request.uses_source_timing() => match action.kind {
             Kind::Normal(magic, _) | Kind::Held(magic)

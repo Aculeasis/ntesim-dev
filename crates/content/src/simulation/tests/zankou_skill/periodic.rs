@@ -88,12 +88,12 @@ fn qualifying_illusion_spread_caps_both_independent_trains_and_preserves_vile_as
         report["halt_diagnostic"]
     );
     let ticks = packets(&report, "GE_Player_Zankou_DotUltraDamage");
-    // Both cinematics retain the original phase. The short Hunt modifier
-    // expires before the second tick. Spreading doubles stacks without
+    // Both cinematics retain the original phase. The held attack keeps Hunt
+    // through the second tick. Spreading doubles stacks without
     // restarting the next tick's remaining 99,105us.
     assert_eq!(ticks[0]["time_us"], 24_845_713);
     assert_eq!(ticks[0]["non_crit_damage"], "375/4");
-    assert_eq!(ticks[1]["non_crit_damage"], "75/1");
+    assert_eq!(ticks[1]["non_crit_damage"], "375/4");
     assert_eq!(ticks[2]["time_us"], 26_845_713);
     assert_eq!(ticks[2]["non_crit_damage"], "75/1");
     assert_eq!(ticks[3]["time_us"], 27_845_713);

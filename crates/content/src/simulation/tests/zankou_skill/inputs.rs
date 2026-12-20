@@ -160,7 +160,7 @@ fn one_held_input_starts_the_next_normal_in_both_forms() {
         .unwrap()
     };
     for (prefix, opener, branch, branch_us) in [
-        ("", "Melee1", "Branch1", 375_551),
+        ("", "Melee1", "Branch1", 500_000),
         ("zankou attack;", "Melee2", "Branch1", 868_529),
         ("zankou skill;", "MagicMelee1", "MagicBranch1", 1_306_616),
         (
@@ -342,7 +342,7 @@ fn held_attacks_continue_the_chain_until_the_two_second_idle_boundary() {
             "",
             "GE_Player_Zankou_Melee5_Damage",
             "GE_Player_Zankou_Melee1_Damage",
-            1_436_905,
+            1_561_354,
         ),
         (
             "zankou skill;",

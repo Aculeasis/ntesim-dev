@@ -843,9 +843,9 @@ fn automatic_offense_protects_the_last_contact_but_exact_native_gates_allow_clip
 fn exact_press_can_interrupt_either_stage_of_one_held_input() {
     for (offset, stage, opener_hits, held_hits) in [
         (300_000, 1, 1, 0),
-        (375_550, 1, 2, 0),
-        (375_551, 2, 2, 0),
-        (490_000, 2, 2, 1),
+        (499_999, 1, 2, 0),
+        (500_000, 2, 2, 0),
+        (550_454, 2, 2, 1),
     ] {
         let result = run(&format!(
             "options stop=victory crit=fixed;
@@ -866,24 +866,51 @@ fn exact_press_can_interrupt_either_stage_of_one_held_input() {
 }
 
 #[test]
-fn held_branch_enhances_an_exact_skill_before_the_old_full_recovery_route() {
-    let result = run("options stop=victory crit=fixed;
-        zankou char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-        target hp=1000000000 def=0 resist%=0; active zankou;
-        zankou attack[hold=200ms]; zankou skill[after=1550ms]; wait(3);");
-    completed(&result);
-    assert_eq!(result.request.actions[1].timestamp_us(), 375_551);
-    assert_eq!(result.request.actions[2].timestamp_us(), 1_550_000);
-    assert!(result.report.hit_receipts.iter().any(|hit| {
-        hit.command_index == Some(2)
-            && result
-                .report
-                .hit_metadata(hit)
-                .unwrap()
-                .packet
-                .damage_effect_id
-                == "GE_Player_Zankou_Skill1_Damage"
-    }));
+fn zankou_held_skill_uses_the_current_stage_and_protects_automatic_contacts() {
+    let cast = |timing: &str| {
+        run(&format!(
+            "options stop=victory crit=fixed;
+            zankou char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            target hp=1000000000 def=0 resist%=0; active zankou;
+            zankou attack[hold=200ms]; zankou skill{timing}; wait(3);"
+        ))
+    };
+    for (timing, at, branch_hits) in [
+        ("[after=483333us]", 483_333, 0),
+        ("[after=499999us]", 499_999, 0),
+        ("[after=809436us]", 809_436, 3),
+        ("[after=833333us]", 833_333, 3),
+        ("[after=1350203us]", 1_350_203, 3),
+        ("", 1_350_204, 4),
+        ("[after=1550ms]", 1_550_000, 4),
+    ] {
+        let result = cast(timing);
+        completed(&result);
+        assert_eq!(contacts(&result, 0), 2);
+        let (skill, effect) = if branch_hits == 0 {
+            (1, "GE_Player_Zankou_Skill2_Damage")
+        } else {
+            assert_eq!(result.request.actions[1].timestamp_us(), 500_000);
+            assert_eq!(contacts(&result, 1), branch_hits);
+            (2, "GE_Player_Zankou_Skill1_Damage")
+        };
+        assert_eq!(result.request.actions[skill].timestamp_us(), at);
+        assert!(result.report.hit_receipts.iter().any(|hit| {
+            hit.command_index == Some(skill)
+                && result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == effect
+        }));
+    }
+    for timing in ["[after=483051us]", "[after=500ms]", "[after=809435us]"] {
+        let result = cast(timing);
+        assert!(!result.report.execution_completed);
+        assert!(result.diagnostic.unwrap().message.contains("Input locked"));
+    }
 }
 
 #[test]

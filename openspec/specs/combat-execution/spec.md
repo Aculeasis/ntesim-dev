@@ -749,6 +749,18 @@ A qualifying original Support hit on the locked target SHALL use [Diabolos](../.
 - **WHEN** a qualifying hold reaches its branch gate before a scheduled Skill
 - **THEN** the second stage begins at the branch gate and the Skill checks that stage's own permission
 
+#### Scenario: Ordinary entry before branch commitment
+- **WHEN** a fresh held Reality Normal is followed by a ready Skill at 483333 µs
+- **THEN** the two opening contacts land and ordinary entry replaces the pending branch
+
+#### Scenario: Enhanced entry before the heavy strike
+- **WHEN** a fresh held Reality Normal is followed by a ready Skill at 833333 µs
+- **THEN** the three light branch contacts land and enhanced entry interrupts the heavy strike
+
+#### Scenario: Automatic entry preserves the heavy strike
+- **WHEN** a ready Skill automatically follows a held Reality Normal
+- **THEN** the heavy strike lands before enhanced entry replaces the held attack
+
 ### Requirement: Good Boy upgrade on attempted Suppress
 
 [Good Boy](../../../docs/mechanics/weapons/good-boy/passive.md) SHALL upgrade its live team ATK bonus once after the wearer's Sakiri Ultimate attempts Suppress on a surviving target, including an immune target. The original 20 World second deadline SHALL remain unchanged.
