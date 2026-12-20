@@ -190,7 +190,7 @@ Source inputs use the same clocks and owner rules from initialization, including
 fallback with authored Normal/entry holds. A hold opens Branch only when its
 declared duration strictly exceeds the source lower bound of the reached
 stage:1.3 s for Melee1,0.5 s for Melee2/3,0.9 s for Melee4,0.6 s for Melee5 and
-0.5 s for the automatic entry Normal. That lower bound is the causal gate. At
+0.5 s for the [entry Normal](../../shared/actor-lifecycle.md#automatic-normal-on-entry). That lower bound is the causal gate. At
 the gate, contacts of the interrupted stage that have not yet been delivered
 are cancelled while already delivered contacts remain. The Branch lock starts
 at admission, extends the owner lock to the gate when ordinary recovery ends

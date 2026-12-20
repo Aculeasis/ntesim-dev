@@ -122,6 +122,29 @@ The Rust action and field services execute switches and Support Skills through t
 
 The DSL submits ordinary inputs and exposes read-only queries such as `.support.ready`. Support admission belongs to the engine.
 
+### Automatic Normal on entry
+
+**Observed in game.** If you switch near a target before a Normal, Dodge, Skill or Ultimate animation ends, the incoming character may perform the first Normal automatically. The outgoing [Skill can keep hitting](action-timing.md#redirect-skill-swaps). The exact cutoff for triggering the entry attack is unknown.
+
+No extra Normal was visible when a Support Skill (QTE) triggered. With a charge and a target, [Daffodil's Phantom Step](../characters/daffodil/action-damage.md#executable-phantom-step-and-qualified-support-parry) has its own entry attack. Whether it always replaces the ordinary Normal remains unconfirmed.
+
+**Early inputs.** In 120 FPS recordings, Daffodil's slash appeared about 350 ms after the HUD switched to her HP bar. A ready Skill pressed 150 ms after that change started without a separate visible slash. With Skill still on cooldown, a press at 158 ms left the slash intact. Lacrimosa and Haniel also went straight into ready Skills. These trials suggest that a Skill can replace a pending attack. They leave cancellation after the swing begins unresolved. An immediate Ultimate or Dodge may also prevent the attack, but neither has been verified.
+
+**Client timing.** The client separates arrival (`Appear`) from the attack (`AppearMelee`). For example, `GA_Daffodill_Appear` uses `JumpSection_AutoAttackTarget` to enter `GA_Daffodill_Melee`. The attack uses the first Normal's damage event and can chain into Normal 2. In `Daffodill_Appear`, Skill is available from the start. In `Daffodill_AppearMelee`, the hit occurs at 186 ms and Skill opens at 283 ms. Both offsets are relative to the start of the attack section. The time from the switch to that section is unknown.
+
+**Why the simulator omits this attack.** Most preset rotations immediately use a Skill or Ultimate after switching, or already request a Normal. That leaves little room for an extra hit. It would mainly help during a pause after switching, for example while waiting for a cooldown. Guessing when the attack starts could award unearned damage, Energy or Cycle, advance the combo or delay the next input.
+
+To use a gap, [request the attack explicitly](../../NTE_DSL.md#aim-and-switching). Assuming no QTE or Phantom Step, this rotation gives Daffodil one Normal before her Skill.
+
+```nte
+sakiri skill;
+daffodil swap;
+daffodil attack;
+daffodil skill;
+```
+
+The manual attack can have different timing. If the rotation already includes a delay, account for the attack's duration when setting the [next press](../../NTE_DSL.md#input-windows).
+
 ## 6. CLI execution and independent verification
 
 See the [runbook examples](../../RUNBOOK.md#structured-research-examples) for native invocation.

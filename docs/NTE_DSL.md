@@ -277,6 +277,7 @@ In aim mode each `attack` fires one aimed shot. Another `special`, a successful 
 - Both explicit and implicit switches check the incoming character at the press, after `swap_delay`. An early return stops the run. Use `delay(...)` before the switch to adjust its timing.
 - An explicit `swap` to the character already on field stops the run with an error at the attempted press. To switch only when needed, use `if !.mint.onfield { mint swap; }`. To let time pass, use `wait(200ms);` with the desired duration.
 - A qualifying switch automatically triggers a Support Skill. Use `.mint.support.ready` to check for it. An explicit `swap` makes it possible to evaluate the new state before choosing the next input.
+- The simulator skips the automatic Normal that can occur in game when switching mid-animation. Use `daffodil swap; daffodil attack;` to request a hit during a gap in the rotation.
 - `target=t1` takes a bare dummy ID. An explicit ID stays selected and must exist even in an unused branch. Area attacks can still hit other eligible targets.
 - Without `target`, each press aims at the first living dummy in declaration order after input delay. Switches and repeated attacks select again each time. Already locked hits keep their target. When no dummy survives, combat ends.
 - `mint swap[target=t1];` aims the switch, including eligible Support and Cycle effects. `mint attack[target=t1];` aims the attack following any implicit switch. An aim choice does not change the default for later inputs.
@@ -310,7 +311,7 @@ Omit `hold` for an ordinary press. A duration is a player choice in seconds. The
 | Chiz | `attack` is a Normal, `attack[hold=0]` is tap Barren and `attack[hold=200ms]` can continue a Normal into held Barren. `skill[hold=10s,stocks=3]` reserves the third stock for Full. |
 | Daffodil | Even `attack[hold=0]` selects the held Normal. A Front Dodge can suspend a Normal, while a Back Dodge cancels it. |
 | Chaos | Use `attack[hold=1s]` for a neutral Verdict. Shorter positive holds require a valid combo or continuation window. |
-| Haniel | `attack[hold=200ms]` selects Cannon. Shorter holds are taps. A positive idle such as `wait(1us);` clears a queued entry Normal. |
+| Haniel | `attack[hold=200ms]` selects Cannon. Shorter holds are taps. |
 | Exe | `attack[hold=50ms]` during a Normal's hold window can trigger Network Penetration. |
 | Hathor | `attack[hold=1.5s,launchable=false,landing=3s,height_bonus%=0.5]` selects the falling route. Use an explicit stamina profile. |
 | Zankou | `zankou attack[hold=200ms], skill;` requests enhanced entry from Reality. Both Ultimate variants use `burst`. |
