@@ -83,6 +83,16 @@ ${actor} attack;
 } finally {
   rmSync(work, { recursive: true, force: true });
 }
+const timedSource = `options stop=victory input_delay=60ms;
+  nanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+  target hp=100000000 def=0 resist%=0; active nanally;
+  nanally skill, burst[after=500ms];`;
+assert.deepEqual(universal.invoke('validate_source', { source: timedSource }).data, []);
+const timed = universal.invoke('run_script', { source: timedSource }).data.execution;
+assert.equal(timed.occurrences[1].after_us, 500_000);
+assert.equal(timed.occurrences[1].started_us, 500_000);
+assert.deepEqual(timed.report, typed.simulateGame(timed.request));
+
 for (const fixture of nativeSourceFixtures) {
   const livePath = new URL(`../../presets/native/${fixture}.nte`, import.meta.url);
   const liveSource = readFileSync(livePath, 'utf8');

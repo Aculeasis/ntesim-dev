@@ -110,7 +110,7 @@ export async function portableReportAcceptance(page, root, output) {
     haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
     target hp=1000000000 def=0 resist%=0; active hotori;
     repeat 2 { wait(20); hotori burst;
-      while .hotori.time_stop.active { hotori attack[window=attack]; } }
+      while .hotori.time_stop.active { hotori attack; } }
     wait(120);`;
   await source(page, text);
   await page.locator("#run-btn").click();

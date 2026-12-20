@@ -316,7 +316,7 @@ fn source_clock_explicit_wait_drains_burst_and_retains_valid_time_stop_at_bounda
     let window = run(
         "duration=5.1",
         100_000_000,
-        "hotori burst; hotori attack[window=attack]; wait(30);",
+        "hotori burst; hotori attack; wait(30);",
     );
     assert!(window.report.success && window.report.execution_completed);
     assert_eq!(window.report.relative_elapsed_us, 5_100_000);

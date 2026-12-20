@@ -37,6 +37,7 @@ pub(crate) fn leave_field(
     continuing: bool,
 ) -> Result<(), String> {
     let runtime = &mut state.actors[actor];
+    runtime.interruptible_cast = false;
     if continuing {
         // A second departure can still belong to the same cast.
         let context = runtime

@@ -6,31 +6,6 @@ use super::{
     validation::Diagnostic,
 };
 
-pub(crate) fn window_name(name: &str) -> Result<crate::simulation::SourceActionWindow, String> {
-    use crate::simulation::SourceActionWindow;
-    match name {
-        "attack" => Ok(SourceActionWindow::Attack),
-        "hold" => Ok(SourceActionWindow::Hold),
-        "jump" => Ok(SourceActionWindow::Jump),
-        "dash" => Ok(SourceActionWindow::Dash),
-        "skill" => Err(
-            "window=skill was removed. Write the intended Skill or Ultimate as the next action."
-                .into(),
-        ),
-        "swap" => Ok(SourceActionWindow::Swap),
-        _ => Err("window requires attack, hold, jump, dash or swap.".into()),
-    }
-}
-
-pub(crate) fn window(
-    expression: &super::Expression,
-) -> Result<crate::simulation::SourceActionWindow, String> {
-    let super::ExpressionKind::Identifier(name) = &expression.kind else {
-        return Err("window requires a static input-kind identifier.".into());
-    };
-    window_name(name)
-}
-
 fn target_index(index: u64, target_count: usize) -> Result<usize, String> {
     if index < target_count as u64
         && let Ok(target) = usize::try_from(index)

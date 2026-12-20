@@ -15,7 +15,6 @@ impl ActionPolicy for Kit {
                 "Blackbird dodge requires an explicit combat stamina profile",
             ),
             back_dash: true,
-            hold_window: true,
             ..Default::default()
         }
     }
@@ -53,6 +52,9 @@ impl ActionPolicy for Kit {
         _now: u64,
     ) -> Result<(), String> {
         super::skill::validate_ability(request, actor, ability)
+    }
+    fn producer_release(&self, actor: &ActorRuntime) -> Option<u64> {
+        super::clock::producer_release(actor)
     }
     fn recovery_lock_override(
         &self,

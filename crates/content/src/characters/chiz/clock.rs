@@ -154,6 +154,23 @@ fn project(
     Ok(())
 }
 
+fn spawn_progress(kind: Kind) -> Option<u64> {
+    match kind {
+        Kind::Normal(3) => Some(profile::HITS[3][0]),
+        Kind::Burst => Some(2_346_949),
+        _ => None,
+    }
+}
+
+pub(super) fn producer_release(actor: &ActorRuntime) -> Option<u64> {
+    let crate::characters::RuntimeState::Chiz(state) = &actor.character else {
+        return None;
+    };
+    let clock = state.clock.as_ref()?;
+    let action = clock.action.as_ref()?;
+    deadline(clock, action, spawn_progress(action.kind)?).ok()
+}
+
 pub(crate) fn stop(
     actor: &mut ActorRuntime,
     queue: &mut BinaryHeap,
@@ -164,11 +181,7 @@ pub(crate) fn stop(
     {
         // Reached Normal4 and Burst producers survive a living field exit
         // or montage replacement. Defeat removes their future owner pulses.
-        let spawn = match action.kind {
-            Kind::Normal(3) => Some(profile::HITS[3][0]),
-            Kind::Burst => Some(2_346_949),
-            _ => None,
-        };
+        let spawn = spawn_progress(action.kind);
         let released = actor.hp > 0
             && spawn
                 .map(|progress| deadline(clock, &action, progress))

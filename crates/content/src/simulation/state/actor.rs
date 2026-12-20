@@ -15,6 +15,8 @@ pub(crate) struct ActorRuntime {
     pub(crate) cycle_ledger: crate::simulation::cycle::Ledger,
     pub(crate) locked_until_us: u64,
     pub(crate) action_clock: Option<ntesim_core::kernel::timing::ClockDomain>,
+    /// Only the current on-field attack or Skill can be cut short by an Ultimate.
+    pub(crate) interruptible_cast: bool,
     pub(crate) redirect_cast: Option<usize>,
     pub(crate) world_time_us: u64,
     /// Absolute return deadline. Cinematics and Time Stop do not extend it.

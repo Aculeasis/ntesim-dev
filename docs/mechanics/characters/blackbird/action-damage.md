@@ -136,7 +136,7 @@ The October player `BlackBird_Melee1..4` and `Blackbird_Evolve_Melee1..4` JumpSe
 
 The [ordinary/evolved window script](../../../../examples/blackbird-input-windows.nte)
 reaches unfinished-montage Roostcall, Bestowed Grace and Tidings through
-`window=hold` and ordinary `attack[hold=200ms]`. The native selector retains
+ordinary `attack[hold=200ms]`. The native selector retains
 its stage/form conditions, hold lead-in and cancellation gates; source copies
 no timing constants. Native Jump, Skill and paid Dodge/Riposte use their own
 windows. Existing owned frame/cost tests remain authoritative.
@@ -146,8 +146,7 @@ Roostcall contact, stage 3 Jump at 1977027 µs after only prior hitlag, committe
 Normal2 extras after replacement, and six spawned Normal5 packets after Jump
 even when all targets are immune. Two ordinary and two evolved branch cycles
 retain continuing state, source artifacts, completion metadata and full native
-replay. A window alone changes no native damage/RNG result; a following tap
-still fails at its real recovery boundary.
+replay. An exact early tap still has to pass its native recovery check.
 
 ## Relative combat timer binding
 

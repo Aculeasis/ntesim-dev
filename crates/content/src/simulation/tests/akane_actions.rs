@@ -6,14 +6,13 @@ use crate::simulation::tests::support::run_script;
 use crate::simulation::tests::support::json_hits as hits;
 
 #[test]
-fn akane_plain_skill_into_burst_respects_rotation_timing() {
+fn akane_plain_skill_into_burst_respects_waits_and_delays() {
     for (options, followup, expected_us) in [
         ("", "akane burst;", 908_030),
-        ("rotation_timing=normal", "akane burst;", 908_030),
-        ("rotation_timing=full_recovery", "akane burst;", 1_498_994),
+        ("", "wait(0); akane burst;", 1_498_994),
         (
-            "rotation_timing=full_recovery input_delay=20ms",
-            "if .time>1 { delay(5ms); akane burst; }",
+            "input_delay=20ms",
+            "wait(0); if .time>1 { delay(5ms); akane burst; }",
             1_523_994,
         ),
     ] {
@@ -79,7 +78,7 @@ fn akane_normal_chain_hitstop_cancel_and_melee4_contact_project_exact_times() {
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
-         akane attack[window=jump];\n\
+         akane attack;\n\
          akane jump;\n",
     );
     assert!(
@@ -167,7 +166,8 @@ fn akane_directional_dodge_binds_melee_pre_and_critical_riposte() {
 #[test]
 fn akane_riposte_skill_and_jump_can_cancel_before_contact() {
     for (followup, followup_us, riposte_connects) in [
-        ("skill", 250_000, false),
+        ("skill", 501_899, true),
+        ("skill[after=0ms]", 250_000, false),
         ("jump", 250_000, false),
         ("burst", 902_000, true),
     ] {
@@ -198,67 +198,61 @@ fn akane_riposte_skill_and_jump_can_cancel_before_contact() {
 
 #[test]
 fn akane_stage_two_jump_waits_for_cinematic_release() {
-    for burst in ["burst", "burst[window=jump]"] {
-        let result = run_script(&format!(
-            "options stop=victory iteration=1 crit=random;\n\
+    let result = run_script(
+        "options stop=victory iteration=1 crit=random;\n\
          akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane burst; wait(5);\n\
          let before = .time;\n\
-         akane {burst}; akane jump;\n\
-         if .time != before {{ let fail = 1 / 0; }}\n\
+         akane burst; akane jump;\n\
+         if .time != before { let fail = 1 / 0; }\n\
          akane skill;\n",
-        ));
-        assert!(result.report.execution_completed, "{:?}", result.diagnostic);
-        let jump = result
-            .report
-            .trace
-            .iter()
-            .find(|event| event.event_kind == "jump")
-            .unwrap();
-        let json = serde_json::to_value(&result.report).unwrap();
-        let stage_two_hit = hits(&json)
-            .into_iter()
-            .find(|hit| hit["damage_effect_id"] == "GE_Player_Akane_UltraSkill2_Damage")
-            .unwrap();
-        let cast_start = stage_two_hit["time_us"].as_u64().unwrap() - 948_097;
-        assert_eq!(jump.time_us, cast_start + 1_547_001);
-        assert_eq!(
-            result.request.actions.last().unwrap().timestamp_us(),
-            jump.time_us
-        );
+    );
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    let jump = result
+        .report
+        .trace
+        .iter()
+        .find(|event| event.event_kind == "jump")
+        .unwrap();
+    let json = serde_json::to_value(&result.report).unwrap();
+    let stage_two_hit = hits(&json)
+        .into_iter()
+        .find(|hit| hit["damage_effect_id"] == "GE_Player_Akane_UltraSkill2_Damage")
+        .unwrap();
+    let cast_start = stage_two_hit["time_us"].as_u64().unwrap() - 948_097;
+    assert_eq!(jump.time_us, cast_start + 1_547_001);
+    assert_eq!(
+        result.request.actions.last().unwrap().timestamp_us(),
+        jump.time_us
+    );
 
-        if burst == "burst" {
-            let mut scheduled = result.request.clone();
-            scheduled.action_admission_order =
-                crate::simulation::GameActionAdmissionOrder::Scheduled;
-            scheduled.input_time_contexts.clear();
-            scheduled.source_exhausted = false;
-            let jump_index = scheduled
-                .actions
-                .iter()
-                .position(|action| {
-                    matches!(
-                        action,
-                        crate::simulation::GameActionCommand::PlayerInput {
-                            input: crate::simulation::PlayerInput::Jump,
-                            ..
-                        }
-                    )
-                })
-                .unwrap();
-            scheduled.actions[jump_index].set_timestamp_us(cast_start + 1_526_601);
-            let replay =
-                crate::simulation::run_game_scenario_report(&scheduled, &Default::default())
-                    .unwrap();
-            assert!(matches!(
-                replay.rejected_action.unwrap().reason,
-                crate::simulation::GameAdmissionReason::Recovery { until_us }
-                    if until_us == cast_start + 1_547_001
-            ));
-        }
-    }
+    let mut scheduled = result.request.clone();
+    scheduled.action_admission_order = crate::simulation::GameActionAdmissionOrder::Scheduled;
+    scheduled.input_time_contexts.clear();
+    scheduled.source_exhausted = false;
+    let jump_index = scheduled
+        .actions
+        .iter()
+        .position(|action| {
+            matches!(
+                action,
+                crate::simulation::GameActionCommand::PlayerInput {
+                    input: crate::simulation::PlayerInput::Jump,
+                    ..
+                }
+            )
+        })
+        .unwrap();
+    scheduled.actions[jump_index].set_timestamp_us(cast_start + 1_526_601);
+    let replay =
+        crate::simulation::run_game_scenario_report(&scheduled, &Default::default()).unwrap();
+    assert!(matches!(
+        replay.rejected_action.unwrap().reason,
+        crate::simulation::GameAdmissionReason::Recovery { until_us }
+            if until_us == cast_start + 1_547_001
+    ));
 }
 
 #[test]

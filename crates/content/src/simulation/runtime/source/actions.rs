@@ -6,7 +6,7 @@ use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 
 #[derive(Clone, Default)]
 pub(crate) struct Parameters {
-    pub(crate) window: Option<crate::simulation::SourceActionWindow>,
+    pub(crate) after_us: Option<u64>,
     pub(crate) target: Option<usize>,
     pub(crate) critical: bool,
     pub(crate) approach: bool,
@@ -70,7 +70,6 @@ pub(super) fn validate_actions(
                             )
                             .map_err(|message| failure(message, &expression.loc))?;
                         }
-                        validate_window(action, &owner.actor.character_id)?;
                         validate_parry(action, &owner.actor.character_id)?;
                         for name in [action.action.as_str(), "swap"] {
                             required.insert((actor_index, name));
@@ -105,19 +104,6 @@ pub(super) fn validate_actions(
     Ok(required)
 }
 
-fn validate_window(
-    action: &crate::dsl::ActionInvocation,
-    character: &str,
-) -> Result<(), Diagnostic> {
-    if let Some((_, expression)) = action.params.iter().find(|(key, _)| key == "window") {
-        let window = crate::dsl::action_parameters::window(expression)
-            .map_err(|message| failure(message, &expression.loc))?;
-        crate::characters::source_choices::validate_window(character, &action.action, window)
-            .map_err(|message| failure(message, &expression.loc))?;
-    }
-    Ok(())
-}
-
 impl Trial<'_> {
     pub(super) fn action(
         &mut self,
@@ -125,7 +111,7 @@ impl Trial<'_> {
         action: &str,
         params: &[(&str, Value)],
         loc: &SourceLocation,
-        rotation: &Rotation<'_>,
+        rotation: &mut Rotation<'_>,
     ) -> Result<(), String> {
         let actor_index = self
             .program
@@ -144,7 +130,7 @@ impl Trial<'_> {
         self.current_occurrence
             .as_mut()
             .expect("current occurrence")
-            .action_window = params.window;
+            .after_us = params.after_us;
         let descriptors = &self.program.config.actors[actor_index]
             .projection
             .public_actions;
@@ -159,7 +145,7 @@ impl Trial<'_> {
         } else {
             ordinary_delay_us
         };
-        if !self.advance_input_delay(press_delay_us, loc)? {
+        if !self.advance_input_delay(press_delay_us, params.after_us, loc)? {
             return Ok(());
         }
         self.current_occurrence
@@ -203,7 +189,7 @@ impl Trial<'_> {
             if action == "swap" {
                 return Ok(());
             }
-            if !self.advance_input_delay(ordinary_delay_us, loc)? {
+            if !self.advance_input_delay(ordinary_delay_us, None, loc)? {
                 return Ok(());
             }
         }
@@ -228,10 +214,13 @@ impl Trial<'_> {
                 },
                 ActionContinuation {
                     loc,
-                    next_input: Continuation::Recovery,
+                    next_input: Continuation::HeldOpener(rotation),
                 },
             )?;
-            if !self.execution.success
+            // An earlier exact button replaces the pending second stage.
+            if self.execution.state.current_time_us
+                < self.execution.state.actors[actor_index].locked_until_us
+                || !self.execution.success
                 || !self.execution.execution_completed
                 || self.victory()
                 || self.time_completed()
@@ -374,7 +363,7 @@ impl Trial<'_> {
             },
             loc,
         );
-        let result = self.advance_action_window(actor, params.window, next_input);
+        let result = self.advance_to_followup(actor, next_input);
         self.end_time_context(context);
         result
     }
@@ -399,15 +388,10 @@ fn parameters(
     actor: usize,
     config: &CompiledConfiguration,
 ) -> Result<Parameters, String> {
-    let window = params
+    let after_us = params
         .iter()
-        .find(|(key, _)| *key == "window")
-        .map(|(_, value)| {
-            let Value::Text(name) = value else {
-                return Err("window requires a static input-kind identifier.".into());
-            };
-            crate::dsl::action_parameters::window_name(name)
-        })
+        .find(|(key, _)| *key == "after")
+        .map(|(_, value)| value.number()?.to_microseconds())
         .transpose()?;
     let target = params
         .iter()
@@ -421,7 +405,7 @@ fn parameters(
         .transpose()?;
     if action == "plunge" {
         return Ok(Parameters {
-            window,
+            after_us,
             target,
             plunge: Some(plunge(params)?),
             hold: params
@@ -439,7 +423,7 @@ fn parameters(
         });
     }
     let mut result = Parameters {
-        window,
+        after_us,
         target,
         branch: crate::dsl::action_parameters::branch(
             params,
@@ -466,7 +450,7 @@ fn parameters(
         }
         if matches!(
             *key,
-            "target" | "window" | "launchable" | "landing" | "height_bonus%"
+            "target" | "after" | "launchable" | "landing" | "height_bonus%"
         ) {
             continue;
         }
@@ -525,7 +509,7 @@ fn plunge(params: &[(&str, Value)]) -> Result<GamePlungeInput, String> {
     let mut height = None;
     for (key, value) in params {
         match *key {
-            "target" | "window" | "hold" => {}
+            "target" | "after" | "hold" => {}
             "airtime" if landing.is_none() => {
                 let duration = value.number()?.to_microseconds()?;
                 if duration == 0 {

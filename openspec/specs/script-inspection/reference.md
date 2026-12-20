@@ -27,7 +27,7 @@ Static stats already include authored additions and unconditional equipment effe
 
 Native `compile-script` and WASM `compile_source` return `SourceCompileResponse { compiled, party, options, diagnostics }`. Both use one parsed configuration. Successful compilation supplies the same party as inspection. If configuration succeeds but rotation validation fails, `compiled` is null, `party` and effective typed `options` remain available and diagnostics explain the failure. Configuration failure leaves all three null. A retained party never authorizes running a failed compilation. Native `validate-script` and WASM `validate_source` return diagnostic arrays.
 
-[CompiledOptions](../../../crates/content/src/dsl/options.rs) records `trials`, `seed`, `crit`, `stop`, `relative_duration_us`, input and swap delays in microseconds, their declaration flags, rotation timing, optional workers and stamina. `duration_specified` distinguishes authored duration from omission. In victory mode the safety limit governs `.duration` even when the script supplies a duration. Artifact loading verifies options, party and executable identity against source.
+[CompiledOptions](../../../crates/content/src/dsl/options.rs) records `trials`, `seed`, `crit`, `stop`, `relative_duration_us`, input and swap delays in microseconds, their declaration flags, optional workers and stamina. `duration_specified` distinguishes authored duration from omission. In victory mode the safety limit governs `.duration` even when the script supplies a duration. Artifact loading verifies options, party and executable identity against source.
 
 WASM `weapon_choices` takes `{source, slot}` and returns `{choices, diagnostics}`.
 For an inspectable party, `choices.ranks` maps every weapon in the actor's

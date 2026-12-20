@@ -114,6 +114,7 @@ pub struct Rotation<'a> {
     max_inputs: usize,
     inputs: usize,
     pending_delay: Option<&'a SourceLocation>,
+    buffered: Option<Result<Occurrence<'a>, EvaluationError>>,
 }
 
 impl<'a> Rotation<'a> {
@@ -144,6 +145,7 @@ impl<'a> Rotation<'a> {
             max_inputs,
             inputs: 0,
             pending_delay: None,
+            buffered: None,
         }
     }
 
@@ -545,12 +547,42 @@ impl<'a> Rotation<'a> {
         Ok(())
     }
 
+    /// Freeze an exact input while a second native stage of the same
+    /// player press is pending. Its guard and arguments see the opener.
+    pub(crate) fn buffer_exact_offset(&mut self, host: &impl ExpressionContext) -> Option<u64> {
+        let next = self.selected_followup(host)?;
+        if !next.action.params.iter().any(|(key, _)| key == "after") {
+            return None;
+        }
+        let input = self.next(host).transpose()?;
+        let offset = match &input {
+            Ok(Occurrence {
+                input: Input::Action { params, .. },
+                ..
+            }) => params
+                .iter()
+                .find(|(key, _)| *key == "after")
+                .and_then(|(_, value)| value.number().ok()?.to_microseconds().ok()),
+            _ => None,
+        };
+        // Surface a diagnostic at the original input before advancing time.
+        self.buffered = Some(input);
+        Some(offset.unwrap_or_default())
+    }
+
+    pub(crate) fn has_buffered_input(&self) -> bool {
+        self.buffered.is_some()
+    }
+
     /// Samples only fields actually reached by exact, short-circuit evaluation.
     /// Work is bounded even for empty loops and arbitrarily many zero-time waits.
     pub fn next(
         &mut self,
         host: &impl ExpressionContext,
     ) -> Result<Option<Occurrence<'a>>, EvaluationError> {
+        if let Some(input) = self.buffered.take() {
+            return input.map(Some);
+        }
         while let Some(frame) = self.frames.pop() {
             let (input, loc) = match frame {
                 Frame::LeaveScope => {
@@ -595,6 +627,14 @@ impl<'a> Rotation<'a> {
                 }
                 Frame::Action(actor, action, count) => {
                     self.evaluator.tick(&action.loc)?;
+                    if self.pending_delay.is_some()
+                        && action.params.iter().any(|(key, _)| key == "after")
+                    {
+                        return Err(Self::error(
+                            "Cannot combine delay() and after on the same input.",
+                            &action.loc,
+                        ));
+                    }
                     self.pending_delay = None;
                     if count > 1 {
                         self.frames.push(Frame::Action(actor, action, count - 1));
@@ -603,7 +643,7 @@ impl<'a> Rotation<'a> {
                         .params
                         .iter()
                         .map(|(name, expr)| {
-                            let value = if matches!(name.as_str(), "target" | "window") {
+                            let value = if name == "target" {
                                 let ExpressionKind::Identifier(target) = &expr.kind else {
                                     return Err(Self::error(
                                         format!("{name} requires a static identifier."),

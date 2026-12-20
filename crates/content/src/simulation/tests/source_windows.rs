@@ -1,4 +1,4 @@
-use crate::simulation::{PreparedSourceScenario, SourceActionWindow};
+use crate::simulation::PreparedSourceScenario;
 
 fn source(actions: &str) -> String {
     format!(
@@ -186,10 +186,7 @@ fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
         "zero skill; if .time<0.5 {hotori attack;} else {hotori skill;}",
     ));
     let delayed = run(&source("", "zero skill; delay(20ms); hotori attack;"));
-    let full = run(&source(
-        "rotation_timing=full_recovery",
-        "zero skill; hotori attack;",
-    ));
+    let full = run(&source("", "zero skill; wait(0); hotori attack;"));
     for (result, switch_at) in [
         (&explicit, 0),
         (&implicit, 0),
@@ -410,19 +407,6 @@ fn redirect_swap_source_distinguishes_skill_sections_and_later_locks() {
 }
 
 #[test]
-fn source_full_recovery_respects_an_explicit_jump_window() {
-    let source = source("blackbird attack[window=jump]; blackbird jump;");
-    let normal = run(&source);
-    let recovery = run(&source.replacen("options ", "options rotation_timing=full_recovery ", 1));
-    completed(&recovery);
-    assert_eq!(
-        normal.occurrences[1].started_us,
-        recovery.occurrences[1].started_us
-    );
-    super::assert_same_combat(&normal.report, &recovery.report);
-}
-
-#[test]
 fn source_blackbird_swap_uses_the_burst_switch_lock() {
     let source = source("blackbird burst; mint swap;").replacen(
         "target hp=",
@@ -442,13 +426,9 @@ fn lacrimosa_swap_window_reaches_baicang_entry_with_qualified_support() {
         lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0; active lacrimosa;
-        lacrimosa dash[window=swap]; wait(100ms); baicang swap;",
+        lacrimosa dash; baicang swap[after=100ms];",
     );
     completed(&result);
-    assert_eq!(
-        result.occurrences[0].action_window,
-        Some(SourceActionWindow::Swap)
-    );
     assert_eq!(result.occurrences[0].completed_us, Some(0));
     let trace = &result.report.trace;
     assert!(trace.iter().any(
@@ -475,14 +455,8 @@ fn lacrimosa_swap_window_reaches_baicang_entry_with_qualified_support() {
 
 #[test]
 fn source_hold_window_preserves_contact_hitlag_and_two_paid_time_roostcalls() {
-    let result = run(&source(
-        "repeat 2 {blackbird attack[window=hold], attack[hold=200ms];}",
-    ));
+    let result = run(&source("repeat 2 {blackbird attack, attack[hold=200ms];}"));
     completed(&result);
-    assert_eq!(
-        result.occurrences[0].action_window,
-        Some(SourceActionWindow::Hold)
-    );
     assert_eq!(result.occurrences[0].completed_us, Some(214_249));
     let hits: Vec<_> = result
         .report
@@ -507,7 +481,7 @@ fn source_hold_window_preserves_contact_hitlag_and_two_paid_time_roostcalls() {
         );
     }
     assert_eq!(result.request.hold_inputs.len(), 2);
-    let implicit = source("repeat 2 {blackbird attack[window=hold], attack[hold=200ms];}")
+    let implicit = source("repeat 2 {blackbird attack, attack[hold=200ms];}")
         .replacen(
             "target hp=",
             "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=",
@@ -517,14 +491,10 @@ fn source_hold_window_preserves_contact_hitlag_and_two_paid_time_roostcalls() {
     let implicit = run(&implicit);
     completed(&implicit);
     assert_eq!(implicit.occurrences[0].command_indices.len(), 2);
-    assert_eq!(
-        implicit.occurrences[0].action_window,
-        Some(SourceActionWindow::Hold)
-    );
 }
 
 #[test]
-fn source_evolved_hold_windows_keep_committed_extras_and_replace_grace_with_tidings() {
+fn source_evolved_holds_preserve_grace_and_continue_into_tidings() {
     let result = run(include_str!(
         "../../../../../examples/blackbird-input-windows.nte"
     ));
@@ -547,13 +517,13 @@ fn source_evolved_hold_windows_keep_committed_extras_and_replace_grace_with_tidi
     };
     assert_eq!(
         count(crate::characters::blackbird::branches::BESTOWED_GRACE_PACKET),
-        4
+        20
     );
     assert_eq!(
         count(crate::characters::blackbird::branches::TIDINGS_PACKET),
         20
     );
-    assert_eq!(count("GE_Player_BlackBird_Evolve_Melee2_Extra_Damage"), 4);
+    assert_eq!(count("GE_Player_BlackBird_Evolve_Melee2_Extra_Damage"), 20);
     assert_eq!(result.report.final_actor_states[0].spent_energy, 100);
 }
 
@@ -561,7 +531,7 @@ fn source_evolved_hold_windows_keep_committed_extras_and_replace_grace_with_tidi
 fn source_jump_yields_after_only_caused_pauses_and_cancels_remaining_stage3_requests() {
     let result = run(&source(
         "blackbird attack:2;
-        blackbird attack[window=jump]; blackbird jump; blackbird attack:5;",
+        blackbird attack; blackbird jump; blackbird attack:5;",
     ));
     completed(&result);
     assert_eq!(result.occurrences[2].completed_us, Some(1_436_860));
@@ -582,7 +552,7 @@ fn source_jump_yields_after_only_caused_pauses_and_cancels_remaining_stage3_requ
 fn source_jump_keeps_an_already_spawned_train_after_montage_cancellation() {
     let source = source(
         "blackbird burst; blackbird attack:4;
-        blackbird attack[window=jump]; blackbird jump; wait(1);",
+        blackbird attack; blackbird jump; wait(1);",
     )
     .replace("resist%=0", "resist%=1");
     let result = run(&source);
@@ -624,9 +594,9 @@ fn source_jump_controls_roundtrip_for_all_ten_implemented_owner_profiles() {
         "nanally",
     ] {
         let actions = if name == "baicang" {
-            "repeat 2 {baicang skill[window=jump]; baicang jump; wait(14);}".to_owned()
+            "repeat 2 {baicang skill; baicang jump; wait(14);}".to_owned()
         } else {
-            format!("repeat 2 {{{name} attack[window=jump]; {name} jump;}}")
+            format!("repeat 2 {{{name} attack; {name} jump;}}")
         };
         let source = format!(
             "options stop=victory crit=random stamina_capacity=100 initial_stamina=100
@@ -676,7 +646,7 @@ fn source_skill_and_paid_dash_use_their_own_native_windows_without_polling() {
     assert!(separated.occurrences[2].started_us > skill.occurrences[1].started_us);
     let dash = run(&source(
         "repeat 2 {
-        blackbird attack[window=dash]; blackbird dash[back=true,critical=true];
+        blackbird attack; blackbird dash[back=true,critical=true];
         blackbird attack; wait(1us);
     }",
     ));
@@ -706,22 +676,22 @@ fn source_skill_and_paid_dash_use_their_own_native_windows_without_polling() {
 }
 
 #[test]
-fn source_window_does_not_cancel_or_admit_a_following_tap_before_native_recovery() {
+fn exact_press_does_not_admit_a_tap_before_native_recovery() {
     let rejected_swap = run(&source(
-        "blackbird attack[window=hold], swap, attack[hold=200ms];",
+        "blackbird attack, swap[after=214249us], attack[hold=200ms];",
     ));
     assert_eq!(rejected_swap.occurrences.len(), 2);
     assert_eq!(rejected_swap.occurrences[1].started_us, 214_249);
     assert_eq!(rejected_swap.occurrences[1].completed_us, None);
-    let observed = run(&source("blackbird attack[window=hold]; wait_until(1);"));
+    let observed = run(&source("blackbird attack; wait_until(1);"));
     let full = run(&source(
         "blackbird attack; if 0 {blackbird attack[hold=200ms];} wait_until(1);",
     ));
     completed(&observed);
     super::assert_same_combat(&observed.report, &full.report);
-    let result = run(&source("blackbird attack[window=hold], attack[hold=0];"));
+    let result = run(&source("blackbird attack, attack[hold=0,after=214249us];"));
     assert!(!result.report.execution_completed);
-    assert_eq!(result.occurrences[0].completed_us, Some(214_249));
+    assert_eq!(result.occurrences[0].completed_us, Some(0));
     assert_eq!(result.occurrences[1].started_us, 214_249);
     assert_eq!(result.occurrences[1].completed_us, None);
     let rejected = serde_json::to_value(&result.report.rejected_action).unwrap();
@@ -736,8 +706,10 @@ fn source_window_does_not_cancel_or_admit_a_following_tap_before_native_recovery
 }
 
 #[test]
-fn source_window_identifiers_and_owners_validate_even_in_unvisited_branches() {
-    for value in ["missing", "\"jump\"", "0", ".time"] {
+fn removed_windows_are_rejected_even_in_unvisited_branches() {
+    for value in [
+        "hold", "attack", "jump", "dash", "skill", "swap", "missing", "\"jump\"", "0", ".time",
+    ] {
         let source = source(&format!("if 0 {{blackbird attack[window={value}];}}"));
         let errors = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
             .err()
@@ -754,6 +726,185 @@ fn source_window_identifiers_and_owners_validate_even_in_unvisited_branches() {
             .collect();
         assert_eq!(String::from_utf16(&span).unwrap(), value);
     }
-    let source = source("if 0 {blackbird attack[window=hold];}").replace("blackbird", "mint");
-    assert!(PreparedSourceScenario::new(&source, Default::default(), &Default::default()).is_err());
+}
+
+fn timed(owner: &str, rotation: &str) -> crate::simulation::SourceScenarioReport {
+    let energy = if owner == "zankou" { 0 } else { 100 };
+    run(&format!(
+        "options stop=victory crit=fixed;
+        {owner} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy={energy};
+        target hp=1000000000 def=0 resist%=0; active {owner}; {owner} {rotation}; wait(10);"
+    ))
+}
+
+fn contacts(result: &crate::simulation::SourceScenarioReport, command: usize) -> usize {
+    result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.command_index == Some(command))
+        .count()
+}
+
+#[test]
+fn exact_press_replaces_latency_and_clips_only_unreached_contacts() {
+    for (rotation, at, hits) in [
+        ("skill, burst", 1_164_219, 5),
+        ("skill, burst[after=0ms]", 0, 0),
+        ("skill, burst[after=300ms]", 300_000, 0),
+        ("skill, burst[after=500ms]", 500_000, 2),
+        ("skill, burst[after=429637us]", 429_637, 1),
+    ] {
+        let result = timed("nanally", rotation);
+        completed(&result);
+        assert_eq!(result.request.actions[1].timestamp_us(), at);
+        assert_eq!(contacts(&result, 0), hits);
+    }
+    let guarded = run(
+        &source("blackbird skill; if .time==0 {blackbird burst[after=100ms+1us];}")
+            .replace("seed=42", "seed=42 input_delay=60ms"),
+    );
+    completed(&guarded);
+    assert_eq!(guarded.request.actions[1].timestamp_us(), 100_001);
+    assert_eq!(guarded.occurrences[1].after_us, Some(100_001));
+}
+
+#[test]
+fn early_ultimate_interrupts_only_its_own_cast_and_keeps_cost_checks() {
+    for (owner, action) in [
+        ("zero", "attack"),
+        ("zero", "skill"),
+        ("chiz", "skill"),
+        ("linko", "skill[sync=\"xiaozhen\"]"),
+    ] {
+        let result = timed(owner, &format!("{action}, burst[after=0ms]"));
+        completed(&result);
+        assert_eq!(result.request.actions[1].timestamp_us(), 0);
+        assert_eq!(contacts(&result, 0), 0);
+        assert!(contacts(&result, 1) > 0);
+    }
+    let failed = run(&source("blackbird attack, burst[after=0ms];")
+        .replace("start_energy=100", "start_energy=0"));
+    assert!(matches!(
+        failed.report.rejected_action.as_ref().unwrap().reason,
+        crate::simulation::GameAdmissionReason::Energy { .. }
+    ));
+    super::assert_native_replay(&failed);
+}
+
+#[test]
+fn elyms_ultimate_replaces_only_the_remaining_redirect_pause() {
+    for (rotation, skill) in [("skill:2", 1), ("skill:2, attack:3, skill", 5)] {
+        for (offset, hits) in [(0, 0), (300_000, 2), (500_000, 3)] {
+            let result = timed("elyms", &format!("{rotation}, burst[after={offset}us]"));
+            completed(&result);
+            let start = result.request.actions[skill].timestamp_us();
+            let ultimate = start + offset;
+            assert_eq!(result.request.actions[skill + 1].timestamp_us(), ultimate);
+            assert_eq!(contacts(&result, skill), hits);
+            let pauses = result.report.timer_pauses.as_ref().unwrap();
+            assert_eq!(pauses.last().unwrap().start_absolute_us, ultimate);
+            if offset > 0 {
+                let previous = &pauses[pauses.len() - 2];
+                assert_eq!(
+                    (previous.start_absolute_us, previous.end_absolute_us),
+                    (start, ultimate)
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn automatic_offense_protects_the_last_contact_but_exact_native_gates_allow_clipping() {
+    for (owner, action, next, index, early, safe, lost, total) in [
+        ("elyms", "skill", "skill", 0, 818_769, 821_274, 1, 6),
+        ("zankou", "attack:4", "skill", 3, 601_789, 836_575, 2, 5),
+        ("chiz", "skill:2", "skill", 1, 706_971, 1_004_796, 1, 2),
+    ] {
+        for (suffix, at, count) in [
+            (String::new(), safe, total),
+            (format!("[after={early}us]"), early, total - lost),
+        ] {
+            let result = timed(owner, &format!("{action}, {next}{suffix}"));
+            completed(&result);
+            assert_eq!(
+                result.request.actions[index + 1].timestamp_us()
+                    - result.request.actions[index].timestamp_us(),
+                at,
+                "{owner}"
+            );
+            assert_eq!(contacts(&result, index), count, "{owner}");
+        }
+    }
+}
+
+#[test]
+fn exact_press_can_interrupt_either_stage_of_one_held_input() {
+    for (offset, stage, opener_hits, held_hits) in [
+        (300_000, 1, 1, 0),
+        (1_084_426, 1, 2, 0),
+        (1_084_427, 2, 2, 0),
+        (1_200_000, 2, 2, 1),
+    ] {
+        let result = run(&format!(
+            "options stop=victory crit=fixed;
+            zankou char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=120;
+            target hp=1000000000 def=0 resist%=0; active zankou;
+            zankou attack[hold=200ms];
+            if .time==0 {{zankou burst[after={offset}us-.time];}} else {{zankou skill;}}
+            wait(10);"
+        ));
+        completed(&result);
+        assert_eq!(result.request.actions[stage].timestamp_us(), offset);
+        assert_eq!(contacts(&result, 0), opener_hits);
+        if stage == 2 {
+            assert_eq!(contacts(&result, 1), held_hits);
+        }
+        assert!(contacts(&result, stage) > 0);
+    }
+}
+
+#[test]
+fn exact_press_rejects_bad_anchors_conflicting_delay_and_closed_gates() {
+    for (rotation, message) in [
+        ("blackbird attack[after=0ms];", "previous player input"),
+        (
+            "blackbird attack; wait(0); blackbird skill[after=1us];",
+            "already past",
+        ),
+        (
+            "blackbird attack; delay(0); blackbird skill[after=1us];",
+            "Cannot combine",
+        ),
+        ("blackbird attack, jump[after=0ms];", "Input locked"),
+    ] {
+        let result = run(&source(rotation));
+        assert!(!result.report.execution_completed);
+        assert!(
+            result
+                .diagnostic
+                .as_ref()
+                .is_some_and(|d| d.message.contains(message)),
+            "{:?}",
+            result.diagnostic
+        );
+    }
+}
+
+#[test]
+fn released_chiz_pulses_do_not_block_or_disappear_on_a_followup() {
+    for (next, offset, hits) in [
+        ("attack", 616_006, 5),
+        ("burst[after=300ms]", 300_000, 5),
+        ("burst[after=200ms]", 200_000, 0),
+    ] {
+        let result = timed("chiz", &format!("attack:4, {next}"));
+        completed(&result);
+        assert_eq!(
+            result.request.actions[4].timestamp_us() - result.request.actions[3].timestamp_us(),
+            offset
+        );
+        assert_eq!(contacts(&result, 3), hits);
+    }
 }

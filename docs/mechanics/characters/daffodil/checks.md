@@ -36,17 +36,12 @@ paid suspensions canceled by Jump. Ordinary source projection includes the
 existing held/suspended model even when no held input appears. No new timing
 constants or synthetic attacks enter the source compiler.
 
-`window=hold` shares the native Normal Jump predicate; stage 2 yields at 1164546 µs
-in the checked connected opening, and held replacement removes only its
-unreached Melee2_1. Front Dodge at that same gate preserves the parent montage:
-Melee2_1 arrives at 2363006 µs and Normal3 can begin at 2732900 µs. Jump 82544 µs
-after the Dodge removes the pending parent packet and its remaining suspension;
-the following Normal1 connects at 1432398 µs. The shared paid stamina account
-persists across both periods. Explicit gaps beyond2 s use normal native chain
-expiry rather than resetting resources, buffs or pending effects.
+The held branch uses the native Jump predicate. With the connected two-target
+opening, the gate opens at 415335 µs. An exact press 161534 µs after Normal2
+can replace its unreached Melee2_1. The ordinary held input preserves that
+contact at 599254 µs.
 
-`simulation/tests/source_daffodil_controls.rs` checks those independent native
-numbers, AoE packet counts/lineage, unchanged observation results, two
-notify-started Skill cooldowns, saved source roundtrips and complete native
-replay. A default `window=dash` is the Front gate; a following Back Dodge must
-still satisfy its own later admission window.
+Front Dodge at the earlier gate preserves the parent montage and suspends
+its progress for 1014541 µs. A Jump 82544 µs after Dodge cancels the pending
+packet. Back Dodge uses its own later gate. A rejected early Back Dodge
+spends no stamina.

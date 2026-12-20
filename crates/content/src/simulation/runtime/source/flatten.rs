@@ -116,15 +116,15 @@ fn action_text(
     actor: &str,
     action: &str,
     index: usize,
-    window: Option<crate::simulation::SourceActionWindow>,
+    after_us: Option<u64>,
 ) -> Result<String, String> {
     let request = &execution.request;
     let mut params = Vec::new();
     if let Some(target) = request.aim_targets.get(&index) {
         params.push(format!("target=t{target}"));
     }
-    if let Some(window) = window {
-        params.push(format!("window={}", window.label()));
+    if let Some(offset) = after_us {
+        params.push(format!("after={offset}us"));
     }
     if let Some(hold) = request.hold_inputs.get(&index) {
         params.push(format!("hold={}us", hold.duration_us));
@@ -232,7 +232,12 @@ fn plan(
                     let time = execution.request.actions[first].timestamp_us();
                     push(
                         ConcreteInput::Text(action_text(
-                            program, execution, actor, "swap", first, None,
+                            program,
+                            execution,
+                            actor,
+                            "swap",
+                            first,
+                            occurrence.after_us,
                         )?),
                         time,
                         Some(time),
@@ -261,7 +266,11 @@ fn plan(
                         actor,
                         &action.action,
                         last,
-                        occurrence.action_window,
+                        if first_press == first {
+                            occurrence.after_us
+                        } else {
+                            None
+                        },
                     )?),
                     time,
                     Some(time),
@@ -449,12 +458,15 @@ impl PreparedSourceScenario {
                 let step = steps.get_mut(cursor).ok_or("Flatten alignment produced an extra input.")?;
                 cursor += 1;
                 if let Some(expected) = step.press_us {
-                    let Input::Action { actor, action, .. } = &occurrence.input else {
+                    let Input::Action { actor, action, params } = &occurrence.input else {
                         return Err("Flatten alignment expected a player input.".into());
                     };
+                    if params.iter().any(|(key, _)| *key == "after") {
+                        return Ok(());
+                    }
                     let options = &trial.program.config.options;
                     let active = &trial.program.config.actors[trial.execution.state.active_actor_index].name;
-                    let global = if !trial.has_player_input { 0 }
+                    let global = if trial.last_press_us.is_none() { 0 }
                         else if *action == "swap" || *actor != active { options.swap_delay_us }
                         else { options.input_delay_us };
                     let base = trial.execution.state.current_time_us.checked_add(global).ok_or("Input time overflow.")?;

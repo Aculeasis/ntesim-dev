@@ -69,36 +69,37 @@ fn street_boxer_static_baseline_source_transport_matches_native_compilation_and_
 
 #[test]
 fn source_execution_transport_matches_native_and_keeps_dynamic_ranges() {
-    for (source, count, windows) in [
+    for (source, count) in [
+        (
+            "options stop=victory crit=fixed;
+        nanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+        target hp=100000000 def=0 resist%=0; active nanally;
+        nanally skill, burst[after=300ms];",
+            2,
+        ),
         (
             include_str!("../../../../presets/native/live-control.nte"),
             17,
-            0,
         ),
         (
             include_str!("../../../../examples/blackbird-input-windows.nte"),
             14,
-            6,
         ),
         (
             include_str!("../../../../examples/manual-break-cycles.nte"),
             10,
-            0,
         ),
         (
             include_str!("../../../../examples/lacrimosa-sleep-in.nte"),
             27,
-            0,
         ),
         (
             include_str!("../../../../examples/chaos-verdict-continuations.nte"),
             35,
-            2,
         ),
         (
             include_str!("../../../../examples/daffodil-parry-cycles.nte"),
             21,
-            0,
         ),
     ] {
         let request = ntesim_content::dsl::compiler::SourceRequest {
@@ -118,13 +119,10 @@ fn source_execution_transport_matches_native_and_keeps_dynamic_ranges() {
             .as_array()
             .unwrap();
         assert_eq!(occurrences.len(), count);
-        assert_eq!(
-            occurrences
-                .iter()
-                .filter(|occurrence| occurrence["action_window"] == "hold")
-                .count(),
-            windows
-        );
+        if source.contains("after=300ms") {
+            assert_eq!(occurrences[1]["after_us"], 300_000);
+            assert_eq!(occurrences[1]["started_us"], 300_000);
+        }
         assert!(
             occurrences
                 .iter()

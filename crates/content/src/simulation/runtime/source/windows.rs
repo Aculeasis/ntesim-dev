@@ -1,13 +1,10 @@
-//! Yield to the author at an existing owner input gate, without admitting it.
+//! Predict automatic follow-ups. Exact presses go directly to timed admission.
 use super::{Trial, observation::Observation};
 use crate::dsl::{
     action_parameters::{boolean, stocks},
     live::{ConditionalFollowup, FollowupAction, Rotation},
-    options::RotationTiming,
 };
-use crate::simulation::{
-    GameActionCommand, GameDashDirection, GameHoldInput, PlayerInput, SourceActionWindow,
-};
+use crate::simulation::{GameActionCommand, GameDashDirection, GameHoldInput, PlayerInput};
 
 #[derive(Clone, Copy)]
 pub(super) struct NextAction<'a> {
@@ -20,7 +17,7 @@ pub(super) struct NextAction<'a> {
 pub(super) enum Continuation<'r, 'a> {
     Authored(&'r Rotation<'a>),
     Known(NextAction<'a>),
-    Recovery,
+    HeldOpener(&'r mut Rotation<'a>),
 }
 
 impl<'a> NextAction<'a> {
@@ -73,18 +70,21 @@ impl<'a> NextAction<'a> {
 }
 
 impl Trial<'_> {
-    pub(super) fn advance_action_window(
+    pub(super) fn advance_to_followup(
         &mut self,
         actor: usize,
-        window: Option<SourceActionWindow>,
-        continuation: Continuation<'_, '_>,
+        mut continuation: Continuation<'_, '_>,
     ) -> Result<(), String> {
-        let continuation = match self.program.config.options.rotation_timing {
-            RotationTiming::Normal => continuation,
-            RotationTiming::FullRecovery => Continuation::Recovery,
+        let held_deadline = if let Continuation::HeldOpener(rotation) = &mut continuation {
+            rotation
+                .buffer_exact_offset(&self.observation())
+                .and_then(|offset| self.last_press_us?.checked_add(offset))
+        } else {
+            None
         };
         let (following, guarded) = match &continuation {
-            Continuation::Authored(rotation) if window.is_none() => {
+            Continuation::Authored(rotation) if rotation.has_buffered_input() => return Ok(()),
+            Continuation::Authored(rotation) => {
                 if let Some(action) = rotation.following_action() {
                     (Some(action), None)
                 } else {
@@ -103,35 +103,44 @@ impl Trial<'_> {
             if runtime.hp == 0 {
                 break;
             }
-            let deadline = match window {
-                Some(window) => self.input_window(actor, window)?,
-                None => {
-                    let full = crate::characters::source_choices::completion_deadline(
-                        runtime,
-                        now,
-                        self.request.uses_source_timing(),
-                    );
-                    match &continuation {
-                        Continuation::Recovery => full,
-                        Continuation::Known(action) => {
-                            self.next_input_deadline(actor, Some(*action), full)?
+            let deadline = {
+                let full = crate::characters::source_choices::completion_deadline(
+                    runtime,
+                    now,
+                    self.request.uses_source_timing(),
+                );
+                match &continuation {
+                    Continuation::Known(action) => {
+                        self.next_input_deadline(actor, Some(*action), full)?
+                    }
+                    Continuation::HeldOpener(_) => {
+                        // A contact pause can move the held stage past the next press.
+                        if held_deadline.is_some_and(|at| at < full) {
+                            break;
                         }
-                        Continuation::Authored(rotation) => {
-                            let host = Observation {
-                                read_target_hp: &self.read_target_hp,
-                                state: &self.execution.state,
-                                request: &self.request,
-                                actors: &self.program.config.actors,
-                                options: &self.program.config.options,
-                            };
-                            match &guarded {
-                                Some(guarded) => self.guarded_deadline(
-                                    actor, guarded, rotation, &host, full, &mut probe,
-                                )?,
-                                None => following.as_ref().map_or(Ok(full), |action| {
-                                    self.followup_deadline(actor, action, rotation, &host, full)
-                                })?,
-                            }
+                        full
+                    }
+                    Continuation::Authored(rotation) => {
+                        let host = self.observation();
+                        let exact = |action: &FollowupAction<'_>| {
+                            action.action.params.iter().any(|(key, _)| key == "after")
+                        };
+                        if following.as_ref().is_some_and(exact)
+                            || guarded.as_ref().is_some_and(|guard| {
+                                (guard.actions.iter().any(exact)
+                                    || guard.probes.values().any(exact))
+                                    && guard.selected(rotation, &host, exact) == Some(true)
+                            })
+                        {
+                            break;
+                        }
+                        match &guarded {
+                            Some(guarded) => self.guarded_deadline(
+                                actor, guarded, rotation, &host, full, &mut probe,
+                            )?,
+                            None => following.as_ref().map_or(Ok(full), |action| {
+                                self.followup_deadline(actor, action, rotation, &host, full)
+                            })?,
                         }
                     }
                 }
@@ -301,7 +310,12 @@ impl Trial<'_> {
         let name = &action.action.action;
         for (parameter, _) in &action.action.params {
             let alternative = match parameter.as_str() {
-                "hold" => self.input_window(actor, SourceActionWindow::Hold).ok(),
+                "hold" => crate::registry::held_input_window(
+                    &self.request,
+                    &self.execution.state.actors[actor],
+                    self.execution.state.current_time_us,
+                )
+                .ok(),
                 "back" => self
                     .input_recovery(actor, name, None, Some(GameDashDirection::Back))
                     .ok()
@@ -315,29 +329,6 @@ impl Trial<'_> {
                 consider(at);
             }
         }
-    }
-
-    fn input_window(&self, actor: usize, window: SourceActionWindow) -> Result<u64, String> {
-        let runtime = &self.execution.state.actors[actor];
-        let now = self.execution.state.current_time_us;
-        if window == SourceActionWindow::Hold {
-            return match crate::registry::held_input_window(&self.request, runtime, now) {
-                // A forced release can remove the producer before its gate.
-                Err(_) if runtime.locked_until_us <= now => Ok(now),
-                result => result,
-            };
-        }
-        let owner = &self.program.config.actors[actor];
-        if !owner.projection.public_actions.contains_key(window.label()) {
-            return Err(format!(
-                "Unsupported {} input window for {}.",
-                window.label(),
-                owner.name
-            ));
-        }
-        Ok(self
-            .input_recovery(actor, window.label(), None, None)?
-            .unwrap_or(runtime.locked_until_us))
     }
 
     fn input_recovery(
@@ -403,6 +394,26 @@ impl Trial<'_> {
                 gate.unwrap_or(runtime.locked_until_us)
                     .max(runtime.switch_action_locked_until_us),
             ))
+        } else if let Some(gate) = gate
+            && matches!(action, "attack" | "skill" | "burst")
+            && runtime.interruptible_cast
+            && gate < runtime.locked_until_us
+            && !runtime
+                .character
+                .kit()
+                .is_some_and(|kit| kit.buffers_followup(&self.request, runtime, ability, now))
+            && let Some(domain) = runtime.action_clock
+        {
+            let last = runtime
+                .character
+                .kit()
+                .and_then(|kit| kit.producer_release(runtime))
+                .or_else(|| {
+                    self.execution
+                        .queue
+                        .cast_deadline(domain, runtime.locked_until_us)
+                });
+            Ok(Some(gate.max(last.unwrap_or(gate))))
         } else {
             Ok(gate)
         }

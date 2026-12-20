@@ -160,7 +160,7 @@ Every script character declaration SHALL require one explicit `qte=<integer>` pu
 
 ### Requirement: Automatic timing of adjacent rotation inputs
 
-In normal rotation timing, adjacent player inputs and immediate inputs chosen by live `if` or `while` SHALL use the earliest supported transition for the active owner's outgoing action, state and next input, subject to cinematic release and ordinary admission. A missing transition SHALL use the owner's completion policy. Authored `delay()` calls SHALL preserve this relationship. Timing SHALL consume no RNG draws and add zero latency by default.
+Adjacent inputs, including live branch choices, SHALL use the earliest supported owner transition or ordinary completion if unknown. Offensive inputs SHALL preserve pending direct hits and cast effects without waiting for independent deliveries. Jump and Dodge SHALL use native gates even when clipping hits. Cinematic release and admission still apply. Local delays SHALL preserve the transition. Timing SHALL consume no RNG draws and add no default latency.
 
 #### Scenario: An ordinary Skill chains into an available Ultimate
 - **GIVEN** active Akane uses [ordinary tap Skill](../../../docs/mechanics/characters/akane/action-damage.md#4-montage-timing-projectile-delivery-hitpause-and-cancelswitch-gates) with sufficient Ultimate Energy and no external pause
@@ -181,7 +181,7 @@ In normal rotation timing, adjacent player inputs and immediate inputs chosen by
 #### Scenario: A wait, observation or unknown transition
 - **WHEN** an action has no known adjacent input, is followed by a wait or observation that does not select an immediate input, or has no supported early gate for its successor
 - **THEN** the default completion policy applies before the interpreter continues
-- **AND** an existing explicit supported window still yields at its declared boundary
+- **AND** a zero wait requests ordinary completion without additional idle time
 
 #### Scenario: An interruption changes pending damage
 - **WHEN** a follow-up is admitted after a contact pause or a finite cinematic
@@ -200,7 +200,7 @@ In normal rotation timing, adjacent player inputs and immediate inputs chosen by
 - **AND** previewing other paths produces no input, effects or diagnostics
 
 #### Scenario: Zero switches while the Skill is still casting
-- **GIVEN** Zero admits his [armed Skill](../../../docs/mechanics/characters/zero/action-damage.md#follow-up-inputs) in normal rotation timing without a pause, switch restriction, authored delay or automatic entry action
+- **GIVEN** Zero admits his [armed Skill](../../../docs/mechanics/characters/zero/action-damage.md#follow-up-inputs) without a pause, switch restriction, authored delay or automatic entry action
 - **WHEN** an immediately following explicit swap or implicit switch brings in an eligible ally
 - **THEN** the switch uses the Skill's provisional early switch opening, and an eligible subsequent ally action can start at that boundary
 - **AND** if combat advances to the fourth Skill contact without interruption or pause, it settles at its own deadline under Zero's original Skill command
@@ -208,17 +208,13 @@ In normal rotation timing, adjacent player inputs and immediate inputs chosen by
 
 #### Scenario: Full recovery and delays retain their authored timing
 - **GIVEN** a Redirect Skill has a provisional early switch opening
-- **WHEN** the source runner reaches an ordinary automatic switch in full recovery mode
-- **THEN** it advances to ordinary recovery before that switch
-- **AND** normal rotation timing with `swap_delay` applies that delay to the resolved early switch boundary after the first press
+- **WHEN** the script inserts `wait(0)` before switching
+- **THEN** the switch waits for ordinary recovery
+- **AND** without the wait, `swap_delay` applies to the early switch boundary after the first press
 
-### Requirement: Skill windows in authored scripts
-
-Source validation SHALL reject `window=skill` with a located diagnostic. Adjacent supported Skill and Ultimate transitions SHALL be expressible as ordinary actions.
-
-#### Scenario: Unsupported Skill window
-- **WHEN** a user validates a script containing `skill[window=skill]`
-- **THEN** the diagnostic identifies the unsupported value and directs the author to write the intended next action
+#### Scenario: A legal transition would lose a hit
+- **WHEN** Elyms chains her first Skill directly into her second
+- **THEN** the finisher lands before the second Skill begins
 
 ### Requirement: Local player input delay
 
@@ -242,7 +238,7 @@ Source validation SHALL reject `window=skill` with a located diagnostic. Adjacen
 
 ### Requirement: Scenario input delay
 
-`options input_delay=<duration>` and `options swap_delay=<duration>` SHALL accept nonnegative durations in exact microseconds and default independently to zero. After the first player input, execution SHALL add `swap_delay` once per explicit or implicit switch press and `input_delay` once per other press. Either delay SHALL add to any local `delay()` attached to that press. Automatic combat effects SHALL follow their own timing.
+`options input_delay=<duration>` and `options swap_delay=<duration>` SHALL accept nonnegative durations in exact microseconds and default independently to zero. For automatically timed presses after the first player input, execution SHALL add `swap_delay` once per explicit or implicit switch press and `input_delay` once per other press. Either delay SHALL add to any local `delay()` attached to that press. Automatic combat effects SHALL follow their own timing.
 
 #### Scenario: Counted inputs and local delay use the scenario option
 - **GIVEN** `options input_delay=20ms` and a chain of three attacks with stable transitions
@@ -288,29 +284,6 @@ The engine SHALL advance on the absolute combat-time axis through eligible event
 - **WHEN** the configured time horizon or target defeat completes the run during the delay
 - **THEN** execution finishes at the normal stop boundary with effects settled through that boundary
 - **AND** the pending input is never admitted
-
-### Requirement: Scenario rotation timing
-
-`options rotation_timing` SHALL accept `normal` and `full_recovery` and default to `normal`. In full recovery mode ordinary completion SHALL replace automatic input windows. Explicit windows, cinematic release, press delays, stop policies and ordinary admission SHALL retain their existing semantics.
-
-#### Scenario: An ordinary Skill recovers before an Ultimate
-- **GIVEN** active Akane uses [ordinary tap Skill](../../../docs/mechanics/characters/akane/action-damage.md#4-montage-timing-projectile-delivery-hitpause-and-cancelswitch-gates) with sufficient Ultimate Energy and no external pause
-- **WHEN** her first Ultimate immediately follows with `rotation_timing=full_recovery`
-- **THEN** it starts at the Skill's ordinary recovery boundary rather than the earlier AnySkill gate
-- **AND** the earlier Skill hit settles at its original deadline
-- **AND** replay preserves these times
-
-#### Scenario: An immediate branch uses settled recovery state
-- **WHEN** a live condition follows an action in full recovery mode without an explicit window
-- **THEN** it evaluates after ordinary completion with the events settled through that instant
-
-#### Scenario: An explicit input window still yields early
-- **WHEN** a supported explicit window is reached in full recovery mode
-- **THEN** the script yields at that window subject to its normal conditions
-
-#### Scenario: An unsupported timing value is authored
-- **WHEN** a script declares a value other than `normal` or `full_recovery`
-- **THEN** validation reports a located configuration diagnostic
 
 ### Requirement: Contemplative Cat weapon declaration input
 
@@ -469,3 +442,16 @@ Flattening SHALL recompile and execute its final output with the same seed, engi
 #### Scenario: Existing destination
 - **WHEN** the output path already exists
 - **THEN** flattening refuses to replace its contents
+
+### Requirement: Exact press timing
+
+The source runner SHALL support a nonnegative microsecond-precise `after` duration on an incoming input measured from the preceding actual player press. It SHALL replace automatic timing and scenario latency for that press and reject missing anchors, elapsed deadlines, local delay conflicts and illegal presses. Source validation SHALL reject authored windows and rotation timing options.
+
+#### Scenario: Deliberate interruption
+- **WHEN** an available Ultimate follows a Skill with `after=300ms`
+- **THEN** the press occurs exactly 300000 microseconds after the Skill with due events settled
+- **AND** replay preserves command times and cancellation
+
+#### Scenario: Early movement
+- **WHEN** an exact jump precedes its legal gate
+- **THEN** the run reports the failed press without silently waiting

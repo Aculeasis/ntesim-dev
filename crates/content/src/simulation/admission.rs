@@ -381,6 +381,34 @@ pub(super) fn admit_ability(
             crate::runtime_api::RecoveryPhase::Admission,
         )?
     };
+    // A timestamped Ultimate can cut the animation. All state, cost and
+    // cooldown checks still run before committing the replacement cast.
+    use crate::registry::traits::UltimateInterrupt;
+    let interrupt = if request.uses_source_timing()
+        && !research_packet
+        && origin == AdmissionOrigin::Authored
+        && metadata.action.primary_slot == Some(super::metadata::PrimaryActionSlot::Ultimate)
+        && actor.interruptible_cast
+        && let Some(kit) = actor.character.kit()
+    {
+        kit.ultimate_interrupt(actor)
+    } else {
+        UltimateInterrupt::Blocked
+    };
+    let cancel_domain = actor.action_clock.filter(|_| {
+        interrupt != UltimateInterrupt::Blocked
+            && state.current_time_us < actor.locked_until_us
+            && actor
+                .character
+                .kit()
+                .and_then(|kit| kit.producer_release(actor))
+                .is_none_or(|release| release > state.current_time_us)
+    });
+    let replace_skill_pause = interrupt == UltimateInterrupt::SkillPause
+        && state
+            .cinematic_casts
+            .get(&cmd.actor_idx)
+            .is_some_and(|cast| actor.redirect_cast == Some(cast.context.generation as usize));
     let owner_cost = (!research_packet)
         .then(|| state.actors[cmd.actor_idx].owner_energy())
         .flatten()
@@ -397,7 +425,12 @@ pub(super) fn admit_ability(
         cmd.recovery_us,
         cmd.cooldown_us,
         super::state::AbilityTimingOverrides {
-            recovery_lock: recovery_override,
+            replace_skill_pause,
+            recovery_lock: if interrupt != UltimateInterrupt::Blocked {
+                Some(state.current_time_us)
+            } else {
+                recovery_override
+            },
             ready_at: if research_packet {
                 None
             } else {
@@ -449,6 +482,9 @@ pub(super) fn admit_ability(
             || crate::registry::preserves_cooldown(config, &cmd.ability_id, &cmd.damage_effect_id),
     )?;
 
+    if let Some(domain) = cancel_domain {
+        queue.interrupt_cast(domain);
+    }
     let cost = owner_cost.unwrap_or(cmd.energy_cost);
     record_admission_trace(
         trace,
@@ -533,6 +569,15 @@ fn finish_admission(
     let state = &mut *ctx.state;
     let research_packet = metadata.is_authored_research_packet();
     if !research_packet {
+        use super::metadata::{InputActionRole, PrimaryActionSlot};
+        state.actors[cmd.actor_idx].interruptible_cast = origin != AdmissionOrigin::SupportDispatch
+            && (matches!(
+                metadata.action.primary_slot,
+                Some(PrimaryActionSlot::Normal | PrimaryActionSlot::Skill)
+            ) || matches!(
+                metadata.action.input_role,
+                Some(InputActionRole::CriticalRiposte | InputActionRole::ParryAttack)
+            ));
         super::pause::committed(
             state,
             request,

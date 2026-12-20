@@ -51,6 +51,12 @@ pub(crate) fn normal_stage(
     crate::characters::normal::queued_stage(state.normal_stage, state.normal_started_us, gate, now)
 }
 
+pub(crate) fn branch_locked(actor: &ActorRuntime) -> bool {
+    matches!(&actor.character, crate::characters::RuntimeState::Hathor(state)
+        if state.clock.as_ref().and_then(|clock| clock.active.as_ref())
+            .is_some_and(|action| action.kind == Kind::Branch && action.landing.is_some()))
+}
+
 pub(crate) fn recovery(
     req: &GameScenarioRequest,
     actor: &ActorRuntime,

@@ -18,7 +18,7 @@ export interface SourceOccurrence {
   started_us: number;
   completed_us: number | null;
   command_indices: number[];
-  action_window?: 'attack' | 'hold' | 'jump' | 'dash' | 'swap';
+  after_us?: number;
 }
 export interface SourceFailureContext {
   occurrence_index: number;

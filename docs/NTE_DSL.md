@@ -75,7 +75,6 @@ options duration=120 iteration=1000 seed=42 input_delay=20ms swap_delay=60ms;
 | `workers` | Automatic | Studio uses `0` for automatic selection or `1`–`128` workers for a fresh run, including the aggregator. A resumed run uses one worker. |
 | `input_delay` | `0` | Nonnegative delay before each ordinary input after the first press. |
 | `swap_delay` | `0` | Nonnegative delay before each explicit or implicit switch after the first press. |
-| `rotation_timing` | `normal` | Use the next input's timing window. `full_recovery` waits for ordinary recovery between inputs. |
 
 See [Time and waiting](#time-and-waiting) for the two clocks, final effects and how delays combine.
 
@@ -289,7 +288,7 @@ Put parameters after the action, before any repetition count. Use commas inside 
 | Parameter | Use |
 | --- | --- |
 | `target=t1` | Select the [aim target](#aim-and-switching). |
-| `window=dash` | Yield this action at a supported [input window](#input-windows). |
+| `after=300ms` | Press this button exactly 300 ms after the preceding [player input](#input-windows). |
 | `hold=200ms` | Hold for a nonnegative duration. The character determines the resulting move, cost and timing. |
 | `moving=true` | Request movement during an explicit hold, e.g. Baicang's held attack after a dodge. |
 | `approach=true` | Replace Mint's first Normal with the approach and advance to step two. |
@@ -347,21 +346,27 @@ Jump support is independent of plunge support. Adler, Aurelia, Jiuyuan, Lacrimos
 
 ### Input windows
 
-Normally the simulator looks at the next input and uses the earliest supported transition. Put a Skill or Ultimate directly after its predecessor, as in `akane skill, burst;`. An ordinary tap Skill allows an immediate [switch](#aim-and-switching) unless the Skill has its own restriction. The Skill can finish off field during a teammate's cinematic or Time Stop.
+Write the buttons in order. The simulator uses the next button's earliest supported transition, including the direction of a Dodge and the duration of a hold. For example, `lacrimosa skill, attack;` queues the Rider slam and `blackbird attack, attack[hold=200ms];` selects a held continuation.
 
-The simulator checks conditions that select an immediate input at possible transition times. If that input needs a later window, intervening events can change the choice. An explicit wait, state write or observation alone uses ordinary completion. When timing is unknown, the simulator waits for recovery.
+Automatic attacks, Skills and Ultimates preserve pending direct hits and effects of the current animation. They can skip recovery after those events. Independent projectiles, fields and damage over time keep their own clocks. Jump and Dodge can cut off hits. An ordinary tap Skill can continue off field after a [switch](#aim-and-switching) unless the character has a switch restriction.
 
-Use `window` on the **outgoing** `attack`, `skill`, `burst`, `dash` or `plunge` to request a specific opening. The next input is still required.
+The simulator checks conditions that select an immediate input at possible transition times. Intervening events can change the choice. An explicit wait, state write (including a variable declaration or assignment) or observation alone uses ordinary completion. Unknown transitions also use ordinary completion.
 
-| Window | Example |
+#### Exact presses
+
+Put `after` on the next button to set the interval from the preceding player press in absolute combat time. An immediately selected exact input evaluates its arguments at that press. For example, Zankou's held Normal has two stages. The second stage does not restart the interval or re-evaluate the selected button.
+
+| Rotation | Result |
 | --- | --- |
-| `attack` | `lacrimosa skill[window=attack], attack;` queues the follow-up slam with `rider`. Hotori can queue Katana attacks during Time Stop. |
-| `hold` | `blackbird attack[window=hold], attack[hold=200ms];` opens a held continuation. Chaos, Daffodil and Zankou also support hold windows. |
-| `jump` | Yield at the character's Jump opening before requesting `jump`. |
-| `dash` | `mint skill[window=dash], dash;` requests the Dodge opening. A Back Dodge can have a different opening. |
-| `swap` | Use on Lacrimosa's `dash` or `skill`, or Hotori's `attack`, to reach a switch window. |
+| `nanally skill, burst;` | Let the Skill deliver its hits and effects before the Ultimate. |
+| `nanally skill, burst[after=0ms];` | Attempt the Ultimate at the same timestamp, after events already due. |
+| `nanally skill, burst[after=300ms];` | Attempt the Ultimate exactly 300 ms after the Skill press. |
+| `nanally skill; delay(300ms); nanally burst;` | Add 300 ms to the automatic transition. |
+| `nanally skill; wait(0); nanally burst;` | Wait for ordinary Skill recovery. |
 
-`rotation_timing=full_recovery` disables automatic early transitions. Explicit `window` choices still apply. Waiting longer can end a combo.
+An available Ultimate can interrupt the same character's attack or Skill, including Elyms' second and third Skills. Future contacts and effects tied to the interrupted animation are lost. Already settled costs and damage remain. Other inputs still require their own gates. An early illegal press fails at the requested time.
+
+Use a nonnegative duration with microsecond precision. An exact press replaces `input_delay` or `swap_delay` for that press. For an off-field character the interval applies to the implicit switch and the following ability uses normal timing. An exact press requires a previous press, cannot fall in the past and cannot share a button with `delay()`.
 
 ### When an input fails
 
@@ -389,7 +394,7 @@ In Replay, choose Relative to skip pauses during playback and seeking. All hits 
 
 | Statement | When to use it |
 | --- | --- |
-| `delay(20ms);` | Press the next button 20 ms after its input window opens. The previous action can still be in progress. |
+| `delay(20ms);` | Press the next button 20 ms after its automatic transition. The previous action can still be in progress. |
 | `wait(0.5);` | Allow ordinary action completion and then idle for half a second. |
 | `wait_until(10s);` | Wait until the absolute clock reaches 10 seconds. If it has passed, continue immediately. |
 | `wait_for_energy(60);` | Wait for the active character to reach at least 60 energy. Supply a whole threshold from zero through capacity. |
@@ -403,7 +408,7 @@ mint attack;
 wait_until(5s);
 ```
 
-Local delays add together and require a following input. Put them immediately before that input. The first press uses only local delay. Later presses also use `input_delay` or `swap_delay`, including presses inside `attack:3`.
+Local delays add together and require a following input. Put them immediately before that input. The first press uses only local delay. Later automatic presses also use `input_delay` or `swap_delay`, including presses inside `attack:3`.
 
 For example, with `swap_delay=60ms input_delay=20ms`, a later off-field `mint skill;` adds 60 ms before the switch and 20 ms before the Skill. A preceding `delay(30ms);` adds 30 ms to the switch. Cooldowns, resources and pending hits can change before either press.
 
@@ -573,8 +578,7 @@ active hotori;
 wait_for_energy(120);
 hotori burst;
 while .hotori.time_stop.active {
-    if .hotori.normal == 6 { hotori attack[window=swap]; }
-    else { hotori attack[window=attack]; }
+    hotori attack;
 }
 mint swap, skill, attack:3;
 ```

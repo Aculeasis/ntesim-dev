@@ -116,13 +116,6 @@ impl ActionPolicy for Kit {
             timing.cooldown_us = super::sleep_in::COOLDOWN_US;
         }
     }
-    fn source_window(&self, action: &str, window: crate::simulation::SourceActionWindow) -> bool {
-        use crate::simulation::SourceActionWindow;
-        matches!(
-            (action, window),
-            ("skill", SourceActionWindow::Attack) | ("dash" | "skill", SourceActionWindow::Swap)
-        )
-    }
     fn completion_gate(
         &self,
         actor: &ActorRuntime,

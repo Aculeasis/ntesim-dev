@@ -54,19 +54,13 @@ fn action_scalar_inputs(
     let has_hold = action.params.iter().any(|(name, _)| name == "hold");
     for (name, expression) in &action.params {
         if name == "window" {
-            super::action_parameters::window(expression)
-                .map_err(|message| super::configuration::failure(message, &expression.loc))?;
-            if !matches!(
-                action.action.as_str(),
-                "attack" | "skill" | "burst" | "dash" | "plunge"
-            ) {
-                return Err(super::configuration::failure(
-                    "window requires a montage-producing action.".into(),
-                    &expression.loc,
-                ));
-            }
+            return Err(super::configuration::failure(
+                "window was removed. Write the next action directly or give it an after duration."
+                    .into(),
+                &expression.loc,
+            ));
         }
-        if name == "hold" {
+        if matches!(name.as_str(), "hold" | "after") {
             scalar(
                 expression,
                 ExactNumber::to_microseconds,

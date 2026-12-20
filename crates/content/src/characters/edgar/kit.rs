@@ -14,7 +14,6 @@ impl ActionPolicy for Kit {
             ),
             back_dash: true,
             held_passthrough: true,
-            ..Default::default()
         }
     }
     fn validate_held_ability(

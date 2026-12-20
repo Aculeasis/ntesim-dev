@@ -90,12 +90,9 @@ pub use model::{
     GameTimeLedger, GameTimeSource, GameTimeTotal, GameTimeWarning,
 };
 pub use model::{
-    SourceActionWindow, SourceOccurrence, SourceOccurrenceKind, SourceRunResponse,
-    SourceScenarioReport,
-};
-pub use model::{
     SourceFixedDamageAssumption, SourcePeriodicDamageAssumption, SourceScenarioAssumptions,
 };
+pub use model::{SourceOccurrence, SourceOccurrenceKind, SourceRunResponse, SourceScenarioReport};
 pub use runtime::{
     BorrowedGameScenarioReport, CompletedSourceTrial, FlattenedScript, PreparedGameProgram,
     PreparedGameScenario, PreparedSourceScenario, SourceBoundary, SourceCheckpoint,

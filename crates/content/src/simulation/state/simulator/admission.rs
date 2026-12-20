@@ -69,10 +69,14 @@ impl GameSimulatorState {
             last_start_us: actor.last_action_start_us,
             // Owner gates describe this input family. A live continuation may
             // gate a hold/Jump after the general next-action recovery is ready.
-            locked_until_us: self.player_recovery_deadline(
-                actor,
-                overrides.recovery_lock.unwrap_or(actor.locked_until_us),
-            )?,
+            locked_until_us: if overrides.replace_skill_pause && self.cinematic_casts.len() == 1 {
+                self.current_time_us
+            } else {
+                self.player_recovery_deadline(
+                    actor,
+                    overrides.recovery_lock.unwrap_or(actor.locked_until_us),
+                )?
+            },
             ready_at_us,
         }
         .prepare(ability_id, self.current_time_us, recovery_us, cooldown_us)

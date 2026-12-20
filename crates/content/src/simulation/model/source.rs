@@ -112,28 +112,6 @@ impl GameSourceHalt {
     }
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum SourceActionWindow {
-    Attack,
-    Hold,
-    Jump,
-    Dash,
-    Swap,
-}
-
-impl SourceActionWindow {
-    pub(crate) fn label(self) -> &'static str {
-        match self {
-            Self::Attack => "attack",
-            Self::Hold => "hold",
-            Self::Jump => "jump",
-            Self::Dash => "dash",
-            Self::Swap => "swap",
-        }
-    }
-}
-
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceOccurrenceKind {
@@ -154,9 +132,9 @@ pub struct SourceOccurrence {
     pub kind: SourceOccurrenceKind,
     pub started_us: u64,
     pub completed_us: Option<u64>,
-    /// Requested point at which the source yields; the montage can still run.
+    /// Exact requested interval from the preceding player press.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub action_window: Option<SourceActionWindow>,
+    pub after_us: Option<u64>,
     /// Includes an implicit switch and any native stages of the same input.
     pub command_indices: Vec<usize>,
 }

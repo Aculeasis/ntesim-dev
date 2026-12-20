@@ -614,6 +614,15 @@ pub(crate) fn interrupt(
 }
 
 impl Event {
+    pub(crate) fn requires_followup_wait(&self) -> bool {
+        // The release gate already accounts for the authored hold. A Begin
+        // projected beyond release by hit pause does nothing.
+        matches!(
+            self.marker,
+            Marker::Cooldown | Marker::SkillDisplay | Marker::Land
+        )
+    }
+
     pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
         crate::simulation::timer_policy::action(self.owner, self.command, false)
     }

@@ -190,7 +190,10 @@ impl<'a> Rotation<'a> {
         preview.evidence + exits.count() > 0
     }
 
-    fn selected_followup(&self, host: &impl ExpressionContext) -> Option<FollowupAction<'a>> {
+    pub(super) fn selected_followup(
+        &self,
+        host: &impl ExpressionContext,
+    ) -> Option<FollowupAction<'a>> {
         self.preview(Some(host))?.actions.pop()
     }
 

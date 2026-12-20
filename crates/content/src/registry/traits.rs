@@ -55,7 +55,13 @@ pub(crate) struct InputBindings {
     pub stamina: StaminaProfile,
     pub back_dash: bool,
     pub held_passthrough: bool,
-    pub hold_window: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum UltimateInterrupt {
+    Blocked,
+    Animation,
+    SkillPause,
 }
 
 pub(crate) trait ActionPolicy {
@@ -189,6 +195,23 @@ pub(crate) trait ActionPolicy {
         _input: crate::simulation::PlayerInput,
     ) -> Result<(), String> {
         Ok(())
+    }
+    /// Some actions launch a train whose remaining pulses survive cancellation.
+    fn producer_release(&self, _actor: &ActorRuntime) -> Option<u64> {
+        None
+    }
+    /// Buffered presses leave the current producer running.
+    fn buffers_followup(
+        &self,
+        _request: &GameScenarioRequest,
+        _actor: &ActorRuntime,
+        _ability: &str,
+        _now: u64,
+    ) -> bool {
+        false
+    }
+    fn ultimate_interrupt(&self, _actor: &ActorRuntime) -> UltimateInterrupt {
+        UltimateInterrupt::Animation
     }
     fn recovery_lock_override(
         &self,
@@ -333,9 +356,6 @@ pub(crate) trait ActionPolicy {
     }
     fn supports_approach(&self, _action: &str) -> bool {
         false
-    }
-    fn source_window(&self, _action: &str, window: crate::simulation::SourceActionWindow) -> bool {
-        self.inputs().hold_window && window == crate::simulation::SourceActionWindow::Hold
     }
     fn completion_gate(
         &self,

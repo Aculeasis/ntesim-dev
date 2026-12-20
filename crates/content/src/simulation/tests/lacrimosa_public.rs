@@ -257,7 +257,7 @@ fn copied_forms_reject_early_returns_at_the_press_and_allow_the_boundary() {
 fn copied_form_reentry_respects_a_late_exit_and_a_queued_rider_slam() {
     for (name, cast, until_us) in [
         ("tomato", "skill; delay(3s);", 3_900_000),
-        ("rider", "skill[window=attack], attack;", 2_966_667),
+        ("rider", "skill, attack;", 2_966_667),
     ] {
         let source = gift_source(
             name,
@@ -306,7 +306,7 @@ fn tomato_missiles_continue_through_hotoris_cinematic_and_active_stop() {
 fn lacrimosa_tomato_gift_survives_the_swap_and_ally_skill() {
     let result = run_gift(
         "tomato",
-        "active lacrimosa; lacrimosa skill[window=swap]; mint swap, skill; wait(10);",
+        "active lacrimosa; lacrimosa skill; mint swap, skill; wait(10);",
     );
     assert_eq!(result.occurrences[0].completed_us, Some(0));
     assert_eq!(result.request.actions[1].timestamp_us(), 0);
@@ -337,7 +337,7 @@ fn lacrimosa_tomato_gift_survives_the_swap_and_ally_skill() {
 fn lacrimosa_rider_requires_normal_input_and_sleep_in_returns_to_morning_tomato() {
     let result = run_gift(
         "rider",
-        "active lacrimosa; lacrimosa skill[window=attack], attack; lacrimosa attack:5, skill;
+        "active lacrimosa; lacrimosa skill, attack; lacrimosa attack:5, skill;
         wait_until(16.230524); lacrimosa skill;",
     );
     assert_eq!(result.occurrences[0].completed_us, Some(498_921));
@@ -391,7 +391,7 @@ fn lacrimosa_rider_slam_does_not_count_as_another_skill_for_allies() {
         iroi char lvl=80/80 awakening=[2] talent=8,8,8 qte=8;
         target hp=1000000000 def=0 resist%=0;
         active zero; zero skill; wait_until(4.501079); lacrimosa swap;
-        lacrimosa skill[window=attack], attack; wait_until(10); zero swap;
+        lacrimosa skill, attack; wait_until(10); zero swap;
         zero burst; wait(26);",
     );
     // Spin grants one stack. The optional Normal is admitted at 5s, just as
@@ -427,9 +427,7 @@ fn lacrimosa_rider_stops_accepting_slam_before_spin_recovery() {
     let press = |delay| {
         gift_source(
             "rider",
-            &format!(
-                "active lacrimosa; lacrimosa skill[window=attack]; delay({delay}); lacrimosa attack;"
-            ),
+            &format!("active lacrimosa; lacrimosa skill; delay({delay}); lacrimosa attack;"),
         )
     };
     for (delay, accepted) in [("0.604367", true), ("0.604368", false)] {

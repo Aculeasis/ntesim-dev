@@ -7,11 +7,11 @@ target hp=100000000 def=1080 resist%=0;
 active daffodil;
 
 repeat 2 {
-    daffodil attack, attack[window=hold], attack[hold=200ms];
+    daffodil attack, attack, attack[hold=200ms];
     wait(2.000001);
-    daffodil attack, attack[window=dash], dash, attack;
+    daffodil attack, attack, dash, attack;
     wait(2.000001);
-    daffodil attack, attack[window=dash], dash[window=jump], jump, attack;
+    daffodil attack, attack, dash, jump, attack;
     wait(2.000001);
 }
 if .team.stamina!=0 {wait(99);}

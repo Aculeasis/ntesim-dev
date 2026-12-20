@@ -6,40 +6,57 @@ impl Trial<'_> {
     pub(super) fn advance_input_delay(
         &mut self,
         configured_delay_us: u64,
+        after_us: Option<u64>,
         loc: &SourceLocation,
     ) -> Result<bool, String> {
         let local = std::mem::take(&mut self.pending_delay_us);
-        let scenario = if self.has_player_input {
-            configured_delay_us
+        let now = self.execution.state.current_time_us;
+        let deadline = if let Some(offset) = after_us {
+            let press = self
+                .last_press_us
+                .ok_or("after requires a previous player input.")?;
+            let at = press
+                .checked_add(offset)
+                .ok_or("Input timestamp overflow.")?;
+            if at < now {
+                return Err(format!(
+                    "Requested press at {at}us is already past at {now}us."
+                ));
+            }
+            at
         } else {
-            0
+            let scenario = if self.last_press_us.is_some() {
+                configured_delay_us
+            } else {
+                0
+            };
+            now.checked_add(local)
+                .and_then(|at| at.checked_add(scenario))
+                .ok_or("Input delay exceeds the supported time range.")?
         };
-        self.has_player_input = true;
-        let duration = local
-            .checked_add(scenario)
-            .ok_or("Input delay exceeds the supported time range.")?;
-        if duration == 0 {
-            return Ok(true);
+        if deadline > now {
+            let context = self.begin_time_context(GameTimeContextKind::InputDelay, loc);
+            let result = self.settle_input_delay(deadline, after_us.is_some());
+            self.end_time_context(context);
+            if !result? {
+                return Ok(false);
+            }
         }
-        let deadline = self
-            .execution
-            .state
-            .current_time_us
-            .checked_add(duration)
-            .ok_or("Input delay exceeds the supported time range.")?;
-        let context = self.begin_time_context(GameTimeContextKind::InputDelay, loc);
-        let result = self.settle_input_delay(deadline);
-        self.end_time_context(context);
-        result
+        // A held opener can resolve to multiple commands from one press.
+        self.last_press_us = Some(self.execution.state.current_time_us);
+        Ok(true)
     }
 
-    fn settle_input_delay(&mut self, deadline: u64) -> Result<bool, String> {
+    fn settle_input_delay(&mut self, deadline: u64, exact: bool) -> Result<bool, String> {
         self.advance(deadline)?;
         while self.execution.success
             && self.execution.execution_completed
             && !self.victory()
             && !self.time_completed()
         {
+            if exact {
+                return Ok(true);
+            }
             let now = self.execution.state.current_time_us;
             let release =
                 crate::simulation::pause::player_input_deadline(&self.execution.state, now)?;

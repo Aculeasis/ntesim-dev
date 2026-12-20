@@ -65,7 +65,9 @@ fn flatten_preserves_observations_guarded_late_choices_and_delays() {
         "blackbird attack; if .time<0.4 {blackbird attack;} else {blackbird skill;}",
         "blackbird attack; if .time>0 {wait(0); blackbird skill;} else {blackbird skill;}",
         "blackbird attack; delay(1ms); delay(2ms); blackbird skill;",
-        "blackbird attack[window=hold]; blackbird attack[hold=200ms];",
+        "blackbird attack; blackbird attack[hold=200ms];",
+        "blackbird skill; blackbird burst[after=300ms];",
+        "blackbird skill; mint attack[after=10ms];",
         "blackbird attack; wait_for_energy(.actor.energy); wait_until(2); mint skill;",
     ] {
         let original = source(rotation);
@@ -483,8 +485,8 @@ fn flatten_keeps_elapsed_energy_gate_and_linko_selections() {
 fn flatten_keeps_zero_time_mutations_and_unreached_input_models() {
     for rotation in [
         "if 0 {mint dash;} blackbird attack;",
-        "blackbird attack[window=hold]; set blackbird.res.cycle=100; blackbird attack[hold=200ms];",
-        "blackbird attack[window=hold]; let observed=.time;",
+        "blackbird attack; set blackbird.res.cycle=100; blackbird attack;",
+        "blackbird attack; let observed=.time;",
         "repeat 2 {if .time<0 {blackbird attack[hold=200ms];} else {blackbird attack;}}",
         "blackbird attack; for i in 0..9007199254740991 {if i==0 {continue;} blackbird skill; break;}",
     ] {

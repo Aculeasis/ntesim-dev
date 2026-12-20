@@ -134,11 +134,6 @@ impl ActionPolicy for Kit {
     fn normal_plunge(&self) -> Option<(&'static str, Option<(u64, u64)>)> {
         Some((super::plunge::NORMAL, None))
     }
-    fn source_window(&self, action: &str, window: crate::simulation::SourceActionWindow) -> bool {
-        use crate::simulation::SourceActionWindow;
-        window == SourceActionWindow::Attack
-            || (window == SourceActionWindow::Swap && action == "attack")
-    }
     fn completion_gate(
         &self,
         actor: &ActorRuntime,

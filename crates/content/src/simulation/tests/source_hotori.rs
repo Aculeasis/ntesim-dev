@@ -128,11 +128,11 @@ fn source_hotori_adjacent_plunge_uses_ordinary_recovery_in_both_modes() {
 fn source_hotori_plunge_and_held_input_preserve_katana_count_and_finisher() {
     let result = run("hotori plunge[airtime=0.25s,height_bonus%=0.5];
         hotori burst;
-        hotori attack[window=attack,hold=1.1s];
+        hotori attack[hold=1.1s];
         if .hotori.normal!=2 {let assertion_failure=1/0;}
         hotori plunge[airtime=0.2s,height_bonus%=0.5];
         if .hotori.normal!=2 || .hotori.energy!=0 {let assertion_failure=1/0;}
-        while .hotori.time_stop.active {hotori attack[window=attack];}");
+        while .hotori.time_stop.active {hotori attack;}");
     completed(&result);
     assert_eq!(times(&result, "hotori_katana_count").len(), 10);
     assert_eq!(times(&result, "hotori_time_stop_finisher").len(), 1);
@@ -186,7 +186,7 @@ fn source_hotori_guarded_two_cycles_keep_katana_finisher_and_timepiece_carry() {
         let start=.time;
         if .hotori.energy!=120 {let assertion_failure=1/0;}
         hotori burst;
-        while .hotori.time_stop.active {hotori attack[window=attack];}
+        while .hotori.time_stop.active {hotori attack;}
         if .hotori.normal!=1 {let assertion_failure=1/0;}
         wait(40-(.time-start));
     }");
@@ -212,8 +212,7 @@ fn source_hotori_guarded_two_cycles_keep_katana_finisher_and_timepiece_carry() {
 fn source_hotori_fixed_repeat_spills_into_ordinary_mode_after_finisher() {
     let clean_switch = run("hotori burst;
         while .hotori.time_stop.active {
-            if .hotori.normal==6 {hotori attack[window=swap];}
-            else {hotori attack[window=attack];}
+            hotori attack;
         }
         mint swap;");
     completed(&clean_switch);
@@ -229,8 +228,8 @@ fn source_hotori_fixed_repeat_spills_into_ordinary_mode_after_finisher() {
 
     let held_switch = run("hotori burst;
         while .hotori.time_stop.active {
-            if .hotori.normal==6 {hotori attack[window=swap,hold=2.3s];}
-            else {hotori attack[window=attack];}
+            if .hotori.normal==6 {hotori attack[hold=2.3s];}
+            else {hotori attack;}
         }
         mint swap;");
     completed(&held_switch);
@@ -243,8 +242,7 @@ fn source_hotori_fixed_repeat_spills_into_ordinary_mode_after_finisher() {
         12_676_936
     );
 
-    let result =
-        run("hotori burst; repeat 11 {hotori attack[window=attack];} hotori attack; mint swap;");
+    let result = run("hotori burst; repeat 11 {hotori attack;} hotori attack; mint swap;");
     completed(&result);
     assert_eq!(times(&result, "hotori_time_stop_finisher"), [11_834_793]);
     let ordinary: Vec<_> = result

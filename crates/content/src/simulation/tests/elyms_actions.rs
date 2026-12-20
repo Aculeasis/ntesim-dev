@@ -301,10 +301,10 @@ fn elyms_redirect_jump_waits_for_cinematic_release() {
     assert!(result.report.execution_completed, "{:?}", result.diagnostic);
     let pauses = result.report.timer_pauses.as_ref().unwrap();
     assert_eq!(pauses.len(), 1);
-    assert_eq!(pauses[0].start_absolute_us, 818_769);
+    assert_eq!(pauses[0].start_absolute_us, 821_274);
     assert_eq!(
         result.report.player_input_receipts[0].time_us,
-        818_769 + 1_719_655
+        821_274 + 1_719_655
     );
     super::assert_native_replay(&result);
 }

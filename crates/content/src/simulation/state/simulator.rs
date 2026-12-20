@@ -27,6 +27,7 @@ type PacketMetadataIds =
 
 #[derive(Clone, Copy, Default)]
 pub(crate) struct AbilityTimingOverrides {
+    pub(crate) replace_skill_pause: bool,
     pub(crate) recovery_lock: Option<u64>,
     pub(crate) ready_at: Option<u64>,
 }
@@ -210,6 +211,7 @@ impl GameSimulatorState {
                 .expect("scenario validation requires a legal initial Cycle pool"),
                 locked_until_us: 0,
                 action_clock: None,
+                interruptible_cast: false,
                 redirect_cast: None,
                 world_time_us: 0,
                 cycle_ledger: crate::simulation::cycle::Ledger::new(a.initial_cycle),

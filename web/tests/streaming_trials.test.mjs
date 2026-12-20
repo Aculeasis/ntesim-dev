@@ -255,7 +255,7 @@ try {
 
   for (const rotation of [
     'mint burst; zero burst; mint swap;',
-    'hotori burst; while .hotori.time_stop.active { hotori attack[window=attack]; }',
+    'hotori burst; while .hotori.time_stop.active { hotori attack; }',
   ]) {
     const pausedSource = `options duration=30 iteration=3 crit=fixed seed=42;
       mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;

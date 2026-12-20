@@ -110,7 +110,7 @@ fn exe_can_cut_a_normal_tail_and_resolve_a_held_finish_against_one_dummy() {
          active exe;
          exe burst;
          exe attack;
-         exe attack[hold=50ms];");
+         exe attack[hold=50ms,after=200001us];");
     let report = &result.report;
     assert_eq!(report.final_target_states[0].hp_current, 0);
     assert!(report.final_target_states[1].hp_current > 0);
@@ -251,7 +251,7 @@ fn exe_riposte_cancel_checks_the_spawn_before_the_first_contact() {
         exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=10000000 def=0 resist%=0;
         active exe; exe dash[critical=true]; exe attack;";
-    for next in ["jump", "skill"] {
+    for next in ["jump", "skill[after=0ms]"] {
         let result = run(&format!("{setup} exe {next};"));
         assert_eq!(
             result.request.actions[2].timestamp_us(),
@@ -528,7 +528,7 @@ fn exe_gets_a_fresh_stack_allowance_for_a_replayed_hootie_after_expiry() {
         active hotori; hotori skill; wait_until(2);
         haniel swap; haniel skill; haniel attack:5;
         hotori swap; wait_until(26); hotori burst;
-        repeat 11 { hotori attack[window=attack]; }
+        repeat 11 { hotori attack; }
         hotori attack; hotori attack:4; wait(60);");
     // Both Hooties share one recorded command. Each contributes two
     // Burst Overclock stacks from its first Ensemble.

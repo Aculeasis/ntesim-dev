@@ -48,13 +48,6 @@ impl ActionPolicy for Kit {
             (timing.recovery_us, timing.cooldown_us, timing.hit_delay_us) = values;
         }
     }
-    fn source_window(&self, _action: &str, window: crate::simulation::SourceActionWindow) -> bool {
-        matches!(
-            window,
-            crate::simulation::SourceActionWindow::Attack
-                | crate::simulation::SourceActionWindow::Dash
-        )
-    }
 }
 
 impl FieldPolicy for Kit {

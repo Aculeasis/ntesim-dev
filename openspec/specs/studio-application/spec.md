@@ -264,9 +264,9 @@ Studio SHALL support [team and exact script links](reference.md#share-links) on 
 Settings SHALL edit [timing options](../../../docs/NTE_DSL.md#options) in source, preserving unrelated text and weapon-specific `fons`. Explain explicit and implicit switch delays, individual input hesitation and intentional waits.
 
 #### Scenario: Edit timing
-- **WHEN** a user applies input and swap delays and rotation timing
-- **THEN** write positive delays in milliseconds at microsecond precision and Full recovery as `rotation_timing=full_recovery`
-- **AND** omit zero delays and Normal defaults and reject invalid values without changing source
+- **WHEN** a user applies input and swap delays
+- **THEN** write positive delays in milliseconds at microsecond precision
+- **AND** omit zero delays and reject invalid values without changing source
 
 ### Requirement: Studio language reference
 

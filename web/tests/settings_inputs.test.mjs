@@ -77,7 +77,8 @@ try {
       createElement(SettingsDialog, { options, onApply() {}, onClose() {} }),
     );
     assert.doesNotMatch(markup, /Starting party Fons|setting-start_fons/);
-    assert.doesNotMatch(markup, /chart-note/);
+    assert.doesNotMatch(markup, /chart-note|setting-rotation_timing/);
+    assert.match(markup, /burst\[after=300ms\]/);
     assert.match(markup, /Puka Boot Camp/);
     assert.equal(markup.match(/id="setting-puka"[^>]*value="([^"]*)"/)?.[1], puka);
     for (const name of ['duration', 'input_delay', 'swap_delay', 'stop', 'puka']) {
@@ -109,19 +110,7 @@ try {
   );
   assert.throws(() => engine.parseOptionInput('swap_delay', '-1'));
   assert.throws(() => engine.parseOptionInput('swap_delay', '0.0001'));
-  const normal = engine.parseOptionInput('rotation_timing', 'normal');
-  const recovery = engine.parseOptionInput('rotation_timing', 'full_recovery');
-  assert.equal(engine.compileSource(source).options.rotation_timing, undefined);
-  assert.equal(engine.editOptions(source, { rotation_timing: normal }), source);
-  const edited = engine.editOptions(source, { rotation_timing: recovery });
-  assert.equal(edited, source.replace('duration=3;', 'duration=3 rotation_timing=full_recovery;'));
-  assert.equal(engine.compileSource(edited).options.rotation_timing, 'full_recovery');
-  for (const timing of ['normal', 'full_recovery']) {
-    assert.equal(
-      engine.editOptions(edited.replace('full_recovery', timing), { rotation_timing: normal }),
-      source.replace('duration=3;', 'duration=3 ;'),
-    );
-  }
+  assert.throws(() => engine.parseOptionInput('rotation_timing', 'full_recovery'));
   assert.equal(await loadEngine(), engine);
   assert.equal(loads, 1, 'Settings reuse the shared WASM loader');
 } finally {

@@ -459,9 +459,9 @@ impl<'a> RotationCompiler<'a> {
                     &expression.loc,
                 ));
             }
-            if key == "window" {
+            if key == "after" {
                 return Err(failure(
-                    "Input windows require native live source execution.".into(),
+                    "Exact press offsets require native live source execution.".into(),
                     &expression.loc,
                 ));
             }

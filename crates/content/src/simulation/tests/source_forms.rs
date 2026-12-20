@@ -377,58 +377,52 @@ fn source_shinku_crimson_refreshes_and_expires_across_two_continuing_cycles() {
 fn source_shinku_skill_to_normal_uses_the_montage_for_each_stance() {
     use crate::simulation::GameActionCommand::InvokeAbility;
 
-    for (timing, expected) in [
-        ("normal", [[842_716, 299_995], [766_776, 383_513]]),
-        ("full_recovery", [[949_872, 1_100_763], [983_251, 950_479]]),
-    ] {
-        let result = run(&format!(
-            "options stop=victory crit=fixed rotation_timing={timing};
+    let expected = [[842_716, 299_995], [766_776, 383_513]];
+    let result = run("options stop=victory crit=fixed;
             shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=60;
             target hp=100000000 def=0 resist%=0 boss=true; active shinku;
             shinku skill, attack:2;
             shinku burst;
-            while .shinku.surging_crimson.active && !.shinku.skill.ready {{ shinku attack; }}
-            if !.shinku.surging_crimson.active {{ let fail=1/0; }}
-            shinku skill, attack:2;"
-        ));
-        assert!(
-            result.report.success && result.report.execution_completed,
-            "{:?}",
-            result.diagnostic
-        );
-        let offsets: Vec<_> = result
-            .request
-            .actions
-            .windows(3)
-            .filter_map(|pair| match pair {
-                [
-                    InvokeAbility {
-                        ability_id: from,
-                        timestamp_us: start,
-                        ..
-                    },
-                    InvokeAbility {
-                        ability_id: next,
-                        timestamp_us: pre,
-                        ..
-                    },
-                    InvokeAbility {
-                        ability_id: chained,
-                        timestamp_us: second,
-                        ..
-                    },
-                ] if from == "GA_Shinku_Skill"
-                    && next == "GA_Shinku_Melee"
-                    && chained == "GA_Shinku_Melee" =>
-                {
-                    Some([pre - start, second - pre])
-                }
-                _ => None,
-            })
-            .collect();
-        assert_eq!(offsets, expected, "{timing}");
-        super::assert_native_replay(&result);
-    }
+            while .shinku.surging_crimson.active && !.shinku.skill.ready { shinku attack; }
+            if !.shinku.surging_crimson.active { let fail=1/0; }
+            shinku skill, attack:2;");
+    assert!(
+        result.report.success && result.report.execution_completed,
+        "{:?}",
+        result.diagnostic
+    );
+    let offsets: Vec<_> = result
+        .request
+        .actions
+        .windows(3)
+        .filter_map(|pair| match pair {
+            [
+                InvokeAbility {
+                    ability_id: from,
+                    timestamp_us: start,
+                    ..
+                },
+                InvokeAbility {
+                    ability_id: next,
+                    timestamp_us: pre,
+                    ..
+                },
+                InvokeAbility {
+                    ability_id: chained,
+                    timestamp_us: second,
+                    ..
+                },
+            ] if from == "GA_Shinku_Skill"
+                && next == "GA_Shinku_Melee"
+                && chained == "GA_Shinku_Melee" =>
+            {
+                Some([pre - start, second - pre])
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(offsets, expected);
+    super::assert_native_replay(&result);
 }
 
 #[test]
@@ -607,7 +601,7 @@ fn source_mint_riposte_guard_reads_its_native_cooldown_reset_gate() {
         target hp=100000000 def=0 resist%=0; active mint;
         if .mint.mods.riposte_guard || .mint.riposte_guard.active {let assertion_failure=1/0;}
         repeat 2 {
-            mint skill[window=dash];
+            mint skill;
             mint dash[critical=true]; mint attack;
             if !.mint.skill.ready || .mint.skill.cd || !.mint.riposte_guard.active || .mint.mods.riposte_guard<=0 {let assertion_failure=1/0;}
             wait(.mint.mods.riposte_guard);

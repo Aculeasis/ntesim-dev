@@ -421,6 +421,41 @@ impl EventQueue {
     pub(crate) fn is_empty(&self) -> bool {
         self.len() == 0
     }
+    pub(crate) fn interrupt_cast(&mut self, domain: ClockDomain) {
+        if let Some(queue) = self.domains.iter_mut().find(|queue| queue.domain == domain) {
+            self.next_head.set(None);
+            queue.events.retain(|timed| {
+                timed.event.time_us <= queue.elapsed_us || !Self::cast_work(&timed.event.data)
+            });
+        }
+    }
+
+    fn cast_work(data: &GameEventData) -> bool {
+        matches!(
+            data,
+            GameEventData::HitDelivery { .. } | GameEventData::Content(_)
+        )
+    }
+
+    /// Outstanding montage work on this exact cast clock. Detached world,
+    /// object, continuing and playback domains never extend an input gate.
+    pub(crate) fn cast_deadline(&self, domain: ClockDomain, completion: u64) -> Option<u64> {
+        let queue = self.domains.iter().find(|queue| queue.domain == domain)?;
+        queue
+            .events
+            .iter()
+            .filter_map(|timed| {
+                let at = projected_time(self.now_us, queue.elapsed_us, timed.event.time_us);
+                if let GameEventData::Content(marker) = &timed.event.data
+                    && !marker.requires_followup_wait()
+                {
+                    return None;
+                }
+                (at <= completion && Self::cast_work(&timed.event.data)).then_some(at)
+            })
+            .max()
+    }
+
     pub(crate) fn hit_delivery_count(&self) -> usize {
         self.raw_iter()
             .filter(|(_, e)| matches!(e.data, GameEventData::HitDelivery { .. }))

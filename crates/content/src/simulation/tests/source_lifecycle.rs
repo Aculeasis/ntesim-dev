@@ -10,7 +10,7 @@ fn source_checkpoints_reconstruct_continuing_scheduler_rng_and_lexical_state() {
     let hotori = "options stop=victory crit=random; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; active hotori;
         repeat 2 { let period=.time; hotori burst;
-            while .hotori.time_stop.active {hotori attack[window=attack];}
+            while .hotori.time_stop.active {hotori attack;}
             wait_until(period+40); }";
     let incoming = include_str!("../../../../../examples/incoming-shield-cycles.nte");
     let exe = include_str!("../../../../../examples/exe-nova-continuing.nte");

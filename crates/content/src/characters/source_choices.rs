@@ -1,5 +1,4 @@
 //! Supported input choices shared by the source adapters.
-use crate::simulation::SourceActionWindow;
 
 pub(crate) fn approach(character: &str, action: &str) -> Result<(), String> {
     if crate::registry::lookup_kit(character).is_some_and(|kit| kit.supports_approach(action)) {
@@ -7,36 +6,6 @@ pub(crate) fn approach(character: &str, action: &str) -> Result<(), String> {
     } else {
         Err("approach requires a supported Mint attack.".into())
     }
-}
-
-pub(crate) fn validate_window(
-    character: &str,
-    action: &str,
-    window: SourceActionWindow,
-) -> Result<(), String> {
-    if crate::registry::lookup_kit(character).is_some_and(|kit| kit.source_window(action, window)) {
-        return Ok(());
-    }
-    match window {
-        SourceActionWindow::Swap => {
-            return Err(
-                "The swap window requires Lacrimosa's dash or skill, or Hotori's attack.".into(),
-            );
-        }
-        SourceActionWindow::Attack => {
-            return Err(format!("Unsupported attack input window for {character}."));
-        }
-        SourceActionWindow::Hold => {
-            return Err(format!("Unsupported hold input window for {character}."));
-        }
-        _ => {}
-    }
-    super::player_inputs::validate(character, crate::simulation::PlayerInput::Jump).map_err(|_| {
-        format!(
-            "Unsupported {} input window for {character}.",
-            window.label()
-        )
-    })
 }
 
 /// Full source recovery must also pass later owner-specific next-Normal gates.

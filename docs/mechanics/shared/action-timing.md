@@ -6,7 +6,7 @@ Use this page for the order of inputs and events. Look up a specific transition 
 
 ## Follow-up inputs
 
-Consecutive authored actions use the owner's transition for the next input. This includes immediate actions chosen by `if` or `while` using settled state at eligible gates. After the first press, `options swap_delay` offsets explicit and implicit switch presses, and `options input_delay` offsets other presses. Both default to zero. A local `delay()` adds to the next press. Delay elapses on the absolute combat clock after the applicable input window and cinematic release. During the interval, effects settle on their own clocks and admission uses the state at the press. Keep authored waits and observation-only checks at their own boundaries. When available evidence leaves a transition unresolved, use the existing completion policy and name the gap in the owner card.
+Automatically timed consecutive actions use the owner's transition for the next input. This includes immediate actions chosen by `if` or `while` using settled state at eligible gates. After the first press, `options swap_delay` offsets explicit and implicit switch presses, and `options input_delay` offsets other presses. Both default to zero. A local `delay()` adds to the next press. Delay elapses on the absolute combat clock after the applicable input window and cinematic release. During the interval, effects settle on their own clocks and admission uses the state at the press. Keep authored waits and observation-only checks at their own boundaries. When available evidence leaves a transition unresolved, use the existing completion policy and name the gap in the owner card.
 
 The separate swap setting models a possible difference in input latency. Whether the client waits for server confirmation on a swap remains unverified in NTE.
 
@@ -14,11 +14,19 @@ Bind a playable ability and section to its montage, notify and input condition. 
 
 A grounded Normal transition requires the corresponding next ground section. An authored plunge can share that Normal's ability ID and still has its own landing input. Its press uses ordinary recovery until an owner-specific transition into plunge is established.
 
+### Protection and deliberate interruption
+
+For ordinary same-owner attacks, Skills and Ultimates, protect remaining direct contacts and effect markers on the current action clock through ordinary completion. Recompute the transition after each settled event so hit pause applies only when caused. For example, Elyms' first Skill can accept a second at 818769 µs, while its last connected hit arrives at 821274 µs. Jump and Dodge use their native gates and can sacrifice hits. A held follow-up still needs to fit the owner's combo rules. Chiz buffers a paid Full Grain during a two-stock hold. Protect only the spawn of Chiz's fourth Normal and Blackbird's fifth evolved Normal. Their pulses continue after the next press.
+
+An [exact press](../../NTE_DSL.md#input-windows) uses elapsed absolute time. In two 120 Hz recordings the Ultimate interrupted Lacrimosa's Tomato Devil and Daffodil Skills at approximately 492 ms and 275 ms, respectively. Neither recording establishes the earliest legal input. The modeled Tomato Devil has no contact before the cut. Daffodil's first contact at 196675 µs precedes the cut in the simulation. The recording shows no visible Break step before the Ultimate and cannot resolve individual small hits. Model an available same-owner Ultimate as able to interrupt from the start of an attack or Skill, subject to resource and owner restrictions. Player reports extend this to Elyms' second and third Skill pauses. End only the replaced pause. Linko's barrage uses this assumption without an independent recording. Her partner selection pause retains its release gate.
+
+Only outstanding requests on the interrupted cast are discarded. Already reached effects, costs and cooldown starts remain. A packet modeled at the press itself settles before another button at the same timestamp. A committed independent producer continues on its own clock.
+
 ### Redirect Skill swaps
 
 The simulator assumes an ordinary tap Skill allows switching at commitment. Sakiri switched before the Jump window with a press 267 ms after Skill input. Jiuyuan also switched before recovery. These observations leave the earliest legal press and native buffering unknown.
 
-Apply explicit switch restrictions, cinematic release and required hold or release input before adding the independent switch delay. [Linko's barrage and selection](../characters/linko/action-damage.md#follow-up-and-direct-switch-windows), Chiz's committed afterimage and buffered Full Grain, and Iroi's held Transform follow their own input rules. Jump and Move windows govern their own inputs. Full-recovery rotations still wait for completion.
+Apply explicit switch restrictions, cinematic release and required hold or release input before adding the independent switch delay. [Linko's barrage and selection](../characters/linko/action-damage.md#follow-up-and-direct-switch-windows), Chiz's committed afterimage and buffered Full Grain, and Iroi's held Transform follow their own input rules. Jump and Move windows govern their own inputs. An intervening `wait(0)` requests ordinary completion.
 
 After an early switch, the outgoing Skill continues during allied cinematics and active Time Stop. Daffodil's late slashes overlap Elyms' second Skill and Ultimate. The model extends this observation to other Skills and Hotori's Time Stop. Pending attacks keep their owner, targets and contact pauses. Interruption and defeat still apply. The cast can reach a cooldown marker during a pause, but the cooldown itself uses World time. Fields, projectile travel and ongoing effects keep their own clocks.
 

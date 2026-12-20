@@ -65,7 +65,7 @@ fn source_chiz_barren_binds_tap_and_live_normal_combo_with_locked_secondary_excl
         .next()
         .unwrap()
         .to_string()
-        + "chiz attack[hold=0,window=jump], jump, attack[hold=0];";
+        + "chiz attack[hold=0], jump, attack[hold=0];";
     let failed = run(&failed_source);
     assert!(!failed.report.success && !failed.report.execution_completed);
     assert_eq!(failed.occurrences[0].completed_us, Some(1_368_275));
@@ -139,7 +139,7 @@ fn source_chiz_pressed_continuation_cancels_half_tail_and_keeps_actual_hitlag_be
         target hp=100000000 def=1080 resist%=0; active chiz;
         let end=9;
         repeat 2 {
-            chiz skill, skill, skill;
+            chiz skill, skill, skill[after=706971us];
             wait_until(end); end=end+9;
         }");
     assert!(
@@ -149,7 +149,7 @@ fn source_chiz_pressed_continuation_cancels_half_tail_and_keeps_actual_hitlag_be
         result.report.halt_diagnostic
     );
     assert_eq!(result.occurrences[0].completed_us, Some(954_108));
-    assert_eq!(result.occurrences[1].completed_us, Some(1_661_079));
+    assert_eq!(result.occurrences[2].started_us, 1_661_079);
     assert_eq!(result.report.hit_receipts.len(), 28);
     for period in 0..2 {
         let hits: Vec<_> = result

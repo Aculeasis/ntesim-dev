@@ -14,7 +14,6 @@ fn options_compile_exact_expressions_and_documented_defaults() {
             swap_delay_us: 0,
             input_delay_specified: false,
             swap_delay_specified: false,
-            rotation_timing: RotationTiming::Normal,
             seed: 42,
             crit: CriticalPolicy::Random,
             workers: None,
@@ -30,7 +29,7 @@ fn options_compile_exact_expressions_and_documented_defaults() {
             .get("rotation_timing")
             .is_none()
     );
-    let script = parse_nte("options duration=100ms+3us input_delay=20.125ms swap_delay=60ms+375us rotation_timing=full_recovery iteration=max(1,2+3) seed=9007199254740991 crit=random workers=64*2;").unwrap();
+    let script = parse_nte("options duration=100ms+3us input_delay=20.125ms swap_delay=60ms+375us iteration=max(1,2+3) seed=9007199254740991 crit=random workers=64*2;").unwrap();
     let options = compile_options(&script).unwrap();
     assert_eq!(
         options,
@@ -41,7 +40,6 @@ fn options_compile_exact_expressions_and_documented_defaults() {
             swap_delay_us: 60_375,
             input_delay_specified: true,
             swap_delay_specified: true,
-            rotation_timing: RotationTiming::FullRecovery,
             seed: 9_007_199_254_740_991,
             crit: CriticalPolicy::Random,
             workers: Some(128),
@@ -95,7 +93,7 @@ fn invalid_options_fail_without_coercion_rounding_or_silent_defaults() {
         "duration=1 workers=129",
         "duration=1 workers=false",
         "duration=1 input_delay=-1ms",
-        "duration=1 rotation_timing=fast",
+        "duration=1 rotation_timing=full_recovery",
         "duration=1 rotation_timing=1",
         "duration=1 input_delay=0.1us",
         "duration=1 swap_delay=-1ms",

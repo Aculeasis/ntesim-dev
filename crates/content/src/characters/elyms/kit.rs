@@ -1,4 +1,6 @@
-use crate::registry::traits::{ActionPolicy, CharacterKit, EnergyPolicy, FieldPolicy};
+use crate::registry::traits::{
+    ActionPolicy, CharacterKit, EnergyPolicy, FieldPolicy, UltimateInterrupt,
+};
 use crate::runtime_api::{
     ActorHitContext, CastContext, DamageContext, HitModifiers, RecipientContext,
 };
@@ -82,6 +84,9 @@ impl ActionPolicy for Kit {
     }
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         super::primary_packet(ability)
+    }
+    fn ultimate_interrupt(&self, _actor: &ActorRuntime) -> UltimateInterrupt {
+        UltimateInterrupt::SkillPause
     }
     fn recovery_lock_override(
         &self,

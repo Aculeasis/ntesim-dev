@@ -14,7 +14,6 @@ impl ActionPolicy for Kit {
             ),
             back_dash: true,
             held_passthrough: true,
-            ..Default::default()
         }
     }
     fn commit_input_mode(

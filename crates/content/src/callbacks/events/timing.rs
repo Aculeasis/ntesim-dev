@@ -101,6 +101,13 @@ impl ContentEvent {
         }
     }
 
+    pub(crate) fn requires_followup_wait(&self) -> bool {
+        match self {
+            Self::MintClock(marker) => marker.requires_followup_wait(),
+            _ => true,
+        }
+    }
+
     pub(crate) fn immediate_at_same_timestamp(&self) -> bool {
         use ContentEvent::*;
 

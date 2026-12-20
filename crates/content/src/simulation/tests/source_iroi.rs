@@ -211,7 +211,7 @@ fn source_iroi_dash_critical_riposte_and_jump_plunge() {
 
 #[test]
 fn source_iroi_riposte_skill_and_jump_cancel_unissued_impact() {
-    for input in ["skill", "jump"] {
+    for input in ["skill[after=0ms]", "jump"] {
         let result = run(&source(&format!(
             "iroi dash[critical=true]; wait(0.4); iroi attack, {input}; wait(2);"
         )));

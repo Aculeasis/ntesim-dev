@@ -13,7 +13,6 @@ impl ActionPolicy for Kit {
                 "Zankou paid Dodge requires explicit combat stamina",
             ),
             back_dash: true,
-            hold_window: true,
             ..Default::default()
         }
     }

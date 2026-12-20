@@ -1,4 +1,6 @@
-use crate::registry::traits::{ActionPolicy, CharacterKit, EnergyPolicy, FieldPolicy};
+use crate::registry::traits::{
+    ActionPolicy, CharacterKit, EnergyPolicy, FieldPolicy, UltimateInterrupt,
+};
 use crate::runtime_api::{
     ActorHitContext, CastContext, DamageContext, DamageSourceContext, HitModifiers,
 };
@@ -17,7 +19,6 @@ impl ActionPolicy for Kit {
             stamina: crate::registry::traits::StaminaProfile::DashAndJump(GROUNDED_CONTROLS),
             back_dash: true,
             held_passthrough: true,
-            ..Default::default()
         }
     }
     fn validate_held_ability(
@@ -101,6 +102,13 @@ impl ActionPolicy for Kit {
         actor: &ActorRuntime,
     ) -> Result<(), String> {
         super::combat::admission(actor)
+    }
+    fn ultimate_interrupt(&self, actor: &ActorRuntime) -> UltimateInterrupt {
+        if super::clock::controls::branch_locked(actor) {
+            UltimateInterrupt::Blocked
+        } else {
+            UltimateInterrupt::Animation
+        }
     }
     fn recovery_lock_override(
         &self,

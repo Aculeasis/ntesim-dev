@@ -12,14 +12,14 @@ use crate::simulation::tests::support::run_exported_source as run;
 use crate::simulation::tests::support::assert_completed_source as completed;
 
 #[test]
-fn source_chaos_combo_window_keeps_caused_pause_and_cancels_only_future_normal_requests() {
+fn source_chaos_held_combo_preserves_the_last_normal_and_caused_pause() {
     let result = run(&source(
-        "chaos attack:2; chaos attack[window=hold]; chaos attack[hold=200ms];",
+        "chaos attack:2; chaos attack; chaos attack[hold=200ms];",
     ));
     completed(&result);
-    assert_eq!(result.occurrences[2].completed_us, Some(1_214_484));
-    assert_eq!(result.occurrences[3].started_us, 1_214_484);
-    assert_eq!(result.report.hit_receipts.len(), 12);
+    assert_eq!(result.occurrences[2].completed_us, Some(1_293_112));
+    assert_eq!(result.occurrences[3].started_us, 1_293_112);
+    assert_eq!(result.report.hit_receipts.len(), 14);
     let hits: Vec<_> = result
         .report
         .hit_receipts
@@ -29,17 +29,17 @@ fn source_chaos_combo_window_keeps_caused_pause_and_cancels_only_future_normal_r
         .collect();
     assert_eq!(
         hits,
-        [214_573, 558_630, 720_754, 1_136_728, 1_381_175, 2_098_142]
+        [
+            214_573, 558_630, 720_754, 1_136_728, 1_293_112, 1_459_803, 2_176_770
+        ]
     );
     let value = serde_json::to_value(&result.report).unwrap();
     assert_eq!(
         value["final_actor_states"][0]["fractional_resources"]["chaos.crime"]["current"],
-        serde_json::json!("98/1")
+        serde_json::json!("126/1")
     );
 
-    let observed = run(&source(
-        "chaos attack:2; chaos attack[window=hold]; wait_until(2);",
-    ));
+    let observed = run(&source("chaos attack:2; chaos attack; wait_until(2);"));
     let baseline = run(&source(
         "chaos attack:3; if 0 {chaos attack[hold=200ms];} wait_until(2);",
     ));
@@ -77,10 +77,9 @@ fn source_chaos_verdict_window_reaches_post_recovery_continuations_in_two_funded
 
 #[test]
 fn source_chaos_continuation_keeps_the_old_form_gate_but_uses_the_live_new_row() {
-    let text = source(
-        "chaos burst; wait_until(14); chaos attack[hold=1,window=hold]; chaos attack[hold=100ms];",
-    )
-    .replace("start_energy=0", "start_energy=100 start_crime=1000");
+    let text =
+        source("chaos burst; wait_until(14); chaos attack[hold=1]; chaos attack[hold=100ms];")
+            .replace("start_energy=0", "start_energy=100 start_crime=1000");
     let result = run(&text);
     completed(&result);
     // Transformed stage1 .899451, full predicate1.060001 and two .185253 pauses.
@@ -156,12 +155,12 @@ fn source_chaos_long_hold_after_settlement_can_start_a_new_neutral_verdict() {
 }
 
 #[test]
-fn source_chaos_hold_window_does_not_wait_for_a_longer_authored_hold_or_allow_idle_short_holds() {
+fn source_chaos_exact_press_does_not_wait_for_a_longer_authored_hold_or_allow_idle_short_holds() {
     let result = run(&source(
-        "chaos attack[window=hold]; chaos attack[hold=400ms];",
+        "chaos attack; chaos attack[after=319801us,hold=400ms];",
     ));
     assert!(!result.report.execution_completed);
-    assert_eq!(result.occurrences[0].completed_us, Some(319_801));
+    assert_eq!(result.occurrences[0].completed_us, Some(0));
     let rejected = result.report.rejected_action.as_ref().unwrap();
     assert_eq!(rejected.time_us, 319_801);
     assert!(matches!(
@@ -169,9 +168,11 @@ fn source_chaos_hold_window_does_not_wait_for_a_longer_authored_hold_or_allow_id
         crate::simulation::GameAdmissionReason::Recovery { until_us: 400_000 }
     ));
     super::assert_native_replay(&result);
-    let early = run(&source("chaos attack[window=hold]; chaos attack[hold=1s];"));
+    let early = run(&source(
+        "chaos attack; chaos attack[after=319801us,hold=1s];",
+    ));
     assert!(!early.report.execution_completed);
-    assert_eq!(early.occurrences[0].completed_us, Some(319_801));
+    assert_eq!(early.occurrences[0].completed_us, Some(0));
     super::assert_native_replay(&early);
     let idle = run(&source("chaos attack[hold=200ms];"));
     assert!(!idle.report.execution_completed);

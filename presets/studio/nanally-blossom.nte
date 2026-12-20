@@ -44,8 +44,7 @@ while 1 {
   if .hotori.burst.ready && !.nanally.underboss.active {
     hotori burst;
     while .hotori.time_stop.active {
-      if .hotori.normal == 6 { hotori attack[window=swap]; }
-      else { hotori attack[window=attack]; }
+      hotori attack;
     }
     nanally swap;
   }

@@ -36,9 +36,9 @@ export async function clockWorkloads({
       zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
       target hp=1000000000 def=0 resist%=0; active mint;
       wait(20); hotori swap; wait(1); hathor swap; wait(1); hotori burst;
-      while .hotori.time_stop.active { hotori attack[window=attack]; }
+      while .hotori.time_stop.active { hotori attack; }
       wait(20); hotori burst;
-      while .hotori.time_stop.active { hotori attack[window=attack]; } wait(120);`,
+      while .hotori.time_stop.active { hotori attack; } wait(120);`,
     ],
   ];
   for (const [name, text] of workloads) {

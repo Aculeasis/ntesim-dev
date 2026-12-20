@@ -57,6 +57,18 @@ impl ActionPolicy for Kit {
     ) -> Result<(), String> {
         super::pressed::held::validate_stock_selection(input)
     }
+    fn buffers_followup(
+        &self,
+        request: &GameScenarioRequest,
+        actor: &ActorRuntime,
+        ability: &str,
+        now: u64,
+    ) -> bool {
+        super::pressed::held::finish::recovery(request, actor, ability, now).is_some()
+    }
+    fn producer_release(&self, actor: &ActorRuntime) -> Option<u64> {
+        super::clock::producer_release(actor)
+    }
     fn recovery_lock_override(
         &self,
         request: &GameScenarioRequest,

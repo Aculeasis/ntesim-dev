@@ -3,19 +3,18 @@
 use super::{
     configuration::failure,
     number::{ExactNumber, canonical_decimal, input_decimal},
-    options::{RotationTiming, is_named_policy},
+    options::is_named_policy,
     validation::Diagnostic,
     *,
 };
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-const ALLOWED: [&str; 9] = [
+const ALLOWED: [&str; 8] = [
     "iteration",
     "duration",
     "input_delay",
     "swap_delay",
-    "rotation_timing",
     "seed",
     "puka",
     "crit",
@@ -38,9 +37,6 @@ fn same_value(left: Option<&Value>, right: &Value) -> bool {
 pub fn parse_option_input(name: &str, text: &str) -> Result<Value, String> {
     if !ALLOWED.contains(&name) {
         return Err(format!("Unsupported option '{name}'."));
-    }
-    if name == "rotation_timing" {
-        RotationTiming::from_name(text)?;
     }
     if is_named_policy(name) {
         return Ok(Value::String(text.into()));
@@ -118,17 +114,14 @@ pub fn edit_options(
         let authored = script.options.iter().find(|option| &option.key == name);
         let is_delay = matches!(name.as_str(), "input_delay" | "swap_delay");
         let rewrite_authored = authored.is_some_and(|option| {
-            if is_delay {
-                matches!(
+            is_delay
+                && matches!(
                     option.value.kind,
                     ExpressionKind::Number {
                         unit: Some(TimeUnit::Microseconds),
                         ..
                     }
                 )
-            } else {
-                name == "rotation_timing" && value.as_str() == Some("normal")
-            }
         });
         if !rewrite_authored && same_value(before_values.get(name), value) {
             continue;
@@ -144,10 +137,6 @@ pub fn edit_options(
                 "{}ms",
                 milliseconds.trim_end_matches('0').trim_end_matches('.')
             ))
-        } else if name == "rotation_timing" {
-            let policy = value.as_str().unwrap_or_default();
-            let timing = RotationTiming::from_name(policy).map_err(fail)?;
-            (!timing.is_normal()).then(|| policy.into())
         } else if let Some(number) = value.as_number() {
             Some(canonical_decimal(&number.to_string()).map_err(fail)?)
         } else if let Some(text) = value.as_str() {
@@ -212,7 +201,6 @@ fn editable_values(options: &super::options::CompiledOptions) -> Value {
         "duration": options.duration_specified.then_some(options.relative_duration_us as f64 / 1e6),
         "input_delay": options.input_delay_specified.then_some(options.input_delay_us),
         "swap_delay": options.swap_delay_specified.then_some(options.swap_delay_us),
-        "rotation_timing": options.rotation_timing,
         "seed": options.seed,
         "puka": options.puka,
         "crit": options.crit,

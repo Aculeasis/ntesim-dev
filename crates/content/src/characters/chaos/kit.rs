@@ -15,7 +15,6 @@ impl ActionPolicy for Kit {
                 "Chaos dodge requires an explicit combat stamina profile",
             ),
             back_dash: true,
-            hold_window: true,
             ..Default::default()
         }
     }

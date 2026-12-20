@@ -137,7 +137,7 @@ fn sakiri_live_riposte_reaches_melee_four_or_cancels_pending_contact_with_skill(
     );
     super::assert_native_replay(&late);
 
-    let cancelled = run_live_sakiri(&format!("{opening} sakiri skill;"));
+    let cancelled = run_live_sakiri(&format!("{opening} sakiri skill[after=0ms];"));
     assert_eq!(
         cancelled.request.actions[1].timestamp_us(),
         cancelled.request.actions[2].timestamp_us()

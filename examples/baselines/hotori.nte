@@ -14,7 +14,7 @@ repeat 2 {
     let period=.time;
     repeat 12 {hotori attack:5;}
     hotori skill; wait(20); hotori burst;
-    while .hotori.time_stop.active {hotori attack[window=attack];}
+    while .hotori.time_stop.active {hotori attack;}
     hotori attack:5;
     wait_until(period+150);
 }

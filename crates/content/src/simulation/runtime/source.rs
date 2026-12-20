@@ -478,7 +478,7 @@ impl PreparedSourceScenario {
             occurrences: Vec::new(),
             current_occurrence: None,
             pending_delay_us: 0,
-            has_player_input: false,
+            last_press_us: None,
             diagnostic: None,
             failure_code: DiagnosticCode::Evaluation,
         };
@@ -549,12 +549,22 @@ struct Trial<'a> {
     occurrences: Vec<SourceOccurrence>,
     current_occurrence: Option<SourceOccurrence>,
     pending_delay_us: u64,
-    has_player_input: bool,
+    last_press_us: Option<u64>,
     diagnostic: Option<Diagnostic>,
     failure_code: DiagnosticCode,
 }
 
 impl Trial<'_> {
+    fn observation(&self) -> observation::Observation<'_> {
+        observation::Observation {
+            read_target_hp: &self.read_target_hp,
+            state: &self.execution.state,
+            request: &self.request,
+            actors: &self.program.config.actors,
+            options: &self.program.config.options,
+        }
+    }
+
     fn execute(
         &mut self,
         boundary: &mut impl FnMut(&Self) -> Result<bool, String>,
@@ -574,14 +584,7 @@ impl Trial<'_> {
             if self.execution.state.record_detail && boundary(self)? {
                 break;
             }
-            let host = observation::Observation {
-                read_target_hp: &self.read_target_hp,
-                state: &self.execution.state,
-                request: &self.request,
-                actors: &self.program.config.actors,
-                options: &self.program.config.options,
-            };
-            let occurrence = match rotation.next(&host) {
+            let occurrence = match rotation.next(&self.observation()) {
                 Ok(Some(occurrence)) => occurrence,
                 Ok(None) => {
                     self.end_rotation();
@@ -612,14 +615,14 @@ impl Trial<'_> {
                 },
                 started_us: self.execution.state.current_time_us,
                 completed_us: None,
-                action_window: None,
+                after_us: None,
                 command_indices: Vec::new(),
             };
             self.current_occurrence = Some(record);
             before_input(self, &occurrence)?;
             let first_command = self.request.actions.len();
             self.failure_code = DiagnosticCode::Evaluation;
-            if let Err(message) = self.input(&occurrence, &rotation) {
+            if let Err(message) = self.input(&occurrence, &mut rotation) {
                 self.fail(Diagnostic {
                     code: self.failure_code.clone(),
                     message,
@@ -653,7 +656,7 @@ impl Trial<'_> {
     fn input(
         &mut self,
         occurrence: &Occurrence<'_>,
-        rotation: &Rotation<'_>,
+        rotation: &mut Rotation<'_>,
     ) -> Result<(), String> {
         match &occurrence.input {
             Input::Set { destination, value } => self.set(destination, value, occurrence.loc),

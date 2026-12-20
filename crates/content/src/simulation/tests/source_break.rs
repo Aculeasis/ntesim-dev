@@ -151,16 +151,15 @@ fn source_break_validates_unvisited_targets_profiles_and_exact_scalars_with_utf1
 }
 
 #[test]
-fn source_break_external_input_preserves_unfinished_montage_and_native_rng() {
-    let text = source("blackbird attack[window=hold]; set target.t1.break_gauge = 29.5; wait(4);")
-        .replace(
-            "active mint;",
-            "blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1; active blackbird;",
-        );
+fn source_break_external_input_uses_ordinary_recovery_and_preserves_native_rng() {
+    let text = source("blackbird attack; set target.t1.break_gauge = 29.5; wait(4);").replace(
+        "active mint;",
+        "blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1; active blackbird;",
+    );
     let result = run(&text);
     assert!(result.report.success, "{:?}", result.diagnostic);
-    assert_eq!(result.occurrences[1].started_us, 214_249);
-    assert_eq!(result.occurrences[1].completed_us, Some(214_249));
+    assert_eq!(result.occurrences[1].started_us, 785_620);
+    assert_eq!(result.occurrences[1].completed_us, Some(785_620));
     let baseline = run(&text.replace("set target.t1.break_gauge = 29.5;", ""));
     let hits = serde_json::to_value(&result.report.hit_receipts).unwrap();
     assert!(hits == serde_json::to_value(&baseline.report.hit_receipts).unwrap());

@@ -294,6 +294,7 @@ fn commit_mode_input(
     }
     let actor = &mut ctx.state.actors[actor_index];
     actor.locked_until_us = locked_until_us;
+    actor.interruptible_cast = false;
     actor.last_action_start_us = time;
     let config = &ctx.request.actors[actor_index];
     crate::characters::player_inputs::apply(actor, input, &config.character_id, ctx.request)?;
@@ -337,6 +338,7 @@ fn admit_arc(
     actor
         .ability_cooldowns
         .insert(ability_id.into(), timing.ready_at_us);
+    actor.interruptible_cast = false;
     actor.last_action_start_us = ctx.state.current_time_us;
     crate::registry::on_player_input(ctx.request, config, actor, PlayerInput::Arc)?;
     crate::registry::on_committed_player_input(

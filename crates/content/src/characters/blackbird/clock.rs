@@ -133,6 +133,20 @@ fn capture(
     Ok((montage, spawn))
 }
 
+pub(super) fn producer_release(actor: &ActorRuntime) -> Option<u64> {
+    let crate::characters::RuntimeState::Blackbird(state) = &actor.character else {
+        return None;
+    };
+    let action = state.clock.action.as_ref()?;
+    resolve(
+        &state.clock.tracker,
+        action.owner,
+        action.start_us,
+        action.spawn.as_ref()?.offset,
+    )
+    .ok()
+}
+
 fn remove_action_events(
     queue: &mut EventQueue,
     action: &Action,

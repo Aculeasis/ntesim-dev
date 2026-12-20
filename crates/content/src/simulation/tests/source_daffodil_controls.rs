@@ -151,8 +151,8 @@ fn source_daffodil_followup_expressions_use_the_next_action_scope_and_live_state
     ] {
         let result = run(&source(rotation));
         completed(&result);
-        assert_eq!(result.occurrences[2].started_us, 415_335, "{rotation}");
-        assert_eq!(result.report.hits_settled, 22);
+        assert_eq!(result.occurrences[2].started_us, 599_254, "{rotation}");
+        assert_eq!(result.report.hits_settled, 24);
         super::assert_same_combat(&literal.report, &result.report);
     }
 
@@ -171,10 +171,10 @@ fn source_daffodil_followup_expressions_use_the_next_action_scope_and_live_state
 #[test]
 fn source_daffodil_held_combo_uses_the_native_jump_gate_and_cancels_only_future_contacts() {
     let result = run(&source(
-        "repeat 2 {daffodil attack, attack[window=hold], attack[hold=200ms]; wait(2.000001);}",
+        "repeat 2 {daffodil attack, attack, attack[hold=200ms,after=161534us]; wait(2.000001);}",
     ));
     completed(&result);
-    assert_eq!(result.occurrences[1].completed_us, Some(415_335));
+    assert_eq!(result.occurrences[1].completed_us, Some(253_801));
     assert_eq!(result.occurrences[2].started_us, 415_335);
     assert_eq!(result.occurrences[2].completed_us, Some(1_967_458));
     assert_eq!(result.report.hit_receipts.len(), 44);
@@ -199,9 +199,7 @@ fn source_daffodil_held_combo_uses_the_native_jump_gate_and_cancels_only_future_
         assert_eq!(hits[0].time_us, occurrence.started_us + 104_054);
     }
     // An observer alone neither consumes the montage nor cancels its second packet.
-    let observed = run(&source(
-        "daffodil attack, attack[window=hold]; wait_until(1);",
-    ));
+    let observed = run(&source("daffodil attack, attack; wait_until(1);"));
     let ordinary = run(&source("daffodil attack:2; wait_until(1);"));
     super::assert_same_combat(&observed.report, &ordinary.report);
 }
@@ -209,7 +207,7 @@ fn source_daffodil_held_combo_uses_the_native_jump_gate_and_cancels_only_future_
 #[test]
 fn source_daffodil_front_dodge_preserves_normal_progress_without_an_unrelated_hold_input() {
     let result = run(&source(
-        "repeat 2 {daffodil attack, attack[window=dash], dash, attack; wait(2.000001);}",
+        "repeat 2 {daffodil attack, attack, dash, attack; wait(2.000001);}",
     ));
     completed(&result);
     assert!(result.request.hold_inputs.is_empty());
@@ -245,7 +243,7 @@ fn source_daffodil_front_dodge_preserves_normal_progress_without_an_unrelated_ho
     );
     // The observed Front gate cannot waive the later Back gate or pay its cost.
     let rejected = run(&source(
-        "daffodil attack, attack[window=dash], dash[back=true];",
+        "daffodil attack, attack, dash[back=true,after=161534us];",
     ));
     assert!(!rejected.report.success && !rejected.report.execution_completed);
     assert_eq!(rejected.occurrences[2].started_us, 415_335);
@@ -271,7 +269,7 @@ fn source_daffodil_front_dodge_preserves_normal_progress_without_an_unrelated_ho
 fn source_daffodil_jump_ends_suspension_without_delivering_the_cancelled_normal_packet() {
     let result = run(&source(
         "repeat 2 {
-            daffodil attack, attack[window=dash], dash[window=jump], jump, attack;
+            daffodil attack, attack, dash, jump, attack;
             wait(2.000001);
         }",
     ));

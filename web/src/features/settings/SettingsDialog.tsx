@@ -37,6 +37,7 @@ export function SettingsDialog({
 }) {
   const delayHelp = (
     <>
+      {tr('An exact press such as burst[after=300ms] replaces this delay.') + ' '}
       {tr('Use') + ' '}
       <code>delay()</code>
       {' ' + tr('for a single late press or') + ' '}
@@ -51,7 +52,6 @@ export function SettingsDialog({
     ['iteration', tr('Iterations')],
     ['seed', tr('Seed')],
     ['duration', tr('Duration (seconds)')],
-    ['rotation_timing', tr('Rotation timing')],
     ['input_delay', tr('Input delay (ms)')],
     ['swap_delay', tr('Swap delay (ms)')],
     ['stop', tr('Stop policy')],
@@ -60,7 +60,6 @@ export function SettingsDialog({
   const help: Record<string, ReactNode> = {
     iteration: tr('Number of trials. Each trial starts from the same configuration.'),
     seed: tr('First trial seed. Subsequent trials use consecutive seeds.'),
-    rotation_timing: tr('Full recovery waits for the full action recovery before the next input.'),
     duration: tr('Duration is optional in Victory mode.'),
     input_delay: (
       <>
@@ -78,10 +77,6 @@ export function SettingsDialog({
     puka: tr('Team level from 0 to 20. Zero grants no bonuses. Leave blank to remove the option.'),
   };
   const choices: Record<string, [string, string][]> = {
-    rotation_timing: [
-      ['normal', tr('Normal')],
-      ['full_recovery', tr('Full recovery')],
-    ],
     stop: [
       ['time', tr('Time')],
       ['victory', tr('Victory or end of rotation')],
@@ -92,7 +87,6 @@ export function SettingsDialog({
     iteration: String(options.trials),
     seed: String(options.seed),
     duration: options.duration_specified ? String(options.relative_duration_us / 1e6) : '',
-    rotation_timing: options.rotation_timing ?? 'normal',
     input_delay: options.input_delay_specified ? formatDelay(options.input_delay_us) : '',
     swap_delay: options.swap_delay_specified ? formatDelay(options.swap_delay_us) : '',
     stop: options.stop,
