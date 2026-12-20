@@ -9,6 +9,7 @@ mod target_stats;
 pub(crate) use crate::simulation::ExactFraction;
 pub(crate) use actions::*;
 pub use context::*;
+pub(crate) use control::HitControls;
 pub use modifiers::*;
 pub(crate) use owned_action::OwnedAction;
 pub(crate) use source_stats::source_def;

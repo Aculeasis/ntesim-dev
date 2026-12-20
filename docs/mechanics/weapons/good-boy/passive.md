@@ -8,9 +8,15 @@
 
 An admitted Ultimate grants one team ATK bonus for 20 World seconds. Recasting refreshes it, switching preserves it and expiry precedes equal-time hits. Each recipient adds the bonus against their own live base ATK.
 
-The first successful control from the same wearer and cast adds the second tier ratio after the triggering hit, even at zero rounded HP loss. [Sakiri's Suppress](../../characters/sakiri/action-damage.md#ultimate-control-and-impish-trick-executable-model) qualifies. Damage alone, Boss status and prior airborne state do not. The upgrade lasts to the original deadline, even after control expires. Further controls cannot stack, refresh or revive it. A new wearer's cast replaces the window and invalidates pending upgrades from the previous wearer.
+The first [Suppress attempt from Sakiri's Ultimate](../../characters/sakiri/action-damage.md#ultimate-control-and-impish-trick-executable-model) upgrades the team bonus **after** the triggering hit, even when HP loss rounds to zero. Both participants must survive the hit. An immune target still triggers the weapon upgrade while receiving neither Suppress nor the Impish Trick DEF reduction. Damage alone, boss status and a prior airborne state do not trigger it.
 
-Native projection binds both ratios and marks the stationary-dummy model validated. Legacy TeamAtk-only procs supply neither static efficiency nor an upgrade. Native control dispatch for other characters, triggering-hit order and cross-wearer replacement remain unverified.
+The upgrade keeps the original deadline. Later attempts cannot stack, refresh or revive it. Another wearer's cast replaces the window and invalidates pending upgrades from the previous wearer. Legacy TeamAtk-only procs supply neither static efficiency nor an upgrade.
+
+## Measured exception on immune targets
+
+**Likely game bug.** The tooltip requires successful control. In a recorded fight against Mammon with refinement 4, the damage numbers matched the additional 9% of each recipient's base ATK despite the boss's Suppress restriction. On a fixed rotation, applying the upgrade after the first hit reproduced all 14 affected comparison values exactly at displayed precision. The first hit stayed at the initial bonus. Simulating successful control and its accompanying DEF reduction overshot the observed damage.
+
+These measurements establish the damage pattern. The native notification that drives the weapon remains unconfirmed. The simulator applies this interpretation to Sakiri's Suppress against immune targets at every refinement, using each tier's own bonus. Other refinements and cross-wearer replacement remain unverified in live combat.
 
 ## Open questions
 

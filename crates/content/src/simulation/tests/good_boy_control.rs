@@ -57,13 +57,17 @@ fn good_boy_control_upgrades_once_per_cast_at_all_ranks_and_preserves_original_w
         );
         assert_eq!(report["final_actor_states"][0]["spent_energy"], 240);
         assert_eq!(upgrades(&report).len(), 2);
-        let mut immune = req.clone();
-        immune.targets[1].control_immune = true;
-        // Airborne input is not a successful Ultimate-control receipt.
-        for target in &mut immune.targets {
-            target.airborne_until_us = 1_000_000_000;
+        // Isolate the upgrade while keeping the same control and DEF effects.
+        let mut initial_only = req.clone();
+        for proc in &mut initial_only.actors[0].gear_procs {
+            if let GearProcConfig::GoodBoyTeamAtk {
+                control_atk_bonus, ..
+            } = proc
+            {
+                *control_atk_bonus = Ratio::zero();
+            }
         }
-        let baseline = run_game_scenario(&immune, &ExecutionLimits::default()).unwrap();
+        let baseline = run_completed(&initial_only);
         assert_eq!(baseline["execution_completed"], true);
         assert!(upgrades(&baseline).is_empty());
         let hits = report["hit_receipts"].as_array().unwrap();
@@ -83,7 +87,6 @@ fn good_boy_control_upgrades_once_per_cast_at_all_ranks_and_preserves_original_w
             if let Some(applied) = hit["control_applications"].as_array() {
                 assert_eq!(applied.len(), 1);
                 assert_eq!(applied[0]["target_index"], 1);
-                assert_eq!(hit["non_crit_damage"], original["non_crit_damage"]);
                 last_control_expiry = applied[0]["expires_at_us"].as_u64().unwrap();
                 controls += 1;
             }
@@ -130,6 +133,35 @@ fn good_boy_control_upgrades_once_per_cast_at_all_ranks_and_preserves_original_w
             run_game_scenario(&req, &ExecutionLimits::default()).unwrap()
         );
     }
+}
+
+#[test]
+fn good_boy_blocked_suppress_upgrades_after_the_hit_without_defense_down() {
+    let source = "options stop=victory crit=fixed;
+        sakiri char lvl=80/80 awakening=[4,5] talent=1,1,1 qte=1 start_energy=120;
+        sakiri add weapon=fork_mofeikesi refine=4;
+        target hp=100000000 def=1080 resist%=0 boss=true;
+        active sakiri; sakiri burst; wait(1);";
+    let mut req = super::support::live_source_request(source);
+    normalize(&mut req);
+    let report = run_completed(&req);
+    let hits = report["hit_receipts"].as_array().unwrap();
+    let grants = upgrades(&report);
+    assert_eq!(grants.len(), 1);
+    assert_eq!(grants[0]["time_us"], hits[0]["time_us"]);
+    assert_eq!(grants[0]["data"]["target_index"], 0);
+    assert_eq!(grants[0]["data"]["command_index"], 0);
+    assert!(hits.len() > 1);
+    for (i, hit) in hits.iter().enumerate() {
+        assert!(hit.get("control_applications").is_none());
+        // The level 80 DEF factor remains 1/2 throughout the Ultimate.
+        let atk = if i == 0 { 2145 } else { 2235 };
+        assert_eq!(attack(hit), ExactFraction::new(atk, 2).unwrap());
+    }
+
+    req.targets[0].hp_current = 1;
+    let lethal = run_completed(&req);
+    assert!(upgrades(&lethal).is_empty());
 }
 
 fn solo() -> GameScenarioRequest {

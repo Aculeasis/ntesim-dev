@@ -365,11 +365,11 @@ pub(crate) fn on_hp_loss_hit(
     crate::weapons::echoes_on_hold::on_hp_loss_hit(ctx, packet_group_id)
 }
 
-pub(crate) fn on_control(
+pub(crate) fn on_control_attempt(
     ctx: &mut CastContext<'_>,
-    control: &crate::simulation::GameControlApplication,
+    kind: crate::simulation::GameControlKind,
 ) -> Result<(), String> {
-    crate::weapons::good_boy::on_control(ctx, control)
+    crate::weapons::good_boy::on_control_attempt(ctx, kind)
 }
 
 pub(crate) fn on_broken_target_hit(

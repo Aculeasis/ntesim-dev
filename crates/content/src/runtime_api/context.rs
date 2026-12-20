@@ -362,7 +362,7 @@ pub struct ActorHitContext<'a> {
     pub(crate) authored_command_index: Option<usize>,
     pub(crate) autonomous_event_index: Option<usize>,
     pub(crate) target_alive: bool,
-    pub(crate) control_applications: &'a mut Vec<crate::simulation::GameControlApplication>,
+    pub(crate) controls: &'a mut super::HitControls,
     pub(crate) applied_hp_loss: u64,
     pub(crate) active_actor_index: usize,
     pub(crate) command_index: usize,

@@ -188,7 +188,7 @@ fn one_packet_receipt(
     let mut queue = crate::simulation::timer_queue::EventQueue::new();
     let mut sequence = 0;
     let mut trace = crate::simulation::GameTrace::new(true);
-    let mut control_applications = Vec::new();
+    let mut controls = crate::runtime_api::HitControls::default();
     for &(target_index, applied_hp_loss) in order {
         let packet = crate::simulation::metadata::resolve_requested_action_packet(
             &req.content_id,
@@ -206,7 +206,7 @@ fn one_packet_receipt(
             authored_command_index: Some(0),
             autonomous_event_index: None,
             target_alive: true,
-            control_applications: &mut control_applications,
+            controls: &mut controls,
             applied_hp_loss,
             active_actor_index: 0,
             command_index: 0,

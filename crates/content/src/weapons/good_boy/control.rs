@@ -1,18 +1,18 @@
 use crate::runtime_api::CastContext;
-use crate::simulation::{ExactFraction, GameControlApplication, GameEventPayload, GearProcConfig};
+use crate::simulation::{ExactFraction, GameControlKind, GameEventPayload, GearProcConfig};
 use ntesim_core::buffs::dispatch::{BuffDuration, BuffRecipient, BuffStackingScope};
 
-pub(crate) fn on_control(
+pub(crate) fn on_control_attempt(
     ctx: &mut CastContext<'_>,
-    control: &GameControlApplication,
+    kind: GameControlKind,
 ) -> Result<(), String> {
-    if ctx.action_metadata.input_role
-        != Some(crate::simulation::metadata::InputActionRole::Ultimate)
+    // Live damage matches this upgrade even when Suppress is blocked.
+    // See the Good Boy mechanics card for the likely game bug.
+    if kind != GameControlKind::Suppress
+        || ctx.action_metadata.input_role
+            != Some(crate::simulation::metadata::InputActionRole::Ultimate)
     {
         return Ok(());
-    }
-    if control.source_actor_index != ctx.actor_index || control.causal_key()? != ctx.command_index {
-        return Err("control receipt does not match its producing hit".into());
     }
     for proc in &ctx.config.gear_procs {
         let GearProcConfig::GoodBoyTeamAtk {
@@ -44,6 +44,7 @@ pub(crate) fn on_control(
         }
         let total = ExactFraction::from_ratio(*team_atk_bonus)?
             .add(ExactFraction::from_ratio(*control_atk_bonus)?)?;
+        let (command_index, event_index) = ctx.origins.identify(ctx.request, ctx.command_index)?;
         let grant = crate::modifiers::BuffGrantBuilder::new(
             ctx.actor_index,
             "buff_fork_mofeikesi_atk",
@@ -57,9 +58,9 @@ pub(crate) fn on_control(
             "good_boy_control_atk",
             GameEventPayload {
                 atk_percent: Some(total),
-                command_index: control.command_index,
-                event_index: control.autonomous_event_index,
-                target_index: Some(control.target_index),
+                command_index,
+                event_index,
+                target_index: Some(ctx.target_index),
                 expires_at_us: Some(window.expires_at_us),
                 ..Default::default()
             },

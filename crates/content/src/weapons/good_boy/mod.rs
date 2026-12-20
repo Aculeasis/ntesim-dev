@@ -3,7 +3,7 @@ pub(crate) use config::validate_config;
 pub(crate) mod cast;
 mod control;
 pub(crate) mod projection;
-pub(crate) use control::on_control;
+pub(crate) use control::on_control_attempt;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct State {

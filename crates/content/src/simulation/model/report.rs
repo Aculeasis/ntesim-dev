@@ -646,16 +646,6 @@ pub struct GameControlApplication {
     pub expires_at_us: u64,
 }
 
-impl GameControlApplication {
-    pub(crate) fn causal_key(&self) -> Result<usize, String> {
-        match (self.command_index, self.autonomous_event_index) {
-            (Some(command), None) => Ok(command),
-            (None, Some(event)) => super::super::origin::Origins::event_key(event),
-            _ => Err("control receipt must have exactly one causal source".into()),
-        }
-    }
-}
-
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct GameBreakContribution {
     pub generation: u64,

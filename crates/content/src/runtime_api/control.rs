@@ -2,6 +2,14 @@ use super::ActorHitContext;
 use crate::simulation::{GameControlApplication, GameControlKind};
 use ntesim_core::buffs::dispatch::{DecayPolicy, RefreshPolicy};
 
+/// Equipment can react to an attempted control even if the target blocks it.
+/// Only successful applications enter the public hit receipt.
+#[derive(Default)]
+pub(crate) struct HitControls {
+    pub(crate) attempted: Option<GameControlKind>,
+    pub(crate) applications: Vec<GameControlApplication>,
+}
+
 impl ActorHitContext<'_> {
     /// Owner-requested control after a connected hit; no movement or target AI.
     pub(crate) fn apply_control(
@@ -9,10 +17,11 @@ impl ActorHitContext<'_> {
         kind: GameControlKind,
         duration_us: u64,
     ) -> Result<bool, String> {
-        if !self.target_alive
-            || self.actor.hp == 0
-            || self.request.targets[self.target_index].control_immune
-        {
+        if !self.target_alive || self.actor.hp == 0 {
+            return Ok(false);
+        }
+        self.controls.attempted = Some(kind);
+        if self.request.targets[self.target_index].control_immune {
             return Ok(false);
         }
         if duration_us == 0 {
@@ -41,7 +50,7 @@ impl ActorHitContext<'_> {
             RefreshPolicy::Reset,
             DecayPolicy::AllAtOnce,
         )?;
-        self.control_applications.push(GameControlApplication {
+        self.controls.applications.push(GameControlApplication {
             autonomous_event_index: self.autonomous_event_index,
             kind,
             source_actor_index: self.actor_index,

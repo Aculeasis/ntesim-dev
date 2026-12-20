@@ -209,7 +209,7 @@ pub(super) fn after_damage(
             active_gained,
         )?;
     }
-    let mut control_applications = Vec::new();
+    let mut controls = crate::runtime_api::HitControls::default();
     if connected_hit && !separate_parry_packet && !arc_packet {
         // Kit hits have always observed whole units (e.g. Shinku's Defiant
         // Spirit). Keep that threshold while excluding overflow.
@@ -221,7 +221,7 @@ pub(super) fn after_damage(
             authored_command_index,
             autonomous_event_index,
             target_alive: !target_defeated,
-            control_applications: &mut control_applications,
+            controls: &mut controls,
             applied_hp_loss,
             active_actor_index: state.active_actor_index,
             command_index,
@@ -245,7 +245,7 @@ pub(super) fn after_damage(
         if let Some(receipt) = ctx.hits.receipt_mut(outcome.hit_index) {
             receipt
                 .control_applications
-                .clone_from(&control_applications);
+                .clone_from(&controls.applications);
         }
         let active_actor = ctx.state.active_actor_index;
         let active_gained = ctx.state.actors[active_actor].energy.current() > active_energy_before;
@@ -262,7 +262,7 @@ pub(super) fn after_damage(
         )?;
     }
     if connected_hit && !separate_parry_packet {
-        trigger_equipment_hit(ctx, delivery, outcome, &control_applications)?;
+        trigger_equipment_hit(ctx, delivery, outcome, controls.attempted)?;
     }
     if target_defeated {
         observe_party_defeat(ctx, actor_index, target_index)?;
@@ -393,7 +393,7 @@ fn trigger_equipment_hit(
     ctx: &mut EventContext<'_>,
     delivery: &HitDelivery,
     outcome: &HitOutcome,
-    controls: &[crate::simulation::GameControlApplication],
+    attempted_control: Option<crate::simulation::GameControlKind>,
 ) -> Result<(), String> {
     let HitIdentity {
         command_index,
@@ -417,8 +417,8 @@ fn trigger_equipment_hit(
             metadata.binding.energy_group_id.as_deref(),
         )?;
     }
-    for control in controls {
-        crate::gear::on_control(&mut hit_context, control)?;
+    if let Some(kind) = attempted_control {
+        crate::gear::on_control_attempt(&mut hit_context, kind)?;
     }
     crate::gear::on_hit(&mut hit_context, outcome.critical, target_index)?;
     if applied_hp_loss > 0 {
