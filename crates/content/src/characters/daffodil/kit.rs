@@ -159,7 +159,7 @@ impl FieldPolicy for Kit {
         now: u64,
         continue_redirect: bool,
     ) -> Result<(), String> {
-        if !continue_redirect {
+        if !continue_redirect && !super::clock::step_active(runtime) {
             super::clock::stop(runtime, queue, now)?;
         }
         Ok(())

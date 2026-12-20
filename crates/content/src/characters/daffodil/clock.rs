@@ -376,6 +376,22 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
+pub(crate) fn step_active(actor: &ActorRuntime) -> bool {
+    matches!(&actor.character, crate::characters::RuntimeState::Daffodil(kit)
+        if kit.clock.as_ref().and_then(|c| c.active.as_ref()).is_some_and(|a| a.kind == Kind::Step))
+}
+
+/// The book can overlap the earned chain once the Support switch lock ends.
+/// That lock is absolute and is unaffected by the QTE's local hit pause.
+pub(crate) fn book_gate(actor: &ActorRuntime, now: u64) -> Option<u64> {
+    let crate::characters::RuntimeState::Daffodil(kit) = &actor.character else {
+        return None;
+    };
+    let action = kit.clock.as_ref()?.active.as_ref()?;
+    (now < actor.locked_until_us && matches!(action.kind, Kind::SupportParry | Kind::Step))
+        .then_some(actor.switch_action_locked_until_us)
+}
+
 pub(crate) fn step_after_support(
     request: &GameScenarioRequest,
     state: &mut crate::simulation::state::GameSimulatorState,

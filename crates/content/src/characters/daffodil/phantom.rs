@@ -19,7 +19,7 @@ pub(crate) const QTE: &str = "GE_Player_Daffodill_QTE_Damage";
 
 pub(crate) const CHARGE_CAP: u8 = 2;
 const CHARGE_WINDOW_US: u64 = 30_000_000;
-const ENTRY1_US: u64 = 253_952;
+pub(super) const ENTRY1_US: u64 = 253_952;
 const ENTRY2_US: u64 = 610_256;
 const ENTRY2_1_US: u64 = 700_212;
 const ENTRY3_US: u64 = 789_783;

@@ -218,12 +218,17 @@ impl Trial<'_> {
                 },
             )?;
             // An earlier exact button replaces the pending second stage.
-            if self.execution.state.current_time_us
-                < self.execution.state.actors[actor_index].locked_until_us
-                || !self.execution.success
+            let now = self.execution.state.current_time_us;
+            if !self.execution.success
                 || !self.execution.execution_completed
                 || self.victory()
                 || self.time_completed()
+                || now
+                    < crate::registry::held_input_window(
+                        &self.request,
+                        &self.execution.state.actors[actor_index],
+                        now,
+                    )?
             {
                 return Ok(());
             }

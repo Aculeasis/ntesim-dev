@@ -115,10 +115,11 @@ impl Trial<'_> {
                     }
                     Continuation::HeldOpener(_) => {
                         // A contact pause can move the held stage past the next press.
-                        if held_deadline.is_some_and(|at| at < full) {
+                        let gate = crate::registry::held_input_window(&self.request, runtime, now)?;
+                        if held_deadline.is_some_and(|at| at < gate) {
                             break;
                         }
-                        full
+                        gate
                     }
                     Continuation::Authored(rotation) => {
                         let host = self.observation();
@@ -361,6 +362,15 @@ impl Trial<'_> {
                     return Ok(None);
                 };
                 (selected.ability_id, hold)
+            }
+            GameActionCommand::PlayerInput {
+                input: PlayerInput::Arc,
+                ..
+            } => {
+                let arc = runtime
+                    .equipment
+                    .projected_arc(&self.request.actors[actor])?;
+                return Ok(arc.recovery_override(runtime, now));
             }
             GameActionCommand::PlayerInput {
                 input: PlayerInput::Jump,

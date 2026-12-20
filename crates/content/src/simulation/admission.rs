@@ -301,10 +301,14 @@ pub(super) fn admit_ability(
     let state = &*ctx.state;
     let mut cmd = unpack_command(command);
 
-    if let Some(until_us) = crate::gear::arc::Arc::startup_recovery_deadline(
-        &state.actors[cmd.actor_idx],
-        state.current_time_us,
-    ) {
+    // The startup blocks new player commands, including switches. A queued
+    // entry continues the already admitted switch independently of the Arc.
+    if origin != AdmissionOrigin::SupportDispatch
+        && let Some(until_us) = crate::gear::arc::Arc::startup_recovery_deadline(
+            &state.actors[cmd.actor_idx],
+            state.current_time_us,
+        )
+    {
         let message = format!(
             "ARC_UNAVAILABLE: actor {}; Black Tome startup is pending until {until_us}us",
             cmd.actor_idx

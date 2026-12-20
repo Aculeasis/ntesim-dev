@@ -5,27 +5,6 @@ impl GameSimulatorState {
         self.targets.iter().position(|target| target.hp_current > 0)
     }
 
-    pub(in crate::simulation) fn prepare_ability_admission(
-        &self,
-        actor_index: usize,
-        ability_id: &str,
-        energy_cost: u64,
-        recovery_us: u64,
-        cooldown_us: u64,
-    ) -> Result<
-        ntesim_core::kernel::action::TimingAdmission,
-        crate::simulation::rejection::AdmissionFailure,
-    > {
-        self.prepare_ability_with_timing(
-            actor_index,
-            ability_id,
-            energy_cost,
-            recovery_us,
-            cooldown_us,
-            AbilityTimingOverrides::default(),
-        )
-    }
-
     pub(in crate::simulation) fn prepare_ability_with_timing(
         &self,
         actor_index: usize,
@@ -150,7 +129,10 @@ impl GameSimulatorState {
             last_start_us: actor.last_action_start_us,
             locked_until_us: self.player_recovery_deadline(
                 actor,
-                recovery_override.unwrap_or(actor.locked_until_us),
+                recovery_override.unwrap_or(actor.locked_until_us).max(
+                    crate::gear::arc::Arc::startup_recovery_deadline(actor, self.current_time_us)
+                        .unwrap_or(0),
+                ),
             )?,
             ready_at_us: self.actors[target_actor_index]
                 .switch_cooldown_until_us

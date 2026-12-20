@@ -6,7 +6,7 @@
 
 **Unsealing.** The model accepts two admitted team Support Skills after summon expiry, then observes the 0.6-second delay. A skipped Support or non-Support entry earns no charge.
 
-**Startup.** The model starts the half-open 20-second summon window after the 0.2-second startup and uses its end as the charging boundary. An explicit startup interruption releases recovery, preserves the unlock, and applies the cancel cooldown. Wearer defeat during startup prevents the summon.
+**Startup.** The model starts the half-open 20-second summon window after the 0.2-second startup and uses its end as the charging boundary. During Daffodil's charged Support or Phantom Step the model uses the owner's switch lock as a fallback for book activation. Observed activations overlap entry, but the exact opening is uncertain. Startup gates further player actions while an earned [Phantom Step](../../characters/daffodil/action-damage.md#executable-phantom-step-and-qualified-support-parry) can still begin. An explicit startup interruption releases the book lock, preserves any independent recovery and the unlock, and applies the cancel cooldown. Wearer defeat during startup prevents the summon.
 
 **Linked target.** The model treats dummies as in range, starts with the lowest living index, and checks designation on each five-second tick. A living designated target stays linked. A defeated target is replaced at the next tick. The wearer's Chaos hits against the linked dummy gain the refinement bonus.
 

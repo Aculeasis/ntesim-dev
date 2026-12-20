@@ -259,6 +259,15 @@ pub(crate) fn recovery(
         "switch_actor" => super::profile::switch_lock(action.kind)
             .unwrap_or_else(|| super::profile::recovery(action.kind)),
         "GA_Zankou_Skill" => super::profile::skill(action.kind),
+        "held_normal"
+            if held_ready(
+                Some(clock),
+                state.form_at(now) == super::state::Form::Illusion,
+                now,
+            ) =>
+        {
+            super::profile::next_normal(action.kind)
+        }
         "GA_Zankou_Melee" if request.uses_source_timing() => match action.kind {
             Kind::Normal(magic, _) | Kind::Held(magic)
                 if magic != (state.form_at(now) == super::state::Form::Illusion) =>

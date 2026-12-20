@@ -160,14 +160,14 @@ fn one_held_input_starts_the_next_normal_in_both_forms() {
         .unwrap()
     };
     for (prefix, opener, branch, branch_us) in [
-        ("", "Melee1", "Branch1", 1_084_427),
-        ("zankou attack;", "Melee2", "Branch1", 1_532_921),
-        ("zankou skill;", "MagicMelee1", "MagicBranch1", 2_110_377),
+        ("", "Melee1", "Branch1", 375_551),
+        ("zankou attack;", "Melee2", "Branch1", 868_529),
+        ("zankou skill;", "MagicMelee1", "MagicBranch1", 1_306_616),
         (
             "zankou skill; zankou attack;",
             "MagicMelee2",
             "MagicBranch1",
-            2_645_116,
+            2_246_082,
         ),
     ] {
         let held = run_source(&format!("{prefix} zankou attack[hold=200ms];"));
@@ -342,13 +342,13 @@ fn held_attacks_continue_the_chain_until_the_two_second_idle_boundary() {
             "",
             "GE_Player_Zankou_Melee5_Damage",
             "GE_Player_Zankou_Melee1_Damage",
-            2_145_781,
+            1_436_905,
         ),
         (
             "zankou skill;",
             "GE_Player_Zankou_MagicMelee3_Damage",
             "GE_Player_Zankou_MagicMelee1_Damage",
-            3_502_656,
+            2_698_895,
         ),
     ] {
         for (pause, expected) in [

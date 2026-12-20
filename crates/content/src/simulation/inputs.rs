@@ -314,14 +314,19 @@ fn admit_arc(
         .projected_arc(config)?
         .for_admission(actor, ctx.state.current_time_us)?;
     let ability_id = arc.ability_id();
-    let timing =
-        match ctx
-            .state
-            .prepare_ability_admission(actor_index, ability_id, 0, 0, arc.cooldown_us())
-        {
-            Ok(timing) => timing,
-            Err(error) => return Ok(Some(error)),
-        };
+    let timing = match ctx.state.prepare_ability_with_timing(
+        actor_index,
+        ability_id,
+        0,
+        0,
+        arc.cooldown_us(),
+        super::state::AbilityTimingOverrides::recovery(
+            arc.recovery_override(actor, ctx.state.current_time_us),
+        ),
+    ) {
+        Ok(timing) => timing,
+        Err(error) => return Ok(Some(error)),
+    };
     if let Some(failure) = arc.check_admission(
         actor_index,
         &ctx.state.actors[actor_index],

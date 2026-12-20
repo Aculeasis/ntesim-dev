@@ -26,6 +26,7 @@ pub(super) fn gate(kind: Kind, input: &str) -> Option<u64> {
         (Kind::Branch, "jump") => 1_266_199,
         (Kind::Branch, "GA_Daffodill_Skill") => 1_299_907,
         (Kind::Branch, "dash") => 1_712_559,
+        (Kind::Step, "switch_actor") => super::super::phantom::ENTRY1_US,
         (Kind::Step, "jump") => 1_366_997,
         (Kind::Plunge, "jump") => 149_206,
         (Kind::Riposte, "jump" | "GA_Daffodill_Skill") => 0,
@@ -108,6 +109,14 @@ pub(crate) fn recovery_for_input(
     let Some(action) = &clock.active else {
         return (input == "jump").then_some(now);
     };
+    // A successful parry must finish before the automatic transition.
+    // Otherwise an admitted Skill can replace the still-pending Step.
+    if action.kind == Kind::SupportParry
+        && input == SKILL
+        && !super::super::phantom::parry_succeeded(actor, action.command)
+    {
+        return due(clock, action, profile::recovery(Kind::Support)).ok();
+    }
     if input == "GA_Daffodill_Melee"
         && !req.uses_source_timing()
         && matches!(action.kind, Kind::Normal(_))

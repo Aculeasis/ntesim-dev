@@ -48,6 +48,8 @@ while 1 {
     next_support = .time + 14;
   }
   zankou attack[hold=200ms];
+  # Finish the chain before another held opener if both spenders are unavailable.
+  if !.zankou.skill.ready && !.zankou.burst.ready { zankou attack; }
   if .zankou.skill.ready {
     zankou skill;
     while !.zankou.enhanced_soulcross.active { zankou attack; }

@@ -344,9 +344,14 @@ fn activate_arc(
     let mut queue = BinaryHeap::new();
     state.advance_unpaused_test_clock(time_us);
     let (duration, cooldown) = crate::weapons::rishi::arc_parameters(&req.actors[0]).unwrap();
-    let Ok(timing) =
-        state.prepare_ability_admission(0, crate::weapons::rishi::ARC_ABILITY, 0, 0, cooldown)
-    else {
+    let Ok(timing) = state.prepare_ability_with_timing(
+        0,
+        crate::weapons::rishi::ARC_ABILITY,
+        0,
+        0,
+        cooldown,
+        Default::default(),
+    ) else {
         return queue;
     };
     state.actors[0].ability_cooldowns.insert(

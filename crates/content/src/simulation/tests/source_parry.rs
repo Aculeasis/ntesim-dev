@@ -376,3 +376,43 @@ fn source_parry_rejected_ivory_revival_keeps_the_settled_prefix() {
         serde_json::to_value(&control.report.trace).unwrap()
     );
 }
+
+#[test]
+fn daffodil_book_overlaps_support_and_step_and_preserves_off_field_hits() {
+    use crate::characters::daffodil::phantom::{ENTRY1, ENTRY4};
+    for arc in ["arc", "arc[after=900ms]", "arc[after=1450ms]"] {
+        let source = format!(
+            "options stop=victory crit=random seed=42;
+            daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+            daffodil add weapon=fork_blackbook refine=4 lvl=80/80;
+            fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+            zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+            target hp=100000000 def=1080 resist%=0; active zankou;
+            daffodil swap; daffodil burst; fadia swap; wait(1); daffodil swap;
+            daffodil {arc}; fadia swap[after=950ms]; wait(3);"
+        );
+        let result = run(&source);
+        complete(&result);
+        let hit_time = |effect: &str| {
+            let hits = result
+                .report
+                .hit_receipts
+                .iter()
+                .filter(|hit| {
+                    result
+                        .report
+                        .hit_metadata(hit)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        == effect
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(hits.len(), 1);
+            hits[0].time_us
+        };
+        let departure = result.request.actions.last().unwrap().timestamp_us();
+        assert!(hit_time(ENTRY1) <= departure);
+        assert!(hit_time(ENTRY4) > departure);
+    }
+}

@@ -51,6 +51,18 @@ pub(crate) fn on_healing(
     crate::weapons::wrong_gate::on_healing(ctx, source, recipient, gross)
 }
 
+/// Only the participant's own effects can influence the triggering impact.
+/// Team listeners run once on the resolved reaction below.
+pub(crate) fn apply_participant_effects(
+    request: &crate::simulation::GameScenarioRequest,
+    actor_index: usize,
+    time_us: u64,
+    reaction: &ntesim_data::reaction_values::ReactionResult,
+    buffs: &mut Cow<'_, ntesim_core::buffs::dispatch::BuffManager>,
+) -> Result<bool, String> {
+    crate::sets::diabolos::on_reaction_participation(request, actor_index, time_us, reaction, buffs)
+}
+
 pub(crate) fn on_reaction_participation(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     participants: [usize; 2],
@@ -71,7 +83,7 @@ pub(crate) fn on_reaction_participation(
             continue;
         }
         let participant_triggered = participants.contains(&actor_index)
-            && crate::sets::diabolos::on_reaction_participation(
+            && apply_participant_effects(
                 ctx.request,
                 actor_index,
                 ctx.state.mode_clock.relative_us(),

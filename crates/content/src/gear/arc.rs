@@ -40,9 +40,18 @@ pub(crate) fn supports(weapon_id: &str) -> bool {
 }
 
 impl Arc {
-    /// A live Black Tome startup owns the actor's recovery lock. Owner action
-    /// overrides cannot shorten that window; only the explicit interruption
-    /// event can cancel it.
+    pub(crate) fn recovery_override(
+        self,
+        actor: &crate::simulation::state::ActorRuntime,
+        now: u64,
+    ) -> Option<u64> {
+        match self {
+            Self::BlackBook(_) => crate::characters::daffodil::clock::book_gate(actor, now),
+            _ => None,
+        }
+    }
+
+    /// The startup gates player actions independently of an earned entry.
     pub(crate) fn startup_recovery_deadline(
         actor: &crate::simulation::state::ActorRuntime,
         current_time_us: u64,
@@ -335,7 +344,10 @@ impl Arc {
             return Ok(None);
         };
         let now_us = ctx.state.current_time_us;
-        ctx.state.actors[actor_index].locked_until_us = now_us;
+        let actor = &mut ctx.state.actors[actor_index];
+        if crate::characters::daffodil::clock::book_gate(actor, now_us).is_none() {
+            actor.locked_until_us = now_us;
+        }
         Ok(Some(crate::simulation::GameActorInterruptReceipt {
             event_index,
             actor_index,
@@ -343,7 +355,7 @@ impl Arc {
             interrupted_command_index: Some(command_index),
             cancelled_hit_deliveries: 0,
             recovery_before_us,
-            recovery_after_us: now_us,
+            recovery_after_us: actor.locked_until_us,
             skill_cooldown_before_us: None,
             skill_cooldown_after_us: None,
             field_cancelled: false,

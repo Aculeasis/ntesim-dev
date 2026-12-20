@@ -135,7 +135,11 @@ pub(crate) fn activate(
     increment_sequence(ctx.sequence)?;
     {
         let actor = &mut ctx.state.actors[actor_index];
-        actor.locked_until_us = completes_at_us;
+        // Preserve the owner's transition deadline during an overlapping
+        // entry. The pending startup independently gates player commands.
+        if actor.locked_until_us <= now_us {
+            actor.locked_until_us = completes_at_us;
+        }
         actor.equipment.black_book.startup_generation = generation;
         actor.equipment.black_book.pending_startup = Some(PendingStartup {
             generation,

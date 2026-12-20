@@ -26,9 +26,9 @@ fn shared_switch_counts_each_admitted_ability_for_its_owner() {
         "target hp=1000000000 def=1080 resist%=0.2; active baicang;",
     );
     for (source, qtes, entries) in [
-        (scorch, 3., 3.),
-        (blackbird, 8., 7.),
-        (multi.as_str(), 3., 3.),
+        (scorch, 4., 2.),
+        (blackbird, 10., 6.),
+        (multi.as_str(), 4., 2.),
     ] {
         let program =
             PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
@@ -42,7 +42,7 @@ fn shared_switch_counts_each_admitted_ability_for_its_owner() {
                     .any(|hit| hit.autonomous_event_index.is_some())
             );
         }
-        if source == scorch {
+        if source == blackbird {
             let mut by_command = std::collections::BTreeMap::new();
             for spend in report.trace.iter().filter_map(|event| event.energy_spend()) {
                 if spend.recipient_actor_index == 3 {

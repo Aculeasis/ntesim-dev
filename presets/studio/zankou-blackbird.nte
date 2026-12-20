@@ -65,6 +65,9 @@ while 1 {
     daffodil swap;
     if .daffodil.arc.ready { daffodil arc; }
     if .daffodil.skill.ready { daffodil skill; }
+  } else {
+    # Two short visits can finish before Zankou's return cooldown.
+    if sakiri_idle && !bb_should_swap { delay(500ms); }
   }
   zankou swap;
   zankou attack[hold=200ms];

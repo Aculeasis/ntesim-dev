@@ -12,7 +12,9 @@
 
 `sets.diabolos_v2` binds the reaction window through equipped-effect participation dispatch. A qualified engine Cycle snapshots its reaction owner, then treats both living outgoing/incoming actors as participants before spending the outgoing pool and producing the reaction. Each Diabolos wearer among those two receives a self-only twenty-second world-clock window for Nova/Scorch, regardless of reaction ownership.
 
-Its 24-point Chaos RES ignore **replaces** the baseline 12; it does not add to 36. Reparticipation refreshes one window, field exit preserves it, and exact expiry restores 12. Deliveries of Chaos Scorch read the damage owner's same live ignore value. Same-actor/unqualified switches, Blossom, unrelated equipped teammates and non-Chaos packets receive no powered effect.
+The triggering original Support hit against the selected target uses the powered value in its own damage calculation. Recorded Chaos hits after expiry support this ordering. The preview grants no persistent effect by itself. Reaction consumption and participant windows still depend on the resolved contact.
+
+Its 24-point Chaos RES ignore **replaces** the baseline 12. Reparticipation refreshes one window, field exit preserves it, and exact expiry restores 12. Deliveries of Chaos Scorch read the damage owner's same live ignore value. Same-actor/unqualified switches, Blossom, unrelated equipped teammates and non-Chaos packets receive no powered effect.
 
 ## Open questions
 

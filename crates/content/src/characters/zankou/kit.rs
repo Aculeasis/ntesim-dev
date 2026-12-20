@@ -131,11 +131,12 @@ impl ActionPolicy for Kit {
     }
     fn held_input_window(
         &self,
-        _request: &GameScenarioRequest,
+        request: &GameScenarioRequest,
         actor: &ActorRuntime,
         now: u64,
     ) -> Option<Result<u64, String>> {
-        Some(Ok(actor.locked_until_us.max(now)))
+        let gate = super::clock::recovery(request, actor, "held_normal", now);
+        Some(Ok(gate.unwrap_or(actor.locked_until_us).max(now)))
     }
     fn committed_input(
         &self,

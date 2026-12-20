@@ -225,3 +225,27 @@ fn burst_entry_charges_expire_on_real_time_even_when_unused() {
     );
     assert_eq!(effects(&report, 0, ENTRY1).len(), 0);
 }
+
+#[test]
+fn skill_can_replace_unconfirmed_support_without_spending_the_step() {
+    let mut req = qualified_qte_request(1);
+    req.actions.push(super::daffodil_clock::skill(7_750_340));
+    let reject = |req: &GameScenarioRequest| {
+        run_game_scenario(req, &ExecutionLimits::default()).unwrap()["rejected_action"]["reason"]["until_us"].clone()
+    };
+    assert_eq!(reject(&req), 7_750_341);
+    req.actions.last_mut().unwrap().set_timestamp_us(7_750_341);
+    let report = run_completed(&req);
+    assert_eq!(effects(&report, 3, QTE).len(), 1);
+    assert!(effects(&report, 3, ENTRY1).is_empty());
+    assert_eq!(
+        report["final_actor_states"][0]["resources"]["daffodil.phantom_step_charges"]["current"],
+        2
+    );
+
+    req.parry_events.push(GameActorParryEvent::At {
+        timestamp_us: 6_600_000,
+        actor_index: 0,
+    });
+    assert_eq!(reject(&req), 8_167_260);
+}

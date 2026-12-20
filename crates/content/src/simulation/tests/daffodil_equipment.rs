@@ -136,13 +136,8 @@ fn daffodil_support_funds_black_tome_arc_and_diabolos_only_powers_qualified_chao
     let reference_hits = daffodil_qtes(&reference);
     assert_eq!(powered_hits.len(), 2);
     assert_eq!(reference_hits.len(), 2);
-    for (index, (enhanced, base)) in powered_hits.iter().zip(&reference_hits).enumerate() {
+    for (enhanced, base) in powered_hits.iter().zip(&reference_hits) {
         assert_eq!(enhanced["time_us"], base["time_us"]);
-        if index == 0 {
-            // The first Support starts the window. Only the return benefits.
-            assert_eq!(enhanced["non_crit_damage"], base["non_crit_damage"]);
-            continue;
-        }
         // At 20% Chaos resistance the native 12% ignore leaves 8% RES (23/25).
         // The qualified window replaces it with 24% ignore, yielding -4% RES
         // and the standard-rational factor 27/26. The damage ratio is therefore

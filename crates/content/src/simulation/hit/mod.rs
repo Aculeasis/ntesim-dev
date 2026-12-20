@@ -68,8 +68,28 @@ pub(super) fn settle(
         return Ok(());
     }
     let speculative_buffs = eligibility::prepare(ctx, &delivery)?;
-    let buffs_ref = speculative_buffs.as_ref().unwrap_or(&ctx.state.buffs);
-    let calculated = calculation::evaluate(ctx.request, ctx.state, &delivery, buffs_ref, ctx.hits)?;
+    // Preview the wearer's ignore only for this impact. The normal contact
+    // path below still owns consumption, team effects and the persistent window.
+    let mut impact =
+        std::borrow::Cow::Borrowed(speculative_buffs.as_ref().unwrap_or(&ctx.state.buffs));
+    if original_support.is_some()
+        && let Some(reaction) = super::reactions::support_reaction(
+            ctx,
+            identity.command_index,
+            identity.actor_index,
+            identity.target_index,
+            true,
+        )
+    {
+        crate::gear::apply_participant_effects(
+            ctx.request,
+            identity.actor_index,
+            ctx.state.mode_clock.relative_us(),
+            &reaction,
+            &mut impact,
+        )?;
+    }
+    let calculated = calculation::evaluate(ctx.request, ctx.state, &delivery, &impact, ctx.hits)?;
     super::reactions::validate_dot_replacement(
         ctx,
         identity.target_index,

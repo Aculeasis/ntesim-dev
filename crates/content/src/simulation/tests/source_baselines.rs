@@ -84,7 +84,7 @@ fn source_curated_arcs_preserve_nanally_bursts_and_black_tome_visits() {
             "zankou-insight",
             include_str!("../../../../../presets/studio/zankou-insight.nte"),
             tome,
-            2,
+            3,
         ),
         (
             "zankou-blackbird",

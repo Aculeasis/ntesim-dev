@@ -744,6 +744,23 @@ pub(super) fn admit_substitute_reaction(
     );
 }
 
+pub(super) fn support_reaction(
+    ctx: &EventContext<'_>,
+    command_index: usize,
+    actor: usize,
+    target_index: usize,
+    original_support: bool,
+) -> Option<ReactionResult> {
+    let (result, pending) = ctx.state.reactions.pending_support.get(&command_index)?;
+    let eligible = match pending {
+        PendingSupport::Switch { incoming, .. } => original_support && actor == *incoming,
+        // A substitute command dispatches only the lamb's hits under Iroi's Skill.
+        PendingSupport::Substitute { owner, .. } => actor == *owner,
+    };
+    (eligible && target_index == ctx.state.origins.aim_target(ctx.request, command_index))
+        .then_some(*result)
+}
+
 pub(super) fn on_support_contact(
     ctx: &mut EventContext<'_>,
     command_index: usize,
@@ -751,21 +768,13 @@ pub(super) fn on_support_contact(
     target_index: usize,
     original_support: bool,
 ) -> Result<(), String> {
-    let std::collections::btree_map::Entry::Occupied(entry) =
-        ctx.state.reactions.pending_support.entry(command_index)
-    else {
-        return Ok(());
-    };
-    let eligible = match &entry.get().1 {
-        PendingSupport::Switch { incoming, .. } => original_support && actor == *incoming,
-        // A substitute command dispatches only the lamb's hits under Iroi's Skill.
-        PendingSupport::Substitute { owner, .. } => actor == *owner,
-    };
-    let request = ctx.request;
-    if !eligible || target_index != ctx.state.origins.aim_target(request, command_index) {
+    if support_reaction(ctx, command_index, actor, target_index, original_support).is_none() {
         return Ok(());
     }
-    let (result, pending) = entry.remove();
+    let request = ctx.request;
+    let Some((result, pending)) = ctx.state.reactions.pending_support.remove(&command_index) else {
+        return Ok(());
+    };
     if ctx.state.targets[target_index].hp_current == 0 {
         return Ok(());
     }

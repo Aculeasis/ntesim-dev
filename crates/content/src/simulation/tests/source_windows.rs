@@ -843,9 +843,9 @@ fn automatic_offense_protects_the_last_contact_but_exact_native_gates_allow_clip
 fn exact_press_can_interrupt_either_stage_of_one_held_input() {
     for (offset, stage, opener_hits, held_hits) in [
         (300_000, 1, 1, 0),
-        (1_084_426, 1, 2, 0),
-        (1_084_427, 2, 2, 0),
-        (1_200_000, 2, 2, 1),
+        (375_550, 1, 2, 0),
+        (375_551, 2, 2, 0),
+        (490_000, 2, 2, 1),
     ] {
         let result = run(&format!(
             "options stop=victory crit=fixed;
@@ -863,6 +863,27 @@ fn exact_press_can_interrupt_either_stage_of_one_held_input() {
         }
         assert!(contacts(&result, stage) > 0);
     }
+}
+
+#[test]
+fn held_branch_enhances_an_exact_skill_before_the_old_full_recovery_route() {
+    let result = run("options stop=victory crit=fixed;
+        zankou char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        target hp=1000000000 def=0 resist%=0; active zankou;
+        zankou attack[hold=200ms]; zankou skill[after=1550ms]; wait(3);");
+    completed(&result);
+    assert_eq!(result.request.actions[1].timestamp_us(), 375_551);
+    assert_eq!(result.request.actions[2].timestamp_us(), 1_550_000);
+    assert!(result.report.hit_receipts.iter().any(|hit| {
+        hit.command_index == Some(2)
+            && result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Zankou_Skill1_Damage"
+    }));
 }
 
 #[test]
