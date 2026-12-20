@@ -10,7 +10,6 @@ pub(crate) struct ReactionSnapshot {
     pub cycle_intensity: ExactFraction,
     /// Captured owner element for Blossom and Scorch.
     pub element_key: String,
-    pub crit_damage: ExactFraction,
 }
 
 pub(in crate::simulation) fn fraction_greater(
@@ -367,7 +366,8 @@ pub(super) fn settle_damage(
     let crit_damage = if crit_rate.numerator == 0 {
         non_crit_damage
     } else {
-        non_crit_damage.mul(ExactFraction::new(1, 1)?.add(snapshot.crit_damage)?)?
+        let bonus = super::scorch::live_crit_damage(ctx, snapshot.owner_index)?;
+        non_crit_damage.mul(ExactFraction::new(1, 1)?.add(bonus)?)?
     };
     let damage = if critical {
         crit_damage

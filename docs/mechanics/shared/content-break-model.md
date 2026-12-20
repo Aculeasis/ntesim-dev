@@ -17,7 +17,9 @@ Under `combat.unbal_value_as_target_gauge_v1`, a connected hit schedules gauge l
 
 For example, `(1/3) × (3/2) = 1/2` gauge loss. With two live bonuses, `1/2 − (1/6) × (1 + 1/2 + 1) = 1/12` remains. Expiry, recipient change or death of a WhileAlive carrier leaves 1/3 instead. Snapshot buffs survive carrier death.
 
-Reaching zero while unbroken starts a new Break generation, schedules HP contributions and applies `ntesim.status.broken` for the configured World duration. The tag enables effects such as [Film - MANISH](../../../reviews/q1-jiaojuan/break-integration-model.json) without granting inherent vulnerability. Recovery removes the tag and restores the current capacity.
+Reaching zero while unbroken starts a new Break generation, schedules HP contributions and applies `ntesim.status.broken`. The tag enables effects such as [Film - MANISH](../../../reviews/q1-jiaojuan/break-integration-model.json) without granting inherent vulnerability. Recovery removes the tag and restores the current capacity.
+
+`broken_duration` is the World time to refill the original capacity. At depletion, scale it by `current capacity / original capacity` and round up to the next whole microsecond. Mammon's `UnbalMax = 50` and `UnbalReduceReset = 5` agree with the observed refill rate of about five units per World second at both 50 and 40 capacity. A ten-second profile therefore takes eight seconds with two [Blade Draw](../characters/daffodil/action-damage.md) stacks. A subsequent cap change keeps the scheduled deadline, an assumption for changes during recovery.
 
 A connected positive-damage hit by a [Bohemian Rose](../weapons/rose/passive.md) wearer on a living Broken target can extend the tag and recovery together once per generation. [`weapons.rose_break_extension_v1`](../../../reviews/q1-rose/break-extension-model.json) ignores the stale recovery event and queues the new one only within the scenario horizon.
 

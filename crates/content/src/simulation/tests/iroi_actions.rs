@@ -1041,7 +1041,6 @@ fn iroi_b2_blossom_bud_mirror_image_ratio_and_cap() {
         level: 80,
         cycle_intensity: ExactFraction::new(600, 1).unwrap(),
         element_key: "NATURE".into(),
-        crit_damage: ExactFraction::new(0, 1).unwrap(),
     };
     for id in 0..4 {
         let birth = id * 3_000_000;

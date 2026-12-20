@@ -68,6 +68,7 @@ pub(crate) fn apply(
             for _ in 0..existing.stacks {
                 crate::simulation::reactions::spread_scorch_to_target(
                     ctx,
+                    from_target,
                     target_idx,
                     existing.snapshot.clone(),
                 )?;

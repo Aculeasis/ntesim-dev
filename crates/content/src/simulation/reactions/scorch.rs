@@ -4,8 +4,8 @@ pub(in crate::simulation) const SCORCH_TICK_INTERVAL_US: u64 = 990_000;
 pub(in crate::simulation) const SCORCH_DURATION_US: u64 = 15_000_000;
 pub(crate) const SCORCH_STATUS_ID: &str = "ntesim.reaction.scorch";
 
-/// Scorch snapshots the owner's general and DoT bonuses, with its own fixed crit rate.
-pub(super) fn capture_crit_damage(
+/// Use the owner's current general and DoT crit damage on each tick.
+pub(super) fn live_crit_damage(
     ctx: &EventContext<'_>,
     owner: usize,
 ) -> Result<ExactFraction, String> {
@@ -32,6 +32,7 @@ pub(super) enum Application {
     New,
     Refresh,
     ResonanceRefresh,
+    DonorCopy,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -248,11 +249,24 @@ pub(in crate::simulation) fn refresh_scorch_from_word(
 
 pub(crate) fn spread_scorch_to_target(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    from_target: usize,
     target_index: usize,
     snapshot: ReactionSnapshot,
 ) -> Result<(), String> {
+    // Copy stacks on the donor without forming another pair with its active Nova.
+    let application = if from_target == target_index {
+        Application::DonorCopy
+    } else {
+        Application::New
+    };
     with_event_context(ctx, |ctx| {
-        apply_scorch(ctx, ctx.state.current_time_us, target_index, snapshot)
+        apply_scorch_with_application(
+            ctx,
+            ctx.state.current_time_us,
+            target_index,
+            snapshot,
+            application,
+        )
     })
 }
 
@@ -353,8 +367,6 @@ pub(in crate::simulation) fn settle_scorch_tick(
         .mul(defense)?
         .mul(resistance)?
         .mul(scorch_final_multiplier)?;
-    // Fixed-50 crit samples each tick with the captured crit damage,
-    // regardless of the owner's ordinary crit rate.
     let (critical, sample) = ctx
         .state
         .reactions

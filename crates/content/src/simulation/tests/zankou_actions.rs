@@ -424,6 +424,34 @@ fn zankou_normal_chain_gap_boundary_resets_only_after_two_seconds() {
 }
 
 #[test]
+fn spreading_scorch_on_the_donor_keeps_its_discord_pair() {
+    let result = super::support::run_completed_source(
+        "options duration=9;
+        zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        target hp=100000000 def=1080 resist%=0 break_gauge=50 broken_duration=10 discord_fraction%=0.05;
+        active zankou; daffodil swap; wait(2); blackbird swap; wait(1);
+        zankou swap; zankou attack[hold=200ms]; zankou skill;
+        zankou attack; zankou attack; wait(10);",
+    );
+    let count = |kind: &str| {
+        result
+            .report
+            .trace
+            .iter()
+            .filter(|e| e.event_kind == kind)
+            .count()
+    };
+    // Two spreads copy one stack and then two. All three applications
+    // retain the initial pairing with the same Blackbird Nova.
+    assert_eq!(count("zankou_scorch_spread"), 2);
+    assert_eq!(count("reaction_scorch_applied"), 5);
+    assert_eq!(count("reaction_discord_triggered"), 1);
+    assert_eq!(count("target_discord_gauge_reduced"), 1);
+}
+
+#[test]
 fn zankou_scorch_spread_on_multi_target() {
     let source = "options duration=60 crit=fixed;
         adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;

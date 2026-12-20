@@ -686,12 +686,6 @@ pub(super) fn admit_on_switch(
         },
         element_key: crate::registry::get_character_descriptor_by_id(&owner_config.character_id)?
             .element,
-        crit_damage: if result == ntesim_data::reaction_values::ReactionResult::Scorch {
-            scorch::capture_crit_damage(ctx, owner_index)?
-        } else {
-            ExactFraction::from_ratio(owner_config.static_stats.crit_damage_bonus)?
-                .add(buff_stat(ctx, owner_index, "crit_damage_bonus")?)?
-        },
     };
     if qualified.free_entry {
         crate::registry::lookup_kit(&request.actors[new_actor].character_id)
@@ -876,10 +870,6 @@ fn direct_anima_reaction(
         level: request.actors[old_actor].character_level,
         cycle_intensity: old_ci,
         element_key: "NATURE".into(),
-        crit_damage: ExactFraction::from_ratio(
-            request.actors[old_actor].static_stats.crit_damage_bonus,
-        )?
-        .add(buff_stat(ctx, old_actor, "crit_damage_bonus")?)?,
     };
     let now_us = ctx.state.current_time_us;
     record_esper_cycle(ctx, result)?;

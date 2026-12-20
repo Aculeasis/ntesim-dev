@@ -81,8 +81,7 @@ fn daffodil_discord_b2_has_separate_strict_acceptance() {
     );
 }
 
-#[test]
-fn discord_pairs_reduce_gauge_once_per_generation_and_restore_cap_at_latest_expiry() {
+fn two_discords(gauge: u64) -> crate::simulation::GameScenarioRequest {
     let mut req = super::reactions::request(&[
         (0, "character:1003", 100, 0), // Incantation applies Scorch.
         (1, "character:1054", 100, 0), // Daffodil supplies Chaos and B2.
@@ -92,14 +91,47 @@ fn discord_pairs_reduce_gauge_once_per_generation_and_restore_cap_at_latest_expi
     req.relative_duration_us = 36_000_000;
     req.targets[0].hp_max = 1_000_000_000;
     req.targets[0].hp_current = 1_000_000_000;
-    req.targets[0].break_profile = Some(profile(75));
+    req.targets[0].break_profile = Some(profile(gauge));
     req.actions = vec![
         super::support::switch(0, 1),
         super::support::switch(1_300_000, 2),
         super::support::switch(3_000_000, 3),
     ];
+    req
+}
 
-    let report = run_completed(&req);
+#[test]
+fn recovery_uses_capacity_at_depletion_and_keeps_the_original_refill_rate() {
+    // Break on the first or second Discord. A later cap change during
+    // recovery must not restart the timer or move its existing deadline.
+    for (gauge, full_us, expected_us) in [
+        (20, 10_000_000, 9_000_000),
+        (40, 10_000_000, 8_000_000),
+        (40, 10_000_001, 8_000_001),
+    ] {
+        let mut req = two_discords(gauge);
+        req.targets[0]
+            .break_profile
+            .as_mut()
+            .unwrap()
+            .broken_duration_us = full_us;
+        let report = run_completed(&req);
+        let trace = report["trace"].as_array().unwrap();
+        let time = |kind: &str| {
+            trace.iter().find(|e| e["event_kind"] == kind).unwrap()["time_us"]
+                .as_u64()
+                .unwrap()
+        };
+        assert_eq!(
+            time("target_break_recovered") - time("target_broken"),
+            expected_us
+        );
+    }
+}
+
+#[test]
+fn discord_pairs_reduce_gauge_once_per_generation_and_restore_cap_at_latest_expiry() {
+    let report = run_completed(&two_discords(75));
     let passive_hits = report["hit_receipts"]
         .as_array()
         .unwrap()
@@ -126,18 +158,17 @@ fn discord_pairs_reduce_gauge_once_per_generation_and_restore_cap_at_latest_expi
         );
     }
 
-    // Starting at cap100/gauge75, each B2 stack reduces the cap by10 while
-    // preserving depletion, and each Discord removes20 from original cap:
-    // 75 -> 65 -> 45 -> 35 -> 15. Restoring cap100 preserves depletion65,
-    // giving gauge35 after the newest 30s expiry. The three paid Supports
-    // contribute another 2.5 ordinary gauge loss each.
+    // Each Support costs 2.5. Each Discord rescales the remaining gauge,
+    // then removes 20 based on the original cap. Expiry restores the cap.
+    // (75 - 2.5) * 9/10 - 20 = 45.25, (45.25 - 2.5) * 8/9 - 20 = 18.
+    // (18 - 2.5) * 10/8 = 155/8.
     assert_eq!(
         report["final_target_states"][0]["break_state"]["capacity"],
         json!("100/1")
     );
     assert_eq!(
         report["final_target_states"][0]["break_state"]["gauge"],
-        json!("55/2")
+        json!("155/8")
     );
     assert!(
         report["final_target_states"][0]["statuses"]
@@ -237,7 +268,7 @@ fn third_discord_at_cap_two_does_not_repeat_a_live_break_transition() {
             json!({"kind":"action","command_index":expected_command})
         );
     }
-    // The first overlap takes gauge20 -> cap-shifted10 -> direct-loss0.
+    // The first overlap breaks the target with the direct loss of 20.
     // Later overlaps and the qualified-entry Support occur while Broken,
     // refresh the capped effect without another transition, and the shared
     // team Break is scheduled only once.

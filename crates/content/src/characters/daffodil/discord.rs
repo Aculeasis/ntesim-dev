@@ -109,7 +109,7 @@ pub(crate) fn on_discord(
         .ok_or("Daffodil Discord generation overflow")?;
 
     // B2 reduces the current maximum by ten percent of original capacity per
-    // stack. The shared gauge transition preserves depletion across cap shifts.
+    // stack. The shared gauge transition preserves relative fill across cap shifts.
     let remaining_percent = 100 - u64::from(stacks) * STACK_REDUCTION_PERCENT;
     let capacity =
         original_capacity.mul(ExactFraction::new(u128::from(remaining_percent), 100)?)?;

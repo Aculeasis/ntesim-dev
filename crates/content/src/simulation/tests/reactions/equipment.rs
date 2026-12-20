@@ -92,15 +92,15 @@ fn hexed_copy_grants_a_stack_for_its_inherited_element() {
 }
 
 #[test]
-fn scorch_freezes_general_crit_damage_until_the_next_application() {
+fn scorch_loses_team_crit_damage_between_ticks_without_reapplication() {
     let result = run_completed_source(
         "options duration=3.3 crit=fixed;
         exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
         elyms char lvl=80/80 awakening=[4] talent=1,1,1 qte=1;
         exe add weapon=fork_exe lvl=80/80 refine=1; exe add stats ci=600;
-        target hp=100000000 def=0 resist%=0; incoming elyms at=0.5 damage=10000000;
-        active exe; sakiri swap; wait_until(2.2); exe swap; wait(2);",
+        target hp=100000000 def=0 resist%=0; incoming elyms at=2.7 damage=10000000;
+        active exe; sakiri swap; wait(4);",
     );
     let report = &result.report;
     let ticks: Vec<_> = report
@@ -112,7 +112,7 @@ fn scorch_freezes_general_crit_damage_until_the_next_application() {
         .collect();
     assert_eq!(ticks.len(), 2);
     // Exe has 50% base, 48% from the Arc and 28% from its T1 passive.
-    // Only the first application captures Elyms's 20% team bonus.
+    // Elyms falls between the ticks, removing her 20% team bonus.
     for (hit, percent) in ticks.into_iter().zip([246, 226]) {
         assert_eq!(hit.actor_index, 0);
         assert_eq!(
@@ -125,7 +125,7 @@ fn scorch_freezes_general_crit_damage_until_the_next_application() {
 }
 
 #[test]
-fn replacement_scorch_captures_the_new_owners_team_bonus() {
+fn replacement_scorch_uses_the_new_owners_team_bonus() {
     let result = run_completed_source(
         "options duration=3 crit=fixed;
         adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;

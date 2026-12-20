@@ -563,11 +563,11 @@ fn blood_ticks(report: &serde_json::Value) -> Vec<&serde_json::Value> {
 }
 
 #[test]
-fn scorch_grants_thorns_only_to_its_owner_and_recaptures_them_on_refresh() {
+fn scorch_grants_thorns_only_to_its_owner_and_uses_them_on_the_next_tick() {
     use super::support::{final_buffs, hit_metadata, switch};
     for (owner_ci, refresh, stacks, second_multiplier) in [
         (0, false, 0, 150),
-        (600, false, 2, 150),
+        (600, false, 2, 156),
         (600, true, 2, 156),
     ] {
         let mut req = super::reactions::request(&[

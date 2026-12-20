@@ -1,4 +1,4 @@
-use super::scorch::{Application, apply_scorch_with_application, capture_crit_damage};
+use super::scorch::{Application, apply_scorch_with_application};
 use super::{
     EventContext, GameSwitchOrigin, ReactionSnapshot, SCORCH_DURATION_US, cycle_intensity, trace,
 };
@@ -136,6 +136,5 @@ pub(super) fn capture_scorch(
         level: config.character_level,
         cycle_intensity: cycle_intensity(ctx, owner_index)?,
         element_key: crate::registry::get_character_descriptor_by_id(&config.character_id)?.element,
-        crit_damage: capture_crit_damage(ctx, owner_index)?,
     })
 }

@@ -13,6 +13,17 @@ pub(crate) const BROKEN_STATUS_ID: &str = "ntesim.status.broken";
 pub(crate) const BROKEN_STATUS_TAG: &str = "ntesim.status.broken";
 const BROKEN_STATUS_SOURCE: &str = "content:break_model";
 
+// Keep the full bar's refill rate. Snapshot the cap at depletion and
+// schedule the first whole World microsecond at which the bar can be full.
+fn recovery_duration_us(bar: &super::state::TargetBreakRuntime) -> Result<u64, String> {
+    let duration = bar
+        .capacity
+        .div(bar.original_capacity)?
+        .mul(ExactFraction::new(u128::from(bar.broken_duration_us), 1)?)?;
+    u64::try_from(duration.numerator.div_ceil(duration.denominator))
+        .map_err(|_| "target Broken duration overflow".into())
+}
+
 /// Authored scenario state, without a physical attack or outgoing efficiency.
 pub(super) fn admit_authored(
     ctx: &mut super::context::EventContext<'_>,
@@ -57,7 +68,7 @@ pub(super) fn admit_authored(
     if after.is_zero() {
         ctx.state
             .current_time_us
-            .checked_add(bar.broken_duration_us)
+            .checked_add(recovery_duration_us(bar)?)
             .ok_or("target Broken expiry overflow")?;
         bar.generation
             .checked_add(1)
@@ -299,8 +310,7 @@ pub(crate) fn apply_unbalance(
     )
 }
 
-/// Change the target's effective maximum while preserving the amount of gauge
-/// already depleted. A live Broken target updates only the cap used at recovery.
+/// Preserve the fraction filled. Broken targets use the new cap at recovery.
 pub(crate) fn change_capacity(
     request: &GameScenarioRequest,
     state: &mut GameSimulatorState,
@@ -330,7 +340,7 @@ pub(crate) fn change_capacity(
     let new_gauge = if is_broken {
         old_gauge
     } else {
-        shift_gauge_for_capacity(old_gauge, old_capacity, capacity)?
+        old_gauge.div(old_capacity)?.mul(capacity)?
     };
     break_state.capacity = capacity;
     if !is_broken {
@@ -468,40 +478,6 @@ pub(crate) fn apply_discord_gauge_loss(
     }
 }
 
-fn shift_gauge_for_capacity(
-    gauge: ExactFraction,
-    old_capacity: ExactFraction,
-    new_capacity: ExactFraction,
-) -> Result<ExactFraction, String> {
-    let shifted = if new_capacity
-        .try_cmp(old_capacity)
-        .map_err(|error| error.to_string())?
-        == std::cmp::Ordering::Less
-    {
-        let reduction = old_capacity.sub(new_capacity)?;
-        if gauge
-            .try_cmp(reduction)
-            .map_err(|error| error.to_string())?
-            != std::cmp::Ordering::Greater
-        {
-            ExactFraction::new(0, 1)?
-        } else {
-            gauge.sub(reduction)?
-        }
-    } else {
-        gauge.add(new_capacity.sub(old_capacity)?)?
-    };
-    if shifted
-        .try_cmp(new_capacity)
-        .map_err(|error| error.to_string())?
-        == std::cmp::Ordering::Greater
-    {
-        Ok(new_capacity)
-    } else {
-        Ok(shifted)
-    }
-}
-
 fn enter_broken_if_depleted(
     request: &GameScenarioRequest,
     state: &mut GameSimulatorState,
@@ -526,7 +502,7 @@ fn enter_broken_if_depleted(
     }
 
     let break_state = state.targets[target_index].break_state.as_mut().unwrap();
-    let duration_us = break_state.broken_duration_us;
+    let duration_us = recovery_duration_us(break_state)?;
     let expires_at_us = state
         .current_time_us
         .checked_add(duration_us)
