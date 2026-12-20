@@ -638,6 +638,21 @@ impl GameScenarioRequest {
             && self.uses_source_timing()
     }
 
+    pub(crate) fn is_back_dash(&self, command: usize) -> bool {
+        self.dash_directions.get(&command) == Some(&GameDashDirection::Back)
+    }
+
+    pub(crate) fn is_critical_dash(&self, command: usize) -> bool {
+        matches!(
+            self.actions.get(command),
+            Some(GameActionCommand::PlayerInput {
+                input: PlayerInput::Dash,
+                critical_success: true,
+                ..
+            })
+        )
+    }
+
     pub(crate) fn aim_target(&self, command_index: usize) -> usize {
         self.aim_targets.get(&command_index).copied().unwrap_or(0)
     }

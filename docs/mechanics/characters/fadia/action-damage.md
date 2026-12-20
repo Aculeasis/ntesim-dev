@@ -39,7 +39,7 @@ The [directional Dodge profiles](../../../../crates/content/src/characters/fadia
 
 `GA_Fadia_QTE` selects `Fadia_QTE` and inherits `StartLimitChangePlayer` for `QTE` from `GA_QTEBase`. The retained October and installed Global PC exports put `BP_CantChangePlayerNS` release at 1.433797 s, after the 1.396777 s `Common.EndAbilitySkill` event and before the 1.476672 s ordinary input gate. Direct swap uses the switch release projected through the Action clock. A connected Support adds one 0.250 s pause regardless of recipient count, giving a 1.683797 s switch deadline before any shared switch restrictions. The Support packet has already settled by that boundary. The installed export's exact hotfix is unknown.
 
-Direct switches from Basic, Lilith, Dodge, Riposte and Plunge use ordinary recovery as a fallback. Source timing provisionally allows the Existence switch at its Jump opening, 1125966 µs on the reached Skill clock. Native direct swap admission remains unresolved.
+Direct switches from Basic, Lilith, Dodge, Riposte and Plunge use ordinary recovery as a fallback. Existence follows the [shared Skill switch rule](../../shared/action-timing.md#redirect-skill-swaps). Native direct swap admission remains unresolved.
 
 ### Relative combat timer binding
 

@@ -14,7 +14,7 @@ for let i=0; i<2; i=i+1 {
   hathor skill[hold=0]; hathor attack:15;
   hathor skill[hold=0]; hathor attack:15;
   hathor burst;
-  hathor skill; wait(0); hathor skill;
+  hathor skill; wait(0); hathor skill; wait(0);
   mint swap; mint attack; wait(11); hathor swap;
 }
 while .time < .duration { wait(.duration - .time); }

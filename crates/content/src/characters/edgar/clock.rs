@@ -542,15 +542,8 @@ pub(crate) fn committed(
     state.normal_stage = 0;
     state.normal_started_us = None;
     if input == crate::simulation::PlayerInput::Dash {
-        let back = ctx.request.dash_directions.get(&command)
-            == Some(&crate::simulation::GameDashDirection::Back);
-        let critical = matches!(
-            ctx.request.actions.get(command),
-            Some(crate::simulation::GameActionCommand::PlayerInput {
-                critical_success: true,
-                ..
-            })
-        );
+        let back = ctx.request.is_back_dash(command);
+        let critical = ctx.request.is_critical_dash(command);
         let mut clock = state.clock.take().ok_or("Edgar Dodge clock missing")?;
         clock.active = Some(Action {
             owner,

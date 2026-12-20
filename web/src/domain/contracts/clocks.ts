@@ -21,7 +21,7 @@ export interface TimerPause {
 export type ClockDomain =
   | { kind: 'absolute' | 'world' | 'object_lifetime' }
   | { kind: 'autonomous_activity'; advance_during_active_stop: boolean }
-  | { kind: 'replay_action'; context: PauseOwner }
+  | { kind: 'replay_action' | 'continuing_action'; context: PauseOwner }
   | { kind: 'action'; context: PauseOwner; advance_during_active_stop: boolean };
 
 export interface InputTimeSource {

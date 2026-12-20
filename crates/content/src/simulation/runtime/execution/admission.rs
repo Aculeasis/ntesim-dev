@@ -201,9 +201,7 @@ impl PreparedExecution {
             return Ok(false);
         }
         state.actors[old_actor].switch_cooldown_until_us = timing.ready_at_us;
-        state.actors[old_actor].last_action_start_us = state.current_time_us;
-        crate::simulation::pause::cancel_cinematic(state, queue, old_actor, None)?;
-        queue.sync(&state.mode_clock)?;
+        crate::simulation::pause::leave_field(state, queue, old_actor, continue_redirect)?;
         state.active_actor_index = target_actor_index;
         if let Some((state, queue)) = revival {
             self.state = state;

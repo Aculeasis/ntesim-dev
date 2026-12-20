@@ -4,6 +4,7 @@ use crate::simulation::{GameScenarioRequest, events::GameEventData};
 use ntesim_core::kernel::timing::{HitlagTracker, HitlagWindow};
 
 mod projection;
+pub(crate) use projection::skill_flight;
 use projection::{Action, project};
 
 #[derive(Clone, Debug, Default)]

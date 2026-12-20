@@ -83,8 +83,7 @@ is separate from voluntary cancellation.
 
 Direct swap uses completion fallbacks after the five grounded Normals,
 entry Normal, both Dodge directions and outcomes, Riposte, Plunge and both
-Cannon releases. Source timing provisionally uses Skill's Jump opening at
-1229058 µs on the modeled caster clock. The separate `BP_CantChangePlayerNS` ranges on Burst
+Cannon releases. Skill follows the [shared Skill switch rule](../../shared/action-timing.md#redirect-skill-swaps). The separate `BP_CantChangePlayerNS` ranges on Burst
 and QTE end at 4.037446 and 1.112165 montage seconds. Burst
 `StartLimitChangePlayer` and the inherited QTE start lock also apply.
 The Burst cinematic releases at 4.237614 s. The direct switch keeps the

@@ -1,8 +1,8 @@
 //! Owner cancel windows modify recovery admission, never the continuing real clock.
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::{
-    GameActionCommand, GameScenarioRequest, PlayerInput, events::GameEventData,
-    state::ActorRuntime, timer_queue::EventQueue,
+    GameScenarioRequest, PlayerInput, events::GameEventData, state::ActorRuntime,
+    timer_queue::EventQueue,
 };
 
 pub(crate) fn commit_input_mode(
@@ -206,15 +206,6 @@ pub(crate) fn recovery_override(
     let project = |deadline| state.clock.gate(window.start_us, deadline);
     let deadline = match ability {
         "jump" => project(window.jump_at_us),
-        crate::characters::redirect_swap::INPUT => {
-            let progress = match window.emission {
-                EmissionKind::Skill => 249_464,
-                EmissionKind::SkillA => 247_532,
-                EmissionKind::SkillB => 247_532,
-                _ => return None,
-            };
-            project(window.start_us.checked_add(progress))
-        }
         "GA_Cang_Skill" => project(window.skill_at_us),
         "switch_actor" => project(window.swap_at_us),
         "GA_Cang_Melee" if request.uses_source_timing() => super::clock::branch_continuation(state)
@@ -278,13 +269,7 @@ pub(crate) fn on_committed_input(
         }
     }
     if input == PlayerInput::Dash {
-        let critical = matches!(
-            ctx.request.actions.get(command_index),
-            Some(GameActionCommand::PlayerInput {
-                critical_success: true,
-                ..
-            })
-        );
+        let critical = ctx.request.is_critical_dash(command_index);
         let window = Window {
             command_index,
             ability_id: "dash",

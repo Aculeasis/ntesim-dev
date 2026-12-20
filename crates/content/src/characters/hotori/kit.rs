@@ -149,20 +149,6 @@ impl ActionPolicy for Kit {
             super::skill::normal_followup(actor, "GA_Jin_Melee", now_us).filter(|_| source_timing)
         })
     }
-    fn redirect_deadline(
-        &self,
-        actor: &ActorRuntime,
-        ability: &str,
-        _command: usize,
-        _held: bool,
-    ) -> crate::characters::redirect_swap::Redirect {
-        use crate::characters::redirect_swap::Redirect;
-        if ability == "GA_Jin_Skill" {
-            Redirect::Bound(super::skill::skill_swap_deadline(actor))
-        } else {
-            Redirect::Query
-        }
-    }
 }
 
 impl FieldPolicy for Kit {

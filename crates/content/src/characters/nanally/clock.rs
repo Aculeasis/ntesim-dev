@@ -2,8 +2,7 @@
 use crate::runtime_api::{ActorHitContext, CastContext};
 use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use crate::simulation::{
-    GameActionCommand, GameDashDirection, GameScenarioRequest, PlayerInput, events::GameEventData,
-    state::ActorRuntime,
+    GameActionCommand, GameScenarioRequest, PlayerInput, events::GameEventData, state::ActorRuntime,
 };
 use ntesim_core::kernel::timing::{HitlagTracker, HitlagWindow};
 use std::collections::{BTreeMap, BTreeSet};
@@ -295,7 +294,7 @@ fn dodge_recovery(clock: &Clock, request: &GameScenarioRequest, input: &str) -> 
     else {
         return None;
     };
-    if request.dash_directions.get(&index) == Some(&GameDashDirection::Back) {
+    if request.is_back_dash(index) {
         return None;
     }
     let progress = profile::front_dodge_gate(*critical_success, input)?;

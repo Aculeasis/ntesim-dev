@@ -114,19 +114,25 @@ impl ActionPolicy for Kit {
 }
 
 impl FieldPolicy for Kit {
-    fn leave_actor(
+    fn on_field_exit(
         &self,
-        runtime: &mut ActorRuntime,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
-        queue: &mut crate::simulation::timer_queue::EventQueue,
-        _now: u64,
-        _continue_redirect: bool,
+        continue_redirect: bool,
     ) -> Result<(), String> {
-        runtime.character.baicang_mut()?.entry_jump_pending = false;
+        let runtime = &mut ctx.state.actors[owner];
+        let state = runtime.character.baicang_mut()?;
+        state.entry_jump_pending = false;
+        // A continuing Skill can still be interrupted before its first emission.
+        if continue_redirect && let Some(command) = runtime.redirect_cast {
+            return super::clock::skill_flight(ctx, owner, command);
+        }
+        state.cancel_window = None;
+        state.clock.end_action();
         if runtime.hp == 0 {
             use crate::callbacks::ContentEvent;
             use crate::simulation::events::GameEventData;
-            queue.retain_raw(|_, event| {
+            ctx.queue.retain_raw(|_, event| {
                 !matches!(
                     &event.data,
                     GameEventData::Content(

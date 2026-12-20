@@ -6,26 +6,16 @@ pub(super) const SKILL_IMPACTS_US: [u64; 6] =
     [153_592, 216_117, 296_382, 369_313, 871_421, 913_168];
 pub(super) const CRIT_RATE_MARKER_US: u64 = 153_991;
 const GNAW_PERIOD_US: u64 = 350_000;
-const ACTIVE_SKILL_MONTAGE: &str = "Skia_Skill_001";
+
+pub(super) const SKILL_COOLDOWN_US: u64 = 15_000_000;
 
 pub(crate) fn public_skill_timing() -> (u64, u64, u64) {
-    (1_335_873, 15_154_028, SKILL_IMPACTS_US[0])
-}
-
-pub(crate) fn skill_swap_progress(montage: &str) -> Option<u64> {
-    (montage == ACTIVE_SKILL_MONTAGE).then_some(938_082)
-}
-
-pub(crate) fn skill_swap_deadline(actor: &crate::simulation::state::ActorRuntime) -> Option<u64> {
-    let (recovery, _, _) = public_skill_timing();
-    actor
-        .locked_until_us
-        .checked_sub(recovery.saturating_sub(skill_swap_progress(ACTIVE_SKILL_MONTAGE)?))
+    (1_335_873, SKILL_COOLDOWN_US + 154_028, SKILL_IMPACTS_US[0])
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Boundary {
-    CritRate,
+    CritRate { command_index: usize },
     Begin,
     Attack,
     End,
@@ -36,7 +26,7 @@ pub(crate) fn is_sneaking(actor: &crate::simulation::state::ActorRuntime, now: u
         && matches!(&actor.character, crate::characters::RuntimeState::Skia(state) if state.gnaw_until_us > now)
 }
 
-pub(crate) fn leave(ctx: &mut CallbackContext<'_>, actor: usize) {
+pub(crate) fn leave(ctx: &mut CallbackContext<'_>, actor: usize, continue_redirect: bool) {
     let now = ctx.state.current_time_us;
     let runtime = &mut ctx.state.actors[actor];
     if let crate::characters::RuntimeState::Skia(state) = &mut runtime.character {
@@ -47,8 +37,16 @@ pub(crate) fn leave(ctx: &mut CallbackContext<'_>, actor: usize) {
             runtime.locked_until_us = runtime.locked_until_us.min(now);
         }
     }
-    ctx.queue.retain(|event| !matches!(&event.data, GameEventData::Content(
-        crate::callbacks::ContentEvent::SkiaEntryState { actor_index, .. }) if *actor_index == actor));
+    ctx.queue.retain_raw(|_, event| match &event.data {
+        GameEventData::Content(crate::callbacks::ContentEvent::SkiaEntryState {
+            actor_index,
+            boundary,
+            ..
+        }) if *actor_index == actor => {
+            continue_redirect && matches!(boundary, Boundary::CritRate { .. })
+        }
+        _ => true,
+    });
 }
 
 pub(crate) fn before_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -96,7 +94,9 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             ctx.time_us
                 .checked_add(CRIT_RATE_MARKER_US)
                 .ok_or("Skia Skill.6 marker overflow")?,
-            Boundary::CritRate,
+            Boundary::CritRate {
+                command_index: ctx.command_index,
+            },
         )?;
     }
     schedule(
@@ -121,14 +121,16 @@ pub(crate) fn event(
     let runtime = &mut ctx.state.actors[actor];
     let state = runtime.character.skia_mut()?;
     let command = state.gnaw_command;
-    if runtime.hp == 0
-        || generation != state.gnaw_generation
-        || ctx.state.active_actor_index != actor
-    {
+    // Skill.6 belongs to the cast. Field exit retires only the shadow's generation.
+    let live = match boundary {
+        Boundary::CritRate { command_index } => command_index == command,
+        _ => generation == state.gnaw_generation && ctx.state.active_actor_index == actor,
+    };
+    if runtime.hp == 0 || !live {
         return Ok(());
     }
     match boundary {
-        Boundary::CritRate => {
+        Boundary::CritRate { .. } => {
             use super::parameters::PARAMETERS;
             use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
 

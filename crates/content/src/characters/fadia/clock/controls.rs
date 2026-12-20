@@ -17,7 +17,6 @@ pub(crate) fn recovery(
     };
     let progress = match input {
         "jump" => action.jump,
-        crate::characters::redirect_swap::INPUT if action.skill => 977_466,
         "switch_actor" => action.switch_gate?,
         "GA_Fadia_Skill" => action.skill_gate,
         "GA_Fadia_Melee" if req.uses_source_timing() => {
@@ -47,15 +46,8 @@ pub(crate) fn committed(
     state.normal_stage = 0;
     state.normal_started_us = None;
     if input == PlayerInput::Dash {
-        let back = ctx.request.dash_directions.get(&command)
-            == Some(&crate::simulation::GameDashDirection::Back);
-        let critical = matches!(
-            ctx.request.actions.get(command),
-            Some(GameActionCommand::PlayerInput {
-                critical_success: true,
-                ..
-            })
-        );
+        let back = ctx.request.is_back_dash(command);
+        let critical = ctx.request.is_critical_dash(command);
         let (recovery, jump, skill_gate) = match (critical, back) {
             (false, false) => (333716, 82544, 0),
             (false, true) => (383060, 164091, 0),

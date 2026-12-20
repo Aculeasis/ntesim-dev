@@ -121,15 +121,6 @@ impl ActionPolicy for Kit {
     fn public_plunge(&self) -> Option<crate::build::PublicAction> {
         Some(super::secondary::public_plunge())
     }
-    fn redirect_deadline(
-        &self,
-        _actor: &ActorRuntime,
-        _ability: &str,
-        _command: usize,
-        _held: bool,
-    ) -> crate::characters::redirect_swap::Redirect {
-        crate::characters::redirect_swap::Redirect::Bound(None)
-    }
 }
 
 impl FieldPolicy for Kit {
@@ -156,9 +147,9 @@ impl FieldPolicy for Kit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         owner: usize,
-        _continue_redirect: bool,
+        continue_redirect: bool,
     ) -> Result<(), String> {
-        super::clock::exit(ctx, owner)
+        super::clock::exit(ctx, owner, continue_redirect)
     }
 }
 

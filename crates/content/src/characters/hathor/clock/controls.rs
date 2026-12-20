@@ -93,7 +93,6 @@ pub(crate) fn recovery(
     let progress = match input {
         "jump" => a.jump,
         "switch_actor" => a.switch,
-        crate::characters::redirect_swap::INPUT => a.redirect_swap?,
         "GA_Hathor_Skill" if a.kind == Kind::Riposte => 0,
         "GA_Hathor_Skill" => match a.kind {
             Kind::Dodge {
@@ -134,15 +133,8 @@ pub(crate) fn committed(
     stop(&mut ctx.state.actors[owner], ctx.queue, now)?;
     super::super::burst::finish_cyclone(ctx, owner, "ActionAdmission")?;
     if input == crate::simulation::PlayerInput::Dash {
-        let back = ctx.request.dash_directions.get(&command)
-            == Some(&crate::simulation::GameDashDirection::Back);
-        let critical = matches!(
-            ctx.request.actions.get(command),
-            Some(GameActionCommand::PlayerInput {
-                critical_success: true,
-                ..
-            })
-        );
+        let back = ctx.request.is_back_dash(command);
+        let critical = ctx.request.is_critical_dash(command);
         let (recovery, jump) = match (back, critical) {
             (false, false) => (380_873, 82_544),
             (true, false) => (382_399, 164_091),
@@ -159,7 +151,6 @@ pub(crate) fn committed(
             recovery,
             jump,
             switch: recovery,
-            redirect_swap: None,
             gate: None,
             landing: None,
             groups: Default::default(),

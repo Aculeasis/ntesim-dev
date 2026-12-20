@@ -140,14 +140,8 @@ impl ActionPolicy for Kit {
     fn normal_plunge(&self) -> Option<(&'static str, Option<(u64, u64)>)> {
         Some((super::skill::PLUNGE, None))
     }
-    fn redirect_deadline(
-        &self,
-        _actor: &ActorRuntime,
-        _ability: &str,
-        _command: usize,
-        _held: bool,
-    ) -> crate::characters::redirect_swap::Redirect {
-        crate::characters::redirect_swap::Redirect::Bound(None)
+    fn owns_skill_switch(&self, _actor: &ActorRuntime, _command: usize, _held: bool) -> bool {
+        true
     }
 }
 

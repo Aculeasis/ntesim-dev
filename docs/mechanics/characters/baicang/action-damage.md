@@ -49,9 +49,11 @@ See the [Normal timing](../../../../crates/content/src/characters/baicang/timing
 and [Skill and Burst bindings](../../../../crates/content/src/characters/baicang/skill.rs)
 for exact contacts and recovery. Formless emits its three explosions 0.25 s
 after the actor spawn; Unrestrained's three actors have 0.45 s delays of
-their own. Default Skill and Such Crime deliver 0.65 s after emission.
-Silenced Thought fires three missiles; its explosion follows the first
-application by 0.3 s. Burst opens the domain before expansion damage.
+their own. Default Skill and Such Crime deliver 0.65 World seconds after
+emission. Silenced Thought fires three missiles and its explosion follows
+the first application by 0.3 World seconds. An early switch lets the Skill
+emit during an ally cinematic while the projectile delay remains paused.
+Burst opens the domain before expansion damage.
 The [Plunge](../../../../crates/content/src/characters/baicang/plunge.rs)
 clock starts at landing. [Riposte](../../../../crates/content/src/characters/baicang/riposte.rs)
 pairs its hit with Bless. The [Skia](../../../../crates/content/src/characters/baicang/etd.rs)
@@ -82,7 +84,7 @@ Grounded continuation uses the reached `BP_JumpSection` and its frame predicate.
 
 An early Normal 4 Jump removes only its later unreleased melee hit requests. The first hit and its already-scheduled delay to hit pause survive. An immediate Skill or Jump out of Riposte removes the unreleased hit and prevents Bless. Branch actors and Skill projectiles already emitted before their legal Jump continue with their own travel and owner. Forced interruption keeps its separate cooldown and producer policy.
 
-`GA_Cang_UltraSkill` ends its `Default` switch limit at 2.866837 s, between cinematic release and the 2.871112 s general input gate. `GA_Cang_QTE` inherits the QTE switch lock and releases it at 1.189169 s, or 1.399169 s with a connected hit. Domain and Word timers continue after the switch. Skill, SkillA and SkillB provisionally use their Jump openings on their reached clocks. Their original requests continue after a switch. Other direct switches use ordinary completion.
+`GA_Cang_UltraSkill` ends its `Default` switch limit at 2.866837 s, between cinematic release and the 2.871112 s general input gate. `GA_Cang_QTE` inherits the QTE switch lock and releases it at 1.189169 s, or 1.399169 s with a connected hit. Domain and Word timers continue after the switch. Skill, SkillA and SkillB follow the [shared Skill switch rule](../../shared/action-timing.md#redirect-skill-swaps). Other direct switches use ordinary completion.
 
 ## Relative combat timer binding
 

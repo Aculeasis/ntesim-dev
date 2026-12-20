@@ -329,6 +329,13 @@ impl crate::characters::OwnerState for State {
         Some(super::timing::next_normal(self, now))
     }
 
+    fn advance_skill_marker(
+        &mut self,
+        skill: crate::characters::redirect_swap::ContinuingSkill<'_>,
+    ) {
+        skill.advance_marker("GA_Skia_Skill", super::entry_state::SKILL_COOLDOWN_US);
+    }
+
     fn pause_owner_timers(
         &mut self,
         from: u64,

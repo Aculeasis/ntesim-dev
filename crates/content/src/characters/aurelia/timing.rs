@@ -17,7 +17,7 @@ pub(super) const BURST_CONTACTS: [u64; 6] = [
 ];
 pub(super) const BURST_RECOVERY: u64 = 4_560_442;
 pub(super) const BURST_SWAP: u64 = 4_810_458;
-const COOLDOWN: u64 = 15_000_000;
+pub(super) const COOLDOWN: u64 = 15_000_000;
 // Confirmed JumpSection / Skill notify plus the pause estimates used above.
 const NEXT_NORMAL: [u64; 3] = [524_831, 402_200, 1_018_408];
 const NEXT_SKILL: [u64; 4] = [641_012, 599_307, 1_460_255, 820_717];

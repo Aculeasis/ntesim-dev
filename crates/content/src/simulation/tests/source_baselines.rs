@@ -72,7 +72,7 @@ fn source_curated_arcs_preserve_nanally_bursts_and_black_tome_visits() {
             "nanally-dream",
             include_str!("../../../../../presets/studio/nanally-dream.nte"),
             tiger,
-            5,
+            6,
         ),
         (
             "nanally-hexed",
@@ -118,10 +118,10 @@ fn source_curated_arcs_preserve_nanally_bursts_and_black_tome_visits() {
                 matches!(action, GameActionCommand::InvokeAbility { ability_id, .. } if ability_id == id)
             }).count()
             };
-            assert_eq!(bursts("GA_Nanally_UltraSkill"), 5, "{name}");
+            assert_eq!(bursts("GA_Nanally_UltraSkill"), presses, "{name}");
             if name == "nanally-hexed" {
                 assert_eq!(bursts("GA_Radio072_UltraSkill"), 4, "{name}");
-                assert_eq!(bursts("GA_Female046_UltraSkill"), 5, "{name}");
+                assert_eq!(bursts("GA_Female046_UltraSkill"), 6, "{name}");
                 assert!(
                     run.report
                         .trace

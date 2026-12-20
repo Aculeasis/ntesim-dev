@@ -18,6 +18,7 @@ pub(crate) struct State {
 }
 
 const SKILL_HIT_US: u64 = 166_614;
+const SKILL_COOLDOWN_US: u64 = 16_000_000;
 // Round the opening gate up so its integer coordinate does not permit an early input.
 const SKILL_RECOVERY_US: u64 = 1_449_923;
 const SKILL_CONNECTED_RECOVERY_US: u64 = 1_654_087;
@@ -46,7 +47,11 @@ const BURST_CHILD_US: [u64; 11] = [
 
 pub(crate) fn public_timing(kind: &str) -> Option<(u64, u64, u64)> {
     match kind {
-        "skill" => Some((SKILL_CONNECTED_RECOVERY_US, 16_149_968, SKILL_HIT_US)),
+        "skill" => Some((
+            SKILL_CONNECTED_RECOVERY_US,
+            SKILL_COOLDOWN_US + 149_968,
+            SKILL_HIT_US,
+        )),
         "burst" => Some((5_600_104, 15_000_000, 2_500_000)),
         _ => None,
     }
@@ -73,12 +78,7 @@ pub(crate) fn burst_switch(actor: &ActorRuntime, request: &GameScenarioRequest) 
 }
 
 pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
-    if !source_skill(ctx.request)
-        || ctx.applied_hp_loss == 0
-        || ctx.actor_index != ctx.active_actor_index
-        || !matches!(ctx.actor.action_clock, Some(ClockDomain::Action { context, .. })
-            if context.generation == ctx.command_index as u64)
-    {
+    if !source_skill(ctx.request) || ctx.applied_hp_loss == 0 {
         return Ok(());
     }
     let pause = match ctx.damage_effect_id {
@@ -86,6 +86,14 @@ pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         "GE_Player_Kuhara_Skill3_Damage" => SKILL_SLAM_PAUSE_US,
         _ => return Ok(()),
     };
+    // Hotori reuses the recorded command index, but the replay has its own
+    // timeline even if Jiuyuan performed another action after recording.
+    let owner = ctx.actor_index;
+    let command = ctx.command_index;
+    let playback = ctx.queue.cast_id(owner, command).playback;
+    if !playback && ctx.actor.redirect_cast != Some(command) {
+        return Ok(());
+    }
     let state = ctx.actor.character.jiuyuan_mut()?;
     if state.last_skill_pause_us == Some(ctx.time_us) {
         return Ok(());
@@ -94,10 +102,10 @@ pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
 
     // Each connected emission pauses later montage work once. Simultaneous
     // projectiles and recipients have already been emitted at this boundary.
-    let owner = ctx.actor_index;
-    let command = ctx.command_index;
     let now = ctx.time_us;
-    crate::simulation::timer_state::future(&mut ctx.actor.locked_until_us, now, pause)?;
+    if !playback {
+        crate::simulation::timer_state::future(&mut ctx.actor.locked_until_us, now, pause)?;
+    }
     ctx.queue.update_events_in_place(
         |event| match &event.data {
             GameEventData::HitDelivery {
@@ -267,12 +275,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         if source_skill(ctx.request) {
             ctx.set_primary_timing(SKILL_HIT_US, SKILL_RECOVERY_US)?;
             ctx.actor.character.jiuyuan_mut()?.last_skill_pause_us = None;
-            // The start switch lock has no verified release notify. Preserve
-            // the prior switch fallback even when a missed contact shortens recovery.
-            ctx.actor.switch_action_locked_until_us = ctx
-                .time_us
-                .checked_add(SKILL_CONNECTED_RECOVERY_US)
-                .ok_or("Jiuyuan Skill switch fallback overflow")?;
         }
 
         let bullet_progress = if source_skill(ctx.request) {
@@ -367,6 +369,13 @@ impl crate::characters::OwnerState for State {
             bud_cap: 6,
             num_buds: 2,
         })
+    }
+
+    fn advance_skill_marker(
+        &mut self,
+        skill: crate::characters::redirect_swap::ContinuingSkill<'_>,
+    ) {
+        skill.advance_marker("GA_Kuhara_Skill", SKILL_COOLDOWN_US);
     }
 
     fn pause_owner_timers(

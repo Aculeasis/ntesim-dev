@@ -409,6 +409,7 @@ pub(crate) trait OwnerState {
         None
     }
     fn reset_chain_effects(&mut self) {}
+    fn advance_skill_marker(&mut self, _skill: super::redirect_swap::ContinuingSkill<'_>) {}
     fn pause_owner_timers(
         &mut self,
         _from: u64,

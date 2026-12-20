@@ -14,6 +14,8 @@ pub(crate) mod support;
 pub(crate) mod verdict;
 pub(crate) mod warrant;
 
+const SKILL_COOLDOWN_US: u64 = 15_000_000;
+
 pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {
         "GA_Chaos071_Melee" => Some("GE_Player_Chaos_Melee1_Damage"),

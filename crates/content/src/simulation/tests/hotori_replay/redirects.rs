@@ -11,6 +11,71 @@ fn playback_time(report: &GameScenarioReport) -> u64 {
 }
 
 #[test]
+fn jiuyuan_replay_keeps_contact_pauses_after_the_owner_starts_another_action() {
+    for followup in ["delay(900ms);", "jiuyuan attack;"] {
+        let result = run_completed_source(&format!(
+            "options stop=victory crit=fixed;
+            hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            jiuyuan char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            target hp=1000000000 def=0 resist%=0; active hotori;
+            hotori skill; wait_until(2); jiuyuan skill; {followup}
+            hotori swap; wait(27); hotori burst; wait(20);"
+        ));
+        let dispatch = playback_time(&result.report);
+        let contacts = result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| {
+                hit.actor_index == 1
+                    && hit.time_us >= dispatch
+                    && result
+                        .report
+                        .hit_metadata(hit)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        .starts_with("GE_Player_Kuhara_Skill")
+            })
+            .map(|hit| hit.time_us - dispatch)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            contacts,
+            [166_614, 516_593, 649_971, 916_628, 916_628, 1_416_646],
+            "{followup}"
+        );
+        super::super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn iroi_replay_keeps_its_finite_contacts_during_active_stop() {
+    let result = run_completed_source(
+        "options stop=victory crit=fixed;
+        hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        target hp=1000000000 def=0 resist%=0; active hotori;
+        hotori skill; wait_until(2); iroi skill; delay(900ms); hotori swap;
+        wait(27); hotori burst; wait(20);",
+    );
+    let dispatch = playback_time(&result.report);
+    let contacts = |start, end| {
+        result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| hit.actor_index == 1 && (start..end).contains(&hit.time_us))
+            .map(|hit| hit.time_us - start)
+            .collect::<Vec<_>>()
+    };
+    let original = contacts(2_000_000, dispatch);
+    assert_eq!(original.len(), 10);
+    let stop = result.report.timer_pauses.as_ref().unwrap().last().unwrap();
+    assert_eq!(contacts(dispatch, stop.end_absolute_us), original);
+    super::super::assert_native_replay(&result);
+}
+
+#[test]
 fn elyms_replays_the_recorded_redirect_with_live_optical_illusion() {
     for (setup, awakening, skill) in [
         ("", 0, "Skill2"),
@@ -23,7 +88,7 @@ fn elyms_replays_the_recorded_redirect_with_live_optical_illusion() {
             elyms char lvl=80/80 awakening={awakening} talent=8,8,8 qte=8;
             target hp=1000000000 def=0 resist%=0; active elyms;
             elyms skill; {setup}
-            hotori swap; hotori skill; elyms swap; elyms skill;
+            hotori swap; hotori skill; delay(900ms); elyms swap; elyms skill;
             hotori swap; wait(22); hotori burst; wait(16);
             if .elyms.res.connection != 2 {{ let fail = 1 / 0; }}
             wait(90);"
@@ -75,7 +140,7 @@ fn akane_replays_the_synced_variant_and_target_without_a_second_payment() {
             akane char lvl=80/80 awakening=6 talent=8,8,8 qte=8 start_string_energy=30;
             target hp=1000000000 def=0 resist%=0; target hp=1000000000 def=0 resist%=0;
             active akane; akane skill[{input}]; wait_until(2.5);
-            hotori swap; hotori skill; akane swap; akane skill[target=t0]; akane attack;
+            hotori swap; hotori skill; delay(900ms); akane swap; akane skill[target=t0]; akane attack;
             wait(2); hotori swap; let saved = .akane.res.string; wait(32);
             hotori burst; wait(16);
             if .akane.res.string != saved {{ let fail = 1 / 0; }}
@@ -103,7 +168,7 @@ fn blackbird_replays_evolved_actions_after_the_original_permission_or_form_ends(
     for (setup, recorded, follow_up, effect, count) in [
         (
             "blackbird attack:5;",
-            "blackbird swap; blackbird skill; wait(2);",
+            "delay(900ms); blackbird swap; blackbird skill; wait(2);",
             "",
             "GE_Player_BlackBird_Evolve_Skill_Damage",
             8,
@@ -111,7 +176,7 @@ fn blackbird_replays_evolved_actions_after_the_original_permission_or_form_ends(
         // The second N5 grants a fresh permission for the real owner.
         (
             "blackbird attack:5;",
-            "blackbird swap; blackbird skill; blackbird attack:5; wait(2);",
+            "delay(900ms); blackbird swap; blackbird skill; blackbird attack:5; wait(2);",
             "blackbird swap; blackbird skill;",
             "GE_Player_BlackBird_Evolve_Skill_Damage",
             12,

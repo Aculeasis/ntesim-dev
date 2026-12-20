@@ -23,15 +23,6 @@ const SKILL_FOLLOWUP_NOTIFY_US: u64 = 471_370;
 const SKILL_FOLLOWUP_DURATION_US: u64 = 1_000_000;
 // The Melee5 carrier is already active when Skill1 opens AnySkill.
 const SKILL_NORMAL_CANCEL_US: u64 = 586_500;
-const MORNING_SWAP_US: u64 = 548_533;
-
-pub(crate) fn morning_swap_deadline(actor: &crate::simulation::state::ActorRuntime) -> Option<u64> {
-    actor.locked_until_us.checked_sub(
-        super::gift::MORNING_TIMING
-            .0
-            .saturating_sub(MORNING_SWAP_US),
-    )
-}
 
 pub(crate) fn recovery_override(
     actor: &crate::simulation::state::ActorRuntime,
@@ -513,6 +504,18 @@ pub(crate) fn on_discord(
 }
 
 impl crate::characters::OwnerState for State {
+    fn advance_skill_marker(
+        &mut self,
+        skill: crate::characters::redirect_swap::ContinuingSkill<'_>,
+    ) {
+        // Skill.2 progresses with the cast. Its Melee5 carrier lasts one World second.
+        if let Some(until) = &mut self.skill_followup_until_world_us {
+            let notify = *until - SKILL_FOLLOWUP_DURATION_US;
+            *until -= notify.saturating_sub(skill.world_us).min(skill.delta_us);
+        }
+        self.sleep_in.advance_skill_marker(skill);
+    }
+
     fn pause_owner_timers(
         &mut self,
         from: u64,

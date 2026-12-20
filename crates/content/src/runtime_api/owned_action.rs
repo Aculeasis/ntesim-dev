@@ -14,6 +14,9 @@ impl OwnedAction {
     pub(crate) fn command(&self) -> usize {
         self.cast.command_index
     }
+    pub(crate) fn is_playback(&self) -> bool {
+        self.cast.playback
+    }
     pub(crate) fn capture(ctx: &CastContext<'_>) -> Result<Self, String> {
         Ok(Self {
             cast: ctx.queue.cast_id(ctx.actor_index, ctx.command_index),
@@ -56,7 +59,7 @@ impl OwnedAction {
         };
         // A summon can fire after its producing montage has ended. Its own
         // clock is independent, but the packets it emits belong to that cast.
-        if !self.cast.playback || cast.is_playback() {
+        if !self.is_playback() || cast.is_playback() {
             return apply(&mut cast);
         }
         cast.queue.begin_replay(PauseOwner {

@@ -320,7 +320,7 @@ export function checkStudioReplayValidation(presetId, execution) {
       /Energy cost outside action admission/,
     );
   }
-  if (presetId === 'zankou-blackbird') {
+  if (presetId === 'baicang-linko') {
     const missingOrigin = structuredClone(execution.report);
     const supportBreak = missingOrigin.hit_receipts.find(
       (hit) => hit.break_contribution && hit.switch_origin?.kind === 'support',
@@ -335,12 +335,19 @@ export function checkStudioReplayValidation(presetId, execution) {
 }
 
 export function checkSharedSwitch({ request, report }, playback) {
+  const commands = (ability) =>
+    report.action_metadata_ledger
+      .filter((entry) => entry.ability_id === ability)
+      .flatMap((entry) => entry.command_indices);
+  const melee = new Set(commands('GA_Daffodill_Melee'));
+  const shared = commands('GA_Daffodill_QTE').find((index) => melee.has(index));
+  assert.ok(shared !== undefined, 'Daffodil must use Support and entry on one switch');
   const reversed = createReplay(request, {
     ...report,
     action_metadata_ledger: report.action_metadata_ledger.toReversed(),
   });
   for (const model of [playback, reversed]) {
-    const switchCasts = model.events.filter((event) => event.admitted?.command_index === 93);
+    const switchCasts = model.events.filter((event) => event.admitted?.command_index === shared);
     assert.deepEqual(
       switchCasts.map((event) => [event.owner, event.admitted.ability_id, actionMarker(event)]),
       [
@@ -351,9 +358,9 @@ export function checkSharedSwitch({ request, report }, playback) {
   }
   const conflicting = structuredClone(report);
   const qte = conflicting.action_metadata_ledger.find(
-    (entry) => entry.ability_id === 'GA_Daffodill_QTE' && entry.command_indices.includes(93),
+    (entry) => entry.ability_id === 'GA_Daffodill_QTE' && entry.command_indices.includes(shared),
   );
-  qte.command_indices.push(93);
+  qte.command_indices.push(shared);
   assert.throws(
     () => createReplay(request, conflicting),
     /Missing admitted energy cost observation/,
@@ -363,7 +370,7 @@ export function checkSharedSwitch({ request, report }, playback) {
   other.action.input_role = 'other';
   conflicting.action_metadata_ledger.push({
     ...qte,
-    command_indices: [93],
+    command_indices: [shared],
     metadata_id: conflicting.metadata_catalog.push(other) - 1,
   });
   assert.throws(() => createReplay(request, conflicting), /Conflicting admitted action/);

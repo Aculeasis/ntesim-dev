@@ -4,6 +4,7 @@ use crate::simulation::{
     GameActionCommand, GameScenarioRequest, GameTimeCause, GameTimeContextKind, GameTimeEnergy,
     GameTimeInterval,
 };
+use ntesim_core::kernel::timing::ClockDomain;
 
 fn action_cause(request: &GameScenarioRequest, command: Option<usize>) -> GameTimeCause {
     if command.is_some_and(|index| {
@@ -61,17 +62,28 @@ impl PreparedExecution {
         let object_paused = !self
             .state
             .mode_clock
-            .progresses(ntesim_core::kernel::timing::ClockDomain::ObjectLifetime);
+            .progresses(ClockDomain::ObjectLifetime);
         for (context, clock) in &mut self.state.replay_clocks {
-            if !self.state.mode_clock.progresses(
-                ntesim_core::kernel::timing::ClockDomain::ReplayAction { context: *context },
-            ) {
+            if !self
+                .state
+                .mode_clock
+                .progresses(ClockDomain::ReplayAction { context: *context })
+            {
                 clock.freeze(context.owner, from_us, delta)?;
             }
         }
         for (owner_index, actor) in self.state.actors.iter_mut().enumerate() {
-            let owner = actor.character.owner_state_mut();
-            if let Some(state) = owner {
+            if let Some(state) = actor.character.owner_state_mut() {
+                if matches!(
+                    actor.action_clock,
+                    Some(ClockDomain::ContinuingAction { .. })
+                ) {
+                    state.advance_skill_marker(crate::characters::redirect_swap::ContinuingSkill {
+                        cooldowns: &mut actor.ability_cooldowns,
+                        world_us: actor.world_time_us,
+                        delta_us: delta,
+                    });
+                }
                 state.pause_owner_timers(from_us, delta, true, object_paused)?;
             }
             let shift = |deadline: &mut u64| {

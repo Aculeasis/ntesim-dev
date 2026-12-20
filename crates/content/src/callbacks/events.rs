@@ -174,6 +174,10 @@ pub(crate) enum ContentEvent {
         scaling_stat: crate::simulation::NativeScalingStat,
         metadata: std::sync::Arc<crate::simulation::metadata::ActionPacketMetadata>,
     },
+    BaicangSkillFlight {
+        actor_index: usize,
+        command_index: usize,
+    },
     BaicangHitstop {
         command_index: usize,
         actor_index: usize,

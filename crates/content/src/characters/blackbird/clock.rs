@@ -1,6 +1,6 @@
 //! Ordinary caster progress; packet contact delays only this owner's montage.
 use crate::runtime_api::{ActorHitContext, CastContext};
-use crate::simulation::timer_queue::EventQueue as BinaryHeap;
+use crate::simulation::timer_queue::EventQueue;
 use crate::simulation::{events::GameEventData, state::ActorRuntime};
 use ntesim_core::kernel::timing::{HitlagTracker, HitlagWindow};
 use std::collections::{BTreeMap, BTreeSet};
@@ -19,7 +19,6 @@ pub(crate) struct State {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Cancel {
     Jump,
-    RedirectSwap,
     Skill,
     Movement,
     Normal(bool),
@@ -135,7 +134,7 @@ fn capture(
 }
 
 fn remove_action_events(
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     action: &Action,
     tracker: &HitlagTracker,
     now: u64,
@@ -196,7 +195,7 @@ fn gate_deadline(clock: &State, action: &Action, gate: Gate) -> Result<u64, Stri
 
 fn project(
     actor: &mut ActorRuntime,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     clock: &mut State,
     now: u64,
     committing: bool,
@@ -285,11 +284,6 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, cancel: Cancel) -> Result<Opt
     };
     let gate = match cancel {
         Cancel::Jump => action.jump,
-        Cancel::RedirectSwap => Gate::At(match action.kind {
-            Kind::Skill => 288_606,
-            Kind::EvolvedSkill => 835_975,
-            _ => return Ok(None),
-        }),
         Cancel::Skill => action.skill,
         Cancel::Movement => action.movement,
         Cancel::Normal(evolved) => {
@@ -389,15 +383,8 @@ pub(crate) fn on_input(
     cancel_pending(ctx, owner)?;
     if input == crate::simulation::PlayerInput::Dash {
         let actor = &mut ctx.state.actors[owner];
-        let back = ctx.request.dash_directions.get(&command)
-            == Some(&crate::simulation::GameDashDirection::Back);
-        let critical = matches!(
-            ctx.request.actions.get(command),
-            Some(crate::simulation::GameActionCommand::PlayerInput {
-                critical_success: true,
-                ..
-            })
-        );
+        let back = ctx.request.is_back_dash(command);
+        let critical = ctx.request.is_critical_dash(command);
         let (recovery, jump, skill, movement) = match (critical, back) {
             (false, false) => (333_716, Gate::At(82_544), Gate::AnySkill, Gate::AnySkill),
             (false, true) => (

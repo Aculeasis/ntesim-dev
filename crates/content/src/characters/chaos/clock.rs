@@ -1,6 +1,6 @@
 //! Finite ordinary montage anchors projected through the shared hitlag integrator.
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
-use crate::simulation::timer_queue::EventQueue as BinaryHeap;
+use crate::simulation::timer_queue::EventQueue;
 use crate::simulation::{
     GameScenarioRequest,
     events::{GameEventData, ScheduledGameEvent},
@@ -98,7 +98,7 @@ fn belongs(event: &ScheduledGameEvent, action: &Action) -> bool {
 fn project(
     clock: &Clock,
     actor: &mut ActorRuntime,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     now: u64,
 ) -> Result<(), String> {
     let Some(action) = &clock.action else {
@@ -139,11 +139,13 @@ fn project(
         let state = actor.character.chaos_mut()?;
         state.burst_switch_until_us = deadline(super::form::SWITCH_LOCK_US)?;
     }
-    if matches!(action.kind, Kind::Skill) {
+    // Both bites follow the cooldown marker. Reprojecting hit pause must
+    // preserve any World time already frozen since that marker.
+    if matches!(action.kind, Kind::Skill) && now == action.input_start {
         actor.ability_cooldowns.insert(
             "GA_Chaos071_Skill".into(),
             deadline(profile::SKILL_CD_MARKER)?
-                .checked_add(15_000_000)
+                .checked_add(super::SKILL_COOLDOWN_US)
                 .ok_or("Chaos Skill cooldown overflow")?,
         );
     }
@@ -285,12 +287,17 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
+pub(crate) fn exit(
+    ctx: &mut CallbackContext<'_>,
+    owner: usize,
+    continue_redirect: bool,
+) -> Result<(), String> {
     let state = ctx.state.actors[owner].character.chaos_mut()?;
     state.verdict = None;
     state.entry_normal_ready = false;
     state.riposte_ready = false;
-    if let Some(clock) = &mut ctx.state.actors[owner].character.chaos_mut()?.clock
+    if !continue_redirect
+        && let Some(clock) = &mut state.clock
         && let Some(action) = clock.action.take()
     {
         ctx.queue.retain(|event| !belongs(event, &action));

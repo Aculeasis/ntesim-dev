@@ -8,9 +8,9 @@ active haniel;
 
 # Recasts inside each 50s window cannot stack or refresh Picky.
 haniel skill; mint swap;
-wait_until(25); haniel swap; haniel skill; mint swap;
+wait_until(25); haniel swap; haniel skill; delay(900ms); mint swap;
 wait_until(50.1); haniel swap; haniel attack;
 wait_until(52); haniel skill; mint swap;
-wait_until(76); haniel swap; haniel skill; mint swap;
+wait_until(76); haniel swap; haniel skill; delay(900ms); mint swap;
 wait_until(102.1); haniel swap; haniel attack;
 while .time < .duration { wait(.duration - .time); }

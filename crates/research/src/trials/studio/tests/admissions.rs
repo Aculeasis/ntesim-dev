@@ -43,14 +43,18 @@ fn shared_switch_counts_each_admitted_ability_for_its_owner() {
             );
         }
         if source == scorch {
-            let abilities: Vec<_> = report
-                .trace
-                .iter()
-                .filter_map(|event| event.energy_spend())
-                .filter(|spend| spend.command_index == 93 && spend.recipient_actor_index == 3)
-                .map(|spend| spend.ability_id.as_str())
-                .collect();
-            assert_eq!(abilities, ["GA_Daffodill_QTE", "GA_Daffodill_Melee"]);
+            let mut by_command = std::collections::BTreeMap::new();
+            for spend in report.trace.iter().filter_map(|event| event.energy_spend()) {
+                if spend.recipient_actor_index == 3 {
+                    by_command
+                        .entry(spend.command_index)
+                        .or_insert_with(Vec::new)
+                        .push(spend.ability_id.as_str());
+                }
+            }
+            assert!(by_command.values().any(
+                |abilities| abilities.as_slice() == ["GA_Daffodill_QTE", "GA_Daffodill_Melee"]
+            ));
         }
         let detailed = observe(program.request(), &report, true).unwrap();
         let compact = observe_batch(completed_batch(&program, 42));

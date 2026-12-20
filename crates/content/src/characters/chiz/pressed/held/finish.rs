@@ -6,17 +6,22 @@ pub(in crate::characters::chiz::pressed) fn pending(hold: &Hold) -> bool {
     hold.finisher.is_some() && !hold.finished
 }
 
-pub(crate) fn is_buffered(actor: &ActorRuntime, command: usize) -> bool {
+pub(crate) fn is_held_finisher(actor: &ActorRuntime, command: usize) -> bool {
     let crate::characters::RuntimeState::Chiz(state) = &actor.character else {
         return false;
     };
     state.pressed.as_ref().is_some_and(|pressed| {
-        pressed.actions.values().any(|action| {
-            action
-                .hold
-                .as_ref()
-                .and_then(|hold| hold.finisher.as_ref())
-                .is_some_and(|source| source.command == command)
+        let Some(active) = pressed.active else {
+            return false;
+        };
+        // Full takes the buffered command from the hold when its montage starts.
+        pressed.actions.get(&active).is_some_and(|action| {
+            (active == command && matches!(action.kind, Kind::HeldFull))
+                || action
+                    .hold
+                    .as_ref()
+                    .and_then(|hold| hold.finisher.as_ref())
+                    .is_some_and(|source| source.command == command)
         })
     })
 }

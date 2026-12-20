@@ -251,6 +251,35 @@ fn skia_a2_crit_rate_buff_begins_after_first_skill_hit() {
 }
 
 #[test]
+fn skia_a2_follows_the_continuing_skill_while_gnaw_ends_on_exit() {
+    let result = super::support::run_exported_source(
+        "options stop=victory crit=fixed;
+        skia char lvl=80/80 awakening=2 talent=1,1,1 qte=1;
+        elyms char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+        target hp=1000000000 def=0 resist%=0;
+        active skia; skia skill; elyms burst; wait(2s);",
+    );
+    super::support::assert_completed_source(&result);
+    let rates: Vec<_> = result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.actor_index == 0)
+        .map(|hit| (hit.crit_rate.numerator, hit.crit_rate.denominator))
+        .collect();
+    assert_eq!(rates.len(), 6);
+    assert_eq!(rates[0], (1, 20));
+    assert_eq!(rates[1..], [(3, 20); 5]);
+    assert!(
+        !result
+            .report
+            .trace
+            .iter()
+            .any(|e| e.event_kind == "skia_gnaw_enter")
+    );
+}
+
+#[test]
 fn skia_a2_crit_rate_buff_absent_below_effect2() {
     // AwakeningSelection::prefix(1) grants effects [1] only; Effect1 is a damage
     // bonus on GE_Player_Skia_SkillShadowAtk_Damage and never touches crit rate.

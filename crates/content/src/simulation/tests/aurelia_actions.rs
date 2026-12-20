@@ -359,20 +359,17 @@ fn aurelia_explicit_skill_uses_the_authored_hit_time() {
 }
 
 #[test]
-fn aurelia_skill_settles_before_switch_and_skips_a_defeated_target() {
-    let req = source_request("aurelia skill; mint swap;");
+fn aurelia_skill_settles_after_switch_and_skips_a_defeated_target() {
+    let mut req = source_request("aurelia skill; mint swap; wait(2s);");
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(1);
+    req.actors[0].static_stats.crit_rate = Ratio::zero();
     let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
     assert_eq!(report["hit_receipts"][0]["actor_index"], 0);
 
-    let mut early = req.clone();
-    early.actions[1].set_timestamp_us(1_128_080);
-    early.input_time_contexts.clear();
-    let denied = run_game_scenario(&early, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        denied["rejected_action"]["reason"],
-        json!({"kind":"recovery","until_us":1_128_081})
-    );
+    assert_eq!(req.actions[1].timestamp_us(), 0);
+    assert_eq!(report["hit_receipts"][0]["active_actor_index"], 1);
+    assert_eq!(report["hit_receipts"][0]["crit_rate"], "3/20");
 
     let mut req_dead = request();
     req_dead.targets[0].hp_current = 0;

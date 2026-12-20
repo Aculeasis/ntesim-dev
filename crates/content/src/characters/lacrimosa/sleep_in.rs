@@ -14,6 +14,15 @@ pub(crate) struct State {
 }
 
 impl State {
+    pub(super) fn advance_skill_marker(
+        &mut self,
+        skill: crate::characters::redirect_swap::ContinuingSkill<'_>,
+    ) {
+        if let Some(ready) = skill.advance_marker(SKILL, COOLDOWN_US) {
+            self.ordinary_ready_us = ready;
+        }
+    }
+
     pub(super) fn extra_ready(&self, now: u64) -> bool {
         self.extra_ready && now < self.ordinary_ready_us
     }

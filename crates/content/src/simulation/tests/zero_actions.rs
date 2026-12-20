@@ -86,7 +86,7 @@ fn zero_normal_two_jump_cancels_only_its_unissued_contact() {
 }
 
 #[test]
-fn zero_redirect_swaps_at_500_ms_and_keeps_its_last_contact() {
+fn zero_redirect_swaps_immediately_and_keeps_its_last_contact() {
     let result = PreparedSourceScenario::new(
         "options stop=victory crit=fixed;
         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
@@ -100,7 +100,7 @@ fn zero_redirect_swaps_at_500_ms_and_keeps_its_last_contact() {
     .run(42)
     .unwrap();
     assert!(result.report.execution_completed, "{:?}", result.diagnostic);
-    assert_eq!(result.occurrences[1].started_us, 500_000);
+    assert_eq!(result.occurrences[1].started_us, 0);
     let hits: Vec<_> = result
         .report
         .hit_receipts
@@ -115,19 +115,6 @@ fn zero_redirect_swaps_at_500_ms_and_keeps_its_last_contact() {
         [147_581, 265_589, 382_343, 1_131_924].map(|time| (time, 0, Some(0)))
     );
     super::assert_native_replay(&result);
-
-    let mut request = result.request;
-    request.actions[1].set_timestamp_us(499_999);
-    request.input_time_contexts.clear();
-    let rejected = run_game_scenario_report(&request, &Default::default())
-        .unwrap()
-        .rejected_action
-        .unwrap();
-    assert_eq!(rejected.command_index, 1);
-    assert!(matches!(
-        rejected.reason,
-        GameAdmissionReason::Recovery { until_us: 500_000 }
-    ));
 }
 
 #[test]

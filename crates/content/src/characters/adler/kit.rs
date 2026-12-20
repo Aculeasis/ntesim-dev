@@ -83,20 +83,6 @@ impl ActionPolicy for Kit {
     fn public_plunge(&self) -> Option<crate::build::PublicAction> {
         Some(super::plunge::public_action())
     }
-    fn redirect_deadline(
-        &self,
-        actor: &ActorRuntime,
-        ability: &str,
-        _command: usize,
-        _held: bool,
-    ) -> crate::characters::redirect_swap::Redirect {
-        use crate::characters::redirect_swap::Redirect;
-        if ability == "GA_Adler_Skill" {
-            Redirect::Bound(super::timing::skill_swap_deadline(actor))
-        } else {
-            Redirect::Query
-        }
-    }
 }
 
 impl FieldPolicy for Kit {

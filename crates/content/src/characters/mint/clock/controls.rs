@@ -31,15 +31,8 @@ pub(crate) fn committed(
     if input != PlayerInput::Dash {
         return Err("Unsupported Mint native control".into());
     }
-    let back = ctx.request.dash_directions.get(&command)
-        == Some(&crate::simulation::GameDashDirection::Back);
-    let critical = matches!(
-        ctx.request.actions.get(command),
-        Some(GameActionCommand::PlayerInput {
-            critical_success: true,
-            ..
-        })
-    );
+    let back = ctx.request.is_back_dash(command);
+    let critical = ctx.request.is_critical_dash(command);
     let kind = match (critical, back) {
         (false, false) => DodgeKind::OrdinaryFront,
         (false, true) => DodgeKind::OrdinaryBack,

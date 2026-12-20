@@ -39,7 +39,12 @@ impl ContentEvent {
             ZankouVileAshApply(application) => {
                 action(application.actor_index, application.command_index, false)
             }
-            LinkoSync {
+            SkiaEntryState {
+                actor_index,
+                boundary: crate::characters::skia::entry_state::Boundary::CritRate { command_index },
+                ..
+            }
+            | LinkoSync {
                 actor_index,
                 command_index,
                 ..
@@ -74,6 +79,10 @@ impl ContentEvent {
                 source_actor_index: actor_index,
                 command_index,
                 ..
+            }
+            | BaicangSkillFlight {
+                actor_index,
+                command_index,
             }
             | BaicangHitstop {
                 actor_index,

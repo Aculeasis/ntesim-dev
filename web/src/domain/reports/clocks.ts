@@ -162,6 +162,7 @@ export class ClockIndex {
           ? this.objectAt(absoluteUs)
           : this.relativeAt(absoluteUs);
       case 'action':
+      case 'continuing_action':
         throw new Error('Action timer inspection requires native action-clock observations.');
     }
   }

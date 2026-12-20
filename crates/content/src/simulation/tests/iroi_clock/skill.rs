@@ -73,6 +73,41 @@ fn iroi_clock_two_taps_keep_real_actor_clocks_carrier_charge_and_overlapping_pau
 }
 
 #[test]
+fn iroi_continuing_skill_keeps_gun_flight_and_syringe_ticks_on_world_time() {
+    for delay in [0, 600_000] {
+        let result = crate::simulation::tests::support::run_completed_source(&format!(
+            "options stop=victory crit=fixed;
+            iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            target hp=100000000 def=0 resist%=0; active iroi;
+            iroi skill; delay({delay}us); mint burst; wait(4s);"
+        ));
+        let report = &result.report;
+        let pause = &report.timer_pauses.as_ref().unwrap()[0];
+        assert_eq!(pause.start_absolute_us, delay);
+        let hits = |effect: &str| {
+            report
+                .hit_receipts
+                .iter()
+                .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == effect)
+                .map(|hit| hit.time_us)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(hits("GE_Player_Oneiroi_Skill_Damage"), [498_799]);
+        let resume = pause.end_absolute_us;
+        let remaining = 1_698_827 - delay.max(498_827);
+        assert_eq!(
+            hits("GE_Player_Oneiroi_Skill_Gun_Damage"),
+            [resume + remaining]
+        );
+        let mut syringe = vec![551_115];
+        syringe.extend((1..=6).map(|i| resume + i * 100_000 - delay.saturating_sub(551_115)));
+        assert_eq!(hits("GE_Player_Oneiroi_Skill_Syringe_Damage"), syringe);
+        crate::simulation::tests::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn iroi_clock_late_gun_slows_the_next_montage_without_delaying_its_world_contact() {
     let mut req = request(1);
     req.actions = vec![

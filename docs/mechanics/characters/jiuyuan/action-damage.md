@@ -73,9 +73,8 @@ completion fallback. Explicitly timed research requests retain caller-supplied
 timing.
 
 `GA_Kuhara_Skill` plays `Kuhara_Skill`. Its opener lands at 0.166614 s
-and its World cooldown deadline is 16.149968 s from admission, including the
-cooldown notify delay. The `AnySkill` gate opens at montage progress
-1.4499224 s. The zero-flight dummy projection adds 16.666 ms per connected
+and its 16 s World cooldown starts at 0.149968 s of montage progress.
+The `AnySkill` gate opens at 1.4499224 s of montage progress. The zero-flight dummy projection adds 16.666 ms per connected
 projectile emission timestamp and 154.166 ms for a connected slam. Simultaneous
 projectiles and multiple victims share one pause at each timestamp. Only later
 montage requests and recovery move. The general recovery gate is 1.449923 s
@@ -83,10 +82,7 @@ with no connected pause and 1.654087 s with all four pause causes reached.
 The Jump and Move windows open at 1.466143 s and 1.800006 s of montage
 progress. `GA_Kuhara_Skill` sets `StartBlockMovementSections`
 for Skill. Its inheritance chain leaves the switch restriction and release
-interval unconfirmed. Direct switch retains its 1.654087 s simulator
-fallback with all four pauses. Jump opens after ordinary recovery on the same
-clock, so it supplies no earlier switch deadline. The modeled projectile train
-has already been issued at that boundary and attached Pacts continue on their own clocks.
+interval unconfirmed. Direct switching follows the [shared Skill switch rule](../../shared/action-timing.md#redirect-skill-swaps). Pending shots continue and attached Pacts retain their own clocks.
 
 Burst starts a 15 s cooldown at admission and lands its first hit at 2.5 s.
 `GA_Kuhara_UltraSkill` plays `Kuhara_UltraSkill`. Its

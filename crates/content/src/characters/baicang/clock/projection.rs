@@ -138,6 +138,55 @@ impl Action {
     }
 }
 
+/// All delayed packets of a Skill share its first emission. Recheck that
+/// boundary after contact pause or interruption before changing their clock.
+pub(crate) fn skill_flight(
+    ctx: &mut CallbackContext<'_>,
+    actor_index: usize,
+    command_index: usize,
+) -> Result<(), String> {
+    let clock = &ctx.state.actors[actor_index].character.baicang_mut()?.clock;
+    let Some(action) = clock
+        .current
+        .as_ref()
+        .filter(|a| a.command == command_index)
+    else {
+        return Ok(());
+    };
+    let Some(emission) = action.first_emission else {
+        return Ok(());
+    };
+    if emission > ctx.state.current_time_us {
+        return ctx.enqueue_content(
+            emission,
+            ntesim_core::execution::CausalPriority::BuffTickOrExpiry,
+            ContentEvent::BaicangSkillFlight {
+                actor_index,
+                command_index,
+            },
+        );
+    }
+    let mut released = Vec::new();
+    ctx.queue.retain_raw(|time, event| {
+        if action
+            .anchors
+            .iter()
+            .any(|a| a.seq == event.seq && a.travel > 0)
+        {
+            let mut delivery = event.clone();
+            delivery.time_us = time;
+            released.push(delivery);
+            return false;
+        }
+        true
+    });
+    for delivery in released {
+        ctx.queue
+            .push_on(ntesim_core::kernel::timing::ClockDomain::World, delivery);
+    }
+    Ok(())
+}
+
 pub(super) fn project(
     actor: &mut crate::simulation::state::ActorRuntime,
     queue: &mut crate::simulation::timer_queue::EventQueue,

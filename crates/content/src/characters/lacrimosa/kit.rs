@@ -132,20 +132,6 @@ impl ActionPolicy for Kit {
         super::skill::recovery_override(actor, "GA_Lacrimosa_Melee", now_us)
             .filter(|_| source_timing)
     }
-    fn redirect_deadline(
-        &self,
-        actor: &ActorRuntime,
-        ability: &str,
-        _command: usize,
-        _held: bool,
-    ) -> crate::characters::redirect_swap::Redirect {
-        use crate::characters::redirect_swap::Redirect;
-        if ability == "GA_Lacrimosa_Skill" {
-            Redirect::Bound(super::skill::morning_swap_deadline(actor))
-        } else {
-            Redirect::Query
-        }
-    }
 }
 
 impl FieldPolicy for Kit {

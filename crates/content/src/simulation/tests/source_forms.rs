@@ -432,6 +432,37 @@ fn source_shinku_skill_to_normal_uses_the_montage_for_each_stance() {
 }
 
 #[test]
+fn source_shinku_return_keeps_the_skill_normal_gate_only_in_the_same_stance() {
+    for (setup, gate, recovery) in [
+        ("", 900_000, 1_100_763),
+        (
+            "set shinku.res.menacing_gaze = 8; shinku burst;",
+            983_251,
+            1_100_024,
+        ),
+    ] {
+        let result = run(&format!(
+            "options stop=victory crit=fixed;
+            shinku char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=60;
+            mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            target hp=100000000 def=0 resist%=0; active shinku;
+            {setup} shinku skill; mint swap; wait(900ms); shinku attack;"
+        ));
+        assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+        let [.., skill, _, _, _, attack] = result.request.actions.as_slice() else {
+            panic!("missing Skill or return");
+        };
+        assert_eq!(attack.timestamp_us() - skill.timestamp_us(), gate);
+        assert!(matches!(
+            attack,
+            crate::simulation::GameActionCommand::InvokeAbility { recovery_us, .. }
+                if *recovery_us == recovery
+        ));
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn source_shinku_judgment_direct_swap_waits_for_the_switch_fallback() {
     use crate::simulation::GameActionCommand;
 

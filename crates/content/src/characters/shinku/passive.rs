@@ -1,5 +1,6 @@
 use super::events::Event;
 use super::parameters::PARAMETERS;
+use super::timing::Montage;
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext};
 use crate::simulation::energy::EnergySnapshot;
@@ -133,11 +134,17 @@ pub(crate) fn on_field_entry(ctx: &mut CallbackContext<'_>, owner: usize) -> Res
     )
 }
 
-pub(crate) fn on_field_exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
+pub(crate) fn on_field_exit(
+    ctx: &mut CallbackContext<'_>,
+    owner: usize,
+    continue_redirect: bool,
+) -> Result<(), String> {
     let has_a3 = ctx.request.actors[owner].awakening.has_effect(3);
     remove_a5_def_buff(&mut ctx.state.buffs, owner);
     let state = ctx.state.actors[owner].character.shinku_mut()?;
-    state.action = None;
+    state.action = state.action.filter(|action| {
+        continue_redirect && matches!(action.montage, Montage::Skill { rage: false })
+    });
     state.surging_crimson_until_us = 0;
     state.scarlet_descent_casts = 0;
     state.crimson_judgment_stacks = 0;

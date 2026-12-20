@@ -16,11 +16,13 @@ A grounded Normal transition requires the corresponding next ground section. An 
 
 ### Redirect Skill swaps
 
-Each eligible Redirect Skill variant has a separate source timing coordinate for a direct switch. An identified earlier Jump opening supplies the initial estimate. The simulator reads the switch coordinate from the reached owner profile and projects it on the cast clock through applicable pauses. A future measurement can change that coordinate independently of Jump timing. Resolved direct switch windows, owner switch locks, cinematic release and ordinary admission retain priority. A coordinate at or after recovery leaves the prior behavior in place. Zero uses a 500 ms assumption. The owner cards record the variants, coordinates and evidence.
+The simulator assumes an ordinary tap Skill allows switching at commitment. Sakiri switched before the Jump window with a press 267 ms after Skill input. Jiuyuan also switched before recovery. These observations leave the earliest legal press and native buffering unknown.
 
-An admitted early switch ends the outgoing character's field time while its original Skill can still issue pending requests. Issued effects keep their normal timing, ownership, targeting and cost settlement. Field-exit transitions for field-only effects and owner-specific termination conditions still apply. The model preserves concurrent work on the existing combat-time axis, with the original owner subject to genuine interruption or defeat.
+Apply explicit switch restrictions, cinematic release and required hold or release input before adding the independent switch delay. [Linko's barrage and selection](../characters/linko/action-damage.md#follow-up-and-direct-switch-windows), Chiz's committed afterimage and buffered Full Grain, and Iroi's held Transform follow their own input rules. Jump and Move windows govern their own inputs. Full-recovery rotations still wait for completion.
 
-Chiz held Skills and their buffered Full Grain tap, Iroi's held Transform, Linko's Redirects and Skia's under-roof E keep their prior rules. Lacrimosa's five Devilish Gift selections retain their switch binding to the extracted 250 ms transformation marker. Morning Tomato uses the provisional Jump-derived rule.
+After an early switch, the outgoing Skill continues during allied cinematics and active Time Stop. Daffodil's late slashes overlap Elyms' second Skill and Ultimate. The model extends this observation to other Skills and Hotori's Time Stop. Pending attacks keep their owner, targets and contact pauses. Interruption and defeat still apply. The cast can reach a cooldown marker during a pause, but the cooldown itself uses World time. Fields, projectile travel and ongoing effects keep their own clocks.
+
+A [copied Lacrimosa form](../characters/lacrimosa/action-damage.md) can extend the [personal return cooldown](#action-timing-specification) until the transformation ends. Ordinary cast recovery alone does not block entry.
 
 ## Caller-timed Normal chains
 
@@ -41,7 +43,7 @@ For research inputs using this convention, each stage delivers its packets in or
 ## Boundary conditions and interruptions
 
 - **Pre-hit interruption** cancels unissued finite work under the owner's actual cancellation policy and retains committed costs. At equal timestamps, a delivery preceding settlement/interrupt priority remains delivered.
-- **Hotori Time Stop** freezes ordinary World timers and autonomous activity. Only permitted finite Hotori/replay contexts and the living B2 Vita Bud attack exception progress; another cinematic dominates those exemptions. Deployed-object lifetime follows its separate declared policy.
+- **Hotori Time Stop** freezes ordinary World timers and autonomous activity. [Continuing Skills](#redirect-skill-swaps) progress even during an overlapping cinematic. Permitted Hotori actions, replay and the living B2 Vita Bud attack exception remain subject to other cinematics. Deployed-object lifetime follows its separate declared policy.
 - **Multi-target simultaneous hits** preserve deterministic dummy-index order and source-specific recipient caps.
 
 ## Timing evidence and limits

@@ -54,20 +54,6 @@ impl ActionPolicy for Kit {
                 super::skill::public_burst_timing();
         }
     }
-    fn redirect_deadline(
-        &self,
-        actor: &ActorRuntime,
-        ability: &str,
-        _command: usize,
-        _held: bool,
-    ) -> crate::characters::redirect_swap::Redirect {
-        use crate::characters::redirect_swap::Redirect;
-        if ability == "GA_Skia_Skill" {
-            Redirect::Bound(super::entry_state::skill_swap_deadline(actor))
-        } else {
-            Redirect::Query
-        }
-    }
 }
 
 impl FieldPolicy for Kit {
@@ -87,9 +73,9 @@ impl FieldPolicy for Kit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
-        _continue_redirect: bool,
+        continue_redirect: bool,
     ) -> Result<(), String> {
-        super::entry_state::leave(ctx, actor);
+        super::entry_state::leave(ctx, actor, continue_redirect);
         Ok(())
     }
     fn on_defeat(&self, actor: &mut ActorRuntime) {

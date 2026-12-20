@@ -138,6 +138,38 @@ fn observation_boundaries_and_impossible_inputs_do_not_open_a_gate() {
 }
 
 #[test]
+fn redirect_swap_source_uses_action_time_until_the_cooldown_marker_then_world_time() {
+    for (owner, extra, skill, delay, expected) in [
+        ("chaos", "", "skill", 0, 15_000_000),
+        ("chaos", "", "skill", 300_000, 15_243_640),
+        ("akane", "", "skill", 0, 16_000_000),
+        ("akane", "", "skill[hold=200ms]", 0, 16_200_000),
+        ("aurelia", "", "skill", 300_000, 15_300_000),
+        ("jiuyuan", "", "skill", 0, 16_000_000),
+        ("skia", "", "skill", 100_000, 15_100_000),
+        ("lacrimosa", "technique=tomato", "skill", 0, 16_000_000),
+    ] {
+        let result = run(&format!(
+            "options stop=victory crit=fixed;
+            {owner} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 {extra};
+            elyms char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+            target hp=1000000000 def=0 resist%=0;
+            active {owner}; {owner} {skill}; delay({delay}us); elyms burst;
+            wait(.{owner}.skill.cd); {owner} skill; wait(4s);"
+        ));
+        completed(&result);
+        let pause = &result.report.timer_pauses.as_ref().unwrap()[0];
+        let recast = result.occurrences[4].started_us;
+        assert_eq!(
+            recast - (pause.end_absolute_us - pause.start_absolute_us),
+            expected,
+            "{owner} {skill}, delay={delay}"
+        );
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
     let source = |options, actions| {
         format!(
@@ -151,7 +183,7 @@ fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
     let implicit = run(&source("", "zero skill; hotori attack;"));
     let guarded = run(&source(
         "",
-        "zero skill; if .time<0.5 {hotori skill;} else {hotori attack;}",
+        "zero skill; if .time<0.5 {hotori attack;} else {hotori skill;}",
     ));
     let delayed = run(&source("", "zero skill; delay(20ms); hotori attack;"));
     let full = run(&source(
@@ -159,10 +191,10 @@ fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
         "zero skill; hotori attack;",
     ));
     for (result, switch_at) in [
-        (&explicit, 500_000),
-        (&implicit, 500_000),
-        (&guarded, 500_000),
-        (&delayed, 520_000),
+        (&explicit, 0),
+        (&implicit, 0),
+        (&guarded, 0),
+        (&delayed, 20_000),
         (&full, 1_640_747),
     ] {
         completed(result);
@@ -276,14 +308,12 @@ fn source_swap_rejects_the_first_redundant_press_at_admission() {
 #[test]
 fn redirect_swap_source_distinguishes_skill_sections_and_later_locks() {
     for (owner, extra, actions, start, gate) in [
-        ("adler", "", "skill", 0, 108_602),
-        ("akane", "", "skill[hold=200ms]", 0, 1_229_058),
-        ("chaos", "", "skill", 0, 1_054_994),
-        ("chiz", "", "skill", 0, 1_074_457),
+        ("akane", "", "skill[hold=200ms]", 0, 200_000),
         ("chiz", "", "skill[hold=10s,stocks=2]", 0, 1_279_881),
         ("chiz", "", "skill[hold=10s,stocks=2], skill", 1, 325_773),
         ("elyms", "", "skill, skill", 1, 1_719_655),
-        ("iroi", "", "skill", 0, 519_785),
+        ("iroi", "", "skill[hold=299999us]", 0, 299_999),
+        ("linko", "", "skill", 0, 783_425 + 1_044_023),
         (
             "iroi",
             "start_cycle=100 start_moon=100",
@@ -291,17 +321,45 @@ fn redirect_swap_source_distinguishes_skill_sections_and_later_locks() {
             0,
             600_000,
         ),
-        ("jiuyuan", "", "skill", 0, 1_654_087),
-        ("linko", "", "skill", 0, 1_827_448),
-        ("nanally", "", "skill", 0, 1_164_219),
-        ("skia", "", "skill", 0, 938_082),
-    ] {
+    ]
+    .into_iter()
+    .chain(
+        [
+            "adler",
+            "akane",
+            "aurelia",
+            "baicang",
+            "blackbird",
+            "chaos",
+            "chiz",
+            "daffodil",
+            "edgar",
+            "elyms",
+            "exe",
+            "fadia",
+            "haniel",
+            "hathor",
+            "hotori",
+            "iroi",
+            "jiuyuan",
+            "lacrimosa",
+            "mint",
+            "nanally",
+            "sakiri",
+            "shinku",
+            "skia",
+            "zankou",
+            "zero",
+        ]
+        .map(|owner| (owner, "", "skill", 0, 0)),
+    ) {
+        let ally = if owner == "hotori" { "mint" } else { "hotori" };
         let result = run(&format!(
             "options stop=victory crit=fixed;
             {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {extra};
-            hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            {ally} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=1000000000 def=0 resist%=0 original_atk=1000;
-            active {owner}; {owner} {actions}; hotori swap; wait(2s);"
+            active {owner}; {owner} {actions}; {ally} swap; wait(2s);"
         ));
         assert!(
             result.report.execution_completed,
@@ -314,16 +372,41 @@ fn redirect_swap_source_distinguishes_skill_sections_and_later_locks() {
             gate,
             "{owner}: {actions}"
         );
+        if gate == 0 {
+            let hits = result
+                .report
+                .hit_receipts
+                .iter()
+                .filter(|h| h.command_index == Some(0) && h.actor_index == 0)
+                .count();
+            match owner {
+                "chaos" | "sakiri" => assert_eq!(hits, 2, "{owner}"),
+                "jiuyuan" => {
+                    let direct = result
+                        .report
+                        .hit_receipts
+                        .iter()
+                        .filter(|hit| {
+                            result
+                                .report
+                                .hit_metadata(hit)
+                                .unwrap()
+                                .packet
+                                .damage_effect_id
+                                .starts_with("GE_Player_Kuhara_Skill")
+                        })
+                        .map(|hit| hit.time_us)
+                        .collect::<Vec<_>>();
+                    assert_eq!(
+                        direct,
+                        [166_614, 516_593, 649_971, 916_628, 916_628, 1_416_646]
+                    );
+                }
+                _ => assert!(hits > 0, "{owner} lost all Skill damage on exit"),
+            }
+        }
         completed(&result);
     }
-    assert_eq!(
-        crate::characters::skia::entry_state::skill_swap_progress("Skia_Skill_001"),
-        Some(938_082)
-    );
-    assert_eq!(
-        crate::characters::skia::entry_state::skill_swap_progress("Skia_Skill_001_UnderRoof"),
-        None
-    );
 }
 
 #[test]

@@ -22,7 +22,6 @@ pub(super) fn select(
             recovery: p.recovery,
             jump: [1_582_164, 1_833_353, 1_248_400][usize::from(n - 1)],
             switch: p.recovery,
-            redirect_swap: Some([1_582_164, 1_833_353, 1_248_400][usize::from(n - 1)]),
             notifies: p.notifies,
         });
     }
@@ -41,15 +40,7 @@ pub(super) fn select(
                     } else {
                         1_833_415
                     },
-                switch: p.recovery,
-                redirect_swap: Some(
-                    release
-                        + if release <= 1_000_000 {
-                            766_680
-                        } else {
-                            1_833_415
-                        },
-                ),
+                switch: release,
                 notifies: p.notifies,
             });
         }
@@ -59,7 +50,6 @@ pub(super) fn select(
             recovery: 1_433_378,
             jump: 1_057_816,
             switch: 1_433_378,
-            redirect_swap: Some(1_057_816),
             notifies: vec![
                 (283_333, Boundary::TapPower),
                 (300_073, Boundary::SkillCooldown),
@@ -73,7 +63,6 @@ pub(super) fn select(
             recovery: super::super::burst::RECOVERY,
             jump: super::super::burst::RECOVERY,
             switch: 4_522_841,
-            redirect_swap: None,
             notifies: vec![(1_499_991, Boundary::Emergency)],
         });
     }
@@ -89,7 +78,6 @@ pub(super) fn select(
         recovery: RECOVERY[stage],
         jump: [316_916, 869_900, 716_561, 949_947, 1_500_294][stage],
         switch: RECOVERY[stage],
-        redirect_swap: None,
         notifies: vec![],
     })
 }
@@ -100,7 +88,6 @@ pub(in crate::characters::hathor) fn appear_melee() -> Plan {
         recovery: 1_100_818,
         jump: 316_681,
         switch: 1_100_818,
-        redirect_swap: None,
         notifies: vec![],
     }
 }

@@ -169,7 +169,7 @@ fn source_clock_victory_exhaustion_cuts_off_periodic_damage_after_final_swap() {
     let source = "options stop=victory crit=fixed;
         jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        target hp=100000000 def=0 resist%=0; active jiuyuan; jiuyuan skill; mint swap;";
+        target hp=100000000 def=0 resist%=0; active jiuyuan; jiuyuan skill; wait(0); mint swap;";
     for (suffix, elapsed_us, last_hit_us) in [
         ("", 1_654_087, 1_416_646),
         (" wait_until(2.166614);", 2_166_614, 2_166_614),

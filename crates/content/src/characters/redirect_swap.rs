@@ -1,17 +1,31 @@
-use crate::simulation::{
-    GameActionCommand, GameActorConfig, GameScenarioRequest, state::ActorRuntime,
-};
+use crate::simulation::{GameActionCommand, GameScenarioRequest, state::ActorRuntime};
 
-/// Internal owner recovery query for the independent E swap coordinate.
-pub(crate) const INPUT: &str = "redirect_skill_swap";
+/// Some Skills project the notify delay and World duration into one deadline
+/// at admission. Only the remaining delay progresses during a World pause.
+pub(crate) struct ContinuingSkill<'a> {
+    pub cooldowns: &'a mut ntesim_core::kernel::timing::ProjectedDeadlines<String>,
+    pub world_us: u64,
+    pub delta_us: u64,
+}
+
+impl ContinuingSkill<'_> {
+    pub(crate) fn advance_marker(self, ability: &str, cooldown_us: u64) -> Option<u64> {
+        let remaining = self.cooldowns.remaining_us(ability)?;
+        let progress = remaining.saturating_sub(cooldown_us).min(self.delta_us);
+        if progress == 0 {
+            return None;
+        }
+        let ready = self.cooldowns.get(ability)? - progress;
+        self.cooldowns.insert(ability.into(), ready);
+        Some(ready)
+    }
+}
 
 pub(crate) fn deadline(
     request: &GameScenarioRequest,
-    config: &GameActorConfig,
     actor: &ActorRuntime,
     now: u64,
     existing: Option<u64>,
-    owner_opening: impl FnOnce() -> Result<Option<u64>, String>,
 ) -> Result<Option<u64>, String> {
     if !request.uses_source_timing() || actor.locked_until_us <= now {
         return Ok(None);
@@ -19,37 +33,30 @@ pub(crate) fn deadline(
     let Some(command) = actor.redirect_cast else {
         return Ok(None);
     };
-    let Some(GameActionCommand::InvokeAbility {
-        ability_id,
-        timestamp_us,
-        ..
-    }) = request.actions.get(command)
+    let Some(GameActionCommand::InvokeAbility { timestamp_us, .. }) = request.actions.get(command)
     else {
         return Ok(None);
     };
     if *timestamp_us != actor.last_action_start_us {
         return Ok(None);
     }
-    let owner = config.character_id.as_str();
-    let held = request
+    let hold = request
         .hold_inputs
         .get(&command)
-        .is_some_and(|hold| hold.duration_us > 0);
-    let kit = crate::registry::lookup_kit(owner);
-    if existing.is_some_and(|time| time != actor.locked_until_us)
-        && !kit.is_some_and(|kit| kit.redirect_overrides_switch())
+        .map_or(0, |h| h.duration_us);
+    if actor
+        .character
+        .kit()
+        .is_some_and(|kit| kit.owns_skill_switch(actor, command, hold != 0))
     {
         return Ok(None);
     }
-    let deadline = match kit.map(|kit| kit.redirect_deadline(actor, ability_id, command, held)) {
-        Some(Redirect::Bound(deadline)) => deadline,
-        Some(Redirect::Query) | None => owner_opening()?,
+    // A gate equal to recovery is the default for an unbound switch.
+    let opening = match existing {
+        Some(gate) if gate != actor.locked_until_us => gate.max(*timestamp_us),
+        _ => timestamp_us
+            .checked_add(hold)
+            .ok_or("Skill switch deadline overflow")?,
     };
-    Ok(deadline.filter(|&time| *timestamp_us <= time && time < actor.locked_until_us))
-}
-
-/// A bound but unavailable redirect suppresses the ordinary recovery query.
-pub(crate) enum Redirect {
-    Query,
-    Bound(Option<u64>),
+    Ok((opening < actor.locked_until_us).then_some(opening))
 }

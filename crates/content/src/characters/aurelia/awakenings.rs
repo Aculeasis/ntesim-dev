@@ -103,6 +103,13 @@ impl crate::characters::OwnerState for State {
         Some(self.legato_stage(now))
     }
 
+    fn advance_skill_marker(
+        &mut self,
+        skill: crate::characters::redirect_swap::ContinuingSkill<'_>,
+    ) {
+        skill.advance_marker("GA_Mitsuki_Skill", super::timing::COOLDOWN);
+    }
+
     fn pause_owner_timers(
         &mut self,
         from: u64,

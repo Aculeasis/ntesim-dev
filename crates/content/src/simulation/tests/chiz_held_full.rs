@@ -153,6 +153,29 @@ fn chiz_real_third_press_buffers_to_loop_gate_then_preserves_remaining_credit_an
 }
 
 #[test]
+fn chiz_buffered_full_keeps_its_switch_gate_after_the_finisher_starts() {
+    let mut req = request(1);
+    req.action_timing = GameActionTiming::Source;
+    let mut ally = req.actors[0].clone();
+    ally.slot = 1;
+    ally.character_id = "character:1019".into();
+    req.actors.push(ally);
+    super::chiz_held::hold(&mut req, 0, 10_000_000);
+    req.actions.push(super::chiz_pressed::press(954_108));
+    // Held Full starts at 2.581175s and recovers after 1.499861s plus three 80ms pauses.
+    req.actions.push(super::support::switch(4_321_035, 1));
+    let early = run_game_scenario_report(&req, &Default::default()).unwrap();
+    assert!(matches!(
+        early.rejected_action.unwrap().reason,
+        GameAdmissionReason::Recovery {
+            until_us: 4_321_036
+        }
+    ));
+    req.actions[2] = super::support::switch(4_321_036, 1);
+    run(&req);
+}
+
+#[test]
 fn chiz_reserved_full_keeps_same_time_terminal_coin_capture_and_release_cancels_without_refund() {
     let mut req = request(1);
     req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([2, 5]).unwrap();

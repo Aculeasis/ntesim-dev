@@ -129,6 +129,20 @@ fn live_domains_compose_cinematic_ownership_hotori_exceptions_and_local_hitlag()
     ] {
         assert!(!restrictions.progresses(domain));
     }
+    let continuing = overlap.continue_action(unrelated).unwrap();
+    assert_eq!(overlap.elapsed_us(unrelated), None);
+    assert_eq!(overlap.elapsed_us(continuing), Some(1));
+    assert!(restrictions.progresses(continuing));
+    let mut during_stop = overlap.clone();
+    during_stop
+        .transition_pause(hotori, ModePauseKind::ActiveStop, 3)
+        .unwrap();
+    during_stop.advance_to(5).unwrap();
+    assert_eq!(during_stop.elapsed_us(continuing), Some(5));
+    assert_eq!(during_stop.relative_us(), 1);
+    during_stop.remove_action(other);
+    assert_eq!(during_stop.elapsed_us(continuing), None);
+
     overlap.end_pause(other, 1).unwrap();
     assert!(overlap.progression_policy().progresses(action));
     clock

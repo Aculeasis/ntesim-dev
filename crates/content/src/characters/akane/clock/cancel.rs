@@ -3,7 +3,6 @@ use super::*;
 #[derive(Clone, Copy)]
 pub(crate) enum Family {
     Jump,
-    RedirectSwap,
     Skill,
     Burst,
     Movement,
@@ -95,7 +94,6 @@ pub(crate) fn recovery(
 ) -> Result<Option<u64>, String> {
     let family = match ability {
         "jump" => Family::Jump,
-        crate::characters::redirect_swap::INPUT => Family::RedirectSwap,
         "dash" => Family::Movement,
         "GA_Akane_Skill" => Family::Skill,
         "GA_Akane_UltraSkill" => Family::Burst,
@@ -149,13 +147,6 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, family: Family) -> Result<Opt
     }
     let progress = match family {
         Family::Jump => jump_progress(action.kind, action.recovery),
-        Family::RedirectSwap => match action.kind {
-            Kind::SkillPress => 422_076,
-            Kind::SkillHold => 1_229_058,
-            Kind::SyncedOvertone => 588_414,
-            Kind::SyncedReverb => 1_229_058,
-            _ => return Ok(None),
-        },
         Family::Skill => skill_progress(action.kind, action.recovery),
         Family::Burst => any_skill_progress(action.kind, action.recovery),
         Family::Movement => movement_progress(action.kind, action.recovery),

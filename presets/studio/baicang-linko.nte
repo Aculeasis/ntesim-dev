@@ -37,6 +37,7 @@ while 1 {
     sakiri swap;
     if .sakiri.burst.ready { sakiri burst; }
     if .sakiri.skill.ready { sakiri skill; }
+    delay(500ms);
     baicang swap;
     next_support = .time + 14;
   }

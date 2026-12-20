@@ -48,17 +48,10 @@ pub(crate) fn dodge(
     owner: usize,
     command: usize,
 ) -> Result<(), String> {
-    super::exit(ctx, owner)?;
+    super::exit(ctx, owner, false)?;
     let now = ctx.state.current_time_us;
-    let back = ctx.request.dash_directions.get(&command)
-        == Some(&crate::simulation::GameDashDirection::Back);
-    let critical = matches!(
-        ctx.request.actions.get(command),
-        Some(crate::simulation::GameActionCommand::PlayerInput {
-            critical_success: true,
-            ..
-        })
-    );
+    let back = ctx.request.is_back_dash(command);
+    let critical = ctx.request.is_critical_dash(command);
     // BreakSkill_AnySkill on GA_Chaos_Evade or GA_Chaos071_PerfectEvade.
     let recovery = match (back, critical) {
         (false, false) => 351_263,

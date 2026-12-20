@@ -170,6 +170,13 @@ export function checkReplayClocks(engine, report) {
     ],
   };
   const merged = new ClockIndex(interrupted);
+  const context = { owner: 0, generation: 1 };
+  for (const domain of [
+    { kind: 'action', context, advance_during_active_stop: false },
+    { kind: 'continuing_action', context },
+  ]) {
+    assert.throws(() => merged.elapsedAt(domain, 5), /native action-clock/);
+  }
   assert.equal(merged.absoluteAt(0), 8);
   assert.equal(merged.absoluteAt(2), 10);
   assert.equal(merged.absoluteAt(3), 12);

@@ -38,15 +38,16 @@ while 1 {
   if .sakiri.burst.ready { sakiri burst; }
   if .sakiri.skill.ready { sakiri skill; }
   # Spend a real Phantom Step while its thirty-second grant is alive.
-  if .daffodil.res.phantom_steps > 0 { daffodil swap; }
+  if .daffodil.res.phantom_steps > 0 { delay(700ms); daffodil swap; }
   iroi swap;
   let quick_return = !.iroi.burst.ready;
   if .iroi.burst.ready { iroi burst; }
   if .iroi.skill.ready { iroi skill; }
   if .daffodil.res.phantom_steps > 0 {
-    if quick_return { delay(180215us); }
+    if quick_return { delay(700ms); }
     daffodil swap;
   }
+  delay(300ms);
   zankou swap;
   zankou attack[hold=200ms];
   if .zankou.skill.ready {

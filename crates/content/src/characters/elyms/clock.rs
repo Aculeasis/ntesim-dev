@@ -337,15 +337,8 @@ pub(crate) fn dodge(
 ) -> Result<(), String> {
     exit(ctx, owner, false)?;
     let now = ctx.state.current_time_us;
-    let back = ctx.request.dash_directions.get(&command)
-        == Some(&crate::simulation::GameDashDirection::Back);
-    let critical = matches!(
-        ctx.request.actions.get(command),
-        Some(crate::simulation::GameActionCommand::PlayerInput {
-            critical_success: true,
-            ..
-        })
-    );
+    let back = ctx.request.is_back_dash(command);
+    let critical = ctx.request.is_critical_dash(command);
     let actor = &mut ctx.state.actors[owner];
     let mut clock = actor
         .character

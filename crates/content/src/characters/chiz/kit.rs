@@ -138,19 +138,8 @@ impl ActionPolicy for Kit {
     fn normal_plunge(&self) -> Option<(&'static str, Option<(u64, u64)>)> {
         Some((super::secondary::PLUNGE, None))
     }
-    fn redirect_deadline(
-        &self,
-        actor: &ActorRuntime,
-        _ability: &str,
-        command: usize,
-        held: bool,
-    ) -> crate::characters::redirect_swap::Redirect {
-        use crate::characters::redirect_swap::Redirect;
-        if held || super::pressed::held::finish::is_buffered(actor, command) {
-            Redirect::Bound(None)
-        } else {
-            Redirect::Query
-        }
+    fn owns_skill_switch(&self, actor: &ActorRuntime, command: usize, held: bool) -> bool {
+        held || super::pressed::held::finish::is_held_finisher(actor, command)
     }
 }
 
@@ -186,12 +175,12 @@ impl FieldPolicy for Kit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
-        _continue_redirect: bool,
+        continue_redirect: bool,
     ) -> Result<(), String> {
         ctx.state.actors[actor].character.chiz_mut()?.riposte_ready = false;
         super::passives::field(ctx, actor, false)?;
         super::clock::exit(ctx, actor)?;
-        super::pressed::exit(ctx, actor)?;
+        super::pressed::exit(ctx, actor, continue_redirect)?;
         super::finance::refresh(ctx, actor)
     }
     fn combat_transition_handler(
@@ -236,7 +225,7 @@ impl CharacterKit for Kit {
     ) -> Result<(), String> {
         if ctx.state.actors[owner].hp == 0 {
             super::clock::exit(ctx, owner)?;
-            super::pressed::exit(ctx, owner)?;
+            super::pressed::exit(ctx, owner, false)?;
             ctx.state.actors[owner].character.chiz_mut()?.riposte_ready = false;
             super::market::exit(ctx, owner, true)?;
         }

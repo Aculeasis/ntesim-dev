@@ -116,7 +116,6 @@ pub(crate) fn recovery(
         (Kind::Normal(stage), "jump") => [208125, 522308, 439603, 758749, 831093][stage],
         (Kind::Entry, "jump") => 208_125,
         (Kind::Skill, "jump") => 1_229_058,
-        (Kind::Skill, crate::characters::redirect_swap::INPUT) => 1_229_058,
         (Kind::Charge, "jump") => 1_220_839,
         (Kind::FastCharge, "jump") => 204_172,
         (Kind::Riposte, "jump" | SKILL) => 0,
@@ -152,15 +151,8 @@ pub(crate) fn committed(
     state.normal_stage = 0;
     state.normal_started_us = None;
     if input == crate::simulation::PlayerInput::Dash {
-        let back = ctx.request.dash_directions.get(&command)
-            == Some(&crate::simulation::GameDashDirection::Back);
-        let critical = matches!(
-            ctx.request.actions.get(command),
-            Some(GameActionCommand::PlayerInput {
-                critical_success: true,
-                ..
-            })
-        );
+        let back = ctx.request.is_back_dash(command);
+        let critical = ctx.request.is_critical_dash(command);
         state
             .clock
             .as_mut()

@@ -50,11 +50,11 @@ while 1 {
   if bb_should_swap {
     blackbird swap;
     if !.blackbird.transformed.active {
-      if .blackbird.skill.ready { blackbird skill; }
+      if .blackbird.skill.ready { blackbird skill; wait(0); }
       if .blackbird.burst.ready { blackbird burst; }
     } else {
       blackbird burst;
-      if .blackbird.skill.ready { blackbird skill; }
+      if .blackbird.skill.ready { blackbird skill; wait(0); }
       if .blackbird.burst.ready { blackbird burst; }
     }
   }

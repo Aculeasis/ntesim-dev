@@ -62,7 +62,7 @@ pub(crate) fn apply_skill_marker(
     actor_index: usize,
 ) -> Result<(), String> {
     let actor = &mut ctx.state.actors[actor_index];
-    if actor.hp == 0 || ctx.state.active_actor_index != actor_index {
+    if actor.hp == 0 {
         return Ok(());
     }
     actor.character.aurelia_mut()?.cadenza_until_us = skill_deadline(ctx.state.current_time_us)?;

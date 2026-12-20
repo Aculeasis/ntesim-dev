@@ -445,6 +445,37 @@ fn linko_source_barrage_jump_keeps_only_the_released_rocket() {
 }
 
 #[test]
+fn linko_skill_blocks_switching_through_selection_and_xiaozhen_recovery() {
+    let result = run_source(
+        "options stop=victory crit=fixed;
+        linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0;
+        target hp=100000000 def=0 resist%=0; active linko;
+        linko skill[sync=\"xiaozhen\"]; sakiri swap; wait(4s);",
+    );
+    let recovery = 783_425 + 1_884_081 + 148_500;
+    assert_eq!(result.request.actions[1].timestamp_us(), recovery);
+    let pauses = result.report.timer_pauses.as_ref().unwrap();
+    assert_eq!(pauses.len(), 1);
+    assert_eq!(pauses[0].start_absolute_us, 783_425);
+    assert_eq!(pauses[0].end_absolute_us, 783_425 + 1_782_790 + 148_500);
+    super::assert_native_replay(&result);
+
+    let mut request = result.request.clone();
+    request.input_time_contexts.clear();
+    for time in [0, 783_424, recovery - 1] {
+        request.actions[1].set_timestamp_us(time);
+        let report = run_game_scenario_report(&request, &Default::default()).unwrap();
+        let rejected = report.rejected_action.unwrap();
+        assert!(matches!(
+            rejected.reason,
+            GameAdmissionReason::Recovery { .. }
+        ));
+    }
+}
+
+#[test]
 fn linko_source_switch_uses_qte_and_burst_release_gates() {
     let qte = "options stop=victory crit=fixed;
         sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;

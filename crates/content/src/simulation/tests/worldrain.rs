@@ -123,8 +123,8 @@ fn worldrain_delayed_hit_retains_wearer_eligibility_after_switching() {
             && crate::simulation::tests::support::hit_metadata(&plain, hit)["action"]["ability_id"]
                 == "GA_Female046_Skill"
     };
-    let late = native.iter().find(off_field_skill).unwrap();
-    let base = bare.iter().find(off_field_skill).unwrap();
+    let late = native.iter().rfind(off_field_skill).unwrap();
+    let base = bare.iter().rfind(off_field_skill).unwrap();
     assert_eq!(late["time_us"], 1_131_924);
     assert_eq!(base["time_us"], late["time_us"]);
     let expected: ExactFraction = serde_json::from_value(base["non_crit_damage"].clone()).unwrap();

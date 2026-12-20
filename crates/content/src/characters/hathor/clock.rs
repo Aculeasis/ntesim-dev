@@ -1,6 +1,6 @@
 //! Selected finite Normal clock, prerequisite for the remaining full owner state machine.
 use crate::runtime_api::{ActorHitContext, CastContext};
-use crate::simulation::timer_queue::EventQueue as BinaryHeap;
+use crate::simulation::timer_queue::EventQueue;
 use crate::simulation::{
     GameActionCommand, GameScenarioRequest,
     events::{GameEventData, ScheduledGameEvent},
@@ -24,7 +24,6 @@ struct Action {
     recovery: u64,
     jump: u64,
     switch: u64,
-    redirect_swap: Option<u64>,
     /// Pending held-Branch lower bound in actor microseconds from `start`.
     gate: Option<u64>,
     /// Authored real Branch landing; extends the lock without actor dilation.
@@ -66,7 +65,6 @@ pub(super) struct Plan {
     pub(super) recovery: u64,
     pub(super) jump: u64,
     pub(super) switch: u64,
-    pub(super) redirect_swap: Option<u64>,
     pub(super) notifies: Vec<(u64, Boundary)>,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -143,7 +141,7 @@ fn belongs(event: &ScheduledGameEvent, action: &Action) -> bool {
 fn project(
     clock: &Clock,
     actor: &mut ActorRuntime,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     now: u64,
     fresh: bool,
 ) -> Result<(), String> {
@@ -216,7 +214,7 @@ fn project(
 /// real time of the mode boundary that must observe the authored landing.
 pub(super) fn enter_branch(
     actor: &mut ActorRuntime,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     now: u64,
     command: usize,
     launchable: bool,
@@ -276,7 +274,7 @@ pub(super) struct Landing<'a> {
 }
 pub(super) fn branch_landing(
     actor: &mut ActorRuntime,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     now: u64,
     landing: Landing<'_>,
 ) -> Result<Option<u64>, String> {
@@ -312,7 +310,7 @@ pub(super) fn branch_landing(
 }
 pub(crate) fn stop(
     actor: &mut ActorRuntime,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     now: u64,
 ) -> Result<(), String> {
     let state = actor.character.hathor_mut()?;
@@ -402,7 +400,6 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         recovery: plan.recovery,
         jump: plan.jump,
         switch: plan.switch,
-        redirect_swap: plan.redirect_swap,
         gate: branch.as_ref().map(|(gate, _)| *gate),
         landing: None,
         groups,
@@ -454,7 +451,7 @@ pub(super) fn air_deadline(
 }
 pub(super) fn land(
     actor: &mut ActorRuntime,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     now: u64,
 ) -> Result<(), String> {
     let mut clock = actor

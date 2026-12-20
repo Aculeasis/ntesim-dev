@@ -229,6 +229,13 @@ impl crate::characters::OwnerState for Box<State> {
         super::resources::summary(self).map(crate::characters::state::exact_summaries)
     }
 
+    fn advance_skill_marker(
+        &mut self,
+        skill: crate::characters::redirect_swap::ContinuingSkill<'_>,
+    ) {
+        skill.advance_marker("GA_Chaos071_Skill", super::SKILL_COOLDOWN_US);
+    }
+
     fn pause_owner_timers(
         &mut self,
         _from: u64,

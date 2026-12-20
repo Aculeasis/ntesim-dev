@@ -124,11 +124,7 @@ fn lacrimosa_gift_uses_native_skill_packets_and_causal_resource_totals() {
             name,
             "active lacrimosa; lacrimosa skill; mint swap; wait(6s);",
         );
-        assert_eq!(
-            switched.request.actions[1].timestamp_us(),
-            250_000,
-            "{name}"
-        );
+        assert_eq!(switched.request.actions[1].timestamp_us(), 0, "{name}");
         assert_eq!(switched.report.hit_receipts.len(), hits.len(), "{name}");
         for (off_field, on_field) in switched.report.hit_receipts.iter().zip(hits) {
             assert_eq!(off_field.time_us, on_field.time_us, "{name}");
@@ -202,7 +198,7 @@ fn lacrimosa_morning_tomato_can_swap_early_on_both_casts() {
     for (command, cast) in skills {
         assert_eq!(
             result.request.actions[command + 1].timestamp_us() - cast.timestamp_us(),
-            548_533
+            0
         );
         assert!(
             result
@@ -215,13 +211,105 @@ fn lacrimosa_morning_tomato_can_swap_early_on_both_casts() {
 }
 
 #[test]
+fn copied_forms_reject_early_returns_at_the_press_and_allow_the_boundary() {
+    for (name, until_us) in [
+        ("tomato", 3_350_000u64),
+        ("tome", 3_893_333),
+        ("swallow", 3_230_000),
+        ("arachne", 2_796_467),
+        ("rider", 1_300_000),
+    ] {
+        for input in ["swap", "attack"] {
+            let script = |at| {
+                gift_source(
+                    name,
+                    &format!(
+                        "active lacrimosa; lacrimosa skill; mint swap; delay({at}us); lacrimosa {input}; wait(2s);"
+                    ),
+                )
+            };
+            let early = super::support::run_exported_source(&script(until_us - 1));
+            let rejected = early.report.rejected_action.as_ref().unwrap();
+            assert!(!early.report.execution_completed);
+            assert_eq!(rejected.time_us, until_us - 1);
+            assert!(
+                matches!(rejected.reason, GameAdmissionReason::Cooldown { until_us: deadline } if deadline == until_us)
+            );
+            assert_eq!(
+                early
+                    .report
+                    .trace
+                    .iter()
+                    .filter(|e| e.event_kind == "switch_actor")
+                    .count(),
+                1
+            );
+            super::assert_native_replay(&early);
+
+            let ready = super::support::run_exported_source(&script(until_us));
+            super::support::assert_completed_source(&ready);
+            assert_eq!(ready.request.actions[2].timestamp_us(), until_us);
+        }
+    }
+}
+
+#[test]
+fn copied_form_reentry_respects_a_late_exit_and_a_queued_rider_slam() {
+    for (name, cast, until_us) in [
+        ("tomato", "skill; delay(3s);", 3_900_000),
+        ("rider", "skill[window=attack], attack;", 2_966_667),
+    ] {
+        let source = gift_source(
+            name,
+            &format!(
+                "active lacrimosa; lacrimosa {cast} mint swap; wait_until({}us); lacrimosa swap;",
+                until_us - 1
+            ),
+        );
+        let result = super::support::run_exported_source(&source);
+        let failure = result.report.rejected_action.as_ref().unwrap();
+        assert_eq!(failure.time_us, until_us - 1);
+        assert!(
+            matches!(failure.reason, GameAdmissionReason::Cooldown { until_us: end } if end == until_us)
+        );
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn tomato_missiles_continue_through_hotoris_cinematic_and_active_stop() {
+    let source = gift_source(
+        "tomato",
+        "active lacrimosa; wait_until(26); lacrimosa skill; hotori burst; wait(2s);",
+    )
+    .replace("mint char", "hotori char");
+    let run = super::support::run_exported_source(&source);
+    super::support::assert_completed_source(&run);
+    let pauses = run.report.timer_pauses.as_ref().unwrap();
+    assert_eq!(pauses.len(), 2);
+    let hits: Vec<_> = run
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|h| h.actor_index == 0)
+        .map(|h| h.time_us - 26_000_000)
+        .collect();
+    assert_eq!(hits.len(), 32);
+    assert_eq!(hits[0], 1_379_437);
+    assert_eq!(hits[31], 2_543_490);
+    assert!(pauses[1].start_absolute_us < 26_000_000 + hits[31]);
+    assert!(pauses[1].end_absolute_us > 26_000_000 + hits[31]);
+    super::assert_native_replay(&run);
+}
+
+#[test]
 fn lacrimosa_tomato_gift_survives_the_swap_and_ally_skill() {
     let result = run_gift(
         "tomato",
         "active lacrimosa; lacrimosa skill[window=swap]; mint swap, skill; wait(10);",
     );
-    assert_eq!(result.occurrences[0].completed_us, Some(250_000));
-    assert_eq!(result.request.actions[1].timestamp_us(), 250_000);
+    assert_eq!(result.occurrences[0].completed_us, Some(0));
+    assert_eq!(result.request.actions[1].timestamp_us(), 0);
     let ally_skill = result.request.actions[2].timestamp_us();
     let missiles: Vec<_> = result
         .report
@@ -707,14 +795,29 @@ fn public_lacrimosa_projectiles_apply_one_nightmare_stack_each() {
 
 #[test]
 fn lacrimosa_morning_tomato_followup_uses_the_fifth_section_before_expiry() {
-    for (wait, time, attack) in [
+    for (wait, world_time, attack) in [
         ("", 586_500, "Melee5"),
         ("wait_until(1.471369);", 1_471_369, "Melee5"),
         ("wait_until(1.471370);", 1_471_370, "Melee1"),
+        ("elyms burst;", 0, "Melee5"),
+        ("elyms burst; delay(999999us);", 999_999, "Melee5"),
+        ("elyms burst; delay(1s);", 1_000_000, "Melee1"),
+        (
+            "delay(200ms); elyms burst; delay(999999us);",
+            1_199_999,
+            "Melee5",
+        ),
+        ("delay(200ms); elyms burst; delay(1s);", 1_200_000, "Melee1"),
+        (
+            "delay(500ms); elyms burst; delay(971370us);",
+            1_471_370,
+            "Melee1",
+        ),
     ] {
         let source = format!(
             "options stop=victory crit=fixed;
             lacrimosa char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+            elyms char lvl=80/80 awakening=[] talent=8,8,8 qte=8 start_energy=100;
             target hp=100000000 def=0 resist%=0; active lacrimosa;
             lacrimosa skill; {wait} lacrimosa attack;"
         );
@@ -726,7 +829,18 @@ fn lacrimosa_morning_tomato_followup_uses_the_fifth_section_before_expiry() {
         let normal = result.request.actions.iter().find(|action| {
             matches!(action, GameActionCommand::InvokeAbility { ability_id, .. } if ability_id == "GA_Lacrimosa_Melee")
         });
-        assert_eq!(normal.map(GameActionCommand::timestamp_us), Some(time));
+        let paused: u64 = result
+            .report
+            .timer_pauses
+            .iter()
+            .flatten()
+            .map(|pause| pause.end_absolute_us - pause.start_absolute_us)
+            .sum();
+        assert_eq!(
+            normal.map(GameActionCommand::timestamp_us),
+            Some(world_time + paused),
+            "{wait}"
+        );
         assert!(result.report.hit_receipts.iter().any(|hit| {
             result
                 .report

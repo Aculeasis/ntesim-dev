@@ -73,7 +73,7 @@ sources.push([
   `options stop=victory crit=fixed;
 jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
 mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-target hp=100000000 def=0 resist%=0; active jiuyuan; jiuyuan skill; mint swap;`,
+target hp=100000000 def=0 resist%=0; active jiuyuan; jiuyuan skill; wait(0); mint swap;`,
 ]);
 for (const [fixture, original] of sources) {
   test(`Continuing source native/WASM/Studio Worker calibration: ${fixture}`, async () => {

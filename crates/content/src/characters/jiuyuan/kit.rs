@@ -55,15 +55,6 @@ impl ActionPolicy for Kit {
                 | crate::simulation::SourceActionWindow::Dash
         )
     }
-    fn redirect_deadline(
-        &self,
-        _actor: &ActorRuntime,
-        _ability: &str,
-        _command: usize,
-        _held: bool,
-    ) -> crate::characters::redirect_swap::Redirect {
-        crate::characters::redirect_swap::Redirect::Bound(None)
-    }
 }
 
 impl FieldPolicy for Kit {

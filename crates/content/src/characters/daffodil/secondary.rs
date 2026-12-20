@@ -67,15 +67,8 @@ pub(crate) fn committed(
     input: PlayerInput,
 ) -> Result<(), String> {
     if input == PlayerInput::Dash {
-        let back = ctx.request.dash_directions.get(&command)
-            == Some(&crate::simulation::GameDashDirection::Back);
-        let critical = matches!(
-            ctx.request.actions.get(command),
-            Some(GameActionCommand::PlayerInput {
-                critical_success: true,
-                ..
-            })
-        );
+        let back = ctx.request.is_back_dash(command);
+        let critical = ctx.request.is_critical_dash(command);
         super::clock::dodge(ctx, owner, command, back, critical)?;
     }
     Ok(())

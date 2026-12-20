@@ -90,7 +90,6 @@ fn handle_melee_chain(ctx: &mut CastContext<'_>, stage: usize) -> Result<(), Str
 fn handle_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.request.uses_source_timing() {
         ctx.set_primary_timing(timing::SKILL_CONTACT, timing::SKILL_RECOVERY)?;
-        ctx.actor.switch_action_locked_until_us = timing::at(ctx, timing::SKILL_RECOVERY)?;
         schedule_skill_callback(
             ctx,
             timing::SKILL_CADENZA,

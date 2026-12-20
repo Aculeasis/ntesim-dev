@@ -27,6 +27,10 @@ pub enum ClockDomain {
         context: PauseOwner,
         advance_during_active_stop: bool,
     },
+    /// A finite generation that continues independently of world pauses.
+    ContinuingAction {
+        context: PauseOwner,
+    },
     ReplayAction {
         context: PauseOwner,
     },
@@ -36,13 +40,24 @@ pub enum ClockDomain {
 }
 
 impl ClockDomain {
+    pub fn live_action_context(self) -> Option<PauseOwner> {
+        match self {
+            Self::Action { context, .. } | Self::ContinuingAction { context } => Some(context),
+            _ => None,
+        }
+    }
+
     fn progresses_during_cinematic(self, owner: PauseOwner) -> bool {
-        self == Self::Absolute || matches!(self, Self::Action { context, .. } if context == owner)
+        matches!(self, Self::Absolute | Self::ContinuingAction { .. })
+            || matches!(self, Self::Action { context, .. } if context == owner)
     }
 
     fn progresses_during_active_stop(self) -> bool {
         match self {
-            Self::Absolute | Self::ObjectLifetime | Self::ReplayAction { .. } => true,
+            Self::Absolute
+            | Self::ContinuingAction { .. }
+            | Self::ObjectLifetime
+            | Self::ReplayAction { .. } => true,
             Self::World => false,
             Self::Action {
                 advance_during_active_stop,
@@ -64,8 +79,7 @@ enum Cinematics {
 }
 
 /// The active restrictions that affect scheduler deadlines. Multiple active
-/// stops impose the same restriction. Two cinematic owners share no running
-/// domain except Absolute.
+/// stops impose the same restriction. Continuing actions run across all pauses.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ClockProgression {
     cinematics: Cinematics,
@@ -77,7 +91,10 @@ impl ClockProgression {
         let cinematic_allows = match self.cinematics {
             Cinematics::None => true,
             Cinematics::One(owner) => domain.progresses_during_cinematic(owner),
-            Cinematics::Overlapping => domain == ClockDomain::Absolute,
+            Cinematics::Overlapping => matches!(
+                domain,
+                ClockDomain::Absolute | ClockDomain::ContinuingAction { .. }
+            ),
         };
         cinematic_allows && (!self.active_stop || domain.progresses_during_active_stop())
     }
@@ -227,11 +244,20 @@ impl RuntimeModeClock {
             .or_insert(0);
     }
 
+    /// Preserve elapsed cast progress across a change in pause policy.
+    pub fn continue_action(&mut self, domain: ClockDomain) -> Option<ClockDomain> {
+        let ClockDomain::Action { context, .. } = domain else {
+            return None;
+        };
+        let elapsed = self.action_clocks.remove(&domain)?;
+        let next = ClockDomain::ContinuingAction { context };
+        self.action_clocks.insert(next, elapsed);
+        Some(next)
+    }
+
     pub fn remove_action(&mut self, context: PauseOwner) {
-        self.action_clocks.retain(|domain, _| {
-            !matches!(domain,
-            ClockDomain::Action { context: registered, .. } if *registered == context)
-        });
+        self.action_clocks
+            .retain(|domain, _| domain.live_action_context() != Some(context));
     }
 
     pub fn elapsed_us(&self, domain: ClockDomain) -> Option<u64> {
@@ -245,9 +271,9 @@ impl RuntimeModeClock {
             | ClockDomain::AutonomousActivity {
                 advance_during_active_stop: true,
             } => Some(self.object_us),
-            ClockDomain::Action { .. } | ClockDomain::ReplayAction { .. } => {
-                self.action_clocks.get(&domain).copied()
-            }
+            ClockDomain::Action { .. }
+            | ClockDomain::ContinuingAction { .. }
+            | ClockDomain::ReplayAction { .. } => self.action_clocks.get(&domain).copied(),
         }
     }
 

@@ -21,6 +21,7 @@ const RIDER_SLAM: &str = "GE_boss_13_act01_Dmg02_Steal_BP";
 const ACTIVATE_US: u64 = 250_000;
 const COOLDOWN_MARKER_US: u64 = 230_524;
 const EXIT_US: u64 = 1_066_667;
+const TOMATO_RETURN_US: u64 = 3_350_000;
 const RIDER_INPUT_US: u64 = ACTIVATE_US + 248_921;
 const RIDER_INPUT_END_US: u64 = ACTIVATE_US + 853_289;
 const RIDER_SPIN_END_US: u64 = ACTIVATE_US + 1_050_000;
@@ -120,7 +121,7 @@ impl Technique {
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
-    swap_at: Option<u64>,
+    return_at: Option<u64>,
     rider: Option<RiderSpin>,
 }
 
@@ -139,8 +140,8 @@ impl RiderSpin {
 
 impl State {
     pub(crate) fn pause_action(&mut self, from: u64, delta: u64) -> Result<(), String> {
-        if let Some(swap_at) = &mut self.swap_at {
-            future(swap_at, from, delta)?;
+        if let Some(return_at) = &mut self.return_at {
+            future(return_at, from, delta)?;
         }
         if let Some(spin) = &mut self.rider {
             future(&mut spin.input_at, from, delta)?;
@@ -241,7 +242,6 @@ pub(crate) fn recovery_override(actor: &ActorRuntime, ability: &str, now: u64) -
         return None;
     }
     match ability {
-        "switch_actor" => gift.swap_at,
         NORMAL => gift
             .rider
             .as_ref()
@@ -258,7 +258,8 @@ pub(crate) fn recovery_override(actor: &ActorRuntime, ability: &str, now: u64) -
 
 pub(crate) fn on_exit(actor: &mut ActorRuntime, now: u64) -> Result<(), String> {
     let state = actor.character.lacrimosa_mut()?;
-    if std::mem::take(&mut state.gift).swap_at.is_some() {
+    if let Some(return_at) = std::mem::take(&mut state.gift).return_at {
+        actor.switch_cooldown_until_us = actor.switch_cooldown_until_us.max(return_at);
         actor.locked_until_us = now;
     }
     Ok(())
@@ -268,13 +269,14 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     let packet = ctx
         .packet_metadata
         .map(|packet| packet.damage_effect_id.as_str());
+    let recovery_end = ctx.actor.locked_until_us;
     let gift = &mut ctx.actor.character.lacrimosa_mut()?.gift;
     *gift = State::default();
     if ctx.ability_id != SKILL {
         return Ok(false);
     }
     if packet == Some(RIDER_SLAM) {
-        gift.swap_at = Some(ctx.time_us);
+        gift.return_at = Some(recovery_end.saturating_sub(EXIT_US));
         ctx.scope_primary_capped_aoe_group(RIDER_SLAM, super::TARGET_CAP)?;
         return Ok(true);
     }
@@ -289,7 +291,11 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
             .checked_add(offset)
             .ok_or("Devilish Gift deadline overflow")
     };
-    gift.swap_at = Some(at(ACTIVATE_US)?);
+    gift.return_at = Some(at(if profile.packet == TOMATO {
+        TOMATO_RETURN_US
+    } else {
+        ACTIVATE_US + profile.montage_us
+    })?);
     if profile.packet == RIDER {
         gift.rider = Some(RiderSpin {
             input_at: at(RIDER_INPUT_US)?,

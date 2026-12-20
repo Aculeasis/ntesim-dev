@@ -1,5 +1,5 @@
 use crate::runtime_api::CallbackContext;
-use crate::simulation::{GameActionCommand, GameScenarioRequest, PlayerInput, state::ActorRuntime};
+use crate::simulation::{GameScenarioRequest, state::ActorRuntime};
 
 use super::skill::State;
 
@@ -103,14 +103,7 @@ pub(crate) fn committed_dash(
 ) -> Result<(), String> {
     let now = ctx.state.current_time_us;
     let actor = &mut ctx.state.actors[actor_index];
-    let critical = matches!(
-        ctx.request.actions.get(command_index),
-        Some(GameActionCommand::PlayerInput {
-            input: PlayerInput::Dash,
-            critical_success: true,
-            ..
-        })
-    );
+    let critical = ctx.request.is_critical_dash(command_index);
     let state = actor.character.skia_mut()?;
     if !ctx.request.uses_source_timing() {
         return Ok(());

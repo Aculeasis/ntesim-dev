@@ -348,17 +348,8 @@ pub(crate) trait ActionPolicy {
     fn supports_hp_packet(&self, _ability_id: &str, _effect_id: &str) -> bool {
         false
     }
-    fn redirect_overrides_switch(&self) -> bool {
+    fn owns_skill_switch(&self, _actor: &ActorRuntime, _command: usize, _held: bool) -> bool {
         false
-    }
-    fn redirect_deadline(
-        &self,
-        _actor: &ActorRuntime,
-        _ability: &str,
-        _command: usize,
-        _held: bool,
-    ) -> crate::characters::redirect_swap::Redirect {
-        crate::characters::redirect_swap::Redirect::Query
     }
 }
 

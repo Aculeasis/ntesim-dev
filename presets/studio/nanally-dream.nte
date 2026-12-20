@@ -42,6 +42,7 @@ while 1 {
     zero swap;
     if .zero.burst.ready { zero burst; }
     if .zero.skill.ready { zero skill; }
+    delay(300ms);
     nanally swap;
     next_support = .time + 12;
   }

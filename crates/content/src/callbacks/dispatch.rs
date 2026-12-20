@@ -185,6 +185,10 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         ContentEvent::AdlerSkillMarker(marker) => {
             crate::characters::adler::skill::apply_marker(ctx, marker)
         }
+        ContentEvent::BaicangSkillFlight {
+            actor_index,
+            command_index,
+        } => crate::characters::baicang::clock::skill_flight(ctx, actor_index, command_index),
         event @ (ContentEvent::BaicangFadiaCheck { .. }
         | ContentEvent::BaicangHitstop { .. }
         | ContentEvent::BaicangWordSilenceA1 { .. }

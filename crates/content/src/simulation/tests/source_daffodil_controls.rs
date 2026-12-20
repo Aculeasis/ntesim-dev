@@ -24,11 +24,13 @@ fn redirect_swap_keeps_daffodil_skill_off_field_until_actual_interruption() {
     );
     let result = run(&script);
     completed(&result);
-    assert_eq!(result.occurrences[1].started_us, 288_606);
+    assert_eq!(result.occurrences[1].started_us, 0);
     let trace = &result.report.trace;
-    assert!(trace.iter().any(|e| e.event_kind == "switch_actor"
-        && e.time_us == 1_188_606
-        && e.to_actor == Some(0)));
+    assert!(
+        trace.iter().any(|e| e.event_kind == "switch_actor"
+            && e.time_us == 900_000
+            && e.to_actor == Some(0))
+    );
     let casts: Vec<_> = result
         .report
         .hit_receipts
@@ -66,6 +68,74 @@ fn redirect_swap_keeps_daffodil_skill_off_field_until_actual_interruption() {
             .count(),
         4
     );
+}
+
+#[test]
+fn returning_during_resonance_keeps_the_same_skill_open_for_another_switch() {
+    let result = run("options stop=victory crit=fixed;
+        daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        target hp=1000000000 def=0 resist%=0; active daffodil;
+        daffodil skill; delay(50ms); lacrimosa swap; delay(900ms);
+        daffodil swap; zero swap; wait(2s);");
+    completed(&result);
+    let switches = result
+        .report
+        .trace
+        .iter()
+        .filter(|event| event.event_kind == "switch_actor")
+        .map(|event| (event.time_us, event.to_actor.unwrap()))
+        .collect::<Vec<_>>();
+    assert_eq!(switches, [(50_000, 1), (950_000, 0), (950_000, 2)]);
+    let remaining = result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.command_index == Some(0) && hit.time_us > 950_000)
+        .map(|hit| hit.time_us)
+        .collect::<Vec<_>>();
+    assert_eq!(remaining, [1_000_193, 1_105_589]);
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn resonance_keeps_cast_progress_but_not_world_cooldown_during_elyms_pauses() {
+    for (setup, action) in [
+        ("active daffodil;", "burst"),
+        (
+            "active elyms; elyms skill; daffodil swap; wait(2s);",
+            "skill",
+        ),
+    ] {
+        let result = run(&format!(
+            "options stop=victory crit=fixed;
+            daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            elyms char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+            target hp=1000000000 def=0 resist%=0;
+            {setup} let start = .time; daffodil skill; delay(267ms); elyms swap; elyms {action}; wait(2s);
+            if .daffodil.skill.cd + .time - start != 16.182290 {{ let failure = 1/0; }}"
+        ));
+        completed(&result);
+        let pauses = result.report.timer_pauses.as_ref().unwrap();
+        assert_eq!(pauses.len(), 1);
+        let cast = pauses[0].start_absolute_us - 267_000;
+        let hits: Vec<_> = result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|h| h.actor_index == 0)
+            .map(|h| h.time_us - cast)
+            .collect();
+        assert_eq!(
+            hits,
+            [
+                196_675, 331_903, 670_029, 749_890, 832_625, 916_519, 1_000_193, 1_105_589
+            ]
+        );
+        assert!(cast + hits[7] < pauses[0].end_absolute_us);
+        super::assert_native_replay(&result);
+    }
 }
 
 #[test]

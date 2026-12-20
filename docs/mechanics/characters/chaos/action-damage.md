@@ -58,7 +58,7 @@ Use the [normal, Skill and Burst profiles](../../../../crates/content/src/charac
 
 ### Direct switch
 
-The saved October Retribution montage and its `StartLimitChangePlayer` section produce the 4.944578 s switch lock from cast start. Onslaught inherits `StartLimitChangePlayer` from `GA_QTEBase`, and its `BP_CantChangePlayerNS` extends through .875734 s of montage progress. This is a lower bound before the existing 1.376352 s completion fallback. The earliest direct swap after Normal 1–5 in either form, Appear, Verdict and Settlement, Dodge and Riposte, landing, or Doubtmark remains unresolved. The model uses each action's ordinary completion.
+The saved October Retribution montage and its `StartLimitChangePlayer` section produce the 4.944578 s switch lock from cast start. Onslaught inherits `StartLimitChangePlayer` from `GA_QTEBase`, and its `BP_CantChangePlayerNS` extends through .875734 s of montage progress. This is a lower bound before the existing 1.376352 s completion fallback. The earliest direct swap after Normal 1–5 in either form, Appear, Verdict and Settlement, Dodge and Riposte, or landing remains unresolved. These actions use ordinary completion. Doubtmark follows the [shared Skill switch rule](../../shared/action-timing.md#redirect-skill-swaps).
 
 Chaos's modeled hits use the originating ability's montage events. Field exit clears pending requests from the retired action. Landed packets, committed costs and cooldowns, existing Warrant, the Remora listener and Dread Echo's world-clock phase survive exit. Dread Echo grants Crime only on its eligible on-field ticks. The ordinary `GA_Chaos071_Appear` and its parry section use separate client entry conditions. The modeled Appear Normal follows qualified Onslaught.
 

@@ -777,6 +777,15 @@ impl crate::characters::OwnerState for Box<State> {
         }
     }
 
+    fn advance_skill_marker(
+        &mut self,
+        skill: crate::characters::redirect_swap::ContinuingSkill<'_>,
+    ) {
+        if let Some(ready) = skill.advance_marker("GA_Akane_Skill", PARAMETERS.skill_cooldown_us) {
+            self.rhythm_wave_ready_at_us = ready;
+        }
+    }
+
     fn pause_owner_timers(
         &mut self,
         from: u64,

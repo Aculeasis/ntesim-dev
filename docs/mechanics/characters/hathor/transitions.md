@@ -97,11 +97,7 @@ an authored Plunge input gate.
 
 Direct swap uses the explicit `BP_CantChangePlayerNS` durations for QTE and
 Burst and the Branch rule below. Normal, AppearMelee, Dodge, Riposte and ordinary
-Plunge keep the selected completion fallback. The provisional Tap switch coordinate is 1057816 µs. ShortEnd and PowerEnd use
-the modeled hold release plus 766680 and 1833415 µs respectively. Cyclone 1–3 use
-1582164, 1833353 and 1248400 µs. Each value comes from the variant's Jump marker
-and projects through the original cast clock. Native switch timing remains unresolved. Switch cooldown and
-cinematic release remain separate from these owner coordinates.
+Plunge keep the selected completion fallback. Tap and Cyclone follow the [shared Skill switch rule](../../shared/action-timing.md#redirect-skill-swaps). Held variants require release.
 
 ### Incoming damage windows
 

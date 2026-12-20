@@ -23,7 +23,7 @@ pub(crate) fn on_jump(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
     owner: usize,
 ) -> Result<(), String> {
-    super::clock::exit(ctx, owner)?;
+    super::clock::exit(ctx, owner, false)?;
     let state = ctx.state.actors[owner].character.chaos_mut()?;
     state.normal_stage = 0;
     state.normal_started_us = None;

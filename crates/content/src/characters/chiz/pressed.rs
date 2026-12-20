@@ -2,7 +2,7 @@
 use crate::runtime_api::{
     ActorHitContext, CallbackContext, CastContext, DamageContext, HitModifiers,
 };
-use crate::simulation::timer_queue::EventQueue as BinaryHeap;
+use crate::simulation::timer_queue::EventQueue;
 use crate::simulation::{
     ExactFraction, GameActorConfig, GameScenarioRequest,
     events::{GameEventData, ScheduledGameEvent},
@@ -146,7 +146,7 @@ pub(crate) fn initialize_combat(ctx: &mut CallbackContext<'_>, owner: usize) -> 
 }
 
 pub(super) fn enqueue(
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     sequence: &mut u64,
     time: u64,
     event: super::events::Event,
@@ -170,7 +170,7 @@ fn arm_refill(
     state: &mut State,
     owner: usize,
     now: u64,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     sequence: &mut u64,
 ) -> Result<(), String> {
     if state.next_refill.is_some() || state.stocks.current() == 3 {
@@ -234,7 +234,7 @@ fn project(
     actor: &mut ActorRuntime,
     owner: usize,
     command: usize,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     now: u64,
 ) -> Result<(), String> {
     let state = actor
@@ -300,10 +300,18 @@ fn project(
 }
 
 pub(crate) fn reset(actor: &mut ActorRuntime) -> Result<(), String> {
+    reset_chain(actor, false)
+}
+
+fn reset_chain(actor: &mut ActorRuntime, continue_redirect: bool) -> Result<(), String> {
     if let Some(state) = &mut actor.character.chiz_mut()?.pressed {
         state.stage = 0;
         state.combo_ready = None;
-        state.active = None;
+        // Field exit restarts the chain. The continuing tap still owns contact
+        // pauses and the gates for inputs on a return before recovery.
+        if !continue_redirect {
+            state.active = None;
+        }
     }
     Ok(())
 }
@@ -712,8 +720,12 @@ pub(crate) fn damage(
     Ok(modifiers)
 }
 
-pub(crate) fn exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
-    reset(&mut ctx.state.actors[owner])?;
+pub(crate) fn exit(
+    ctx: &mut CallbackContext<'_>,
+    owner: usize,
+    continue_redirect: bool,
+) -> Result<(), String> {
+    reset_chain(&mut ctx.state.actors[owner], continue_redirect)?;
     if ctx.state.actors[owner].hp != 0 {
         return Ok(());
     }
@@ -784,19 +796,16 @@ pub(super) fn input_gate(actor: &ActorRuntime, input: &str) -> Option<u64> {
         (Kind::Half, "jump") => 659_934,
         (Kind::Full, "jump") => 1_164_855,
         (Kind::HeldFull, "jump") => 1_327_248,
-        (Kind::No, crate::characters::redirect_swap::INPUT) => 714_457,
-        (Kind::Half, crate::characters::redirect_swap::INPUT) => 659_934,
-        (Kind::Full, crate::characters::redirect_swap::INPUT) => 1_164_855,
         _ => return None,
     };
     deadline(action, action.owner, progress).ok()
 }
 
-fn remove_montage(queue: &mut BinaryHeap, action: &Action) {
+fn remove_montage(queue: &mut EventQueue, action: &Action) {
     queue.retain(|event|!matches!(&event.data,GameEventData::HitDelivery {metadata,..} if metadata.binding.energy_group_id.as_ref().is_some_and(|group|action.groups.contains_key(group))));
 }
 
-fn cancel_active_montage(actor: &ActorRuntime, queue: &mut BinaryHeap) {
+fn cancel_active_montage(actor: &ActorRuntime, queue: &mut EventQueue) {
     if let crate::characters::RuntimeState::Chiz(state) = &actor.character
         && let Some(pressed) = &state.pressed
         && let Some(action) = pressed
@@ -815,7 +824,7 @@ pub(super) fn mark_jump(actor: &mut ActorRuntime) -> Result<(), String> {
     Ok(())
 }
 
-pub(super) fn commit_jump(actor: &mut ActorRuntime, queue: &mut BinaryHeap) -> Result<(), String> {
+pub(super) fn commit_jump(actor: &mut ActorRuntime, queue: &mut EventQueue) -> Result<(), String> {
     if let Some(state) = &mut actor.character.chiz_mut()?.pressed
         && let Some(command) = state.jump_cancel.take()
         && let Some(action) = state.actions.get(&command)

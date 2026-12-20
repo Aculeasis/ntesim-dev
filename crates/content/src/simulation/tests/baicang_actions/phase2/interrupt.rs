@@ -32,6 +32,28 @@ fn pre_actor_skill_interrupt_cancels_damage_and_uses_three_second_cancel_cooldow
 }
 
 #[test]
+fn baicang_off_field_interrupt_respects_the_skill_emission_boundary() {
+    use crate::simulation::tests::support::{assert_completed_source, run_exported_source};
+
+    for (time, hits, cooldown) in [(18_069, 0, 3_018_069), (18_070, 1, 14_000_000)] {
+        let run = run_exported_source(&format!(
+            "options stop=victory crit=fixed;
+            baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            target hp=1000000000 def=0 resist%=0;
+            interrupt baicang at={time}us;
+            active baicang; baicang skill; mint swap; wait(2s);"
+        ));
+        assert_completed_source(&run);
+        assert_eq!(run.request.actions[1].timestamp_us(), 0);
+        let receipt = &run.report.interrupt_receipts[0];
+        assert_eq!(receipt.interrupted_command_index, Some(0));
+        assert_eq!(receipt.skill_cooldown_after_us, Some(cooldown));
+        assert_eq!(run.report.hit_receipts.len(), hits);
+    }
+}
+
+#[test]
 fn an_emitted_skill_actor_survives_interrupt_and_keeps_its_full_cooldown() {
     for time in [18_070, 100_000] {
         let mut req = scenario(time);

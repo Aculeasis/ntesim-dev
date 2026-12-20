@@ -54,8 +54,8 @@ fn haniel_harmony_counts_direct_attacks_across_ability_rows_and_ignores_automati
         ),
         (
             "hathor",
-            "hathor skill[hold=5s]; haniel skill; hathor burst; hathor skill:3;",
-            15_784_159,
+            "hathor skill[hold=5s]; haniel skill; delay(700ms); hathor burst; hathor skill:3;",
+            12_495_294,
             None,
         ),
         (
@@ -81,7 +81,7 @@ fn haniel_harmony_counts_direct_attacks_across_ability_rows_and_ignores_automati
             "jiuyuan",
             // N5 plants a Pact. Its ticks must not produce another Ensemble during the wait.
             "haniel skill; jiuyuan attack:5;",
-            3_745_617,
+            2_516_559,
             None,
         ),
     ] {
@@ -127,7 +127,7 @@ fn haniel_replayed_hootie_counts_katana_once_during_time_stop() {
          haniel char lvl=80/80 awakening=[1,2] talent=8,8,8 qte=8;
          target hp=1000000000 def=1080 resist%=0.2;
          active hotori; hotori skill; wait_until(2); haniel swap; haniel skill;
-         hotori swap; wait_until(26); hotori burst; hotori attack:2;
+         delay(700ms); hotori swap; wait_until(26); hotori burst; hotori attack:2;
          if .haniel.res.harmony == 1 { hotori attack; } wait(60);",
     );
     assert!(result.report.hit_receipts.iter().any(|hit| {

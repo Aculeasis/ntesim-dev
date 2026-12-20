@@ -38,6 +38,7 @@ while 1 {
     daffodil swap;
     if .daffodil.burst.ready { daffodil burst; }
     if .daffodil.skill.ready { daffodil skill; }
+    delay(500ms);
     lacrimosa swap;
     next_support = .time + 12;
   }
@@ -47,8 +48,11 @@ while 1 {
     # Switch during the cast only when Sakiri has an action or an earned entry.
     if .sakiri.skill.ready || .sakiri.burst.ready || .sakiri.support.ready {
       sakiri swap;
-      if .sakiri.burst.ready { sakiri burst; }
+      let use_burst = .sakiri.burst.ready;
+      if use_burst { sakiri burst; }
       if .sakiri.skill.ready { sakiri skill; }
+      # Tomato Devil returns at 3.35s including the two 200ms switches.
+      if !use_burst { delay(2950ms); }
     }
   }
   lacrimosa attack;

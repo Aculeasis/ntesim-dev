@@ -72,20 +72,6 @@ impl ActionPolicy for Kit {
             timing.cooldown_us = 16_000_000;
         }
     }
-    fn redirect_deadline(
-        &self,
-        actor: &ActorRuntime,
-        ability: &str,
-        _command: usize,
-        _held: bool,
-    ) -> crate::characters::redirect_swap::Redirect {
-        use crate::characters::redirect_swap::Redirect;
-        if matches!(ability, "GA_Sagiri_Skill" | "GA_Sagiri_Skill2") {
-            Redirect::Bound(super::timing::skill_swap_deadline(actor))
-        } else {
-            Redirect::Query
-        }
-    }
 }
 
 impl FieldPolicy for Kit {
@@ -113,9 +99,12 @@ impl FieldPolicy for Kit {
         _owner: usize,
         _queue: &mut crate::simulation::timer_queue::EventQueue,
         _now: u64,
-        _continue_redirect: bool,
+        continue_redirect: bool,
     ) -> Result<(), String> {
-        super::timing::clear(runtime)
+        if !continue_redirect {
+            super::timing::clear(runtime)?;
+        }
+        Ok(())
     }
 }
 

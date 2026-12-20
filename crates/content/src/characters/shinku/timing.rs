@@ -117,6 +117,7 @@ impl Montage {
             Self::Normal {
                 stage, rage: true, ..
             } => Some([334_167, 358_173, 899_877, 483_600, 783_342][stage]),
+            Self::Skill { .. } if ability == "switch_actor" => None,
             Self::Skill { rage: false } => Some(849_971),
             Self::Skill { rage: true } => Some(816_811),
             // BP_CantChangePlayerNS extends through both Judgment montages.
@@ -150,15 +151,4 @@ pub(crate) fn recovery_lock(actor: &ActorRuntime, ability: &str, now: u64) -> Op
         _ => return None,
     };
     Some(deadline)
-}
-
-pub(crate) fn skill_swap_deadline(actor: &ActorRuntime) -> Option<u64> {
-    let action = actor.character.shinku().ok()?.action?;
-    let Montage::Skill { rage } = action.montage else {
-        return None;
-    };
-    let swap_us = if rage { 816_811 } else { 849_972 };
-    actor
-        .locked_until_us
-        .checked_sub(action.montage.recovery().saturating_sub(swap_us))
 }

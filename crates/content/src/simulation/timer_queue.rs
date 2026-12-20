@@ -1,7 +1,7 @@
 //! Clock-indexed semantic deadlines. Frozen domains do not participate in the
 //! absolute scheduler until a real lifecycle transition resumes their clock.
 use super::events::{GameEventData, ScheduledGameEvent};
-use ntesim_core::kernel::timing::{ClockDomain, ClockProgression, RuntimeModeClock};
+use ntesim_core::kernel::timing::{ClockDomain, ClockProgression, PauseOwner, RuntimeModeClock};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BinaryHeap};
 
@@ -102,11 +102,11 @@ pub(crate) struct EventQueue {
     policy: ClockProgression,
     next_head: Cell<Option<Option<(usize, EventHead)>>>,
     detached_domains: BTreeMap<u64, ClockDomain>,
-    active_stop_actions: std::collections::BTreeSet<ntesim_core::kernel::timing::PauseOwner>,
-    mode_contexts: BTreeMap<(usize, u64), ntesim_core::kernel::timing::PauseOwner>,
+    action_domains: BTreeMap<PauseOwner, ClockDomain>,
+    mode_contexts: BTreeMap<(usize, u64), PauseOwner>,
     bud_stop_exception: bool,
-    replay_context: Option<ntesim_core::kernel::timing::PauseOwner>,
-    event_replay_context: Option<ntesim_core::kernel::timing::PauseOwner>,
+    replay_context: Option<PauseOwner>,
+    event_replay_context: Option<PauseOwner>,
 }
 
 impl Default for EventQueue {
@@ -118,7 +118,7 @@ impl Default for EventQueue {
             policy: ClockProgression::default(),
             next_head: Cell::new(None),
             detached_domains: BTreeMap::new(),
-            active_stop_actions: Default::default(),
+            action_domains: Default::default(),
             mode_contexts: Default::default(),
             bud_stop_exception: false,
             replay_context: None,
@@ -202,10 +202,7 @@ impl EventQueue {
             playback,
         }
     }
-    pub(crate) fn begin_replay(
-        &mut self,
-        context: ntesim_core::kernel::timing::PauseOwner,
-    ) -> Result<(), String> {
+    pub(crate) fn begin_replay(&mut self, context: PauseOwner) -> Result<(), String> {
         if self.replay_context.replace(context).is_some() {
             return Err("recursive replay timer context".into());
         }
@@ -217,25 +214,33 @@ impl EventQueue {
     pub(crate) fn end_event(&mut self) {
         self.event_replay_context = None;
     }
-    pub(crate) fn event_replay(&self) -> Option<ntesim_core::kernel::timing::PauseOwner> {
+    pub(crate) fn event_replay(&self) -> Option<PauseOwner> {
         self.event_replay_context
     }
-    pub(crate) fn has_replay(&self, context: ntesim_core::kernel::timing::PauseOwner) -> bool {
+    pub(crate) fn has_replay(&self, context: PauseOwner) -> bool {
         self.domains.iter().any(|queue| {
             queue.domain == ClockDomain::ReplayAction { context } && !queue.events.is_empty()
         })
     }
-    pub(crate) fn cancel_action(
-        &mut self,
-        context: ntesim_core::kernel::timing::PauseOwner,
-    ) -> usize {
+    pub(crate) fn cancel_action(&mut self, context: PauseOwner) -> usize {
         self.next_head.set(None);
         let mut cancelled = 0;
         self.domains.retain(|queue| {
-            if matches!(queue.domain, ClockDomain::Action { context: owner, .. } | ClockDomain::ReplayAction { context: owner } if owner == context) {
-                cancelled += queue.events.iter().filter(|event| matches!(event.event.data, GameEventData::HitDelivery { .. })).count();
-                false
-            } else { true }
+            let owner = match queue.domain {
+                ClockDomain::Action { context, .. }
+                | ClockDomain::ContinuingAction { context }
+                | ClockDomain::ReplayAction { context } => context,
+                _ => return true,
+            };
+            if owner != context {
+                return true;
+            }
+            cancelled += queue
+                .events
+                .iter()
+                .filter(|event| matches!(event.event.data, GameEventData::HitDelivery { .. }))
+                .count();
+            false
         });
         cancelled
     }
@@ -281,11 +286,7 @@ impl EventQueue {
             self.push(event);
         }
     }
-    pub(crate) fn bind_mode(
-        &mut self,
-        generation: u64,
-        context: ntesim_core::kernel::timing::PauseOwner,
-    ) {
+    pub(crate) fn bind_mode(&mut self, generation: u64, context: PauseOwner) {
         let target = (context.owner, generation);
         self.mode_contexts.insert(target, context);
         // Mode setup schedules its finite callbacks before admission commits.
@@ -302,10 +303,7 @@ impl EventQueue {
     pub(crate) fn push_on(&mut self, mut domain: ClockDomain, mut event: ScheduledGameEvent) {
         self.next_head.set(None);
         if let ClockDomain::Action { context, .. } = domain {
-            domain = ClockDomain::Action {
-                context,
-                advance_during_active_stop: self.active_stop_actions.contains(&context),
-            };
+            domain = self.action_domains.get(&context).copied().unwrap_or(domain);
         }
         let index = match self
             .domains
@@ -335,20 +333,31 @@ impl EventQueue {
             payload_pause_offset: self.now_us - queue.elapsed_us,
         });
     }
-    pub(crate) fn allow_active_stop(&mut self, context: ntesim_core::kernel::timing::PauseOwner) {
-        if !self.active_stop_actions.insert(context) {
+    pub(crate) fn bind_action(&mut self, domain: ClockDomain) {
+        let context = match domain {
+            ClockDomain::Action {
+                context,
+                advance_during_active_stop: true,
+            }
+            | ClockDomain::ContinuingAction { context } => context,
+            _ => return,
+        };
+        let old = self
+            .action_domains
+            .insert(context, domain)
+            .unwrap_or(ClockDomain::Action {
+                context,
+                advance_during_active_stop: false,
+            });
+        if old == domain {
             return;
         }
-        let old = ClockDomain::Action {
-            context,
-            advance_during_active_stop: false,
-        };
         if let Some(index) = self.domains.iter().position(|queue| queue.domain == old) {
             let queue = self.domains.remove(index);
             self.next_head.set(None);
             for event in queue.events {
                 self.push_on(
-                    old,
+                    domain,
                     Self::project_owned(self.now_us, queue.elapsed_us, event),
                 );
             }
@@ -657,7 +666,6 @@ mod tests {
     use super::*;
     use crate::callbacks::ContentEvent;
     use ntesim_core::execution::CausalPriority;
-    use ntesim_core::kernel::timing::{PauseOwner, RuntimeModeClock};
 
     #[test]
     fn pruning_an_empty_domain_preserves_the_next_replay() {
@@ -751,7 +759,10 @@ mod tests {
             owner: 0,
             generation: 5,
         };
-        queue.allow_active_stop(hotori_ctx);
+        queue.bind_action(ClockDomain::Action {
+            context: hotori_ctx,
+            advance_during_active_stop: true,
+        });
         queue.bind_mode(1, hotori_ctx);
 
         let mut clock = RuntimeModeClock::default();

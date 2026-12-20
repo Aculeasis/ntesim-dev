@@ -1,6 +1,6 @@
 //! Finite owner montage. Cooldowns, form expiry and launched DoTs use real time.
 use crate::runtime_api::{ActorHitContext, CastContext};
-use crate::simulation::timer_queue::EventQueue as BinaryHeap;
+use crate::simulation::timer_queue::EventQueue;
 use crate::simulation::{
     events::{GameEventData, ScheduledGameEvent},
     state::ActorRuntime,
@@ -70,7 +70,7 @@ fn belongs(event: &ScheduledGameEvent, action: &Action) -> bool {
 fn project(
     clock: &Clock,
     actor: &mut ActorRuntime,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     now: u64,
     fresh: bool,
     buffs: &mut ntesim_core::buffs::dispatch::BuffManager,
@@ -173,15 +173,8 @@ pub(crate) fn dodge(
         .take()
         .unwrap_or_default();
     clock.lag.retain_after(now);
-    let back = ctx.request.dash_directions.get(&command)
-        == Some(&crate::simulation::GameDashDirection::Back);
-    let critical = matches!(
-        ctx.request.actions.get(command),
-        Some(crate::simulation::GameActionCommand::PlayerInput {
-            critical_success: true,
-            ..
-        })
-    );
+    let back = ctx.request.is_back_dash(command);
+    let critical = ctx.request.is_critical_dash(command);
     clock.active = Some(Action {
         command,
         owner,
@@ -198,7 +191,7 @@ pub(crate) fn dodge(
 }
 pub(crate) fn stop(
     actor: &mut ActorRuntime,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     buffs: &mut ntesim_core::buffs::dispatch::BuffManager,
     now: u64,
 ) -> Result<(), String> {
@@ -278,11 +271,6 @@ pub(crate) fn recovery(
             Kind::Skill(super::forms::Variant::Entry(false)) => 737_301,
             Kind::Skill(super::forms::Variant::Entry(true)) => 748_330,
             _ => super::profile::jump(action.kind),
-        },
-        crate::characters::redirect_swap::INPUT => match action.kind {
-            Kind::Skill(super::forms::Variant::Entry(false)) => 737_301,
-            Kind::Skill(super::forms::Variant::Entry(true)) => 748_330,
-            _ => return None,
         },
         "dash" => super::profile::movement(action.kind),
         _ => super::profile::recovery(action.kind),

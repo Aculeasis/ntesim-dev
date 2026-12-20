@@ -24,6 +24,42 @@ pub(super) fn chain(req: &mut GameScenarioRequest, time: u64) {
 use crate::simulation::tests::support::run_json as run;
 
 #[test]
+fn chiz_early_return_keeps_contact_pauses_and_input_gates_but_restarts_at_no_grain() {
+    for (input, gate) in [
+        ("attack", 1_279_881),
+        ("jump", 1_074_457),
+        ("skill", 954_108),
+    ] {
+        let run = super::support::run_completed_source(&format!(
+            "options stop=victory crit=fixed;
+            chiz char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            elyms char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            target hp=100000000 def=0 resist%=0; active chiz;
+            chiz skill; elyms swap; delay(900ms); chiz {input}; wait(2s);"
+        ));
+        assert_eq!(run.request.actions[2].timestamp_us(), 900_000);
+        assert_eq!(run.request.actions[3].timestamp_us(), gate, "{input}");
+        if input == "skill" {
+            let hit = run
+                .report
+                .hit_receipts
+                .iter()
+                .find(|h| h.command_index == Some(3))
+                .unwrap();
+            assert_eq!(
+                run.report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id,
+                "GE_Player_Chiichan073_Skill1_1Damage"
+            );
+        }
+        super::assert_native_replay(&run);
+    }
+}
+
+#[test]
 fn chiz_three_pressed_stages_keep_native_clocks_channels_and_two_continuing_stock_cycles() {
     for targets in [1, 3] {
         let mut req = request(targets);

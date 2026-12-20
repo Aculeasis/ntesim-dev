@@ -162,19 +162,6 @@ impl ActionPolicy for Kit {
             _ => {}
         }
     }
-    fn redirect_overrides_switch(&self) -> bool {
-        true
-    }
-    fn redirect_deadline(
-        &self,
-        actor: &ActorRuntime,
-        _ability: &str,
-        _command: usize,
-        _held: bool,
-    ) -> crate::characters::redirect_swap::Redirect {
-        // The previous Skill override is a Move fallback, not an independent switch binding.
-        crate::characters::redirect_swap::Redirect::Bound(super::timing::skill_swap_deadline(actor))
-    }
 }
 
 impl FieldPolicy for Kit {
@@ -192,9 +179,9 @@ impl FieldPolicy for Kit {
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,
         actor: usize,
-        _continue_redirect: bool,
+        continue_redirect: bool,
     ) -> Result<(), String> {
-        super::passive::on_field_exit(ctx, actor)
+        super::passive::on_field_exit(ctx, actor, continue_redirect)
     }
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         if let Ok(state) = actor.character.shinku_mut() {

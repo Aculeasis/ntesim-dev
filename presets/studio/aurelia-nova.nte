@@ -34,8 +34,10 @@ let next_nova = 0;
 while 1 {
   if .time >= next_support && (.haniel.burst.ready || .haniel.skill.ready) {
     haniel swap;
-    if .haniel.burst.ready { haniel burst; }
+    let use_burst = .haniel.burst.ready;
+    if use_burst { haniel burst; }
     if .haniel.skill.ready { haniel skill; }
+    if !use_burst { delay(700ms); }
     aurelia swap;
     next_support = .time + 12;
   }
@@ -43,8 +45,10 @@ while 1 {
     # Aurelia's Cycle starts Nova; its delayed hits and both stat drains can settle off field.
     daffodil swap;
     next_nova = .time + 6;
-    if .daffodil.burst.ready { daffodil burst; }
+    let use_burst = .daffodil.burst.ready;
+    if use_burst { daffodil burst; }
     if .daffodil.skill.ready { daffodil skill; }
+    if !use_burst { delay(700ms); }
     # Take a short Break pass with Fadia when her Burst is funded.
     if .fadia.burst.ready {
       fadia swap;

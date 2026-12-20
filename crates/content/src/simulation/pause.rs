@@ -1,8 +1,8 @@
 //! Generation-owned cinematic pause transitions on the shared runtime clock.
 use super::events::{GameEventData, ScheduledGameEvent};
 use super::state::GameSimulatorState;
-use crate::simulation::timer_queue::EventQueue as BinaryHeap;
-use ntesim_core::kernel::timing::{ModePauseKind, PauseOwner};
+use crate::simulation::timer_queue::EventQueue;
+use ntesim_core::kernel::timing::{ClockDomain, ModePauseKind, PauseOwner};
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct CinematicCast {
@@ -13,7 +13,7 @@ pub(crate) struct CinematicCast {
 
 pub(crate) fn cancel_cinematic(
     state: &mut GameSimulatorState,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     actor: usize,
     command: Option<usize>,
 ) -> Result<(), String> {
@@ -30,10 +30,44 @@ pub(crate) fn cancel_cinematic(
     Ok(())
 }
 
+pub(crate) fn leave_field(
+    state: &mut GameSimulatorState,
+    queue: &mut EventQueue,
+    actor: usize,
+    continuing: bool,
+) -> Result<(), String> {
+    let runtime = &mut state.actors[actor];
+    if continuing {
+        // A second departure can still belong to the same cast.
+        let context = runtime
+            .action_clock
+            .and_then(ClockDomain::live_action_context)
+            .ok_or("Continuing Skill has no action clock")?;
+        if context.owner != actor
+            || runtime.redirect_cast.map(|index| index as u64) != Some(context.generation)
+        {
+            return Err("Continuing Skill generation mismatch".into());
+        }
+        if let Some(domain @ ClockDomain::Action { .. }) = runtime.action_clock {
+            let continuing = state
+                .mode_clock
+                .continue_action(domain)
+                .ok_or("Missing Skill clock at field transfer")?;
+            runtime.action_clock = Some(continuing);
+            queue.bind_action(continuing);
+        }
+    } else {
+        runtime.redirect_cast = None;
+        runtime.last_action_start_us = state.current_time_us;
+    }
+    cancel_cinematic(state, queue, actor, None)?;
+    queue.sync(&state.mode_clock)
+}
+
 pub(crate) fn committed(
     state: &mut GameSimulatorState,
     request: &super::GameScenarioRequest,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     sequence: &mut u64,
     actor: usize,
     command: usize,
@@ -54,22 +88,22 @@ pub(crate) fn committed(
     let (active_stop, mode_generation) = kit.map_or((false, None), |kit| {
         kit.action_stop_policy(&state.actors[actor], is_ultimate, state.current_time_us)
     });
-    if let Some(ntesim_core::kernel::timing::ClockDomain::Action { context, .. }) =
-        state.actors[actor].action_clock
+    if let Some(previous) = state.actors[actor]
+        .action_clock
+        .and_then(ClockDomain::live_action_context)
     {
-        state.mode_clock.remove_action(context);
+        state.mode_clock.remove_action(previous);
     }
-    if active_stop {
-        queue.allow_active_stop(context);
-    }
+    state.mode_clock.register_action(context, active_stop);
+    let domain = ClockDomain::Action {
+        context,
+        advance_during_active_stop: active_stop,
+    };
+    state.actors[actor].action_clock = Some(domain);
+    queue.bind_action(domain);
     if let Some(generation) = mode_generation {
         queue.bind_mode(generation, context);
     }
-    state.mode_clock.register_action(context, active_stop);
-    state.actors[actor].action_clock = Some(ntesim_core::kernel::timing::ClockDomain::Action {
-        context,
-        advance_during_active_stop: active_stop,
-    });
     state.actors[actor].redirect_cast =
         (primary_slot == Some(super::metadata::PrimaryActionSlot::Skill)).then_some(command);
     let is_boss = request
@@ -91,10 +125,6 @@ pub(crate) fn committed(
     };
     let Some(binding) = binding else {
         return queue.sync(&state.mode_clock);
-    };
-    let context = PauseOwner {
-        owner: actor,
-        generation: command as u64,
     };
     let now = state.current_time_us;
     use crate::characters::cinematics::Release;
@@ -138,7 +168,7 @@ pub(crate) fn committed(
 
 pub(crate) fn start_finite_cinematic(
     state: &mut GameSimulatorState,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     sequence: &mut u64,
     context: PauseOwner,
     release_us: u64,
@@ -164,7 +194,7 @@ pub(crate) fn start_finite_cinematic(
 }
 
 fn schedule_release(
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     sequence: &mut u64,
     context: PauseOwner,
     time_us: u64,
@@ -181,7 +211,7 @@ fn schedule_release(
 
 pub(crate) fn release_cinematic(
     state: &mut GameSimulatorState,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     sequence: &mut u64,
     context: PauseOwner,
 ) -> Result<(), String> {

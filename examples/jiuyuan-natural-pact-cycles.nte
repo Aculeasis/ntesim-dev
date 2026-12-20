@@ -10,6 +10,6 @@ active jiuyuan;
 # NeverRefresh Seed (5s) -> Bud (25s), then one natural settlement.
 jiuyuan skill;
 mint swap;
-wait_until(31); jiuyuan skill;
+wait_until(31); jiuyuan skill; wait(0);
 mint swap;
 while .time < .duration { wait(.duration - .time); }

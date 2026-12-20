@@ -97,15 +97,6 @@ impl ActionPolicy for Kit {
             Some((super::plunge::CONTACT_US, super::plunge::RECOVERY_US)),
         ))
     }
-    fn redirect_deadline(
-        &self,
-        _actor: &ActorRuntime,
-        _ability: &str,
-        _command: usize,
-        _held: bool,
-    ) -> crate::characters::redirect_swap::Redirect {
-        crate::characters::redirect_swap::Redirect::Bound(None)
-    }
 }
 
 impl FieldPolicy for Kit {

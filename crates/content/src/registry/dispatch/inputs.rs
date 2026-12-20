@@ -140,27 +140,17 @@ pub(crate) fn switch_recovery(
     actor: &ActorRuntime,
     now_us: u64,
 ) -> Result<(Option<u64>, bool), String> {
-    let opening = |ability| {
-        ordinary_input_recovery(
-            request,
-            config,
-            actor,
-            &crate::runtime_api::RecoveryInput {
-                ability,
-                ..Default::default()
-            },
-            now_us,
-        )
-    };
-    let existing = opening("switch_actor")?;
-    let redirect = crate::characters::redirect_swap::deadline(
+    let existing = ordinary_input_recovery(
         request,
         config,
         actor,
+        &crate::runtime_api::RecoveryInput {
+            ability: "switch_actor",
+            ..Default::default()
+        },
         now_us,
-        existing,
-        || opening(crate::characters::redirect_swap::INPUT),
     )?;
+    let redirect = crate::characters::redirect_swap::deadline(request, actor, now_us, existing)?;
     Ok((redirect.or(existing), redirect.is_some()))
 }
 

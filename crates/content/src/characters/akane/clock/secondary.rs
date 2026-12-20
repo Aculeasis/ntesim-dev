@@ -7,15 +7,8 @@ pub(crate) fn dodge(
 ) -> Result<(), String> {
     super::exit(ctx, owner, false)?;
     let now = ctx.state.current_time_us;
-    let back = ctx.request.dash_directions.get(&command)
-        == Some(&crate::simulation::GameDashDirection::Back);
-    let critical = matches!(
-        ctx.request.actions.get(command),
-        Some(crate::simulation::GameActionCommand::PlayerInput {
-            critical_success: true,
-            ..
-        })
-    );
+    let back = ctx.request.is_back_dash(command);
+    let critical = ctx.request.is_critical_dash(command);
     let (kind, recovery) = match (critical, back) {
         (false, false) => (Kind::Dodge(false), profile::EVADE_FORWARD_RECOVERY),
         (false, true) => (Kind::Dodge(true), profile::EVADE_BACK_RECOVERY),

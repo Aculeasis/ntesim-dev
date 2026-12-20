@@ -486,7 +486,7 @@ fn adler_delayed_def_packets_keep_off_field_owner_at_horizon_and_skip_defeated_t
     assert_eq!(report["final_buff_state"]["active_actor_index"], 1);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 2);
-    assert_eq!(req.actions[1].timestamp_us(), 108_602);
+    assert_eq!(req.actions[1].timestamp_us(), 0);
     for (hit, (time, hp_loss)) in hits.iter().zip([(84_078, 1008), (333_907, 492)]) {
         assert_eq!(
             crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"],

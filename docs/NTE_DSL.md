@@ -274,7 +274,8 @@ In aim mode each `attack` fires one aimed shot. Another `special`, a successful 
 ### Aim and switching
 
 - `active mint;` chooses the starting character without triggering a switch. Requesting an action from an off-field character switches to them first.
-- A character can return after 900 ms of [absolute time](#combat-clocks) off field. This cooldown runs during cinematics and Time Stop. Other ready characters can enter immediately if the current action allows switching. The engine checks the return cooldown after `swap_delay` and stops on an early return.
+- A character must spend 900 ms of [absolute time](#combat-clocks) off field before returning. Cinematics and Time Stop count toward this cooldown. Lacrimosa must also finish any copied transformation. Other ready characters can enter as soon as the current action allows switching.
+- Both explicit and implicit switches check the incoming character at the press, after `swap_delay`. An early return stops the run. Use `delay(...)` before the switch to adjust its timing.
 - An explicit `swap` to the character already on field stops the run with an error at the attempted press. To switch only when needed, use `if !.mint.onfield { mint swap; }`. To let time pass, use `wait(200ms);` with the desired duration.
 - A qualifying switch automatically triggers a Support Skill. Use `.mint.support.ready` to check for it. An explicit `swap` makes it possible to evaluate the new state before choosing the next input.
 - `target=t1` takes a bare dummy ID. An explicit ID stays selected and must exist even in an unused branch. Area attacks can still hit other eligible targets.
@@ -346,7 +347,7 @@ Jump support is independent of plunge support. Adler, Aurelia, Jiuyuan, Lacrimos
 
 ### Input windows
 
-Normally the simulator looks at the next input and uses the earliest supported transition. Put a Skill or Ultimate directly after its predecessor, as in `akane skill, burst;`. An immediate switch can let the previous character's attack finish off field.
+Normally the simulator looks at the next input and uses the earliest supported transition. Put a Skill or Ultimate directly after its predecessor, as in `akane skill, burst;`. An ordinary tap Skill allows an immediate [switch](#aim-and-switching) unless the Skill has its own restriction. The Skill can finish off field during a teammate's cinematic or Time Stop.
 
 The simulator checks conditions that select an immediate input at possible transition times. If that input needs a later window, intervening events can change the choice. An explicit wait, state write or observation alone uses ordinary completion. When timing is unknown, the simulator waits for recovery.
 

@@ -1,6 +1,6 @@
 //! Player montage notifies and independently launched finite actors.
 use crate::runtime_api::{ActorHitContext, CallbackContext, CastContext, OwnedAction};
-use crate::simulation::timer_queue::EventQueue as BinaryHeap;
+use crate::simulation::timer_queue::EventQueue;
 use crate::simulation::{
     GameScenarioRequest,
     events::{GameEventData, ScheduledGameEvent},
@@ -141,7 +141,7 @@ fn moon(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn push(
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     sequence: &mut u64,
     time_us: u64,
     event: Event,
@@ -180,7 +180,7 @@ fn belongs(event: &ScheduledGameEvent, action: &Action) -> bool {
 fn project(
     clock: &Clock,
     actor: &mut ActorRuntime,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     now: u64,
     fresh: bool,
 ) -> Result<(), String> {
@@ -224,6 +224,17 @@ fn project(
     }
     Ok(())
 }
+pub(super) fn is_transform(actor: &ActorRuntime, command: usize) -> bool {
+    let crate::characters::RuntimeState::Iroi(state) = &actor.character else {
+        return false;
+    };
+    state
+        .clock
+        .as_ref()
+        .and_then(|clock| clock.active.as_ref())
+        .is_some_and(|action| action.command == command && action.kind == Kind::Transform)
+}
+
 pub(crate) fn input_lock(
     req: &GameScenarioRequest,
     actor: &ActorRuntime,
@@ -254,7 +265,7 @@ pub(crate) fn input_lock(
 }
 pub(crate) fn stop(
     actor: &mut ActorRuntime,
-    queue: &mut BinaryHeap,
+    queue: &mut EventQueue,
     now: u64,
 ) -> Result<(), String> {
     if let Some(clock) = &mut actor.character.iroi_mut()?.clock
@@ -586,7 +597,8 @@ impl Event {
             Self::Montage { owner, command, .. } => {
                 crate::simulation::timer_policy::action(*owner, *command, false)
             }
-            Self::Actor { owner, source, .. } => {
+            // Born actors use World time. Hotori's replay keeps its own finite context.
+            Self::Actor { owner, source, .. } if source.is_playback() => {
                 crate::simulation::timer_policy::action(*owner, source.command(), false)
             }
             _ => ClockDomain::World,

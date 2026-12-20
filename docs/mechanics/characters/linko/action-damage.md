@@ -142,9 +142,11 @@ adds one 0.280000 s delay to the release and the ordinary gate, even with
 multiple living targets hit. Oversync's field and
 Xiaozhen's off-field cadence retain their owner and World deadlines.
 
-Direct switches after grounded or held Normal, landing, Dodge, Riposte
-and the Skill variants retain their completion fallback. The reached assets
-provide no independent earliest direct switch for those modeled paths. Linko's Skill variants retain these rules under the shared provisional policy because they have distinct time-stop and interruption transitions.
+Direct switches after grounded or held Normal, landing, Dodge and Riposte
+retain their completion fallback. Linko cannot switch directly out of the
+barrage before selection. Both Skill variants use the selected strike's
+recovery as the switch gate because an earlier post-selection opening
+has not been established. Jump cancels the barrage separately.
 The simulation retains its existing defeat handling and does not expose
 a separate forced interruption for Linko.
 

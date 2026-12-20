@@ -164,20 +164,6 @@ impl ActionPolicy for Kit {
     fn normal_plunge(&self) -> Option<(&'static str, Option<(u64, u64)>)> {
         Some((super::secondary::PLUNGE, None))
     }
-    fn redirect_deadline(
-        &self,
-        actor: &ActorRuntime,
-        ability: &str,
-        _command: usize,
-        _held: bool,
-    ) -> crate::characters::redirect_swap::Redirect {
-        use crate::characters::redirect_swap::Redirect;
-        if ability == "GA_Female046_Skill" {
-            Redirect::Bound(super::timing::skill_swap_deadline(actor))
-        } else {
-            Redirect::Query
-        }
-    }
 }
 
 impl FieldPolicy for Kit {

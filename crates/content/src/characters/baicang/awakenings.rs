@@ -158,8 +158,6 @@ impl crate::characters::OwnerState for State {
     fn reset_chain_effects(&mut self) {
         self.riposte_ready = false;
         self.heavy_dodge_until_us = 0;
-        self.cancel_window = None;
-        self.clock.end_action();
     }
     fn normal_stage(&self, now: u64) -> Option<usize> {
         Some(super::skill::next_normal_stage(self, now))

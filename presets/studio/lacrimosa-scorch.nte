@@ -59,8 +59,11 @@ while 1 {
     # Switch during the cast only when Sakiri has an action or an earned entry.
     if .sakiri.skill.ready || .sakiri.burst.ready || .sakiri.support.ready {
       sakiri swap;
+      let use_burst = .sakiri.burst.ready;
       if .sakiri.skill.ready { sakiri skill; }
-      if .sakiri.burst.ready { sakiri burst; }
+      if use_burst { sakiri burst; }
+      # Tomato Devil returns at 3.35s including the two 200ms switches.
+      if !use_burst { delay(2950ms); }
     }
   }
   lacrimosa attack;

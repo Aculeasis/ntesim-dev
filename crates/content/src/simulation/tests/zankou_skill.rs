@@ -368,24 +368,17 @@ fn clock_cancellation_preserves_launched_dots_and_exact_contact_boundary() {
 }
 
 #[test]
-fn reality_skill_direct_swap_uses_the_projected_jump_opening() {
+fn reality_skill_can_switch_before_the_first_hit() {
     let base = request(1, 1, 15, "zankou skill; mint swap; wait(2s);");
-    assert_eq!(base.actions[1].timestamp_us(), 764_301);
-    for (at, accepted) in [(764_300, false), (764_301, true)] {
-        let mut req = base.clone();
-        req.input_time_contexts.clear();
-        req.actions[1].set_timestamp_us(at);
-        let report = run(&req);
-        assert_eq!(report["execution_completed"], accepted, "{report}");
-        assert_eq!(transitions(&report).len(), 1);
-        assert_eq!(
-            packets(&report, "GE_Player_Zankou_Skill2_1_Damage").len(),
-            1
-        );
-        if !accepted {
-            assert_eq!(report["rejected_action"]["reason"]["until_us"], 764_301);
-        }
-    }
+    assert_eq!(base.actions[1].timestamp_us(), 0);
+    let report = run(&base);
+    assert_eq!(report["execution_completed"], true);
+    // The cast deals damage off field, but Illusion requires field ownership.
+    assert!(transitions(&report).is_empty());
+    assert_eq!(
+        packets(&report, "GE_Player_Zankou_Skill2_1_Damage").len(),
+        1
+    );
 }
 
 #[test]
