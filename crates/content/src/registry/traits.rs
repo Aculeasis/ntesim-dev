@@ -200,6 +200,10 @@ pub(crate) trait ActionPolicy {
     fn producer_release(&self, _actor: &ActorRuntime) -> Option<u64> {
         None
     }
+    /// Individually launched hits can survive while the rest of the cast stops.
+    fn launched_contact(&self, _effect: &str, _remaining_us: u64) -> bool {
+        false
+    }
     /// Buffered presses leave the current producer running.
     fn buffers_followup(
         &self,

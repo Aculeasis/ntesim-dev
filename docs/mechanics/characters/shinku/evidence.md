@@ -78,7 +78,7 @@ Configured mesh-state events are `Ability.Player.Shinku.Rage` and `...RageMove`.
 
 `GE_Player_Shinku_Skill1_Rage_Recover#/1` selects `CustomReplyHealthExecution`, supplying a Source/snapshot SkillCoefficient custom magnitude from `Calc_Shinku_Recover`. The latter (`#/2`, warning-free) returns `instigator GetAtkBase * DT_ShinkuEffectFigure#/rows/Shinku_DmgRecoverHpL5`, evaluated at coordinate 0, whose value is **3**. With base ATK 1000 and final ATK 1500 the supplied heal magnitude is **3000**, before native healing modifiers/clamp; it is not 4500 and does not read recipient MaxHP. Native execution recipient, A5 event admission, actual application frequency and rounding remain open.
 
-The second Scarlet Descent strike checks A5 on the attacker and grants a non-refreshing 0.3 s effect that requests a self-heal on entry. The simulator still uses one heal per admitted Scarlet Descent at its coincident impact time. Native application on a miss or repeated application across recipients remains uncertain.
+The second Scarlet Descent strike checks A5 on the attacker and grants a non-refreshing 0.3 s effect that requests a self-heal on entry. The simulator schedules one heal at that strike's impact time. Native application on a miss or repeated application across recipients remains uncertain.
 
 `GE_Player_Shinku_Watch_Damage` has a separate `Con_Shinku_CheckAddWatchEx` path. On a valid target it checks `Buff_Shinku_WatchDamageCD` before requesting that 1.8 s carrier and the conditional bonus effect. The simulator consumes one stored stack count on contact. Native arbitration when the target already has the carrier remains unresolved.
 

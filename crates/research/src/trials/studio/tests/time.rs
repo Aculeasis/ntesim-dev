@@ -2,11 +2,11 @@ use super::*;
 
 #[test]
 fn instantaneous_completions_keep_receipts_without_rates() {
-    for action in ["wait(0);", "shinku burst;"] {
+    for action in ["wait(0);", "lacrimosa skill;"] {
         let source = format!(
             "options stop=victory iteration=2 seed=42 crit=fixed;
-             shinku char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=60;
-             target hp=1 def=0 resist%=0; active shinku; {action}"
+             lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+             target hp=1 def=0 resist%=0; active lacrimosa; {action}"
         );
         let program =
             PreparedSourceScenario::new(&source, Default::default(), &Default::default()).unwrap();
@@ -17,7 +17,7 @@ fn instantaneous_completions_keep_receipts_without_rates() {
         assert_eq!(execution.report.absolute_elapsed_us, 0);
         assert_eq!(
             execution.report.total_damage_dealt > 0.,
-            action == "shinku burst;"
+            action == "lacrimosa skill;"
         );
         let detailed = observe(&request, &execution.report, true).unwrap();
         let compact = observe_batch(completed_batch(&program, 42));
@@ -56,15 +56,18 @@ fn instantaneous_completions_keep_receipts_without_rates() {
 #[test]
 fn mixed_durations_include_instant_damage_in_the_first_bucket() {
     let source = "options stop=victory iteration=2 seed=44 crit=random;
-        shinku char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=60;
-        target hp=11777 def=0 resist%=0; active shinku; shinku burst;";
+        lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        lacrimosa add stats cr%=0.45;
+        mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        target hp=4000 def=0 resist%=0; active lacrimosa;
+        lacrimosa skill; mint swap; wait(0.1);";
     let program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
     let mut collector = Collector::new(program.export().request, 2).unwrap();
     let positive = program.run_sample(44).unwrap();
     let instant = completed_batch(&program, 45);
-    // Both seeds deal all their damage on entry. Only the critical roll
-    // defeats the target before the cinematic has elapsed.
+    // Only the critical Skill defeats the target at commitment. The other
+    // trial ends after the swap and before the first Nightmare tick.
     assert!(positive.report.absolute_elapsed_us > 0);
     assert_eq!(instant.absolute_elapsed_us, 0);
     let mean = (positive.report.total_damage_dealt + instant.total_damage as f64) / 2.;

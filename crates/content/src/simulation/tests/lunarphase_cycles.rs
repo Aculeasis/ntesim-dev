@@ -62,9 +62,14 @@ fn lunarphase_native_shinku_cycles_separate_base_atk_cosmos_and_defense_zones() 
                             + crate::characters::shinku::parameters::PARAMETERS
                                 .burst_default_cinematic_us
             });
-            // mint swap immediately after Burst ends Surging Crimson (CHANGE_ROLE_OUT), so only
-            // the Burst hits themselves (time == *start) receive Surging Crimson.
-            let surging = grants.contains(&time);
+            // The swap ends Surging Crimson immediately after the cinematic.
+            let surging = grants.iter().any(|start| {
+                (*start
+                    ..*start
+                        + crate::characters::shinku::parameters::PARAMETERS
+                            .burst_default_cinematic_us)
+                    .contains(&time)
+            });
             let is_ultra = crate::simulation::tests::support::hit_metadata(&plain, hit)["action"]["ability_id"]
                 == "GA_Shinku_UltraSkill";
             let damage_zone = if surging { 1550 } else { 1250 } + if is_ultra { 500 } else { 0 };

@@ -320,6 +320,30 @@ fn shinku_tidal_assault_scarlet_descent_cost_and_verdict_end_of_stance() {
     assert_eq!(verdict_flurry["scaling_rate"], json!("37/100"));
     assert_eq!(verdict_flurry["non_crit_damage"], json!("741258/1375"));
 
+    for (id, count, period) in [
+        ("GE_Player_Shinku_UltraSkillPre_Rage_Damage", 4, 60_000),
+        ("GE_Player_Shinku_UltraSkill_Rage_Damage", 10, 100_000),
+    ] {
+        let times: Vec<_> = result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| {
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == id
+            })
+            .map(|hit| hit.time_us)
+            .collect();
+        assert_eq!(times.len(), count);
+        assert!(times.windows(2).all(|pair| pair[1] - pair[0] == period));
+    }
+    crate::simulation::tests::assert_native_replay(&result);
+
     // The second input lacks Fading Reason even though no timer is running.
     let resource_reject = dsl_run(
         "options stop=victory crit=fixed;
@@ -774,8 +798,7 @@ fn shinku_a5_def_percent_in_surging_crimson_and_scarlet_descent_heal() {
         .expect("shinku.a5_def active during Surging Crimson");
     assert_eq!(a5_buff["stat_modifiers"]["def_percent"], json!("1/2"));
 
-    let result = dsl_run(
-        "options stop=victory crit=fixed;
+    let source = "options stop=victory crit=fixed;
         shinku char lvl=80/80 awakening=5 talent=1,1,1 qte=1 start_energy=60 start_hp=1000;
         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=0 resist%=0;
@@ -783,8 +806,8 @@ fn shinku_a5_def_percent_in_surging_crimson_and_scarlet_descent_heal() {
         shinku burst;
         shinku attack:5;
         shinku skill;
-        mint swap;",
-    );
+        mint swap; wait(1);";
+    let result = dsl_run(source);
     assert!(
         result.report.success && result.report.execution_completed,
         "{:?}; {:?}",
@@ -802,6 +825,19 @@ fn shinku_a5_def_percent_in_surging_crimson_and_scarlet_descent_heal() {
         .find(|e| e["event_kind"] == "shinku_a5_scarlet_descent_heal")
         .expect("A5 heal trace present");
     assert_eq!(a5_heal["data"]["gross"], heals[0]["gross"]);
+    let second = result.request.actions[6].timestamp_us() + 666_714;
+    assert_eq!(a5_heal["time_us"], second);
+    super::super::assert_native_replay(&result);
+    let interrupted = dsl_run(&source.replace(
+        "active shinku;",
+        &format!("interrupt shinku at={}us; active shinku;", second - 1),
+    ));
+    crate::simulation::tests::support::assert_completed_source(&interrupted);
+    assert_eq!(
+        interrupted.report.interrupt_receipts[0].cancelled_hit_deliveries,
+        1
+    );
+    assert!(interrupted.report.healing_receipts.is_empty());
     // mint swap cleared Surging Crimson & shinku.a5_def buff.
     assert!(
         !crate::simulation::tests::support::final_buffs(&report)

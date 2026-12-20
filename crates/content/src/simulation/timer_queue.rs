@@ -421,13 +421,32 @@ impl EventQueue {
     pub(crate) fn is_empty(&self) -> bool {
         self.len() == 0
     }
-    pub(crate) fn interrupt_cast(&mut self, domain: ClockDomain) {
+    /// Retain the pulses of actors that the interrupted cast already issued.
+    pub(crate) fn interrupt_cast(
+        &mut self,
+        domain: ClockDomain,
+        launched: impl Fn(&str, u64) -> bool,
+    ) -> usize {
+        let mut cancelled_hits = 0;
         if let Some(queue) = self.domains.iter_mut().find(|queue| queue.domain == domain) {
             self.next_head.set(None);
             queue.events.retain(|timed| {
-                timed.event.time_us <= queue.elapsed_us || !Self::cast_work(&timed.event.data)
+                if timed.event.time_us <= queue.elapsed_us {
+                    return true;
+                }
+                if let GameEventData::HitDelivery {
+                    damage_effect_id, ..
+                } = &timed.event.data
+                {
+                    if launched(damage_effect_id, timed.event.time_us - queue.elapsed_us) {
+                        return true;
+                    }
+                    cancelled_hits += 1;
+                }
+                !Self::cast_work(&timed.event.data)
             });
         }
+        cancelled_hits
     }
 
     fn cast_work(data: &GameEventData) -> bool {

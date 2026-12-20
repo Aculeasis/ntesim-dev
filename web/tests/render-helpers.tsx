@@ -52,13 +52,14 @@ export function checkCombatStats(model: ReplayModel) {
       <CombatStats actor={actor} live={state.native.inspection[slot]} parts={parts} />,
     ).replace(/<[^>]*>/g, '');
   });
-  assert.match(stats[0], /Full DMG Bonus20% \+77%20% \+ 15% \+ 32% \+ 30% = 97%/);
-  assert.match(stats[0], /Universal 25% \+ Cosmos 72%/);
+  // Six Charge Enhancement stacks at the first Lunarphase proc give both Cosmos owners 22.5%.
+  assert.match(stats[0], /Full DMG Bonus20% \+69\.5%20% \+ 15% \+ 32% \+ 22\.5% = 89\.5%/);
+  assert.match(stats[0], /Universal 25% \+ Cosmos 64\.5%/);
   assert.match(stats[0], /ATK1,626 \+901\.3.* = 2,527\.3/);
   // Akane's active Prism window contributes 20% Lakshana, excluding its attack-specific bonuses.
   assert.match(stats[1], /Full DMG Bonus20% \+35%20% \+ 15% \+ 20% = 55%/);
   assert.match(stats[1], /Universal 25% \+ Lakshana 30%/);
-  assert.match(stats[2], /Full DMG Bonus20% \+45%20% \+ 15% \+ 30% = 65%/);
+  assert.match(stats[2], /Full DMG Bonus20% \+37\.5%20% \+ 15% \+ 22\.5% = 57\.5%/);
   assert.match(stats[3], /Full DMG Bonus10% \+30%10% \+ 30% = 40%/);
   const loss = renderToStaticMarkup(<Stat name="DEF" base={100} value={90} parts={[-15]} />);
   assert.match(loss, /class="loss"> -10/);

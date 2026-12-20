@@ -761,3 +761,36 @@ fn source_zankou_r6_refreshes_on_a_second_scorched_target_defeat_without_extra_k
     );
     super::assert_native_replay(&result);
 }
+
+#[test]
+fn shinku_tidal_assault_checks_stance_at_each_contact() {
+    let source = "options stop=victory crit=fixed;
+        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60;
+        target hp=100000000 def=0 resist%=0; active shinku;
+        shinku burst; wait(.shinku.mods.surging_crimson-REMAINING); shinku attack;";
+    let damages = |remaining: &str| {
+        let result = run(&source.replace("REMAINING", remaining));
+        super::support::assert_completed_source(&result);
+        result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| {
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    .starts_with("GE_Player_Shinku_Melee1")
+            })
+            .map(|hit| hit.non_crit_damage)
+            .collect::<Vec<_>>()
+    };
+    let active = damages("0.3");
+    let expires = damages("0.2");
+    assert_eq!(active.len(), 2);
+    assert_eq!(expires.len(), 2);
+    assert_eq!(active[0], expires[0]);
+    assert_ne!(active[1], expires[1]);
+}

@@ -674,3 +674,18 @@ An available same-owner Ultimate SHALL be able to interrupt a Skill or attack be
 #### Scenario: Off-field growth with A3
 - **WHEN** Shinku with A3 remains idle off field for the first four World seconds
 - **THEN** she holds two stacks on entry
+
+### Requirement: Sequential contacts in source actions
+
+Live scripts and replay SHALL resolve each modeled sequential contact at its [owner timing](../../../docs/mechanics/shared/action-timing.md), evaluating hit effects against the state reached at delivery. Simultaneous emissions and recipients SHALL retain their shared deadline and deterministic order.
+
+#### Scenario: An Ultimate cuts a Skill between hits
+- **GIVEN** Shinku has enough Defiant Spirit to use her Ultimate
+- **WHEN** she uses it 200 ms into an ordinary Skill
+- **THEN** only the first Skill hit and its effects settle
+- **AND** replay preserves the same result
+
+#### Scenario: A Skill continues after a redirect
+- **WHEN** Shinku switches out immediately after committing her ordinary Skill against two surviving targets
+- **THEN** both receive the three contacts at matching deadlines across targets
+- **AND** each contact grants at most one share of personal energy

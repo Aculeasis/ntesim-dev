@@ -165,6 +165,9 @@ impl ActionPolicy for Kit {
 }
 
 impl FieldPolicy for Kit {
+    fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
+        Some(super::skill::interrupt)
+    }
     fn on_field_entry(
         &self,
         ctx: &mut crate::runtime_api::CallbackContext<'_>,

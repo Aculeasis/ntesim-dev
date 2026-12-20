@@ -85,3 +85,52 @@ fn trace_interrupt(
         }),
     });
 }
+
+impl CallbackContext<'_> {
+    /// Forced interruption of one source montage, including a redirected Skill.
+    /// The owner retains committed cooldowns and cleans up its own follow-ups.
+    pub(crate) fn interrupt_source_cast(
+        &mut self,
+        owner: usize,
+        event_index: usize,
+        skill: &str,
+        launched: impl Fn(&str, u64) -> bool,
+    ) -> GameActorInterruptReceipt {
+        let now = self.state.current_time_us;
+        let actor = &mut self.state.actors[owner];
+        let mut receipt = GameActorInterruptReceipt::unchanged(
+            event_index,
+            owner,
+            now,
+            actor.locked_until_us,
+            actor.ability_cooldowns.get(skill).copied(),
+        );
+        if self.request.uses_source_timing()
+            && actor.hp > 0
+            && let Some(domain) = actor.action_clock
+            && let Some(context) = domain.live_action_context()
+            && let Some(action) = self.request.actions.get(context.generation as usize)
+            && (self
+                .state
+                .cinematic_casts
+                .get(&owner)
+                .is_some_and(|cast| cast.context == context)
+                || (actor.locked_until_us > now
+                    && action.timestamp_us() == actor.last_action_start_us)
+                // A redirected transformation can relinquish its recovery on
+                // exit while its remaining requests still own the cast clock.
+                || (actor.redirect_cast == Some(context.generation as usize)
+                    && self.queue.cast_deadline(domain, u64::MAX).is_some()))
+        {
+            receipt.interrupted_command_index = Some(context.generation as usize);
+            receipt.cancelled_hit_deliveries = self.queue.interrupt_cast(domain, launched);
+            actor.interruptible_cast = false;
+            actor.redirect_cast = None;
+            actor.locked_until_us = now;
+            actor.switch_action_locked_until_us = now;
+            actor.single_support_start_us = None;
+            receipt.recovery_after_us = now;
+        }
+        receipt
+    }
+}

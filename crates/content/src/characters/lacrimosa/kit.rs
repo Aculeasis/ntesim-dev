@@ -116,6 +116,9 @@ impl ActionPolicy for Kit {
             timing.cooldown_us = super::sleep_in::COOLDOWN_US;
         }
     }
+    fn producer_release(&self, actor: &ActorRuntime) -> Option<u64> {
+        actor.character.lacrimosa().ok()?.producer_release
+    }
     fn completion_gate(
         &self,
         actor: &ActorRuntime,
@@ -128,6 +131,9 @@ impl ActionPolicy for Kit {
 }
 
 impl FieldPolicy for Kit {
+    fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
+        Some(super::skill::interrupt)
+    }
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         if let Ok(state) = actor.character.lacrimosa_mut() {
             state.gift = Default::default();

@@ -787,6 +787,18 @@ pub(crate) fn interrupt(
     } else {
         None
     };
+    if setup.is_none() && interrupted_skill.is_none() && state.normal_started_us.is_some() {
+        let receipt = ctx.interrupt_source_cast(
+            owner,
+            event_index,
+            "GA_Jin_Skill",
+            super::skill::launched_contact,
+        );
+        if receipt.interrupted_command_index.is_some() {
+            super::timing::clear_followups(&mut ctx.state.actors[owner])?;
+        }
+        return Ok(receipt);
+    }
     let mut cancelled = 0;
     if let Some((generation, command)) = setup {
         end_mode(

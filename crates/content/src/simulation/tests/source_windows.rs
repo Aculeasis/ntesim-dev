@@ -908,3 +908,77 @@ fn released_chiz_pulses_do_not_block_or_disappear_on_a_followup() {
         assert_eq!(contacts(&result, 3), hits);
     }
 }
+
+#[test]
+fn shinku_contacts_settle_before_the_exact_press_and_once_per_target_group() {
+    let source = "options stop=victory crit=fixed;
+        shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=60;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;";
+    for (cut, hits) in [(150_016, 0), (200_000, 2), (349_985, 4), (741_938, 6)] {
+        let result = run(&format!(
+            "{source} active shinku; shinku skill, burst[after={cut}us]; wait(1);"
+        ));
+        completed(&result);
+        assert_eq!(contacts(&result, 0), hits);
+    }
+    let empty = source.replace("start_energy=60", "start_energy=0");
+    let redirected = run(&format!(
+        "{empty} active shinku; shinku skill; mint swap; wait(1);"
+    ));
+    completed(&redirected);
+    assert_eq!(redirected.report.final_actor_states[0].granted_energy, 5);
+    assert_eq!(
+        redirected
+            .report
+            .hit_receipts
+            .iter()
+            .map(|hit| (hit.time_us, hit.target_index, hit.active_actor_index))
+            .collect::<Vec<_>>(),
+        [
+            (150_017, 0, 1),
+            (150_017, 1, 1),
+            (349_985, 0, 1),
+            (349_985, 1, 1),
+            (741_938, 0, 1),
+            (741_938, 1, 1)
+        ]
+    );
+    let stopped = run(&format!(
+        "{empty} interrupt shinku at=350ms; active shinku; shinku skill; mint swap; wait(1);"
+    ));
+    completed(&stopped);
+    assert_eq!(contacts(&stopped, 0), 4);
+    let interruption = &stopped.report.interrupt_receipts[0];
+    assert_eq!(interruption.cancelled_hit_deliveries, 2);
+    assert_eq!(interruption.skill_cooldown_after_us, Some(3_000_000));
+}
+
+#[test]
+fn lacrimosa_ultimate_preserves_only_launched_ranged_actors() {
+    for (cut, expected) in [(399_999, 0), (400_000, 4), (475_000, 4)] {
+        let result = run(&format!(
+            "options stop=victory crit=fixed;
+            lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+            target hp=100000000 def=0 resist%=0; active lacrimosa;
+            lacrimosa attack:4, burst[after={cut}us]; wait(1);"
+        ));
+        completed(&result);
+        let direct = result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| {
+                hit.command_index == Some(3)
+                    && result
+                        .report
+                        .hit_metadata(hit)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        .starts_with("GE_Player_Lacrimosa_Melee")
+            })
+            .count();
+        assert_eq!(direct, expected);
+    }
+}

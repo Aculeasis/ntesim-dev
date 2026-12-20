@@ -48,6 +48,29 @@ impl ActionPolicy for Kit {
         }
         Ok(())
     }
+    fn launched_contact(&self, effect: &str, remaining_us: u64) -> bool {
+        super::skill::launched_contact(effect, remaining_us)
+    }
+    fn committed_input(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        _command: usize,
+        actor: usize,
+        input: crate::simulation::PlayerInput,
+    ) -> Result<(), String> {
+        if input == crate::simulation::PlayerInput::Jump
+            && ctx.request.uses_source_timing()
+            && let Some(domain) = ctx.state.actors[actor].action_clock
+            && let Some(context) = domain.live_action_context()
+            && matches!(ctx.request.actions.get(context.generation as usize),
+                Some(crate::simulation::GameActionCommand::InvokeAbility { damage_effect_id, .. })
+                    if damage_effect_id == "GE_Player_Jin_Melee1_Damage")
+        {
+            ctx.queue
+                .interrupt_cast(domain, super::skill::launched_contact);
+        }
+        Ok(())
+    }
     fn validate_plunge(
         &self,
         ctx: &crate::runtime_api::PlungeInputContext<'_>,

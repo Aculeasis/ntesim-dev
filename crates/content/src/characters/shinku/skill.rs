@@ -8,6 +8,53 @@ use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::{ExactFraction, GameEventPayload, GameEventReceipt};
 use ntesim_core::execution::CausalPriority;
 
+const JUDGMENT_SPAWN: u64 = 166_667;
+const COMBO_SPAWN: u64 = 333_332;
+const VERDICT_SPAWN: u64 = 3_449_909;
+
+pub(crate) fn interrupt(
+    ctx: &mut CallbackContext<'_>,
+    owner: usize,
+    event_index: usize,
+) -> Result<crate::simulation::GameActorInterruptReceipt, String> {
+    let actor = &ctx.state.actors[owner];
+    let progress = ctx
+        .state
+        .current_time_us
+        .saturating_sub(actor.last_action_start_us);
+    let combo = matches!(
+        actor.character.shinku()?.action,
+        Some(Action {
+            montage: Montage::Judgment { combo: true },
+            ..
+        })
+    );
+    let receipt =
+        ctx.interrupt_source_cast(
+            owner,
+            event_index,
+            "GA_Shinku_Skill",
+            |effect, _| match effect {
+                "GE_Player_Shinku_UltraSkillPre_Rage_Damage" => {
+                    progress >= if combo { COMBO_SPAWN } else { JUDGMENT_SPAWN }
+                }
+                "GE_Player_Shinku_UltraSkill_Rage_Damage" => progress >= VERDICT_SPAWN,
+                _ => false,
+            },
+        );
+    if let Some(command) = receipt.interrupted_command_index {
+        let state = ctx.state.actors[owner].character.shinku_mut()?;
+        state.action = None;
+        state.normal_stage = 0;
+        state.normal_started_us = None;
+        if matches!(&ctx.request.actions[command], crate::simulation::GameActionCommand::InvokeAbility { damage_effect_id, .. } if damage_effect_id == "GE_Player_Shinku_UltraSkill_Rage_Damage")
+        {
+            end_verdict_rage(ctx, owner)?;
+        }
+    }
+    Ok(receipt)
+}
+
 pub(crate) fn is_burst_followup(effect_id: &str) -> bool {
     matches!(
         effect_id,
@@ -25,7 +72,7 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
         let Montage::Normal {
             stage,
             rage: in_rage,
-            ..
+            pre,
         } = montage
         else {
             unreachable!();
@@ -39,85 +86,54 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 montage,
             });
         }
-        if in_rage {
-            match stage {
-                0 => {
-                    ctx.replace_native_primary_packet("GE_Player_Shinku_Melee1_Rage_Damage")?;
-                    ctx.schedule_native_child_packet(
-                        "GE_Player_Shinku_Melee1_1_Rage_Damage",
-                        ctx.target_index,
-                        ctx.hit_time_us,
-                    )?;
-                }
-                1 => {
-                    ctx.replace_native_primary_packet("GE_Player_Shinku_Melee2_Rage_Damage")?;
-                }
-                2 => {
-                    ctx.replace_native_primary_packet("GE_Player_Shinku_Melee3_Rage_Damage")?;
-                    for _ in 0..5 {
-                        ctx.schedule_native_child_packet(
-                            "GE_Player_Shinku_Melee3_1_Rage_Damage",
-                            ctx.target_index,
-                            ctx.hit_time_us,
-                        )?;
-                    }
-                }
-                3 => {
-                    ctx.replace_native_primary_packet("GE_Player_Shinku_Melee4_Rage_Damage")?;
-                    ctx.schedule_native_child_packet(
-                        "GE_Player_Shinku_Melee4_1_Rage_Damage",
-                        ctx.target_index,
-                        ctx.hit_time_us,
-                    )?;
-                }
-                4 => {
-                    ctx.replace_native_primary_packet("GE_Player_Shinku_Melee5_Rage_Damage")?;
-                }
-                _ => unreachable!(),
-            }
-        } else {
-            match stage {
-                0 => {}
-                1 => {
-                    ctx.replace_native_primary_packet("GE_Player_Shinku_Melee1_2_Damage")?;
-                    ctx.schedule_native_child_packet(
-                        "GE_Player_Shinku_Melee1_2_1_Damage",
-                        ctx.target_index,
-                        ctx.hit_time_us,
-                    )?;
-                }
-                2 => {
-                    ctx.replace_native_primary_packet("GE_Player_Shinku_Melee1_3_Damage")?;
-                    ctx.schedule_native_child_packet(
-                        "GE_Player_Shinku_Melee1_3_1_Damage",
-                        ctx.target_index,
-                        ctx.hit_time_us,
-                    )?;
-                    ctx.schedule_native_child_packet(
-                        "GE_Player_Shinku_Melee1_3_2_Damage",
-                        ctx.target_index,
-                        ctx.hit_time_us,
-                    )?;
-                    ctx.schedule_native_child_packet(
-                        "GE_Player_Shinku_Melee1_3_3_Damage",
-                        ctx.target_index,
-                        ctx.hit_time_us,
-                    )?;
-                }
-                3 => {
-                    ctx.replace_native_primary_packet("GE_Player_Shinku_Melee1_4_Damage")?;
-                    ctx.schedule_native_child_packet(
-                        "GE_Player_Shinku_Melee1_4_1_Damage",
-                        ctx.target_index,
-                        ctx.hit_time_us,
-                    )?;
-                }
-                4 => {
-                    ctx.replace_native_primary_packet("GE_Player_Shinku_Melee1_5_Damage")?;
-                }
-                _ => unreachable!(),
-            }
+        let contacts: &[(&str, u64)] = match (in_rage, stage) {
+            (false, 0) => &[(
+                "GE_Player_Shinku_Melee1_1_Damage",
+                if pre { 166_714 } else { 166_664 },
+            )],
+            (false, 1) => &[
+                ("GE_Player_Shinku_Melee1_2_Damage", 133_382),
+                ("GE_Player_Shinku_Melee1_2_1_Damage", 325_191),
+            ],
+            (false, 2) => &[
+                ("GE_Player_Shinku_Melee1_3_Damage", 66_709),
+                ("GE_Player_Shinku_Melee1_3_1_Damage", 216_778),
+                ("GE_Player_Shinku_Melee1_3_2_Damage", 383_616),
+                ("GE_Player_Shinku_Melee1_3_3_Damage", 733_336),
+            ],
+            (false, 3) => &[
+                ("GE_Player_Shinku_Melee1_4_Damage", 333_354),
+                ("GE_Player_Shinku_Melee1_4_1_Damage", 633_399),
+            ],
+            (false, 4) => &[("GE_Player_Shinku_Melee1_5_Damage", 216_758)],
+            (true, 0) if pre => &[
+                ("GE_Player_Shinku_Melee1_Rage_Damage", 183_327),
+                ("GE_Player_Shinku_Melee1_1_Rage_Damage", 283_502),
+            ],
+            (true, 0) => &[
+                ("GE_Player_Shinku_Melee1_Rage_Damage", 133_142),
+                ("GE_Player_Shinku_Melee1_1_Rage_Damage", 233_317),
+            ],
+            (true, 1) => &[("GE_Player_Shinku_Melee2_Rage_Damage", 257_852)],
+            (true, 2) => &[
+                ("GE_Player_Shinku_Melee3_Rage_Damage", 83_460),
+                ("GE_Player_Shinku_Melee3_1_Rage_Damage", 375_584),
+                ("GE_Player_Shinku_Melee3_1_Rage_Damage", 474_674),
+                ("GE_Player_Shinku_Melee3_1_Rage_Damage", 575_128),
+                ("GE_Player_Shinku_Melee3_1_Rage_Damage", 766_586),
+                ("GE_Player_Shinku_Melee3_1_Rage_Damage", 899_877),
+            ],
+            (true, 3) => &[
+                ("GE_Player_Shinku_Melee4_Rage_Damage", 33_251),
+                ("GE_Player_Shinku_Melee4_1_Rage_Damage", 449_764),
+            ],
+            (true, 4) => &[("GE_Player_Shinku_Melee5_Rage_Damage", 633_334)],
+            _ => unreachable!(),
+        };
+        if in_rage || stage != 0 {
+            ctx.replace_native_primary_packet(contacts[0].0)?;
         }
+        ctx.schedule_aimed_train(contacts, 1)?;
     } else {
         let state = ctx.actor.character.shinku_mut()?;
         state.normal_stage = 0;
@@ -159,16 +175,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
 }
 
-// The primary and its train are already queued. Reserve a slot only for a living aim.
-fn other_box_targets<'a>(ctx: &CastContext<'a>) -> impl Iterator<Item = usize> + use<'a> {
-    let targets = ctx.targets;
-    let aim = ctx.target_index;
-    let reserved = usize::from(targets[aim].hp_current > 0);
-    (0..targets.len())
-        .filter(move |&i| i != aim && targets[i].hp_current > 0)
-        .take(super::parameters::BOX_TARGET_CAP - reserved)
-}
-
 // Ordinary Skill does not activate Surging Crimson.
 fn cast_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let packet_id = ctx
@@ -176,19 +182,13 @@ fn cast_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .map(|packet| packet.damage_effect_id.as_str());
     let rage = packet_id == Some("GE_Player_Shinku_Skill1_Rage_Damage");
     if rage {
-        ctx.schedule_native_child_packet(
-            "GE_Player_Shinku_Skill2_Rage_Damage",
-            ctx.target_index,
-            ctx.hit_time_us,
+        let second_strike = ctx.schedule_aimed_train(
+            &[
+                ("GE_Player_Shinku_Skill1_Rage_Damage", 99_742),
+                ("GE_Player_Shinku_Skill2_Rage_Damage", 666_714),
+            ],
+            super::parameters::BOX_TARGET_CAP,
         )?;
-        for target_index in other_box_targets(ctx) {
-            for packet in [
-                "GE_Player_Shinku_Skill1_Rage_Damage",
-                "GE_Player_Shinku_Skill2_Rage_Damage",
-            ] {
-                ctx.schedule_native_child_packet(packet, target_index, ctx.hit_time_us)?;
-            }
-        }
         let fading_cost = ExactFraction::new(PARAMETERS.fading_reason_max.into(), 1)?;
         let shinku = ctx.actor.character.shinku_mut()?;
         if let Some(pool) = &mut shinku.fading_reason {
@@ -203,7 +203,7 @@ fn cast_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
         if ctx.config.awakening.has_effect(5) {
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {
-                time_us: ctx.hit_time_us,
+                time_us: second_strike,
                 priority: CausalPriority::ProcCallback,
                 seq: *ctx.sequence,
                 data: GameEventData::Content(ContentEvent::Shinku(Event::ScarletDescentHeal {
@@ -213,21 +213,14 @@ fn cast_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
             });
         }
     } else if packet_id == Some("GE_Player_Shinku_Skill1_1_Damage") {
-        for packet in [
-            "GE_Player_Shinku_Skill1_2_Damage",
-            "GE_Player_Shinku_Skill1_3_Damage",
-        ] {
-            ctx.schedule_native_child_packet(packet, ctx.target_index, ctx.hit_time_us)?;
-        }
-        for target_index in other_box_targets(ctx) {
-            for packet in [
-                "GE_Player_Shinku_Skill1_1_Damage",
-                "GE_Player_Shinku_Skill1_2_Damage",
-                "GE_Player_Shinku_Skill1_3_Damage",
-            ] {
-                ctx.schedule_native_child_packet(packet, target_index, ctx.hit_time_us)?;
-            }
-        }
+        ctx.schedule_aimed_train(
+            &[
+                ("GE_Player_Shinku_Skill1_1_Damage", 150_017),
+                ("GE_Player_Shinku_Skill1_2_Damage", 349_985),
+                ("GE_Player_Shinku_Skill1_3_Damage", 741_938),
+            ],
+            super::parameters::BOX_TARGET_CAP,
+        )?;
     } else {
         return Err(
             "Shinku ordinary Skill train requires the modeled first packet as its admitted primary"
@@ -260,22 +253,14 @@ fn cast_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
             })
             .unwrap_or(false);
         if is_judgment_dash {
-            for _ in 0..3 {
-                ctx.schedule_native_child_packet(
-                    "GE_Player_Shinku_UltraSkillPre_Rage_Damage",
-                    ctx.target_index,
-                    ctx.hit_time_us,
-                )?;
-            }
-            for target_index in other_box_targets(ctx) {
-                for _ in 0..4 {
-                    ctx.schedule_native_child_packet(
-                        "GE_Player_Shinku_UltraSkillPre_Rage_Damage",
-                        target_index,
-                        ctx.hit_time_us,
-                    )?;
-                }
-            }
+            let spawn = if ctx.actor.character.shinku()?.crimson_judgment_combo {
+                COMBO_SPAWN
+            } else {
+                JUDGMENT_SPAWN
+            };
+            let contacts = [0, 60_000, 120_000, 180_000]
+                .map(|offset| ("GE_Player_Shinku_UltraSkillPre_Rage_Damage", spawn + offset));
+            ctx.schedule_aimed_train(&contacts, super::parameters::BOX_TARGET_CAP)?;
             let shinku = ctx.actor.character.shinku_mut()?;
             shinku.crimson_judgment_stacks = shinku.crimson_judgment_stacks.saturating_sub(1);
             if ctx.request.uses_source_timing() {
@@ -300,37 +285,20 @@ fn cast_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
             })
             .unwrap_or(false);
         if is_verdict {
-            for _ in 0..9 {
-                ctx.schedule_native_child_packet(
+            let mut contacts = std::array::from_fn::<_, 11, _>(|i| {
+                (
                     "GE_Player_Shinku_UltraSkill_Rage_Damage",
-                    ctx.target_index,
-                    ctx.hit_time_us,
-                )?;
-            }
-            ctx.schedule_native_child_packet(
-                "GE_Player_Shinku_UltraSkill2_Rage_Damage",
-                ctx.target_index,
-                ctx.hit_time_us,
-            )?;
-            for target_index in other_box_targets(ctx) {
-                for _ in 0..10 {
-                    ctx.schedule_native_child_packet(
-                        "GE_Player_Shinku_UltraSkill_Rage_Damage",
-                        target_index,
-                        ctx.hit_time_us,
-                    )?;
-                }
-                ctx.schedule_native_child_packet(
-                    "GE_Player_Shinku_UltraSkill2_Rage_Damage",
-                    target_index,
-                    ctx.hit_time_us,
-                )?;
-            }
+                    VERDICT_SPAWN + 100_000 * i as u64,
+                )
+            });
+            contacts[10] = ("GE_Player_Shinku_UltraSkill2_Rage_Damage", 4_449_964);
+            let finisher =
+                ctx.schedule_aimed_train(&contacts, super::parameters::BOX_TARGET_CAP)?;
             // Client GA_Shinku_UltraSkill_Rage.EndAbilityRemoveGEs clears Surging Crimson
             // after Verdict's hits settle, rather than before damage evaluation.
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {
-                time_us: ctx.hit_time_us,
+                time_us: finisher,
                 priority: CausalPriority::ProcCallback,
                 seq: *ctx.sequence,
                 data: GameEventData::Content(ContentEvent::Shinku(Event::EndVerdictRage {
@@ -360,29 +328,31 @@ fn cast_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 .checked_add(recovery_us)
                 .ok_or("Shinku Burst recovery overflow")?;
         }
-        // The aimed target selects one montage for the entire cast. The primary
-        // packet on that target is already scheduled by action admission.
-        let aim = ctx.target_index;
-        for target in std::iter::once(aim).chain(other_box_targets(ctx)) {
-            let mut hit =
-                |effect| ctx.schedule_native_child_packet(effect, target, ctx.hit_time_us);
-            if target != aim {
-                hit("GE_Player_Shinku_UltraSkill1_Damage")?;
-            }
-            if !boss_entry {
-                hit("GE_Player_Shinku_UltraSkill2_Damage")?;
-            }
-            // Both the ordinary .3 and Boss .8 events use UltraSkill3 damage.
-            for _ in 0..5 {
-                hit("GE_Player_Shinku_UltraSkill3_Damage")?;
-            }
-            if boss_entry {
-                hit("GE_Player_Shinku_UltraSkill7_Damage")?;
-            } else {
-                hit("GE_Player_Shinku_UltraSkill4_Damage")?;
-                hit("GE_Player_Shinku_UltraSkill5_Damage")?;
-            }
-        }
+        // Both the ordinary .3 and Boss .8 events use UltraSkill3 damage.
+        let contacts: &[(&str, u64)] = if boss_entry {
+            &[
+                ("GE_Player_Shinku_UltraSkill1_Damage", 3_283_237),
+                ("GE_Player_Shinku_UltraSkill3_Damage", 3_716_582),
+                ("GE_Player_Shinku_UltraSkill3_Damage", 3_949_925),
+                ("GE_Player_Shinku_UltraSkill3_Damage", 4_183_704),
+                ("GE_Player_Shinku_UltraSkill3_Damage", 4_466_812),
+                ("GE_Player_Shinku_UltraSkill3_Damage", 4_716_606),
+                ("GE_Player_Shinku_UltraSkill7_Damage", 5_449_993),
+            ]
+        } else {
+            &[
+                ("GE_Player_Shinku_UltraSkill1_Damage", 3_283_237),
+                ("GE_Player_Shinku_UltraSkill2_Damage", 3_933_178),
+                ("GE_Player_Shinku_UltraSkill3_Damage", 4_433_120),
+                ("GE_Player_Shinku_UltraSkill3_Damage", 4_683_348),
+                ("GE_Player_Shinku_UltraSkill3_Damage", 4_899_828),
+                ("GE_Player_Shinku_UltraSkill3_Damage", 5_183_731),
+                ("GE_Player_Shinku_UltraSkill3_Damage", 5_416_639),
+                ("GE_Player_Shinku_UltraSkill4_Damage", 6_199_454),
+                ("GE_Player_Shinku_UltraSkill5_Damage", 6_433_279),
+            ]
+        };
+        ctx.schedule_aimed_train(contacts, super::parameters::BOX_TARGET_CAP)?;
         let fading_max = ExactFraction::new(PARAMETERS.fading_reason_max.into(), 1)?;
         let shinku = ctx.actor.character.shinku_mut()?;
         if let Some(pool) = &mut shinku.fading_reason {

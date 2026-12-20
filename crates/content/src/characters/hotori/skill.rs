@@ -62,6 +62,17 @@ pub(crate) fn public_burst_timing() -> (u64, u64, u64) {
     (BURST_RECOVERY_US, 0, BURST_HITS[0].1)
 }
 
+// PlayerJinMelee5_1 and _2 each allow one trigger and disable TriggerOnSpawn.
+// Model the first overlap check one period after each independent launch.
+const ACTOR_DELAY: u64 = 200_000;
+
+pub(super) fn launched_contact(effect: &str, remaining_us: u64) -> bool {
+    matches!(
+        effect,
+        "GE_Player_Jin_Melee5_Damage" | "GE_Player_Jin_Melee6_Damage"
+    ) && remaining_us <= ACTOR_DELAY
+}
+
 fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx
         .packet_metadata
@@ -81,34 +92,59 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let stage = state.normal_stage;
     state.normal_stage = (stage + 1) % 5;
     state.normal_started_us = Some(ctx.time_us);
-    // Melee1's sole request precedes the Jump notify. The other stages either
-    // open Jump during later damage requests or still depend on spawned-actor timing.
-    if stage == 0 {
-        super::timing::set_jump_gate(ctx, 262_790 + 59_400)?;
-    }
-    let packets: &[&str] = match stage {
-        0 => &["GE_Player_Jin_Melee1_Damage"],
+    // Rate-one Jin_Melee sections. Include only pauses preceding the marker.
+    let contacts: &[(&str, u64)] = match stage {
+        0 => &[("GE_Player_Jin_Melee1_Damage", 233_122)],
         1 => &[
-            "GE_Player_Jin_Melee2_Damage",
-            "GE_Player_Jin_Melee3_Damage",
-            "GE_Player_Jin_Melee3_Damage",
-            "GE_Player_Jin_Melee9_Damage",
+            ("GE_Player_Jin_Melee2_Damage", 165_945),
+            ("GE_Player_Jin_Melee3_Damage", 465_570 + 39_600),
+            ("GE_Player_Jin_Melee3_Damage", 582_251 + 39_600 + 9_900),
+            ("GE_Player_Jin_Melee9_Damage", 681_083 + 39_600 + 2 * 9_900),
         ],
-        2 => &["GE_Player_Jin_Melee4_Damage"; 5],
+        2 => &[
+            ("GE_Player_Jin_Melee4_Damage", 216_911),
+            ("GE_Player_Jin_Melee4_Damage", 300_769),
+            ("GE_Player_Jin_Melee4_Damage", 384_350),
+            ("GE_Player_Jin_Melee4_Damage", 465_711),
+            ("GE_Player_Jin_Melee4_Damage", 550_963),
+        ],
         3 => &[
-            "GE_Player_Jin_Melee5_Damage",
-            "GE_Player_Jin_Melee5_Damage",
-            "GE_Player_Jin_Melee6_Damage",
+            ("GE_Player_Jin_Melee5_Damage", 116_667 + ACTOR_DELAY),
+            ("GE_Player_Jin_Melee5_Damage", 216_667 + ACTOR_DELAY),
+            (
+                "GE_Player_Jin_Melee6_Damage",
+                569_265 + 2 * 19_800 + ACTOR_DELAY,
+            ),
         ],
-        4 => &["GE_Player_Jin_Melee7_Damage", "GE_Player_Jin_Melee8_Damage"],
+        4 => &[
+            ("GE_Player_Jin_Melee7_Damage", 315_562),
+            ("GE_Player_Jin_Melee8_Damage", 566_424 + 30_000),
+        ],
         _ => unreachable!(),
     };
-    if stage != 0 {
-        ctx.replace_native_primary_packet(packets[0])?;
+    if ctx.request.uses_source_timing() {
+        let jump = [
+            262_790 + 59_400,
+            197_122 + 39_600,
+            252_201,
+            661_782 + 2 * 19_800,
+            339_478 + 30_000,
+        ];
+        super::timing::set_jump_gate(ctx, jump[stage])?;
+    } else if stage == 0 {
+        super::timing::set_jump_gate(ctx, 262_790 + 59_400)?;
     }
-    ctx.scope_primary_capped_aoe_group(packets[0], super::TARGET_CAP)?;
-    for effect in &packets[1..] {
-        ctx.schedule_native_capped_aoe_packet(effect, ctx.hit_time_us, super::TARGET_CAP)?;
+    if stage != 0 {
+        ctx.replace_native_primary_packet(contacts[0].0)?;
+    }
+    ctx.set_source_contact(contacts[0].1)?;
+    ctx.scope_primary_capped_aoe_group(contacts[0].0, super::TARGET_CAP)?;
+    for &(effect, offset) in &contacts[1..] {
+        ctx.schedule_native_capped_aoe_packet(
+            effect,
+            ctx.contact_time(offset)?,
+            super::TARGET_CAP,
+        )?;
     }
     Ok(())
 }

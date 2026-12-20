@@ -462,3 +462,44 @@ fn source_hotori_time_stop_preserves_hootie_while_ace_suspends_its_lifetime() {
         }));
     }
 }
+
+#[test]
+fn hotori_jump_drops_only_remaining_normal_contacts() {
+    for (stage, gate, first) in [
+        (2, 236_722, 165_945),
+        (3, 252_201, 216_911),
+        (5, 369_478, 315_562),
+    ] {
+        let result = run(&format!("hotori attack:{stage}, jump; wait(1);"));
+        completed(&result);
+        let start = result.request.actions[stage - 1].timestamp_us();
+        assert_eq!(times(&result, "jump"), [start + gate]);
+        assert_eq!(
+            result
+                .report
+                .hit_receipts
+                .iter()
+                .filter(|hit| hit.command_index == Some(stage - 1))
+                .map(|hit| hit.time_us)
+                .collect::<Vec<_>>(),
+            [start + first]
+        );
+    }
+}
+
+#[test]
+fn hotori_fourth_normal_retains_each_actor_from_its_own_launch() {
+    for (cut, hits) in [(116_666, 0), (116_667, 1), (250_000, 2), (610_000, 3)] {
+        let result = run(&format!("hotori attack:4, burst[after={cut}us]; wait(18);"));
+        completed(&result);
+        assert_eq!(
+            result
+                .report
+                .hit_receipts
+                .iter()
+                .filter(|hit| hit.command_index == Some(3))
+                .count(),
+            hits
+        );
+    }
+}

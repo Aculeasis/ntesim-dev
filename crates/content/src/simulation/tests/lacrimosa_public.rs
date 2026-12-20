@@ -211,6 +211,26 @@ fn lacrimosa_morning_tomato_can_swap_early_on_both_casts() {
 }
 
 #[test]
+fn copied_tome_can_be_interrupted_after_departure_between_volleys() {
+    let result = run_gift(
+        "tome",
+        "interrupt lacrimosa at=1.5s; active lacrimosa; lacrimosa skill; mint swap; wait(4);",
+    );
+    assert_eq!(result.report.hit_receipts.len(), 2);
+    assert!(
+        result
+            .report
+            .hit_receipts
+            .iter()
+            .all(|hit| hit.time_us == 1_383_920)
+    );
+    assert_eq!(
+        result.report.interrupt_receipts[0].cancelled_hit_deliveries,
+        2
+    );
+}
+
+#[test]
 fn copied_forms_reject_early_returns_at_the_press_and_allow_the_boundary() {
     for (name, until_us) in [
         ("tomato", 3_350_000u64),
@@ -521,12 +541,13 @@ fn source_lacrimosa_sleep_in_preserves_two_ordinary_deadlines_and_continuing_sta
             }
         })
         .collect();
-    assert_eq!(skills, [0, 3_819_425, 16_000_000, 19_819_425]);
+    assert_eq!(skills, [0, 4_502_333, 16_000_000, 20_502_333]);
     assert!(result.report.final_actor_states[0].granted_energy > 0);
 }
 
 #[test]
 fn source_lacrimosa_sleep_in_counts_sections_once_and_expires_unused_permission() {
+    // The Skill follow-up selects N5, whose AnySkill gate is at 1,482,908 us.
     // A counted loop starts its first Normal at the 586,500 us gate.
     // Only a wait before the loop requests the full 1,200,000 us recovery.
     for (level, actions, ready_at, rejected_at) in [
@@ -534,20 +555,20 @@ fn source_lacrimosa_sleep_in_counts_sections_once_and_expires_unused_permission(
             "80/80",
             "lacrimosa skill; repeat 4 {lacrimosa attack; wait(0);} lacrimosa skill;",
             16_000_000,
-            3_786_500,
+            4_469_408,
         ),
         (
             "80/80",
             "lacrimosa skill; wait(0); repeat 4 {lacrimosa attack; wait(0);} lacrimosa skill;",
             16_000_000,
-            4_400_000,
+            5_082_908,
         ),
         (
             "80/80",
             "lacrimosa skill; repeat 5 {lacrimosa attack; wait(0);} lacrimosa skill;
             repeat 5 {lacrimosa attack; wait(0);} lacrimosa skill;",
             16_000_000,
-            9_741_936,
+            11_107_752,
         ),
         (
             "80/80",
@@ -560,13 +581,13 @@ fn source_lacrimosa_sleep_in_counts_sections_once_and_expires_unused_permission(
             "lacrimosa skill; repeat 4 {lacrimosa attack; wait(0);}
             mint swap; wait(2); lacrimosa swap, attack, skill;",
             16_000_000,
-            6_586_500,
+            7_269_408,
         ),
         (
             "50/50",
             "lacrimosa skill; repeat 5 {lacrimosa attack; wait(0);} lacrimosa skill;",
             16_000_000,
-            4_870_968,
+            5_553_876,
         ),
     ] {
         let source = format!(
@@ -858,6 +879,29 @@ fn lacrimosa_source_inputs_use_the_normal_chain_and_ordinary_evade_gates() {
         "morning",
         "active lacrimosa; lacrimosa attack:5, dash, skill;",
     );
+    let ranged = |command: usize| {
+        let start = result.request.actions[command].timestamp_us();
+        result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| {
+                hit.command_index == Some(command)
+                    && hit.target_index == 0
+                    && result
+                        .report
+                        .hit_metadata(hit)
+                        .unwrap()
+                        .packet
+                        .damage_effect_id
+                        .starts_with("GE_Player_Lacrimosa_Melee")
+            })
+            .map(|hit| hit.time_us - start)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ranged(1), [141_302; 3]);
+    assert_eq!(ranged(3), [400_000, 450_000, 500_000, 950_000]);
+    assert_eq!(ranged(4), [1_141_319]);
     let actions = &result.request.actions;
     assert_eq!(
         actions[4].timestamp_us() - actions[3].timestamp_us(),
@@ -894,6 +938,24 @@ fn lacrimosa_source_burst_separates_cinematic_release_from_direct_swap() {
         let [.., burst, switched] = result.request.actions.as_slice() else {
             panic!("expected a Burst followed by a switch");
         };
+        let contacts: Vec<_> = result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| {
+                result
+                    .report
+                    .hit_metadata(hit)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    .starts_with("GE_Player_Lacrimosa_UltraSkill")
+            })
+            .map(|hit| hit.time_us - burst.timestamp_us())
+            .collect();
+        assert_eq!(contacts.len(), if setup.is_empty() { 5 } else { 10 });
+        assert!(contacts.windows(2).all(|pair| pair[0] < pair[1]));
+        assert!(contacts.last().unwrap() < &release);
         assert_eq!(switched.timestamp_us() - burst.timestamp_us(), swap);
         assert_eq!(
             result.report.absolute_elapsed_us - result.report.relative_elapsed_us,

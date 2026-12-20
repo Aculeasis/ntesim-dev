@@ -483,7 +483,10 @@ pub(super) fn admit_ability(
     )?;
 
     if let Some(domain) = cancel_domain {
-        queue.interrupt_cast(domain);
+        let kit = actor.character.kit();
+        queue.interrupt_cast(domain, |effect, remaining| {
+            kit.is_some_and(|kit| kit.launched_contact(effect, remaining))
+        });
     }
     let cost = owner_cost.unwrap_or(cmd.energy_cost);
     record_admission_trace(

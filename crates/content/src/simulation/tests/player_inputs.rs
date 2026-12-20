@@ -121,6 +121,37 @@ fn player_inputs_lacrimosa_both_forms_switch_damage_and_truck() {
 }
 
 #[test]
+fn lacrimosa_explicit_melee_burst_keeps_the_callers_impact() {
+    let mut req = request("character:1004");
+    let mut burst = ability(
+        800_000,
+        "GA_Lacrimosa_UltraSkill",
+        "GE_Player_Lacrimosa_UltraSkillModB_Damage",
+    );
+    if let GameActionCommand::InvokeAbility { hit_delay_us, .. } = &mut burst {
+        *hit_delay_us = 123_456;
+    }
+    req.actions = vec![input(0, PlayerInput::Special), burst];
+    let report = run_game_scenario_report(&req, &ExecutionLimits::default()).unwrap();
+    assert!(report.execution_completed);
+    let hits: Vec<_> = report
+        .hit_receipts
+        .iter()
+        .filter(|hit| {
+            report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                .starts_with("GE_Player_Lacrimosa_UltraSkillModB")
+        })
+        .collect();
+    assert_eq!(hits.len(), 10);
+    assert!(hits.iter().all(|hit| hit.time_us == 923_456));
+    assert_eq!(hits[0].scaling_rate, hits[1].scaling_rate);
+}
+
+#[test]
 fn player_inputs_dash_resets_chain_without_resetting_lacrimosa_form() {
     let mut req = request("character:1004");
     req.actions = vec![

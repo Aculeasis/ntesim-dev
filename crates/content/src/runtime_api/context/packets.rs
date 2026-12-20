@@ -61,14 +61,20 @@ impl CastContext<'_> {
         enqueue_content(self.queue, self.sequence, time_us, priority, event)
     }
     pub(crate) fn set_primary_timing(&mut self, delay: u64, recovery: u64) -> Result<(), String> {
-        let impact = self
-            .time_us
-            .checked_add(delay)
-            .ok_or("primary impact overflow")?;
         let ready = self
             .time_us
             .checked_add(recovery)
             .ok_or("primary recovery overflow")?;
+        self.set_primary_impact(delay)?;
+        self.actor.locked_until_us = ready;
+        Ok(())
+    }
+
+    fn set_primary_impact(&mut self, delay: u64) -> Result<(), String> {
+        let impact = self
+            .time_us
+            .checked_add(delay)
+            .ok_or("primary impact overflow")?;
         let sequence = self
             .queue
             .raw_iter()
@@ -84,8 +90,50 @@ impl CastContext<'_> {
             Ok(())
         })?;
         self.hit_time_us = impact;
-        self.actor.locked_until_us = ready;
         Ok(())
+    }
+
+    /// Explicit research timelines keep the caller's primary impact for the train.
+    pub(crate) fn contact_time(&self, offset_us: u64) -> Result<u64, String> {
+        if self.request.uses_source_timing() {
+            self.time_us
+                .checked_add(offset_us)
+                .ok_or_else(|| "contact deadline overflow".into())
+        } else {
+            Ok(self.hit_time_us)
+        }
+    }
+
+    pub(crate) fn set_source_contact(&mut self, offset_us: u64) -> Result<(), String> {
+        if self.request.uses_source_timing() {
+            self.set_primary_impact(offset_us)?;
+        }
+        Ok(())
+    }
+
+    /// The aimed primary is already admitted. Ungrouped copies keep the original
+    /// target-major order and only the aim earns energy for each contact.
+    pub(crate) fn schedule_aimed_train(
+        &mut self,
+        contacts: &[(&str, u64)],
+        cap: usize,
+    ) -> Result<u64, String> {
+        let &(_, first) = contacts.first().ok_or("missing first contact")?;
+        self.set_source_contact(first)?;
+        let aim = self.target_index;
+        let targets = self.targets;
+        let reserve_aim = cap == 1 || targets[aim].hp_current > 0;
+        let others = (0..targets.len())
+            .filter(|&i| i != aim && targets[i].hp_current > 0)
+            .take(cap.saturating_sub(usize::from(reserve_aim)));
+        let mut last = self.hit_time_us;
+        for target in std::iter::once(aim).chain(others) {
+            for &(packet, offset) in &contacts[usize::from(target == aim)..] {
+                last = self.contact_time(offset)?;
+                self.schedule_native_child_packet(packet, target, last)?;
+            }
+        }
+        Ok(last)
     }
 
     pub(crate) fn scale_primary_coefficient(
