@@ -2,14 +2,34 @@ use crate::runtime_api::CallbackContext;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Event {
-    WatchStart { owner: usize, generation: u64 },
-    WatchTick { owner: usize, generation: u64 },
-    EndVerdictRage { owner: usize, command: usize },
-    ScarletDescentHeal { owner: usize, command: usize },
+    LoneStride {
+        owner: usize,
+        snapshot_command: usize,
+    },
+    WatchStart {
+        owner: usize,
+        generation: u64,
+    },
+    WatchTick {
+        owner: usize,
+        generation: u64,
+    },
+    EndVerdictRage {
+        owner: usize,
+        command: usize,
+    },
+    ScarletDescentHeal {
+        owner: usize,
+        command: usize,
+    },
 }
 
 pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), String> {
     match event {
+        Event::LoneStride {
+            owner,
+            snapshot_command,
+        } => super::passive::deliver_lone_stride(ctx, owner, snapshot_command),
         Event::WatchStart { owner, generation } => {
             super::passive::on_watch_start(ctx, owner, generation)
         }
@@ -29,7 +49,9 @@ impl Event {
             | Self::ScarletDescentHeal { owner, command } => {
                 crate::simulation::timer_policy::action(*owner, *command, false)
             }
-            Self::WatchStart { .. } | Self::WatchTick { .. } => ClockDomain::World,
+            Self::LoneStride { .. } | Self::WatchStart { .. } | Self::WatchTick { .. } => {
+                ClockDomain::World
+            }
         }
     }
 }

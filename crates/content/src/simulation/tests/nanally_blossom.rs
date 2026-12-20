@@ -18,15 +18,7 @@ fn request() -> GameScenarioRequest {
 
 use super::support::run_with_parentage as run;
 
-fn pistils(report: &GameScenarioReport) -> Vec<&GameHitReceipt> {
-    report
-        .hit_receipts
-        .iter()
-        .filter(|hit| {
-            report.hit_metadata(hit).unwrap().packet.damage_effect_id == "ntesim.reaction.blossom"
-        })
-        .collect()
-}
+use super::support::blossom_pistils as pistils;
 
 #[test]
 fn nanally_blossom_off_field_b2_enhances_two_continuing_generations_without_taking_ownership() {

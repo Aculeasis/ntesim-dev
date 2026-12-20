@@ -364,8 +364,78 @@ fn shinku_tidal_assault_scarlet_descent_cost_and_verdict_end_of_stance() {
 }
 
 #[test]
+fn lone_stride_survives_switch_but_is_canceled_on_defeat() {
+    for (switch, incoming, expected_hits) in [
+        ("hathor swap;", "", 1),
+        ("", "incoming shinku at=4800ms damage=99999;", 0),
+        ("hathor swap;", "incoming shinku at=4800ms damage=99999;", 0),
+    ] {
+        let result = dsl_run(&format!(
+            "options duration=6 crit=fixed;
+            hathor char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
+            shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
+            iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+            target hp=100000000 def=0 resist%=0; active hathor;
+            {incoming}
+            shinku swap; iroi swap; shinku swap;
+            wait_until(4.7); {switch} wait(.duration);"
+        ));
+        let report = &result.report;
+        assert!(report.success, "{:?}", result.diagnostic);
+        assert!(
+            report
+                .trace
+                .iter()
+                .any(|e| e.event_kind == "shinku_passive1_back_charge" && e.time_us == 4_637_430)
+        );
+        let hits = report.hit_receipts.iter().filter(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == "GE_Player_Shinku_ReactionAOE_Damage"
+        });
+        assert_eq!(hits.count(), expected_hits);
+        super::super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn lone_stride_waits_through_burst_and_credits_the_stance_at_impact() {
+    let result = dsl_run(
+        "options duration=7 crit=fixed;
+        hathor char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
+        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60 start_cycle=100;
+        iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active hathor;
+        shinku swap; iroi swap; shinku swap;
+        wait_until(4.8); shinku burst;
+        wait_until(12.387426);
+        if .shinku.res.fading_reason!=7.5 {let fail=1/0;}
+        wait_until(12.387428);
+        if .shinku.res.fading_reason!=12 {let fail=1/0;}
+        wait(.duration);",
+    );
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    // The first flower connects at World 4.637430. The Q cinematic suspends the cue.
+    let hit = result
+        .report
+        .hit_receipts
+        .iter()
+        .find(|h| {
+            result
+                .report
+                .hit_metadata(h)
+                .unwrap()
+                .packet
+                .damage_effect_id
+                == "GE_Player_Shinku_ReactionAOE_Damage"
+        })
+        .unwrap();
+    assert_eq!(hit.time_us, 5_137_430 + 7_249_997);
+    super::super::assert_native_replay(&result);
+}
+
+#[test]
 fn shinku_passive1_lone_stride_back_charge_aoe_and_atk_stacks() {
-    // Two dummies, Skia -> Mint -> Shinku triggers Charge twice >= 1.0s apart.
+    // Two dummies, one Charge and two recipients of Back Charge.
     // BT >= 2 Shinku: BackChargeMul = 1.0 grants 10 energy to living off-field teammates,
     // emits ReactionAOE across both dummies once per 1.0s ICD, and applies +5% ATK stacks (max 10).
     let mut req = crate::simulation::tests::research_request();
@@ -413,13 +483,30 @@ fn shinku_passive1_lone_stride_back_charge_aoe_and_atk_stacks() {
 
     // Verify BackChargeMul = 1.0 granted off-field Charge energy to Skia and Mint,
     // and ReactionAOE (ChargeAdd = 10.0, shared energy group) distributed 0.6x = 6 once (not per target).
-    let back_charge_count = report["trace"]
+    let back_charge_times: Vec<_> = report["trace"]
         .as_array()
         .unwrap()
         .iter()
         .filter(|e| e["event_kind"] == "shinku_passive1_back_charge")
-        .count();
-    assert_eq!(back_charge_count, 2);
+        .map(|e| e["time_us"].as_u64().unwrap())
+        .collect();
+    assert_eq!(back_charge_times.len(), 2);
+    let charge = back_charge_times[0];
+    assert_eq!(back_charge_times[1], charge);
+    assert!(
+        aoe_hits
+            .iter()
+            .all(|hit| hit["time_us"] == charge + 500_000)
+    );
+    let mut before_hit = req.clone();
+    before_hit.relative_duration_us = charge + 499_999;
+    let pending = run_completed(&before_hit);
+    assert_eq!(pending["final_actor_states"][2]["energy"], 5);
+    assert!(
+        crate::simulation::tests::support::final_buffs(&pending)
+            .iter()
+            .any(|buff| buff["id"] == "shinku.lone_stride_atk" && buff["stacks"] == 1)
+    );
     // Skia and Mint get 3 from Shinku's Support, 10 from Back Charge and
     // 6 from ReactionAOE. Mint's Support adds 8.4 to herself and 5.04 to peers.
     assert_eq!(report["final_actor_states"][0]["energy"], 24);

@@ -140,6 +140,18 @@ pub(crate) fn on_field_exit(
     owner: usize,
     continue_redirect: bool,
 ) -> Result<(), String> {
+    // Defeat removes the pending cue permanently, even if Ivory revives Shinku
+    // before its deadline. A living owner's cue survives an ordinary swap.
+    if ctx.state.actors[owner].hp == 0 {
+        ctx.queue.retain_raw(|_, event| {
+            !matches!(
+                &event.data,
+                GameEventData::Content(ContentEvent::Shinku(Event::LoneStride {
+                    owner: source, ..
+                })) if *source == owner
+            )
+        });
+    }
     let has_a3 = ctx.request.actors[owner].awakening.has_effect(3);
     remove_a5_def_buff(&mut ctx.state.buffs, owner);
     let state = ctx.state.actors[owner].character.shinku_mut()?;
@@ -466,6 +478,28 @@ pub(crate) fn on_charge_reaction(
     buff.decay_policy = DecayPolicy::AllAtOnce;
     ctx.state.apply_buff(recipient, buff)?;
 
+    // Buff_Shinku_ReactionAOE grants ATK on begin. Its cue applies damage on removal.
+    crate::runtime_api::increment_sequence(ctx.sequence)?;
+    ctx.queue.push(ScheduledGameEvent {
+        time_us: now
+            .checked_add(PARAMETERS.passive1_aoe_delay_us)
+            .ok_or("Shinku Lone Stride deadline overflow")?,
+        priority: CausalPriority::HitDelivery,
+        seq: *ctx.sequence,
+        data: GameEventData::Content(ContentEvent::Shinku(Event::LoneStride {
+            owner: recipient,
+            snapshot_command,
+        })),
+    });
+    Ok(())
+}
+
+pub(super) fn deliver_lone_stride(
+    ctx: &mut CallbackContext<'_>,
+    recipient: usize,
+    snapshot_command: usize,
+) -> Result<(), String> {
+    let now = ctx.state.current_time_us;
     let living_targets: Vec<usize> = (0..ctx.state.targets.len())
         .filter(|&t| ctx.state.targets[t].hp_current > 0)
         .take(super::parameters::REACTION_TARGET_CAP)

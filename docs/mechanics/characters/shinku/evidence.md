@@ -8,6 +8,10 @@
 - Owner supplements: [owning Rust checks](../../../../crates/content/src/simulation/tests/shinku_actions.rs), [`shinku-normal-chain.json`](../../../../reviews/q10-game-action-binding/shinku-normal-chain.json).
 - Frozen inputs: `data/extracted/guide_shinku.json`, `data/extracted/neverness_shinku.json`, [consumed typed damage rows](../../../../crates/data/src/native_damage/shinku.rs) (original `DT_SkillDamageData` export is cache-only), `1076AwakenEffect` (cache-only awakening source), `DT_GameplayAbilityTipsData` (cache-only source; [consumed action titles](../../../../crates/data/src/ability_titles.rs)), `DT_GameplayAbilityTipsData` (cache-only source; [consumed action titles](../../../../crates/data/src/ability_titles.rs)).
 
+## Lone Stride
+
+`DT_ReactionExtendDataTable` row 1076 binds `RangeDamageGE` to `Buff_Shinku_ReactionAOE`. Its duration is 0.5 s. The begin event applies `Buff_Shinku_Reaction_AtkUp`. The associated `GC_Shinku_ReactionAOE.OnRemoveEvent` builds and applies the effect container for `DamageRange_Shinku_ReactionAOE` and `GE_Player_Shinku_ReactionAOE_Damage`. The damage row has `ChargeAdd = 10`. The [implementation](../../../../crates/content/src/characters/shinku/passive.rs) assumes natural expiry on the World clock. Cinematics suspend the timer. A normal switch preserves the pending hit. Defeat cancels it even if Shinku revives before expiry. Other early removal and out-of-range misses remain unmodeled.
+
 ## Client assets and event bindings
 
 See [Reference guide](https://neverness.app) and [Neverness](https://neverness.app/characters/shinku).

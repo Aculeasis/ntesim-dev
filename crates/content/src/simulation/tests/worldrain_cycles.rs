@@ -34,7 +34,10 @@ fn worldrain_native_refinement_ci_refresh_changes_real_blossom_ownership_and_dam
             let mut source = SOURCE.replace("refine=1", &format!("refine={tier}"));
             if expired {
                 // The 15s buff from the 26.65s Skill is half-open.
-                source = source.replace("wait_until(33)", "wait_until(41.65)");
+                // Allow the later Support and all twenty copied shots to finish.
+                source = source
+                    .replace("wait_until(33)", "wait_until(41.65)")
+                    .replace("duration=56", "duration=58");
             }
             let req = crate::dsl::compiler::compile_scenario(&source, Default::default())
                 .unwrap()

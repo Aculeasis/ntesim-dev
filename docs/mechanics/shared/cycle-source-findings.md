@@ -29,7 +29,7 @@ The six [reaction pairs](#reaction-result-classification) use `ReactionsEffectMa
 
 Use the copied effect's `DT_ReactionDamageData.ReactionDamageArray` with the parent snapshot. The English and Chinese `Oneiror_SkillDes.GA_Oneiroi_Passive_1_des` describe 37.5%. The row agrees exactly in 14 bands. At levels 16–20 it stores 112 where `300 × 3/8 = 112.5`. At levels 41–45 it stores 637 where `1700 × 3/8 = 637.5`. With CI 600 and neutral mitigation the copied hits therefore deal 224 and 1,274. At level 80 the base remains 3,375.
 
-The managers have `ReadyToFireDelay` values of 0.2 and 3.2 seconds. The copy sets `TotalFireCount = 20` and `FireProjectileCoolDown = 0.49` seconds. These fields do not establish impact times. Keep the [Mirror Image](../characters/iroi/action-damage.md) description's three-second delay and half-second spacing until projectile scheduling and travel are known.
+The managers have `ReadyToFireDelay` values of 0.2 and 3.2 seconds. The copy sets `TotalFireCount = 20` and `FireProjectileCoolDown = 0.49` seconds. These fields do not establish impact times. The copied components have spawn delays of 3.6–3.7 s. In one isolated activation, the second bud appeared three seconds after the reaction label. Its first visible trail followed roughly 0.72 s later. The first eight candidate copy numbers averaged 0.523–0.525 s apart. An [independent timing study](https://www.taptap.cn/moment/830531784549598665) reports roughly 3.7 s to the first shot and 0.522 s between shots. [Mirror Image](../characters/iroi/action-damage.md) uses a fixed approximation to these observations. Target motion, update cadence and label delay limit precision. The manager cooldown alone cannot predict projectile spacing.
 
 ## Hexed follow-up eligibility
 

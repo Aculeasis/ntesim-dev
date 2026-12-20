@@ -174,6 +174,8 @@ pub(in crate::simulation) fn settle_pistil(
         ReactionDamage::Blossom
     };
     let base = base_with_intensity(kind, snapshot.level, snapshot.cycle_intensity)?;
+    let owner = snapshot.owner_index;
+    let buff_ignore = buff_stat(ctx, owner, "def_ignore")?;
     let target_count = ctx.state.targets.len();
     let mut charge_eligible = false;
     let (element, damage_type) = match snapshot.element_key.as_str() {
@@ -199,6 +201,19 @@ pub(in crate::simulation) fn settle_pistil(
             continue;
         }
         charge_eligible |= remora::is_active(ctx, target_index)?;
+        let source = crate::runtime_api::DamageSourceContext {
+            time_us: ctx.state.current_time_us,
+            world_time_us: ctx.state.mode_clock.relative_us(),
+            config: &ctx.request.actors[owner],
+            actor: &ctx.state.actors[owner],
+            actor_index: owner,
+            target_index,
+            buffs: &ctx.state.buffs,
+        };
+        let defense_ignore = crate::runtime_api::aggregate_defense_ignore(
+            crate::registry::defense_ignore(&source)?,
+            buff_ignore,
+        )?;
         let defense = defense_factor(
             snapshot.level,
             crate::runtime_api::target_defense(
@@ -208,7 +223,7 @@ pub(in crate::simulation) fn settle_pistil(
                 ctx.state.mode_clock.relative_us(),
             )?,
             ExactFraction::new(0, 1)?,
-            ExactFraction::new(0, 1)?,
+            defense_ignore,
         )?;
         let resistance = element_resistance(ctx, target_index, &snapshot)?;
         let damage = base.mul(defense)?.mul(resistance)?;

@@ -29,6 +29,7 @@ pub(crate) struct Parameters {
     pub(crate) fading_reason_max: u64,
     pub(crate) passive1_min_breakthrough: u8,
     pub(crate) passive1_aoe_icd_us: u64,
+    pub(crate) passive1_aoe_delay_us: u64,
     pub(crate) passive1_atk_per_stack: ExactFraction,
     pub(crate) passive1_atk_duration_us: u64,
     pub(crate) passive1_atk_max_stacks: u32,
@@ -91,6 +92,7 @@ pub(crate) const PARAMETERS: Parameters = Parameters {
     fading_reason_max: 12,
     passive1_min_breakthrough: 2,
     passive1_aoe_icd_us: 1_000_000,
+    passive1_aoe_delay_us: 500_000,
     passive1_atk_per_stack: ExactFraction {
         numerator: 1,
         denominator: 20,

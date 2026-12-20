@@ -396,8 +396,8 @@ fn source_hotori_b2_allows_mirror_image_to_start_during_time_stop() {
         .map(|e| e.time_us)
         .collect();
     // Iroi connects at 784391 us. Each launch travels for 0.5 s. Only Burst setup pauses the three-second delay.
-    let expected: Vec<_> = (1..=20)
-        .map(|i| 784_391 + 2_183_333 + 3_000_000 + 500_000 + i * 500_000)
+    let expected: Vec<_> = (0..20)
+        .map(|i| 784_391 + 2_183_333 + 3_000_000 + 700_000 + i * 524_000 + 500_000)
         .collect();
     assert_eq!(copies, expected);
 }

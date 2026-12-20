@@ -1,6 +1,12 @@
 use crate::runtime_api::CallbackContext;
 use crate::simulation::reactions::ReactionSnapshot;
 
+// Measured launch approximation from copy visibility, excluding projectile flight.
+const COPY_FIRST_LAUNCH_US: u64 = 700_000;
+const COPY_INTERVAL_US: u64 = 524_000;
+const COPY_SHOTS: u64 = 20;
+const COPY_LIFETIME_US: u64 = COPY_FIRST_LAUNCH_US + (COPY_SHOTS - 1) * COPY_INTERVAL_US;
+
 pub(crate) fn iroi_has_b2(request: &crate::simulation::GameScenarioRequest) -> Option<usize> {
     for (index, actor_config) in request.actors.iter().enumerate() {
         if actor_config.character_id == "character:1075" {
@@ -51,17 +57,16 @@ pub(crate) fn on_bud_copy_check(
         crate::simulation::reactions::expire_bud(ctx, replaced, true)?;
     }
 
-    // A copy has its own ten ObjectLifetime seconds. Parent expiry must not
-    // remove it; a Time Stop can consume this lifetime without banking volleys.
+    // Time Stop can consume the copy's independent lifetime without banking volleys.
+    let now = ctx.state.current_time_us;
+    let expiry = now
+        .checked_add(COPY_LIFETIME_US)
+        .ok_or("Iroi copy lifetime overflow")?;
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue.push_on(
         ntesim_core::kernel::timing::ClockDomain::ObjectLifetime,
         crate::simulation::events::ScheduledGameEvent {
-            time_us: ctx
-                .state
-                .current_time_us
-                .checked_add(10_000_000)
-                .ok_or("Iroi copy lifetime overflow")?,
+            time_us: expiry,
             priority: ntesim_core::execution::CausalPriority::SettlementAndDeath,
             seq: *ctx.sequence,
             data: crate::simulation::events::GameEventData::Content(
@@ -72,10 +77,8 @@ pub(crate) fn on_bud_copy_check(
             ),
         },
     );
-    // Schedule 20 copied pistil ticks every 0.5s starting at now + 0.5s
-    let now = ctx.state.current_time_us;
-    for emission in 1..=20 {
-        let delay_us = emission * 500_000;
+    for emission in 0..COPY_SHOTS {
+        let delay_us = COPY_FIRST_LAUNCH_US + emission * COPY_INTERVAL_US;
         crate::runtime_api::increment_sequence(ctx.sequence)?;
         ctx.queue
             .push(crate::simulation::events::ScheduledGameEvent {

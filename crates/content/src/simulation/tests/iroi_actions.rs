@@ -1,6 +1,6 @@
 use super::*;
-use crate::simulation::tests::support::formula_damage_total;
 use crate::simulation::tests::support::run_completed;
+use crate::simulation::tests::support::{blossom_pistils, formula_damage_total};
 use serde_json::json;
 
 const NORMAL_STARTS: [u64; 5] = [0, 506_352, 1_590_159, 2_249_850, 3_239_721];
@@ -898,21 +898,7 @@ fn source_iroi_mirror_image_preserves_pistils_during_charge_cooldown() {
         .run(42)
         .unwrap();
     assert!(result.report.success, "{:?}", result.diagnostic);
-    assert_eq!(
-        result
-            .report
-            .hit_receipts
-            .iter()
-            .filter(|hit| result
-                .report
-                .hit_metadata(hit)
-                .unwrap()
-                .packet
-                .damage_effect_id
-                == "ntesim.reaction.blossom")
-            .count(),
-        25
-    );
+    assert_eq!(blossom_pistils(&result.report).len(), 25);
     let charge_times = result
         .report
         .trace
@@ -928,6 +914,57 @@ fn source_iroi_mirror_image_preserves_pistils_during_charge_cooldown() {
         "{charge_times:?}"
     );
     super::assert_native_replay(&result);
+}
+
+#[test]
+fn blossom_uses_live_owner_def_ignore_for_parent_and_copy_off_field() {
+    let result = super::support::run_completed_source(
+        "options duration=30 crit=fixed;
+        elyms char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
+        elyms add weapon=fork_elyms refine=1;
+        iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        iroi add stats ci=120;
+        target hp=100000000 def=1080 resist%=0.2; active elyms;
+        wait(10); iroi swap; elyms swap; wait(.duration);",
+    );
+    let hits = blossom_pistils(&result.report);
+    assert_eq!(hits.len(), 25);
+    // Iroi receives 5% plus the 12% team bonus until World 20, excluding Elyms's personal bonus.
+    // The copy landing at 20.224391 was already in flight when the team bonus expired.
+    for (time, num, den) in [
+        (19_284_391, 288000, 61),
+        (19_700_391, 108000, 61),
+        (20_224_391, 21600, 13),
+        (21_284_391, 57600, 13),
+    ] {
+        let hit = hits.iter().find(|h| h.time_us == time).unwrap();
+        assert_eq!(hit.actor_index, 1);
+        assert_eq!(hit.non_crit_damage, ExactFraction::new(num, den).unwrap());
+    }
+}
+
+#[test]
+fn mirror_image_combines_the_original_owners_passive_with_team_def_ignore() {
+    let result = super::support::run_completed_source(
+        "options duration=5 crit=fixed;
+        shinku char lvl=80/80 awakening=[1] talent=1,1,1 qte=1 start_cycle=100;
+        shinku add stats ci=600;
+        iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        target hp=100000000 def=1080 resist%=0.2; active shinku;
+        iroi swap; wait(.duration);",
+    );
+    let hits: Vec<_> = blossom_pistils(&result.report)
+        .into_iter()
+        .map(|hit| (hit.actor_index, hit.non_crit_damage))
+        .collect();
+    // Both shots use Shinku A1 (12%) and Iroi's team buff (5%), even with Iroi active.
+    assert_eq!(
+        hits,
+        [
+            (0, ExactFraction::new(480000, 61).unwrap()),
+            (0, ExactFraction::new(180000, 61).unwrap()),
+        ]
+    );
 }
 
 #[test]
@@ -975,19 +1012,20 @@ fn iroi_b2_blossom_bud_mirror_image_ratio_and_cap() {
         })
         .collect();
     assert_eq!(hits.len(), 25);
-    assert_eq!(hits[0]["non_crit_damage"], json!("7200/1"));
+    // Iroi's heal gives the captured owner 5% DEF Ignore.
+    assert_eq!(hits[0]["non_crit_damage"], json!("96000/13"));
     let copied_hits: Vec<_> = hits
         .iter()
-        .filter(|hit| hit["non_crit_damage"] == json!("2700/1"))
+        .filter(|hit| hit["non_crit_damage"] == json!("36000/13"))
         .collect();
     assert_eq!(copied_hits.len(), 20);
     assert_eq!(hits[0]["time_us"], 784_391 + 2_500_000);
     for (index, hit) in copied_hits.iter().enumerate() {
-        assert_eq!(hit["time_us"], 784_391 + 4_000_000 + index as u64 * 500_000);
+        assert_eq!(hit["time_us"], 784_391 + 4_200_000 + index as u64 * 524_000);
     }
 
     // Four generations reach the copy boundary before the first copy's own
-    // ten-second lifetime ends. Replacing a parent must not delete its copy;
+    // lifetime ends. Replacing a parent must not delete its copy;
     // the fourth copy replaces only the oldest copy and its remaining shots.
     let mut state = crate::simulation::state::GameSimulatorState::new(&req);
     let mut queue = crate::simulation::timer_queue::EventQueue::new();

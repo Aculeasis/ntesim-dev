@@ -1,5 +1,15 @@
 use super::*;
 
+pub(crate) fn blossom_pistils(report: &GameScenarioReport) -> Vec<&GameHitReceipt> {
+    report
+        .hit_receipts
+        .iter()
+        .filter(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id == "ntesim.reaction.blossom"
+        })
+        .collect()
+}
+
 pub(crate) fn json_hit_at(report: &serde_json::Value, index: usize) -> &serde_json::Value {
     hit_metadata(report, &report["hit_receipts"][index])
 }
