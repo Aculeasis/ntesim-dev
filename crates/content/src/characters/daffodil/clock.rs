@@ -78,6 +78,15 @@ fn schedule_group(ctx: &mut CastContext<'_>, kind: Kind, effect: &str) -> Result
     }
     ctx.schedule_native_aoe_group(effect, ctx.time_us)
 }
+
+pub(super) fn riposte_normal(clock: &Clock) -> Option<std::ops::Range<u64>> {
+    let action = clock.active.as_ref()?;
+    if action.kind != Kind::Riposte {
+        return None;
+    }
+    Some(due(clock, action, 506_736).ok()?..due(clock, action, 864_601).ok()?)
+}
+
 fn due(clock: &Clock, action: &Action, progress: u64) -> Result<u64, String> {
     clock
         .lag
@@ -222,6 +231,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             "Daffodil ordinary clock requires its canonical Normal/Skill/Finale primary".into(),
         );
     }
+    let source_stage = crate::characters::normal::source_stage(ctx);
     stop(ctx.actor, ctx.queue, ctx.time_us)?;
     let (kind, hits, landing): (Kind, std::borrow::Cow<'static, [(&'static str, u64)]>, u64) =
         if let Some(plan) = phantom {
@@ -237,12 +247,13 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             let (kind, hits) = match ctx.ability_id {
                 "GA_Daffodill_Melee" => {
                     let state = ctx.actor.character.daffodil_mut()?;
-                    state.normal_stage = crate::characters::normal::after_gap(
-                        state.normal_stage,
-                        state.normal_started_us,
-                        ctx.time_us,
-                    );
-                    let stage = state.normal_stage;
+                    let stage = source_stage.unwrap_or_else(|| {
+                        crate::characters::normal::after_gap(
+                            state.normal_stage,
+                            state.normal_started_us,
+                            ctx.time_us,
+                        )
+                    });
                     state.normal_stage = (stage + 1) % 5;
                     (
                         Kind::Normal(stage),

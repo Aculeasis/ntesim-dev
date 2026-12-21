@@ -86,13 +86,15 @@ fn cast_normal_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
             "Blackbird normal chain requires the modeled first packet as its admitted input".into(),
         );
     }
+    let source_stage = crate::characters::normal::source_stage(ctx);
     let state = ctx.actor.character.blackbird_mut()?;
-    state.normal_stage = crate::characters::normal::after_gap(
-        state.normal_stage,
-        state.normal_started_us,
-        ctx.time_us,
-    );
-    let stage = state.normal_stage;
+    let stage = source_stage.unwrap_or_else(|| {
+        crate::characters::normal::after_gap(
+            state.normal_stage,
+            state.normal_started_us,
+            ctx.time_us,
+        )
+    });
     state.normal_stage = (stage + 1) % 5;
     state.normal_started_us = Some(ctx.time_us);
     let packet = [
@@ -125,13 +127,15 @@ fn cast_evolve_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
             "Blackbird evolved normal chain requires the modeled first packet as its admitted input".into(),
         );
     }
+    let source_stage = crate::characters::normal::source_stage(ctx);
     let state = ctx.actor.character.blackbird_mut()?;
-    state.evolve_melee_stage = crate::characters::normal::after_gap(
-        state.evolve_melee_stage,
-        state.evolve_melee_started_us,
-        ctx.time_us,
-    );
-    let stage = state.evolve_melee_stage;
+    let stage = source_stage.unwrap_or_else(|| {
+        crate::characters::normal::after_gap(
+            state.evolve_melee_stage,
+            state.evolve_melee_started_us,
+            ctx.time_us,
+        )
+    });
     state.evolve_melee_stage = (stage + 1) % 5;
     state.evolve_melee_started_us = Some(ctx.time_us);
     let packet = [
@@ -341,7 +345,11 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
 
 impl crate::characters::OwnerState for Box<State> {
     fn normal_stage(&self, now: u64) -> Option<usize> {
-        if self.form.is_some() {
+        let evolved = self.form.is_some();
+        if super::clock::riposte_normal(&self.clock, evolved).is_some_and(|w| w.contains(&now)) {
+            return Some(if evolved { 2 } else { 1 });
+        }
+        if evolved {
             Some(crate::characters::normal::after_gap(
                 self.evolve_melee_stage,
                 self.evolve_melee_started_us,

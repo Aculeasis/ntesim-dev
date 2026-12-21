@@ -332,3 +332,284 @@ fn counted_loops_preserve_adjacent_inputs_and_read_only_counters() {
     super::support::assert_completed_source(&counted);
     super::assert_same_combat(&counted.report, &held.report);
 }
+
+#[test]
+fn riposte_normal_opens_at_the_owner_gate_and_uses_the_previewed_stage() {
+    for (name, variant, setup, stage, gate, packet) in [
+        (
+            "nanally",
+            "",
+            "",
+            3,
+            857_234,
+            "GE_Player_Nanally_Melee3_Damage",
+        ),
+        (
+            "mint",
+            "",
+            "",
+            3,
+            638_459,
+            "GE_Player_Mint_Melee4_Damage_New",
+        ),
+        (
+            "daffodil",
+            "",
+            "",
+            3,
+            803_736,
+            "GE_Player_Daffodill_Melee3_Damage",
+        ),
+        (
+            "blackbird",
+            "",
+            "",
+            2,
+            640_082,
+            "GE_Player_BlackBird_Melee2_Damage",
+        ),
+        (
+            "blackbird",
+            "start_energy=100",
+            "blackbird burst;",
+            3,
+            556_749,
+            "GE_Player_BlackBird_Evolve_Melee3_Damage",
+        ),
+        (
+            "zero",
+            "gender=female",
+            "",
+            2,
+            618_307,
+            "GE_Player_Female051_Melee2_Damage",
+        ),
+        (
+            "zero",
+            "gender=male",
+            "",
+            1,
+            618_307,
+            "GE_Player_Female046_Melee1_Damage",
+        ),
+    ] {
+        let opening = format!(
+            "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
+            stamina_use_efficiency%=1 stamina_recovery_rate=10;
+            {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {variant};
+            target hp=100000000 def=0 resist%=0; active {name};
+            {setup} {name} dash[critical=true]; {name} attack;"
+        );
+        let result = run(&format!(
+            "{opening} if .{name}.normal=={stage} {{ {name} attack; }}"
+        ));
+        assert!(
+            result.report.execution_completed,
+            "{packet} {:?}",
+            result.diagnostic
+        );
+        let index = if setup.is_empty() { 2 } else { 3 };
+        assert_eq!(result.request.actions.len(), index + 1, "{packet}");
+        let start = result.request.actions[index - 1].timestamp_us();
+        assert_eq!(
+            result.request.actions[index].timestamp_us(),
+            start + gate,
+            "{packet}"
+        );
+        let first = result
+            .report
+            .hit_receipts
+            .iter()
+            .find(|h| h.command_index == Some(index))
+            .unwrap();
+        assert_eq!(
+            result
+                .report
+                .hit_metadata(first)
+                .unwrap()
+                .packet
+                .damage_effect_id,
+            packet
+        );
+        super::assert_native_replay(&result);
+
+        // A late tap still falls below the ordinary two-second chain timeout.
+        let late = run(&format!("{opening} {name} attack[after=1500000us];"));
+        assert!(
+            late.report.execution_completed,
+            "{packet} {:?}",
+            late.diagnostic
+        );
+        let hit = late
+            .report
+            .hit_receipts
+            .iter()
+            .find(|h| h.command_index == Some(index))
+            .unwrap();
+        let effect = &late
+            .report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id;
+        assert!(
+            effect.contains("_Melee1_Damage"),
+            "{packet} restarted with {effect}"
+        );
+        super::assert_native_replay(&late);
+
+        // These windows close before ordinary recovery.
+        if let Some((end, recovery)) = match name {
+            "daffodil" => Some((1_161_601, 1_171_201)),
+            "zero" => Some((1_273_638, 1_323_147)),
+            _ => None,
+        } {
+            let closed = run(&format!("{opening} {name} attack[after={end}us];"));
+            let rejected = serde_json::to_value(closed.report.rejected_action).unwrap();
+            assert_eq!(rejected["reason"]["until_us"], start + recovery, "{packet}");
+        }
+
+        let mut early = result.request;
+        early.actions[index].set_timestamp_us(start + gate - 1);
+        early.input_time_contexts.clear();
+        let replay =
+            crate::simulation::run_game_scenario_report(&early, &Default::default()).unwrap();
+        let rejected = serde_json::to_value(replay.rejected_action).unwrap();
+        assert_eq!(rejected["reason"]["until_us"], start + gate, "{packet}");
+    }
+}
+
+#[test]
+fn nanally_riposte_follow_up_respects_exact_presses_expiry_and_interruptions() {
+    let opening = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
+        stamina_use_efficiency%=1 stamina_recovery_rate=10;
+        nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active nanally;
+        nanally dash[critical=true]; nanally attack[after=516666us];";
+    let recorded = run(&format!(
+        "{opening} nanally attack[after=941667us];
+        if .nanally.normal==4 {{ nanally attack; }}"
+    ));
+    assert!(
+        recorded.report.execution_completed,
+        "{:?}",
+        recorded.diagnostic
+    );
+    assert_eq!(recorded.request.actions.len(), 4);
+    let riposte = recorded.request.actions[1].timestamp_us();
+    let normal = recorded.request.actions[2].timestamp_us();
+    assert_eq!(normal - riposte, 941_667);
+    let hits = &recorded.report.hit_receipts;
+    assert!(hits.len() >= 5);
+    assert_eq!(hits[0].time_us, riposte + 267_562);
+    assert_eq!(hits[1].time_us, normal + 232_926);
+    for (hit, section) in
+        hits.iter()
+            .zip(["PerfectEvadeAttack", "Melee3", "Melee4", "Melee5", "Melee6"])
+    {
+        assert_eq!(
+            recorded
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id,
+            format!("GE_Player_Nanally_{section}_Damage")
+        );
+    }
+    super::assert_native_replay(&recorded);
+
+    for (input, section) in [
+        ("nanally attack[after=1291269us];", "Melee3"),
+        ("nanally attack[after=1291270us];", "Melee1"),
+        (
+            "nanally jump[after=800000us]; nanally attack[after=150000us];",
+            "Melee1",
+        ),
+    ] {
+        let result = run(&format!("{opening} {input}"));
+        assert!(
+            result.report.execution_completed,
+            "{input} {:?}",
+            result.diagnostic
+        );
+        let hit = &result.report.hit_receipts[1];
+        assert_eq!(
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id,
+            format!("GE_Player_Nanally_{section}_Damage"),
+            "{input}"
+        );
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn riposte_normal_window_excludes_daffodil_branch_and_mint_approach() {
+    for (name, modifier, normal_gate, recovery, packet, impact) in [
+        (
+            "daffodil",
+            "hold=200ms",
+            803_736,
+            1_171_201,
+            "GE_Player_Daffodill_Branch5_Damage",
+            104_054,
+        ),
+        (
+            "mint",
+            "approach=true",
+            638_459,
+            740_505,
+            "GE_Player_Mint_Melee1_Damage_New",
+            205_847,
+        ),
+    ] {
+        let opening = format!(
+            "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
+            stamina_use_efficiency%=1 stamina_recovery_rate=10;
+            {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            target hp=100000000 def=0 resist%=0; active {name};
+            {name} dash[critical=true]; {name} attack;"
+        );
+        let result = run(&format!("{opening} {name} attack[{modifier}];"));
+        assert!(
+            result.report.execution_completed,
+            "{name} {:?}",
+            result.diagnostic
+        );
+        let start = result.request.actions[1].timestamp_us();
+        assert_eq!(
+            result.request.actions[2].timestamp_us(),
+            start + recovery,
+            "{name}"
+        );
+        let hit = result
+            .report
+            .hit_receipts
+            .iter()
+            .find(|h| h.command_index == Some(2))
+            .unwrap();
+        assert_eq!(
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id,
+            packet
+        );
+        assert_eq!(hit.time_us, start + recovery + impact);
+        super::assert_native_replay(&result);
+
+        let early = run(&format!(
+            "{opening} {name} attack[{modifier},after={normal_gate}us];"
+        ));
+        let rejected = serde_json::to_value(&early.report.rejected_action).unwrap();
+        assert_eq!(rejected["reason"]["until_us"], start + recovery, "{name}");
+        super::assert_native_replay(&early);
+    }
+}

@@ -148,6 +148,7 @@ pub(crate) struct HeldAbilityContext<'a> {
 
 #[derive(Default)]
 pub(crate) struct RecoveryInput<'a> {
+    pub(crate) approach: bool,
     pub(crate) ability: &'a str,
     pub(crate) hold: Option<crate::simulation::GameHoldInput>,
     pub(crate) direction: Option<crate::simulation::GameDashDirection>,

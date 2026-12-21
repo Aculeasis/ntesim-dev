@@ -14,6 +14,22 @@ Bind a playable ability and section to its montage, notify and input condition. 
 
 A grounded Normal transition requires the corresponding next ground section. An authored plunge can share that Normal's ability ID and still has its own landing input. Its press uses ordinary recovery until an owner-specific transition into plunge is established.
 
+### Grounded Normal after Riposte
+
+The attack montage selected by Critical Dodge has its own `BP_JumpSection` for the next grounded Normal. These are the saved client markers in seconds for the armed or active form. The destination comes from the section name. A section may issue several distinct damage requests.
+
+| Attack montage | LinkValue | nFrame | EndLink | Section |
+| --- | ---: | ---: | ---: | --- |
+| `Nanally_PerfectEvadeAtk` | 0.16690038 | 23 | 0.9942697 | Melee3 |
+| `Mint_PerfectEvadeAtk` | 0.08145839 | 15 | 0.96183836 | Melee3 |
+| `Daffodill_PerfectEvadeAtk` | 0.163402 | 20 | 0.8646001 | Melee3 |
+| `Blackbird_PerfectEvadeAttack` | 0.084715 | 25 | 1.29346 | Melee2 |
+| `Blackbird_Evolve_PerfectEvadeAtk` | 0.084715 | 20 | 1.0009954 | Melee3 |
+| `char_m_PerfectEvadeAtk` | 0.29464 | 1 | 0.976638 | Melee1 |
+| `char_f_skill_Extremevadeatk_Montage` | 0.29464 | 1 | 0.976638 | Melee2 |
+
+For these transitions the simulator models opening at `LinkValue + nFrame / 60 + fDelayTriggerTime` with a 0.01 s trigger delay. Round each endpoint up to microseconds and exclude the end. Project both through reached owner pauses. The frame and delay interpretation is provisional. The exact first legal press has not been measured in game. After expiry use ordinary recovery and restart at Normal 1. Replacing the attack discards the window. Daffodil’s held Branch and Mint’s explicit approach attack use separate sections and wait for ordinary Riposte recovery.
+
 ### Protection and deliberate interruption
 
 For ordinary same-owner attacks, Skills and Ultimates, protect remaining direct contacts and effect markers on the current action clock through ordinary completion. Recompute the transition after each settled event so hit pause applies only when caused. For example, Elyms' first Skill can accept a second at 818769 µs, while its last connected hit arrives at 821274 µs. Jump and Dodge use their native gates and can sacrifice hits. A held follow-up still needs to fit the owner's combo rules. Chiz buffers a paid Full Grain during a two-stock hold. Protect only the spawn of Chiz's fourth Normal and Blackbird's fifth evolved Normal. Their pulses continue after the next press.

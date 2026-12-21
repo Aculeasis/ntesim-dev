@@ -151,6 +151,15 @@ pub(crate) fn validate(req: &GameScenarioRequest) -> Result<(), String> {
     }
     Ok(())
 }
+
+pub(super) fn riposte_normal(clock: &Clock) -> Option<std::ops::Range<u64>> {
+    let action = clock.active.as_ref()?;
+    if action.kind != Kind::Riposte {
+        return None;
+    }
+    Some(due(clock, action, 341_459).ok()?..due(clock, action, 961_839).ok()?)
+}
+
 fn due(clock: &Clock, action: &Action, progress: u64) -> Result<u64, String> {
     clock
         .lag
@@ -175,9 +184,10 @@ fn marker_due(clock: &Clock, action: &Action, event: &Event) -> Result<Option<u6
 pub(crate) fn input_lock(
     req: &GameScenarioRequest,
     actor: &ActorRuntime,
-    ability: &str,
+    input: &crate::runtime_api::RecoveryInput<'_>,
     now: u64,
 ) -> Option<u64> {
+    let ability = input.ability;
     let crate::characters::RuntimeState::Mint(state) = &actor.character else {
         return None;
     };
@@ -193,6 +203,14 @@ pub(crate) fn input_lock(
     // Mint_Skill_001_Begin has two disjoint BreakSkill_Jump windows.
     if action.kind == Kind::Hold && ability == "jump" && now >= due(clock, action, 547_587).ok()? {
         return due(clock, action, 1_276_349).ok();
+    }
+    if ability == "GA_Mint019_Melee"
+        && !input.approach
+        && req.uses_source_timing()
+        && let Some(window) = riposte_normal(clock)
+        && now < window.end
+    {
+        return Some(window.start);
     }
     let gate = secondary::gate(action.kind, ability)?;
     let progress = if ability == "GA_Mint019_Melee" && !req.uses_source_timing() {
@@ -322,6 +340,7 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     {
         return Ok(());
     }
+    let source_stage = crate::characters::normal::source_stage(ctx);
     stop(
         ctx.actor,
         ctx.queue,
@@ -343,11 +362,13 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     s.normal_started_us = Some(ctx.time_us);
                     (Kind::Entry, secondary::ENTRY_HITS, 0)
                 } else {
-                    let stage = crate::characters::normal::after_gap(
-                        s.normal_stage,
-                        s.normal_started_us,
-                        ctx.time_us,
-                    );
+                    let stage = source_stage.unwrap_or_else(|| {
+                        crate::characters::normal::after_gap(
+                            s.normal_stage,
+                            s.normal_started_us,
+                            ctx.time_us,
+                        )
+                    });
                     s.normal_stage = (stage + 1) % 5;
                     s.normal_started_us = Some(ctx.time_us);
                     (Kind::Normal(stage), profile::NORMAL[stage], 0)

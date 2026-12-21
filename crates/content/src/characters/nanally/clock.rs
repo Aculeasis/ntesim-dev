@@ -251,6 +251,15 @@ pub(crate) fn contact(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
+pub(super) fn riposte_normal(clock: &Clock) -> Option<std::ops::Range<u64>> {
+    let action = clock.action.as_ref()?;
+    if action.kind != Kind::Riposte {
+        return None;
+    }
+    let window = profile::ground_normal_continuation(action.kind)?;
+    Some(deadline(clock, action, window.start).ok()?..deadline(clock, action, window.end).ok()?)
+}
+
 pub(crate) fn recovery(
     request: &GameScenarioRequest,
     actor: &ActorRuntime,

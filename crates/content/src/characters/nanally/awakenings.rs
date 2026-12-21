@@ -75,6 +75,12 @@ pub(crate) fn crit_bonus(
 }
 
 impl crate::characters::OwnerState for State {
+    fn normal_stage(&self, now: u64) -> Option<usize> {
+        super::clock::riposte_normal(&self.clock)?
+            .contains(&now)
+            .then_some(2)
+    }
+
     fn reset_chain_effects(&mut self) {
         self.riposte_ready = false;
     }

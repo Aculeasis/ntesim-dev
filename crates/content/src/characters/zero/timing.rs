@@ -31,7 +31,26 @@ pub(super) struct Action {
     pub(super) command: usize,
 }
 
+fn riposte_normal(state: &State) -> Option<std::ops::Range<u64>> {
+    let action = state.action?;
+    if !matches!(action.kind, Kind::Riposte) {
+        return None;
+    }
+    let pause = if state.secondary_pause_command == Some(action.command) {
+        secondary::RIPOSTE_HITSTOP_US
+    } else {
+        0
+    };
+    let start = action.start_us.checked_add(pause)?;
+    Some(start.checked_add(321_307)?..start.checked_add(976_638)?)
+}
+
 pub(crate) fn normal_stage(state: &State, now: u64) -> usize {
+    if let Some(window) = riposte_normal(state) {
+        return usize::from(
+            state.gender == crate::simulation::ZeroGender::Female && window.contains(&now),
+        );
+    }
     if let Some(Action {
         kind: Kind::Normal(stage),
         start_us,
@@ -89,6 +108,12 @@ pub(crate) fn recovery(
         return None;
     }
     let profile = super::profile::profile(state.gender);
+    if ability == secondary::MELEE
+        && let Some(window) = riposte_normal(state)
+        && now < window.end
+    {
+        return Some(window.start);
+    }
     let variant = |male, female| {
         if state.gender == crate::simulation::ZeroGender::Female {
             female

@@ -18,7 +18,7 @@ pub(super) const MELEE: &str = "GA_Female046_Melee";
 const RIPOSTE_RECOVERY_US: u64 = 1_026_147;
 const PLUNGE_IMPACT_US: u64 = 66_275;
 // AttackDilationTime × (1 − AttackDilationRate), once per connected cast.
-const RIPOSTE_HITSTOP_US: u64 = 297_000;
+pub(super) const RIPOSTE_HITSTOP_US: u64 = 297_000;
 const PLUNGE_HITSTOP_US: u64 = 59_400;
 
 fn is_riposte(packet: &str) -> bool {

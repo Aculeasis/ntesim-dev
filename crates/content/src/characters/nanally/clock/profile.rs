@@ -118,8 +118,10 @@ pub(super) fn windows(kind: Kind) -> Windows {
 }
 
 /// BP_JumpSection start plus nFrame / 60 through the exclusive EndLink.
+/// Riposte also carries a 10 ms trigger delay.
 pub(super) fn ground_normal_continuation(kind: Kind) -> Option<std::ops::Range<u64>> {
     match kind {
+        Kind::Riposte => Some(560_234..994_270),
         Kind::Normal(0) => Some(242_827..618_435),
         // Provisional for Nanally herself despite the Lacrimosa condition.
         Kind::Normal(1) => Some(308_427..1_150_387),

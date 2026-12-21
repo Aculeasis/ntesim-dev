@@ -285,6 +285,17 @@ fn project(
     Ok(())
 }
 
+pub(super) fn riposte_normal(clock: &State, evolved: bool) -> Option<std::ops::Range<u64>> {
+    let action = clock.action.as_ref()?;
+    let window = match (action.kind, evolved) {
+        (Kind::Riposte, false) => 511_382..1_293_460,
+        (Kind::EvolvedRiposte, true) => 428_049..1_000_996,
+        _ => return None,
+    };
+    let due = |offset| resolve(&clock.tracker, action.owner, action.start_us, offset).ok();
+    Some(due(window.start)?..due(window.end)?)
+}
+
 /// Earliest applicable cancellation deadline of the unfinished owner montage.
 pub(crate) fn gate(actor: &ActorRuntime, now: u64, cancel: Cancel) -> Result<Option<u64>, String> {
     let crate::characters::RuntimeState::Blackbird(state) = &actor.character else {
@@ -301,6 +312,11 @@ pub(crate) fn gate(actor: &ActorRuntime, now: u64, cancel: Cancel) -> Result<Opt
         Cancel::Skill => action.skill,
         Cancel::Movement => action.movement,
         Cancel::Normal(evolved) => {
+            if let Some(window) = riposte_normal(&state.clock, evolved)
+                && now < window.end
+            {
+                return Ok(Some(window.start));
+            }
             let offset = match (evolved, action.kind) {
                 (false, Kind::OrdinaryNormal(stage)) => {
                     [380_824, 568_872, 733_921, 633_333].get(stage).copied()

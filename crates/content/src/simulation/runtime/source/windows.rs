@@ -11,6 +11,7 @@ pub(super) struct NextAction<'a> {
     pub(super) actor: &'a str,
     pub(super) name: &'a str,
     pub(super) hold: Option<GameHoldInput>,
+    pub(super) approach: bool,
     pub(super) direction: Option<GameDashDirection>,
 }
 
@@ -33,11 +34,12 @@ impl<'a> NextAction<'a> {
                 actor,
                 name: "swap",
                 hold: None,
+                approach: false,
                 direction: None,
             });
         }
         let params = followup.parameter_values(rotation, host, |name| {
-            matches!(name, "hold" | "moving" | "stocks" | "back")
+            matches!(name, "hold" | "moving" | "stocks" | "back" | "approach")
         })?;
         let value = |key| {
             params
@@ -60,8 +62,14 @@ impl<'a> NextAction<'a> {
             Some(value) if boolean(value, "back").ok()? => Some(GameDashDirection::Back),
             _ => None,
         };
+        let approach = value("approach")
+            .map(|value| boolean(value, "approach"))
+            .transpose()
+            .ok()?
+            .unwrap_or(false);
         Some(Self {
             actor,
+            approach,
             name: &followup.action.action,
             hold,
             direction,
@@ -183,14 +191,20 @@ impl Trial<'_> {
         let current_owner = &self.program.config.actors[actor].name;
         if action.actor != current_owner {
             return Ok(self
-                .input_recovery(actor, "swap", None, None)?
+                .input_recovery(actor, "swap", None, None, false)?
                 .unwrap_or(full));
         }
         if action.name == "swap" {
             return Ok(full);
         }
         Ok(self
-            .input_recovery(actor, action.name, action.hold, action.direction)?
+            .input_recovery(
+                actor,
+                action.name,
+                action.hold,
+                action.direction,
+                action.approach,
+            )?
             .unwrap_or(full))
     }
 
@@ -244,7 +258,7 @@ impl Trial<'_> {
             if next.actor != owner {
                 return *swap.get_or_insert_with(resolve);
             }
-            let key = (next.name, next.hold, next.direction);
+            let key = (next.name, next.hold, next.direction, next.approach);
             if let Some((last, at)) = previous
                 && last == key
             {
@@ -318,7 +332,11 @@ impl Trial<'_> {
                 )
                 .ok(),
                 "back" => self
-                    .input_recovery(actor, name, None, Some(GameDashDirection::Back))
+                    .input_recovery(actor, name, None, Some(GameDashDirection::Back), false)
+                    .ok()
+                    .flatten(),
+                "approach" => self
+                    .input_recovery(actor, name, None, None, true)
                     .ok()
                     .flatten(),
                 _ => continue,
@@ -326,7 +344,7 @@ impl Trial<'_> {
             if let Some(at) = alternative {
                 consider(at);
             }
-            if let Ok(Some(at)) = self.input_recovery(actor, name, None, None) {
+            if let Ok(Some(at)) = self.input_recovery(actor, name, None, None, false) {
                 consider(at);
             }
         }
@@ -338,6 +356,7 @@ impl Trial<'_> {
         action: &str,
         hold: Option<GameHoldInput>,
         direction: Option<GameDashDirection>,
+        approach: bool,
     ) -> Result<Option<u64>, String> {
         let runtime = &self.execution.state.actors[actor];
         let now = self.execution.state.current_time_us;
@@ -395,6 +414,7 @@ impl Trial<'_> {
                 ability,
                 hold,
                 direction,
+                approach,
             },
             now,
             crate::runtime_api::RecoveryPhase::Lookahead,

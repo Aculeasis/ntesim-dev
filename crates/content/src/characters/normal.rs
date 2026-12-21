@@ -36,6 +36,16 @@ pub(crate) fn continues_at(started: Option<u64>, now: u64) -> bool {
     started == Some(now)
 }
 
+/// Read the outgoing montage before the incoming cast cancels it.
+/// Explicit low-level packet requests keep their ordinary chain selection.
+pub(super) fn source_stage(ctx: &crate::runtime_api::CastContext<'_>) -> Option<usize> {
+    if ctx.request.uses_source_timing() {
+        ctx.actor.character.ordinary_stage(ctx.time_us)
+    } else {
+        None
+    }
+}
+
 impl RuntimeState {
     pub(crate) fn next_normal(&self, now: u64) -> Result<u64, String> {
         let stage = self

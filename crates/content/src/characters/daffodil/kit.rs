@@ -25,9 +25,7 @@ impl ActionPolicy for Kit {
         input: &crate::runtime_api::RecoveryInput<'_>,
         now: u64,
     ) -> Option<u64> {
-        let back =
-            (input.direction == Some(crate::simulation::GameDashDirection::Back)).then_some(true);
-        super::clock::cancel::recovery_for_input(request, actor, input.ability, now, back)
+        super::clock::cancel::recovery_for_input(request, actor, input, now)
     }
     fn validate_held_ability(
         &self,
@@ -74,15 +72,6 @@ impl ActionPolicy for Kit {
             actor.character.daffodil_mut()?.riposte_ready = false;
         }
         Ok(())
-    }
-    fn recovery_lock_override(
-        &self,
-        request: &GameScenarioRequest,
-        actor: &ActorRuntime,
-        ability: &str,
-        now: u64,
-    ) -> Option<u64> {
-        super::clock::cancel::recovery(request, actor, ability, now)
     }
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         super::primary_packet(ability)

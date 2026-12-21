@@ -25,13 +25,15 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             .map(|packet| packet.damage_effect_id.as_str())
             == super::primary_packet(ability_id)
         {
+            let source_stage = crate::characters::normal::source_stage(ctx);
             let state = ctx.actor.character.nanally_mut()?;
-            state.normal_stage = crate::characters::normal::after_gap(
-                state.normal_stage,
-                state.normal_started_us,
-                ctx.time_us,
-            );
-            let stage = state.normal_stage;
+            let stage = source_stage.unwrap_or_else(|| {
+                crate::characters::normal::after_gap(
+                    state.normal_stage,
+                    state.normal_started_us,
+                    ctx.time_us,
+                )
+            });
             state.normal_stage = (stage + 1) % 5;
             state.normal_started_us = Some(ctx.time_us);
             super::clock::cast(ctx, super::clock::Kind::Normal(stage))?;

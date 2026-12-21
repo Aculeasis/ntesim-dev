@@ -70,14 +70,14 @@ impl ActionPolicy for Kit {
     ) -> Option<crate::simulation::rejection::AdmissionFailure> {
         super::clock::secondary::admission(req, command, actor, ability)
     }
-    fn recovery_lock_override(
+    fn recovery_for_input(
         &self,
         req: &GameScenarioRequest,
         actor: &ActorRuntime,
-        ability: &str,
+        input: &crate::runtime_api::RecoveryInput<'_>,
         now: u64,
     ) -> Option<u64> {
-        super::clock::input_lock(req, actor, ability, now)
+        super::clock::input_lock(req, actor, input, now)
     }
     fn normal_action_override(
         &self,

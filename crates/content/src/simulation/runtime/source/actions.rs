@@ -175,6 +175,7 @@ impl Trial<'_> {
                             name: action,
                             hold: params.hold,
                             direction: params.direction,
+                            approach: params.approach,
                         })
                     },
                 },

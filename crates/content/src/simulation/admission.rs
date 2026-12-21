@@ -381,6 +381,7 @@ pub(super) fn admit_ability(
             &crate::runtime_api::RecoveryInput {
                 ability: &cmd.ability_id,
                 hold: request.hold_inputs.get(&command_index).copied(),
+                approach: request.approach_inputs.contains(&command_index),
                 ..Default::default()
             },
             state.current_time_us,

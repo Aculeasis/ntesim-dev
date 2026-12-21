@@ -59,22 +59,15 @@ pub(super) fn gate(kind: Kind, input: &str) -> Option<u64> {
     };
     Some(progress.min(recovery))
 }
-pub(crate) fn recovery(
-    req: &GameScenarioRequest,
-    actor: &ActorRuntime,
-    input: &str,
-    now: u64,
-) -> Option<u64> {
-    recovery_for_input(req, actor, input, now, None)
-}
-
 pub(crate) fn recovery_for_input(
     req: &GameScenarioRequest,
     actor: &ActorRuntime,
-    input: &str,
+    press: &crate::runtime_api::RecoveryInput<'_>,
     now: u64,
-    back: Option<bool>,
 ) -> Option<u64> {
+    let input = press.ability;
+    let back =
+        (press.direction == Some(crate::simulation::GameDashDirection::Back)).then_some(true);
     let crate::characters::RuntimeState::Daffodil(state) = &actor.character else {
         return None;
     };
@@ -116,6 +109,14 @@ pub(crate) fn recovery_for_input(
         && !super::super::phantom::parry_succeeded(actor, action.command)
     {
         return due(clock, action, profile::recovery(Kind::Support)).ok();
+    }
+    if input == "GA_Daffodill_Melee"
+        && press.hold.is_none()
+        && req.uses_source_timing()
+        && let Some(window) = riposte_normal(clock)
+        && now < window.end
+    {
+        return Some(window.start);
     }
     if input == "GA_Daffodill_Melee"
         && !req.uses_source_timing()
