@@ -53,6 +53,8 @@ An admitted Dash preserves a fresh continuation and resets its two-second idle w
 
 Skill starts its 16-second World cooldown at 425,571 µs of montage progress. Its five hits begin at 429,637 µs. Authority adds 30 percentage points of CRIT DMG at 429,917 µs. It lasts 12 World seconds at A0 and ends on field exit, defeat, expiry or removal. A6 samples combat state only at application. A live Authority can be ended via the Skill input after a separate two-second lock. This input selects the montage-free `GA_Nanally_RemoveSkill` utility. Removal preserves the ordinary cooldown, A5 stacks and Underboss.
 
+Nanally must still be on field when Authority would start. An early switch lets the [outgoing Skill](../../shared/action-timing.md#redirect-skill-swaps) finish its hits and start its cooldown. [Hotori's recording](../hotori/time-stop-resource-and-cooldown.md) repeats the five hits during Time Stop without granting Authority, pressing RemoveSkill or restarting Nanally's cooldown. This follows the [field-exit condition](https://www.prydwen.gg/neverness-to-everness/characters/nanally) and the [reported replay behavior](https://mobalytics.gg/neverness-to-everness/characters/hotori-build-guide).
+
 Burst spends 100 energy, starts a 15-second cooldown and deals seven direct hits before summoning Underboss. At 3,415,870 µs of progress the summon replaces any previous generation. Its ObjectLifetime runs for six seconds, or nine with A2. Its follow-ups use the Burst talent captured at summoning, while ATK and damage modifiers are sampled at impact.
 
 | Coordinating input | Underboss damage packets |

@@ -27,25 +27,17 @@ linko add cartridge=firefliesandtheforest count=4;
 linko add stats hp=5600 atk=420 cr%=0.60 cd%=1.16 dmg%=0.1;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
-
 active sakiri;
 while 1 {
   if .sakiri.burst.ready { sakiri burst; }
   if .sakiri.skill.ready { sakiri skill; }
-  if .linko.burst.ready || .linko.skill.ready {
-    linko swap;
-    if .linko.burst.ready { linko burst[sync="sakiri,blackbird,exe"]; }
-    if .linko.skill.ready { linko skill[sync="exe"]; }
-  }
-  # Finish the old form and prepare the next Nova on the same visit.
+  linko swap;
+  if .linko.skill.ready { linko skill[sync="exe"]; }
+  if .linko.burst.ready { linko burst[sync="sakiri,blackbird,exe"]; }
+
+  # Finish the previous form and build Cycle for Exe's Nova entry.
   blackbird swap;
-  if .blackbird.transformed.active {
-    # Build enhanced Redirect permission through the modeled Normal chain, then finish the form.
-    while .blackbird.transformed.active && !.blackbird.skill.ready { blackbird attack; }
-    if .blackbird.transformed.active && .blackbird.skill.ready { blackbird skill; }
-    if .blackbird.transformed.active && .blackbird.burst.ready { blackbird burst; }
-  }
-  # Ordinary Redirect fills Blackbird's Cycle for Exe's Nova entry.
+  if .blackbird.transformed.active && .blackbird.burst.ready { blackbird burst; }
   if .blackbird.skill.ready { blackbird skill; }
   exe swap;
   if .blackbird.burst.ready {
@@ -54,13 +46,13 @@ while 1 {
     blackbird burst;
     exe swap;
   }
-  # Stay on Exe through Shader Compile and earn a full Cycle for Sakiri's Scorch.
+
+  # Branch from the fourth Normal and finish Shader Compile before swapping.
   while 1 {
     if .exe.burst.ready && !.exe.shader_compile.active { exe burst; }
     if .exe.skill.ready { exe skill; }
     if .exe.res.cycle >= 100 && !.exe.shader_compile.active { break; }
-    # Branch into Network Penetration from the fourth Normal.
-    exe attack:4, attack[hold=50ms];
+    exe attack:4, attack[hold=200ms];
   }
   sakiri swap;
 }

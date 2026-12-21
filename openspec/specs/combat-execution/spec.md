@@ -198,6 +198,12 @@ The current cinematic's action, Hotori's active Katana, reserved-stop drain and 
 - **WHEN** a continuing Skill has direct hits due during active Time Stop
 - **THEN** its cast advances without advancing ordinary world cooldowns
 
+#### Scenario: Hotori replays Nanally's Skill after an early switch
+- **GIVEN** Hotori has recorded [Nanally's Skill](../../../docs/mechanics/characters/nanally/action-damage.md#skill-and-underboss) and Nanally starts another Skill before switching out
+- **WHEN** the second Skill finishes during Hotori's cinematic and the recording plays during Time Stop
+- **THEN** each cast delivers its own hits and the recording preserves the real owner's cooldown
+- **AND** neither cast grants off-field Authority or counts as a manual removal input
+
 ### Requirement: Independent deployed-object lifetime and activity
 
 Deployed field/summon lifetimes and autonomous attack/heal phases SHALL pause during ordinary cinematics. During active Hotori Time Stop, their lifetimes SHALL advance while autonomous production pauses, except for eligible B2 Vita Buds. Finite counts SHALL be conserved, and expiry or replacement SHALL cancel parked work without resurrection or catch-up.

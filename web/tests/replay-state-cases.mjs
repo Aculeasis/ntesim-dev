@@ -310,16 +310,6 @@ export function checkStudioReplayValidation(presetId, execution) {
       /Non-direct action\/packet binding has no provenance/,
     );
   }
-  if (presetId === 'nanally-blossom') {
-    const orphanCost = structuredClone(execution.report);
-    const utility = orphanCost.trace.find((event) => event.event_kind === 'utility_ability');
-    assert.ok(utility, 'Nanally removal must reach a utility admission');
-    utility.event_kind = 'not_an_admission';
-    assert.throws(
-      () => createReplay(execution.request, orphanCost),
-      /Energy cost outside action admission/,
-    );
-  }
   if (presetId === 'baicang-scorch') {
     const missingOrigin = structuredClone(execution.report);
     const supportBreak = missingOrigin.hit_receipts.find(
@@ -392,6 +382,25 @@ export function checkInputActions(execution, model) {
     const actor = model.stateAt(event.time, event.index + 1).actors[input.actor_index];
     assert.equal(actor.lastAction, event);
   }
+}
+
+export function checkNanallyRemoval(engine) {
+  const { request, report } = engine.runSourceSample({
+    compiled: engine.compileSource(`
+      options stop=victory crit=fixed;
+      nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+      target hp=100000000 def=0 resist%=0;
+      active nanally;
+      nanally skill; wait(3s); nanally skill;
+    `).compiled,
+    seed: 42,
+  });
+  createReplay(request, report);
+  const orphanCost = structuredClone(report);
+  const utility = orphanCost.trace.find((event) => event.event_kind === 'utility_ability');
+  assert.ok(utility, 'Nanally removal must reach a utility admission');
+  utility.event_kind = 'not_an_admission';
+  assert.throws(() => createReplay(request, orphanCost), /Energy cost outside action admission/);
 }
 
 export function checkJumpControl(engine) {

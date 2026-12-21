@@ -28,25 +28,26 @@ haniel add stats hp=5600 atk=420 atk%=1.1250 cr%=0.28 dmg%=0.1;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active chaos;
-# Refresh short support windows, then preserve a sustained damage window.
-let next_support = 0;
-let last_burst = -20;
+# Hand Chaos's Cycle to Haniel for Stain and Zero's to Hathor for Remora.
 while 1 {
-  if .time >= next_support {
-    haniel swap;
-    if .haniel.burst.ready { haniel burst; }
-    if .haniel.skill.ready { haniel skill; }
-    zero swap;
-    if .zero.burst.ready { zero burst; }
-    if .zero.skill.ready { zero skill; }
-    hathor swap;
-    if .hathor.skill.ready { hathor skill[hold=5s]; }
-    if .hathor.burst.ready { hathor burst; }
-    chaos swap;
-    next_support = .time + 12;
+  haniel swap;
+  if .haniel.burst.ready { haniel burst; }
+  if .haniel.skill.ready { haniel skill; }
+  zero swap;
+  if .zero.burst.ready { zero burst; }
+  if .zero.skill.ready { zero skill; }
+  hathor swap;
+  if .hathor.skill.ready { hathor skill; }
+  if .hathor.burst.ready {
+    hathor burst;
+    if .hathor.skill.ready { hathor skill; }
   }
+
+  chaos swap;
   if .chaos.burst.ready { chaos burst; }
   if .chaos.skill.ready { chaos skill; }
-  if .chaos.res.crime >= 1000 { chaos attack[hold=1s]; }
-  chaos attack;
+  while .chaos.res.cycle < 100 {
+    if .chaos.res.crime >= 1000 { chaos attack[hold=1s]; }
+    chaos attack;
+  }
 }

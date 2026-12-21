@@ -28,43 +28,36 @@ haniel add stats hp=5600 atk=420 atk%=1.1250 cr%=0.28 dmg%=0.1;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active zankou;
+# Spend the starting Cycle on Scorch.
 lacrimosa swap;
-# Refresh short support windows, then preserve a sustained damage window.
-let next_support = 0;
 while 1 {
-  if .time >= next_support {
-    if .haniel.support.ready || .haniel.burst.ready || .haniel.skill.ready {
-      haniel swap;
-      if .haniel.burst.ready { haniel burst; }
-      if .haniel.skill.ready { haniel skill; }
-    }
-    if .zankou.support.ready || .zankou.burst.ready || .zankou.skill.ready {
-      zankou swap;
-      # Spend the full Illusion chain while Zankou is on field.
-      if .zankou.skill.ready {
-        zankou attack[hold=200ms];
-        zankou skill;
-        while .zankou.illusion.active && !.zankou.enhanced_soulcross.active { zankou attack; }
-        if .zankou.enhanced_soulcross.active && .zankou.skill.ready { zankou skill; }
-      }
-      if .zankou.burst.ready { zankou burst; }
-      if .zankou.free_inferno.active && .zankou.burst.ready { zankou burst; }
-    }
-    lacrimosa swap;
-    next_support = .time + 12;
-  }
+  haniel swap;
+  if .haniel.burst.ready { haniel burst; }
+  if .haniel.skill.ready { haniel skill; }
+  sakiri swap;
+  if .sakiri.burst.ready { sakiri burst; }
+  if .sakiri.skill.ready { sakiri skill; }
+
+  lacrimosa swap;
   if .lacrimosa.burst.ready { lacrimosa burst; }
-  if .lacrimosa.skill.ready {
-    lacrimosa skill;
-    # Switch during the cast only when Sakiri has an action or an earned entry.
-    if .sakiri.skill.ready || .sakiri.burst.ready || .sakiri.support.ready {
-      sakiri swap;
-      let use_burst = .sakiri.burst.ready;
-      if .sakiri.skill.ready { sakiri skill; }
-      if use_burst { sakiri burst; }
-      # Tomato Devil returns at 3.35s including the two 200ms switches.
-      if !use_burst { delay(2950ms); }
-    }
-  }
+  if .lacrimosa.skill.ready { lacrimosa skill; }
+
+  # Cover Tomato Devil with a full Illusion chain.
+  zankou swap;
+  zankou attack;
+  zankou attack[hold=200ms];
+  while !.zankou.skill.ready { zankou attack; }
+  zankou skill;
+  zankou attack;
+  zankou attack[hold=200ms];
+  while !.zankou.enhanced_soulcross.active { zankou attack; }
+  zankou skill;
+  if .zankou.burst.ready { zankou burst; }
+  if .zankou.free_inferno.active && .zankou.burst.ready { zankou burst; }
+
+  lacrimosa swap;
+  lacrimosa attack:5;
+  if .lacrimosa.skill.ready { lacrimosa skill; }
   lacrimosa attack;
+  while !.lacrimosa.burst.ready { lacrimosa attack; }
 }

@@ -27,28 +27,37 @@ zero add cartridge=speedyhedgehog count=4;
 zero add stats hp=5600 atk=420 ci=348 cr%=0.1 dmg%=0.1 atk%=0.6250;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
-active sakiri;
-# Refresh short support windows, then preserve a sustained damage window.
-let next_support = 0;
-let last_burst = -20;
+active nanally;
 while 1 {
-  if .time >= next_support && !.nanally.underboss.active {
-    if !.sakiri.onfield { sakiri swap; }
-    if .sakiri.burst.ready { sakiri burst; }
+  # Lead with Sakiri for Hexed when her Ultimate lights up.
+  # Reverse the order on the other pass for an extra Blossom.
+  if .sakiri.burst.ready {
+    sakiri swap;
+    sakiri burst;
     if .sakiri.skill.ready { sakiri skill; }
     iroi swap;
-    if .iroi.skill.ready { iroi skill; }
     if .iroi.burst.ready { iroi burst; }
+    if .iroi.skill.ready { iroi skill; }
     zero swap;
     if .zero.burst.ready { zero burst; }
     if .zero.skill.ready { zero skill; }
-    delay(300ms);
-    nanally swap;
-    next_support = .time + 12;
+  } else {
+    zero swap;
+    if .zero.burst.ready { zero burst; }
+    if .zero.skill.ready { zero skill; }
+    iroi swap;
+    if .iroi.skill.ready { iroi skill; }
+    sakiri swap;
+    if .sakiri.skill.ready { sakiri skill; }
   }
-  if .nanally.burst.ready { nanally burst; }
+
+  nanally swap;
   if .nanally.skill.ready { nanally skill; }
+  while !.nanally.burst.ready { nanally attack; }
+  nanally burst;
   if .nanally.arc.ready { nanally arc; }
-  if .nanally.underboss.active { nanally attack[hold=3s]; }
-  nanally attack;
+  while .nanally.underboss.active {
+    nanally attack:2, attack[hold=3s];
+  }
+  while .nanally.res.cycle < 100 { nanally attack:3; }
 }

@@ -28,39 +28,28 @@ linko add stats hp=5600 atk=420 cr%=0.60 cd%=1.16 dmg%=0.1;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active zankou;
-let next_support = 0;
 while 1 {
-  if .linko.burst.ready || .linko.skill.ready {
-    linko swap;
-    if .linko.burst.ready { linko burst[sync="zankou,sakiri,iroi"]; }
-    if .linko.skill.ready { linko skill[sync="zankou"]; }
-    zankou swap;
-  }
-  if .time >= next_support {
-    iroi swap;
-    if .iroi.skill.ready { iroi skill; }
-    if .iroi.burst.ready { iroi burst; }
-    sakiri swap;
-    if .sakiri.burst.ready { sakiri burst; }
-    if .sakiri.skill.ready { sakiri skill; }
-    delay(500ms);
-    zankou swap;
-    next_support = .time + 14;
-  }
-  zankou attack[hold=200ms];
-  # Finish the chain before another held opener if both spenders are unavailable.
-  if !.zankou.skill.ready && !.zankou.burst.ready { zankou attack; }
-  if .zankou.skill.ready {
+  iroi swap;
+  if .iroi.burst.ready { iroi burst; }
+  if .iroi.skill.ready { iroi skill; }
+  sakiri swap;
+  if .sakiri.burst.ready { sakiri burst; }
+  if .sakiri.skill.ready { sakiri skill; }
+  linko swap;
+  if .linko.skill.ready { linko skill[sync="zankou"]; }
+  if .linko.burst.ready { linko burst[sync="zankou,sakiri,iroi"]; }
+
+  # Hold the second Illusion Normal, then watch for enhanced Soulcross.
+  zankou swap;
+  repeat 2 {
+    zankou attack[hold=200ms];
+    while !.zankou.skill.ready { zankou attack; }
     zankou skill;
+    zankou attack;
+    zankou attack[hold=200ms];
     while !.zankou.enhanced_soulcross.active { zankou attack; }
     zankou skill;
-  }
-  if .zankou.burst.ready { zankou burst; }
-  if .zankou.free_inferno.active && .zankou.burst.ready { zankou burst; }
-  # A second Illusion chain spreads newly produced Vile Ash at A0.
-  if .zankou.skill.ready {
-    zankou attack[hold=200ms]; zankou skill;
-    while !.zankou.enhanced_soulcross.active { zankou attack; }
-    zankou skill;
+    if .zankou.burst.ready { zankou burst; }
+    if .zankou.free_inferno.active && .zankou.burst.ready { zankou burst; }
   }
 }

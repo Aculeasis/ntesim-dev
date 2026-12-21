@@ -27,46 +27,37 @@ zero add cartridge=speedyhedgehog count=4;
 zero add stats hp=5600 atk=420 cr%=0.28 cd%=1.16 dmg%=0.1 atk%=0.4;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
-
 active shinku;
-# Open with the Beyond the Rails Menacing Gaze stacks.
+# Beyond the Rails opening stacks.
 set shinku.res.menacing_gaze = 8;
-shinku skill;
-
 while 1 {
-  # Put the support pass near the end of Shinku's paid Burst cooldown.
-  while .shinku.burst.cd > 7.5 {
-    if .shinku.skill.ready { shinku skill; }
-    shinku attack;
-  }
+  # Spend Shinku's Cycle on Remora and save Zero for Blossom.
   while .shinku.res.cycle < 100 {
     if .shinku.skill.ready { shinku skill; }
-    shinku attack;
+    else { shinku attack; }
   }
-
-  # Shinku spends her earned Cycle on Remora. Zero refills Cycle for Blossom.
   hathor swap;
   if .hathor.burst.ready { hathor burst; }
+  if .hathor.skill.ready { hathor skill; }
   zero swap;
   if .zero.burst.ready { zero burst; }
   if .zero.skill.ready { zero skill; }
   jiuyuan swap;
   if .jiuyuan.burst.ready { jiuyuan burst; }
+  if .jiuyuan.skill.ready { jiuyuan skill; }
 
-  # Return to Shinku for Charge and keep her on field through Surging Crimson.
   shinku swap;
   while !.shinku.burst.ready {
     if .shinku.skill.ready { shinku skill; }
-    shinku attack;
+    else { shinku attack; }
   }
   shinku burst;
+  # Finish the current move if the stance is about to expire.
   while .shinku.surging_crimson.active {
-    if .shinku.skill.ready {
-      shinku skill;
-    } else if .shinku.burst.ready && (.shinku.res.crimson_judgment > 0 || .shinku.mods.surging_crimson <= 1.65) {
-      shinku burst;
-    } else {
-      shinku attack;
-    }
+    if .shinku.mods.surging_crimson < 0.5 { wait(0); shinku attack; }
+    else if .shinku.skill.ready { shinku skill; }
+    else if .shinku.burst.ready { shinku burst; }
+    else if .shinku.burst.cd > 0 && .shinku.burst.cd < 2 { wait(.shinku.burst.cd); }
+    else { shinku attack; }
   }
 }

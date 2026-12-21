@@ -328,8 +328,8 @@ export async function checkSharedSwitchReport(controller, engine, source) {
   );
   const restored = await importReportFile(new File([text], 'shared-switch.json'), engine);
   const expected = json.aggregate.actors[3];
-  assert.equal(expected.actions.qte.mean, 10);
-  assert.equal(expected.actions.invoke.mean, 6);
+  assert.equal(expected.actions.qte.mean, 11);
+  assert.equal(expected.actions.invoke.mean, 3);
   assert.ok(expected.action_damage.qte > 0 && expected.action_damage.invoke > 0);
   for (const run of [result, restored.result]) {
     const actor = run.aggregate.actors[3];

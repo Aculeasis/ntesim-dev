@@ -27,45 +27,35 @@ linko add cartridge=firefliesandtheforest count=4;
 linko add stats hp=5600 atk=420 cr%=0.60 cd%=1.16 dmg%=0.1;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
-
-active elyms;
-# Open with Medium Connection and hand Elyms's full Cycle to Akane for Remora.
-elyms skill, skill, burst;
-akane swap;
-akane skill;
-
-let next_support = 0;
+active akane;
 while 1 {
-  # Refresh the other two supports between Solo Cadenza windows.
-  if .time >= next_support && !.akane.cadenza.active {
-    if .elyms.skill.ready || .elyms.burst.ready {
-      elyms swap;
-      # On a Weak entry, keep both Skills adjacent so Skill2 waits for AddE.
-      if .elyms.skill.ready {
-        if .elyms.res.connection == 0 && !.elyms.power_e1.active { elyms skill, skill; }
-        else { elyms skill; }
-      }
-      if .elyms.res.connection > 0 && .elyms.burst.ready { elyms burst; }
-      akane swap;
-    }
-    # End the old form, then fill Cycle with the ordinary Skill for Stain.
-    if .blackbird.skill.ready || .blackbird.burst.ready {
-      blackbird swap;
-      if .blackbird.transformed.active && .blackbird.burst.ready { blackbird burst; }
-      if .blackbird.skill.ready { blackbird skill; }
-      if .blackbird.burst.ready && !.blackbird.transformed.active { blackbird burst; }
-      akane swap;
-    }
-    next_support = .time + 18;
+  elyms swap;
+  if .elyms.skill.ready {
+    if .elyms.res.connection == 0 && !.elyms.power_e1.active { elyms skill, skill; }
+    else { elyms skill; }
   }
-  # Use Linko's shred and forced Support Skill as they come up.
-  if .linko.burst.ready || .linko.skill.ready {
-    linko swap;
-    if .linko.burst.ready { linko burst[sync="akane,elyms,blackbird"]; }
-    if .linko.skill.ready { linko skill[sync="akane"]; }
-    akane swap;
-  }
-  if .akane.burst.ready && (!.akane.cadenza.active || .akane.mods.cadenza <= 5) { akane burst; }
+  if .elyms.res.connection > 0 && .elyms.burst.ready { elyms burst; }
+  # Take Remora on entry, then return for Stain after Blackbird's Skill.
+  akane swap;
+
+  blackbird swap;
+  if .blackbird.transformed.active && .blackbird.burst.ready { blackbird burst; }
+  # Let the Skill generate Energy before checking the next Ultimate.
+  if .blackbird.skill.ready { blackbird skill; wait(0); }
+  if .blackbird.burst.ready { blackbird burst; }
+  akane swap;
   if .akane.skill.ready { akane skill; }
-  akane attack;
+
+  linko swap;
+  if .linko.burst.ready { linko burst[sync="akane,elyms,blackbird"]; }
+  if .linko.skill.ready { linko skill[sync="akane"]; }
+  akane swap;
+  # Use one half of Sonic Boom per three complete Normal chains.
+  repeat 2 {
+    if .akane.burst.ready { akane burst; }
+    repeat 3 {
+      if .akane.skill.ready { akane skill; }
+      akane attack:4;
+    }
+  }
 }

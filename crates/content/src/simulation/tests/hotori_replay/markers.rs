@@ -1,4 +1,5 @@
 use super::*;
+use crate::simulation::metadata::DamageElement;
 use crate::simulation::tests::support::{
     assert_completed_source, run_completed_source, run_source,
 };
@@ -116,20 +117,27 @@ fn replay_keeps_pact_ticks_with_the_cast_that_planted_the_seed() {
 
 #[test]
 fn linko_replay_strikes_share_the_barrage_clock_without_a_second_selection_pause() {
-    for (partner, offsets) in [
-        ("hotori", &[1_600_826][..]),
+    for (partner, awakening, offsets) in [
+        ("hotori", 0, &[1_600_826][..]),
+        ("hotori", 5, &[1_600_826][..]),
+        ("nanally", 0, &[1_600_826][..]),
         (
             "xiaozhen",
+            0,
             &[1_368_046, 1_521_948, 1_683_418, 2_360_495][..],
         ),
     ] {
         let result = run_completed_source(&format!(
             "options duration=42 crit=fixed;
             hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            linko char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            linko char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1;
+            nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=1000000000 def=0 resist%=0; active hotori;
             hotori skill; wait_until(2); linko swap; linko skill[sync=\"{partner}\"];
             wait_until(7); hotori swap; wait_until(18); hotori burst; wait(16);
+            if !.linko.skill.ready || !.nanally.skill.ready || .nanally.authority.active {{
+                let fail = 1/0;
+            }}
             linko swap; linko attack; wait(50);"
         ));
         let report = &result.report;
@@ -138,14 +146,35 @@ fn linko_replay_strikes_share_the_barrage_clock_without_a_second_selection_pause
             .hit_receipts
             .iter()
             .filter(|h| h.actor_index == 1 && h.time_us >= dispatch)
-            .filter(|h| {
+            .filter_map(|h| {
                 let packet = &report.hit_metadata(h).unwrap().packet;
-                packet.damage_effect_id == "GE_Player_Radio072_LTE_Damage"
-                    || packet.damage_effect_id.contains("ThrowXiaozhen")
+                if packet.damage_effect_id == "GE_Player_Radio072_LTE_Damage" {
+                    let element = match partner {
+                        "hotori" => DamageElement::Cosmos,
+                        "nanally" => DamageElement::Nature,
+                        _ => panic!("Xiaozhen cannot trigger an ally strike"),
+                    };
+                    assert_eq!(packet.element, Some(element));
+                } else if !packet.damage_effect_id.contains("ThrowXiaozhen") {
+                    return None;
+                }
+                Some(h.time_us - dispatch)
             })
-            .map(|h| h.time_us - dispatch)
             .collect();
         assert_eq!(strikes, offsets, "{partner}");
+        let blossoms: Vec<_> = report
+            .trace
+            .iter()
+            .filter(|e| e.event_kind == "reaction_blossom_created" && e.time_us >= dispatch)
+            .map(|e| (e.time_us - dispatch, e.from_actor))
+            .collect();
+        if awakening == 5 {
+            assert_eq!(blossoms, [(1_600_826, Some(1))]);
+        } else {
+            assert!(blossoms.is_empty());
+        }
+        // Sync borrows the partner's element. It does not cast the partner's Skill.
+        assert!(report.hit_receipts.iter().all(|hit| hit.actor_index != 2));
         assert_eq!(report.timer_pauses.as_ref().unwrap().len(), 3);
         super::super::assert_native_replay(&result);
     }

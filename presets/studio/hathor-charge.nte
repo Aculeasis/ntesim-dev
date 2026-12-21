@@ -31,42 +31,45 @@ target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=
 # Open with the support buffs. Only A1 guarantees all six Power for Cyclone.
 active edgar;
 edgar burst;
+mint swap;
+mint burst, skill;
 haniel swap;
 haniel burst;
 haniel skill;
 hathor swap;
 hathor skill[hold=5s];
 hathor burst;
+# Queue the Cyclone stages together while Power lasts.
 repeat 3 { if .hathor.skill.ready { hathor skill; } }
 while 1 {
-  if .hathor.res.cycle >= 100 {
-    mint swap;
-    while .mint.res.cycle < 100 {
-      if .mint.skill.ready { mint skill; }
-      else { mint attack; }
-    }
-    haniel swap;
-    if .haniel.burst.ready { haniel burst; }
-    if .haniel.skill.ready { haniel skill; }
-    hathor swap;
-    # Spend Energy before the swap chain, even if only part of Cyclone Strike is available.
-    if .hathor.burst.ready {
-      let power = .hathor.res.power;
-      hathor burst;
-      if power >= 6 { hathor skill:3; }
-      else if power >= 3 { hathor skill:2; }
-      else if power >= 1 { hathor skill; }
-    }
-    # Hathor → Edgar applies Remora. Mint saves her Cycle for the return to Edgar.
-    edgar swap;
-    if .edgar.burst.ready { edgar burst; }
-    else if .edgar.skill.ready { edgar skill; }
-    mint swap;
-    delay(700ms);
-    edgar swap;
-    # Return before the first Vita Pistil lands so Hathor receives Gentle Edge.
-    hathor swap;
+  while .hathor.res.cycle < 100 {
+    hathor attack;
   }
-  if .hathor.skill.ready && .hathor.res.power < 6 { hathor skill; }
-  hathor attack;
+  edgar swap;
+  if .edgar.burst.ready { edgar burst; }
+  if .edgar.skill.ready { edgar skill; }
+
+  # Use two Normal chains at low Cycle. Otherwise finish the gauge for Edgar.
+  mint swap;
+  if .mint.skill.ready { mint skill; }
+  if .mint.burst.ready { mint burst; }
+  if .mint.res.cycle < 60 {
+    mint attack:10;
+  } else {
+    mint attack;
+    while .mint.res.cycle < 100 {
+      mint attack;
+    }
+    edgar swap;
+  }
+
+  haniel swap;
+  if .haniel.burst.ready { haniel burst; }
+  if .haniel.skill.ready { haniel skill; }
+  hathor swap;
+  if .hathor.skill.ready { hathor skill[hold=5s]; }
+  if .hathor.burst.ready {
+    hathor burst;
+    repeat 3 { if .hathor.skill.ready { hathor skill; } }
+  }
 }

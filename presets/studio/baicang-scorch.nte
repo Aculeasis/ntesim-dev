@@ -28,25 +28,28 @@ daffodil add stats hp=5600 atk=420 cr%=0.28 cd%=1.16 dmg%=0.1 chaos%=0.4;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active baicang;
-# Refresh short support windows, then preserve a sustained damage window.
-let next_support = 0;
-let last_burst = -20;
 while 1 {
-  if .time >= next_support {
-    daffodil swap;
-    if .daffodil.burst.ready { daffodil burst; }
-    if .daffodil.skill.ready { daffodil skill; }
-    adler swap;
-    if .adler.burst.ready { adler burst; }
-    if .adler.skill.ready { adler skill; }
-    sakiri swap;
-    if .sakiri.burst.ready { sakiri burst; }
-    if .sakiri.skill.ready { sakiri skill; }
-    delay(300ms);
-    baicang swap;
-    next_support = .time + 12;
-  }
+  daffodil swap;
+  # Let the entry finish before using Skill.
+  wait(0);
+  if .daffodil.arc.ready { daffodil arc; }
+  if .daffodil.burst.ready { daffodil burst; }
+  if .daffodil.skill.ready { daffodil skill; }
+  sakiri swap;
+  if .sakiri.burst.ready { sakiri burst; }
+  if .sakiri.skill.ready { sakiri skill; }
+  adler swap;
+  if .adler.burst.ready { adler burst; }
+  if .adler.skill.ready { adler skill; }
+
+  baicang swap;
   if .baicang.burst.ready { baicang burst; }
-  if .baicang.skill.ready { baicang skill; }
-  baicang attack;
+  if .baicang.arc.ready { baicang arc; }
+  # Branch from the first Normal into Such Crime.
+  if .baicang.skill.ready {
+    baicang attack;
+    baicang attack[hold=200ms];
+    baicang skill;
+  }
+  while .baicang.res.cycle < 100 { baicang attack; }
 }

@@ -27,30 +27,30 @@ sakiri add cartridge=speedyhedgehog count=4;
 sakiri add stats hp=5600 atk=420 atk%=0.7250 cr%=0.28 dmg%=0.1 incantation%=0.36;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
-active daffodil;
-# Refresh short support windows, then preserve a sustained damage window.
-let next_support = 0;
-let last_burst = -20;
+active zankou;
 while 1 {
-  if .time >= next_support {
-    if !.daffodil.onfield { daffodil swap; }
-    if .daffodil.burst.ready { daffodil burst; }
-    if .daffodil.skill.ready { daffodil skill; }
-    adler swap;
-    if .adler.burst.ready { adler burst; }
-    if .adler.skill.ready { adler skill; }
-    sakiri swap;
-    if .sakiri.burst.ready { sakiri burst; }
-    if .sakiri.skill.ready { sakiri skill; }
-    zankou swap;
-    next_support = .time + 12;
-  }
-  if .zankou.skill.ready {
+  daffodil swap;
+  if .daffodil.arc.ready { daffodil arc; }
+  if .daffodil.burst.ready { daffodil burst; }
+  if .daffodil.skill.ready { daffodil skill; }
+  adler swap;
+  if .adler.burst.ready { adler burst; }
+  if .adler.skill.ready { adler skill; }
+  sakiri swap;
+  if .sakiri.burst.ready { sakiri burst; }
+  if .sakiri.skill.ready { sakiri skill; }
+  # Spend the earned Phantom Step on the way back to Zankou.
+  daffodil swap;
+
+  zankou swap;
+  # Finish both Illusion windows before refreshing the team.
+  repeat 2 {
     zankou attack[hold=200ms];
+    while !.zankou.skill.ready { zankou attack; }
     zankou skill;
     while !.zankou.enhanced_soulcross.active { zankou attack; }
     zankou skill;
-  } else { zankou attack; }
-  if .zankou.burst.ready { zankou burst; }
-  if .zankou.free_inferno.active && .zankou.burst.ready { zankou burst; }
+    if .zankou.burst.ready { zankou burst; }
+    if .zankou.free_inferno.active && .zankou.burst.ready { zankou burst; }
+  }
 }

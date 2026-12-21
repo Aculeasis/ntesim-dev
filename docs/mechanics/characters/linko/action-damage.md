@@ -6,7 +6,8 @@
 
 Linko owns Synced Strike damage, including attacks performed by allies during
 Full-Frequency Pulse and Oversync. These attacks use her live stats and
-Spectral Cross talent. The chosen ally supplies the damage element. Xiaozhen
+Spectral Cross talent. The [chosen ally](https://www.prydwen.gg/neverness-to-everness/characters/linko)
+supplies the damage element. Xiaozhen
 uses Anima. All Synced Strikes count as follow-up damage.
 
 ## Inputs and timing
@@ -22,8 +23,13 @@ uses Anima. All Synced Strikes count as follow-up damage.
   The remaining recovery advances the battle timer. A connected Xiaozhen
   finisher adds 0.1485 s to both the selected release and recovery deadlines.
   During [Hotori's playback](../hotori/time-stop-resource-and-cooldown.md),
-  selection spends live Modulation and the strikes follow the replayed
-  barrage within Time Stop. Playback adds no selection pause or input lock.
+  the model reuses the recorded partner choice, spends live Modulation and
+  follows the barrage with Synced Strike during Time Stop. Playback adds
+  no selection pause or input lock. Players report that Hotori records
+  [the Synced Strike](https://gamewith.jp/nte/bbs/1827?p=26) and
+  [the selected partner](https://gamewith.jp/nte/bbs/1827?p=33)
+  (GameWith comments 3175 and 3122). The latter example uses Shinku.
+  Applying the same rule when Linko selects Hotori herself remains unverified.
 - `linko burst[sync="sakiri,zero,nanally"]` calls up to three distinct
   teammates in the given order. Omission uses team order. An empty list or a
   solo team goes from the opening directly into the finisher. Each ally strike

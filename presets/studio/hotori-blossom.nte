@@ -28,32 +28,29 @@ zero add stats hp=5600 atk=420 ci=348 cr%=0.1 dmg%=0.1 atk%=0.6250;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active hotori;
-# Record the Blossom setup before spending Energy on Time Stop.
-let next_support = 0;
-let recorded = 0;
+# Record the first pass of each four-round block. Save the rest of the Energy for Time Stop.
 while 1 {
-  if .time >= next_support {
-    if !recorded && .hotori.skill.ready && .jiuyuan.skill.ready {
-      hotori skill;
-      recorded = 1;
-    }
+  while !.hotori.skill.ready { hotori attack; }
+  hotori skill;
+
+  repeat 4 {
     jiuyuan swap;
-    if .jiuyuan.skill.ready { jiuyuan skill; }
     if .jiuyuan.burst.ready { jiuyuan burst; }
+    if .jiuyuan.skill.ready { jiuyuan skill; }
     zero swap;
-    if .zero.skill.ready { zero skill; }
     if .zero.burst.ready { zero burst; }
+    if .zero.skill.ready { zero skill; }
     iroi swap;
-    if .iroi.skill.ready { iroi skill; }
     if .iroi.burst.ready { iroi burst; }
-    next_support = .time + 12;
-  }
-  if .hotori.burst.ready {
-    hotori burst;
-    recorded = 0;
-    while .hotori.time_stop.active {
-      hotori attack;
+    if .iroi.skill.ready { iroi skill; }
+
+    hotori swap;
+    # Spend full Cycle on Jiuyuan when Zero can refill the team.
+    while .hotori.res.cycle < 100 || !.zero.burst.ready || .hotori.burst.ready {
+      if .hotori.burst.ready {
+        hotori burst;
+        while .hotori.time_stop.active { hotori attack; }
+      } else { hotori attack; }
     }
   }
-  hotori attack;
 }

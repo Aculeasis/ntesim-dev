@@ -25,6 +25,7 @@ import {
   checkCastGroups,
   checkInputActions,
   checkJumpControl,
+  checkNanallyRemoval,
   checkSharedSwitch,
   checkReplayMeters,
   checkReplayStateValidation,
@@ -193,7 +194,7 @@ for (const preset of SCRIPT_PRESETS) {
   const execution = engine.runSourceSample({ compiled, seed: 42 });
   assert.equal(execution.report.execution_completed, true, preset.id);
   assert.equal(execution.report.game_dps_computed, true, preset.id);
-  if (['aurelia-charge', 'shinku-charge', 'skia-charge'].includes(preset.id)) {
+  if (preset.id.endsWith('-charge') || preset.id === 'shinku-elyms') {
     assert.ok(execution.report.reaction_counts.Charge > 0, `${preset.id} must trigger Charge`);
   }
   if (['akane-stain', 'shinku-elyms'].includes(preset.id)) {
@@ -440,6 +441,7 @@ for (const event of liveReplay.events.filter(
 assert.equal(eventLocation(liveExecution, null), null);
 
 checkJumpControl(engine);
+checkNanallyRemoval(engine);
 
 const jiuyuanSource = `
   options duration=12 crit=fixed;

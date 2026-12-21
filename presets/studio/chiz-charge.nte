@@ -27,88 +27,28 @@ hathor add cartridge=streetboxer count=4;
 hathor add stats hp=5600 atk=420 cr%=0.28 cd%=1.16 dmg%=0.1 atk%=0.4;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
-
-active chiz;
-
-# 0 = Blossom, 1 = Remora
-let next_pair = 0;
-let first_hathor = 1;
+active hathor;
 while 1 {
-    # Do not interrupt Grain Market.
-    if !.chiz.market.active {
-        let visit = 0;
-        # Prefer Chiz's accumulated Cycle for Remora.
-        if next_pair == 1 && .hathor.support.ready {
-            visit = 2;
-        }
-        # Zero supplies a guaranteed full Cycle.
-        else if .zero.skill.ready || .zero.res.cycle >= 100 {
-            zero swap;
-            if .zero.burst.ready {
-                zero burst;
-            }
-            if .zero.res.cycle < 100 && .zero.skill.ready {
-                zero skill;
-            }
-            if .zero.res.cycle >= 100 {
-                if next_pair == 0 {
-                    visit = 1;
-                } else {
-                    visit = 2;
-                }
-            }
-        }
-        # Extra Blossom without waiting for Zero.
-        else if next_pair == 0 && .jiuyuan.support.ready {
-            visit = 1;
-        }
-        # Blossom branch.
-        if visit == 1 {
-            jiuyuan swap;
-            if .jiuyuan.skill.ready {
-                jiuyuan skill;
-            }
-            if .jiuyuan.burst.ready {
-                jiuyuan burst;
-            }
-            next_pair = 1;
-            chiz swap;
-        }
-        # Remora branch.
-        else if visit == 2 {
-            hathor swap;
-            if .hathor.skill.ready {
-                # First held skill grants six Power.
-                if first_hathor == 1 {
-                    hathor skill[hold=5s];
-                    first_hathor = 0;
-                } else {
-                    hathor skill;
-                }
-            }
-            # Full Emergency Delivery combo.
-            if .hathor.burst.ready && .hathor.res.power == 6 {
-                hathor burst;
-                hathor skill:3;
-            }
-            next_pair = 0;
-            chiz swap;
-        }
-    }
-    # Chiz main damage window.
-    if .chiz.burst.ready && .chiz.res.skill_stocks >= 2 {
-        chiz burst;
-    }
-    # Preserve the three-stage Skill combo.
-    if .chiz.skill.ready {
-        chiz skill;
-        if .chiz.skill.ready {
-            chiz skill;
-        }
-        if .chiz.skill.ready {
-            chiz skill;
-        }
-    } else {
-        chiz attack;
-    }
+  if .hathor.burst.ready { hathor burst; }
+  if .hathor.skill.ready { hathor skill; }
+  zero swap;
+  if .zero.burst.ready { zero burst; }
+  if .zero.skill.ready { zero skill; }
+  jiuyuan swap;
+  if .jiuyuan.burst.ready { jiuyuan burst; }
+  if .jiuyuan.skill.ready { jiuyuan skill; }
+
+  # Enter Grain Market with two stocks and finish the combo before leaving.
+  chiz swap;
+  while !.chiz.burst.ready || .chiz.res.skill_stocks < 2 {
+    chiz attack;
+  }
+  chiz burst;
+  # At full stocks, buffer the third press during the two-stock hold.
+  while .chiz.market.active || .chiz.res.cycle < 100 || .chiz.skill.ready {
+    if .chiz.res.skill_stocks == 3 { chiz skill[hold=6s,stocks=2]; chiz skill; }
+    else if .chiz.skill.ready { chiz skill; }
+    else { chiz attack:4; }
+  }
+  hathor swap;
 }

@@ -27,37 +27,36 @@ fadia add cartridge=tinybigadventure count=4;
 fadia add stats hp=5600 atk=420 bi=348 hp%=0.345 cr%=0.1 dmg%=0.1;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
-
-active aurelia;
-let next_support = 0;
-let next_nova = 0;
+active daffodil;
 while 1 {
-  if .time >= next_support && (.haniel.burst.ready || .haniel.skill.ready) {
-    haniel swap;
-    let use_burst = .haniel.burst.ready;
-    if use_burst { haniel burst; }
-    if .haniel.skill.ready { haniel skill; }
-    if !use_burst { delay(700ms); }
-    aurelia swap;
-    next_support = .time + 12;
-  }
-  if .time >= next_nova && .daffodil.support.ready {
-    # Aurelia's Cycle starts Nova; its delayed hits and both stat drains can settle off field.
-    daffodil swap;
-    next_nova = .time + 6;
-    let use_burst = .daffodil.burst.ready;
-    if use_burst { daffodil burst; }
-    if .daffodil.skill.ready { daffodil skill; }
-    if !use_burst { delay(700ms); }
-    # Take a short Break pass with Fadia when her Burst is funded.
-    if .fadia.burst.ready {
-      fadia swap;
-      if .fadia.skill.ready { fadia skill; }
-      fadia burst;
+  let step = .daffodil.burst.ready;
+  if .daffodil.arc.ready { daffodil arc; }
+  if .daffodil.skill.ready { daffodil skill; }
+  if step { daffodil burst; }
+  # Finish a partial gauge for a second Nova on Haniel.
+  if .daffodil.res.cycle >= 60 {
+    while .daffodil.res.cycle < 100 {
+      daffodil attack;
     }
-    aurelia swap;
   }
-  if .aurelia.skill.ready { aurelia skill; }
-  if .aurelia.burst.ready { aurelia burst; }
-  aurelia attack;
+
+  haniel swap;
+  if .haniel.burst.ready { haniel burst; }
+  if .haniel.skill.ready { haniel skill; }
+  else { haniel attack[hold=200ms]; }
+  # Take the earned Phantom Step return after Fadia.
+  if .fadia.burst.ready {
+    fadia swap;
+    fadia burst;
+    if .fadia.skill.ready { fadia skill; }
+    if step { daffodil swap; }
+  }
+
+  aurelia swap;
+  while .aurelia.res.cycle < 100 {
+    if .aurelia.skill.ready { aurelia skill; }
+    if .aurelia.burst.ready { aurelia burst; }
+    aurelia attack:2;
+  }
+  daffodil swap;
 }

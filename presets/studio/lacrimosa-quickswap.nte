@@ -28,32 +28,32 @@ daffodil add stats hp=5600 atk=420 cr%=0.28 cd%=1.16 dmg%=0.1 chaos%=0.4;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active lacrimosa;
-# Refresh short support windows, then preserve a sustained damage window.
-let next_support = 0;
 while 1 {
-  if .time >= next_support {
-    haniel swap;
-    if .haniel.burst.ready { haniel burst; }
-    if .haniel.skill.ready { haniel skill; }
-    daffodil swap;
-    if .daffodil.burst.ready { daffodil burst; }
-    if .daffodil.skill.ready { daffodil skill; }
-    delay(500ms);
-    lacrimosa swap;
-    next_support = .time + 12;
-  }
   if .lacrimosa.burst.ready { lacrimosa burst; }
-  if .lacrimosa.skill.ready {
-    lacrimosa skill;
-    # Switch during the cast only when Sakiri has an action or an earned entry.
-    if .sakiri.skill.ready || .sakiri.burst.ready || .sakiri.support.ready {
-      sakiri swap;
-      let use_burst = .sakiri.burst.ready;
-      if use_burst { sakiri burst; }
-      if .sakiri.skill.ready { sakiri skill; }
-      # Tomato Devil returns at 3.35s including the two 200ms switches.
-      if !use_burst { delay(2950ms); }
-    }
-  }
+  # Swap during Tomato Devil and spend full Cycle on Nova.
+  lacrimosa skill;
+  haniel swap;
+  if .haniel.burst.ready { haniel burst; }
+  if .haniel.skill.ready { haniel skill; }
+  sakiri swap;
+  if .sakiri.skill.ready { sakiri skill; }
+  if .sakiri.burst.ready { sakiri burst; }
+  daffodil swap;
+  if .daffodil.arc.ready { daffodil arc; }
+  let use_burst = .daffodil.burst.ready;
+  if use_burst { daffodil burst; }
+  if .daffodil.skill.ready { daffodil skill; } else { daffodil attack; }
+  # Cover the transformation when Daffodill has no Ultimate.
+  if !use_burst { daffodil attack:2; }
+
+  lacrimosa swap;
+  if .lacrimosa.burst.ready { lacrimosa burst; }
+  # Five Normals earn the extra Morning Tomato.
+  lacrimosa attack:5;
+  if .lacrimosa.skill.ready { lacrimosa skill; }
   lacrimosa attack;
+  while !.lacrimosa.skill.ready || .lacrimosa.res.cycle < 100 {
+    if .lacrimosa.burst.ready { lacrimosa burst; }
+    lacrimosa attack;
+  }
 }

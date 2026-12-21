@@ -618,6 +618,9 @@ fn source_clock_ordinary_defeat_clips_notify_and_completion_cinematics() {
 
 #[test]
 fn compact_groups_preserve_independent_rolls_and_live_settlement() {
+    // Isolate Baicang's ordinary damage from the Arc's independent rolls.
+    let without_arc = include_str!("../../../../../presets/studio/baicang-linko.nte")
+        .replace("if .baicang.arc.ready { baicang arc; }", "");
     // Includes non-crit packets, actor draws, Scorch's own stream and
     // Hexed copies of the rounded parent amount. Compare every numeric bin.
     for source in [
@@ -626,7 +629,7 @@ fn compact_groups_preserve_independent_rolls_and_live_settlement() {
         include_str!("../../../../../presets/studio/akane-stain.nte"),
         include_str!("../../../../../presets/studio/blackbird-nova.nte"),
         include_str!("../../../../../presets/studio/exe-nova.nte"),
-        include_str!("../../../../../presets/studio/baicang-linko.nte"),
+        without_arc.as_str(),
         include_str!("../../../../../presets/studio/hotori-blossom.nte"),
     ] {
         let program =
@@ -647,6 +650,7 @@ fn compact_groups_preserve_independent_rolls_and_live_settlement() {
 #[test]
 fn compact_groups_fall_back_for_damage_dependent_control_and_independent_random_effects() {
     for source in [
+        include_str!("../../../../../presets/studio/baicang-linko.nte"),
         include_str!("../../../../../presets/studio/zankou-break.nte"),
         include_str!("../../../../../presets/studio/chiz-charge.nte"),
         "options stop=victory crit=random; baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1; baicang add weapon=fork_jingmotingyuan refine=5; target hp=100000000 def=0 resist%=0; active baicang; baicang arc; wait(3);",

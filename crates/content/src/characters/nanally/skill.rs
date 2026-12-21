@@ -50,8 +50,10 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
 
     if ability_id == "GA_Nanally_Skill" {
+        // A recording plays the stored attack without pressing Nanally's Skill button.
+        let playback = ctx.is_playback();
         let state = ctx.actor.character.nanally_mut()?;
-        if state.authority_until_us > ctx.time_us {
+        if !playback && state.authority_until_us > ctx.time_us {
             if ctx.time_us < state.authority_recast_unlock_us {
                 return Err(
                     "Nanally Skill recast during active Ichi-daime's Authority is unsupported: recast lock is active".into(),
@@ -74,7 +76,9 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     .into(),
             );
         }
-        ctx.actor.ability_cooldowns.remove("GA_Nanally_Skill");
+        if !playback {
+            ctx.actor.ability_cooldowns.remove("GA_Nanally_Skill");
+        }
         super::clock::cast(ctx, super::clock::Kind::Skill)?;
         super::underboss::schedule(ctx, None)?;
     }
@@ -96,6 +100,10 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn apply_authority(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    // The continuing Skill may reach this marker after Nanally has left the field.
+    if ctx.active_actor_index != ctx.actor_index {
+        return Ok(());
+    }
     let duration_us = if ctx.config.awakening.has_effect(6) {
         if ctx.actor.character.nanally_mut()?.out_of_combat {
             PARAMETERS.a6_out_of_combat_authority_duration_us

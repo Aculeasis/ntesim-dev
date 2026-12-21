@@ -28,31 +28,41 @@ hathor add stats hp=5600 atk=420 cr%=0.28 cd%=1.16 dmg%=0.1 atk%=0.4;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active blackbird;
-blackbird skill;
-# Refresh short support windows, then preserve a sustained damage window.
-let next_support = 0;
-let last_burst = -20;
 while 1 {
-  if .time >= next_support && !.blackbird.transformed.active {
-    hathor swap;
-    if .hathor.skill.ready { hathor skill; }
-    if .hathor.burst.ready { hathor burst; }
+  while !.blackbird.skill.ready { blackbird attack; }
+  blackbird skill;
+  hathor swap;
+  if .hathor.skill.ready { hathor skill[hold=1s]; }
+  if .hathor.burst.ready {
+    hathor burst;
+    # Chain as many Cyclone stages as the visible Power gauge allows.
+    if .hathor.res.power == 6 { hathor skill:3; }
+    else if .hathor.res.power >= 3 { hathor skill:2; }
+    else if .hathor.res.power >= 1 { hathor skill; }
+  }
+  sakiri swap;
+  if .sakiri.burst.ready { sakiri burst; }
+  if .sakiri.skill.ready { sakiri skill; }
+  if .lacrimosa.burst.ready {
+    lacrimosa swap;
+    lacrimosa burst;
+    if .lacrimosa.skill.ready { lacrimosa skill; }
+  }
+
+  blackbird swap;
+  while !.blackbird.burst.ready { blackbird attack; }
+  blackbird burst;
+  repeat 3 {
+    blackbird attack:5;
+    if .blackbird.skill.ready { blackbird skill; }
+  }
+
+  # Use a second full Cycle for Nova while Blackbird is transformed.
+  if .lacrimosa.support.ready {
     lacrimosa swap;
     if .lacrimosa.burst.ready { lacrimosa burst; }
-    let cast_tomato = .lacrimosa.skill.ready;
-    if cast_tomato { lacrimosa skill; }
-    sakiri swap;
-    if .sakiri.skill.ready { sakiri skill; }
-    else if cast_tomato { sakiri attack; }
-    if .sakiri.burst.ready { sakiri burst; }
+    if .lacrimosa.skill.ready { lacrimosa skill; }
     blackbird swap;
-    next_support = .time + 12;
   }
-  if !.blackbird.transformed.active && .blackbird.skill.ready { blackbird skill; }
-  if .blackbird.burst.ready && (!.blackbird.transformed.active || .time - last_burst > 8) {
-    blackbird burst;
-    last_burst = .time;
-  }
-  if .blackbird.skill.ready { blackbird skill; }
-  blackbird attack;
+  if .blackbird.transformed.active && .blackbird.burst.ready { blackbird burst; }
 }

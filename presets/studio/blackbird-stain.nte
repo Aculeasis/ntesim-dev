@@ -28,29 +28,35 @@ chaos add stats hp=5600 atk=420 cr%=0.28 cd%=1.80 dmg%=0.1;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active blackbird;
-blackbird skill;
-# Refresh short support windows, then preserve a sustained damage window.
-let next_support = 0;
-let last_burst = -20;
 while 1 {
-  if .time >= next_support && !.blackbird.transformed.active {
-    chaos swap;
-    if .chaos.burst.ready { chaos burst; }
-    if .chaos.skill.ready { chaos skill; }
+  while !.blackbird.skill.ready { blackbird attack; }
+  blackbird skill;
+  chaos swap;
+  if .chaos.burst.ready { chaos burst; }
+  if .chaos.skill.ready { chaos skill; }
+  iroi swap;
+  if .iroi.burst.ready { iroi burst; }
+  if .iroi.skill.ready { iroi skill; }
+  daffodil swap;
+  # Let the entry finish before using Skill.
+  wait(0);
+  if .daffodil.arc.ready { daffodil arc; }
+  if .daffodil.burst.ready { daffodil burst; }
+  if .daffodil.skill.ready { daffodil skill; }
+
+  blackbird swap;
+  while !.blackbird.burst.ready { blackbird attack; }
+  blackbird burst;
+  repeat 2 {
+    blackbird attack:5;
+    if .blackbird.skill.ready { blackbird skill; }
+  }
+
+  # Spend a second full Cycle on Nova before finishing the form.
+  if .daffodil.support.ready {
     daffodil swap;
-    if .daffodil.burst.ready { daffodil burst; }
-    if .daffodil.skill.ready { daffodil skill; }
-    iroi swap;
-    if .iroi.skill.ready { iroi skill; }
-    if .iroi.burst.ready { iroi burst; }
+    if .daffodil.arc.ready { daffodil arc; }
     blackbird swap;
-    next_support = .time + 12;
   }
-  if !.blackbird.transformed.active && .blackbird.skill.ready { blackbird skill; }
-  if .blackbird.burst.ready && (!.blackbird.transformed.active || .time - last_burst > 8) {
-    blackbird burst;
-    last_burst = .time;
-  }
-  if .blackbird.skill.ready { blackbird skill; }
-  blackbird attack;
+  if .blackbird.transformed.active && .blackbird.burst.ready { blackbird burst; }
 }

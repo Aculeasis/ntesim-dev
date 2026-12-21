@@ -27,32 +27,24 @@ zero add cartridge=speedyhedgehog count=4;
 zero add stats hp=5600 atk=420 ci=348 cr%=0.1 dmg%=0.1 atk%=0.6250;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
-active sakiri;
-let next_support = 0;
+active nanally;
+# Spend Nanally's Cycle on Hexed before Linko's sync and Zero's refill.
 while 1 {
-  if !.nanally.underboss.active && (.time >= next_support || .linko.burst.ready || .linko.skill.ready) {
-    # Use an available Zero Burst during a Linko visit before the next refresh.
-    if .time >= next_support || .zero.burst.ready {
-      zero swap;
-      if .zero.burst.ready { zero burst; }
-      if .zero.skill.ready { zero skill; }
-      sakiri swap;
-      if .sakiri.burst.ready { sakiri burst; }
-      if .sakiri.skill.ready { sakiri skill; }
-      next_support = .time + 18;
-    }
-    if .linko.burst.ready || .linko.skill.ready {
-      linko swap;
-      if .linko.burst.ready { linko burst[sync="sakiri,nanally,zero"]; }
-      if .linko.skill.ready { linko skill[sync="sakiri"]; }
-      # Spend Linko's full Cycle on Hexed before handing the field to Nanally.
-      if .sakiri.support.ready { sakiri swap; }
-    }
-    nanally swap;
+  sakiri swap;
+  if .sakiri.burst.ready { sakiri burst; }
+  if .sakiri.skill.ready { sakiri skill; }
+  linko swap;
+  if .linko.skill.ready { linko skill[sync="nanally"]; }
+  if .linko.burst.ready { linko burst[sync="sakiri,nanally,zero"]; }
+  zero swap;
+  if .zero.burst.ready { zero burst; }
+  if .zero.skill.ready { zero skill; }
+
+  nanally swap;
+  while .nanally.underboss.active || .nanally.res.cycle < 100 {
+    if .nanally.burst.ready { nanally burst; }
+    if !.nanally.authority.active && .nanally.skill.ready { nanally skill; }
+    if .nanally.arc.ready { nanally arc; }
+    nanally attack;
   }
-  if .nanally.burst.ready { nanally burst; }
-  if .nanally.skill.ready { nanally skill; }
-  if .nanally.arc.ready { nanally arc; }
-  if .nanally.underboss.active { nanally attack[hold=3s]; }
-  nanally attack;
 }

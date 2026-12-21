@@ -44,16 +44,38 @@ fn source_hathor_charge_opener_spends_only_the_power_available_after_a_build_edi
             .request
             .actions
             .iter()
-            .filter_map(|action| match action {
-                GameActionCommand::InvokeAbility { ability_id, .. } => Some(ability_id.as_str()),
+            .enumerate()
+            .filter_map(|(index, action)| match action {
+                GameActionCommand::InvokeAbility { ability_id, .. } => {
+                    Some((index, ability_id.as_str()))
+                }
                 _ => None,
             });
-        assert!(casts.any(|id| id == "GA_Hathor_UltraSkill"));
-        assert_eq!(
-            casts.take_while(|id| *id == "GA_Hathor_Skill").count(),
-            stages,
-            "{nodes}"
-        );
+        assert!(casts.any(|(_, id)| id == "GA_Hathor_UltraSkill"));
+        let combo: Vec<_> = casts
+            .take_while(|(_, id)| *id == "GA_Hathor_Skill")
+            .collect();
+        assert_eq!(combo.len(), stages, "{nodes}");
+        // Waiting through recovery can repeat stage one with the same button count.
+        for ((index, _), packet) in combo.into_iter().zip([
+            "GE_Player_Hathor_Skill5_Damage",
+            "GE_Player_Hathor_Skill6_Damage",
+            "GE_Player_Hathor_Skill9_Damage",
+        ]) {
+            assert!(
+                run.report.hit_receipts.iter().any(|hit| {
+                    hit.command_index == Some(index)
+                        && run
+                            .report
+                            .hit_metadata(hit)
+                            .unwrap()
+                            .packet
+                            .damage_effect_id
+                            == packet
+                }),
+                "{nodes}: missing {packet}"
+            );
+        }
     }
 }
 
@@ -66,19 +88,19 @@ fn source_curated_arcs_preserve_nanally_bursts_and_black_tome_visits() {
             "nanally-blossom",
             include_str!("../../../../../presets/studio/nanally-blossom.nte"),
             tiger,
-            5,
+            6,
         ),
         (
             "nanally-dream",
             include_str!("../../../../../presets/studio/nanally-dream.nte"),
             tiger,
-            6,
+            7,
         ),
         (
             "nanally-hexed",
             include_str!("../../../../../presets/studio/nanally-hexed.nte"),
             tiger,
-            5,
+            6,
         ),
         (
             "zankou-insight",
@@ -121,7 +143,9 @@ fn source_curated_arcs_preserve_nanally_bursts_and_black_tome_visits() {
             assert_eq!(bursts("GA_Nanally_UltraSkill"), presses, "{name}");
             if name == "nanally-hexed" {
                 assert_eq!(bursts("GA_Radio072_UltraSkill"), 4, "{name}");
-                assert_eq!(bursts("GA_Female046_UltraSkill"), 6, "{name}");
+                assert_eq!(bursts("GA_Female046_UltraSkill"), 7, "{name}");
+            }
+            if matches!(name, "nanally-hexed" | "nanally-dream") {
                 assert!(
                     run.report
                         .trace

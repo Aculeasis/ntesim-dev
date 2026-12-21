@@ -27,62 +27,15 @@ iroi add cartridge=speedyhedgehog count=4;
 iroi add stats hp=5600 atk=420 atk%=1.1250 cr%=0.28 dmg%=0.1;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
-
 active shinku;
 # Beyond the Rails opening stacks.
 set shinku.res.menacing_gaze = 8;
-shinku skill;
-while .shinku.res.menacing_gaze < 6 {
-  wait(100ms);
-}
-shinku skill;
-# Finish the small Cycle deficit with Normal attacks.
-while .shinku.res.cycle < 100 {
-  shinku attack;
-}
-akane swap;
-akane skill;
-elyms swap;
 while 1 {
-  # On a Weak entry, keep both Skills adjacent so Skill2 waits for AddE.
-  if .elyms.skill.ready {
-    if .elyms.res.connection == 0 && !.elyms.power_e1.active { elyms skill, skill; }
-    else { elyms skill; }
+  # Spend Shinku's Cycle on Remora and save Elyms for Blossom.
+  while .shinku.res.cycle < 100 {
+    if .shinku.skill.ready { shinku skill; }
+    else { shinku attack; }
   }
-  # Medium Connection leaves enough time for Akane's second Ultimate.
-  if .elyms.res.connection > 0 && .elyms.burst.ready { elyms burst; }
-
-  iroi swap;
-  if .iroi.burst.ready { iroi burst; }
-  if .iroi.skill.ready { iroi skill; }
-
-  # Start Cadenza just before Shinku returns.
-  if !.akane.cadenza.active && .akane.burst.ready {
-    akane swap;
-    akane burst;
-  }
-  shinku swap;
-  while !.shinku.burst.ready {
-    if .shinku.energy < 60 && .shinku.skill.ready { shinku skill; }
-    if .shinku.energy < 60 && !.shinku.burst.ready {
-      shinku attack;
-    } else if .shinku.burst.cd > 0 {
-      wait(.shinku.burst.cd);
-    }
-  }
-  shinku burst;
-  while .shinku.surging_crimson.active {
-    if .shinku.skill.ready {
-      shinku skill;
-    } else if .shinku.burst.ready && (.shinku.res.crimson_judgment > 0 || .shinku.mods.surging_crimson <= 1.65) {
-      shinku burst;
-    } else if .shinku.res.fading_reason == 12 {
-      wait(20ms);
-    } else {
-      shinku attack;
-    }
-  }
-
   akane swap;
   if .akane.cadenza.active && .akane.burst.ready {
     akane burst;
@@ -90,8 +43,37 @@ while 1 {
   if .akane.skill.ready { akane skill; }
   while !.elyms.support.ready && !.elyms.burst.ready {
     if .akane.skill.ready { akane skill; }
-    if .akane.cadenza.active && .akane.burst.ready && .akane.mods.cadenza <= 5 { akane burst; }
     akane attack;
   }
+
+  # Pair Skills at Weak Connection to reach Medium before the Ultimate.
   elyms swap;
+  if .elyms.skill.ready {
+    if .elyms.res.connection == 0 && !.elyms.power_e1.active { elyms skill, skill; }
+    else { elyms skill; }
+  }
+  if .elyms.res.connection > 0 && .elyms.burst.ready { elyms burst; }
+  iroi swap;
+  if .iroi.burst.ready { iroi burst; }
+  if .iroi.skill.ready { iroi skill; }
+
+  # Start Cadenza and take its second cast on the next visit.
+  akane swap;
+  if .akane.burst.ready { akane burst; }
+  if .akane.skill.ready { akane skill; }
+
+  shinku swap;
+  while !.shinku.burst.ready {
+    if .shinku.skill.ready { shinku skill; }
+    else { shinku attack; }
+  }
+  shinku burst;
+  # Finish the current move if the stance is about to expire.
+  while .shinku.surging_crimson.active {
+    if .shinku.mods.surging_crimson < 0.5 { wait(0); shinku attack; }
+    else if .shinku.skill.ready { shinku skill; }
+    else if .shinku.burst.ready { shinku burst; }
+    else if .shinku.burst.cd > 0 && .shinku.burst.cd < 1 { wait(.shinku.burst.cd); }
+    else { shinku attack; }
+  }
 }

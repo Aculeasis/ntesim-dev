@@ -29,7 +29,7 @@ impl Event {
 
 pub(super) fn schedule(ctx: &mut CastContext<'_>, kind: Kind) -> Result<(), String> {
     let mut markers = match kind {
-        Kind::Skill => vec![Marker::Cooldown, Marker::Authority],
+        Kind::Skill if !ctx.is_playback() => vec![Marker::Cooldown, Marker::Authority],
         Kind::Burst => vec![Marker::Underboss],
         _ => vec![],
     };

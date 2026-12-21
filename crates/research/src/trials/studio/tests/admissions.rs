@@ -26,9 +26,9 @@ fn shared_switch_counts_each_admitted_ability_for_its_owner() {
         "target hp=1000000000 def=1080 resist%=0.2; active baicang;",
     );
     for (source, qtes, entries) in [
-        (scorch, 4., 2.),
-        (blackbird, 10., 6.),
-        (multi.as_str(), 4., 2.),
+        (scorch, 6., 2.),
+        (blackbird, 11., 3.),
+        (multi.as_str(), 6., 2.),
     ] {
         let program =
             PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();

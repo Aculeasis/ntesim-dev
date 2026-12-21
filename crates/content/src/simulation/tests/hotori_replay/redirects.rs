@@ -11,6 +11,43 @@ fn playback_time(report: &GameScenarioReport) -> u64 {
 }
 
 #[test]
+fn nanally_finishes_during_hotori_setup_and_replays_without_off_field_authority() {
+    let result = run_completed_source(
+        "options stop=victory crit=fixed swap_delay=200ms;
+        hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        nanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        target hp=1000000000 def=1080 resist%=0.2;
+        active hotori;
+        hotori skill; nanally swap; nanally skill;
+        wait_until(18); nanally skill; hotori burst;
+        while .hotori.time_stop.active { hotori attack; }
+        wait(1);
+        if .nanally.authority.active || .nanally.skill.cd + .time != 34.2 { let fail = 1/0; }",
+    );
+    let report = &result.report;
+    let dispatch = playback_time(report);
+    let pauses = report.timer_pauses.as_ref().unwrap();
+    let setup = &pauses[0];
+    assert_eq!(setup.start_absolute_us, 18_200_000);
+    assert_eq!(setup.end_absolute_us, 20_383_333);
+    assert_eq!(dispatch, 22_416_431);
+    let hits: Vec<_> = report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.actor_index == 1)
+        .collect();
+    assert_eq!(hits.len(), 15);
+    // The second real Skill lands during setup. The copy belongs to the first cast.
+    for ((first, second), copy) in hits[..5].iter().zip(&hits[5..10]).zip(&hits[10..]) {
+        assert!((setup.start_absolute_us..setup.end_absolute_us).contains(&second.time_us));
+        assert_ne!(second.command_index, first.command_index);
+        assert_eq!(copy.command_index, first.command_index);
+        assert_eq!(copy.time_us - dispatch, first.time_us - 200_000);
+    }
+    super::super::assert_native_replay(&result);
+}
+
+#[test]
 fn jiuyuan_replay_keeps_contact_pauses_after_the_owner_starts_another_action() {
     for followup in ["delay(900ms);", "jiuyuan attack;"] {
         let result = run_completed_source(&format!(

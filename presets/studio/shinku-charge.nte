@@ -27,17 +27,10 @@ zero add cartridge=speedyhedgehog count=4;
 zero add stats hp=5600 atk=420 ci=348 cr%=0.1 dmg%=0.1 atk%=0.6250;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
-active shinku;
-# Set up Charge for Shinku's next Surging Crimson window.
+active hathor;
 while 1 {
-  # Shinku supplies Cycle for Remora, leaving Zero's Skill for Blossom.
-  # Start the support pass near the end of Shinku's Burst cooldown.
-  while .shinku.burst.cd > 5 || .shinku.res.cycle < 100 {
-    if .shinku.skill.ready { shinku skill; }
-    else { shinku attack; }
-  }
-  hathor swap;
   if .hathor.burst.ready { hathor burst; }
+  if .hathor.skill.ready { hathor skill; }
   zero swap;
   if .zero.burst.ready { zero burst; }
   if .zero.skill.ready { zero skill; }
@@ -48,16 +41,21 @@ while 1 {
   shinku swap;
   while !.shinku.burst.ready {
     if .shinku.skill.ready { shinku skill; }
-    shinku attack;
+    else { shinku attack; }
   }
   shinku burst;
+  # Finish the current move if the stance is about to expire.
   while .shinku.surging_crimson.active {
-    if .shinku.burst.ready && (.shinku.res.crimson_judgment == 3 || .shinku.mods.surging_crimson <= 2.0) {
-      shinku burst;
-    } else if .shinku.skill.ready {
-      shinku skill;
-    } else {
-      shinku attack;
-    }
+    if .shinku.mods.surging_crimson < 0.5 { wait(0); shinku attack; }
+    else if .shinku.burst.ready { shinku burst; }
+    else if .shinku.skill.ready { shinku skill; }
+    else { shinku attack; }
   }
+
+  # Build Remora for the next pass and let Zero supply Blossom.
+  while .shinku.res.cycle < 100 || .shinku.burst.cd > 9 {
+    if .shinku.skill.ready { shinku skill; }
+    else { shinku attack; }
+  }
+  hathor swap;
 }

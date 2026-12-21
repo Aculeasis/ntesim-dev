@@ -69,6 +69,8 @@ const rosters = new Set();
 const standard = new Set(['baicang', 'daffodil', 'jiuyuan', 'sakiri', 'fadia', 'hathor']);
 for (const script of curated) {
   const entry = catalog.entries.find((e) => e.id === script.id);
+  const rotation = script.source.replace(/#.*$/gm, '');
+  assert.doesNotMatch(rotation, /\.(?:time|duration)\b|\bwait_until\s*\(/, script.id);
   assert.equal(entry.options.trials, 1000);
   assert.equal(entry.options.relative_duration_us, 120_000_000);
   assert.equal(entry.options.seed, 42);

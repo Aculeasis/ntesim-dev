@@ -589,7 +589,7 @@ mint swap, skill, attack:3;
 
 These complete scripts are available in Studio's Team list.
 
-- [Akane Rin · Stain](../presets/studio/akane-stain.nte) checks Cadenza time and selects Linko's partners.
+- [Akane Rin · Stain](../presets/studio/akane-stain.nte) selects Linko's partners and repeats three Normal chains after each Ultimate.
 - [Hotori · Blossom](../presets/studio/hotori-blossom.nte) uses Katana input windows in a repeating team rotation.
 - [Chiz · Charge](../presets/studio/chiz-charge.nte) checks Skill stocks and Cycle before switching.
 - [Exe · Nova](../presets/studio/exe-nova.nte) chains Normals into a short hold and checks Shader Compile.

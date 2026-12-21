@@ -28,60 +28,35 @@ daffodil add stats hp=5600 atk=420 bi=348 cr%=0.1 dmg%=0.1 atk%=0.2250 chaos%=0.
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active zankou;
-# Continue normal team windows; the simulator owns the time stop.
+# Alternate the support order between the two Illusion windows.
+let with_sakiri = 1;
 while 1 {
+  if with_sakiri {
+    sakiri swap;
+    if .sakiri.burst.ready { sakiri burst; }
+    if .sakiri.skill.ready { sakiri skill; }
+    blackbird swap;
+    if .blackbird.transformed.active && .blackbird.burst.ready { blackbird burst; }
+    if .blackbird.skill.ready { blackbird skill; }
+    if .blackbird.burst.ready { blackbird burst; }
+  }
+
   daffodil swap;
   if .daffodil.arc.ready { daffodil arc; }
   if .daffodil.burst.ready { daffodil burst; }
   if .daffodil.skill.ready { daffodil skill; }
-  sakiri swap;
-  let sakiri_idle = !.sakiri.burst.ready && !.sakiri.skill.ready;
-  if .sakiri.burst.ready { sakiri burst; }
-  if .sakiri.skill.ready { sakiri skill; }
-  # Blackbird window:
-  # Cycle 1: switch in, skill, burst (activate ult) and leave.
-  # Subsequent cycles: switch in only when she has energy to ult after finisher + skill (or already has >= 93 energy).
-  let bb_should_swap = 0;
-  if !.blackbird.transformed.active {
-    if .blackbird.burst.ready { bb_should_swap = 1; }
-  } else {
-    if .blackbird.energy >= 93 { bb_should_swap = 1; }
-  }
-  if bb_should_swap {
+  if !with_sakiri {
     blackbird swap;
-    if !.blackbird.transformed.active {
-      if .blackbird.skill.ready { blackbird skill; wait(0); }
-      if .blackbird.burst.ready { blackbird burst; }
-    } else {
-      blackbird burst;
-      if .blackbird.skill.ready { blackbird skill; wait(0); }
-      if .blackbird.burst.ready { blackbird burst; }
-    }
+    if .blackbird.burst.ready { blackbird burst; }
   }
-  # Route Blackbird's full Cycle into Nova even when no Phantom Step is charged.
-  # A live Phantom Step can still fund this visit on its own.
-  if .daffodil.support.ready || .daffodil.res.phantom_steps > 0 {
-    if sakiri_idle && !bb_should_swap { delay(700ms); }
-    daffodil swap;
-    if .daffodil.arc.ready { daffodil arc; }
-    if .daffodil.skill.ready { daffodil skill; }
-  } else {
-    # Two short visits can finish before Zankou's return cooldown.
-    if sakiri_idle && !bb_should_swap { delay(500ms); }
-  }
+
   zankou swap;
   zankou attack[hold=200ms];
-  if .zankou.skill.ready {
-    zankou skill;
-    while !.zankou.enhanced_soulcross.active { zankou attack; }
-    zankou skill;
-  }
+  while !.zankou.skill.ready { zankou attack; }
+  zankou skill;
+  while !.zankou.enhanced_soulcross.active { zankou attack; }
+  zankou skill;
   if .zankou.burst.ready { zankou burst; }
   if .zankou.free_inferno.active && .zankou.burst.ready { zankou burst; }
-  # A second Illusion chain spreads newly produced Vile Ash at A0.
-  if .zankou.skill.ready {
-    zankou attack[hold=200ms]; zankou skill;
-    while !.zankou.enhanced_soulcross.active { zankou attack; }
-    zankou skill;
-  }
+  with_sakiri = !with_sakiri;
 }

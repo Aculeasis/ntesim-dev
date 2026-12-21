@@ -27,25 +27,31 @@ hathor add cartridge=streetboxer count=4;
 hathor add stats hp=5600 atk=420 cr%=0.28 cd%=1.16 dmg%=0.1 atk%=0.4;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
-active aurelia;
-# Set up Charge, then return to Aurelia for a sustained damage window.
-let next_support = 0;
+active zero;
 while 1 {
-  if .time >= next_support {
-    hathor swap;
-    # Hathor supplies the Remora switch. Save Zero's Skill for Blossom.
-    if .hathor.burst.ready { hathor burst; }
-    while .hathor.res.cycle < 100 || !.zero.skill.ready {
-      if .hathor.skill.ready { hathor skill; }
-      else { hathor attack; }
-    }
-    zero swap;
-    zero skill;
-    jiuyuan swap;
-    aurelia swap;
-    next_support = .time + 12;
-  }
-  if .aurelia.burst.ready { aurelia burst; }
+  if .zero.burst.ready { zero burst; }
+  if .zero.skill.ready { zero skill; }
+  jiuyuan swap;
+  if .jiuyuan.burst.ready { jiuyuan burst; }
+  if .jiuyuan.skill.ready { jiuyuan skill; }
+
+  # Use a full Legato chain on Ultimate visits.
+  aurelia swap;
   if .aurelia.skill.ready { aurelia skill; }
-  aurelia attack;
+  if .aurelia.burst.ready {
+    aurelia burst;
+    aurelia attack:4;
+  }
+
+  # Build Remora for Zero, then spend Zero's Cycle on Blossom.
+  hathor swap;
+  if .hathor.skill.ready { hathor skill[hold=4s]; }
+  if .hathor.burst.ready {
+    hathor burst;
+    if .hathor.skill.ready { hathor skill; }
+  }
+  while .hathor.res.cycle < 100 {
+    hathor attack;
+  }
+  zero swap;
 }

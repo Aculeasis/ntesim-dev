@@ -28,39 +28,30 @@ daffodil add stats hp=5600 atk=420 bi=348 cr%=0.1 dmg%=0.1 atk%=0.2250 chaos%=0.
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active zankou;
-# Continue normal team windows; the simulator owns the time stop.
 while 1 {
+  # Alternate the Ultimate with Black Tome on entry.
   daffodil swap;
   if .daffodil.arc.ready { daffodil arc; }
   if .daffodil.burst.ready { daffodil burst; }
   if .daffodil.skill.ready { daffodil skill; }
+  iroi swap;
+  if .iroi.burst.ready { iroi burst; }
+  if .iroi.skill.ready { iroi skill; }
   sakiri swap;
   if .sakiri.burst.ready { sakiri burst; }
   if .sakiri.skill.ready { sakiri skill; }
-  # Spend a real Phantom Step while its thirty-second grant is alive.
-  if .daffodil.res.phantom_steps > 0 { delay(700ms); daffodil swap; }
-  iroi swap;
-  let quick_return = !.iroi.burst.ready;
-  if .iroi.burst.ready { iroi burst; }
-  if .iroi.skill.ready { iroi skill; }
-  if .daffodil.res.phantom_steps > 0 {
-    if quick_return { delay(700ms); }
-    daffodil swap;
-  }
-  delay(300ms);
+  # Spend the earned Phantom Step on the way back to Zankou.
+  daffodil swap;
+
   zankou swap;
-  zankou attack[hold=200ms];
-  if .zankou.skill.ready {
+  # Finish both Illusion windows before refreshing the team.
+  repeat 2 {
+    zankou attack[hold=200ms];
+    while !.zankou.skill.ready { zankou attack; }
     zankou skill;
     while !.zankou.enhanced_soulcross.active { zankou attack; }
     zankou skill;
-  }
-  if .zankou.burst.ready { zankou burst; }
-  if .zankou.free_inferno.active && .zankou.burst.ready { zankou burst; }
-  # A second Illusion chain spreads newly produced Vile Ash at A0.
-  if .zankou.skill.ready {
-    zankou attack[hold=200ms]; zankou skill;
-    while !.zankou.enhanced_soulcross.active { zankou attack; }
-    zankou skill;
+    if .zankou.burst.ready { zankou burst; }
+    if .zankou.free_inferno.active && .zankou.burst.ready { zankou burst; }
   }
 }

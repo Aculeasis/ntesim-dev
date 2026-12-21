@@ -28,26 +28,25 @@ daffodil add stats hp=5600 atk=420 cr%=0.28 cd%=1.16 dmg%=0.1 chaos%=0.4;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active baicang;
-let next_support = 0;
 while 1 {
-  if .time >= next_support {
-    daffodil swap;
-    if .daffodil.burst.ready { daffodil burst; }
-    if .daffodil.skill.ready { daffodil skill; }
-    sakiri swap;
-    if .sakiri.burst.ready { sakiri burst; }
-    if .sakiri.skill.ready { sakiri skill; }
-    delay(500ms);
-    baicang swap;
-    next_support = .time + 14;
+  daffodil swap;
+  if .daffodil.arc.ready { daffodil arc; }
+  # Each Ultimate funds a return after Linko.
+  let step = .daffodil.burst.ready;
+  if step { daffodil burst; }
+  if .daffodil.skill.ready { daffodil skill; }
+  sakiri swap;
+  if .sakiri.burst.ready { sakiri burst; }
+  if .sakiri.skill.ready { sakiri skill; }
+  linko swap;
+  if .linko.burst.ready { linko burst[sync="baicang,sakiri,daffodil"]; }
+  if .linko.skill.ready { linko skill[sync="baicang"]; }
+  if step || .daffodil.support.ready { daffodil swap; }
+
+  baicang swap;
+  if .baicang.arc.ready { baicang arc; }
+  while .baicang.res.cycle < 100 {
+    if .baicang.burst.ready { baicang burst; }
+    if .baicang.skill.ready { baicang skill; } else { baicang attack; }
   }
-  if .baicang.burst.ready { baicang burst; }
-  if .linko.skill.ready || (.linko.burst.ready && .baicang.domain.active) {
-    linko swap;
-    if .linko.burst.ready && .baicang.domain.active { linko burst[sync="baicang,sakiri,daffodil"]; }
-    if .linko.skill.ready { linko skill[sync="baicang"]; }
-    baicang swap;
-  }
-  if .baicang.skill.ready { baicang skill; }
-  baicang attack;
 }

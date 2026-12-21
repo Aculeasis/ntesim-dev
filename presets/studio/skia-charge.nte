@@ -27,28 +27,27 @@ haniel add cartridge=shadowcreed count=4;
 haniel add stats hp=5600 atk=420 atk%=1.1250 cr%=0.28 dmg%=0.1;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
-active skia;
-# Refresh Haniel's buffs and overlap Remora with Blossom.
-let next_support = 0;
+active zero;
 while 1 {
-  if .time >= next_support {
+  if .zero.burst.ready { zero burst; }
+  if .zero.skill.ready { zero skill; }
+  jiuyuan swap;
+  if .jiuyuan.burst.ready { jiuyuan burst; }
+  if .jiuyuan.skill.ready { jiuyuan skill; }
+
+  # Haniel joins every other pass when her Ultimate lights up.
+  if .haniel.burst.ready {
     haniel swap;
-    if .haniel.burst.ready { haniel burst; }
+    haniel burst;
     if .haniel.skill.ready { haniel skill; }
-    skia swap;
-    # Skia supplies the Remora switch. Save Zero's Skill for Blossom.
-    while .skia.res.cycle < 100 || !.zero.skill.ready {
-      if .skia.burst.ready { skia burst; }
-      else if .skia.skill.ready { skia skill; }
-      else { skia attack; }
-    }
-    zero swap;
-    zero skill;
-    jiuyuan swap;
-    skia swap;
-    next_support = .time + 12;
   }
-  if .skia.burst.ready { skia burst; }
-  if .skia.skill.ready { skia skill; }
-  skia attack;
+
+  # Build Remora on Skia and leave Zero's Skill for Blossom.
+  skia swap;
+  while .skia.res.cycle < 100 || .skia.skill.cd > 2 {
+    if .skia.burst.ready { skia burst; }
+    if .skia.skill.ready { skia skill; }
+    skia attack;
+  }
+  zero swap;
 }

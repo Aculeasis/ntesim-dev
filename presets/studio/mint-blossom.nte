@@ -27,28 +27,34 @@ zero add cartridge=speedyhedgehog count=4;
 zero add stats hp=5600 atk=420 ci=348 cr%=0.1 dmg%=0.1 atk%=0.6250;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
-active mint;
-# Capture Zero's opening Skill and Jiuyuan's Blossom entry.
-hotori skill;
-let next_support = 0;
+active hotori;
+# Record the first pass of each four-round block. Save the rest of the Energy for Time Stop.
 while 1 {
-  if .time >= next_support {
+  while !.hotori.skill.ready { hotori attack; }
+  hotori skill;
+  # Let Present Replay finish before switching to Zero.
+  wait(0);
+
+  repeat 4 {
     zero swap;
-    if .zero.skill.ready { zero skill; }
     if .zero.burst.ready { zero burst; }
+    if .zero.skill.ready { zero skill; }
     jiuyuan swap;
-    if .jiuyuan.skill.ready { jiuyuan skill; }
     if .jiuyuan.burst.ready { jiuyuan burst; }
-    next_support = .time + 12;
-  }
-  if .hotori.burst.ready {
-    hotori burst;
-    while .hotori.time_stop.active {
-      hotori attack;
-    }
+    if .jiuyuan.skill.ready { jiuyuan skill; }
+
     mint swap;
+    if .mint.burst.ready { mint burst; }
+    while .mint.res.cycle < 100 {
+      if .mint.skill.ready { mint skill; }
+      if .mint.burst.ready { mint burst; }
+      if .hotori.burst.ready {
+        hotori burst;
+        while .hotori.time_stop.active { hotori attack; }
+        mint swap;
+      }
+      mint attack:5;
+    }
   }
-  if .mint.burst.ready { mint burst; }
-  if .mint.skill.ready { mint skill; }
-  mint attack;
+  hotori swap;
 }
