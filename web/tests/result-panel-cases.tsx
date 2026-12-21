@@ -21,12 +21,19 @@ export function checkResultPanels(result: TrialResult) {
   // A victory during a cinematic can end before the relative clock advances.
   const aggregate = {
     ...result.aggregate,
-    metrics: { ...result.aggregate.metrics, duration: observed(0) },
+    metrics: {
+      ...result.aggregate.metrics,
+      duration: observed(0),
+      absolute_duration: observed(7.5),
+    },
   };
   for (const stop of ['victory', 'time'] as const) {
     const request = { ...result.request, stop, relative_duration_us: 5_000_000 };
-    const summary = renderToStaticMarkup(<Summary result={{ ...result, request, aggregate }} />);
-    assert.match(summary, stop === 'victory' ? /duration <b>0s<\/b>/ : /duration <b>5s<\/b>/);
+    const trial = { ...result, request, aggregate };
+    const relative = renderToStaticMarkup(<Summary result={trial} />);
+    const absolute = renderToStaticMarkup(<Summary result={trial} timeBasis="absolute" />);
+    assert.match(relative, stop === 'victory' ? /duration <b>0s<\/b>/ : /duration <b>5s<\/b>/);
+    assert.match(absolute, /duration <b>7\.5s<\/b>/);
   }
   const point = {
     time: 1.25,

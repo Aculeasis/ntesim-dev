@@ -1,6 +1,6 @@
 import { duration, tr } from '../../domain/locale';
 import type { TimeBasis } from '../../domain/contracts/clocks';
-import type { AggregateMetrics, TrialResult } from '../../domain/contracts/trials';
+import type { TrialResult } from '../../domain/contracts/trials';
 import type { Statistics } from '../../domain/reports/statistics';
 import { format } from '../../components/ui/format';
 import { MetricCard } from './MetricCard';
@@ -9,10 +9,15 @@ function isConstant(stat: Statistics | null, value = stat?.mean) {
   return stat != null && stat.min === value && stat.max === value && stat.std === 0;
 }
 
-function SupportCards({ metrics, timeBasis }: { metrics: AggregateMetrics; timeBasis: TimeBasis }) {
-  const hps = metrics.hps?.[timeBasis] ?? null;
-  const shp = metrics.shp?.[timeBasis] ?? null;
-  const elapsed = timeBasis === 'relative' ? metrics.duration : metrics.absolute_duration;
+function SupportCards({
+  hps,
+  shp,
+  elapsed,
+}: {
+  hps: Statistics | null;
+  shp: Statistics | null;
+  elapsed: Statistics;
+}) {
   const fixedDuration = isConstant(elapsed);
   if (fixedDuration && isConstant(hps, 0) && isConstant(shp, 0)) return null;
 
@@ -58,9 +63,10 @@ export function Summary({
     result.samples?.[0]?.events ??
     result.report?.total_events_processed ??
     Math.round(a.metrics?.events?.mean ?? 0);
+  const elapsed = timeBasis === 'relative' ? a.metrics.duration : a.metrics.absolute_duration;
   const durationText =
-    request.stop === 'victory' && a.metrics?.duration?.mean != null
-      ? format(a.metrics.duration.mean, 1) + tr('s')
+    timeBasis === 'absolute' || request.stop === 'victory'
+      ? format(elapsed.mean, 1) + tr('s')
       : duration(request.relative_duration_us);
   const metadata = [
     [tr('iterations'), `${a.completed} / ${a.requested}`],
@@ -101,7 +107,11 @@ export function Summary({
           color="#3993d5"
         />
         <MetricCard label={tr('Damage')} stat={a.metrics.damage} color="#aa439f" />
-        <SupportCards metrics={a.metrics} timeBasis={timeBasis} />
+        <SupportCards
+          hps={a.metrics.hps?.[timeBasis] ?? null}
+          shp={a.metrics.shp?.[timeBasis] ?? null}
+          elapsed={elapsed}
+        />
       </div>
     </>
   );
