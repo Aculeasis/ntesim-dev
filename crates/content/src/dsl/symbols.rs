@@ -166,6 +166,7 @@ impl Symbols<'_> {
                 "source",
                 "basis",
                 "technique",
+                "gender",
             ]
             .contains(&key.as_str())
             {

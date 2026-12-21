@@ -270,6 +270,13 @@ pub(crate) trait ActionPolicy {
     fn primary_packet(&self, _ability: &str) -> Option<&'static str> {
         None
     }
+    fn configured_primary_packet(
+        &self,
+        _config: &GameActorConfig,
+        ability: &str,
+    ) -> Option<&'static str> {
+        self.primary_packet(ability)
+    }
     fn cooldown_override(
         &self,
         _actor: &ActorRuntime,

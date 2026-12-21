@@ -1,4 +1,4 @@
-import type { Ratio, ScenarioRequest } from './scenario';
+import type { Ratio, ScenarioRequest, ZeroGender } from './scenario';
 import type { BuildDecomposition, StaticStats } from './build';
 import type { CombatStaminaProfile } from './stamina';
 
@@ -35,6 +35,7 @@ export interface ActorInspection {
   awakening: number[];
   talent_levels: [number, number, number];
   purchased_qte_level: number;
+  gender?: ZeroGender;
   weapon: {
     id: string;
     level: number;
@@ -64,6 +65,7 @@ export type CharacterBuild = Pick<
   | 'awakening'
   | 'talent_levels'
   | 'purchased_qte_level'
+  | 'gender'
   | 'weapon'
   | 'set'
   | 'additive_stats'

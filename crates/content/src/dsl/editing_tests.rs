@@ -245,3 +245,55 @@ fn weapon_choices_follow_the_wearer_independently_of_arc_inputs() {
     assert!(all.ranks.values().any(|rank| *rank == "A"));
     assert!(build_edit::weapon_choices(source, 2).is_err());
 }
+
+#[test]
+fn zero_gender_is_optional_unique_and_preserved_by_build_edits() {
+    let source = "options duration=5; zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8; target hp=1000000 def=0 resist%=0; active zero;";
+    let build = json!({"slot":0,"additive_stats":{},"level":80,"max_level":80,"awakening":[],"talent_levels":[7,8,8],"purchased_qte_level":8});
+    let edit = |s: &str, b: &serde_json::Value| {
+        build_edit::edit(s, &serde_json::from_value(b.clone()).unwrap()).unwrap()
+    };
+    let inspect = |s: &str| {
+        let (_, config) = inspection::prepare(s).unwrap();
+        json!(inspection::PartyInspection::from_configuration(&config).actors[0])
+    };
+    assert!(inspect(&edit(source, &build)).get("gender").is_none());
+    for authored in [
+        "",
+        " gender=male",
+        " gender=male start_hp%=0.5",
+        " +params=[start_energy=0,gender=male,start_cycle=1]",
+    ] {
+        let original = source.replace("qte=8;", &format!("qte=8{authored};"));
+        let mut female = build.clone();
+        female["gender"] = json!("female");
+        let edited = edit(&original, &female);
+        assert_eq!(inspect(&edited)["gender"], "female");
+        assert_eq!(edited.matches("gender=").count(), 1);
+        assert_eq!(edit(&edited, &build), edited);
+        if authored.contains("start_hp%") {
+            assert!(edited.contains("gender=female start_hp%=0.5"));
+        }
+        if authored.contains("params") {
+            assert!(edited.contains("+params=[start_energy=0,gender=female,start_cycle=1]"));
+        }
+    }
+    for field in [
+        "gender=unknown",
+        "gender=1",
+        "gender=male +params=[gender=female]",
+    ] {
+        assert!(
+            inspection::prepare(&source.replace("qte=8;", &format!("qte=8 {field};"))).is_err()
+        );
+    }
+    let male = source.replace("qte=8;", "qte=8 gender=male;");
+    assert!(inspection::prepare(&male.replace("zero", "mint")).is_err());
+    assert!(
+        inspection::prepare(&male.replace(
+            "target",
+            "zero char lvl=80/80 gender=female awakening=6 talent=9,10,10 qte=8; target"
+        ))
+        .is_err()
+    );
+}

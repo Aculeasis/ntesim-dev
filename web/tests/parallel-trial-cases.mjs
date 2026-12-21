@@ -312,26 +312,26 @@ export async function checkInstantReport(controller, engine) {
 export async function checkSharedSwitchReport(controller, engine, source) {
   // The Worker aggregates binary chunks. Compare with the JSON report path,
   // then restore the delivered means and the underlying damage shares.
-  const scorchSource = engine.editOptions(source, { iteration: 2 });
-  const scorch = await controller.execute('SIMULATE_NTE', { source: scorchSource });
+  const script = engine.editOptions(source, { iteration: 2 });
+  const result = await controller.execute('SIMULATE_NTE', { source: script });
   const json = engine.invoke('aggregate_trials', {
-    request: scorch.compiled.request,
+    request: result.compiled.request,
     total: 2,
     reports: [42, 43].map(
-      (seed) => engine.runSourceSample({ compiled: scorch.compiled, seed }).report,
+      (seed) => engine.runSourceSample({ compiled: result.compiled, seed }).report,
     ),
     elapsed_ms: 0,
   }).data;
   const text = serializeReportBundle(
-    { source: scorchSource, result: scorch, status: 'complete', failure: null, failedTrial: null },
+    { source: script, result, status: 'complete', failure: null, failedTrial: null },
     true,
   );
-  const restored = await importReportFile(new File([text], 'scorch.json'), engine);
+  const restored = await importReportFile(new File([text], 'shared-switch.json'), engine);
   const expected = json.aggregate.actors[3];
-  assert.equal(expected.actions.qte.mean, 3);
-  assert.equal(expected.actions.invoke.mean, 3);
+  assert.equal(expected.actions.qte.mean, 10);
+  assert.equal(expected.actions.invoke.mean, 6);
   assert.ok(expected.action_damage.qte > 0 && expected.action_damage.invoke > 0);
-  for (const run of [scorch, restored.result]) {
+  for (const run of [result, restored.result]) {
     const actor = run.aggregate.actors[3];
     assert.deepEqual(actor.actions, expected.actions);
     assert.deepEqual(actor.action_damage, expected.action_damage);

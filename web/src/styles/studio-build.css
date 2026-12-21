@@ -91,6 +91,7 @@
 .build-fields + .build-fields {
   margin-top: 10px;
 }
+.build-talents-zero,
 .build-gear {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
@@ -281,6 +282,9 @@
   }
   .build-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .build-talents-zero > label {
+    grid-column: span 2;
   }
   .build-gear {
     grid-template-columns: repeat(6, minmax(0, 1fr));

@@ -97,6 +97,10 @@ pub(crate) fn direct_attack(
     ability_id: &str,
     damage_effect_id: &str,
 ) -> Option<OwnerChildPacketBinding> {
+    if character_id == "character:1046" {
+        return super::zero::female_direct_binding(ability_id, damage_effect_id)
+            .map(|packet_ga_name| OwnerChildPacketBinding { packet_ga_name });
+    }
     if character_id == "character:1025"
         && ability_id == "GA_Hathor_Skill"
         && super::hathor::cyclone::packet(damage_effect_id)
@@ -186,6 +190,11 @@ fn legacy(
         ("character:1046", "GA_Female046_Melee", super::zero::secondary::RIPOSTE) => {
             Some(OwnerChildPacketBinding {
                 packet_ga_name: "GA_Female046_ExtremEvadeAtk",
+            })
+        }
+        ("character:1046", "GA_Female046_Melee", super::zero::secondary::FEMALE_RIPOSTE) => {
+            Some(OwnerChildPacketBinding {
+                packet_ga_name: "GA_Female051_ExtremEvadeAtk",
             })
         }
         (
@@ -376,6 +385,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn zero_ripostes_share_the_same_child_classification() {
+        use crate::characters::zero::secondary::{FEMALE_RIPOSTE, RIPOSTE};
+        for effect in [RIPOSTE, FEMALE_RIPOSTE] {
+            assert!(resolve("character:1046", "GA_Female046_Melee", effect).is_some());
+            assert!(direct_attack("character:1046", "GA_Female046_Melee", effect).is_none());
+        }
+    }
+
+    #[test]
     fn child_bindings_are_exact_owner_action_packet_edges() {
         assert!(
             resolve(
@@ -383,7 +401,7 @@ mod tests {
                 "GA_Female046_Skill",
                 "GE_Player_Female051_Skill_Kill_Damage_lv1"
             )
-            .is_none()
+            .is_some()
         );
         assert_eq!(
             resolve(

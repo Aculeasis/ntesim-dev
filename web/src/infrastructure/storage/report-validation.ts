@@ -175,11 +175,22 @@ export function validateReportBundle(
   array(record(report.final_buff_state).instances);
   for (const hit of array(report.hit_receipts)) count(record(hit).metadata_id);
   validateStatistics(aggregate, metrics, samples);
-  if (array(party.actors).length !== array(request.actors).length || !array(request.targets).length)
+  const actors = array(request.actors);
+  if (array(party.actors).length !== actors.length || !array(request.targets).length)
     throw invalid();
-  for (const actor of array(party.actors)) {
+  for (const [slot, actor] of array(party.actors).entries()) {
     const row = record(actor);
-    if (typeof row.character_id !== 'string') throw invalid();
+    const config = record(actors[slot]);
+    if (
+      typeof row.character_id !== 'string' ||
+      row.character_id !== config.character_id ||
+      row.gender !== config.gender ||
+      (row.gender !== undefined &&
+        (row.character_id !== 'character:1046' ||
+          (row.gender !== 'male' && row.gender !== 'female')))
+    )
+      throw invalid();
+    record(config.static_stats);
     record(row.static_stats);
     record(row.build_decomposition);
     array(row.awakening);
@@ -187,7 +198,6 @@ export function validateReportBundle(
     if (!Number.isSafeInteger(row.purchased_qte_level) || Number(row.purchased_qte_level) < 1)
       throw invalid();
   }
-  for (const actor of array(request.actors)) record(record(actor).static_stats);
   for (const target of array(request.targets)) record(target);
   array(request.actions);
   for (const key of ['actionLocations', 'occurrences', 'warnings']) array(bundle[key]);

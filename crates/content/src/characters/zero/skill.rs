@@ -6,15 +6,11 @@ use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
 
 pub(crate) fn cancel_after_defeat(effect_id: &str) -> bool {
-    effect_id.starts_with("GE_Player_Female046_")
+    effect_id.starts_with("GE_Player_Female046_") || effect_id.starts_with("GE_Player_Female051_")
 }
 
-fn extra_effect(awakening: &ntesim_data::AwakeningSelection) -> &'static str {
-    if awakening.has_effect(6) {
-        "GE_Player_Female046_Skill_Kill_Damage_lv2"
-    } else {
-        "GE_Player_Female046_Skill_Kill_Damage_lv1"
-    }
+fn extra_effect(config: &crate::simulation::GameActorConfig) -> &'static str {
+    super::profile::build(config).extra[usize::from(config.awakening.has_effect(6))]
 }
 
 fn extra_hit_eligible(config: &crate::simulation::GameActorConfig, target_level: u32) -> bool {
@@ -23,10 +19,11 @@ fn extra_hit_eligible(config: &crate::simulation::GameActorConfig, target_level:
 }
 
 fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    let profile = super::profile::build(ctx.config);
     if ctx
         .packet_metadata
         .map(|packet| packet.damage_effect_id.as_str())
-        != Some("GE_Player_Female046_Melee1_Damage")
+        != Some(profile.normals[0].hits[0].0)
     {
         return Err("Zero Normal chain requires Melee1 as its admitted primary packet".into());
     }
@@ -34,39 +31,22 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let stage = super::timing::normal_stage(state, ctx.time_us);
     state.normal_stage = (stage + 1) % 5;
     state.normal_started_us = Some(ctx.time_us);
-    let packets: &[&str] = match stage {
-        0 => &["GE_Player_Female046_Melee1_Damage"],
-        1 => &[
-            "GE_Player_Female046_Melee2_1_Damage",
-            "GE_Player_Female046_Melee2_Damage",
-        ],
-        2 => &[
-            "GE_Player_Female046_Melee3_Damage",
-            "GE_Player_Female046_Melee4_Damage",
-            "GE_Player_Female046_Melee5_Damage",
-        ],
-        3 => &[
-            "GE_Player_Female046_Melee6_Damage",
-            "GE_Player_Female046_Melee7_Damage",
-        ],
-        4 => &["GE_Player_Female046_Melee8_Damage"],
-        _ => unreachable!(),
-    };
-    let offsets = super::timing::NORMAL_HITS[stage];
+    let normal = &profile.normals[stage];
+    let (primary, impact) = normal.hits[0];
     if ctx.request.uses_source_timing() {
         let recovery = if stage == 4 {
-            super::timing::NORMAL_END_RECOVERY
+            normal.any_skill
         } else {
             super::timing::NORMAL_RECOVERY
         };
-        ctx.set_primary_timing(offsets[0], recovery)?;
+        ctx.set_primary_timing(impact, recovery)?;
         super::timing::track_cast(ctx, Some(super::timing::Kind::Normal(stage)))?;
     }
     if stage != 0 {
-        ctx.replace_native_primary_packet(packets[0])?;
+        ctx.replace_native_primary_packet(primary)?;
     }
-    ctx.scope_primary_capped_aoe_group(packets[0], super::TARGET_CAP)?;
-    for (&packet, &offset) in packets.iter().zip(offsets).skip(1) {
+    ctx.scope_primary_capped_aoe_group(primary, super::TARGET_CAP)?;
+    for &(packet, offset) in &normal.hits[1..] {
         ctx.schedule_native_capped_aoe_packet(
             packet,
             contact_time(ctx, offset)?,
@@ -88,6 +68,7 @@ fn contact_time(ctx: &CastContext<'_>, offset: u64) -> Result<u64, String> {
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let actor_config = ctx.config;
+    let profile = super::profile::build(actor_config);
     let actor_idx = ctx.actor_index;
     let ability_id = ctx.ability_id;
 
@@ -125,6 +106,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         state.normal_stage = 0;
         state.normal_started_us = None;
         let action = match ability_id {
+            "GA_Female046_Skill" => Some(super::timing::Kind::Skill),
             "GA_Female046_UltraSkill" => Some(super::timing::Kind::Burst),
             "GA_Female046_QTE" => Some(super::timing::Kind::Support),
             _ => None,
@@ -136,7 +118,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         if ctx
             .packet_metadata
             .map(|packet| packet.damage_effect_id.as_str())
-            != Some("GE_Player_Female046_Skill1_Damage")
+            != Some(profile.skill[0].0)
         {
             return Err(
                 "Zero ordinary Skill train requires Skill1 as its admitted primary packet".into(),
@@ -152,28 +134,20 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
                     runtime.hp_current > 0 && extra_hit_eligible(actor_config, config.level)
                 })
         {
-            ctx.child_packet_metadata(extra_effect(&actor_config.awakening))?;
+            ctx.child_packet_metadata(extra_effect(actor_config))?;
         }
         // The selected Skill model fills this owner's Cycle once per admitted
         // cast, independently of recipient count and conventional energy.
         // Replay invokes the same semantic cast and retains the same ledger.
         ctx.actor.cycle_ledger.fill(&mut ctx.actor.cycle)?;
-        let offsets = super::timing::SKILL_HITS;
         if ctx.request.uses_source_timing() {
-            ctx.set_primary_timing(offsets[0], super::timing::SKILL_RECOVERY)?;
+            ctx.set_primary_timing(profile.skill[0].1, profile.skill_recovery)?;
         }
-        ctx.scope_primary_capped_aoe_group("GE_Player_Female046_Skill1_Damage", super::TARGET_CAP)?;
-        for (packet, offset) in [
-            "GE_Player_Female046_Skill2_Damage",
-            "GE_Player_Female046_Skill3_Damage",
-            "GE_Player_Female046_Skill4_Damage",
-        ]
-        .into_iter()
-        .zip(&offsets[1..])
-        {
+        ctx.scope_primary_capped_aoe_group(profile.skill[0].0, super::TARGET_CAP)?;
+        for &(packet, offset) in &profile.skill[1..] {
             ctx.schedule_native_capped_aoe_packet(
                 packet,
-                contact_time(ctx, *offset)?,
+                contact_time(ctx, offset)?,
                 super::TARGET_CAP,
             )?;
         }
@@ -182,21 +156,14 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         if ctx
             .packet_metadata
             .map(|packet| packet.damage_effect_id.as_str())
-            != Some("GE_Player_Female046_UltraSkill1_Damage")
+            != Some(profile.burst[0])
         {
             return Err(
                 "Zero Burst train requires UltraSkill1 as its admitted primary packet".into(),
             );
         }
-        let packets = [
-            "GE_Player_Female046_UltraSkill1_Damage",
-            "GE_Player_Female046_UltraSkill2_Damage",
-            "GE_Player_Female046_UltraSkill2_Damage",
-            "GE_Player_Female046_UltraSkill2_Damage",
-            "GE_Player_Female046_UltraSkill2_Damage",
-            "GE_Player_Female046_UltraSkill3_Damage",
-            "GE_Player_Female046_UltraSkill4_Damage",
-        ];
+        let [first, repeated, third, last] = profile.burst;
+        let packets = [first, repeated, repeated, repeated, repeated, third, last];
         let offsets = super::timing::BURST_HITS;
         if ctx.request.uses_source_timing() {
             ctx.set_primary_timing(offsets[0], super::timing::BURST_RECOVERY)?;
@@ -256,11 +223,9 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Result<(), String> {
     super::secondary::on_hit(ctx)?;
     if ctx.ability_id != "GA_Female046_Skill"
-        || matches!(
-            ctx.damage_effect_id,
-            "GE_Player_Female046_Skill_Kill_Damage_lv1"
-                | "GE_Player_Female046_Skill_Kill_Damage_lv2"
-        )
+        || super::profile::build(ctx.config)
+            .extra
+            .contains(&ctx.damage_effect_id)
         || !extra_hit_eligible(ctx.config, ctx.target_level)
     {
         return Ok(());
@@ -275,7 +240,7 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
     {
         return Ok(());
     }
-    let damage_effect_id = extra_effect(&ctx.config.awakening);
+    let damage_effect_id = extra_effect(ctx.config);
     let metadata = crate::simulation::metadata::resolve_packet_for_action(
         &ctx.request.content_id,
         ntesim_data::skill_levels::frozen::tables(),

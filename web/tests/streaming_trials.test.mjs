@@ -103,7 +103,7 @@ try {
   assert.ok(result.report.hit_receipts.every((hit) => !('calculation' in hit)));
   assert.deepEqual(result.occurrences, direct[0].occurrences);
   assert.equal(result.compiled.input.source, source);
-  await checkSharedSwitchReport(controller, engine, getPresetSource('baicang-scorch'));
+  await checkSharedSwitchReport(controller, engine, getPresetSource('zankou-blackbird'));
   await checkInstantReport(controller, engine);
   const sample = await controller.execute('SOURCE_SAMPLE', { compiled: result.compiled, seed: 48 });
   assert.deepEqual(sample, direct[6]);

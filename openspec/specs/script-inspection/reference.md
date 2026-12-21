@@ -10,6 +10,7 @@ CLI `inspect-script SCRIPT.nte` and WASM `inspect_script({source})` return `{par
 
 - `schema_version=1`, `content_id`, zero-based `active_actor_index` and `actors` in authored slot order.
 - Each actor's zero-based `slot`, canonical `character_id`, declaration `loc`, `level`, `max_level`, explicit awakening selection, three purchased `talent_levels` in Normal/Skill/Burst order and separate `purchased_qte_level`. Inspection checks progression for all four purchases, including unused abilities. An invalid purchase points to its level expression on the character declaration.
+- Optional `gender` on Zero records explicit `male` or `female`. Omission leaves the field absent and selects male in combat.
 - Optional `weapon` (`id`, effective declared/default `level`, `max_level`, `refinement`) and `set` (`id`, `count`); absence is null. The Contemplative Cat weapon includes the authored integer `fons` when set, including zero. No character/equipment names, descriptions, catalogs or asset payloads are embedded.
 - `static_stats` carries the same ATK, HP, DEF, crit, damage, healing, shield and intensity fields as native execution. Omitted zero fields use their serde defaults. Exact `Ratio` values use [fraction strings](../wasm-transport/reference.md#json-integer-preservation). Rust settles integer HP and DEF. `charge_efficiency` is the full multiplier.
 - `build_decomposition`: typed native attribute contributions from character,
@@ -38,7 +39,7 @@ configuration or an invalid slot yields null choices and diagnostics.
 WASM `edit_character_build` takes `{source, changes}`. The complete editable
 build in `changes` contains `slot`, `level`, `max_level`, `awakening`,
 `talent_levels`, `purchased_qte_level`, `additive_stats` and the inspected `weapon`
-and `set` objects or null to unequip. Supply the complete additive map with the
+and `set` objects or null to unequip. Supply `gender` to change Zero's avatar. Omit it to preserve the original choice. Supply the complete additive map with the
 same canonical keys and reduced nonnegative ratios as inspection. An unchanged
 map preserves authored expressions and line grouping. A changed map replaces
 the selected character's additions with one declaration, retaining explicit

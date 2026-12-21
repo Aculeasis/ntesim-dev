@@ -2,7 +2,12 @@
 
 [Combat reference](action-damage.md) · [Evidence and version limits](../../shared/evidence-applicability.md)
 
-The simulator binds Zero to `character:1046` / `GA_Female046_*`.
+The simulator keeps `character:1046` and `GA_Female046_*` as the shared slot
+and progression coordinates. The installed `Ability_046_Male` and
+`Ability_051_Female` classes bind distinct effect IDs. Female hits retain
+`GA_Female051_*` in their native packet metadata. The armed Skill, extra
+hit, Ultimate, plunge and Critical Riposte rows match numerically across
+avatars in `DT_SkillDamageData`. The two Normal chains and QTE rows differ.
 Some old localization entries under `Female_SkillDes` describe different
 passives. The relevant localization for the two implemented passive values is
 `Female051_SkillDes`. English and Chinese copies provide a public cross-check
@@ -11,7 +16,7 @@ of the descriptions. [English](https://www.kaiden.gg/nte/characters/zero/)
 
 ## Native packet inventory
 
-The [typed armed rows](../../../../crates/data/src/native_damage/female046.rs)
+The [male](../../../../crates/data/src/native_damage/female046.rs) and [female](../../../../crates/data/src/native_damage/female051.rs) armed rows
 retain the consumed coefficients, categories and gauges. The [contact
 sequence](action-damage.md#contacts) maps the reached hits to each action.
 
@@ -45,6 +50,25 @@ For the armed 046 bindings,
 The armed `SpawnActorMaps` on Melee is empty, and the fifth section requests
 `Melee.8` only. The older shared actor subobjects below do not establish
 additional Normal contacts.
+
+For 051, `GA_Female051_Melee.MontageToPlays` selects five
+`char_f_skill_melee*` sections. The direct event tags and
+`SpawnActorMaps` reach Melee1 through Melee9. Stage two sends Melee.3
+once at 400,303 µs. Its `DamageActorFemale051Melee3` uses
+`PlayerFemale051Melee3` with zero spawn and trigger delays, trigger on
+spawn, a 0.12 s period, 0.35 s duration and a two-trigger cap.
+`DT_GameplayAbilityTipsData` lists Melee2 plus twice Melee3. At Normal 10,
+the female sequence totals 575.3% ATK across ten hits against 674.8%
+across nine male hits. The repeated 1,241 opening crits in the female
+recording fit 38.4% ATK, where 46% would give 1,486. The possible 1,086
+and 501 pair overlaps other damage and cannot establish the actor lifetime.
+
+The armed QTE 8 rows give 143.4% and 199.3% ATK for female against
+129.1% and 213.7% for male. The observed 7,432 second hit favors 051 over
+the 7,969 male prediction, with less certain attribution than the Normal
+opener. Timing uses each avatar's montage events and input markers at
+rate one. The footage does not establish a sustained loop or the native
+hit pause propagation.
 
 `1046AwakenEffect` binds A1–A6 and resonance 6 descriptions to
 `Female051_SkillDes`. English A1 says lower level while Chinese includes
@@ -90,7 +114,7 @@ Read the configuration tuples using the [shared field order and scheduler limits
 | GA_Female046_Melee_UnArmed#/8; projectile/spawn entry | PlayerFemale051Melee3 | (0.0, 0.0, 0.12, 0.35, 2, true) | GE_Player_Female051_Melee3_Damage |
 | GA_Female046_Skill_UnArmed#/6; projectile/spawn entry | PlayerFemaleSkill4New | (0.0, 0.0, 0.0, 2.5, 1, true) | GE_Player_Female051_Skill4_Damage, GE_Player_Female051_Skill_Kill_Damage_lv1, GE_Player_Female051_Skill_Kill_Damage_lv2 |
 
-The armed/unarmed Melee actors explicitly select shared Female_Melee9_Damage and Female051_Melee3_Damage, not newly invented Female046 versions. Their event-map tag could not be joined through SpawnActorMaps in this projection, so the actor container is located without claiming a specific natural Normal input. Armed Skill.4 uses Female046_Skill4_Damage and Female046 kill classes; the unarmed actor instead selects **Female051_Skill4_Damage** and Female051_Skill_Kill_Damage_lv1/lv2. The unarmed event tag has not been joined through this map. Native kill/level conditions remain necessary; these are not three guaranteed simultaneous packets.
+The 046 armed/unarmed Melee actors explicitly select shared Female_Melee9_Damage and Female051_Melee3_Damage, not newly invented Female046 versions. Their event-map tag could not be joined through SpawnActorMaps in this projection, so the actor container is located without claiming a specific natural Normal input. Armed Skill.4 uses Female046_Skill4_Damage and Female046 kill classes; the unarmed actor instead selects **Female051_Skill4_Damage** and Female051_Skill_Kill_Damage_lv1/lv2. The unarmed event tag has not been joined through this map. Native kill/level conditions remain necessary; these are not three guaranteed simultaneous packets.
 
 ### Female/male cue candidates
 
@@ -100,7 +124,8 @@ The other candidates supply material/camera/animation and SetCustomTimeDilation 
 
 ## Verification and provenance
 
-- [Consumed packet rows](../../../../crates/data/src/native_damage/female046.rs)
+- The [male](../../../../crates/data/src/native_damage/female046.rs)
+  and [female](../../../../crates/data/src/native_damage/female051.rs) packet rows
   and [owner parameters](../../../../crates/content/src/characters/zero/parameters.rs)
   retain the exact scalars.
 - [Continuing rotation tests](../../../../crates/content/src/simulation/tests/ordinary_hit_energy/zero_continuation.rs),

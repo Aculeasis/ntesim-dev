@@ -229,7 +229,9 @@ export type GearProc =
       duration_us: number;
       max_stacks: number;
     };
+export type ZeroGender = 'male' | 'female';
 export interface Actor {
+  gender?: ZeroGender;
   slot: number;
   character_id: string;
   character_level: number;

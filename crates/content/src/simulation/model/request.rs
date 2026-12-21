@@ -157,9 +157,19 @@ impl NativeScalingStat {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ZeroGender {
+    #[default]
+    Male,
+    Female,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct GameActorConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gender: Option<ZeroGender>,
     pub slot: usize,
     pub character_id: String,
     #[serde(default = "default_level")]

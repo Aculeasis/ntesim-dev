@@ -45,6 +45,8 @@ pub struct ActorInspection {
     pub awakening: ntesim_data::AwakeningSelection,
     pub talent_levels: [u32; 3],
     pub purchased_qte_level: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gender: Option<crate::simulation::ZeroGender>,
     pub weapon: Option<WeaponInspection>,
     pub set: Option<SetInspection>,
     /// Includes authored additions and unconditional equipped effects once.
@@ -101,6 +103,7 @@ impl PartyInspection {
                         purchased_qte_level: actor
                             .purchased_qte_level
                             .expect("compiled configuration QTE"),
+                        gender: actor.gender,
                         weapon: compiled.weapon.clone(),
                         set: actor.set_id.as_ref().map(|id| SetInspection {
                             id: id.clone(),

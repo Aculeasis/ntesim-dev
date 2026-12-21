@@ -402,3 +402,91 @@ fn zero_normal_chain_strict_and_pending_final_stage() {
         "GE_Player_Female046_Melee5_Damage"
     );
 }
+
+fn run_avatar(gender: &str, actions: &str) -> SourceScenarioReport {
+    let source = format!("options stop=victory crit=fixed;
+        zero char lvl=80/80 {gender} awakening=0 talent=10,10,10 qte=8 start_energy=0;
+        target lvl=80 hp=100000000 def=0 resist%=0 break_gauge=10 max_break_gauge=10 broken_duration=3;
+        active zero; {actions}");
+    let result = super::support::run_exported_source(&source);
+    super::support::assert_completed_source(&result);
+    result
+}
+
+#[test]
+fn zero_source_avatar_gates_and_grants_keep_one_chain_across_replay() {
+    let default = run_avatar("", "zero attack:6;");
+    let male = run_avatar("gender=male", "zero attack:6;");
+    super::assert_same_combat(&default.report, &male.report);
+    assert_eq!(male.occurrences[5].started_us, 3_197_220);
+
+    let female = run_avatar("gender=female", "zero attack:6;");
+    assert_eq!(
+        female
+            .occurrences
+            .iter()
+            .map(|a| a.started_us)
+            .collect::<Vec<_>>(),
+        [0, 250_445, 749_833, 1_248_964, 1_879_606, 2_795_863]
+    );
+    let hits = &female.report.hit_receipts;
+    assert_eq!(
+        hits.iter().map(|hit| hit.time_us).collect::<Vec<_>>(),
+        [
+            224_086, 417_233, 650_748, 770_748, 866_500, 1_132_754, 1_399_158, 1_796_892,
+            1_865_530, 2_363_576, 3_019_949
+        ]
+    );
+    assert_eq!(hits[3].command_index, Some(1));
+    for (hit, id) in hits.iter().zip([1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 1]) {
+        assert_eq!(
+            female
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id,
+            format!("GE_Player_Female051_Melee{id}_Damage")
+        );
+    }
+    let report = json!(run_avatar("gender=female", "zero attack:5;").report);
+    let actor = &report["final_actor_states"][0];
+    assert_eq!(actor["energy"], 14);
+    assert_eq!(actor["charge_remainder"], "401/1000");
+    assert_eq!(actor["cycle"]["current"], 24);
+    assert_eq!(
+        report["final_target_states"][0]["break_state"]["gauge"],
+        "71/10"
+    );
+    let rates: Vec<_> = report["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|hit| hit["scaling_rate"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        rates,
+        [
+            "48/125",
+            "56/125",
+            "42/125",
+            "42/125",
+            "143/500",
+            "44/125",
+            "13/20",
+            "99/125",
+            "391/500",
+            "1387/1000"
+        ]
+    );
+}
+
+#[test]
+fn zero_female_jump_before_or_after_melee_three_spawn() {
+    let early = run_avatar("gender=female", "zero attack:2; zero jump;");
+    assert_eq!(early.occurrences[2].started_us, 599_350);
+    assert_eq!(early.report.hit_receipts.len(), 2);
+    let late = run_avatar("gender=female", "zero attack:2; delay(410ms); zero jump;");
+    assert_eq!(late.report.hit_receipts.len(), 4);
+    assert_eq!(late.report.hit_receipts[3].time_us, 770_748);
+}

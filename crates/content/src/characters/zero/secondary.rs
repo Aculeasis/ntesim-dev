@@ -8,25 +8,34 @@ use crate::simulation::{
     metadata::InputActionRole, rejection::AdmissionFailure, state::ActorRuntime,
 };
 
-pub(crate) const RIPOSTE: &str = "GE_Player_Female046_PerfectEvadeAttack_Damage";
-pub(crate) const PLUNGE: &str = "GE_Player_Female046_AirAttack_Damage";
+use super::profile::{self, FEMALE, MALE};
+pub(crate) const RIPOSTE: &str = MALE.riposte;
+pub(crate) const FEMALE_RIPOSTE: &str = FEMALE.riposte;
+pub(crate) const PLUNGE: &str = MALE.plunge;
 pub(super) const MELEE: &str = "GA_Female046_Melee";
 
-// Rate-one gameplay contact and AnySkill coordinates from the 046 montages.
-const RIPOSTE_IMPACT_US: u64 = 217_569;
+// Rate-one coordinates shared by the armed montages.
 const RIPOSTE_RECOVERY_US: u64 = 1_026_147;
 const PLUNGE_IMPACT_US: u64 = 66_275;
-const PLUNGE_RECOVERY_US: u64 = 216_592;
 // AttackDilationTime × (1 − AttackDilationRate), once per connected cast.
 const RIPOSTE_HITSTOP_US: u64 = 297_000;
 const PLUNGE_HITSTOP_US: u64 = 59_400;
 
+fn is_riposte(packet: &str) -> bool {
+    packet == RIPOSTE || packet == FEMALE_RIPOSTE
+}
+
+fn is_plunge(packet: &str) -> bool {
+    packet == PLUNGE || packet == FEMALE.plunge
+}
+
 pub(crate) fn replacement(actor: &ActorRuntime) -> Option<NormalActionOverride> {
+    let profile = profile::runtime(actor);
     matches!(&actor.character, super::super::RuntimeState::Zero(state) if state.riposte_ready)
         .then_some(NormalActionOverride {
-            packet: RIPOSTE,
+            packet: profile.riposte,
             role: Some(InputActionRole::CriticalRiposte),
-            timing: Some((RIPOSTE_RECOVERY_US, RIPOSTE_IMPACT_US)),
+            timing: Some((RIPOSTE_RECOVERY_US, profile.riposte_impact)),
         })
 }
 
@@ -49,10 +58,12 @@ pub(crate) fn validate_packet(
     packet: &str,
 ) -> Result<(), String> {
     match packet {
-        RIPOSTE if ability != MELEE || replacement(actor).is_none() => {
+        p if is_riposte(p) && (ability != MELEE || replacement(actor).is_none()) => {
             Err("Zero Critical Riposte requires a paid successful Critical Dodge".into())
         }
-        PLUNGE if ability != MELEE => Err("Zero plunge requires its Normal-family action".into()),
+        p if is_plunge(p) && ability != MELEE => {
+            Err("Zero plunge requires its Normal-family action".into())
+        }
         _ => Ok(()),
     }
 }
@@ -62,7 +73,7 @@ pub(crate) fn plunge_admission_failure(
     command_index: usize,
     actor: &ActorRuntime,
 ) -> Option<AdmissionFailure> {
-    if !matches!(request.actions.get(command_index), Some(GameActionCommand::InvokeAbility { damage_effect_id, .. }) if damage_effect_id == PLUNGE)
+    if !matches!(request.actions.get(command_index), Some(GameActionCommand::InvokeAbility { damage_effect_id, .. }) if is_plunge(damage_effect_id))
     {
         return None;
     }
@@ -83,22 +94,31 @@ pub(crate) fn plunge_admission_failure(
 }
 
 pub(crate) fn validate_plunge(ctx: &PlungeInputContext<'_>) -> Result<(), String> {
-    if ctx.metadata.action.ability_id != MELEE || ctx.metadata.packet.damage_effect_id != PLUNGE {
+    if ctx.metadata.action.ability_id != MELEE || !is_plunge(&ctx.metadata.packet.damage_effect_id)
+    {
         return Err("Zero plunge requires its native Normal-family landing packet".into());
     }
+    let profile = if ctx.metadata.packet.damage_effect_id == PLUNGE {
+        &MALE
+    } else {
+        &FEMALE
+    };
     ctx.validate_recovery(
-        PLUNGE_RECOVERY_US + PLUNGE_HITSTOP_US,
+        profile.plunge_recovery + PLUNGE_HITSTOP_US,
         "Zero plunge recovery deadline overflow",
     )
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
+    let profile = profile::build(ctx.config);
     let packet = ctx
         .packet_metadata
         .map(|packet| packet.damage_effect_id.as_str());
     let (packet, impact, recovery) = match packet {
-        Some(RIPOSTE) => (RIPOSTE, RIPOSTE_IMPACT_US, RIPOSTE_RECOVERY_US),
-        Some(PLUNGE) => {
+        Some(p) if p == profile.riposte => {
+            (profile.riposte, profile.riposte_impact, RIPOSTE_RECOVERY_US)
+        }
+        Some(p) if p == profile.plunge => {
             let input = ctx
                 .request
                 .plunge_inputs
@@ -107,14 +127,14 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
             let landing = input.landing_delay_us;
             let factor =
                 ExactFraction::from_ratio(input.height_bonus)?.add(ExactFraction::new(1, 1)?)?;
-            ctx.scale_primary_coefficient(PLUNGE, factor)?;
+            ctx.scale_primary_coefficient(profile.plunge, factor)?;
             let impact = landing
                 .checked_add(PLUNGE_IMPACT_US)
                 .ok_or("Zero plunge impact overflow")?;
             let recovery = landing
-                .checked_add(PLUNGE_RECOVERY_US)
+                .checked_add(profile.plunge_recovery)
                 .ok_or("Zero plunge recovery overflow")?;
-            (PLUNGE, impact, recovery)
+            (profile.plunge, impact, recovery)
         }
         _ => {
             let state = ctx.actor.character.zero_mut()?;
@@ -127,7 +147,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     ctx.set_primary_timing(impact, recovery)?;
     super::timing::track_cast(
         ctx,
-        (packet == RIPOSTE).then_some(super::timing::Kind::Riposte),
+        is_riposte(packet).then_some(super::timing::Kind::Riposte),
     )?;
     ctx.scope_primary_capped_aoe_group(packet, super::TARGET_CAP)?;
     Ok(true)
@@ -135,8 +155,8 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
 
 pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     let pause = match ctx.damage_effect_id {
-        RIPOSTE => RIPOSTE_HITSTOP_US,
-        PLUNGE => PLUNGE_HITSTOP_US,
+        p if is_riposte(p) => RIPOSTE_HITSTOP_US,
+        p if is_plunge(p) => PLUNGE_HITSTOP_US,
         _ => return Ok(()),
     };
     if ctx.applied_hp_loss == 0 || ctx.actor_index != ctx.active_actor_index {
@@ -144,7 +164,7 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     }
     let state = ctx.actor.character.zero_mut()?;
     if ctx.request.uses_source_timing()
-        && ctx.damage_effect_id == RIPOSTE
+        && is_riposte(ctx.damage_effect_id)
         && state
             .action
             .is_none_or(|action| action.command != ctx.command_index)
@@ -163,8 +183,10 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
 }
 
 pub(crate) fn energy(ability: &str, packet: &str) -> Option<DirectPacketEnergyPolicy> {
-    (ability == MELEE && matches!(packet, RIPOSTE | PLUNGE)).then_some(DirectPacketEnergyPolicy {
-        trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
-        event_kind: "zero_secondary_packet_energy_grant",
-    })
+    (ability == MELEE && (is_riposte(packet) || is_plunge(packet))).then_some(
+        DirectPacketEnergyPolicy {
+            trigger: crate::runtime_api::PacketEnergyTrigger::AppliedHpLoss,
+            event_kind: "zero_secondary_packet_energy_grant",
+        },
+    )
 }

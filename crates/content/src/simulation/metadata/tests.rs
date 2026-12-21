@@ -119,18 +119,21 @@ fn zero_packets_keep_their_native_owner_instead_of_a_foreign_alias() {
             resolved.packet.native_ga_name.as_deref(),
             Some("GA_Female046_Skill")
         );
-        let foreign = format!("GE_Player_Female051_{suffix}");
+        let female = format!("GE_Player_Female051_{suffix}");
         assert!(
             resolve_requested_action_packet(
                 "ntesim-current",
                 tables,
                 "character:1046",
                 "GA_Female046_Skill",
-                &foreign,
+                &female,
                 None,
             )
-            .unwrap_err()
-            .contains("has no native damage row")
+            .unwrap()
+            .binding
+            .packet_ga_name
+            .as_deref()
+                == Some("GA_Female051_Skill")
         );
     }
 }

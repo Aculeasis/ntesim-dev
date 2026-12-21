@@ -45,7 +45,7 @@ pub fn weapon_choices(source: &str, slot: usize) -> Result<WeaponChoices, Vec<Di
     Ok(WeaponChoices { ranks })
 }
 
-#[derive(Debug, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Build {
     slot: usize,
@@ -54,6 +54,7 @@ pub struct Build {
     awakening: ntesim_data::AwakeningSelection,
     talent_levels: [u32; 3],
     purchased_qte_level: u32,
+    gender: Option<crate::simulation::ZeroGender>,
     weapon: Option<WeaponInspection>,
     set: Option<SetInspection>,
     additive_stats: BTreeMap<String, Ratio>,
@@ -68,6 +69,7 @@ impl From<&ActorInspection> for Build {
             awakening: a.awakening.clone(),
             talent_levels: a.talent_levels,
             purchased_qte_level: a.purchased_qte_level,
+            gender: a.gender,
             weapon: a.weapon.clone(),
             set: a.set.clone(),
             additive_stats: a.additive_stats.clone(),
@@ -153,20 +155,29 @@ impl Changes<'_> {
     }
 
     fn field(&mut self, tokens: &[Token], key: &str, value: Option<String>) {
-        // Only top-level assignments in a validated character or gear declaration.
+        // Gender can also appear inside +params. Keep its surrounding list intact.
         let mut depth = 0;
         let mut start = None;
         for i in 2..tokens.len() {
             let kind = &tokens[i].kind;
-            let assignment = depth == 0
+            // A percentage key such as start_hp% also ends the preceding value.
+            let percent = tokens
+                .get(i + 1)
+                .is_some_and(|t| t.kind == TokenKind::Percent);
+            let assignment = (depth == 0 || key == "gender")
                 && matches!(kind, TokenKind::Ident(_))
-                && tokens.get(i + 1).is_some_and(|t| t.kind == TokenKind::Eq);
+                && tokens
+                    .get(i + 1 + usize::from(percent))
+                    .is_some_and(|t| t.kind == TokenKind::Eq);
             let params = *kind == TokenKind::Plus
                 && tokens
                     .get(i + 1)
                     .is_some_and(|t| matches!(&t.kind, TokenKind::Ident(k) if k == "params"))
                 && tokens.get(i + 2).is_some_and(|t| t.kind == TokenKind::Eq);
-            if assignment || params || *kind == TokenKind::Semicolon {
+            let param_end = depth == 1
+                && matches!(kind, TokenKind::Comma | TokenKind::RBracket)
+                && key == "gender";
+            if assignment || params || param_end || *kind == TokenKind::Semicolon {
                 if let Some(first) = start {
                     if let Some(text) = value {
                         self.replace(&tokens[first + 2..i], text);
@@ -210,6 +221,10 @@ pub fn edit(source: &str, build: &Build) -> Result<String, Vec<Diagnostic>> {
         .ok_or_else(|| invalid("Unknown party slot.".into()))?;
     let fail = |message| vec![failure(message, &actor.loc)];
     let before = Build::from(&PartyInspection::from_configuration(&config).actors[build.slot]);
+    let build = &Build {
+        gender: build.gender.or(before.gender),
+        ..build.clone()
+    };
     let rewrite_stats = before.additive_stats != build.additive_stats
         || (build.additive_stats.is_empty() && script.declarations.iter().any(|d| {
             matches!(&d.kind, DeclarationKind::Stats { actor: owner, .. } if owner == &actor.name)
@@ -262,6 +277,14 @@ pub fn edit(source: &str, build: &Build) -> Result<String, Vec<Diagnostic>> {
             "lvl",
             Some(format!("{}/{}", build.level, build.max_level)),
         );
+    }
+    if let Some(gender) = build.gender.filter(|_| before.gender != build.gender) {
+        use crate::simulation::ZeroGender;
+        let name = match gender {
+            ZeroGender::Male => "male",
+            ZeroGender::Female => "female",
+        };
+        changes.field(character, "gender", Some(name.into()));
     }
     if before.awakening != build.awakening {
         changes.field(

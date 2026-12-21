@@ -281,7 +281,7 @@ for (const preset of SCRIPT_PRESETS) {
     assert.equal(logSlot(reduction), reduction.owner);
     assert.equal(logCaption(reduction, false).subtitle, '');
   }
-  if (preset.id === 'baicang-scorch') checkSharedSwitch(execution, playback);
+  if (preset.id === 'zankou-blackbird') checkSharedSwitch(execution, playback);
   const hits = playback.events.filter((e) => e.hit);
   checkCastGroups(preset.id, execution.report, playback.events, hits);
   if (hits.length) {
@@ -447,7 +447,8 @@ const jiuyuanSource = `
   mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
   jiuyuan char lvl=80/80 awakening=[3] talent=1,1,1 qte=1 start_energy=100;
   target hp=100000000 def=0 resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=3;
-  active zero; mint swap; wait_until(3); jiuyuan burst; wait(12);
+  # Let Mint's delayed Blossom plant a Seed before Burst pauses the world clock.
+  active zero; mint swap; wait_until(5); jiuyuan burst; wait(12);
 `;
 const jiuyuanCompiled = engine.compileSource(jiuyuanSource).compiled;
 assert.ok(jiuyuanCompiled);

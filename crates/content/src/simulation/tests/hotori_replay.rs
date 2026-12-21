@@ -647,29 +647,32 @@ fn hotori_replayed_support_does_not_arm_akanes_next_field_entry() {
 
 #[test]
 fn hotori_replayed_zero_skill_consumes_one_extra_hit_per_cast() {
-    let result = super::support::run_completed_source(
-        "options duration=45 crit=fixed;
-        hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-        zero char lvl=80/80 awakening=6 talent=8,8,8 qte=8;
-        target lvl=80 hp=1000000000 def=0 resist%=0; target lvl=80 hp=1000000000 def=0 resist%=0;
-        active hotori; hotori skill; wait_until(2); zero swap; zero skill;
-        wait_until(7); hotori swap; wait_until(26); hotori burst; wait(50);",
-    );
-    let report = &result.report;
-    let extras: Vec<_> = report
-        .hit_receipts
-        .iter()
-        .filter(|hit| {
-            report.metadata_catalog[hit.metadata_id]
-                .packet
-                .damage_effect_id
-                == "GE_Player_Female046_Skill_Kill_Damage_lv2"
-        })
-        .collect();
-    assert_eq!(extras.len(), 2);
-    assert_eq!(extras[0].command_index, extras[1].command_index);
-    assert!(extras[0].time_us < 26_000_000 && extras[1].time_us > 26_000_000);
-    super::assert_native_replay(&result);
+    for (gender, kit) in [("", "046"), ("gender=female", "051")] {
+        let result = super::support::run_completed_source(&format!(
+            "options duration=45 crit=fixed;
+            hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            zero char lvl=80/80 {gender} awakening=6 talent=8,8,8 qte=8;
+            target lvl=80 hp=1000000000 def=0 resist%=0; target lvl=80 hp=1000000000 def=0 resist%=0;
+            active hotori; hotori skill; wait_until(2); zero swap; zero skill;
+            wait_until(7); hotori swap; wait_until(26); hotori burst; wait(50);",
+        ));
+        let report = &result.report;
+        let extra = format!("GE_Player_Female{kit}_Skill_Kill_Damage_lv2");
+        let extras: Vec<_> = report
+            .hit_receipts
+            .iter()
+            .filter(|hit| {
+                report.metadata_catalog[hit.metadata_id]
+                    .packet
+                    .damage_effect_id
+                    == extra
+            })
+            .collect();
+        assert_eq!(extras.len(), 2);
+        assert_eq!(extras[0].command_index, extras[1].command_index);
+        assert!(extras[0].time_us < 26_000_000 && extras[1].time_us > 26_000_000);
+        super::assert_native_replay(&result);
+    }
 }
 
 #[test]

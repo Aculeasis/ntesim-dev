@@ -65,7 +65,8 @@ export function checkReplayPrograms(engine) {
   const hp = { kind: 'target_hp_below', target_index: 0, threshold: 190_000 };
   const atClamp = {
     request: nova.request,
-    branches: [branch(nova.request, 5_100_000, hp)],
+    // Observe the HP transfer at Nova expiry, measured from Lacrimosa's QTE contact.
+    branches: [branch(nova.request, 930_483 + 5_100_000, hp)],
     energy_waits: [],
   };
   const transfer = engine.simulateGameProgram(atClamp);

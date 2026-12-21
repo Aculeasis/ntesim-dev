@@ -15,10 +15,10 @@ impl ActionPolicy for Kit {
     }
     fn source_cinematic_release(
         &self,
-        _actor: &ActorRuntime,
+        actor: &ActorRuntime,
         _ability: &str,
     ) -> Option<crate::characters::cinematics::Release> {
-        Some(super::AUTHORED_CINEMATIC_RELEASE)
+        Some(super::profile::runtime(actor).release)
     }
     fn resource_admission_failure(
         &self,
@@ -51,6 +51,9 @@ impl ActionPolicy for Kit {
     ) -> Result<(), String> {
         super::secondary::on_input(actor, input)
     }
+    fn producer_release(&self, actor: &ActorRuntime) -> Option<u64> {
+        super::timing::producer_release(actor)
+    }
     fn recovery_lock_override(
         &self,
         request: &GameScenarioRequest,
@@ -69,72 +72,39 @@ impl ActionPolicy for Kit {
     }
     fn validate_packet_admission(
         &self,
-        _config: &GameActorConfig,
+        config: &GameActorConfig,
         actor: &ActorRuntime,
         ability: &str,
         packet_effect: &str,
         _time_us: u64,
     ) -> Result<(), String> {
-        use super::secondary;
-        if matches!(packet_effect, secondary::RIPOSTE | secondary::PLUNGE) {
-            return secondary::validate_packet(actor, ability, packet_effect);
+        let profile = super::profile::build(config);
+        if packet_effect == profile.riposte || packet_effect == profile.plunge {
+            return super::secondary::validate_packet(actor, ability, packet_effect);
         }
-        match (ability, packet_effect) {
-            ("GA_Female046_Melee", p)
-                if !matches!(
-                    p,
-                    "GE_Player_Female046_Melee1_Damage"
-                        | "GE_Player_Female046_Melee2_Damage"
-                        | "GE_Player_Female046_Melee2_1_Damage"
-                        | "GE_Player_Female046_Melee3_Damage"
-                        | "GE_Player_Female046_Melee4_Damage"
-                        | "GE_Player_Female046_Melee5_Damage"
-                        | "GE_Player_Female046_Melee6_Damage"
-                        | "GE_Player_Female046_Melee7_Damage"
-                        | "GE_Player_Female046_Melee8_Damage"
-                ) =>
-            {
-                Err(format!(
-                    "packet '{p}' is not admitted for Zero Normal chain"
-                ))
-            }
-            ("GA_Female046_Skill", p)
-                if !matches!(
-                    p,
-                    "GE_Player_Female046_Skill1_Damage"
-                        | "GE_Player_Female046_Skill2_Damage"
-                        | "GE_Player_Female046_Skill3_Damage"
-                        | "GE_Player_Female046_Skill4_Damage"
-                        | "GE_Player_Female046_Skill_Kill_Damage_lv1"
-                        | "GE_Player_Female046_Skill_Kill_Damage_lv2"
-                ) =>
-            {
-                Err(format!("packet '{p}' is not admitted for Zero Skill"))
-            }
-            ("GA_Female046_UltraSkill", p)
-                if !matches!(
-                    p,
-                    "GE_Player_Female046_UltraSkill1_Damage"
-                        | "GE_Player_Female046_UltraSkill2_Damage"
-                        | "GE_Player_Female046_UltraSkill3_Damage"
-                        | "GE_Player_Female046_UltraSkill4_Damage"
-                ) =>
-            {
-                Err(format!("packet '{p}' is not admitted for Zero Burst"))
-            }
-            ("GA_Female046_QTE", p)
-                if !matches!(
-                    p,
-                    "GE_Player_Female046_QTE1_Damage" | "GE_Player_Female046_QTE2_Damage"
-                ) =>
-            {
-                Err(format!("packet '{p}' is not admitted for Zero Support"))
-            }
-            _ => Ok(()),
+        let label = match ability {
+            "GA_Female046_Melee" => "Normal chain",
+            "GA_Female046_Skill" => "Skill",
+            "GA_Female046_UltraSkill" => "Burst",
+            "GA_Female046_QTE" => "Support",
+            _ => return Ok(()),
+        };
+        if !profile.owns(ability, packet_effect) {
+            return Err(format!(
+                "packet '{packet_effect}' is not admitted for Zero {label}"
+            ));
         }
+        Ok(())
     }
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         super::primary_packet(ability)
+    }
+    fn configured_primary_packet(
+        &self,
+        config: &GameActorConfig,
+        ability: &str,
+    ) -> Option<&'static str> {
+        super::profile::build(config).primary(ability)
     }
     fn back_dash(&self, request: &GameScenarioRequest) -> Result<bool, String> {
         Ok(request.combat_stamina.is_some())
@@ -184,15 +154,15 @@ impl FieldPolicy for Kit {
     }
     fn entry_action(
         &self,
-        _request: &GameScenarioRequest,
+        request: &GameScenarioRequest,
         _state: &crate::simulation::state::GameSimulatorState,
         _old: usize,
-        _new: usize,
+        new: usize,
         qualified_support: bool,
     ) -> Result<Option<crate::runtime_api::OwnerEntryAction>, String> {
         Ok(
             qualified_support.then_some(crate::runtime_api::OwnerEntryAction::Support(
-                &super::support::ENTRY,
+                &super::profile::build(&request.actors[new]).support,
             )),
         )
     }
@@ -218,6 +188,15 @@ impl EnergyPolicy for Kit {
 }
 
 impl CharacterKit for Kit {
+    fn initialize(
+        &self,
+        _request: &GameScenarioRequest,
+        config: &GameActorConfig,
+        actor: &mut ActorRuntime,
+    ) -> Result<(), String> {
+        actor.character.zero_mut()?.gender = config.gender.unwrap_or_default();
+        Ok(())
+    }
     fn on_cast(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
         super::skill::on_cast(ctx)
     }

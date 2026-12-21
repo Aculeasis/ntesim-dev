@@ -53,6 +53,7 @@ fn universal_skill_level_projection_supports_sakiri_and_mint_team() {
         character_level: 80,
         awakening: ntesim_data::AwakeningSelection::prefix(3),
         purchased_skill_level: 10,
+        gender: None,
         purchased_qte_level: Some(10),
         talent_levels: None,
         character_max_level: None,

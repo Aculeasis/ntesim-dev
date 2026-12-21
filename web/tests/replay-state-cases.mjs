@@ -320,12 +320,12 @@ export function checkStudioReplayValidation(presetId, execution) {
       /Energy cost outside action admission/,
     );
   }
-  if (presetId === 'baicang-linko') {
+  if (presetId === 'baicang-scorch') {
     const missingOrigin = structuredClone(execution.report);
     const supportBreak = missingOrigin.hit_receipts.find(
       (hit) => hit.break_contribution && hit.switch_origin?.kind === 'support',
     );
-    assert.ok(supportBreak, 'Persistent Support damage must reach Break');
+    assert.ok(supportBreak, 'Support damage must reach Break');
     delete supportBreak.switch_origin;
     assert.throws(
       () => createReplay(execution.request, missingOrigin),

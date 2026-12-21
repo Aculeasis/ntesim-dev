@@ -540,6 +540,9 @@ fn validate_invoke_ability_action(
 fn validate_actors(request: &GameScenarioRequest, limits: &ExecutionLimits) -> Result<(), String> {
     for (i, a) in request.actors.iter().enumerate() {
         crate::registry::validate_awakening_selection(&a.character_id, &a.awakening)?;
+        if a.gender.is_some() && a.character_id != "character:1046" {
+            return Err(format!("actor {i}: gender requires Zero"));
+        }
         if a.purchased_qte_level.is_some() {
             super::talents::qte_coordinate(a).map_err(|error| format!("actor {i}: {error}"))?;
         }

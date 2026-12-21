@@ -37,7 +37,7 @@ fn pairs(pairs: &[(String, Expression)], constants: &Bindings) -> Result<String,
             let bindings = if matches!(&expr.kind, ExpressionKind::Identifier(_))
                 && matches!(
                     key.as_str(),
-                    "technique" | "actor" | "source" | "basis" | "target"
+                    "technique" | "gender" | "actor" | "source" | "basis" | "target"
                 ) {
                 &empty
             } else {

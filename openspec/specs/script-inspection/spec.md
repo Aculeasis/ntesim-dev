@@ -78,3 +78,14 @@ The engine SHALL supply Studio with weapon ranks and eligibility for one slot fr
 #### Scenario: No weapon input
 - **WHEN** a character has no arc input
 - **THEN** the choices allow unequipping and include all weapons of the matching group with their S, A or B ranks
+
+### Requirement: Preserve Zero gender in source edits
+The [script API](reference.md) SHALL distinguish omission from either explicit Zero gender during inspection and atomic build editing.
+
+#### Scenario: Edit another investment
+- **WHEN** a player changes a talent while keeping Zero's gender unchanged
+- **THEN** inspection of the rewritten source retains the original gender field or its absence
+
+#### Scenario: Switch avatar
+- **WHEN** an edit selects female for a default Zero
+- **THEN** the returned source declares female and inspection reports it on the same party slot

@@ -177,9 +177,13 @@ pub(crate) fn ordinary_hit_grants(
 
     let charge_owner = charged_partner.unwrap_or(actor_index);
     let charge_effect = if let Some(partner) = charged_partner {
-        let character = &actor_configs[partner].character_id;
+        let config = &actor_configs[partner];
+        let character = &config.character_id;
         let support = super::talents::qte_ability(character)?;
-        crate::registry::primary_packet(character, support)
+        actors[partner]
+            .character
+            .kit()
+            .and_then(|kit| kit.configured_primary_packet(config, support))
             .or_else(|| ntesim_data::native_damage::first_charging_support_packet(support))
             .ok_or_else(|| format!("{character} has no native Support charge packet"))?
     } else {

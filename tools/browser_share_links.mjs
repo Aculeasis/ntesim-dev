@@ -590,9 +590,29 @@ async function checkDraftWorkflow(page, root) {
   await input.fill(script);
   const weapon = page.locator("#team-cards .weapon-edit").first();
   await weapon.press("Enter");
+  assert.equal(await page.locator('#build-dialog [name="gender"]').count(), 0);
   await checkBuildControls(page);
   await page.keyboard.press("Escape");
   assert.equal(await input.inputValue(), script);
+  const zero = page.locator(
+    '#team-cards [data-character-id="character:1046"] .weapon-edit',
+  );
+  const gender = page.getByRole("combobox", { name: "Gender" });
+  const apply = page.locator("#build-dialog .run-button");
+  await zero.click();
+  assert.equal(await gender.inputValue(), "male");
+  await apply.click();
+  assert.equal(await input.inputValue(), script);
+  await zero.click();
+  await gender.selectOption("female");
+  await apply.click();
+  assert.match(await input.inputValue(), /zero char [^;]*gender=female/);
+  await zero.click();
+  assert.equal(await gender.inputValue(), "female");
+  await page.locator("#build-qte").fill("7");
+  await apply.click();
+  assert.match(await input.inputValue(), /zero char [^;]*qte=7 gender=female/);
+  await input.fill(script);
   await weapon.click();
   await page.locator("#build-dialog [name=refine]").fill("2");
   await page.locator("#build-dialog .run-button").click();

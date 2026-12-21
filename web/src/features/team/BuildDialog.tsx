@@ -38,6 +38,7 @@ export function BuildDialog({
   const clearError = () => setError('');
   const [preview, showStats] = useState(field === 'details' ? a : null);
   const [nodes, selectNodes] = useState(a.awakening);
+  const zero = a.character_id === 'character:1046';
   const cat = weapon === 'weapon:fork_mamen';
   const formRef = useRef<HTMLFormElement>(null);
   useLayoutEffect(() => {
@@ -50,7 +51,9 @@ export function BuildDialog({
     try {
       if (cat && data.get('fons') && !Number.isSafeInteger(get('fons')))
         throw new Error(tr('Enter Fons as a whole number up to 9,007,199,254,740,991.'));
+      const gender = data.get('gender');
       const build: CharacterBuild = {
+        ...(zero && (gender === 'female' || (gender === 'male' && a.gender)) ? { gender } : {}),
         slot: a.slot,
         additive_stats: readAdditions(data),
         level: get('level'),
@@ -171,6 +174,17 @@ export function BuildDialog({
               </label>
             ))}
           </fieldset>
+        </div>
+        <div className={zero ? 'build-fields build-talents-zero' : 'build-fields'}>
+          {zero && (
+            <label>
+              {tr('Gender')}
+              <select name="gender" defaultValue={a.gender ?? 'male'}>
+                <option value="male">{tr('Male')}</option>
+                <option value="female">{tr('Female')}</option>
+              </select>
+            </label>
+          )}
           <NumberInput
             name="normal"
             label={tr('Normal')}

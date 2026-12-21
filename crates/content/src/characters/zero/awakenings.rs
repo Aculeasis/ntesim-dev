@@ -3,18 +3,9 @@ use crate::runtime_api::DamageContext;
 use crate::simulation::ExactFraction;
 use crate::simulation::timer_queue::CastId;
 
-fn is_burst_packet(effect_id: &str) -> bool {
-    matches!(
-        effect_id,
-        "GE_Player_Female046_UltraSkill1_Damage"
-            | "GE_Player_Female046_UltraSkill2_Damage"
-            | "GE_Player_Female046_UltraSkill3_Damage"
-            | "GE_Player_Female046_UltraSkill4_Damage"
-    )
-}
-
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
+    pub(super) gender: crate::simulation::ZeroGender,
     pub(crate) skill_extra_hits: std::collections::BTreeSet<CastId>,
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
@@ -29,7 +20,9 @@ pub(crate) fn crit_rate_bonus(ctx: &DamageContext<'_>) -> Result<ExactFraction, 
     if ctx.config.character_id == "character:1046"
         && ctx.config.awakening.has_effect(3)
         && ctx.ability_id == "GA_Female046_UltraSkill"
-        && is_burst_packet(ctx.damage_effect_id)
+        && super::profile::build(ctx.config)
+            .burst
+            .contains(&ctx.damage_effect_id)
     {
         Ok(PARAMETERS.burst_crit_rate)
     } else {
@@ -42,15 +35,17 @@ pub(crate) fn damage_bonus(
     mut dmg_bonus: crate::runtime_api::HitModifiers,
 ) -> Result<crate::runtime_api::HitModifiers, String> {
     if ctx.config.awakening.has_effect(1)
-        && matches!(
-            ctx.damage_effect_id,
-            "GE_Player_Female046_Skill_Kill_Damage_lv1"
-                | "GE_Player_Female046_Skill_Kill_Damage_lv2"
-        )
+        && super::profile::build(ctx.config)
+            .extra
+            .contains(&ctx.damage_effect_id)
     {
         return dmg_bonus.add_defense_ignore(PARAMETERS.execution_defense_ignore);
     }
-    if ctx.ability_id != "GA_Female046_UltraSkill" || !is_burst_packet(ctx.damage_effect_id) {
+    if ctx.ability_id != "GA_Female046_UltraSkill"
+        || !super::profile::build(ctx.config)
+            .burst
+            .contains(&ctx.damage_effect_id)
+    {
         return Ok(dmg_bonus);
     }
     // Anomaly Perception and A4 both modify native DamageUpGeneralBase.

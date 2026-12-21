@@ -33,6 +33,7 @@ pub(super) struct ActorDraft {
     request: studio_projection::Request,
     talents: [u32; 3],
     qte_level: u32,
+    gender: Option<crate::simulation::ZeroGender>,
     start_hp: Option<u64>,
     start_hp_ratio: Option<ExactNumber>,
     start_energy: Option<u64>,
@@ -139,6 +140,7 @@ impl ActorDraft {
             loc: declaration.loc.clone(),
             talents: purchased,
             qte_level,
+            gender: None,
             request: studio_projection::Request {
                 slot,
                 content_id: "ntesim-current".into(),
@@ -165,6 +167,32 @@ impl ActorDraft {
             totals: BTreeMap::new(),
         };
         for (key, expression) in extra_fields {
+            if key == "gender" {
+                use crate::simulation::ZeroGender;
+                if draft.request.character_id != "character:1046" {
+                    return Err(failure(
+                        "The gender parameter requires Zero.".into(),
+                        &expression.loc,
+                    ));
+                }
+                let gender = match &expression.kind {
+                    ExpressionKind::Identifier(name) | ExpressionKind::StringLiteral(name) => {
+                        name.as_str()
+                    }
+                    _ => "",
+                };
+                draft.gender = Some(match gender {
+                    "male" => ZeroGender::Male,
+                    "female" => ZeroGender::Female,
+                    _ => {
+                        return Err(failure(
+                            "Zero gender must be male or female.".into(),
+                            &expression.loc,
+                        ));
+                    }
+                });
+                continue;
+            }
             if key == "technique" {
                 draft.set_technique(expression)?;
                 continue;
@@ -404,6 +432,11 @@ impl ActorDraft {
             )
             .map_err(fail)?
         };
+        if self.gender == Some(crate::simulation::ZeroGender::Female) {
+            for action in projection.public_actions.values_mut() {
+                crate::characters::zero::project_female(action);
+            }
+        }
         if let Some(skill) = projection.public_actions.get_mut("skill") {
             self.technique.project(skill);
         }
@@ -445,6 +478,7 @@ impl ActorDraft {
             character_level: self.request.level,
             awakening: self.request.awakening,
             purchased_skill_level: self.talents[1],
+            gender: self.gender,
             purchased_qte_level: Some(self.qte_level),
             talent_levels: Some(self.talents),
             character_max_level: self.request.max_level,

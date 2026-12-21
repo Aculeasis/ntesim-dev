@@ -106,6 +106,7 @@ pub(crate) fn sample_s1_request() -> GameScenarioRequest {
         character_level: 80,
         awakening: ntesim_data::AwakeningSelection::prefix(0),
         purchased_skill_level: 8,
+        gender: None,
         purchased_qte_level: Some(8),
         talent_levels: None,
         character_max_level: None,

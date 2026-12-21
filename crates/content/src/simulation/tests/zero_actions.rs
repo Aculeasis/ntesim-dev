@@ -463,3 +463,40 @@ fn zero_secondary_actions_use_one_area_packet_and_native_resources() {
     );
     assert_eq!(rejected.report.hit_receipts.len(), 2);
 }
+
+#[test]
+fn zero_female_shared_actions_keep_native_identities_and_variant_gates() {
+    let source = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
+        stamina_use_efficiency%=1 stamina_recovery_rate=0;
+        zero char lvl=80/80 gender=female awakening=6 talent=9,10,10 qte=8;
+        target lvl=80 hp=100000000 def=0 resist%=0; active zero;
+        zero skill, burst; zero dash[critical=true]; zero attack;
+        delay(200ms); zero jump; zero plunge[airtime=500ms,height_bonus%=1/2]; zero attack;";
+    let result = support::run_exported_source(source);
+    support::assert_completed_source(&result);
+    let starts = &result.occurrences;
+    assert_eq!(starts[1].started_us, 1_635_927);
+    let hits = &result.report.hit_receipts;
+    let effects: Vec<_> = hits
+        .iter()
+        .map(|hit| {
+            let metadata = result.report.hit_metadata(hit).unwrap();
+            metadata
+                .packet
+                .damage_effect_id
+                .strip_prefix("GE_Player_Female051_")
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(effects[1], "Skill_Kill_Damage_lv2");
+    assert_eq!(effects[4], "Skill4_Damage");
+    assert_eq!(hits[4].time_us, 1_100_000);
+    assert_eq!(effects[11], "UltraSkill4_Damage");
+    assert_eq!(effects[12], "PerfectEvadeAttack_Damage");
+    assert_eq!(hits[12].time_us, starts[3].started_us + 199_513);
+    assert_eq!(effects[13], "AirAttack_Damage");
+    assert_eq!(
+        hits[14].time_us - hits[13].time_us,
+        183_741 + 59_400 + 224_086 - 66_275
+    );
+}

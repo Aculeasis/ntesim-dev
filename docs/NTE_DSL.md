@@ -150,6 +150,7 @@ Write optional fields directly on the `char` line or group them in `+params=[...
 | Jiuyuan | `start_bullets` | 0–6 whole bullets, default 0. |
 | Lacrimosa | `technique` | `morning` (default), `tomato`, `tome`, `swallow`, `arachne` or `rider` for her ordinary Skill. |
 | Zankou | `start_kindling` | 0 or 1, default 0. |
+| Zero | `gender` | `male` (default) or `female` for the whole fight. Use `zero char lvl=80/80 gender=female awakening=6 talent=9,10,10 qte=8;` or place `gender=female` in `+params`. Both use the same `zero` commands and party slot. Normal and Support packets and input timing depend on the selection. |
 
 ### Weapons and cartridges
 

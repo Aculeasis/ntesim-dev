@@ -20,6 +20,7 @@ mod elyms;
 mod exe;
 mod fadia;
 mod female046;
+mod female051;
 mod haniel;
 mod hathor;
 mod jin;
@@ -52,6 +53,7 @@ const PACKET_GROUPS: &[&[Packet]] = &[
     exe::PACKETS,
     fadia::PACKETS,
     female046::PACKETS,
+    female051::PACKETS,
     haniel::PACKETS,
     hathor::PACKETS,
     jin::PACKETS,
@@ -85,6 +87,7 @@ fn cycle_milli(id: &str) -> Option<u64> {
         .or_else(|| exe::cycle_milli(id))
         .or_else(|| fadia::cycle_milli(id))
         .or_else(|| female046::cycle_milli(id))
+        .or_else(|| female051::cycle_milli(id))
         .or_else(|| haniel::cycle_milli(id))
         .or_else(|| hathor::cycle_milli(id))
         .or_else(|| jin::cycle_milli(id))
@@ -347,6 +350,7 @@ mod tests {
                 || elyms::cycle_milli(id).is_some()
                 || exe::cycle_milli(id).is_some()
                 || female046::cycle_milli(id).is_some()
+                || female051::cycle_milli(id).is_some()
                 || fadia::cycle_milli(id).is_some()
                 || haniel::cycle_milli(id).is_some()
                 || hathor::cycle_milli(id).is_some()

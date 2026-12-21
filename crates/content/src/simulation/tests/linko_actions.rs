@@ -257,6 +257,26 @@ fn a5_skill_triggers_adjacent_cycle_and_a6_allows_selected_support_charge() {
 }
 
 #[test]
+fn linko_a6_uses_the_selected_zero_support_opener_for_charge() {
+    let mut req = request();
+    with_partner(&mut req, "1046");
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([6]).unwrap();
+    req.actions = vec![make_action(0, 0, SKILL, ROCKET, 0, 12_000_000)];
+    req.linko_sync_inputs.insert(0, vec![Some(1)]);
+    for (gender, base) in [(None, "2899/1000"), (Some(ZeroGender::Female), "297/100")] {
+        req.actors[1].gender = gender;
+        let report = run(&req);
+        let grant = report["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|event| event["energy_fanout"]["source_actor_index"] == 1)
+            .unwrap();
+        assert_eq!(grant["energy_fanout"]["base"], base);
+    }
+}
+
+#[test]
 fn linko_plunge_rejection_keeps_the_settled_prefix_on_replay() {
     let source = "options stop=victory crit=fixed;
         linko char lvl=80/80 awakening=0 talent=1,1,1 qte=1;

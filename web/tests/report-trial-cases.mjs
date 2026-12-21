@@ -15,7 +15,7 @@ import { importReportFile, serializeReportBundle } from '../src/infrastructure/s
 async function workerReports() {
   const source = `options duration=12 iteration=3 seed=42 crit=random;
     mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-    zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    zero char lvl=80/80 gender=female awakening=0 talent=8,8,8 qte=8;
     target hp=100000000 def=1080 resist%=0.2 break_gauge=30 broken_duration=3;
     active mint; mint attack; wait_until(2);
     set target.t0.break_gauge=0; mint skill; wait(15);`;
@@ -77,7 +77,9 @@ export async function checkTrialIdentity(engine) {
     }
   }
   const success = JSON.parse(serializeReportBundle(completed));
-  const { request, report } = (await read(success)).result;
+  const { request, report, party } = (await read(success)).result;
+  assert.equal(party.actors[1].gender, 'female');
+  assert.equal(request.actors[1].gender, 'female');
   const replayEvents = createReplay(request, report).events;
   assert.deepEqual(
     replayEvents.filter((e) => e.hit?.break_contribution).map((e) => [e.time, e.owner]),
@@ -119,9 +121,19 @@ export async function checkTrialIdentity(engine) {
     createReplay(nova.request, nova.report)
       .events.filter((e) => e.hit && e.owner === 0)
       .map((e) => [e.time, e.hit.applied_hp_loss]),
-    [[5_100_000, 15]],
+    // Nova starts on Daffodil's Support contact and settles when the status expires.
+    [[745_033 + 5_100_000, 15]],
   );
   await rejectEdits(success, [
+    (v) => (v.party.actors[1].gender = 'male'),
+    (v) => {
+      for (const data of [v.party, v.compiled.request, v.request])
+        data.actors[1].gender = 'invalid';
+    },
+    (v) => {
+      for (const data of [v.compiled.request, v.request])
+        data.actors[1].character_id = 'character:1003';
+    },
     (v) => (v.samples[2].seed = v.samples[1].seed),
     (v) => (v.samples[1].seed = 800),
     (v) => v.samples.reverse(),

@@ -209,3 +209,18 @@ fn zero_support_launched_followup_keeps_live_off_field_owner_and_native_coordina
     assert_eq!(report["final_buff_state"]["active_actor_index"], 0);
     assert_eq!(report["final_actor_states"][1]["energy"], 7);
 }
+
+#[test]
+fn zero_female_support_uses_its_own_damage_and_charge_split() {
+    let mut req = request();
+    req.actors[1].gender = Some(ZeroGender::Female);
+    req.actors[1].purchased_qte_level = Some(8);
+    req.actors[1].awakening = Default::default();
+    let report = run_completed(&req);
+    let hits = hits(&report);
+    assert_eq!(hits.len(), 12);
+    assert_eq!(hits[0]["non_crit_damage"], "1434/1");
+    assert_eq!(hits[2]["non_crit_damage"], "1993/1");
+    assert_eq!(report["final_actor_states"][1]["energy"], 21);
+    assert_eq!(report["final_actor_states"][1]["charge_remainder"], "3/10");
+}
