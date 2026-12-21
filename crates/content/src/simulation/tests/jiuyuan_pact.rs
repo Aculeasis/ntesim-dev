@@ -100,6 +100,58 @@ fn jiuyuan_natural_pact_two_off_field_cycles_keep_endpoints_ownership_and_live_n
 }
 
 #[test]
+fn jiuyuan_pistil_owner_selects_only_the_new_pacts_periodic_level() {
+    // The outgoing actor owns the Pistils even though the other actor is on field at impact.
+    for (owner, awakening, rotation, tick) in [
+        ("jiuyuan", "[2]", "zero swap;", 556),
+        ("zero", "[2]", "jiuyuan swap; jiuyuan skill[after=5s];", 300),
+        ("zero", "0", "jiuyuan swap;", 150),
+    ] {
+        let source = format!(
+            "options stop=victory crit=fixed;
+             zero char lvl=80/80 start_cycle=100 awakening=0 talent=1,1,1 qte=1;
+             jiuyuan char lvl=80/80 start_cycle=100 talent=9,1,1 qte=1 awakening={awakening};
+             {owner} add stats ci=120;
+             target hp=100000000 def=0 resist%=0 boss=false;
+             active {owner}; {rotation} wait_until(36);"
+        );
+        let result = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
+            .unwrap()
+            .run(42)
+            .unwrap();
+        let report = &result.report;
+        assert!(report.execution_completed, "{:?}", result.diagnostic);
+        let first = super::support::blossom_pistils(report)[0];
+        assert_eq!(first.actor_index, usize::from(owner == "jiuyuan"));
+        assert_ne!(first.actor_index, first.active_actor_index);
+        let mut ticks = 0;
+        let mut ends = 0;
+        for hit in &report.hit_receipts {
+            let packet = &report.hit_metadata(hit).unwrap().packet;
+            let rate = match packet.damage_effect_id.as_str() {
+                "GE_Player_Kuhara_Seed_Damage" => {
+                    ticks += 1;
+                    tick
+                }
+                "GE_Player_Kuhara_BudEnd_Damage" => {
+                    ends += 1;
+                    assert_eq!(hit.time_us, first.time_us + 30_000_000);
+                    1851
+                }
+                "GE_Player_Kuhara_SeedReaction_Damage" => 150,
+                _ => continue,
+            };
+            assert_eq!(hit.actor_index, 1);
+            assert_eq!(
+                ExactFraction::from_ratio(hit.scaling_rate).unwrap(),
+                ExactFraction::new(rate, 1000).unwrap()
+            );
+        }
+        assert_eq!((ticks, ends), (30, 1));
+    }
+}
+
+#[test]
 fn jiuyuan_pact_keeps_its_tick_phase_and_maturity_during_an_ally_cinematic() {
     let source = "options stop=victory crit=fixed;
         jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;

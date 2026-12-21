@@ -135,11 +135,23 @@ receive a Pact from a valid Normal or Skill contact.
   attachment for a 0.2 s closing interval. A new Pact can replace it while
   closing, and the old cleanup leaves the new generation intact.
 
-Pact ticks, timeout and Bud Boom use Jiuyuan's live ATK and Normal talent.
-All three qualify for the [Reality Refuge](../../weapons/butterfly/passive.md)
-Attachment bonus. The fixed Blossom follow-up receives only the Anima bonus.
+Pact ticks, timeout and Bud Boom use Jiuyuan's live ATK and qualify for the
+[Reality Refuge](../../weapons/butterfly/passive.md) Attachment bonus. The
+fixed Blossom follow-up receives only the Anima bonus.
 
-`Con_Kuhara_GuangLingReaction` and `Con_Kuhara_SeedReactionDmg` require an attachment. Only Seed, BudEnd and BudBoom carry `State.Damage.Attachment`. `Con_Kuhara_GuangLingReaction` applies `GE_Player_Kuhara_SeedReaction_Damage` with no dynamic tags. Its `InheritableAssetTags.CombinedTags` inherits only `State.Damage` and `Ability.Player.Kuhara` from `GE_Kuhara_DamageBase`. Both languages of `GA_Kuhara_Passive_2_des` and the separate `DT_SkillDamageData` row give 15% Anima damage.
+**Pistil ownership assumption.** When another character's original or copied
+Pistil plants a new Pact, Seed and Bud ticks use Normal level 1. Jiuyuan's
+own Pistils, Normal and Skill use her effective Normal level. A2 doubles
+either tick coefficient. A live Pact keeps its periodic level on reapplication.
+Natural and active settlements always use Jiuyuan's effective Normal level.
+
+`Con_Kuhara_GuangLingReaction` queries `GA_Kuhara_Melee` with the instigator's
+item ID and applies Seed through the separately resolved Jiuyuan.
+`Con_Kuhara_BudEnd` queries the level again on expiry. The model uses the
+Pistil owner as the planting instigator. The native lookup result for an
+ally's ID remains unverified.
+
+The fixed follow-up requires an existing attachment. Only Seed, BudEnd and BudBoom carry `State.Damage.Attachment`. `Con_Kuhara_GuangLingReaction` applies `GE_Player_Kuhara_SeedReaction_Damage` with no dynamic tags. Its `InheritableAssetTags.CombinedTags` inherits only `State.Damage` and `Ability.Player.Kuhara` from `GE_Kuhara_DamageBase`. Both languages of `GA_Kuhara_Passive_2_des` and the separate `DT_SkillDamageData` row give 15% Anima damage.
 
 ## Passives, awakenings and resonance
 

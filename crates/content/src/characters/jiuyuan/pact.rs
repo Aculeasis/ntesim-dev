@@ -192,11 +192,17 @@ pub(crate) fn on_pistil_hit(
             emit(ctx, &application, &followup)?;
         } else {
             let coordinate = normal_coordinate(config)?;
+            let tick_coordinate = if hits[hit_index].actor_index == actor_index {
+                coordinate
+            } else {
+                // Model an ally's Pistil as planting at Normal level 1 (zero-based row).
+                0
+            };
             let application = Application {
                 actor_index,
                 command_index,
                 target_index,
-                seed: project(ctx.request, config, None, SEED, coordinate)?,
+                seed: project(ctx.request, config, None, SEED, tick_coordinate)?,
                 end: project(ctx.request, config, None, END, coordinate)?,
                 bud_boom: project(ctx.request, config, None, BOOM, coordinate)?,
             };
