@@ -4,6 +4,8 @@ const symbols: Record<string, string> = {
   chevrons: 'm6 5 6 6 6-6M6 13l6 6 6-6',
   error: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9l6 6m0-6-6 6',
   characters: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
+  filters:
+    'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   targets: 'M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v6m0 10v6M1 12h6m10 0h6M10 12h4',
   actions: 'M13 2 4 14h7l-1 8 10-13h-8Z',
   stats: 'M4 21V10h3v11ZM11 21V3h3v18ZM18 21v-7h3v7Z',

@@ -99,6 +99,13 @@ export const ARTWORK: Record<string, Record<string, string>> = {
     'set:Suit8': 'cartridges_setsuit8.webp',
     'set:Suit9': 'cartridges_setsuit9.webp',
   },
+  arcTypes: {
+    CHARACTER_GROUP_TYPE_ONE: 'arcs_solid.webp',
+    CHARACTER_GROUP_TYPE_TWO: 'arcs_liquid.webp',
+    CHARACTER_GROUP_TYPE_THREE: 'arcs_plasma.webp',
+    CHARACTER_GROUP_TYPE_FOUR: 'arcs_gas.webp',
+    CHARACTER_GROUP_TYPE_FIVE: 'arcs_condensate.webp',
+  },
   elements: {
     Incantation: 'elements_incantation.webp',
     Chaos: 'elements_chaos.webp',

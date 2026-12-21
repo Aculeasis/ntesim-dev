@@ -1,10 +1,11 @@
 import catalog from '../generated/catalog.json';
 import type { LanguagePack } from './locale';
 export let CATALOG: {
-  characters: { id: string; slug: string; name: string; element: string }[];
+  characters: typeof catalog.characters;
   weapons: Record<string, string>;
   sets: Record<string, string>;
 } = catalog;
+export const weaponTraits: Record<string, { rarity: string; group: string }> = catalog.weaponTraits;
 
 function translatedNames(source: Record<string, string>, translated: Record<string, string>) {
   // A translation may still contain items removed from the current catalog.

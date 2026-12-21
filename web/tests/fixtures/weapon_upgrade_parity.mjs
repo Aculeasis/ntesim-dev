@@ -8,10 +8,18 @@ import { createReplay } from '../../src/domain/replay/model.ts';
 export async function verifyWeaponUpgradeParity({ engine, simulate, input }) {
   const catalog = nativeJson(['studio-build-catalog']);
   const nativeCases = [];
-  const { characters, weapons: weaponNames } = JSON.parse(
+  const {
+    characters,
+    weapons: weaponNames,
+    weaponTraits,
+  } = JSON.parse(
     readFileSync(new URL('../../src/generated/catalog.json', import.meta.url), 'utf8'),
   );
   assert.deepEqual(Object.keys(catalog.weapons).sort(), Object.keys(weaponNames).sort());
+  assert.deepEqual(Object.keys(weaponTraits).sort(), Object.keys(weaponNames).sort());
+  for (const { id, group } of characters) {
+    assert.equal(catalog.characters[id].group, `ECharacterGroupType::${group}`, id);
+  }
   const aliases = new Map(buildSearchItems('weapons').map((item) => [item.id, item.description]));
   const progressionCases = ['1/20', '30/30', '40/40', '50/50', '60/60', '70/70', '80/80'];
   const ranks = {
@@ -22,6 +30,13 @@ export async function verifyWeaponUpgradeParity({ engine, simulate, input }) {
   const checkedGroups = new Set();
   let index = 0;
   for (const [weaponId, weapon] of Object.entries(catalog.weapons)) {
+    const traits = weaponTraits[weaponId];
+    assert.equal(weapon.group, `ECharacterGroupType::${traits.group}`, weaponId);
+    assert.equal(
+      traits.rarity,
+      ranks[catalog.weapon_definitions[weapon.weapon_id.split(':')[1]].ItemQuality],
+      weaponId,
+    );
     const progression = progressionCases[index++ % progressionCases.length];
     const character = characters.find(({ id }) => catalog.characters[id].group === weapon.group);
     assert.ok(character, weaponId);

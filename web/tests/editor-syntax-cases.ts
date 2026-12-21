@@ -5,6 +5,8 @@ import { editedTextareaSource } from '../src/components/ui/textareaRange';
 import { toggleLineComments } from '../src/features/editor/comments';
 import { highlightTokens, MAX_HIGHLIGHT_TOKENS } from '../src/features/editor/highlight';
 import { SearchDialog } from '../src/features/editor/SearchDialog';
+import { GalleryFilterPanel } from '../src/features/editor/GalleryFilters';
+import { CATALOG } from '../src/domain/catalog';
 import { buildSearchItems } from '../src/features/editor/snippets';
 import { engine } from './native-compiler';
 
@@ -45,6 +47,65 @@ for (const category of ['characters', 'weapons', 'cartridges']) {
 
 assert.equal(buildSearchItems('weapons', 'fork_appliance')[0]?.name, 'Real Music');
 
+for (const category of ['characters', 'weapons'] as const) {
+  const dialog = renderToStaticMarkup(createElement(SearchDialog, { category, onClose: () => {} }));
+  assert.match(dialog, /class="filter-toggle".*class="dialog-close"/);
+  const panel = renderToStaticMarkup(
+    createElement(GalleryFilterPanel, { category, filters: {}, onChange: () => {} }),
+  );
+  const labels = Array.from(panel.matchAll(/role="group" aria-label="([^"]+)"/g), (m) => m[1]);
+  assert.deepEqual(
+    labels,
+    category === 'characters' ? ['Grade', 'Element', 'Role', 'Arc type'] : ['Grade', 'Arc type'],
+  );
+  assert.equal(panel.includes('data-rank="B"'), category === 'weapons');
+  for (const type of ['solid', 'liquid', 'plasma', 'gas', 'condensate']) {
+    assert.ok(panel.includes(`assets/artwork/arcs_${type}.webp`));
+  }
+  assert.doesNotMatch(panel, /disabled/);
+}
+
+for (const c of CATALOG.characters) {
+  assert.ok(['Damage', 'Buff', 'Survival'].includes(c.role), c.name);
+  assert.ok(['S', 'A'].includes(c.rarity), c.name);
+}
+
+const liquid = ['CHARACTER_GROUP_TYPE_TWO'];
+const mintFilters = { rarity: ['A'], element: ['Anima'], role: ['Damage'], group: liquid };
+const mintPanel = renderToStaticMarkup(
+  createElement(GalleryFilterPanel, {
+    category: 'characters',
+    filters: mintFilters,
+    onChange: () => {},
+  }),
+);
+const disabledOptions = Array.from(
+  mintPanel.matchAll(/<button[^>]*disabled[^>]*>(?:<img[^>]*>)?([^<]+)<\/button>/g),
+  (match) => match[1],
+);
+assert.ok(disabledOptions.includes('Gas'));
+assert.ok(disabledOptions.includes('Buff'));
+assert.ok(!disabledOptions.includes('Liquid'));
+assert.ok(!disabledOptions.includes('Damage'));
+assert.deepEqual(
+  buildSearchItems('characters', '', mintFilters),
+  buildSearchItems('characters', 'mint'),
+);
+assert.deepEqual(buildSearchItems('characters', 'mint', { role: ['Buff'] }), []);
+assert.deepEqual(
+  buildSearchItems('characters', 'mint', { group: ['CHARACTER_GROUP_TYPE_ONE'] }),
+  [],
+);
+assert.deepEqual(buildSearchItems('characters', 'mint', { element: ['Cosmos'] }), []);
+assert.deepEqual(buildSearchItems('characters', 'mint', { rarity: ['S'] }), []);
+const liquidArcs = buildSearchItems('weapons', 'fork_', { group: liquid, rarity: ['A', 'S'] });
+assert.ok(liquidArcs.some((item) => item.name === 'The Last Rose'));
+assert.ok(liquidArcs.some((item) => item.name === 'Mind Royale'));
+assert.ok(!liquidArcs.some((item) => item.name === 'Real Music' || item.name === 'Dotted Horizon'));
+assert.deepEqual(buildSearchItems('weapons', 'fork_appliance', { group: liquid, rarity: ['B'] }), [
+  buildSearchItems('weapons', 'Real Music')[0],
+]);
+
 const [weapon] = buildSearchItems('weapons', 'Mind Royale');
 const [cartridge] = buildSearchItems('cartridges', 'crimsontwinbutterflies');
 assert.equal(weapon.description, 'fork_lingganzhongjiezhe');
@@ -57,6 +118,7 @@ const cartridgeGallery = renderToStaticMarkup(
   }),
 );
 assert.match(cartridgeGallery, /<small>crimsontwinbutterflies<\/small>/);
+assert.doesNotMatch(cartridgeGallery, /filter-toggle/);
 assert.match(cartridgeGallery, /<img[^>]+alt="Crimson: Twin Butterflies"/);
 assert.doesNotMatch(cartridgeGallery, /<small>set:Suit/);
 assert.match(cartridgeGallery, /Select a snippet to copy it to the clipboard\./);

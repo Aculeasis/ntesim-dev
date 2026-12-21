@@ -2,16 +2,25 @@ import { tr, locale } from '../../domain/locale';
 import { ReferenceLink } from '../../components/ui/ReferenceLink';
 import { useMemo, useRef, useState } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
-import { Artwork } from '../../components/ui/Artwork';
-import { buildSearchItems } from './snippets';
+import { Artwork, Icon } from '../../components/ui/Artwork';
+import { buildSearchItems, type GalleryFilters } from './snippets';
+import { GalleryFilterPanel } from './GalleryFilters';
+
 export function SearchDialog({ category, onClose }: { category: string; onClose: () => void }) {
+  const filterable = category === 'characters' || category === 'weapons';
+  const [expanded, setExpanded] = useState(false);
+  const [filters, setFilters] = useState<GalleryFilters>({});
+  const selected = Object.values(filters).flat().length;
   const [query, setQuery] = useState(''),
     [feedback, setFeedback] = useState<{
       message: string;
       snippet?: string;
       focusSnippet?: boolean;
     } | null>(null),
-    items = useMemo(() => buildSearchItems(category, query), [category, query, locale]);
+    items = useMemo(
+      () => buildSearchItems(category, query, filters),
+      [category, query, filters, locale],
+    );
   const copyAttempt = useRef(0);
 
   async function copySnippet(name: string, code: string, trigger: HTMLButtonElement) {
@@ -50,11 +59,29 @@ export function SearchDialog({ category, onClose }: { category: string; onClose:
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        {filterable && (
+          <button
+            type="button"
+            className="filter-toggle"
+            aria-expanded={expanded}
+            aria-controls={expanded ? 'gallery-filters' : undefined}
+            title={tr('Filters')}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <Icon name="filters" />
+            <span>{tr('Filters')}</span>
+            {selected > 0 && <strong>{selected}</strong>}
+          </button>
+        )}
         <button className="dialog-close" aria-label={tr('Close name search')} onClick={onClose}>
           ×
         </button>
       </header>
+      {filterable && expanded && (
+        <GalleryFilterPanel category={category} filters={filters} onChange={setFilters} />
+      )}
       <p id="search-note" className="chart-note" role="status">
+        {filterable && <span className="gallery-count">{tr('Results: {0}', items.length)}</span>}
         {feedback?.message ?? tr('Select a snippet to copy it to the clipboard.')}{' '}
         <ReferenceLink
           section={
@@ -89,7 +116,7 @@ export function SearchDialog({ category, onClose }: { category: string; onClose:
             <button
               className="reference-item"
               type="button"
-              key={i}
+              key={x.id ?? x.name}
               data-entry={i}
               onClick={(event) => void copySnippet(x.name, x.code, event.currentTarget)}
             >

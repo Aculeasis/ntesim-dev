@@ -40,14 +40,16 @@
   margin-left: auto;
 }
 .gear-options [data-rank] {
-  --rank: #f7c071;
   border-top: 1px solid var(--border);
   margin-top: 4px;
 }
-.gear-options [data-rank='A'] {
+[data-rank='S'] {
+  --rank: #f7c071;
+}
+[data-rank='A'] {
   --rank: #d5a5ff;
 }
-.gear-options [data-rank='B'] {
+[data-rank='B'] {
   --rank: #94cdfc;
 }
 .gear-options strong {

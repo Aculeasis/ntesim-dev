@@ -6,7 +6,8 @@
       "name": "Adler",
       "element": "Incantation",
       "rarity": "A",
-      "group": "CHARACTER_GROUP_TYPE_FIVE"
+      "group": "CHARACTER_GROUP_TYPE_FIVE",
+      "role": "Survival"
     },
     {
       "slug": "baicang",
@@ -14,7 +15,8 @@
       "name": "Baicang",
       "element": "Incantation",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_FIVE"
+      "group": "CHARACTER_GROUP_TYPE_FIVE",
+      "role": "Damage"
     },
     {
       "slug": "daffodil",
@@ -22,7 +24,8 @@
       "name": "Daffodill",
       "element": "Chaos",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_TWO"
+      "group": "CHARACTER_GROUP_TYPE_TWO",
+      "role": "Damage"
     },
     {
       "slug": "jiuyuan",
@@ -30,7 +33,8 @@
       "name": "Jiuyuan",
       "element": "Anima",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_ONE"
+      "group": "CHARACTER_GROUP_TYPE_ONE",
+      "role": "Damage"
     },
     {
       "slug": "mint",
@@ -38,7 +42,8 @@
       "name": "Mint",
       "element": "Anima",
       "rarity": "A",
-      "group": "CHARACTER_GROUP_TYPE_TWO"
+      "group": "CHARACTER_GROUP_TYPE_TWO",
+      "role": "Damage"
     },
     {
       "slug": "nanally",
@@ -46,7 +51,8 @@
       "name": "Nanally",
       "element": "Anima",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_THREE"
+      "group": "CHARACTER_GROUP_TYPE_THREE",
+      "role": "Damage"
     },
     {
       "slug": "sakiri",
@@ -54,7 +60,8 @@
       "name": "Sakiri",
       "element": "Incantation",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_FOUR"
+      "group": "CHARACTER_GROUP_TYPE_FOUR",
+      "role": "Buff"
     },
     {
       "slug": "aurelia",
@@ -62,7 +69,8 @@
       "name": "Aurelia",
       "element": "Psyche",
       "rarity": "A",
-      "group": "CHARACTER_GROUP_TYPE_THREE"
+      "group": "CHARACTER_GROUP_TYPE_THREE",
+      "role": "Damage"
     },
     {
       "slug": "fadia",
@@ -70,7 +78,8 @@
       "name": "Fadia",
       "element": "Psyche",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_FIVE"
+      "group": "CHARACTER_GROUP_TYPE_FIVE",
+      "role": "Survival"
     },
     {
       "slug": "haniel",
@@ -78,7 +87,8 @@
       "name": "Haniel",
       "element": "Psyche",
       "rarity": "A",
-      "group": "CHARACTER_GROUP_TYPE_ONE"
+      "group": "CHARACTER_GROUP_TYPE_ONE",
+      "role": "Buff"
     },
     {
       "slug": "hathor",
@@ -86,7 +96,8 @@
       "name": "Hathor",
       "element": "Lakshana",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_THREE"
+      "group": "CHARACTER_GROUP_TYPE_THREE",
+      "role": "Damage"
     },
     {
       "slug": "hotori",
@@ -94,7 +105,8 @@
       "name": "Hotori",
       "element": "Cosmos",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_ONE"
+      "group": "CHARACTER_GROUP_TYPE_ONE",
+      "role": "Buff"
     },
     {
       "slug": "skia",
@@ -102,7 +114,8 @@
       "name": "Skia",
       "element": "Lakshana",
       "rarity": "A",
-      "group": "CHARACTER_GROUP_TYPE_FOUR"
+      "group": "CHARACTER_GROUP_TYPE_FOUR",
+      "role": "Damage"
     },
     {
       "slug": "zero",
@@ -110,7 +123,8 @@
       "name": "Zero",
       "element": "Cosmos",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_ONE"
+      "group": "CHARACTER_GROUP_TYPE_ONE",
+      "role": "Damage"
     },
     {
       "slug": "iroi",
@@ -118,7 +132,8 @@
       "name": "Iroi",
       "element": "Anima",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_TWO"
+      "group": "CHARACTER_GROUP_TYPE_TWO",
+      "role": "Survival"
     },
     {
       "slug": "linko",
@@ -126,7 +141,8 @@
       "name": "Linko",
       "element": "Anima",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_THREE"
+      "group": "CHARACTER_GROUP_TYPE_THREE",
+      "role": "Damage"
     },
     {
       "slug": "zankou",
@@ -134,7 +150,8 @@
       "name": "Zankou",
       "element": "Incantation",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_FOUR"
+      "group": "CHARACTER_GROUP_TYPE_FOUR",
+      "role": "Damage"
     },
     {
       "slug": "blackbird",
@@ -142,7 +159,8 @@
       "name": "Blackbird",
       "element": "Psyche",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_FOUR"
+      "group": "CHARACTER_GROUP_TYPE_FOUR",
+      "role": "Damage"
     },
     {
       "slug": "chaos",
@@ -150,7 +168,8 @@
       "name": "Chaos",
       "element": "Lakshana",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_FIVE"
+      "group": "CHARACTER_GROUP_TYPE_FIVE",
+      "role": "Damage"
     },
     {
       "slug": "lacrimosa",
@@ -158,7 +177,8 @@
       "name": "Lacrimosa",
       "element": "Chaos",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_TWO"
+      "group": "CHARACTER_GROUP_TYPE_TWO",
+      "role": "Damage"
     },
     {
       "slug": "chiz",
@@ -166,7 +186,8 @@
       "name": "Chiz",
       "element": "Cosmos",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_FOUR"
+      "group": "CHARACTER_GROUP_TYPE_FOUR",
+      "role": "Damage"
     },
     {
       "slug": "edgar",
@@ -174,7 +195,8 @@
       "name": "Edgar",
       "element": "Cosmos",
       "rarity": "A",
-      "group": "CHARACTER_GROUP_TYPE_TWO"
+      "group": "CHARACTER_GROUP_TYPE_TWO",
+      "role": "Survival"
     },
     {
       "slug": "shinku",
@@ -182,7 +204,8 @@
       "name": "Shinku",
       "element": "Cosmos",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_FIVE"
+      "group": "CHARACTER_GROUP_TYPE_FIVE",
+      "role": "Damage"
     },
     {
       "slug": "akane",
@@ -190,7 +213,8 @@
       "name": "Akane Rin",
       "element": "Lakshana",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_TWO"
+      "group": "CHARACTER_GROUP_TYPE_TWO",
+      "role": "Damage"
     },
     {
       "slug": "elyms",
@@ -198,7 +222,8 @@
       "name": "Elyms",
       "element": "Cosmos",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_ONE"
+      "group": "CHARACTER_GROUP_TYPE_ONE",
+      "role": "Buff"
     },
     {
       "slug": "exe",
@@ -206,7 +231,8 @@
       "name": "Exe",
       "element": "Chaos",
       "rarity": "S",
-      "group": "CHARACTER_GROUP_TYPE_THREE"
+      "group": "CHARACTER_GROUP_TYPE_THREE",
+      "role": "Damage"
     }
   ],
   "weapons": {
@@ -277,5 +303,219 @@
     "set:Suit7": "Kingdom's Guard",
     "set:Suit8": "Shadow Creed",
     "set:Suit9": "Thea's Night Tavern"
+  },
+  "weaponTraits": {
+    "weapon:fork_arachne": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_FIVE"
+    },
+    "weapon:fork_bitgame": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_ONE"
+    },
+    "weapon:fork_bittercake": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_FIVE"
+    },
+    "weapon:fork_blackbook": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_TWO"
+    },
+    "weapon:fork_blastcandy": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_ONE"
+    },
+    "weapon:fork_boxingcandy": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_THREE"
+    },
+    "weapon:fork_butterfly": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_ONE"
+    },
+    "weapon:fork_castle": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_TWO"
+    },
+    "weapon:fork_crowbar": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_ONE"
+    },
+    "weapon:fork_demonblade": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_FOUR"
+    },
+    "weapon:fork_door": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_TWO"
+    },
+    "weapon:fork_goldrecord": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_THREE"
+    },
+    "weapon:fork_goldwool": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_FIVE"
+    },
+    "weapon:fork_kite": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_FOUR"
+    },
+    "weapon:fork_knightcandy": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_FIVE"
+    },
+    "weapon:fork_lunarphase": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_FIVE"
+    },
+    "weapon:fork_motorcandy": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_TWO"
+    },
+    "weapon:fork_nakupeda": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_ONE"
+    },
+    "weapon:fork_nestbird": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_FOUR"
+    },
+    "weapon:fork_paperplane": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_TWO"
+    },
+    "weapon:fork_policerat": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_ONE"
+    },
+    "weapon:fork_prokaryon": {
+      "rarity": "B",
+      "group": "CHARACTER_GROUP_TYPE_THREE"
+    },
+    "weapon:fork_rose": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_TWO"
+    },
+    "weapon:fork_thiefcandy": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_FOUR"
+    },
+    "weapon:fork_tigertally": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_THREE"
+    },
+    "weapon:fork_time": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_ONE"
+    },
+    "weapon:fork_whale": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_THREE"
+    },
+    "weapon:fork_appliance": {
+      "rarity": "B",
+      "group": "CHARACTER_GROUP_TYPE_TWO"
+    },
+    "weapon:fork_bopu": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_FOUR"
+    },
+    "weapon:fork_dustbin": {
+      "rarity": "B",
+      "group": "CHARACTER_GROUP_TYPE_FIVE"
+    },
+    "weapon:fork_elyms": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_ONE"
+    },
+    "weapon:fork_exe": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_THREE"
+    },
+    "weapon:fork_jiaojuan": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_TWO"
+    },
+    "weapon:fork_jingmotingyuan": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_FIVE"
+    },
+    "weapon:fork_koinobori": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_FIVE"
+    },
+    "weapon:fork_lingganzhongjiezhe": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_TWO"
+    },
+    "weapon:fork_mamen": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_FOUR"
+    },
+    "weapon:fork_mofeikesi": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_FOUR"
+    },
+    "weapon:fork_moon": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_THREE"
+    },
+    "weapon:fork_nonos": {
+      "rarity": "B",
+      "group": "CHARACTER_GROUP_TYPE_ONE"
+    },
+    "weapon:fork_oulaquantao": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_THREE"
+    },
+    "weapon:fork_prism": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_TWO"
+    },
+    "weapon:fork_rishi": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_ONE"
+    },
+    "weapon:fork_snowman": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_FIVE"
+    },
+    "weapon:fork_spider": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_FOUR"
+    },
+    "weapon:fork_tuansanlang": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_FIVE"
+    },
+    "weapon:fork_twinbirds": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_FOUR"
+    },
+    "weapon:fork_vine": {
+      "rarity": "B",
+      "group": "CHARACTER_GROUP_TYPE_FOUR"
+    },
+    "weapon:fork_worldrain": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_ONE"
+    },
+    "weapon:fork_wuhuakuang": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_ONE"
+    },
+    "weapon:fork_wushoutieyu": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_THREE"
+    },
+    "weapon:fork_yaodao": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_THREE"
+    },
+    "weapon:fork_yuren": {
+      "rarity": "A",
+      "group": "CHARACTER_GROUP_TYPE_FIVE"
+    }
   }
 }

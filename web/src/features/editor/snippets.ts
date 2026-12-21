@@ -7,7 +7,7 @@ export interface SearchItem {
   code: string;
 }
 import { tr } from '../../domain/locale';
-import { CATALOG, originalCatalog } from '../../domain/catalog';
+import { CATALOG, originalCatalog, weaponTraits } from '../../domain/catalog';
 
 const CONTEMPLATIVE_CAT_EQUIPMENT = 'chiz add weapon=fork_mamen refine=1 fons=1000000;';
 
@@ -53,39 +53,65 @@ export const CODE_SNIPPETS: Record<string, [string, string][]> = {
   ],
 };
 
-export function buildSearchItems(category: string, query = ''): SearchItem[] {
+export type GalleryFilters = Partial<Record<'rarity' | 'element' | 'role' | 'group', string[]>>;
+
+type GalleryTraits = { rarity: string; group: string; element?: string; role?: string };
+
+function matchesFilters(traits: GalleryTraits, filters: GalleryFilters) {
+  const matches = (key: keyof GalleryFilters) => {
+    const values = filters[key];
+    const value = traits[key];
+    return !values?.length || (value !== undefined && values.includes(value));
+  };
+  return matches('rarity') && matches('group') && matches('element') && matches('role');
+}
+
+export function hasGalleryMatches(category: 'characters' | 'weapons', filters: GalleryFilters) {
+  const entries = category === 'characters' ? CATALOG.characters : Object.values(weaponTraits);
+  return entries.some((entry) => matchesFilters(entry, filters));
+}
+
+export function buildSearchItems(
+  category: string,
+  query = '',
+  filters: GalleryFilters = {},
+): SearchItem[] {
   const q = query.toLowerCase();
   let items: SearchItem[] = [];
 
   if (category === 'characters') {
-    items = CATALOG.characters.map((c) => ({
-      name: c.name,
-      original: originalCatalog.characters.find((x) => x.id === c.id)?.name,
-      description: `${tr(c.element)} · ${c.slug}`,
-      id: c.slug,
-      category,
-      code: `${c.slug} char lvl=80/80 awakening=0 talent=8,8,8 qte=8;`,
-    }));
+    items = CATALOG.characters
+      .filter((c) => matchesFilters(c, filters))
+      .map((c) => ({
+        name: c.name,
+        original: originalCatalog.characters.find((x) => x.id === c.id)?.name,
+        description: `${tr(c.element)} · ${c.slug}`,
+        id: c.slug,
+        category,
+        code: `${c.slug} char lvl=80/80 awakening=0 talent=8,8,8 qte=8;`,
+      }));
   } else if (category === 'weapons' || category === 'cartridges') {
     const source = category === 'weapons' ? CATALOG.weapons : CATALOG.sets;
-    items = Object.entries(source).map(([id, name]) => {
-      const scriptId =
-        category === 'weapons'
-          ? id.slice('weapon:'.length)
-          : originalCatalog.sets[id].toLowerCase().replace(/[^a-z0-9]/g, '');
-      const equipment =
-        category === 'weapons' ? `weapon=${scriptId} refine=5` : `cartridge=${scriptId} count=4`;
-      const code =
-        id === 'weapon:fork_mamen' ? CONTEMPLATIVE_CAT_EQUIPMENT : `mint add ${equipment};`;
-      return {
-        name,
-        original: originalCatalog.weapons[id] ?? originalCatalog.sets[id],
-        id,
-        category,
-        description: scriptId,
-        code,
-      };
-    });
+    items = Object.entries(source)
+      .filter(([id]) => category !== 'weapons' || matchesFilters(weaponTraits[id], filters))
+      .map(([id, name]) => {
+        const scriptId =
+          category === 'weapons'
+            ? id.slice('weapon:'.length)
+            : originalCatalog.sets[id].toLowerCase().replace(/[^a-z0-9]/g, '');
+        const equipment =
+          category === 'weapons' ? `weapon=${scriptId} refine=5` : `cartridge=${scriptId} count=4`;
+        const code =
+          id === 'weapon:fork_mamen' ? CONTEMPLATIVE_CAT_EQUIPMENT : `mint add ${equipment};`;
+        return {
+          name,
+          original: originalCatalog.weapons[id] ?? originalCatalog.sets[id],
+          id,
+          category,
+          description: scriptId,
+          code,
+        };
+      });
   } else {
     items = (CODE_SNIPPETS[category] || []).map(([name, code]) => ({
       name: tr(name),
@@ -95,11 +121,11 @@ export function buildSearchItems(category: string, query = ''): SearchItem[] {
     }));
   }
 
-  const matches = items.filter((x) =>
+  const results = items.filter((x) =>
     [x.name, x.original, x.description, x.id].join(' ').toLowerCase().includes(q),
   );
   if (category === 'characters' || category === 'weapons' || category === 'cartridges') {
-    matches.sort((a, b) => a.name.localeCompare(b.name));
+    results.sort((a, b) => a.name.localeCompare(b.name));
   }
-  return matches;
+  return results;
 }
