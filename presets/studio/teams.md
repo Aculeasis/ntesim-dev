@@ -83,6 +83,37 @@ resistance ignore, Lost Radiance's DEF ignore and Shadow Creed's ATK belong to
 their wearer. Two Diabolos damage dealers do not duplicate a shared party buff.
 Speedy Hedgehog supplies the shared ATK effect and has one assigned owner.
 
+## Writing Team list rotations
+
+Write a rotation a skilled player can learn and repeat. Keep the swap order
+predictable. Prefer a fixed opener followed by one repeating loop or alternating
+loops. Allow local decisions such as filling Cycle with Normals or using an
+Ultimate every other round. Keep extra branches only where the team needs them.
+
+### Player cues and timing
+
+- **On field** — use Skill and Ultimate readiness, cooldowns, energy, Cycle,
+  visible stacks and form timers. Gauge thresholds can approximate practiced inputs.
+- **Off field** — prefer a planned swap, then check the incoming character's
+  Skill. Use Cycle, QTE and Ultimate indicators when needed. Assume the Ultimate
+  indicator means enough energy and no cooldown. Use other resources sparingly
+  and only when visible. Never read or predict hidden cooldowns or resource values.
+- **Timing** — never schedule inputs by the simulation clock or hidden timers.
+  Avoid precisely timed swaps. Fill gaps with Normals when useful or take one
+  deliberate pause. Skip micro-wait loops such as `wait(20ms)`. Waiting for a
+  visible cooldown or stack count is fine. Shinku can check Menacing Gaze every
+  100 ms until six stacks because attacking interrupts buildup.
+
+### From DPS search to a playable script
+
+1. Use the full DSL to find the best rotation you can for the same builds.
+2. Run [`flatten-script --compact`](../../docs/RUNBOOK.md#concrete-rotation-scripts)
+   on several seeds. Compare visits and turn recurring sequences into loops.
+3. Compare mean DPS on matching seeds under the [shared profile](#shared-profile).
+   Aim as high as possible, ideally within 5% of the best result found. Treat
+   this as a team-specific guideline. Check that small input delays and longer
+   fights preserve the rotation. Avoid special finishers tied to the cutoff.
+
 ## Composition and rotation choices
 
 The [manifest](index.json) selects the default and available teams. Read the corresponding script for the roster, selected nodes, equipment and inputs. Keep each script's allocation comments beside its build. Preserve the separate S5 control. For [saved scores and refresh](../../docs/DEVELOPMENT.md#studio-team-list-generation), use the recorded source and engine identities. Editing a script does not refresh its score.

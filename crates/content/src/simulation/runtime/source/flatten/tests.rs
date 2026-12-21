@@ -497,3 +497,45 @@ fn flatten_keeps_zero_time_mutations_and_unreached_input_models() {
         assert!(flattened.verification.success, "{rotation}");
     }
 }
+
+#[test]
+fn flatten_compact_marks_opening_and_repeated_visits() {
+    let text = source(
+        "blackbird attack:3; repeat 2 {
+        mint attack:2; wait(2s); blackbird swap; wait(2s);
+    }",
+    );
+    let result = program(&text).flatten(42, false).unwrap();
+    let auto = result.compact(None).unwrap();
+    assert_eq!(
+        auto,
+        "Seed 42 · verified · rounds on mint\n\nOpening\n  blackbird    N3\n\nRound 1\n  mint         N2 wait(2s)\n  blackbird    wait(2s)\n\nRound 2\n  mint         N2 wait(2s)\n  blackbird    wait(2s)\n"
+    );
+    let manual = result.compact(Some("blackbird")).unwrap();
+    assert!(manual.contains("N2 wait(2s)\n\nRound 1\n  blackbird"));
+    assert!(result.compact(Some("shinku")).is_err());
+}
+
+#[test]
+fn flatten_compact_preserves_timing_parameters_and_empty_visits() {
+    let text = source(
+        "set blackbird.res.cycle=0; blackbird attack; blackbird attack[hold=200ms];
+        wait(100ms); wait(200ms); delay(1ms); blackbird skill; mint swap;",
+    );
+    let result = program(&text).flatten(42, true).unwrap();
+    let view = result.compact(None).unwrap();
+    assert!(view.contains("\nRotation\n"), "{view}");
+    assert!(
+        view.contains("set blackbird.res.cycle = 0 N N[hold=200ms] wait(300ms) delay(1ms) E"),
+        "{view}"
+    );
+    assert!(view.ends_with("mint         swap\n"), "{view}");
+}
+
+#[test]
+fn flatten_compact_counts_repeated_button_sequences() {
+    let mut buttons = vec!["Q", "N", "N", "N", "E", "N", "E", "N", "E", "N", "Q", "Q"];
+    let mut tokens = Vec::new();
+    compact::flush_buttons(&mut buttons, &mut tokens);
+    assert_eq!(tokens, ["Q", "N3", "(E N)×3", "Q2"]);
+}

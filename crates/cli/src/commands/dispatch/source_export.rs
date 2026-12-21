@@ -53,12 +53,15 @@ pub(super) fn dispatch(command: &CliCommand) -> Result<Option<(Value, bool)>, St
         CliCommand::FlattenScript {
             source,
             output,
+            compact,
+            round_start,
             seed,
             no_timing_comments,
         } => {
-            if Path::new(output)
-                .try_exists()
-                .map_err(|e| format!("{output}: {e}"))?
+            if let Some(output) = output
+                && Path::new(output)
+                    .try_exists()
+                    .map_err(|e| format!("{output}: {e}"))?
             {
                 return Err(format!("{output}: destination already exists"));
             }
@@ -82,16 +85,20 @@ pub(super) fn dispatch(command: &CliCommand) -> Result<Option<(Value, bool)>, St
             let flattened = program.flatten(seed, !no_timing_comments)?;
             let complete =
                 flattened.verification.success && flattened.verification.execution_completed;
-            OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(output)
-                .and_then(|mut file| file.write_all(flattened.source.as_bytes()))
-                .map_err(|e| format!("{output}: {e}"))?;
-            Ok(Some((
-                serde_json::to_value(flattened.verification).map_err(|e| e.to_string())?,
-                complete,
-            )))
+            let report = if *compact {
+                Value::String(flattened.compact(round_start.as_deref())?)
+            } else {
+                serde_json::to_value(flattened.verification).map_err(|e| e.to_string())?
+            };
+            if let Some(output) = output {
+                OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(output)
+                    .and_then(|mut file| file.write_all(flattened.source.as_bytes()))
+                    .map_err(|e| format!("{output}: {e}"))?;
+            }
+            Ok(Some((report, complete)))
         }
         CliCommand::ExportScript { source, output } => {
             let source = read_bounded_utf8(source, MAX_SOURCE_BYTES)?;

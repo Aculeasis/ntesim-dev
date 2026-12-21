@@ -5,6 +5,7 @@ use crate::simulation::{GameActorParryEvent, GameDashDirection};
 use serde::Serialize;
 use std::{collections::BTreeMap, fmt::Write};
 
+mod compact;
 mod setup;
 mod verification;
 use verification::verify;
@@ -13,6 +14,8 @@ use verification::verify;
 pub struct FlattenedScript {
     pub source: String,
     pub verification: FlattenVerification,
+    initial_actor: String,
+    steps: Vec<Step>,
 }
 
 #[derive(Debug, Serialize)]
@@ -40,9 +43,34 @@ struct Step {
 }
 
 enum ConcreteInput {
+    Action {
+        actor: String,
+        button: String,
+        params: Vec<Parameter>,
+    },
     Text(String),
     Wait(u64),
     WaitUntil(u64),
+}
+
+enum Parameter {
+    Text(String),
+    Time(&'static str, u64),
+}
+
+fn parameters(params: &[Parameter], time: impl Fn(u64) -> String) -> String {
+    let mut text = String::new();
+    for (index, param) in params.iter().enumerate() {
+        text.push(if index == 0 { '[' } else { ',' });
+        match param {
+            Parameter::Text(value) => text.push_str(value),
+            Parameter::Time(key, us) => write!(text, "{key}={}", time(*us)).unwrap(),
+        }
+    }
+    if !text.is_empty() {
+        text.push(']');
+    }
+    text
 }
 
 fn duration(value_us: u64) -> String {
@@ -110,36 +138,40 @@ fn ratio(value: crate::formula::Ratio) -> String {
     }
 }
 
-fn action_text(
+fn concrete_action(
     program: &PreparedSourceScenario,
     execution: &SourceScenarioReport,
     actor: &str,
     action: &str,
     index: usize,
     after_us: Option<u64>,
-) -> Result<String, String> {
+) -> Result<ConcreteInput, String> {
+    use Parameter::{Text, Time};
     let request = &execution.request;
     let mut params = Vec::new();
     if let Some(target) = request.aim_targets.get(&index) {
-        params.push(format!("target=t{target}"));
+        params.push(Text(format!("target=t{target}")));
     }
     if let Some(offset) = after_us {
-        params.push(format!("after={offset}us"));
+        params.push(Time("after", offset));
     }
     if let Some(hold) = request.hold_inputs.get(&index) {
-        params.push(format!("hold={}us", hold.duration_us));
+        params.push(Time("hold", hold.duration_us));
         if hold.moving {
-            params.push("moving=true".into());
+            params.push(Text("moving=true".into()));
         }
         if let Some(stocks) = hold.reserved_stocks {
-            params.push(format!("stocks={stocks}"));
+            params.push(Text(format!("stocks={stocks}")));
         }
     }
     if request.approach_inputs.contains(&index) {
-        params.push("approach=true".into());
+        params.push(Text("approach=true".into()));
     }
     if let Some(direction) = request.dash_directions.get(&index) {
-        params.push(format!("back={}", *direction == GameDashDirection::Back));
+        params.push(Text(format!(
+            "back={}",
+            *direction == GameDashDirection::Back
+        )));
     }
     if matches!(
         request.actions[index],
@@ -148,23 +180,29 @@ fn action_text(
             ..
         }
     ) {
-        params.push("critical=true".into());
+        params.push(Text("critical=true".into()));
     }
     if request.parry_events.iter().any(|event| {
         matches!(
             event, GameActorParryEvent::AfterAction { command_index } if *command_index == index
         )
     }) {
-        params.push("parry=true".into());
+        params.push(Text("parry=true".into()));
     }
     if let Some(plunge) = request.plunge_inputs.get(&index) {
-        params.push(format!("airtime={}us", plunge.landing_delay_us));
-        params.push(format!("height_bonus%={}", ratio(plunge.height_bonus)));
+        params.push(Time("airtime", plunge.landing_delay_us));
+        params.push(Text(format!(
+            "height_bonus%={}",
+            ratio(plunge.height_bonus)
+        )));
     }
     if let Some(branch) = request.branch_inputs.get(&index) {
-        params.push(format!("launchable={}", branch.can_be_launched));
-        params.push(format!("landing={}us", branch.landing_delay_us));
-        params.push(format!("height_bonus%={}", ratio(branch.height_bonus)));
+        params.push(Text(format!("launchable={}", branch.can_be_launched)));
+        params.push(Time("landing", branch.landing_delay_us));
+        params.push(Text(format!(
+            "height_bonus%={}",
+            ratio(branch.height_bonus)
+        )));
     }
     if let Some(sync) = request.linko_sync_inputs.get(&index) {
         let names = sync
@@ -176,17 +214,16 @@ fn action_text(
             })
             .collect::<Vec<_>>()
             .join(",");
-        params.push(format!(
+        params.push(Text(format!(
             "sync={}",
             serde_json::to_string(&names).map_err(|e| e.to_string())?
-        ));
+        )));
     }
-    let params = if params.is_empty() {
-        String::new()
-    } else {
-        format!("[{}]", params.join(","))
-    };
-    Ok(format!("{actor} {action}{params};"))
+    Ok(ConcreteInput::Action {
+        actor: actor.into(),
+        button: action.into(),
+        params,
+    })
 }
 
 fn plan(
@@ -231,14 +268,14 @@ fn plan(
                 {
                     let time = execution.request.actions[first].timestamp_us();
                     push(
-                        ConcreteInput::Text(action_text(
+                        concrete_action(
                             program,
                             execution,
                             actor,
                             "swap",
                             first,
                             occurrence.after_us,
-                        )?),
+                        )?,
                         time,
                         Some(time),
                     );
@@ -260,7 +297,7 @@ fn plan(
                 // Several native stages of a held opener still belong to one
                 // public press. The final stage carries its concrete parameters.
                 push(
-                    ConcreteInput::Text(action_text(
+                    concrete_action(
                         program,
                         execution,
                         actor,
@@ -271,7 +308,7 @@ fn plan(
                         } else {
                             None
                         },
-                    )?),
+                    )?,
                     time,
                     Some(time),
                 );
@@ -376,6 +413,15 @@ fn render(setup: &str, steps: &[Step], timing_comments: bool) -> Result<String, 
             writeln!(text, "delay({});", duration(step.delay_us)).unwrap();
         }
         match &step.input {
+            ConcreteInput::Action {
+                actor,
+                button,
+                params,
+            } => writeln!(
+                text,
+                "{actor} {button}{};",
+                parameters(params, |us| format!("{us}us"))
+            ),
             ConcreteInput::Text(input) => writeln!(text, "{input}"),
             ConcreteInput::Wait(value) => writeln!(text, "wait({});", duration(*value)),
             ConcreteInput::WaitUntil(value) => writeln!(text, "wait_until({});", duration(*value)),
@@ -497,6 +543,10 @@ impl PreparedSourceScenario {
                 commands: original.request.actions.len(),
             },
             source,
+            initial_actor: self.config.actors[self.config.active_actor_index]
+                .name
+                .clone(),
+            steps,
         })
     }
 }

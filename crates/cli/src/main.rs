@@ -13,6 +13,10 @@ use std::{
 };
 
 fn write_report(writer: &mut impl Write, value: &Value) -> io::Result<()> {
+    // Compact rotation reports are already formatted for the terminal.
+    if let Value::String(text) = value {
+        return writer.write_all(text.as_bytes());
+    }
     serde_json::to_writer_pretty(&mut *writer, value)?;
     writer.write_all(b"\n")
 }
@@ -45,7 +49,7 @@ fn main() -> ExitCode {
                 return ExitCode::from(1);
             }
             if let Err(error) = write_report(&mut io::stdout().lock(), &value) {
-                let _ = writeln!(io::stderr().lock(), "failed to write JSON report: {error}");
+                let _ = writeln!(io::stderr().lock(), "failed to write report: {error}");
                 return ExitCode::from(1);
             }
             if valid {

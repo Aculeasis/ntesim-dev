@@ -14,7 +14,7 @@ target/debug/ntesim run-compiled-script target/program.json
 
 [Inspection](../openspec/specs/script-inspection/reference.md) returns the ordered party, static stats and initial resources without running the rotation. Validation returns diagnostics. Pass the entire successful UTF-8 compile response to `run-compiled-script`. See [native examples](../presets/native/README.md) and [calibration](NATIVE_BASELINES.md).
 
-The CLI writes JSON to stdout. Exit 0 means the command succeeded, 2 preserves a failed or incomplete result, and 1 signals an input, engine or I/O error. Check report quality separately. See `--help` and [command definitions](../crates/cli/src/commands/definition.rs).
+The CLI writes JSON to stdout by default. Exit 0 means the command succeeded, 2 preserves a failed or incomplete result, and 1 signals an input, engine or I/O error. Check report quality separately. See `--help` and [command definitions](../crates/cli/src/commands/definition.rs).
 
 ### Cancellation and resume
 
@@ -62,6 +62,23 @@ target/debug/ntesim run-script cache/live-control-linear.nte
 `flatten-script SOURCE OUTPUT [--seed SEED] [--no-timing-comments]` exports one concrete rotation without variables, branches or loops. Omission uses the authored seed; `--no-timing-comments` omits per-input time/source comments.
 
 The output is verified by a same-engine rerun matching commands, timing, RNG, final state and termination. Existing files are refused; both scripts are limited to 4 MiB. Verified admission failures exit 2; other failed/incomplete runs or mismatches create no output.
+
+Use `--compact` to print the verified rotation as plain text. Omit the output
+path for a preview or supply it to also save the standalone script.
+
+```sh
+target/debug/ntesim flatten-script presets/studio/shinku-elyms.nte --compact --round-start elyms
+```
+
+Each row covers one character visit. `N3` means three Normal presses,
+`E` a Skill and `Q` an Ultimate. `(E N)×4` repeats the pair four times.
+Parameters and waits remain visible. A delay before `swap` applies to the
+switch and can come from timing alignment during export.
+
+By default the first switch that recurs at the same source location starts
+each round. Earlier inputs form the opening. With no repeated switch the
+view shows a single rotation. Use `--round-start ACTOR` to start a round on
+every switch to that character. The last round can end mid-sequence.
 
 ### Search and checkpoints
 

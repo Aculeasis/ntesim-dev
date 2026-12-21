@@ -24,6 +24,8 @@ The curated scripts use 1,000 iterations, 120 relative seconds, `swap_delay=200m
 level-80 characters and Arcs, purchased talents 8/8/8 and fifteen useful console
 substat lines per character. Each `.nte` file contains the complete build and
 continuing rotation. Loading it never starts a simulation.
+Follow the [rotation guidelines](teams.md#writing-team-list-rotations)
+when writing or revising a team.
 [Builds, rotations, investment exceptions and model limits](teams.md) explain
 their exact conditions and dated sources.
 

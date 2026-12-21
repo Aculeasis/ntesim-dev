@@ -521,3 +521,46 @@ fn cli_runs_continuing_raging_flames_source_through_native_aggregation() {
         serde_json::json!("4/1")
     );
 }
+
+#[test]
+fn cli_flatten_compact_prints_text_and_optionally_exports() {
+    let directory = workspace("compact");
+    let input = directory.join("team.nte");
+    let output = directory.join("rotation.nte");
+    let script = "options stop=victory seed=71;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        target hp=100000000 def=0 resist%=0; active mint; mint attack:2;";
+    std::fs::write(&input, script).unwrap();
+    let run = |flags: &[&str]| {
+        let mut args = vec!["flatten-script".into(), input.to_str().unwrap().into()];
+        args.extend(flags.iter().map(|arg| arg.to_string()));
+        execute(&args)
+    };
+    let path = output.to_str().unwrap();
+    assert!(run(&[]).is_err());
+    assert!(run(&[path, "--round-start=mint"]).is_err());
+    assert!(run(&[path, "--compact", "--round-start=missing"]).is_err());
+    assert!(!output.exists());
+    let (view, complete) = run(&["--compact", "--seed=3"]).unwrap();
+    assert!(complete);
+    let mut bytes = Vec::new();
+    crate::write_report(&mut bytes, &view).unwrap();
+    assert_eq!(
+        String::from_utf8(bytes).unwrap(),
+        "Seed 3 · verified\n\nRotation\n  mint         N2\n"
+    );
+    assert_eq!(
+        run(&[path, "--compact", "--seed=3", "--no-timing-comments"])
+            .unwrap()
+            .0,
+        view
+    );
+    let exported = std::fs::read_to_string(&output).unwrap();
+    assert!(exported.contains("options seed=3") && !exported.contains("# at="));
+    assert!(run(&[path, "--compact"]).is_err());
+
+    std::fs::write(&input, script.replace("attack:2", "burst")).unwrap();
+    let (failed, complete) = run(&["--compact"]).unwrap();
+    assert!(!complete);
+    assert!(failed.as_str().unwrap().contains("verified rejection"));
+}

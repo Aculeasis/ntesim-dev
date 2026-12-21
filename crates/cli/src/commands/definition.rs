@@ -118,8 +118,15 @@ pub(crate) enum CliCommand {
     FlattenScript {
         #[arg(value_name = "source")]
         source: String,
-        #[arg(value_name = "output")]
-        output: String,
+        /// New standalone NTE file (optional with --compact)
+        #[arg(value_name = "output", required_unless_present = "compact")]
+        output: Option<String>,
+        /// Print verified character visits and button sequences as text instead of JSON
+        #[arg(long)]
+        compact: bool,
+        /// Start a round on every switch to this character (defaults to the first recurring swap)
+        #[arg(long, requires = "compact", value_name = "ACTOR")]
+        round_start: Option<String>,
         /// Override the authored seed (nonnegative safe integer)
         #[arg(long, allow_negative_numbers = true, value_name = "SEED")]
         seed: Option<String>,
