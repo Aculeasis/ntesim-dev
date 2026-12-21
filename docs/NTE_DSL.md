@@ -66,6 +66,7 @@ options duration=120 iteration=1000 seed=42 input_delay=20ms swap_delay=60ms;
 
 | Field | Default | Meaning |
 | --- | --- | --- |
+| `strict` | `true` | Set `false` to [wait or skip with warnings](#when-an-input-fails) on supported blocks. |
 | `stop` | `time` | In `time` mode, [ending the rotation early](#ending-a-run) fails if targets survive. Use `victory` to finish at target defeat or rotation end. |
 | `duration` | Required for `time` | Positive relative combat time. Defeating all targets can end a run earlier. |
 | `iteration` | `1000` | Positive whole number of trials in Studio. The CLI command `run-script` runs one trial with the script's seed. |
@@ -275,8 +276,8 @@ In aim mode each `attack` fires one aimed shot. Another `special`, a successful 
 
 - `active mint;` chooses the starting character without triggering a switch. Requesting an action from an off-field character switches to them first.
 - A character must spend 900 ms of [absolute time](#combat-clocks) off field before returning. Cinematics and Time Stop count toward this cooldown. Lacrimosa must also finish any copied transformation. Other ready characters can enter as soon as the current action allows switching.
-- Both explicit and implicit switches check the incoming character at the press, after `swap_delay`. An early return stops the run. Use `delay(...)` before the switch to adjust its timing.
-- An explicit `swap` to the character already on field stops the run with an error at the attempted press. To switch only when needed, use `if !.mint.onfield { mint swap; }`. To let time pass, use `wait(200ms);` with the desired duration.
+- Both explicit and implicit switches check the incoming character at the press, after `swap_delay`. In strict mode an early return stops the run. Use `delay(...)` before the switch to adjust its timing.
+- In strict mode an explicit `swap` to the character already on field stops the run with an error at the attempted press. To switch only when needed, use `if !.mint.onfield { mint swap; }`. To let time pass, use `wait(200ms);` with the desired duration.
 - A qualifying switch automatically triggers a Support Skill. Use `.mint.support.ready` to check for it. An explicit `swap` makes it possible to evaluate the new state before choosing the next input.
 - The simulator skips the automatic Normal that can occur in game when switching mid-animation. Use `daffodil swap; daffodil attack;` to request a hit during a gap in the rotation.
 - `target=t1` takes a bare dummy ID. An explicit ID stays selected and must exist even in an unused branch. Area attacks can still hit other eligible targets.
@@ -372,7 +373,17 @@ Use a nonnegative duration with microsecond precision. An exact press replaces `
 
 ### When an input fails
 
-The simulator checks the actual input after any switch, delay and same-time events. Insufficient energy, an active cooldown or a blocked transition stops the run at that input. The diagnostic identifies the attempted input and its absolute combat time. If the relative clock differs, it shows both times. Cooldown and recovery errors show the remaining seconds. Energy and stamina errors show the available amount, cost and shortfall. The simulator never retries the input automatically. Use a [readiness check](#live-fields) to choose an alternative, or an explicit wait when you know what needs to happen. Unsupported combinations and missing inputs for damage effects also produce diagnostics. Failed or incomplete runs cannot contribute to a successful comparison.
+The simulator checks the actual input after any switch, delay and same-time events. By default, insufficient energy, an active cooldown or a blocked transition stops the run at that input. The diagnostic identifies the attempted input and its absolute combat time. If the relative clock differs, it shows both times. Cooldown and recovery errors show the remaining seconds. Energy and stamina errors show the available amount, cost and shortfall. Strict mode never retries the input automatically. Use a [readiness check](#live-fields) to choose an alternative, or an explicit wait when you know what needs to happen. Unsupported combinations and missing inputs for damage effects also produce diagnostics. Failed or incomplete runs cannot contribute to a successful comparison.
+
+Set **Blocked actions** to **Relaxed** in Studio or write `options duration=120 strict=false;` in the script. The setting travels with the script. For ordinary live presses the simulator records a warning and applies these rules.
+
+- Wait for Skill, Ultimate, dodge and swap cooldowns, known recovery and switch restrictions, timed stock refills and predictable stamina recovery. Recheck the input against live state after waiting. Time, pending hits and effects advance normally. Configured input delays apply once.
+- Wait for energy if passive recovery or pending combat events can fund the action. Otherwise skip it. The Ultimate gauge includes Hotori's Timepiece for both Skill and Ultimate and Shinku's Defiant Spirit for her initial Ultimate.
+- Skip redundant swaps, unavailable permissions, exhausted stance limits and shortages without a known recovery. Examples include Blackbird's expired Skill permission and Shinku's missing Fading Reason. A rejected press spends nothing. An already completed switch stays in effect.
+
+Exact `after` presses, unsupported actions, invalid parameters, execution limits and [early rotation endings](#ending-a-run) keep their normal error rules. Make sure a loop can still advance time if every attempted action is skipped.
+
+Expand the yellow strip below progress to inspect affected trials, waiting time, skipped inputs and up to five source lines per character and cause. The averages at the top include all completed trials. Each character's wait average covers affected trials only. Replay shows individual attempts in the event log.
 
 ## Time and waiting
 
@@ -489,7 +500,7 @@ Append the field pattern to the character ID. For Akane Rin, for example, `.akan
 
 - Elyms's `connection` is 0 for Weak, 1 for Medium and 2 for Strong. `optical_illusion` and `consumed_stacks` range from 0 to 4, `on_the_line` from 0 to 6.
 - Exe's `frames` and `rating` are exact points. `echoes` counts live Digital Echoes.
-- Hotori's Katana finisher is Normal input 6. Check `.hotori.time_stop.active` between presses to avoid continuing the chain after Time Stop ends. A switch attempted while it is prohibited fails immediately.
+- Hotori's Katana finisher is Normal input 6. Check `.hotori.time_stop.active` between presses to avoid continuing the chain after Time Stop ends. In strict mode a switch attempted while it is prohibited fails immediately.
 - `.mint.riposte_guard.active` tracks the Skill reset timer, separate from the opportunity to perform a Riposte.
 - `out_of_combat` tracks combat transitions independently of `onfield`.
 - For permanent effects such as Zankou's Hunt with awakening 1, use the state flag to test whether the effect is active.

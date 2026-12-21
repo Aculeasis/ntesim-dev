@@ -116,7 +116,9 @@ impl PreparedExecution {
                     command_index,
                     old_actor,
                     crate::simulation::rejection::AdmissionFailure {
-                        reason: crate::simulation::GameAdmissionReason::Other {
+                        reason: crate::simulation::GameAdmissionReason::RotationBlock {
+                            category: crate::simulation::RotationWarningKind::RedundantSwap,
+                            until_us: None,
                             message: message.into(),
                         },
                         message: message.into(),

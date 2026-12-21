@@ -115,7 +115,9 @@ pub(crate) fn failure(
     (power < u32::from(stage)).then(|| {
         let message = format!("Hathor Cyclone stage{stage} requires{stage} Power; current{power}");
         crate::simulation::rejection::AdmissionFailure {
-            reason: crate::simulation::GameAdmissionReason::Other {
+            reason: crate::simulation::GameAdmissionReason::RotationBlock {
+                category: crate::simulation::RotationWarningKind::InsufficientResources,
+                until_us: None,
                 message: message.clone(),
             },
             message,

@@ -363,44 +363,52 @@ pub(crate) fn resource_admission_failure(
         Ok(timepiece) => timepiece,
         Err(message) => return Some(rejection(message)),
     };
-    if ability == "GA_Jin_Skill" {
-        if timepiece.mode_busy(now_us) {
-            return Some(rejection(
-                "Present Replay cannot be admitted during World's Tide".into(),
-            ));
+    use crate::simulation::{RotationWarningKind as Kind, rejection::AdmissionFailure};
+    let skill = ability == "GA_Jin_Skill";
+    if timepiece.mode_busy(now_us) || timepiece.rewinding(now_us) {
+        let reason = match (skill, timepiece.mode_busy(now_us)) {
+            (true, true) => "Present Replay cannot be admitted during World's Tide",
+            (true, false) => "Present Replay cannot be admitted while its rewind is active",
+            (false, true) => "World's Tide cannot be admitted during an active Time Stop",
+            (false, false) => "World's Tide cannot be admitted while Present Replay rewinds",
+        };
+        let until = timepiece
+            .mode
+            .as_ref()
+            .map(|mode| mode.end_us)
+            .or(timepiece.rewind_until_us);
+        return Some(AdmissionFailure::rotation_block(
+            if skill {
+                Kind::SkillUnavailable
+            } else {
+                Kind::UltimateCooldown
+            },
+            until,
+            reason,
+        ));
+    }
+    let current = timepiece.pool.current();
+    let cost = if skill { SKILL_COST } else { BURST_COST };
+    match current.try_cmp(cost) {
+        Ok(order) if (skill && order.is_gt()) || (!skill && order.is_eq()) => None,
+        Ok(_) => {
+            let requirement = if skill {
+                "Present Replay requires more than 60 Timepiece"
+            } else {
+                "World's Tide requires exactly 120 Timepiece"
+            };
+            let deadline = match timepiece.energy_threshold_us(now_us, ability_cost(ability)) {
+                Ok(Some(at)) if at == now_us && skill => now_us.checked_add(1),
+                Ok(at) => at,
+                Err(message) => return Some(rejection(message)),
+            };
+            Some(AdmissionFailure::rotation_block(
+                Kind::InsufficientEnergy,
+                deadline,
+                format!("{requirement}; available {}", current.to_f64()),
+            ))
         }
-        if timepiece.rewinding(now_us) {
-            return Some(rejection(
-                "Present Replay cannot be admitted while its rewind is active".into(),
-            ));
-        }
-        match timepiece.pool.current().try_cmp(SKILL_COST) {
-            Ok(ordering) if ordering.is_gt() => None,
-            Ok(_) => Some(rejection(format!(
-                "Present Replay requires more than 60 Timepiece; available {}",
-                timepiece.pool.current().to_f64()
-            ))),
-            Err(message) => Some(rejection(String::from(message))),
-        }
-    } else {
-        if timepiece.mode_busy(now_us) {
-            return Some(rejection(
-                "World's Tide cannot be admitted during an active Time Stop".into(),
-            ));
-        }
-        if timepiece.rewinding(now_us) {
-            return Some(rejection(
-                "World's Tide cannot be admitted while Present Replay rewinds".into(),
-            ));
-        }
-        match timepiece.pool.current().try_cmp(BURST_COST) {
-            Ok(ordering) if ordering.is_eq() => None,
-            Ok(_) => Some(rejection(format!(
-                "World's Tide requires exactly 120 Timepiece; available {}",
-                timepiece.pool.current().to_f64()
-            ))),
-            Err(message) => Some(rejection(String::from(message))),
-        }
+        Err(message) => Some(rejection(String::from(message))),
     }
 }
 

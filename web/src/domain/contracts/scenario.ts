@@ -259,6 +259,7 @@ interface TimedActorEvent {
   actor_index: number;
 }
 export interface ScenarioRequest<Seed extends number | bigint = number> {
+  rotation_blocks?: Record<number, import('./report').RotationBlock>;
   clock_contract: typeof import('./clocks').CLOCK_CONTRACT;
   timer_policy: typeof import('./clocks').TIMER_POLICY;
   absolute_limit_us: number;

@@ -239,6 +239,10 @@ export function App() {
         <ShareLinkNotice feedback={share.feedback} onDismiss={share.dismiss} />
         {view !== 'compare' && (
           <RunFeedback
+            onReveal={(location) => {
+              show('config');
+              requestAnimationFrame(() => editor.current?.reveal(location));
+            }}
             run={run}
             recovery={recovery}
             config={config}

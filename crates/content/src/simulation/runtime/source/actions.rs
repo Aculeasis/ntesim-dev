@@ -156,7 +156,7 @@ impl Trial<'_> {
             let switch = descriptors
                 .get("swap")
                 .ok_or("Switch descriptor is missing.")?;
-            self.admit_descriptor(
+            let switched = self.admit_descriptor(
                 actor_index,
                 "swap",
                 switch,
@@ -180,7 +180,8 @@ impl Trial<'_> {
                     },
                 },
             )?;
-            if !self.execution.success
+            if !switched
+                || !self.execution.success
                 || !self.execution.execution_completed
                 || self.victory()
                 || self.time_completed()
@@ -205,7 +206,7 @@ impl Trial<'_> {
             )?
         {
             // Both native stages belong to the same press and source occurrence.
-            self.admit_descriptor(
+            let opened = self.admit_descriptor(
                 actor_index,
                 action,
                 descriptor,
@@ -220,7 +221,8 @@ impl Trial<'_> {
             )?;
             // An earlier exact button replaces the pending second stage.
             let now = self.execution.state.current_time_us;
-            if !self.execution.success
+            if !opened
+                || !self.execution.success
                 || !self.execution.execution_completed
                 || self.victory()
                 || self.time_completed()
@@ -252,11 +254,46 @@ impl Trial<'_> {
         actor: usize,
         name: &str,
         descriptor: &crate::build::PublicAction,
-        mut params: Parameters,
+        params: Parameters,
         continuation: ActionContinuation<'_, '_>,
-    ) -> Result<(), String> {
+    ) -> Result<bool, String> {
         let ActionContinuation { loc, next_input } = continuation;
+        loop {
+            self.attempt(actor, name, descriptor, &params, loc)?;
+            if self.execution.rejected_action.is_none() {
+                break;
+            }
+            match self.recover_block(actor, name, &params, loc)? {
+                super::warnings::Recovery::Retry => continue,
+                super::warnings::Recovery::Skip => return Ok(false),
+                super::warnings::Recovery::Halt => {
+                    self.describe_rejection(actor, name, loc);
+                    return Ok(false);
+                }
+            }
+        }
+        let context = self.begin_time_context(
+            crate::simulation::GameTimeContextKind::Action {
+                command_index: self.request.actions.len() - 1,
+            },
+            loc,
+        );
+        let result = self.advance_to_followup(actor, next_input);
+        self.end_time_context(context);
+        result?;
+        Ok(true)
+    }
+
+    fn attempt(
+        &mut self,
+        actor: usize,
+        name: &str,
+        descriptor: &crate::build::PublicAction,
+        params: &Parameters,
+        loc: &SourceLocation,
+    ) -> Result<(), String> {
         self.command_budget()?;
+        let mut params = params.clone();
         // Resolve after input delay and before descriptor lookup. Replay already
         // represents an omitted aim at the first dummy with an absent map entry.
         if params.target.is_none() {
@@ -358,20 +395,7 @@ impl Trial<'_> {
             seq: self.execution.seq,
             data: event,
         });
-        self.advance(now)?;
-        if self.execution.rejected_action.is_some() {
-            self.describe_rejection(actor, name, loc);
-            return Ok(());
-        }
-        let context = self.begin_time_context(
-            crate::simulation::GameTimeContextKind::Action {
-                command_index: index,
-            },
-            loc,
-        );
-        let result = self.advance_to_followup(actor, next_input);
-        self.end_time_context(context);
-        result
+        self.advance(now)
     }
 }
 

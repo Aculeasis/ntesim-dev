@@ -46,7 +46,9 @@ pub(super) fn plan(
     }
     if actor.cycle.current() < 100 {
         return Ok(SwitchPlan::Rejected(AdmissionFailure {
-            reason: crate::simulation::GameAdmissionReason::Other {
+            reason: crate::simulation::GameAdmissionReason::RotationBlock {
+                category: crate::simulation::RotationWarningKind::InsufficientResources,
+                until_us: None,
                 message: format!(
                     "INSUFFICIENT_CYCLE: Iroi requires 100 Cycle for sheep Support (available: {})",
                     actor.cycle.current()

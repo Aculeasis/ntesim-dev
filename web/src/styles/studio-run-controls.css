@@ -141,3 +141,128 @@ progress {
   margin-top: 10px;
   accent-color: var(--accent);
 }
+
+.run-warnings {
+  margin: -5px 0 5px;
+  color: #ffda80;
+  background: #3a3225;
+  border: 1px solid #806532;
+  border-radius: 5px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.warning-bar,
+.warning-bar button,
+.warning-lines,
+#rotation-warnings header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.warning-bar {
+  padding: 2px 10px;
+  min-height: 30px;
+}
+
+.warning-bar > .stat-icon {
+  flex: 0 0 16px;
+  color: inherit;
+}
+
+.warning-bar button,
+.warning-lines button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: 3px 5px;
+  min-height: 24px;
+}
+
+.warning-bar button {
+  flex: 1;
+  padding-left: 0;
+  text-align: left;
+}
+
+.warning-text {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 14px;
+}
+
+.warning-text strong {
+  font-weight: 600;
+}
+
+.warning-bar button .stat-icon {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: inherit;
+  transition: transform 160ms ease;
+}
+
+.warning-bar button[aria-expanded='true'] .stat-icon {
+  transform: rotate(180deg);
+}
+
+.warning-lines button:hover,
+.warning-bar button:hover {
+  background: #ffda801a;
+}
+
+#rotation-warnings {
+  max-height: 42vh;
+  overflow-y: auto;
+  background: #27242a;
+  border-radius: 0 0 5px 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+#rotation-warnings section,
+.warning-summary {
+  border-top: 1px solid #ffda8030;
+  padding: 8px 12px;
+}
+
+#rotation-warnings header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.warning-actor {
+  display: grid;
+  grid-template-columns: minmax(100px, 16%) 1fr auto;
+  align-items: baseline;
+  padding: 5px 0 0 10px;
+  gap: 4px 10px;
+  color: #f0e9df;
+  overflow-wrap: anywhere;
+}
+
+.warning-actor small {
+  display: block;
+  color: #c9becd;
+  font-size: 12px;
+}
+
+.warning-lines {
+  gap: 1px;
+  font: 12px var(--mono);
+  color: #ffda80;
+}
+
+.warning-lines button {
+  text-decoration: underline;
+  text-decoration-color: #ffda8066;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 680px) {
+  .warning-actor {
+    grid-template-columns: 1fr;
+    padding-left: 0;
+  }
+}

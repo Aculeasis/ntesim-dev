@@ -133,6 +133,7 @@ pub fn observe_batch(trial: CompletedSourceTrial) -> Observation {
         actors.push(actor_metrics(damage, hits, energy, gross, effective));
     }
     Observation {
+        rotation_warnings: trial.rotation_warnings,
         quality: trial.quality,
         bucket_us: trial.bucket_us,
         sample: Measurements {
@@ -353,6 +354,7 @@ pub fn observe(
         sample.dps.absolute = None;
     }
     Ok(Observation {
+        rotation_warnings: report.rotation_warnings.clone(),
         quality: report.quality.clone(),
         bucket_us,
         sample,

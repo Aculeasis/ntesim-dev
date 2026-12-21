@@ -708,3 +708,20 @@ fn compact_groups_keep_seed_order_across_groups_and_abandon_an_unsafe_companion(
     }
     assert!(groups.next().is_none());
 }
+
+#[test]
+fn relaxed_energy_wait_requires_an_actual_scheduled_gain() {
+    for (initial, funded) in [(119, true), (0, false)] {
+        let program = delayed_attack(&format!(
+            "options stop=victory strict=false crit=fixed;
+            sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy={initial};
+            target hp=100000000 def=0 resist%=0; active sakiri;
+            sakiri attack; wait(0); sakiri burst; wait(1);"
+        ));
+        let result = program.run(42).unwrap();
+        assert!(result.report.success, "{:?}", result.diagnostic);
+        let block = &result.report.rotation_blocks[0];
+        assert_eq!(block.skipped, !funded);
+        assert_eq!(block.wait_us, if funded { 1_200_000 } else { 0 });
+    }
+}

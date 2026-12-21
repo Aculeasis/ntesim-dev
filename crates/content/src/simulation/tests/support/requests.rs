@@ -218,6 +218,7 @@ pub(crate) fn sample_s1_request() -> GameScenarioRequest {
         action_admission_order: Default::default(),
         action_timing: Default::default(),
         source_exhausted: false,
+        rotation_blocks: Default::default(),
         source_halt: None,
         input_time_contexts: Vec::new(),
         content_id: "ntesim-current".into(),

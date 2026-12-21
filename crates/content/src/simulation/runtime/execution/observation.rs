@@ -6,7 +6,7 @@ impl PreparedExecution {
     pub(super) fn observe_event(&mut self, request: &GameScenarioRequest) -> Result<(), String> {
         if self.batch.is_some() {
             self.observe_batch()?;
-        } else {
+        } else if !self.timeline.frames.is_empty() {
             self.timeline.observe(
                 &self.state,
                 request,
@@ -235,7 +235,16 @@ impl PreparedExecution {
             },
             trace: self.trace.into_events(),
             halt_diagnostic: self.halt_diagnostic,
-            rejected_action: self.rejected_action,
+            rotation_warnings: self.rotation_warnings,
+            rotation_blocks: request.rotation_blocks.values().cloned().collect(),
+            rejected_action: self.rejected_action.map(|mut rejected| {
+                // Keep the original strict admission diagnostic on the wire.
+                use crate::simulation::GameAdmissionReason;
+                if let GameAdmissionReason::RotationBlock { message, .. } = rejected.reason {
+                    rejected.reason = GameAdmissionReason::Other { message };
+                }
+                rejected
+            }),
             available_shield_hp,
             field_times,
             engine_version: ENGINE_VERSION.into(),

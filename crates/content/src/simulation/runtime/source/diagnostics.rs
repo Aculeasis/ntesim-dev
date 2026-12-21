@@ -52,7 +52,21 @@ impl Trial<'_> {
         // A rejected switch names the intended incoming actor in the script.
         let actor = &self.program.config.actors[actor].name;
         let clock = self.combat_time(rejected.time_us);
-        let detail = match rejected.reason {
+        let detail = self.rejection_detail();
+        self.diagnostic = Some(Diagnostic {
+            code: DiagnosticCode::Admission,
+            message: format!("{actor} {action} failed at {clock}. {detail}"),
+            loc: loc.clone(),
+        });
+    }
+
+    pub(super) fn rejection_detail(&self) -> String {
+        let rejected = self
+            .execution
+            .rejected_action
+            .as_ref()
+            .expect("rejected input");
+        match rejected.reason {
             GameAdmissionReason::Cooldown { until_us } => format!(
                 "On cooldown for another {}s.",
                 combat_seconds(until_us.saturating_sub(rejected.time_us))
@@ -87,12 +101,7 @@ impl Trial<'_> {
                 .halt_diagnostic
                 .clone()
                 .unwrap_or_else(|| "Input rejected.".into()),
-        };
-        self.diagnostic = Some(Diagnostic {
-            code: DiagnosticCode::Admission,
-            message: format!("{actor} {action} failed at {clock}. {detail}"),
-            loc: loc.clone(),
-        });
+        }
     }
 
     pub(super) fn retain_source_halt(&mut self) {

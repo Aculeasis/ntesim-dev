@@ -1,9 +1,27 @@
-use ntesim_content::simulation::GameEnergySource;
+use ntesim_content::simulation::{
+    ActorWarning, GameEnergySource, RotationWarning, RotationWarningKind,
+};
 use ntesim_contracts::{Quality, TimeBasisPair};
 use ntesim_research::trials::studio::{Observation, Sample};
 use std::collections::BTreeMap;
 
-const MAGIC: &[u8; 8] = b"NTEOBS3\0";
+const MAGIC: &[u8; 8] = b"NTEOBS4\0";
+const WARNING_KINDS: &[RotationWarningKind] = {
+    use RotationWarningKind::*;
+    &[
+        SkillCooldown,
+        UltimateCooldown,
+        SwapCooldown,
+        DodgeCooldown,
+        InsufficientEnergy,
+        InsufficientStamina,
+        InsufficientResources,
+        SkillUnavailable,
+        SwapRestricted,
+        RedundantSwap,
+        InputRecovery,
+    ]
+};
 const MAX_SAMPLE_BYTES: usize = 6 * 8 + 5 * (1 + 2 * 8);
 
 /// Encodes studio trial `Observation` slices into a compact binary framing with
@@ -143,6 +161,26 @@ fn encode_observation<'a>(
         write_u32(out, count);
     }
 
+    write_usize(out, obs.rotation_warnings.len())?;
+    for warning in &obs.rotation_warnings {
+        let kind = WARNING_KINDS
+            .iter()
+            .position(|k| *k == warning.category)
+            .ok_or("Unknown rotation warning type")?;
+        out.push(kind as u8);
+        write_usize(out, warning.actors.len())?;
+        for actor in &warning.actors {
+            write_usize(out, actor.actor_index)?;
+            write_u64(out, actor.wait_us);
+            write_u64(out, actor.skipped);
+            write_u32(out, interner.intern(&actor.example)?);
+            out.push(u8::from(actor.more_lines));
+            write_usize(out, actor.lines.len())?;
+            for &line in &actor.lines {
+                write_usize(out, line)?;
+            }
+        }
+    }
     write_usize(out, obs.field_times.len())?;
     for &pair in &obs.field_times {
         encode_pair(out, pair, write_u64);
@@ -226,6 +264,38 @@ fn decode_observation(
         reactions.insert(name, count);
     }
 
+    let mut rotation_warnings = Vec::new();
+    for _ in 0..reader.read_usize()? {
+        let category = *WARNING_KINDS
+            .get(usize::from(reader.read_u8()?))
+            .ok_or("Invalid rotation warning type")?;
+        let mut actors = Vec::new();
+        for _ in 0..reader.read_usize()? {
+            let actor_index = reader.read_usize()?;
+            let wait_us = reader.read_u64()?;
+            let skipped = reader.read_u64()?;
+            let example = read_interned(reader, strings)?;
+            let more_lines = reader.read_u8()? != 0;
+            let mut lines = Vec::new();
+            for _ in 0..reader.read_usize()? {
+                lines.push(reader.read_usize()?);
+            }
+            actors.push(ActorWarning {
+                actor_index,
+                wait_us,
+                skipped,
+                example,
+                more_lines,
+                lines,
+                affected_trials: 1,
+            });
+        }
+        rotation_warnings.push(RotationWarning {
+            category,
+            actors,
+            affected_trials: 1,
+        });
+    }
     let field_count = reader.read_usize()?;
     let mut field_times = Vec::with_capacity(field_count.min(64));
     for _ in 0..field_count {
@@ -245,6 +315,7 @@ fn decode_observation(
         targets,
         bins,
         reactions,
+        rotation_warnings,
         field_times,
     })
 }
@@ -544,6 +615,19 @@ mod tests {
                     u128::from(u64::MAX) + 12345,
                     u128::MAX,
                 ],
+                rotation_warnings: vec![ntesim_content::simulation::RotationWarning {
+                    category: ntesim_content::simulation::RotationWarningKind::InsufficientEnergy,
+                    affected_trials: 1,
+                    actors: vec![ntesim_content::simulation::ActorWarning {
+                        actor_index: 0,
+                        affected_trials: 1,
+                        skipped: 2,
+                        wait_us: 0,
+                        lines: vec![2, 3],
+                        more_lines: false,
+                        example: "Missing energy".into(),
+                    }],
+                }],
                 reactions: BTreeMap::from([("scorched".to_string(), 7)]),
                 field_times: vec![
                     TimeBasisPair::new(Some(5_000_000), Some(5_500_000)),
@@ -574,6 +658,7 @@ mod tests {
                 energy: BTreeMap::new(),
                 targets: vec![],
                 bins: vec![],
+                rotation_warnings: Vec::new(),
                 reactions: BTreeMap::new(),
                 field_times: vec![],
             },
@@ -582,6 +667,10 @@ mod tests {
         let encoded = encode(&observations).expect("encode");
         let decoded = decode(&encoded).expect("decode");
         assert_eq!(decoded.len(), observations.len());
+        assert_eq!(
+            decoded[0].rotation_warnings,
+            observations[0].rotation_warnings
+        );
         assert_eq!(decoded[0].quality, Quality::Confirmed);
         assert_eq!(decoded[1].quality, Quality::Synthetic);
         assert_eq!(decoded[0].bins, observations[0].bins);

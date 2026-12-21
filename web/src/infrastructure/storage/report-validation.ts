@@ -3,7 +3,8 @@ import type { StoredReport } from './files';
 // Validate the current bundle contract before any UI state is replaced. This
 // boundary does not infer successful observations or rebuild missing run data.
 import { sameObservation } from '../../domain/reports/identity';
-import type { ScenarioReport } from '../../domain/contracts/report';
+import type { RotationWarning, ScenarioReport } from '../../domain/contracts/report';
+import { validateRotationWarnings } from '../../domain/reports/rotation-warnings';
 import type { ScenarioRequest } from '../../domain/contracts/scenario';
 import { validateObservations } from '../../domain/reports/validation';
 import { CLOCK_CONTRACT, TIMER_POLICY, type TimeBasis } from '../../domain/contracts/clocks';
@@ -176,6 +177,11 @@ export function validateReportBundle(
   for (const hit of array(report.hit_receipts)) count(record(hit).metadata_id);
   validateStatistics(aggregate, metrics, samples);
   const actors = array(request.actors);
+  validateRotationWarnings(
+    aggregate.rotation_warnings as RotationWarning[] | undefined,
+    actors.length,
+    completed,
+  );
   if (array(party.actors).length !== actors.length || !array(request.targets).length)
     throw invalid();
   for (const [slot, actor] of array(party.actors).entries()) {

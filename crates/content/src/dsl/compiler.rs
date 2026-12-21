@@ -130,6 +130,7 @@ fn compile(
         .options
         .iter()
         .find(|option| match option.key.as_str() {
+            "strict" => !config.options.strict,
             "input_delay" => config.options.input_delay_us != 0,
             "swap_delay" => config.options.swap_delay_us != 0,
             _ => false,
@@ -221,6 +222,7 @@ pub(crate) fn scenario_request(config: &CompiledConfiguration) -> GameScenarioRe
         action_admission_order: Default::default(),
         action_timing: Default::default(),
         source_exhausted: false,
+        rotation_blocks: Default::default(),
         source_halt: None,
         input_time_contexts: Vec::new(),
         content_id: "ntesim-current".into(),

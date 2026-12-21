@@ -1,5 +1,5 @@
 use super::statistics::Statistics;
-use ntesim_content::simulation::GameEnergySource;
+use ntesim_content::simulation::{GameEnergySource, RotationWarning};
 use ntesim_contracts::{Quality, TimeBasisPair};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -102,6 +102,8 @@ pub struct ReactionAggregate {
 
 #[derive(Debug, Serialize)]
 pub struct Aggregate {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rotation_warnings: Vec<RotationWarning>,
     pub completed: usize,
     pub requested: u64,
     pub elapsed_ms: f64,
@@ -156,6 +158,8 @@ mod map_as_vec {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Observation {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rotation_warnings: Vec<RotationWarning>,
     pub quality: Quality,
     pub bucket_us: u64,
     pub sample: Sample,

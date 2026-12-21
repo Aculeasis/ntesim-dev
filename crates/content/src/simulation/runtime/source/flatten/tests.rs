@@ -193,6 +193,19 @@ fn flatten_preserves_global_delays_implicit_switch_and_dodge_parameters() {
 }
 
 #[test]
+fn relaxed_flatten_keeps_retry_and_implicit_press_delays_separate() {
+    for rotation in ["mint swap; blackbird attack;", "mint swap; blackbird swap;"] {
+        let text = source(rotation).replace(
+            "seed=42",
+            "strict=false seed=42 input_delay=30ms swap_delay=200ms",
+        );
+        let flattened = program(&text).flatten(42, true).unwrap();
+        assert!(flattened.verification.success);
+        assert!(flattened.source.contains("strict=false"));
+    }
+}
+
+#[test]
 fn flatten_reproduces_rejected_inputs_and_refuses_source_only_failures() {
     for rotation in [
         "mint skill; mint skill;",

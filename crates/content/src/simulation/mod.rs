@@ -73,6 +73,7 @@ pub use model::{
     OrdinaryHitEnergyBasis, PlayerInput, PlayerInputReceipt, ResearchActionMetadata,
     ResearchCritPolicy, ResearchCritRollPolicy, ResearchFixedCritRate, StochasticCritPolicy,
 };
+pub use model::{ActorWarning, RotationBlock, RotationWarning, RotationWarningKind};
 pub use model::{GameActionTiming, GameInitialResources, GameStopPolicy, ZeroGender};
 pub use model::{
     GameActorCombatTransitionEvent, GameActorCombatTransitionReceipt, GameActorInterruptEvent,

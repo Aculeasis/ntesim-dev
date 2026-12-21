@@ -87,6 +87,7 @@ export interface TrialAggregate {
   bucket_seconds: number;
   quality: ScenarioReport['quality'];
   game_dps_computed: boolean;
+  rotation_warnings?: ScenarioReport['rotation_warnings'];
   reactions: ReactionAggregate[];
 }
 export interface TrialSetup {

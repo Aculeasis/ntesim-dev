@@ -123,6 +123,27 @@ impl CombatStaminaReport {
         Ok(())
     }
 
+    pub(crate) fn recovery_deadline(&self, required: ExactFraction) -> Result<Option<u64>, String> {
+        let rate = ExactFraction::from_ratio(self.profile.recovery_rate)?;
+        if rate.is_zero()
+            || !self.recovery_suppressions.is_empty()
+            || less(ExactFraction::from_ratio(self.profile.capacity)?, required)?
+        {
+            return Ok(None);
+        }
+        let delay = required
+            .sub(self.current)?
+            .div(rate)?
+            .mul(ExactFraction::new(1_000_000, 1)?)?;
+        let micros = u64::try_from(delay.numerator.div_ceil(delay.denominator))
+            .map_err(|_| "stamina recovery interval overflow")?;
+        self.updated_at_us
+            .max(self.recovery_ready_at_us)
+            .checked_add(micros)
+            .map(Some)
+            .ok_or_else(|| "stamina recovery deadline overflow".into())
+    }
+
     pub(crate) fn prepare_dodge(
         &self,
         time_us: u64,

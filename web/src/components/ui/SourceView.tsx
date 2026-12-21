@@ -8,12 +8,14 @@ import { textareaRange } from './textareaRange';
 export function SourceView({
   execution,
   event,
+  selection,
 }: {
+  selection?: import('../../domain/contracts/script').SourceLocation;
   execution: SourceExecution;
   event: ReplayEvent | null;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
-  const location = eventLocation(execution, event) ?? execution.diagnostic?.loc;
+  const location = selection ?? eventLocation(execution, event) ?? execution.diagnostic?.loc;
   useEffect(() => {
     const el = area.current;
     if (!el || !location) return;

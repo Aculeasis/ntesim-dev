@@ -77,6 +77,7 @@ export interface PartyInspection {
   actors: ActorInspection[];
 }
 export interface CompiledOptions {
+  strict?: boolean;
   trials: number;
   relative_duration_us: number;
   input_delay_us: number;

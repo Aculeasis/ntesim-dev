@@ -6,6 +6,24 @@ pub(crate) struct AdmissionFailure {
     pub(crate) message: String,
 }
 
+impl AdmissionFailure {
+    pub(crate) fn rotation_block(
+        category: super::RotationWarningKind,
+        until_us: Option<u64>,
+        message: impl Into<String>,
+    ) -> Self {
+        let message = message.into();
+        Self {
+            reason: GameAdmissionReason::RotationBlock {
+                category,
+                until_us,
+                message: message.clone(),
+            },
+            message,
+        }
+    }
+}
+
 pub(super) fn timing_reason(error: &ActionError) -> GameAdmissionReason {
     match error {
         ActionError::RecoveryLock { until } => GameAdmissionReason::Recovery { until_us: *until },

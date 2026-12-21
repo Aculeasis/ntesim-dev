@@ -21,6 +21,46 @@ fn fill_columns<'a, K: Ord, V, C>(
 }
 
 impl Collector {
+    fn rotation_warnings(
+        &self,
+    ) -> Result<Vec<ntesim_content::simulation::RotationWarning>, String> {
+        let mut groups = BTreeMap::new();
+        for warning in self.rows.iter().flat_map(|row| &row.rotation_warnings) {
+            let group = match groups.entry(warning.category) {
+                std::collections::btree_map::Entry::Vacant(slot) => {
+                    slot.insert(warning.clone());
+                    continue;
+                }
+                std::collections::btree_map::Entry::Occupied(slot) => slot.into_mut(),
+            };
+            group.affected_trials += 1;
+            for actor in &warning.actors {
+                let Some(total) = group
+                    .actors
+                    .iter_mut()
+                    .find(|other| other.actor_index == actor.actor_index)
+                else {
+                    group.actors.push(actor.clone());
+                    continue;
+                };
+                total.affected_trials += 1;
+                total.wait_us = total
+                    .wait_us
+                    .checked_add(actor.wait_us)
+                    .ok_or("Rotation wait overflow.")?;
+                total.skipped = total
+                    .skipped
+                    .checked_add(actor.skipped)
+                    .ok_or("Rotation skip overflow.")?;
+                for &line in &actor.lines {
+                    total.record_line(line);
+                }
+                total.more_lines |= actor.more_lines;
+            }
+        }
+        Ok(groups.into_values().collect())
+    }
+
     fn stats_into(&self, buf: &mut Vec<f64>, get: impl Fn(&Observation) -> f64) -> Statistics {
         buf.clear();
         buf.extend(self.rows.iter().map(get));
@@ -270,6 +310,7 @@ impl Collector {
                 .then_with(|| a.name.cmp(&b.name))
         });
         Ok(Aggregate {
+            rotation_warnings: self.rotation_warnings()?,
             completed: n,
             requested: self.requested,
             elapsed_ms,

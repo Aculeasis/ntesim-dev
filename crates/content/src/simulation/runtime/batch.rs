@@ -25,6 +25,7 @@ pub enum SourceTrialOutcome {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CompletedSourceTrial {
+    pub rotation_warnings: Vec<crate::simulation::RotationWarning>,
     pub seed: u64,
     pub quality: Quality,
     pub relative_elapsed_us: u64,
@@ -274,6 +275,7 @@ let (source,kind)=pool.source();
             return Err("hit count differs from settlement ledger".into());
         }
         let common = CompletedSourceTrial {
+            rotation_warnings: std::mem::take(&mut execution.rotation_warnings),
             seed,
             quality,
             relative_elapsed_us,

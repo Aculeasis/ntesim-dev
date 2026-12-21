@@ -40,6 +40,29 @@ pub(super) fn validate_and_resolve(
         halt.validate(request)?;
     }
     super::model::GameTimeContext::validate_all(request)?;
+    for (&index, block) in &request.rotation_blocks {
+        let actor = match request.actions.get(index) {
+            Some(GameActionCommand::SwitchActor {
+                target_actor_index, ..
+            }) => *target_actor_index,
+            Some(
+                GameActionCommand::InvokeAbility { actor_index, .. }
+                | GameActionCommand::PlayerInput { actor_index, .. },
+            ) => *actor_index,
+            _ => return Err("Rotation block requires a player action.".into()),
+        };
+        if !request.uses_source_admission()
+            || index != block.command_index
+            || actor != block.actor_index
+            || actor >= request.actors.len()
+            || block.line == 0
+            || block.time_us != request.actions[index].timestamp_us()
+            || block.wait_us > request.absolute_limit_us.saturating_sub(block.time_us)
+            || block.skipped != (block.wait_us == 0)
+        {
+            return Err("Invalid rotation block.".into());
+        }
+    }
     super::origin::Origins::validate(request)?;
     if let Some(profile) = &request.combat_stamina {
         profile.validate()?;

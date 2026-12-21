@@ -4,9 +4,9 @@ import type { TrialSample } from '../../domain/contracts/trials';
 export const MAX_STEP_SIZE = 25;
 export const MAX_CHUNK_SIZE = 50;
 
-// The leading NTEOBS3 sample table is shared with the Rust aggregator.
+// The leading NTEOBS4 sample table is shared with the Rust aggregator.
 export function decodeObservationSamples(bytes: Uint8Array): TrialSample[] {
-  if (bytes.length < 12 || String.fromCharCode(...bytes.subarray(0, 8)) !== 'NTEOBS3\0')
+  if (bytes.length < 12 || String.fromCharCode(...bytes.subarray(0, 8)) !== 'NTEOBS4\0')
     throw new Error('Invalid binary observation header.');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const count = view.getUint32(8, true);

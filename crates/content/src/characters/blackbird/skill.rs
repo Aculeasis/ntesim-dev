@@ -69,7 +69,9 @@ pub(crate) fn permission_admission_failure(
     }
     .to_string();
     Some(crate::simulation::rejection::AdmissionFailure {
-        reason: crate::simulation::GameAdmissionReason::Other {
+        reason: crate::simulation::GameAdmissionReason::RotationBlock {
+            category: crate::simulation::RotationWarningKind::SkillUnavailable,
+            until_us: None,
             message: message.clone(),
         },
         message,

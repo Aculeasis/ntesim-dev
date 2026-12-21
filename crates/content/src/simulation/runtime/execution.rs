@@ -11,6 +11,7 @@ use crate::simulation::timer_queue::{EventQueue as BinaryHeap, HeadKind};
 use std::collections::BTreeMap;
 
 pub(crate) struct PreparedExecution {
+    pub(super) rotation_warnings: Vec<crate::simulation::RotationWarning>,
     pub(super) live_source: bool,
     pub(super) timeline: crate::simulation::timeline::Recorder,
     pub(super) batch: Option<super::batch::BatchReceipts>,
@@ -145,6 +146,7 @@ impl PreparedExecution {
             trace,
             pending_events: 0,
             halt_diagnostic: None,
+            rotation_warnings: Vec::new(),
             rejected_action: None,
             party_defeated: false,
             success: true,
@@ -287,6 +289,13 @@ impl PreparedExecution {
                     crate::characters::replay_clock::begin_callback(&mut self.state, context),
                 )
             });
+            let expected_block = match &event.data {
+                crate::simulation::events::GameEventData::ActionAdmission { command_index }
+                | crate::simulation::events::GameEventData::SwitchActor { command_index, .. } => {
+                    request.rotation_blocks.get(command_index)
+                }
+                _ => None,
+            };
             let continuing = self.process_event(
                 event.data,
                 request,
@@ -304,6 +313,9 @@ impl PreparedExecution {
             }
             self.queue.end_event();
             let continuing = continuing?;
+            if continuing && expected_block.is_some() {
+                return Err("Source replay unexpectedly admitted a blocked input.".into());
+            }
             if continuing && let Some(snapshot) = &self.vitals {
                 self.party_defeated = snapshot.settle(
                     &mut crate::runtime_api::CallbackContext {
@@ -348,6 +360,10 @@ impl PreparedExecution {
                 break;
             }
             if !continuing {
+                if let Some(block) = expected_block {
+                    self.replay_block(block)?;
+                    continue;
+                }
                 break;
             }
         }

@@ -113,9 +113,21 @@ impl ActionPolicy for Kit {
         } else if ability != "GA_Shinku_Skill" || state.surging_crimson_until_us <= now {
             return None;
         } else if state.scarlet_descent_casts >= 5 {
-            "Shinku Scarlet Descent maximum 5 casts per stance reached"
+            return Some(
+                crate::simulation::rejection::AdmissionFailure::rotation_block(
+                    crate::simulation::RotationWarningKind::SkillUnavailable,
+                    None,
+                    "Shinku Scarlet Descent maximum 5 casts per stance reached",
+                ),
+            );
         } else if !state.has_full_fading_reason() {
-            "Shinku Scarlet Descent requires 12 Fading Reason"
+            return Some(
+                crate::simulation::rejection::AdmissionFailure::rotation_block(
+                    crate::simulation::RotationWarningKind::InsufficientResources,
+                    None,
+                    "Shinku Scarlet Descent requires 12 Fading Reason",
+                ),
+            );
         } else {
             return None;
         };

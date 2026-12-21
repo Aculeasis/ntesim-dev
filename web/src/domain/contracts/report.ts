@@ -168,6 +168,48 @@ interface ActorEventReceipt {
   time_us: number;
 }
 
+export const ROTATION_WARNING_KINDS = [
+  'skill_cooldown',
+  'ultimate_cooldown',
+  'swap_cooldown',
+  'dodge_cooldown',
+  'insufficient_energy',
+  'insufficient_stamina',
+  'insufficient_resources',
+  'skill_unavailable',
+  'swap_restricted',
+  'redundant_swap',
+  'input_recovery',
+] as const;
+export type RotationWarningKind = (typeof ROTATION_WARNING_KINDS)[number];
+
+export interface RotationBlock {
+  category: RotationWarningKind;
+  actor_index: number;
+  command_index: number;
+  event_ordinal: number;
+  time_us: number;
+  wait_us: number;
+  skipped: boolean;
+  line: number;
+  action: string;
+  message: string;
+}
+
+export interface RotationWarning {
+  category: RotationWarningKind;
+  affected_trials: number;
+  actors: {
+    actor_index: number;
+    affected_trials: number;
+    wait_us: number;
+    skipped: number;
+    lines: number[];
+    more_lines: boolean;
+    example: string;
+  }[];
+}
+
 export interface ScenarioReport<Seed extends WireInteger = number> {
   clock_contract: typeof import('./clocks').CLOCK_CONTRACT;
   timer_policy: typeof import('./clocks').TIMER_POLICY;
@@ -225,6 +267,8 @@ export interface ScenarioReport<Seed extends WireInteger = number> {
   incoming_damage_receipts?: ActorDamageReceipt[];
   structural_hp_changes?: StructuralHpChange[];
   player_input_receipts?: PlayerInputReceipt[];
+  rotation_blocks?: RotationBlock[];
+  rotation_warnings?: RotationWarning[];
   rejected_action?: RejectedAction;
   talent_projection_receipts?: {
     command_indices: number[];

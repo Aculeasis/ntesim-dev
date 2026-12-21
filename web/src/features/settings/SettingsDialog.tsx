@@ -54,6 +54,7 @@ export function SettingsDialog({
     ['duration', tr('Duration (seconds)')],
     ['input_delay', tr('Input delay (ms)')],
     ['swap_delay', tr('Swap delay (ms)')],
+    ['strict', tr('Blocked actions')],
     ['stop', tr('Stop policy')],
     ['puka', tr('Puka Boot Camp')],
   ];
@@ -73,10 +74,17 @@ export function SettingsDialog({
         {delayHelp}
       </>
     ),
+    strict: tr(
+      'Strict stops at a blocked input. Relaxed waits for recovery or skips unavailable actions and records warnings.',
+    ),
     stop: tr('Victory mode uses the actual fight length.'),
     puka: tr('Team level from 0 to 20. Zero grants no bonuses. Leave blank to remove the option.'),
   };
   const choices: Record<string, [string, string][]> = {
+    strict: [
+      ['true', tr('Strict')],
+      ['false', tr('Relaxed')],
+    ],
     stop: [
       ['time', tr('Time')],
       ['victory', tr('Victory or end of rotation')],
@@ -89,6 +97,7 @@ export function SettingsDialog({
     duration: options.duration_specified ? String(options.relative_duration_us / 1e6) : '',
     input_delay: options.input_delay_specified ? formatDelay(options.input_delay_us) : '',
     swap_delay: options.swap_delay_specified ? formatDelay(options.swap_delay_us) : '',
+    strict: String(options.strict ?? true),
     stop: options.stop,
     puka: String(options.puka ?? ''),
   });

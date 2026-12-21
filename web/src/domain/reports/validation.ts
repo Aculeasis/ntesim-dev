@@ -12,6 +12,7 @@ import {
 import { createMetadataValidator } from './validation-metadata';
 import { validateEnergy } from './energy';
 import { validateRejectedAction } from './rejection';
+import { validateRotationBlocks } from './rotation-warnings';
 import { validatePlayerInputs } from './player-inputs';
 import { validateVitalsAndProc } from './vitals';
 import { validateLiveBranchReceipts } from './live-branch-validation';
@@ -44,6 +45,7 @@ export function validateObservations(
     report.seed !== request.seed
   )
     throw new Error('Report identity differs from the declared scenario.');
+  validateRotationBlocks(request, report);
   validateLiveBranchReceipts(request, liveBranches, liveEnergyWaits, report);
   if (report.evidence_catalog !== undefined && !Array.isArray(report.evidence_catalog))
     throw new Error('Invalid native action or packet evidence catalog.');

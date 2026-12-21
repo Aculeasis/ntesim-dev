@@ -8,6 +8,7 @@ fn options_compile_exact_expressions_and_documented_defaults() {
     assert_eq!(
         options,
         CompiledOptions {
+            strict: true,
             trials: 1000,
             relative_duration_us: 300_000,
             input_delay_us: 0,
@@ -34,6 +35,7 @@ fn options_compile_exact_expressions_and_documented_defaults() {
     assert_eq!(
         options,
         CompiledOptions {
+            strict: true,
             trials: 5,
             relative_duration_us: 100_003,
             input_delay_us: 20_125,

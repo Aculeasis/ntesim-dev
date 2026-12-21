@@ -2,6 +2,7 @@ import { wasmBytes as bytes } from './fixtures/wasm.ts';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { RunWarnings } from '../src/features/simulation/RunWarnings.tsx';
 import { SettingsDialog } from '../src/features/settings/SettingsDialog.tsx';
 import { loadEngine } from '../src/infrastructure/wasm/load.ts';
 
@@ -23,6 +24,21 @@ try {
   const source =
     'options duration=3; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist%=0; active mint; mint attack;';
   const defaults = engine.compileSource(source).options;
+  assert.equal(
+    engine.editOptions(source, { strict: engine.parseOptionInput('strict', 'true') }),
+    source,
+  );
+  const relaxed = engine.editOptions(source, {
+    strict: engine.parseOptionInput('strict', 'false'),
+  });
+  assert.match(relaxed, /strict=false/);
+  assert.equal(engine.compileSource(relaxed).options.strict, false);
+  assert.equal(renderToStaticMarkup(createElement(RunWarnings, { result: null })), '');
+  const draft = renderToStaticMarkup(
+    createElement(RunWarnings, { draft: 'Draft changed', result: null }),
+  );
+  assert.match(draft, /Draft changed/);
+  assert.doesNotMatch(draft, /aria-expanded/);
   const blank = engine.parseOptionInput('puka', '');
   assert.equal(blank, null);
   assert.equal(engine.editOptions(source, { puka: blank }), source);
@@ -68,6 +84,7 @@ try {
   assert.equal(zeroes, source.replace('duration=3;', 'duration=3 input_delay=0ms swap_delay=0ms;'));
   for (const [options, input, swap, puka] of [
     [defaults, '', '', ''],
+    [engine.compileSource(relaxed).options, '', '', ''],
     [delayedOptions, '20.125', '60.375', ''],
     [engine.compileSource(zeroes).options, '0', '0', ''],
     [engine.compileSource(untrained).options, '', '', '0'],
@@ -80,8 +97,9 @@ try {
     assert.doesNotMatch(markup, /chart-note|setting-rotation_timing/);
     assert.match(markup, /burst\[after=300ms\]/);
     assert.match(markup, /Puka Boot Camp/);
+    assert.match(markup, new RegExp(`value="${options.strict ?? true}" selected=""`));
     assert.equal(markup.match(/id="setting-puka"[^>]*value="([^"]*)"/)?.[1], puka);
-    for (const name of ['duration', 'input_delay', 'swap_delay', 'stop', 'puka']) {
+    for (const name of ['duration', 'input_delay', 'swap_delay', 'strict', 'stop', 'puka']) {
       assert.match(
         markup,
         new RegExp(

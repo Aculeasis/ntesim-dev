@@ -10,7 +10,8 @@ use super::{
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-const ALLOWED: [&str; 8] = [
+const ALLOWED: [&str; 9] = [
+    "strict",
     "iteration",
     "duration",
     "input_delay",
@@ -38,7 +39,7 @@ pub fn parse_option_input(name: &str, text: &str) -> Result<Value, String> {
     if !ALLOWED.contains(&name) {
         return Err(format!("Unsupported option '{name}'."));
     }
-    if is_named_policy(name) {
+    if is_named_policy(name) || name == "strict" {
         return Ok(Value::String(text.into()));
     }
     if can_clear(name) && text.trim().is_empty() {
@@ -204,6 +205,7 @@ fn editable_values(options: &super::options::CompiledOptions) -> Value {
         "seed": options.seed,
         "puka": options.puka,
         "crit": options.crit,
+        "strict": options.strict.to_string(),
         "stop": options.stop,
     })
 }

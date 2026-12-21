@@ -260,12 +260,11 @@ fn plan(
                     continue;
                 };
                 let last = *commands.last().expect("nonempty commands");
-                if action.action != "swap"
+                let first_press = if action.action != "swap"
                     && matches!(
                         execution.request.actions[first],
                         GameActionCommand::SwitchActor { .. }
-                    )
-                {
+                    ) {
                     let time = execution.request.actions[first].timestamp_us();
                     push(
                         concrete_action(
@@ -279,17 +278,22 @@ fn plan(
                         time,
                         Some(time),
                     );
-                    if first == last {
-                        pending_tail = true;
+                    // A relaxed implicit switch can require several attempts.
+                    // Its retries still belong to the same switch press.
+                    let Some(&press) = commands.iter().find(|&&index| {
+                        !matches!(
+                            execution.request.actions[index],
+                            GameActionCommand::SwitchActor { .. }
+                        )
+                    }) else {
+                        pending_tail = !execution
+                            .request
+                            .rotation_blocks
+                            .get(&last)
+                            .is_some_and(|b| b.skipped);
                         continue;
-                    }
-                }
-                let first_press = if matches!(
-                    execution.request.actions[first],
-                    GameActionCommand::SwitchActor { .. }
-                ) && first != last
-                {
-                    first + 1
+                    };
+                    press
                 } else {
                     first
                 };

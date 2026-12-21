@@ -57,7 +57,16 @@ async function workerReports() {
       assert.equal(trial.result.aggregate.completed, 9);
       assert.equal(trial.failedTrial.execution.report.seed, 51);
     }
-    return { completed, foreign, failed, pending };
+    const retrySource = `options strict=false stop=victory iteration=2 stamina_capacity=100
+      initial_stamina=0 stamina_use_efficiency%=1 stamina_recovery_rate=10;
+      mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+      target hp=100000000 def=0 resist%=0; active mint; mint dash, dash;`;
+    const retry = {
+      ...completed,
+      source: retrySource,
+      result: await controller.execute('SIMULATE_NTE', { source: retrySource }),
+    };
+    return { completed, foreign, failed, pending, retry };
   } finally {
     controller.terminateWorker();
     if (previous === undefined) delete globalThis.Worker;
@@ -66,7 +75,7 @@ async function workerReports() {
 }
 
 export async function checkTrialIdentity(engine) {
-  const { completed, foreign, failed, pending } = await workerReports();
+  const { completed, foreign, failed, pending, retry } = await workerReports();
   const read = (bundle) =>
     importReportFile(new File([JSON.stringify(bundle)], 'trials.json'), engine);
   async function rejectEdits(bundle, edits) {
@@ -76,6 +85,18 @@ export async function checkTrialIdentity(engine) {
       await assert.rejects(read(bad), /simulation report data/i, String(edit));
     }
   }
+  const retried = JSON.parse(serializeReportBundle(retry));
+  const restored = (await read(retried)).result;
+  assert.deepEqual(restored.aggregate.rotation_warnings, retry.result.aggregate.rotation_warnings);
+  const events = createReplay(restored.request, restored.report).events;
+  assert.equal(events.filter((event) => event.blockedCommand !== undefined).length, 3);
+  assert.equal(restored.report.player_input_receipts.length, 2);
+  await rejectEdits(retried, [
+    (v) => (v.aggregate.rotation_warnings = {}),
+    (v) => (v.aggregate.rotation_warnings[0].actors[0].lines = [0]),
+    (v) => (v.report.rotation_blocks[0].actor_index = 99),
+    (v) => (v.request.rotation_blocks = {}),
+  ]);
   const success = JSON.parse(serializeReportBundle(completed));
   const { request, report, party } = (await read(success)).result;
   assert.equal(party.actors[1].gender, 'female');

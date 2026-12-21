@@ -126,6 +126,11 @@ pub struct GameProcSelectionReceipt {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum GameAdmissionReason {
+    RotationBlock {
+        category: RotationWarningKind,
+        until_us: Option<u64>,
+        message: String,
+    },
     Stamina {
         required: ExactFraction,
         available: ExactFraction,
@@ -150,6 +155,68 @@ pub enum GameAdmissionReason {
     Other {
         message: String,
     },
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+pub enum RotationWarningKind {
+    SkillCooldown,
+    UltimateCooldown,
+    SwapCooldown,
+    DodgeCooldown,
+    InsufficientEnergy,
+    InsufficientStamina,
+    InsufficientResources,
+    SkillUnavailable,
+    SwapRestricted,
+    RedundantSwap,
+    InputRecovery,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct RotationWarning {
+    pub category: RotationWarningKind,
+    pub affected_trials: u64,
+    pub actors: Vec<ActorWarning>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct ActorWarning {
+    pub actor_index: usize,
+    pub affected_trials: u64,
+    pub wait_us: u64,
+    pub skipped: u64,
+    pub lines: Vec<usize>,
+    pub more_lines: bool,
+    pub example: String,
+}
+
+impl ActorWarning {
+    pub fn record_line(&mut self, line: usize) {
+        if self.lines.contains(&line) {
+            return;
+        }
+        if self.lines.len() < 5 {
+            self.lines.push(line);
+        } else {
+            self.more_lines = true;
+        }
+    }
+}
+
+/// Detailed samples retain individual attempts for replay.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct RotationBlock {
+    pub command_index: usize,
+    pub event_ordinal: usize,
+    pub category: RotationWarningKind,
+    pub actor_index: usize,
+    pub time_us: u64,
+    pub wait_us: u64,
+    pub skipped: bool,
+    pub line: usize,
+    pub action: String,
+    pub message: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -659,6 +726,10 @@ pub struct GameBreakContribution {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct GameScenarioReport {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rotation_warnings: Vec<RotationWarning>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rotation_blocks: Vec<RotationBlock>,
     pub dps_unavailable_reason: Option<GameDpsUnavailableReason>,
     pub clock_contract: ntesim_contracts::ClockContract,
     pub timer_policy: ntesim_contracts::TimerPolicy,

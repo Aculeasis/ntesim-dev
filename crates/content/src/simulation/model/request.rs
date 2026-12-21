@@ -457,6 +457,9 @@ pub struct GameScenarioRequest {
     /// Executed source reached its end; autonomous effects may outlive a time boundary.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub source_exhausted: bool,
+    /// Failed input attempts retained for reproducible source replay.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub rotation_blocks: BTreeMap<usize, super::RotationBlock>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_halt: Option<super::GameSourceHalt>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

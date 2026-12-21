@@ -12,6 +12,10 @@ import {
   withoutTiming,
 } from './parallel-trial-cases.mjs';
 import { engine, getPresetSource } from './native-compiler.ts';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createElement } from 'react';
+import { RunWarnings } from '../src/features/simulation/RunWarnings.tsx';
+import { eventLocation } from '../src/domain/replay/source.ts';
 import { createReplay } from '../src/domain/replay/model.ts';
 import { installControlledTrialWorker, trialSource } from './fixtures/controlled_trial_worker.mjs';
 
@@ -33,6 +37,49 @@ function summarize(count, elapsed_ms) {
 const summary = summarize(compiled.trials, 0);
 
 checkChunkRanges(summary.samples);
+
+{
+  const blocked = engine.compileSource(`options duration=3 strict=false iteration=3;
+    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+    target hp=100000000 def=0 resist%=0; active mint;
+    mint burst, burst, attack; wait(3);`).compiled;
+  engine.startSourceTrials(blocked);
+  const chunk = engine.runSourceChunkBin({ compiled: blocked, start_offset: 0, count: 3 });
+  const aggregate = engine.addSourceObservationsBin(chunk.observations_bin, 0, true);
+  const [warning] = aggregate.rotation_warnings;
+  assert.equal(warning.category, 'insufficient_energy');
+  assert.equal(warning.affected_trials, 3);
+  assert.equal(warning.actors[0].skipped, 6);
+  assert.deepEqual(warning.actors[0].lines, [4]);
+  const first = chunk.first_execution;
+  const replay = createReplay(first.request, first.report);
+  const blocks = replay.events.filter((e) => e.kind === 'rotation_warning');
+  assert.equal(blocks.length, 2);
+  assert.equal(eventLocation(first, blocks[0]).line, 4);
+  assert.equal(blocks[0].actionCommand, undefined);
+  const strip = renderToStaticMarkup(
+    createElement(RunWarnings, {
+      result: { aggregate, compiled: blocked, report: first.report },
+      draft: 'Draft changed',
+    }),
+  );
+  assert.match(strip, /aria-expanded="false"/);
+  assert.match(strip, /1 rotation warning/);
+  assert.match(strip, /Draft changed/);
+  const mixed = renderToStaticMarkup(
+    createElement(RunWarnings, {
+      result: { aggregate, compiled: blocked, report: first.report },
+      failed: {
+        ...first,
+        report: {
+          ...first.report,
+          rotation_warnings: [warning, { ...warning, category: 'redundant_swap' }],
+        },
+      },
+    }),
+  );
+  assert.match(mixed, /2 rotation warnings/);
+}
 
 checkObservationTransport(engine, compiled, direct[0], summary);
 

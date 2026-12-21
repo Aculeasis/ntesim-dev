@@ -17,6 +17,7 @@ export const logCategories = {
 };
 
 const typeLabels: Record<string, string> = {
+  rotation_warning: msg('Rotation warning'),
   invoke_ability: msg('Ability used'),
   switch_actor: msg('Actor switched'),
   switch_actor_noop: msg('Actor already active'),
@@ -75,6 +76,7 @@ export function logSearchText(e: ReplayEvent, report: ScenarioReport) {
     e.action,
     breakSummary(e),
     logTypeLabel(e.kind),
+    e.blockedCommand !== undefined ? e.detail : undefined,
     e.kind,
     (e.hit && report.metadata_catalog?.[e.hit.metadata_id]?.packet.damage_effect_id) ??
       e.trace?.data?.damage_effect_id,
@@ -88,7 +90,11 @@ export function logSearchText(e: ReplayEvent, report: ScenarioReport) {
 
 export function logCategory(event: ReplayEvent): keyof typeof logCategories {
   const { kind } = event;
-  if (event.actionCommand !== undefined || /^(switch_actor|support_dispatch)/.test(kind))
+  if (
+    event.blockedCommand !== undefined ||
+    event.actionCommand !== undefined ||
+    /^(switch_actor|support_dispatch)/.test(kind)
+  )
     return 'actions';
   // A hit index links an event to its cause. Grants and effects can have one too.
   if (event.grant || event.fanout) return 'resources';

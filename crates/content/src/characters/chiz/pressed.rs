@@ -376,7 +376,9 @@ pub(crate) fn admission_failure(
     );
     let reason = match (required, pressed.next_refill) {
         (1, Some(until_us)) => crate::simulation::GameAdmissionReason::Cooldown { until_us },
-        _ => crate::simulation::GameAdmissionReason::Other {
+        _ => crate::simulation::GameAdmissionReason::RotationBlock {
+            category: crate::simulation::RotationWarningKind::InsufficientResources,
+            until_us: pressed.next_refill,
             message: message.clone(),
         },
     };

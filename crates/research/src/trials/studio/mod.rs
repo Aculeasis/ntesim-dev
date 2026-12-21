@@ -130,6 +130,37 @@ impl Collector {
     }
 
     fn validate_observation(&self, row: &Observation) -> Result<(), String> {
+        let mut wait_us = 0u64;
+        for (i, warning) in row.rotation_warnings.iter().enumerate() {
+            if warning.affected_trials != 1
+                || warning.actors.is_empty()
+                || row.rotation_warnings[..i]
+                    .iter()
+                    .any(|other| other.category == warning.category)
+            {
+                return Err("Invalid rotation warning group.".into());
+            }
+            for (j, actor) in warning.actors.iter().enumerate() {
+                if actor.actor_index >= self.request.actors.len()
+                    || actor.affected_trials != 1
+                    || warning.actors[..j]
+                        .iter()
+                        .any(|other| other.actor_index == actor.actor_index)
+                    || actor.lines.is_empty()
+                    || actor.lines.len() > 5
+                    || actor.lines.contains(&0)
+                    || actor.skipped > ntesim_contracts::MAX_SAFE_INTEGER
+                {
+                    return Err("Invalid actor rotation warning.".into());
+                }
+                wait_us = wait_us
+                    .checked_add(actor.wait_us)
+                    .ok_or("Rotation wait overflow.")?;
+            }
+        }
+        if wait_us > row.sample.absolute_elapsed_us {
+            return Err("Rotation waits exceed elapsed time.".into());
+        }
         let total = row
             .bins
             .iter()

@@ -405,3 +405,129 @@ fn source_fadia_skill_and_chiz_burst_initialize_their_existing_owner_dependencie
         }
     }
 }
+
+#[test]
+fn relaxed_retries_cooldown_skips_shortages_and_preserves_replay() {
+    let source = format!("{PREFIX} mint swap; mint burst; mint skill; mint skill; mint attack;");
+    let strict = run(&source);
+    assert!(!strict.report.success);
+    assert!(strict.report.rotation_warnings.is_empty());
+    let result = run(&source.replace("options ", "options strict=false "));
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    use crate::simulation::RotationWarningKind::*;
+    let blocks = &result.report.rotation_blocks;
+    assert_eq!(blocks.len(), 3);
+    assert_eq!(blocks[0].category, RedundantSwap);
+    assert_eq!(blocks[1].category, InsufficientEnergy);
+    assert!(blocks[0].skipped && blocks[1].skipped);
+    assert_eq!(blocks[2].category, SkillCooldown);
+    assert_eq!(blocks[2].time_us + blocks[2].wait_us, 6_182_791);
+    assert!(result.report.rejected_action.is_none());
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn relaxed_owner_energy_and_stance_use_the_visible_gauge() {
+    use crate::simulation::RotationWarningKind::*;
+    for (actor, energy, actions, kind) in [
+        ("hotori", 119, "burst", InsufficientEnergy),
+        ("hotori", 60, "skill", InsufficientEnergy),
+        ("shinku", 0, "burst, attack", InsufficientEnergy),
+        ("shinku", 60, "burst, skill, attack", InsufficientResources),
+        ("blackbird", 100, "burst, skill, attack", SkillUnavailable),
+    ] {
+        let result = run(&format!(
+            "options strict=false stop=victory; {actor} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy={energy}; target hp=1000000000 def=0 resist%=0; active {actor}; {actor} {actions};"
+        ));
+        assert!(result.report.success, "{actor} {:?}", result.diagnostic);
+        let blocks = &result.report.rotation_blocks;
+        assert_eq!(
+            blocks.len(),
+            if actor == "blackbird" { 2 } else { 1 },
+            "{actor} {blocks:?}"
+        );
+        if actor == "blackbird" {
+            assert_eq!(blocks[1].category, InputRecovery);
+        }
+        assert_eq!(blocks[0].category, kind);
+        if actor == "hotori" {
+            assert_eq!(blocks[0].wait_us, if energy == 60 { 1 } else { 166_667 });
+        } else {
+            assert!(blocks[0].skipped);
+        }
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn relaxed_custom_energy_wait_includes_pending_charge() {
+    let prefix = "options stop=victory iteration=1 crit=fixed strict=false;
+        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100 start_energy=60;
+        hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        target hp=100000000 def=0 resist%=0; active mint;
+        hotori swap; wait(1); hathor swap; wait(1);";
+    let result = run(&format!("{prefix} hotori burst;"));
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    // At 7.25s a pending Charge grants 10 Timepiece. Passive gain covers
+    // the remaining 50 at 6/s, rounding up to the first whole microsecond.
+    let [block] = result.report.rotation_blocks.as_slice() else {
+        panic!("expected one energy wait")
+    };
+    assert_eq!(block.time_us + block.wait_us, 8_333_334);
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn relaxed_recovery_tracks_the_early_end_of_a_stamina_limited_hold() {
+    let prefix = PREFIX.replace("options ", "options strict=false stamina_capacity=100 initial_stamina=0 stamina_use_efficiency%=1 stamina_recovery_rate=5 ");
+    let result = run(&format!("{prefix} mint attack[hold=7s], burst, dash;"));
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    let baseline = run(&format!("{prefix} mint attack[hold=7s], dash;"));
+    let last = |run: &crate::simulation::SourceScenarioReport| {
+        run.request.actions.last().unwrap().timestamp_us()
+    };
+    assert_eq!(last(&result), last(&baseline));
+    assert_eq!(
+        result.report.rotation_blocks[1].time_us + result.report.rotation_blocks[1].wait_us,
+        3_147_871
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn relaxed_waits_respect_the_clock_horizon_and_explicit_presses() {
+    use crate::simulation::RotationWarningKind::*;
+    let prefix = PREFIX.replace("options ", "options strict=false ");
+    let switched = run(&format!("{prefix} zero swap; mint attack;"));
+    assert!(switched.report.success, "{:?}", switched.diagnostic);
+    let swap = &switched.report.rotation_blocks[0];
+    assert_eq!((swap.category, swap.wait_us), (SwapCooldown, 900_000));
+    super::assert_native_replay(&switched);
+    let paid = run(&format!("{} mint dash, dash;",prefix.replace("stop=victory",
+        "stop=victory stamina_capacity=100 initial_stamina=5 stamina_use_efficiency%=1 stamina_recovery_rate=10")));
+    assert!(paid.report.success, "{:?}", paid.diagnostic);
+    let stamina = &paid.report.rotation_blocks[0];
+    assert_eq!(
+        (stamina.category, stamina.wait_us),
+        (InsufficientStamina, 1_000_000)
+    );
+    super::assert_native_replay(&paid);
+    let exact = run(&format!("{prefix} mint attack, burst[after=0ms];"));
+    assert!(!exact.report.success);
+    assert!(exact.report.rotation_warnings.is_empty());
+    let clipped = run(&format!(
+        "{} mint skill, skill;",
+        prefix.replace("stop=victory", "duration=3")
+    ));
+    assert!(clipped.report.success, "{:?}", clipped.diagnostic);
+    assert_eq!(clipped.report.relative_elapsed_us, 3_000_000);
+    assert_eq!(clipped.report.rotation_blocks.len(), 1);
+    super::assert_native_replay(&clipped);
+    let short = run(&format!(
+        "{} mint burst;",
+        prefix.replace("stop=victory", "duration=3")
+    ));
+    assert!(!short.report.success);
+    assert_eq!(short.report.rotation_blocks.len(), 1);
+}

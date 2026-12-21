@@ -5,7 +5,7 @@ use super::{
 use crate::{formula::Ratio, rng::Sample};
 
 /// State read by later combat events and the batch accumulator.
-#[cfg_attr(test, derive(Clone))]
+#[derive(Clone)]
 pub(crate) struct SettledHit {
     pub parent_hit_index: Option<usize>,
     pub autonomous_event_index: Option<usize>,
@@ -97,6 +97,13 @@ pub(crate) struct HitHistory {
 }
 
 impl HitHistory {
+    pub(super) fn for_forecast(&self) -> Self {
+        Self {
+            settled: self.settled.clone(),
+            ..Default::default()
+        }
+    }
+
     pub(super) fn new(record_detail: bool) -> Self {
         Self {
             settled: Vec::new(),

@@ -567,3 +567,22 @@ fn source_columns_keep_zeroes_when_ordered_keys_diverge_between_trials() {
         [("a", 0., 5. / 3.), ("b", 0., 7. / 3.), ("c", 0., 2.)]
     );
 }
+
+#[test]
+fn relaxed_aggregate_counts_trials_once_and_caps_lines() {
+    let program = program("strict=false", &"mint burst;\n".repeat(7));
+    let mut collector = Collector::new(program.export().request, 2).unwrap();
+    let first = program.run(42).unwrap();
+    collector.add(&first.report).unwrap();
+    let row = observe_batch(completed_batch(&program, 43));
+    assert_eq!(row.rotation_warnings, first.report.rotation_warnings);
+    collector.add_observation(row).unwrap();
+    let result = collector.snapshot(50.).unwrap();
+    assert_eq!(result.rotation_warnings.len(), 1);
+    let warning = &result.rotation_warnings[0];
+    assert_eq!(warning.affected_trials, 2);
+    let actor = &warning.actors[0];
+    assert_eq!(actor.skipped, 14);
+    assert_eq!(actor.lines, [1, 2, 3, 4, 5]);
+    assert!(actor.more_lines);
+}

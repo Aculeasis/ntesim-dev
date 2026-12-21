@@ -1,4 +1,4 @@
-import { tr } from '../locale';
+import { duration, tr } from '../locale';
 import { ACTION_LABELS } from '../contracts/action-role';
 import type {
   ActionMetadataReceipt,
@@ -32,6 +32,7 @@ export interface ReplayEvent {
   trace?: TraceEvent;
   /** One marker per cast or standalone player input, never per delivered hit. */
   actionCommand?: number;
+  blockedCommand?: number;
   admitted?: EnergySpend;
   grant?: EnergyGrant;
   fanout?: EnergyFanout;
@@ -60,10 +61,32 @@ export function replayEvents(
     if (input?.input === trace.event_kind && input.actor_index === trace.from_actor) return input;
   }
   const events: ReplayEvent[] = [];
+  const blocks = report.rotation_blocks ?? [];
+  let blockIndex = 0;
   let traceEnd = 0,
     hitsEnd = 0;
   for (const [frameIndex, frame] of report.state_timeline.entries()) {
     if (frameIndex === 0) continue;
+    // Unchanged event boundaries may be omitted. A failed press belongs to
+    // the state before the next retained event and is never an admitted cast.
+    const ordinal = frame.boundary.kind === 'event' ? frame.boundary.ordinal : Infinity;
+    while (blockIndex < blocks.length && blocks[blockIndex].event_ordinal <= ordinal) {
+      const block = blocks[blockIndex++];
+      events.push({
+        frameIndex: block.event_ordinal === ordinal ? frameIndex : frameIndex - 1,
+        index: events.length,
+        time: block.time_us,
+        kind: 'rotation_warning',
+        owner: block.actor_index,
+        blockedCommand: block.command_index,
+        actor: display.actor(block.actor_index, report.final_actor_states),
+        action:
+          block.action +
+          ' · ' +
+          (block.skipped ? tr('Skipped') : tr('Waited {0}', duration(block.wait_us))),
+        detail: block.message,
+      });
+    }
     // Trace and hit arrays have separate native prefix identities. Do not pair
     // them by parsing diagnostic prose or claiming callback order within a frame.
     for (const trace of report.trace.slice(traceEnd, frame.trace_end)) {

@@ -26,6 +26,7 @@ mod observation;
 mod resolution;
 mod targets;
 mod time;
+mod warnings;
 mod windows;
 
 #[cfg(test)]

@@ -13,6 +13,7 @@ export function validatePlayerInputs(request: ScenarioRequest, report: ScenarioR
       !Number.isSafeInteger(receipt.command_index) ||
       receipt.command_index < 0 ||
       indices.has(receipt.command_index) ||
+      request.rotation_blocks?.[receipt.command_index] !== undefined ||
       command?.kind !== 'player_input' ||
       command.actor_index !== receipt.actor_index ||
       command.input !== receipt.input ||
@@ -39,7 +40,10 @@ export function validatePlayerInputs(request: ScenarioRequest, report: ScenarioR
   }
   if (
     report.execution_completed &&
-    request.actions.some((command, index) => command.kind === 'player_input' && !indices.has(index))
+    request.actions.some(
+      (command, index) =>
+        command.kind === 'player_input' && !request.rotation_blocks?.[index] && !indices.has(index),
+    )
   )
     throw new Error('Missing admitted player input receipt.');
   for (const actor of report.final_actor_states) {

@@ -130,6 +130,7 @@ fn normalized(
         serde_json::to_value(actions).map_err(|e| e.to_string())?,
     );
     for key in [
+        "rotation_blocks",
         "action_metadata",
         "plunge_inputs",
         "hold_inputs",
@@ -163,6 +164,25 @@ fn normalized(
     let fields = report.as_object_mut().expect("report object");
     fields.remove("combat_setup_sha256");
     fields.remove("input_time");
+    // A concrete script has different source locations.
+    for value in [&mut request, &mut report] {
+        if let Some(blocks) = value.get_mut("rotation_blocks") {
+            match blocks {
+                Value::Array(rows) => {
+                    for row in rows {
+                        row.as_object_mut().unwrap().remove("line");
+                    }
+                }
+                Value::Object(rows) => {
+                    for row in rows.values_mut() {
+                        row.as_object_mut().unwrap().remove("line");
+                    }
+                }
+                _ => {}
+            }
+        }
+        value.as_object_mut().unwrap().remove("rotation_warnings");
+    }
     remap_references(&mut report, &indices)?;
     Ok((request, report))
 }

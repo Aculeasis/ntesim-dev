@@ -30,6 +30,8 @@ pub(super) fn is_named_policy(key: &str) -> bool {
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CompiledOptions {
+    #[serde(default = "strict_default", skip_serializing_if = "is_strict")]
+    pub strict: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub combat_stamina: Option<crate::simulation::CombatStaminaProfile>,
     pub trials: u64,
@@ -50,6 +52,13 @@ pub struct CompiledOptions {
     pub duration_specified: bool,
 }
 
+fn strict_default() -> bool {
+    true
+}
+fn is_strict(strict: &bool) -> bool {
+    *strict
+}
+
 fn error(message: String, loc: &SourceLocation) -> Diagnostic {
     Diagnostic {
         code: DiagnosticCode::Configuration,
@@ -61,6 +70,7 @@ fn error(message: String, loc: &SourceLocation) -> Diagnostic {
 /// Options are evaluated before declarations/constants and cannot observe combat state.
 pub fn compile_options(script: &Script) -> Result<CompiledOptions, Vec<Diagnostic>> {
     let mut compiled = CompiledOptions {
+        strict: true,
         combat_stamina: None,
         trials: 1000,
         relative_duration_us: 0,
@@ -176,6 +186,13 @@ fn apply_option(
 ) -> Result<(), Diagnostic> {
     let key = option.key.as_str();
     let fail = |message: String| error(message, &option.value.loc);
+    if key == "strict" {
+        let ExpressionKind::Boolean(strict) = option.value.kind else {
+            return Err(fail("strict must be true or false.".into()));
+        };
+        compiled.strict = strict;
+        return Ok(());
+    }
     if is_named_policy(key) {
         let name = match &option.value.kind {
             ExpressionKind::Identifier(name) | ExpressionKind::StringLiteral(name) => name.as_str(),
