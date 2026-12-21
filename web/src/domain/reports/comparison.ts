@@ -113,23 +113,16 @@ export function validateSnapshot(value: unknown, expected: Summary): Snapshot {
   return item;
 }
 
-export function snapshot(
-  result: TrialResult,
-  context: string,
-  name: string,
-  key: string,
-  time: number,
-): Snapshot {
+type RunSummary = Omit<Summary, 'key' | 'name' | 'time'>;
+
+export function comparisonSummary(result: TrialResult, context: string): RunSummary {
   const { aggregate: g, samples, request, compiled } = result;
   if (!eligible(result))
     throw new Error(tr('Only complete runs with modeled relative DPS can be compared.'));
   const seed = BigInt(request.seed);
   if (samples.some((x, i) => BigInt(x.seed) !== seed + BigInt(i)))
     throw new Error(tr('Unexpected seed sequence.'));
-  const summary: Summary = {
-    key,
-    name,
-    time,
+  return {
     context,
     first: String(seed),
     count: samples.length,
@@ -140,6 +133,17 @@ export function snapshot(
     victory: request.stop === 'victory',
     dps: g.metrics.dps.relative!.mean,
   };
+}
+
+export function snapshot(
+  result: TrialResult,
+  context: string,
+  name: string,
+  key: string,
+  time: number,
+): Snapshot {
+  const { aggregate: g, samples, compiled } = result;
+  const summary = { key, name, time, ...comparisonSummary(result, context) };
   const value: Snapshot = {
     summary,
     source: compiled.input.source,
@@ -167,14 +171,14 @@ export function snapshot(
   return validateSnapshot(value, summary);
 }
 
-function seedRange(run: Summary) {
+function seedRange(run: RunSummary) {
   if (!isText(run.first) || !validCount(run.count)) return '—';
   return run.count === 1
     ? run.first
     : run.first + '–' + (BigInt(run.first) + BigInt(run.count) - 1n);
 }
 
-export function mismatch(a: Summary, b: Summary): string | null {
+export function mismatch(a: RunSummary, b: RunSummary): string | null {
   if (a.engine !== b.engine) return tr('Different engine versions');
   if (a.victory !== b.victory) return tr('Different stop conditions');
   if (a.limit !== b.limit)

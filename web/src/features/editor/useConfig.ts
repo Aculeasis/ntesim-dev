@@ -76,6 +76,7 @@ export function useConfig() {
   return {
     ...drafts,
     ...analysis,
+    validate: (source: string) => requireEngine().compileSource(source),
     compile: useCallback(
       (source: string) => engine?.compileSource(source).compiled ?? null,
       [engine],

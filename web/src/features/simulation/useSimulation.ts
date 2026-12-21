@@ -49,22 +49,21 @@ export function useSimulation() {
     },
     [],
   );
-  const accept = (next: TrialResult) =>
-    setState((old) => ({ ...old, result: mergeResult(old.result, next) }));
   const run = async (
     source: string,
     workers: number,
     name: string | null,
     retained?: TrialResult,
   ) => {
-    if (busy.current) return;
+    if (busy.current) return null;
     busy.current = true;
+    let latest = retained ?? null;
     setState((old) => ({
       ...initialRun,
       source,
       runName: name,
       runId: retained ? old.runId : old.runId + 1,
-      result: retained ? old.result : null,
+      result: retained ?? null,
       progress: retained ? Math.floor((100 * retained.samples.length) / retained.trials) : 0,
       status: 'running',
       stage: retained
@@ -80,33 +79,39 @@ export function useSimulation() {
         'SIMULATE_NTE',
         { source, resume: retained },
         {
-          onUpdate: accept,
+          onUpdate: (next) => {
+            const snapshot = mergeResult(latest, next);
+            latest = snapshot;
+            setState((old) => ({ ...old, result: snapshot }));
+          },
           onProgress: (pct, stage) => {
             setState((old) => ({ ...old, progress: pct, stage }));
           },
         },
       );
-      setState((old) => ({
-        ...old,
-        result: mergeResult(old.result, final),
-        status: 'completed',
-        stage: '',
-      }));
+      const result = mergeResult(latest, final);
+      const outcome = { result, status: 'completed' as const, failure: null, failedTrial: null };
+      setState((old) => ({ ...old, ...outcome, stage: '' }));
+      return outcome;
     } catch (error) {
       const message = error instanceof Error && error.message ? error.message : errorMessage(error),
         cancelled = error instanceof SimulationCancelledError;
-      setState((old) => {
-        // The last UPDATE can reach Studio before Stop cancels the pending SUCCESS.
-        if (cancelled && old.result && !old.result.partial)
-          return { ...old, status: 'completed', progress: 100, stage: '' };
-        return {
-          ...old,
-          failedTrial: error instanceof SourceTrialError ? error.failure : old.failedTrial,
-          status: cancelled ? 'stopped' : 'failed',
-          failure: cancelled ? null : message,
-          stage: '',
-        };
-      });
+      // The last UPDATE can reach Studio before Stop cancels the pending SUCCESS.
+      const completed = cancelled && latest && !latest.partial;
+      const status: RunStatus = completed ? 'completed' : cancelled ? 'stopped' : 'failed';
+      const outcome = {
+        result: latest,
+        status,
+        failedTrial: error instanceof SourceTrialError ? error.failure : null,
+        failure: cancelled ? null : message,
+      };
+      setState((old) => ({
+        ...old,
+        ...outcome,
+        progress: completed ? 100 : old.progress,
+        stage: '',
+      }));
+      return outcome;
     } finally {
       busy.current = false;
     }

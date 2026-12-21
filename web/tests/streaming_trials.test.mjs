@@ -19,6 +19,7 @@ import { eventLocation } from '../src/domain/replay/source.ts';
 import { createReplay } from '../src/domain/replay/model.ts';
 import { installControlledTrialWorker, trialSource } from './fixtures/controlled_trial_worker.mjs';
 
+import { compareScripts } from '../src/app/siteComparison.ts';
 import { checkComparison } from './comparison-cases.mjs';
 const source = trialSource(51);
 const compiled = engine.compileSource(source).compiled;
@@ -91,6 +92,28 @@ const controller = new SimulationController({
 });
 try {
   const sequential = await controller.execute('SIMULATE_NTE', { source });
+  const baseline = trialSource(3);
+  const variants = [
+    engine.editOptions(baseline, { seed: 68, iteration: 2 }),
+    'bad !!!',
+    baseline.replace('def=0', 'def=50'),
+    trialSource(3, 'mint burst;'),
+    trialSource(3, 'mint attack; wait(2);'),
+  ];
+  const comparison = await compareScripts(engine, controller, baseline, variants, () => {});
+  assert.equal(comparison.seed, 42);
+  assert.equal(comparison.trials, 3);
+  const rows = comparison.candidates;
+  assert.equal(rows[0].relativeDpsDelta, 0);
+  for (const row of rows.slice(1, 4)) {
+    assert.ok(row.error);
+    assert.ok(!('relativeDps' in row));
+  }
+  assert.match(rows[2].error, /targets/);
+  const last = await controller.execute('SIMULATE_NTE', { source: variants[4] });
+  assert.equal(rows[4].relativeDps, last.aggregate.metrics.dps.relative.mean);
+  assert.equal(rows[4].relativeDpsDelta, rows[4].relativeDps - comparison.baseline.relativeDps);
+  await assert.rejects(compareScripts(engine, controller, 'bad !!!', variants, () => {}));
   controller.setWorkerCount(4);
   const updates = [];
   const compute = new Set();

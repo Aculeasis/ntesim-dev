@@ -26,6 +26,7 @@ import { highlightTokens } from '../src/features/editor/highlight';
 import { textareaRange } from '../src/components/ui/textareaRange';
 import { CATALOG } from '../src/domain/catalog';
 import { ARTWORK } from '../src/domain/artwork';
+import { checkSiteTools } from './site-tool-cases';
 import { getPresetSource, engine } from './native-compiler';
 import { normalizeSource } from '../src/infrastructure/storage/config';
 import { checkStudioReportRoundtrip } from './report-import-cases.mjs';
@@ -188,6 +189,7 @@ const result: TrialResult = {
   occurrences: execution.occurrences,
 };
 checkResultPanels(result);
+await checkSiteTools(result);
 checkDraftStorage();
 assert.throws(
   () => normalizeSource('let scenario=' + JSON.stringify(compiled.request) + ';', engine),

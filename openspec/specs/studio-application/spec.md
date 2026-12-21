@@ -622,3 +622,44 @@ Studio SHALL offer Filters immediately before Close in the Characters and Weapon
 - **WHEN** a player selects A and Anima and searches for a missing name
 - **THEN** Liquid and Damage remain selectable while Gas and Buff are gray and disabled
 - **AND** clearing the query leaves availability unchanged
+
+### Requirement: Studio site tools
+
+Studio SHALL expose optional WebMCP tools to read the current draft, consult the [script reference](../../../docs/NTE_DSL.md), validate scripts, run trials, inspect the active result and open a validated variant as a separate local script. Tool discovery or registration failure SHALL leave normal Studio use available.
+
+#### Scenario: Check an alternative
+- **WHEN** an agent requests a reference section or validates a candidate with a syntax error
+- **THEN** return the section or compiler diagnostics and preserve the draft and run
+
+#### Scenario: Simulate a candidate
+- **WHEN** an agent runs a valid candidate
+- **THEN** use Studio's visible execution and Stop controls, keep the draft intact and identify the executed source when reading results
+- **AND** return damage and both DPS time bases only for completed, comparison-eligible runs
+
+#### Scenario: Protect work
+- **WHEN** a request would interrupt a busy simulation or discard an edited temporary draft without consent
+- **THEN** preserve that work
+- **AND** opening an accepted candidate keeps existing local scripts available
+
+#### Scenario: Browser without site tools
+- **WHEN** the browser lacks WebMCP or refuses registration
+- **THEN** the user can still edit and simulate normally
+
+### Requirement: Agent script editing and comparison
+
+Studio site tools SHALL support revision-checked replacement and targeted edits of the active draft, and compare multiple candidate scripts under the same conditions as Studio Compare.
+
+#### Scenario: Apply a revision
+- **WHEN** an agent submits a full script or unique, disjoint literal replacements against the revision returned with the current draft
+- **THEN** compile the complete proposed source before applying it as one editor change, preserve untouched text and report the resulting revision
+- **AND** keep existing results tied to the executed source
+
+#### Scenario: Reject unsafe edits
+- **WHEN** the revision has changed, any match is missing, ambiguous or overlapping, or the proposal fails validation
+- **THEN** explain the failure and leave the entire draft unchanged
+
+#### Scenario: Compare rotations
+- **WHEN** the agent supplies one or more variants and a baseline or uses the current draft as baseline
+- **THEN** run each on the baseline seed range and return ordered mean damage, relative DPS and candidate-minus-baseline DPS differences for eligible matches
+- **AND** report incompatible, failed or incomplete candidates without scores and stop if the baseline fails
+- **AND** allow cancellation and preserve the draft, current report and saved history

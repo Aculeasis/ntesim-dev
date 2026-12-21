@@ -1,20 +1,26 @@
 # ntesim — Neverness to Everness Simulator
 
-ntesim is an open-source combat and team DPS simulator for **Neverness to Everness (NTE)**. The native CLI and browser Studio run the same Rust engine. In Studio, WebAssembly runs locally in a Web Worker.
+ntesim is an open-source combat simulator for **Neverness to Everness (NTE)**. You can compare team DPS across builds and rotations and replay individual trials to see when each hit lands.
 
-[Open Studio on GitHub Pages](https://aculeasis.github.io/ntesim-dev/)
+**[Open the simulator in your browser](https://aculeasis.github.io/ntesim-dev/)**
+
+The browser app (Studio) and the native CLI use the same Rust engine. Studio runs simulations locally via WebAssembly in a Web Worker. Neither requires the game client.
 
 ## What you can simulate
 
-- Write a shareable `.nte` script that defines a team, equipment, target stats, simulation options, and combat actions. Start with a preset from Studio's [Team list](presets/studio/README.md) or use the [script reference](docs/NTE_DSL.md).
-- In Studio, break down damage by source, step through a trial in Replay, and compare runs. Export reports or share editable scripts by link.
-- Run a single authored trial from the CLI, or use the [Runbook](docs/RUNBOOK.md) for seed batches, paired comparisons, and report export and replay.
+One shareable `.nte` script defines the team, equipment, targets, simulation settings and rotation. Studio includes complete team scripts such as [Nanally Blossom](presets/studio/nanally-blossom.nte). The [Team list notes](presets/studio/teams.md) explain the builds, rotations and assumptions behind each preset.
 
-The engine advances an event-driven combat clock and keeps state across actions. Targets are stationary training dummies with script-authored stats and encounter conditions. DPS estimates apply to the modeled scenario and its assumptions. The [mechanics references](docs/mechanics/README.md) document evidence and limits for individual mechanics.
+- **Rotations** can follow a fixed sequence or adapt as energy builds up and skills become available. Resources and cooldowns carry over between rounds. By default, a blocked action stops the trial. [Relaxed mode](docs/NTE_DSL.md#when-an-input-fails) can wait or skip the action and record a warning.
+- **Studio** compares runs with matching conditions and random seeds. It shows how much each character and ability contributed to the change in DPS. You can share editable scripts by link or export reports for later review.
+- **The CLI** runs individual trials, [compares batches across seeds](docs/RUNBOOK.md#batches-and-comparisons) and [ranks candidate scripts](docs/RUNBOOK.md#search-and-checkpoints). It can also turn a conditional rotation into a [compact action sequence](docs/RUNBOOK.md#concrete-rotation-scripts) for a specific seed.
+
+Targets are stationary training dummies with scripted stats and encounter conditions. The simulator assumes all eligible targets are in range. The [mechanics references](docs/mechanics/README.md) cover the evidence, assumptions and limits of each model.
+
+**Script reference** · [English](docs/NTE_DSL.md) · [Русский](docs/ru.NTE_DSL.md) · [日本語](docs/ja.NTE_DSL.md) · [简体中文](docs/zh-CN.NTE_DSL.md)
 
 ## Getting started
 
-Run commands from the repository root. Native development requires Python 3.11+ and rustup on PATH. On Linux and WSL, install a C linker and libc development files (`build-essential` on Ubuntu). The Rust version is pinned in [rust-toolchain.toml](rust-toolchain.toml). For local Studio development, use Node.js 24 and npm. The simulator runs without an installed game client.
+To build from source, run commands from the repository root with Python 3.11+ and rustup on PATH. On Linux and WSL, install a C linker and libc development files (`build-essential` on Ubuntu). The Rust version is pinned in [rust-toolchain.toml](rust-toolchain.toml). Local Studio development also requires Node.js 24 and npm.
 
 ### Native CLI
 
@@ -22,11 +28,7 @@ Run commands from the repository root. Native development requires Python 3.11+ 
 python tools/cargo.py run -p ntesim-cli --locked -- run-script presets/native/live-control.nte
 ```
 
-This example runs one trial with the script's seed and writes a JSON report to stdout. Use `validate-script` in place of `run-script` to check a script before running it.
-
-```sh
-python tools/cargo.py build -p ntesim-cli --locked
-```
+This builds the CLI, runs one trial with the script's seed and writes a JSON report to stdout. Use `validate-script` in place of `run-script` to check a script before running it.
 
 The resulting binary is `target/debug/ntesim.exe` on Windows and `target/debug/ntesim` on Linux and macOS.
 

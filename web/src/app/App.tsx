@@ -5,6 +5,7 @@ import { useHistory } from '../features/compare/useHistory';
 import { errorMessage } from '../components/ui/format';
 import { Icon } from '../components/ui/Artwork';
 import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useWorkspaceView } from './useWorkspaceView';
 import { useConfig } from '../features/editor/useConfig';
 import { RunFeedback } from './RunFeedback';
@@ -27,6 +28,8 @@ import { emptyTeamFilters } from '../domain/team-list';
 import { StudioVersion } from './BuildIdentity';
 import { ShareLinkNotice, useShareCopy } from '../features/import-export/ShareLinkNotice';
 import { makeScriptLink } from '../features/import-export/script-share';
+import { useSiteComparison } from './siteComparison';
+import { useSiteTools } from './useSiteTools';
 import { useSharedScenario } from './useSharedScenario';
 export function App() {
   const languageSelector = useLanguage();
@@ -38,10 +41,11 @@ export function App() {
   const history = useHistory(run);
   const available = !!run.result;
   const running = run.status === 'running';
+  const comparison = useSiteComparison();
   const workspace = useWorkspaceView(
     available,
     run.runId,
-    !!config.compiled && !running,
+    !!config.compiled && !running && !comparison.progress,
     () =>
       void run.run(
         config.source,
@@ -50,7 +54,7 @@ export function App() {
       ),
   );
   const { view, setView, show, dialog, setDialog, sampling, setSampling } = workspace;
-  const busy = running || sampling;
+  const busy = running || sampling || !!comparison.progress;
   const report = useReportExport(run, busy, share.showPending, share.showError);
   const recovery = useTrialRecovery(run, config, setSampling, view === 'config');
   const issue = config.diagnostics[0] ?? recovery.diagnostic;
@@ -69,6 +73,36 @@ export function App() {
     share.showError,
     share.dismiss,
   );
+  const openCopy = (source: string) => {
+    if (!config.canLeave()) return false;
+    sharedScenario.clear();
+    share.dismiss();
+    config.setLocalSource(source);
+    show('config');
+    setDialog(null);
+    return true;
+  };
+  useSiteTools({
+    config,
+    run,
+    busy: busy || !!dialog,
+    engineIssue: config.wasmBuildTime
+      ? undefined
+      : (config.error?.message ?? 'Studio is loading. Retry shortly.'),
+    openCopy: (source) => flushSync(() => openCopy(source)),
+    compare: comparison.compare,
+    write: (source) => {
+      // Publish the revision before a second tool call can read or change this draft.
+      flushSync(() => {
+        config.setSource(source);
+        show('config');
+      });
+    },
+    start: (source, workers, name) => {
+      show('config');
+      return run.run(source, workers, name);
+    },
+  });
   const saveSharedDraft = () => {
     sharedScenario.clear();
     config.saveSharedDraft();
@@ -190,14 +224,7 @@ export function App() {
                     key={`${config.draftRevision}:${run.runId}:${busy}`}
                     report={report}
                     onPlacementChange={workspace.setToolsPlacement}
-                    onImportScript={(source) => {
-                      if (!config.canLeave()) return;
-                      sharedScenario.clear();
-                      share.dismiss();
-                      config.setLocalSource(source);
-                      show('config');
-                      setDialog(null);
-                    }}
+                    onImportScript={openCopy}
                     onImportReport={(bundle) => {
                       if (!config.canLeave() || !run.loadReport(bundle)) return;
                       sharedScenario.clear();
@@ -233,7 +260,7 @@ export function App() {
               <button
                 id={running ? 'stop-btn' : 'run-btn'}
                 className="run-button"
-                disabled={!running && (!config.compiled || sampling)}
+                disabled={!running && (!config.compiled || busy)}
                 onClick={running ? run.cancel : workspace.start}
               >
                 {running ? (
@@ -245,6 +272,21 @@ export function App() {
                   </>
                 )}
               </button>
+            </div>
+          </div>
+        )}
+        {comparison.progress && (
+          <div className="run-status-panel running">
+            <div className="run-message">
+              <span className="spinner" />
+              <strong role="status">
+                {tr(
+                  'Comparing scripts {0} / {1}',
+                  comparison.progress.script,
+                  comparison.progress.total,
+                )}
+              </strong>
+              <button onClick={comparison.cancel}>{tr('Stop comparison')}</button>
             </div>
           </div>
         )}
