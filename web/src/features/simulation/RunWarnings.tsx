@@ -72,7 +72,7 @@ export function RunWarnings({
           {[
             actor.wait_us > 0 &&
               tr(
-                isFailure ? 'Waited {0}' : 'Waited {0} on average',
+                isFailure ? msg('Waited {0}') : msg('Waited {0} on average'),
                 seconds(Number(actor.wait_us) / actor.affected_trials),
               ),
             actor.skipped > 0 &&

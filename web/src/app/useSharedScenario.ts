@@ -1,17 +1,18 @@
-import { msg, tr } from '../domain/locale';
+import { tr } from '../domain/locale';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { errorMessage } from '../components/ui/format';
 import type { ConfigState } from '../features/editor/useConfig';
 import { openScriptPayload } from '../features/import-export/script-share';
 import { readShareLink } from '../features/import-export/share-url';
 
-const busyMessage = msg('Finish or stop the current execution, then open the share link again.');
+const busyMessage = () =>
+  tr('Finish or stop the current execution, then open the share link again.');
 
 export function useSharedScenario(
   config: ConfigState,
   busy: boolean,
   onOpen: () => void,
-  onError: (message: string) => void,
+  onError: (message: () => string) => void,
   onClear?: () => void,
 ) {
   const latest = useRef({ config, busy, onOpen, onError, onClear });
@@ -55,14 +56,14 @@ export function useSharedScenario(
           return;
         }
         if (latest.current.busy) {
-          latest.current.onError(tr(busyMessage));
+          latest.current.onError(busyMessage);
           return;
         }
         const source =
           share.kind === 'team' ? share.source : await openScriptPayload(share.payload, signal);
         if (!isCurrent()) return;
         if (latest.current.busy) {
-          latest.current.onError(tr(busyMessage));
+          latest.current.onError(busyMessage);
           return;
         }
         if (!canLeave()) return;
@@ -71,7 +72,7 @@ export function useSharedScenario(
         latest.current.onOpen();
       } catch (error) {
         if (isCurrent())
-          latest.current.onError(
+          latest.current.onError(() =>
             tr(
               '{0} Check that you copied the whole link or ask for the .nte file.',
               tr(errorMessage(error)),

@@ -22,5 +22,8 @@
   },
   "actions": {
     "other": "アクション"
+  },
+  "rotation warnings": {
+    "other": "件のローテーション警告"
   }
 }

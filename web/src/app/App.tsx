@@ -215,7 +215,9 @@ export function App() {
                           'text/plain',
                         );
                       } catch (error) {
-                        share.showError(tr('Could not save the script. {0}', errorMessage(error)));
+                        share.showError(() =>
+                          tr('Could not save the script. {0}', tr(errorMessage(error))),
+                        );
                       }
                       setDialog(null);
                     }}

@@ -1,4 +1,4 @@
-import { tr } from '../../domain/locale';
+import { msg, tr } from '../../domain/locale';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   importFile,
@@ -25,7 +25,7 @@ export function ToolsDialog({
   report: ReturnType<typeof useReportExport>;
   onExport: () => void;
   onCopyScript: () => void;
-  onError?: (message: string) => void;
+  onError?: (message: () => string) => void;
   onClose: () => void;
   onPlacementChange?: (placement: 'bottom' | 'top') => void;
 }) {
@@ -101,15 +101,16 @@ export function ToolsDialog({
       if (current()) accept(value);
     } catch (error) {
       if (!current()) return;
+      const template =
+        input === scriptInput
+          ? msg('Could not load “{0}” as a script. {1}')
+          : msg('Could not load “{0}” as a report. {1}');
+      const name = file.name;
       const reason =
         error instanceof SyntaxError
-          ? tr('Invalid JSON. Check the file contents.')
-          : tr(errorMessage(error));
-      onError?.(
-        input === scriptInput
-          ? tr('Could not load “{0}” as a script. {1}', file.name, reason)
-          : tr('Could not load “{0}” as a report. {1}', file.name, reason),
-      );
+          ? msg('Invalid JSON. Check the file contents.')
+          : errorMessage(error);
+      onError?.(() => tr(template, name, tr(reason)));
     } finally {
       if (current()) {
         element.value = '';

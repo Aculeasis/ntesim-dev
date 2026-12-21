@@ -22,5 +22,8 @@
   },
   "actions": {
     "other": "个动作"
+  },
+  "rotation warnings": {
+    "other": "条操作循环警告"
   }
 }

@@ -154,10 +154,18 @@ try {
   });
   const alert = page.locator('.share-link-notice [role="alert"]');
   const invalid = "Damaged report: invalid report JSON.";
-  assert.equal(await alert.innerText(), ui[invalid]);
+  const importError = "Could not load “{0}” as a report. {1}";
+  const localized = ui[importError]
+    .replace("{0}", "broken.json")
+    .replace("{1}", ui[invalid]);
+  assert.equal(await alert.innerText(), localized);
   await switchTo("en");
-  assert.equal(await alert.innerText(), invalid);
+  assert.equal(
+    await alert.innerText(),
+    `Could not load “broken.json” as a report. ${invalid}`,
+  );
   await switchTo(code);
+  assert.equal(await alert.innerText(), localized);
   assert.equal(await source.inputValue(), sample);
   assert.equal(
     await page.evaluate(() => localStorage.getItem("ntesim.language")),

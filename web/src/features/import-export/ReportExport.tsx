@@ -18,7 +18,7 @@ export function useReportExport(
   run: SimulationState,
   busy: boolean,
   onPreparing: (message: string) => () => void,
-  onError: (message: string) => void,
+  onError: (message: () => string) => void,
 ) {
   const [preparing, setPreparing] = useState<ReportFormat | null>(null);
   const pending = useRef<AbortController | null>(null);
@@ -66,7 +66,7 @@ export function useReportExport(
       }
     } catch (error) {
       if (!controller.signal.aborted)
-        onError(
+        onError(() =>
           tr('Could not save the {0} report. {1}', format.toUpperCase(), tr(errorMessage(error))),
         );
     } finally {

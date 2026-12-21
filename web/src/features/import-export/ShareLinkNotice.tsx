@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../../components/ui/format';
 
 export type CopyFeedback = {
-  message: string;
+  message: string | (() => string);
   tone: 'pending' | 'success' | 'error';
   link?: string;
 };
@@ -76,7 +76,7 @@ export function useShareCopy() {
     };
   }, []);
 
-  const showError = useCallback((message: string) => {
+  const showError = useCallback((message: () => string) => {
     ++attempt.current;
     setFeedback({ message, tone: 'error' });
   }, []);
@@ -104,7 +104,8 @@ export function ShareLinkNotice({
         </span>
       )}
       <p role={feedback?.tone === 'error' ? 'alert' : 'status'}>
-        {feedback && tr(feedback.message)}
+        {feedback &&
+          (typeof feedback.message === 'string' ? tr(feedback.message) : feedback.message())}
       </p>
       {feedback?.tone === 'error' && (
         <button type="button" onClick={onDismiss} aria-label={tr('Dismiss notification')}>
