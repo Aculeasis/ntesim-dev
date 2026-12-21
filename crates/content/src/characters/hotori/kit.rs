@@ -110,6 +110,13 @@ impl ActionPolicy for Kit {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         super::katana::replacement(actor)
     }
+    fn normal_replacement_coordinate(&self, actor: &ActorRuntime, packet: &str) -> Option<usize> {
+        if super::katana::is_katana_packet(packet) {
+            Some(actor.timepiece()?.mode.as_ref()?.burst_coordinate)
+        } else {
+            None
+        }
+    }
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         super::primary_packet(ability)
     }

@@ -18,13 +18,14 @@ fn request() -> GameScenarioRequest {
 }
 use crate::simulation::tests::support::run_report as run;
 
-#[test]
-fn nanally_source_normal2_waits_for_completion_without_lacrimosa_form_effect() {
+fn after_normal2(followup: &str) -> SourceScenarioReport {
     let result = PreparedSourceScenario::new(
-        "options stop=victory;
+        &format!(
+            "options stop=victory;
         nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
         target hp=100000000 def=1080 resist%=0; active nanally;
-        nanally attack; nanally attack; nanally attack;",
+        nanally attack; nanally attack; nanally {followup};"
+        ),
         Default::default(),
         &Default::default(),
     )
@@ -33,7 +34,25 @@ fn nanally_source_normal2_waits_for_completion_without_lacrimosa_form_effect() {
     .unwrap();
     assert!(result.report.success && result.report.execution_completed);
     assert_eq!(result.request.actions[1].timestamp_us(), 242_827);
-    assert_eq!(result.request.actions[2].timestamp_us(), 1_113_068);
+    super::assert_native_replay(&result);
+    result
+}
+
+#[test]
+fn nanally_source_normal2_continues_to_normal3_and_keeps_all_contacts_and_pause() {
+    let result = after_normal2("attack, attack");
+    assert_eq!(result.request.actions[2].timestamp_us(), 551_254);
+    // Melee5's 130 ms at 0.01 rate adds 128700 µs to the N3 follow-up.
+    assert_eq!(
+        result.request.actions[3].timestamp_us(),
+        551_254 + 633_521 + 128_700
+    );
+    let hits = &result.report.hit_receipts;
+    assert_eq!(
+        hits[..5].iter().map(|hit| hit.time_us).collect::<Vec<_>>(),
+        [191_054, 451_850, 784_180, 868_069, 1_059_393]
+    );
+    assert_eq!(hits[4].time_us - hits[1].time_us, 607_543);
     assert_eq!(
         result
             .report
@@ -43,11 +62,41 @@ fn nanally_source_normal2_waits_for_completion_without_lacrimosa_form_effect() {
             .damage_effect_id,
         "GE_Player_Nanally_Melee3_Damage"
     );
-    super::assert_native_replay(&result);
-
     let mut early = result.request;
-    early.actions[2].set_timestamp_us(1_113_067);
+    early.actions[2].set_timestamp_us(551_253);
     assert!(!run(&early).execution_completed);
+}
+
+#[test]
+fn nanally_source_normal2_window_preserves_other_inputs_and_idle_reset() {
+    for next in ["skill", "plunge[airtime=0.25s,height_bonus%=0.5]"] {
+        let result = after_normal2(next);
+        assert_eq!(
+            result.request.actions[2].timestamp_us(),
+            1_113_068,
+            "{next}"
+        );
+    }
+    // Ordinary recovery has elapsed by notify end. The combo still uses the two-second gap.
+    for (input, packet) in [
+        ("attack[after=1150387us]", "GE_Player_Nanally_Melee3_Damage"),
+        ("attack[after=2s]", "GE_Player_Nanally_Melee3_Damage"),
+        ("attack[after=2000001us]", "GE_Player_Nanally_Melee1_Damage"),
+        ("jump, attack", "GE_Player_Nanally_Melee1_Damage"),
+    ] {
+        let result = after_normal2(input);
+        let hit = &result.report.hit_receipts[2];
+        assert_eq!(
+            result
+                .report
+                .hit_metadata(hit)
+                .unwrap()
+                .packet
+                .damage_effect_id,
+            packet,
+            "{input}"
+        );
+    }
 }
 
 #[test]

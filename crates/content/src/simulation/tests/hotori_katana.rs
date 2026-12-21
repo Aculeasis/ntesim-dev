@@ -363,12 +363,19 @@ fn hotori_katana_direct_packet_requires_an_active_time_stop() {
 }
 
 #[test]
-fn hotori_katana_delivers_the_normal_chain() {
+fn hotori_katana_inherits_explicit_burst_coordinate_without_talent_projection() {
     let mut req = super::hotori_actions::request();
     req.actors[0].talent_levels = None;
     req.actors[0].purchased_skill_level = 1;
     req.relative_duration_us = 55_000_000;
     req.actions = chain_actions();
+    let GameActionCommand::InvokeAbility { array_index, .. } = &mut req.actions[0] else {
+        unreachable!()
+    };
+    *array_index = 1;
     let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 37);
+    assert_eq!(report["hit_receipts"][10]["non_crit_damage"], "411/2");
+    assert_eq!(report["hit_receipts"][12]["non_crit_damage"], "344/1");
+    assert_eq!(report["hit_receipts"][36]["non_crit_damage"], "3240/1");
 }

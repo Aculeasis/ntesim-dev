@@ -6,6 +6,7 @@ use crate::simulation::{
 
 pub(super) struct SelectedNormal {
     pub(super) metadata: ActionPacketMetadata,
+    pub(super) coordinate: usize,
     pub(super) rate: crate::formula::Ratio,
     pub(super) scaling: NativeScalingStat,
     pub(super) timing: Option<(u64, u64)>,
@@ -14,6 +15,7 @@ pub(super) struct SelectedNormal {
 pub(super) fn select(
     request: &GameScenarioRequest,
     config: &GameActorConfig,
+    actor: &crate::simulation::state::ActorRuntime,
     replacement: Option<NormalActionOverride>,
     ability: &str,
     coordinate: usize,
@@ -31,6 +33,11 @@ pub(super) fn select(
     else {
         return Ok(None);
     };
+    let coordinate = actor
+        .character
+        .kit()
+        .and_then(|kit| kit.normal_replacement_coordinate(actor, packet))
+        .unwrap_or(coordinate);
     let (rate, scaling) =
         super::super::inputs::coefficient(request, config, ability, packet, coordinate)?;
     let mut metadata = crate::simulation::metadata::resolve_requested_action_packet(
@@ -51,6 +58,7 @@ pub(super) fn select(
     }
     Ok(Some(SelectedNormal {
         metadata,
+        coordinate,
         rate,
         scaling,
         timing,

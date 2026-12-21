@@ -287,6 +287,7 @@ fn source_next_normal_reads_owner_boundaries_and_modes_without_advancing_them() 
             end_us: 9_000_000,
             records_n: 0,
             root_command_index: 0,
+            burst_coordinate: 0,
         });
     for (count, expected) in [(0, 1), (4, 5), (5, 1), (9, 5), (10, 6), (11, 1)] {
         hotori.hotori_mut().unwrap().timepiece.katana_count = count;

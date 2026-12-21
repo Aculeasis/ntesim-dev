@@ -166,6 +166,7 @@ fn resolve_action_selection(
     let selected = normal_input::select(
         request,
         config,
+        actor,
         replacement,
         &cmd.ability_id,
         cmd.arr_idx,
@@ -173,6 +174,7 @@ fn resolve_action_selection(
     )?;
     if let Some(selection) = &selected {
         cmd.damage_effect_id = selection.metadata.packet.damage_effect_id.clone();
+        cmd.arr_idx = selection.coordinate;
         cmd.atk_rate = selection.rate;
         cmd.scaling_stat = selection.scaling;
         if let Some((recovery, delay)) = selection.timing {

@@ -1,10 +1,14 @@
 use super::*;
 
 fn run(rotation: &str) -> SourceScenarioReport {
+    run_with_build("awakening=0 talent=1,1,1", rotation)
+}
+
+fn run_with_build(build: &str, rotation: &str) -> SourceScenarioReport {
     PreparedSourceScenario::new(
         &format!(
             "options stop=victory iteration=1 crit=fixed;
-            hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+            hotori char lvl=80/80 {build} qte=1 start_energy=120;
             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
             target hp=100000000 def=0 resist%=0; active hotori; {rotation}"
         ),
@@ -121,6 +125,36 @@ fn source_hotori_adjacent_plunge_uses_ordinary_recovery_in_both_modes() {
                 == packet
                 && hit.time_us == start + 282_851
         }));
+    }
+}
+
+#[test]
+fn source_hotori_katana_uses_effective_burst_talent_until_the_finisher() {
+    // Rates in thousandths for held N1, both N2 contacts, B4 finisher and ordinary N1.
+    for (build, expected) in [
+        ("awakening=[6] talent=8,8,10", [762, 468, 1273, 11994, 343]),
+        ("awakening=[6] talent=9,8,10", [762, 468, 1273, 11994, 370]),
+        ("awakening=[6] talent=8,9,10", [762, 468, 1273, 11994, 343]),
+        ("awakening=[6] talent=8,8,9", [705, 433, 1179, 11106, 343]),
+        (
+            "awakening=[1,2,6] talent=8,8,9",
+            [762, 468, 1273, 11994, 370],
+        ),
+    ] {
+        let result = run_with_build(
+            build,
+            "hotori burst; hotori attack[hold=0.2s]; hotori attack:11;",
+        );
+        completed(&result);
+        let hits = &result.report.hit_receipts;
+        assert_eq!(hits.len(), 38, "{build}");
+        for (index, rate) in [10, 11, 12, 36, 37].into_iter().zip(expected) {
+            assert_eq!(
+                ExactFraction::from_ratio(hits[index].scaling_rate).unwrap(),
+                ExactFraction::new(rate, 1000).unwrap(),
+                "{build} hit {index}"
+            );
+        }
     }
 }
 

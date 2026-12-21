@@ -68,6 +68,8 @@ pub(crate) struct Mode {
     pub(crate) records_n: u32,
     /// Root Burst command whose weapon family bonuses cover this mode.
     pub(crate) root_command_index: usize,
+    /// Effective World's Tide talent captured at admission for the Katana chain.
+    pub(crate) burst_coordinate: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -504,6 +506,9 @@ pub(crate) fn commit_burst(ctx: &mut CastContext<'_>) -> Result<(), String> {
             end_us: deadline_us,
             records_n,
             root_command_index: ctx.command_index,
+            burst_coordinate: ctx
+                .native_array_index
+                .ok_or("World's Tide requires an admitted talent coordinate")?,
         });
         timepiece.switch_locked_until_us = switch_lock_us;
         timepiece.mode_generation

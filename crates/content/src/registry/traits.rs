@@ -240,6 +240,10 @@ pub(crate) trait ActionPolicy {
     ) -> Option<crate::runtime_api::NormalActionOverride> {
         None
     }
+    /// Override the Normal talent for both the selected primary and its children.
+    fn normal_replacement_coordinate(&self, _actor: &ActorRuntime, _packet: &str) -> Option<usize> {
+        None
+    }
     fn on_critical_dodge(&self, _ctx: &mut CastContext<'_>) -> Result<(), String> {
         Ok(())
     }

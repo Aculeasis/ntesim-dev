@@ -255,6 +255,7 @@ pub(crate) fn recovery(
     request: &GameScenarioRequest,
     actor: &ActorRuntime,
     input: &str,
+    now: u64,
 ) -> Option<u64> {
     let super::super::RuntimeState::Nanally(state) = &actor.character else {
         return None;
@@ -269,7 +270,13 @@ pub(crate) fn recovery(
         "switch_actor" => action.switch,
         "GA_Nanally_Skill" => action.skill,
         "GA_Nanally_Melee" if request.uses_source_timing() => {
-            profile::ground_normal_continuation(action.kind).unwrap_or(action.recovery)
+            if let Some(window) = profile::ground_normal_continuation(action.kind)
+                && now < deadline(clock, action, window.end).ok()?
+            {
+                window.start
+            } else {
+                action.recovery
+            }
         }
         "GA_Nanally_Melee" | "GA_Nanally_UltraSkill" => action.recovery,
         _ => return None,

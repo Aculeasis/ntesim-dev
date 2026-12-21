@@ -50,9 +50,9 @@ impl ActionPolicy for Kit {
         request: &GameScenarioRequest,
         actor: &ActorRuntime,
         ability: &str,
-        _now: u64,
+        now: u64,
     ) -> Option<u64> {
-        super::clock::recovery(request, actor, ability)
+        super::clock::recovery(request, actor, ability, now)
     }
     fn normal_action_override(
         &self,

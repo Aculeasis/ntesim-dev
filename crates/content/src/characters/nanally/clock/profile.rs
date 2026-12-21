@@ -117,12 +117,14 @@ pub(super) fn windows(kind: Kind) -> Windows {
     }
 }
 
-pub(super) fn ground_normal_continuation(kind: Kind) -> Option<u64> {
-    // Melee2's JumpSection requires Lacrimosa's MeleeModA on the owner.
+/// BP_JumpSection start plus nFrame / 60 through the exclusive EndLink.
+pub(super) fn ground_normal_continuation(kind: Kind) -> Option<std::ops::Range<u64>> {
     match kind {
-        Kind::Normal(0) => Some(242_827),
-        Kind::Normal(2) => Some(633_521),
-        Kind::Normal(3) => Some(981_498),
+        Kind::Normal(0) => Some(242_827..618_435),
+        // Provisional for Nanally herself despite the Lacrimosa condition.
+        Kind::Normal(1) => Some(308_427..1_150_387),
+        Kind::Normal(2) => Some(633_521..1_153_812),
+        Kind::Normal(3) => Some(981_498..1_412_997),
         _ => None,
     }
 }
