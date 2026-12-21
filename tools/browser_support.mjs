@@ -174,9 +174,15 @@ export async function instrument(context) {
   });
 }
 
+export async function openReportMenu(page) {
+  const button = page.locator("#export-report-btn");
+  if (!(await button.isVisible())) await page.locator("#tools-btn").click();
+  await button.click();
+}
+
 export async function exported(page, raw = false) {
   const download = page.waitForEvent("download");
-  await page.locator("#export-report-btn").click();
+  await openReportMenu(page);
   await page.locator("#export-report-json").click();
   const file = await download;
   const text = fs.readFileSync(await file.path(), "utf8");
@@ -188,7 +194,7 @@ export async function source(page, text) {
   await page.locator("#tab-config").click();
   await page.locator("#script-input").fill(text);
   await page.waitForFunction(
-    () => !document.querySelector("#run-btn").disabled,
+    () => document.querySelector("#run-btn")?.disabled === false,
   );
 }
 

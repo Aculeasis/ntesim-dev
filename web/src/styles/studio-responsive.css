@@ -85,9 +85,6 @@
   .editor-actions button {
     padding: 10px 8px;
   }
-  .editor-actions #stop-btn {
-    grid-column: 1/-1;
-  }
   .editor-status {
     font-size: 9px;
   }

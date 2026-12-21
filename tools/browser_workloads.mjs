@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { source, exported, heapUsage, workerHeap } from "./browser_support.mjs";
+import {
+  source,
+  exported,
+  heapUsage,
+  workerHeap,
+  openReportMenu,
+} from "./browser_support.mjs";
 
 export async function clockWorkloads({
   page,
@@ -94,7 +100,7 @@ export async function clockWorkloads({
     row.raw_json_bytes = Buffer.byteLength(await exported(page, true));
     row.compact_json_bytes = Buffer.byteLength(JSON.stringify(result));
     const downloading = page.waitForEvent("download");
-    await page.locator("#export-report-btn").click();
+    await openReportMenu(page);
     await page.locator("#export-report-nter").click();
     const compressed = await downloading;
     row.compressed_report_bytes = fs.statSync(await compressed.path()).size;

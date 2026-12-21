@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import { useWorkspaceView } from './useWorkspaceView';
 import { useConfig } from '../features/editor/useConfig';
 import { RunFeedback } from './RunFeedback';
+import { ScriptsDialog } from '../features/editor/ScriptsDialog';
 import { ScriptTitle } from '../features/editor/ScriptTitle';
 import { EditorPage } from '../features/editor/EditorPage';
 import { ReferenceProvider } from '../features/editor/LanguageReference';
@@ -20,7 +21,7 @@ import { downloadFile, generateConfigFilename } from '../infrastructure/storage/
 import { Tabs } from './Tabs';
 import { StudioDialogs } from './StudioDialogs';
 import { ToolsDropdown } from '../features/import-export/ToolsDialog';
-import { ReportExport } from '../features/import-export/ReportExport';
+import { useReportExport } from '../features/import-export/ReportExport';
 import { UpdateNotice } from './UpdateNotice';
 import { emptyTeamFilters } from '../domain/team-list';
 import { StudioVersion } from './BuildIdentity';
@@ -36,10 +37,11 @@ export function App() {
   const share = useShareCopy();
   const history = useHistory(run);
   const available = !!run.result;
+  const running = run.status === 'running';
   const workspace = useWorkspaceView(
     available,
     run.runId,
-    !!config.compiled && run.status !== 'running',
+    !!config.compiled && !running,
     () =>
       void run.run(
         config.source,
@@ -48,7 +50,8 @@ export function App() {
       ),
   );
   const { view, setView, show, dialog, setDialog, sampling, setSampling } = workspace;
-  const busy = run.status === 'running' || sampling;
+  const busy = running || sampling;
+  const report = useReportExport(run, busy, share.showPending, share.showError);
   const recovery = useTrialRecovery(run, config, setSampling, view === 'config');
   const issue = config.diagnostics[0] ?? recovery.diagnostic;
   const inspectIssue = (diagnostic: NonNullable<typeof issue>) => {
@@ -87,19 +90,35 @@ export function App() {
         <div className="studio-navigation">
           <Tabs view={view} available={available} onChange={show} />
           <button
-            id="scripts-btn"
-            aria-haspopup="dialog"
-            onClick={() => setDialog({ kind: 'scripts' })}
-          >
-            {tr('My scripts')}
-          </button>
-          <button
             id="team-list-btn"
             aria-haspopup="dialog"
             onClick={() => setDialog({ kind: 'teams' })}
           >
+            <Icon name="teams" />
             {tr('Team list')}
           </button>
+          <button
+            id="scripts-btn"
+            aria-haspopup="dialog"
+            aria-expanded={dialog?.kind === 'scripts'}
+            aria-controls="scripts-dialog"
+            onClick={() => setDialog((d) => (d?.kind === 'scripts' ? null : { kind: 'scripts' }))}
+          >
+            <Icon name="folder" />
+            {tr('My scripts')}
+            <Icon name="expand" />
+          </button>
+          {dialog?.kind === 'scripts' && (
+            <ScriptsDialog
+              config={config}
+              onClose={() => setDialog(null)}
+              onSelect={() => {
+                sharedScenario.clear();
+                show('config');
+                setDialog(null);
+              }}
+            />
+          )}
         </div>
         {view !== 'compare' && (
           <div className="view-header" ref={workspace.actionsHeader}>
@@ -169,7 +188,7 @@ export function App() {
                 {dialog?.kind === 'tools' && (
                   <ToolsDropdown
                     key={`${config.draftRevision}:${run.runId}:${busy}`}
-                    reportDisabled={busy}
+                    report={report}
                     onPlacementChange={workspace.setToolsPlacement}
                     onImportScript={(source) => {
                       if (!config.canLeave()) return;
@@ -204,35 +223,26 @@ export function App() {
                       void share.copy(makeScriptLink(window.location.href, config.source));
                       setDialog(null);
                     }}
-                    onParameters={() => setDialog({ kind: 'parameters' })}
                     onError={share.showError}
                     onClose={() => setDialog(null)}
                   />
                 )}
               </div>
-              {view === 'results' ? (
-                <ReportExport
-                  run={run}
-                  busy={busy}
-                  onPreparing={share.showPending}
-                  onError={share.showError}
-                />
-              ) : (
-                <button
-                  id="run-btn"
-                  className="run-button"
-                  disabled={!config.compiled || busy}
-                  onClick={workspace.start}
-                >
-                  <Icon name="play" />
-                  {' ' + tr('Run')}
-                </button>
-              )}
-              {run.status === 'running' && (
-                <button id="stop-btn" onClick={run.cancel}>
-                  {tr('■ Stop')}
-                </button>
-              )}
+              <button
+                id={running ? 'stop-btn' : 'run-btn'}
+                className="run-button"
+                disabled={!running && (!config.compiled || sampling)}
+                onClick={running ? run.cancel : workspace.start}
+              >
+                {running ? (
+                  tr('■ Stop')
+                ) : (
+                  <>
+                    <Icon name="play" />
+                    {tr('Run')}
+                  </>
+                )}
+              </button>
             </div>
           </div>
         )}
@@ -270,7 +280,8 @@ export function App() {
           id="results"
           role="tabpanel"
           aria-labelledby="tab-results"
-          hidden={view !== 'results'}
+          hidden={view !== 'results' && report.preparing !== 'png'}
+          inert={view !== 'results'}
         >
           {run.result && (
             <ResultsPage
@@ -324,11 +335,6 @@ export function App() {
         teamFilters={teamFilters}
         onTeamFilters={setTeamFilters}
         busy={busy}
-        onScriptSelect={() => {
-          sharedScenario.clear();
-          show('config');
-          setDialog(null);
-        }}
         onTeamSelect={(id) => {
           if (!busy && config.canLeave()) {
             sharedScenario.clear();

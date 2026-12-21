@@ -138,6 +138,7 @@ async function checkScriptNames(page) {
   await page.locator("#run-btn:enabled").waitFor();
   assert.equal(await title.textContent(), 'Тест "A"');
   await page.locator("#scripts-btn").click();
+  await page.locator(".script-more").first().click();
   await page
     .getByRole("button", { name: "Rename", exact: true })
     .first()
@@ -425,6 +426,7 @@ async function checkTeamPreviews(page) {
   const scripts = await list();
   assert.equal(scripts.length, saved.length + 2);
   await page.locator("#scripts-btn").click();
+  await page.locator(".script-more").first().click();
   const remove = page.locator(".script-row").first().getByText("Delete");
   const confirm = page.getByRole("dialog", { name: `Delete “${scripts[0]}”?` });
   await remove.click();
@@ -445,6 +447,57 @@ async function checkTeamPreviews(page) {
   );
   await page.reload();
   assert.deepEqual(await list(), scripts.slice(1));
+
+  await page.locator("#scripts-btn").click();
+  await page.locator(".script-more").first().click();
+  await page.locator(".script-options").getByText("Duplicate").click();
+  await page.locator("#scripts-btn").click();
+  const current = page.locator('.script-open[aria-current="true"]');
+  assert.equal(await current.textContent(), scripts[1] + " copy");
+  const clear = page.locator(".scripts-footer button");
+  const confirmAll = page.getByRole("dialog", {
+    name: `Delete all saved scripts (${scripts.length})?`,
+  });
+  await clear.click();
+  assert.equal(
+    await confirmAll.locator("button:focus").textContent(),
+    "Cancel",
+  );
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator(".script-open").count(), scripts.length);
+  assert.ok(await clear.evaluate((node) => node === document.activeElement));
+
+  const config = () =>
+    page.evaluate((key) => JSON.parse(localStorage.getItem(key)), configKey);
+  const before = await config();
+  await clear.click();
+  await confirmAll.getByRole("button", { name: "Delete all" }).click();
+  await page.getByText(/No saved scripts yet/).waitFor();
+  assert.equal(await clear.count(), 0);
+  await page.reload();
+  assert.deepEqual(await list(), []);
+  const after = await config();
+  assert.equal(after.preview, true);
+  assert.deepEqual(after.editor, before.editor);
+  assert.equal(after.phoneWrap, before.phoneWrap);
+  assert.equal(after.preset, before.preset);
+
+  await page.locator("#scripts-btn").click();
+  await page.getByText("Save current", { exact: true }).click();
+  await page.evaluate(() => {
+    location.hash = "t/mint-blossom";
+  });
+  await page.getByRole("button", { name: "Save as local draft" }).waitFor();
+  const temporary = (await input.inputValue()) + "\n# temporary edit";
+  await input.fill(temporary);
+  await page.locator("#scripts-btn").click();
+  await clear.click();
+  await page.locator("#delete-script-dialog .delete-script-confirm").click();
+  assert.equal(await input.inputValue(), temporary);
+  assert.deepEqual((await config()).others, []);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Save as local draft" }).click();
+  await page.waitForFunction(() => !location.hash);
 }
 
 async function checkBuildControls(page) {

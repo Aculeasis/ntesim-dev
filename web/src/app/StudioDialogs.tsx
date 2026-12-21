@@ -1,14 +1,11 @@
-import { tr } from '../domain/locale';
-import { ScriptsDialog } from '../features/editor/ScriptsDialog';
 import type { ConfigState } from '../features/editor/useConfig';
 import { SettingsDialog } from '../features/settings/SettingsDialog';
 import { SearchDialog } from '../features/editor/SearchDialog';
 import { LanguageReference } from '../features/editor/LanguageReference';
-import { Dialog } from '../components/ui/Dialog';
 import { TeamListDialog } from '../features/team/TeamListDialog';
 import type { TeamFilters } from '../domain/team-list';
 export type StudioDialog =
-  | { kind: 'scripts' | 'settings' | 'tools' | 'language' | 'parameters' | 'teams' }
+  | { kind: 'scripts' | 'settings' | 'tools' | 'language' | 'teams' }
   | { kind: 'search'; category: string }
   | null;
 export function StudioDialogs({
@@ -18,7 +15,6 @@ export function StudioDialogs({
   teamFilters,
   onTeamFilters,
   onTeamSelect,
-  onScriptSelect,
   busy,
 }: {
   dialog: StudioDialog;
@@ -26,15 +22,12 @@ export function StudioDialogs({
   config: ConfigState;
   teamFilters: TeamFilters;
   onTeamFilters: (filters: TeamFilters) => void;
-  onScriptSelect: () => void;
   onTeamSelect: (id: string) => void;
   busy: boolean;
 }) {
   const close = () => setDialog(null);
   if (!dialog) return null;
   switch (dialog.kind) {
-    case 'scripts':
-      return <ScriptsDialog config={c} onClose={close} onSelect={onScriptSelect} />;
     case 'teams':
       return (
         <TeamListDialog
@@ -51,28 +44,10 @@ export function StudioDialogs({
       ) : null;
     case 'search':
       return <SearchDialog category={dialog.category} onClose={close} />;
+    case 'scripts':
     case 'tools':
       return null;
     case 'language':
       return <LanguageReference onClose={close} />;
-    case 'parameters':
-      return (
-        <Dialog id="content-dialog" title={tr('Effective configuration')} onClose={close}>
-          <pre>
-            {JSON.stringify(
-              c.party
-                ? {
-                    options: c.options,
-                    party: c.party,
-                    compiled: c.compiled,
-                    diagnostics: c.diagnostics,
-                  }
-                : { error: c.error?.message, diagnostics: c.diagnostics },
-              null,
-              2,
-            )}
-          </pre>
-        </Dialog>
-      );
   }
 }

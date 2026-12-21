@@ -95,7 +95,7 @@ test('Menu offers file actions and places Copy script link immediately below Sav
     createElement(ToolsDialog, {
       onExport: noop,
       onCopyScript: noop,
-      onParameters: noop,
+      report: { available: false, busy: false },
       onClose: noop,
     }),
   );
@@ -105,7 +105,10 @@ test('Menu offers file actions and places Copy script link immediately below Sav
     tools,
     /id="export-script"[^>]*>Save script<\/button><button id="copy-script-link"[^>]*>Copy script link<\/button>/,
   );
-  assert.doesNotMatch(tools, /language-tool|Language reference/);
+  assert.match(tools, /Copy script link<\/button><button id="export-report-btn"[^>]*disabled/);
+  assert.match(tools, />Save report /);
+  assert.match(tools, /Run a simulation before saving a report/);
+  assert.doesNotMatch(tools, /language-tool|Language reference|expand-config/);
   const notice = renderToStaticMarkup(
     createElement(ShareLinkNotice, {
       feedback: { message: 'Import failed', tone: 'error' },

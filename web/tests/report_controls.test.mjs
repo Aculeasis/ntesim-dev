@@ -11,19 +11,12 @@ import { DamagePanels } from '../src/features/results/DamagePanels.tsx';
 import { Summary } from '../src/features/results/Summary.tsx';
 import { checkFieldTimeControls } from './field-time-cases.mjs';
 import { ResultsPage } from '../src/features/results/ResultsPage.tsx';
-import { ReportExport } from '../src/features/import-export/ReportExport.tsx';
 import { elementColors, palette } from '../src/components/ui/format.ts';
 import { sourceLabel } from '../src/domain/reports/source-label.ts';
 import { importReportFile, serializeReportBundle } from '../src/infrastructure/storage/files.ts';
 import { checkPortableReportImports } from './report-import-cases.mjs';
 import { checkCompactSourceDamage } from './compact-source-cases.mjs';
 const base = getPresetSource('s1').replace('mint attack;', 'mint attack:5;');
-const unavailableExport = renderToStaticMarkup(
-  createElement(ReportExport, { run: { result: null, runId: 0 }, busy: false }),
-);
-assert.match(unavailableExport, /id="export-report-btn"[^>]*disabled/);
-assert.match(unavailableExport, />Save report /);
-assert.match(unavailableExport, /Run a simulation before saving a report/);
 const source = '# kept comment\n' + base.replace('mint attack:5;', 'repeat 5 { mint attack; }');
 const changed = editOptions(source, { iteration: 30, seed: 120, crit: 'random' }),
   c = compileNte(changed);

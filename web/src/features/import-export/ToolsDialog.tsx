@@ -6,14 +6,15 @@ import {
   type ImportedReportBundle,
 } from '../../infrastructure/storage/files';
 import { errorMessage } from '../../components/ui/format';
+import { ReportExport, type useReportExport } from './ReportExport';
+
 export function ToolsDialog({
   onImportScript,
   onImport,
   onImportReport,
-  reportDisabled,
+  report,
   onExport,
   onCopyScript,
-  onParameters,
   onError,
   onClose,
   onPlacementChange,
@@ -21,10 +22,9 @@ export function ToolsDialog({
   onImportScript?: (source: string) => void;
   onImport?: (source: string) => void;
   onImportReport?: (report: ImportedReportBundle) => void;
-  reportDisabled?: boolean;
+  report: ReturnType<typeof useReportExport>;
   onExport: () => void;
   onCopyScript: () => void;
-  onParameters: () => void;
   onError?: (message: string) => void;
   onClose: () => void;
   onPlacementChange?: (placement: 'bottom' | 'top') => void;
@@ -43,17 +43,24 @@ export function ToolsDialog({
       if (!el) return;
       const parent = el.parentElement;
       const rect = (parent ?? el).getBoundingClientRect();
-      const height = el.offsetHeight || 220;
+      const height = el.scrollHeight;
       const spaceBelow = window.innerHeight - rect.bottom;
       const spaceAbove = rect.top;
       const next = spaceBelow < height + 8 && spaceAbove > spaceBelow ? 'top' : 'bottom';
+      el.style.maxHeight = Math.max(0, (next === 'top' ? spaceAbove : spaceBelow) - 8) + 'px';
+      const centered = rect.left + (rect.width - el.offsetWidth) / 2;
+      const left = Math.max(8, Math.min(centered, window.innerWidth - el.offsetWidth - 8));
+      el.style.left = left - rect.left + 'px';
       setPlacement(next);
       onPlacementChange?.(next);
     };
     update();
+    const observer = new ResizeObserver(update);
+    observer.observe(container.current!);
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
     return () => {
+      observer.disconnect();
       window.removeEventListener('resize', update);
       window.removeEventListener('scroll', update, true);
     };
@@ -125,7 +132,7 @@ export function ToolsDialog({
       <button
         id="import-report-btn"
         role="menuitem"
-        disabled={reportDisabled}
+        disabled={report.busy}
         onClick={() => reportInput.current?.click()}
       >
         {tr('Load report')}
@@ -136,9 +143,7 @@ export function ToolsDialog({
       <button id="copy-script-link" role="menuitem" onClick={onCopyScript}>
         {tr('Copy script link')}
       </button>
-      <button id="expand-config" role="menuitem" onClick={onParameters}>
-        {tr('Inspect compiled model')}
-      </button>
+      <ReportExport report={report} onClose={onClose} />
       <input
         ref={scriptInput}
         id="import-input"
@@ -153,7 +158,7 @@ export function ToolsDialog({
         ref={reportInput}
         id="import-report-input"
         type="file"
-        disabled={reportDisabled}
+        disabled={report.busy}
         accept=".json,.nter,.png"
         hidden
         onChange={(e) =>

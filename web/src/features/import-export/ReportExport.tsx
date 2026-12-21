@@ -11,68 +11,23 @@ import { reportCodec } from '../../infrastructure/storage/report-codec';
 import { attachPngReport } from '../../infrastructure/storage/report-png';
 import { captureResults } from './report-capture';
 
-export function ReportExport({
-  run,
-  busy,
-  onPreparing,
-  onError,
-}: {
-  run: SimulationState;
-  busy: boolean;
-  onPreparing: (message: string) => () => void;
-  onError: (message: string) => void;
-}) {
-  const [open, setOpen] = useState(false),
-    [placement, setPlacement] = useState('bottom');
-  const [preparing, setPreparing] = useState(false);
-  const anchor = useRef<HTMLDivElement>(null),
-    opener = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null),
-    pending = useRef<AbortController | null>(null);
+type ReportFormat = 'json' | 'nter' | 'png';
+
+// Preparing a download can outlive the menu that started it.
+export function useReportExport(
+  run: SimulationState,
+  busy: boolean,
+  onPreparing: (message: string) => () => void,
+  onError: (message: string) => void,
+) {
+  const [preparing, setPreparing] = useState<ReportFormat | null>(null);
+  const pending = useRef<AbortController | null>(null);
   const current = useRef({ runId: run.runId, result: run.result, busy });
   current.current = { runId: run.runId, result: run.result, busy };
   useEffect(() => () => pending.current?.abort(), []);
-  const close = () => {
-    setOpen(false);
-    opener.current?.focus();
-  };
-  useEffect(() => {
-    if (!open) return;
-    const update = () => {
-      const rect = anchor.current!.getBoundingClientRect(),
-        height = menu.current!.offsetHeight;
-      setPlacement(
-        window.innerHeight - rect.bottom < height + 8 && rect.top > window.innerHeight - rect.bottom
-          ? 'top'
-          : 'bottom',
-      );
-    };
-    update();
-    menu.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
-    const outside = (event: PointerEvent) => {
-      if (!anchor.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        close();
-      }
-    };
-    document.addEventListener('pointerdown', outside);
-    document.addEventListener('keydown', key);
-    window.addEventListener('resize', update);
-    window.addEventListener('scroll', update, true);
-    return () => {
-      document.removeEventListener('pointerdown', outside);
-      document.removeEventListener('keydown', key);
-      window.removeEventListener('resize', update);
-      window.removeEventListener('scroll', update, true);
-    };
-  }, [open]);
-  const exportAs = async (format: 'json' | 'nter' | 'png') => {
+  const exportAs = async (format: ReportFormat) => {
     if (pending.current || !run.result || (format === 'png' && busy)) return;
-    close();
-    setPreparing(true);
+    setPreparing(format);
     const clearPending = onPreparing(msg('Preparing report…'));
     const controller = new AbortController();
     controller.signal.addEventListener('abort', clearPending, { once: true });
@@ -117,22 +72,46 @@ export function ReportExport({
     } finally {
       clearPending();
       pending.current = null;
-      setPreparing(false);
+      setPreparing(null);
     }
   };
+  return { available: !!run.result, busy, preparing, exportAs };
+}
+
+export function ReportExport({
+  report,
+  onClose,
+}: {
+  report: ReturnType<typeof useReportExport>;
+  onClose: () => void;
+}) {
+  const { available, busy, preparing } = report;
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    menu.current?.querySelector('button')?.focus({ preventScroll: true });
+    menu.current?.scrollIntoView({ block: 'nearest' });
+  }, [open]);
+  const save = (format: ReportFormat) => {
+    onClose();
+    void report.exportAs(format);
+  };
   return (
-    <div className="tools-anchor" ref={anchor}>
+    <>
       <button
         id="export-report-btn"
+        role="menuitem"
         ref={opener}
-        disabled={!run.result || preparing}
-        title={!run.result ? tr('Run a simulation before saving a report.') : undefined}
+        disabled={!available || !!preparing}
+        title={!available ? tr('Run a simulation before saving a report.') : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls="report-export-menu"
         onClick={() => setOpen(!open)}
         onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          if (['ArrowDown', 'ArrowUp', 'ArrowRight'].includes(event.key)) {
             event.preventDefault();
             setOpen(true);
           }
@@ -140,16 +119,15 @@ export function ReportExport({
       >
         {tr('Save report')}{' '}
         <span className="dropdown-caret" aria-hidden="true">
-          {open && placement === 'top' ? '▴' : '▾'}
+          {open ? '▴' : '▾'}
         </span>
       </button>
       {open && (
         <div
           id="report-export-menu"
-          className="tools-dropdown"
+          aria-labelledby="export-report-btn"
           role="menu"
           ref={menu}
-          data-placement={placement}
           onKeyDown={(event) => {
             const items = Array.from(
               menu.current!.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
@@ -164,13 +142,18 @@ export function ReportExport({
                     ? items.length - 1
                     : (index + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length
               ]?.focus();
+            } else if (event.key === 'Escape' || event.key === 'ArrowLeft') {
+              event.preventDefault();
+              event.stopPropagation();
+              setOpen(false);
+              opener.current?.focus();
             } else if (event.key === 'Tab') setOpen(false);
           }}
         >
-          <button id="export-report-json" role="menuitem" onClick={() => void exportAs('json')}>
+          <button id="export-report-json" role="menuitem" onClick={() => save('json')}>
             JSON
           </button>
-          <button id="export-report-nter" role="menuitem" onClick={() => void exportAs('nter')}>
+          <button id="export-report-nter" role="menuitem" onClick={() => save('nter')}>
             {tr('Compressed report')}
           </button>
           <button
@@ -178,7 +161,7 @@ export function ReportExport({
             role="menuitem"
             disabled={busy}
             aria-describedby={busy ? 'report-png-reason' : undefined}
-            onClick={() => void exportAs('png')}
+            onClick={() => save('png')}
           >
             {tr('PNG with report')}
           </button>
@@ -189,6 +172,6 @@ export function ReportExport({
           )}
         </div>
       )}
-    </div>
+    </>
   );
 }

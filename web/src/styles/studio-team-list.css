@@ -1,7 +1,8 @@
 .studio-navigation {
   display: grid;
   align-items: stretch;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 4px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 17px;
@@ -13,15 +14,34 @@
   border: 0;
   padding: 0;
 }
-#team-list-btn {
-  grid-column: 2;
+#team-list-btn,
+#scripts-btn {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
   justify-self: center;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  padding: 12px 22px;
-  color: var(--accent);
+  gap: 7px;
+  padding: 8px 11px;
+  font-size: 14px;
   font-weight: 600;
+  background: transparent;
+  border: none;
+  color: #e4dae8;
+}
+#team-list-btn:hover,
+#scripts-btn:hover,
+#scripts-btn[aria-expanded='true'] {
+  background: #493852;
+  color: var(--accent);
+}
+#scripts-btn[aria-expanded='true'] .stat-icon:last-child {
+  transform: rotate(180deg);
+}
+.studio-navigation .stat-icon {
+  width: 16px;
+  height: 16px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 #team-list-dialog {
   width: min(1120px, 94vw);
@@ -177,19 +197,22 @@
 }
 @media (max-width: 900px) {
   .studio-navigation {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  #team-list-btn {
-    grid-column: 1;
-    grid-row: 2;
+  .studio-navigation .view-tabs {
+    grid-column: 1 / -1;
+  }
+  #team-list-btn,
+  #scripts-btn {
+    font-size: 13px;
+    padding: 9px 6px;
   }
 }
 @media (max-width: 700px) {
   .studio-navigation {
     gap: 0;
   }
-  .studio-navigation .view-tabs button,
-  #team-list-btn {
+  .studio-navigation .view-tabs button {
     padding: 12px 10px;
     font-size: 12px;
   }

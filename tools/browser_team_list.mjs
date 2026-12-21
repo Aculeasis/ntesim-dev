@@ -51,11 +51,14 @@ export async function teamListAcceptance(page, root, output) {
     const button = document
       .querySelector("#team-list-btn")
       .getBoundingClientRect();
+    const scripts = document
+      .querySelector("#scripts-btn")
+      .getBoundingClientRect();
     return {
       navLeft: nav.left,
       tabsLeft: tabs.left,
-      buttonCenter: button.left + button.width / 2,
-      navCenter: nav.left + nav.width / 2,
+      gap: scripts.left - button.right,
+      rightInset: nav.right - scripts.right,
     };
   });
   assert.ok(
@@ -63,8 +66,10 @@ export async function teamListAcceptance(page, root, output) {
     "View tabs stay left aligned",
   );
   assert.ok(
-    Math.abs(navigation.buttonCenter - navigation.navCenter) <= 1,
-    "Team list is centered independently of tabs",
+    navigation.gap >= 0 &&
+      navigation.gap <= 12 &&
+      Math.abs(navigation.rightInset) <= 1,
+    "Team list sits beside My scripts at the right edge",
   );
   await page.screenshot({
     path: path.join(output, "team-list-navigation.png"),

@@ -1,11 +1,15 @@
 import { tr } from '../../domain/locale';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { cleanName, nameTag, renameSource, uniqueName } from '../../domain/script-name';
-import { getPresetSource, SCRIPT_PRESETS } from '../../domain/presets';
+import { DEFAULT_PRESET_ID, getPresetSource, SCRIPT_PRESETS } from '../../domain/presets';
 import { loadConfig, saveWorkspace, type LocalScript } from '../../infrastructure/storage/config';
 
 function presetName(preset: string) {
   return SCRIPT_PRESETS.find((p) => p.id === preset)?.label ?? 'Local script';
+}
+function teamPreview(id: string): LocalScript {
+  const preset = SCRIPT_PRESETS.some((team) => team.id === id) ? id : DEFAULT_PRESET_ID;
+  return { source: getPresetSource(preset), preset, name: presetName(preset) };
 }
 function renamed(script: LocalScript, name: string, others: LocalScript[]) {
   const title = uniqueName(name, others);
@@ -175,8 +179,7 @@ export function useDrafts() {
     else rename(0, name);
   }
   const setPreset = (preset: string) => {
-    const source = getPresetSource(preset);
-    set((s) => ({ ...s, shared: null, preview: { source, preset, name: presetName(preset) } }));
+    set((s) => ({ ...s, shared: null, preview: teamPreview(preset) }));
   };
   return {
     ...draft,
@@ -205,7 +208,13 @@ export function useDrafts() {
     setAutomaticName,
     remove: (index: number) =>
       set((s) => ({ ...s, scripts: s.scripts.filter((_, i) => i !== index) })),
-    duplicate: () => add(renamed(draft, draft.name + ' copy', scripts)),
+    removeAll: () =>
+      set((s) => ({
+        ...s,
+        preview: s.preview ?? teamPreview(s.scripts[0].preset),
+        scripts: [],
+      })),
+    duplicate: (script = draft) => add(renamed(script, script.name + ' copy', scripts)),
     setLocalSource: (source: string) =>
       add({ source, preset: current.preset, name: 'Untitled', automatic: true }),
     openSharedDraft: (source: string, preset?: string) => {

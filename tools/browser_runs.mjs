@@ -11,6 +11,7 @@ import {
   completed,
   source,
   exported,
+  openReportMenu,
   nativeExperiment,
   heapUsage,
   workerHeap,
@@ -169,12 +170,13 @@ export async function verifyTrialLifecycle({
   await page.locator("#run-btn").click();
   await page.locator("#stop-btn").waitFor();
   await page.locator("#result-meta").waitFor({ state: "visible" });
-  await page.locator("#export-report-btn").click();
+  await openReportMenu(page);
   assert.equal(await page.locator("#export-report-png").isDisabled(), true);
   assert.match(
     await page.locator("#report-png-reason").innerText(),
     /finish or stop/,
   );
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await teamListBusyAcceptance(page, exported);
   receipt.checks.push(

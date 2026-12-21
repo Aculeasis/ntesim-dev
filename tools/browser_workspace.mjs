@@ -525,6 +525,7 @@ export async function verifyNavigationAndImport({
   await page.setViewportSize({ width: 390, height: 844 });
   for (const tab of ["config", "results", "sample", "compare"]) {
     await page.locator("#tab-" + tab).click();
+    assert.equal(await page.locator("#run-btn").isVisible(), tab !== "compare");
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

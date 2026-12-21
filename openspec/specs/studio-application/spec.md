@@ -301,6 +301,17 @@ Studio SHALL autosave local scripts by name and support opening, renaming and du
 - **THEN** My scripts does not accumulate a named entry per team
 - **AND** editing or explicitly saving a preview creates a recoverable local script without replacing earlier work
 
+#### Scenario: Manage scripts from navigation
+- **WHEN** a player opens My scripts beside Team list
+- **THEN** a compact list opens by the button, identifies the current saved script and opens a script in one selection
+- **AND** each row offers rename and duplicate actions and eligible scripts allow confirmed deletion
+
+#### Scenario: Clear local scripts
+- **WHEN** the player requests Delete all
+- **THEN** Studio SHALL ask for confirmation including the number of local scripts and leave them intact on cancellation
+- **AND** confirmation clears all saved scripts including the active local script and keeps the library empty after a successful save and reload
+- **AND** Studio preserves a team preview or temporary shared draft and otherwise opens a bundled team preview, keeping settings and results intact
+
 ### Requirement: Interactive builds and diagnostic context
 
 Simulator SHALL allow level, awakening nodes, purchased skills, QTE, weapon, refinement, cartridge and additive stat edits from cards, expose portrait details and link contextual help to the bundled reference.

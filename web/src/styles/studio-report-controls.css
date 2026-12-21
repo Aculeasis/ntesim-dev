@@ -84,17 +84,10 @@
     gap: 5px;
     padding: 6px;
   }
-  .editor-actions button,
-  .editor-actions #run-btn {
+  .editor-actions button {
     min-width: 0;
     flex: 1;
     font-size: 12px;
-  }
-  .editor-actions #run-btn {
-    flex: 1.6;
-  }
-  .editor-actions #stop-btn {
-    flex: 1;
   }
   .distribution-summary {
     font-size: 10px;

@@ -2,6 +2,12 @@
   scroll-margin-top: 10px;
 }
 
+/* Lay out Results for PNG capture without moving the active tab. */
+#results[inert] {
+  height: 0;
+  overflow: clip;
+}
+
 .results-toolbar {
   display: flex;
   gap: 8px;

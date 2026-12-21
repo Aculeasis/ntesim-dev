@@ -56,7 +56,61 @@
   padding: 7px;
 }
 #scripts-dialog {
-  width: min(690px, 94vw);
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 4px);
+  right: 0;
+  width: min(470px, 100%);
+  max-height: min(75dvh, 640px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  color: var(--text);
+  background: #302a33;
+  border: 1px solid #6e597c;
+  border-radius: 9px;
+  box-shadow: 0 12px 30px #100b1566;
+  font-size: 13px;
+}
+.scripts-heading,
+.script-actions,
+.script-row,
+.script-options,
+.scripts-footer {
+  display: flex;
+  align-items: center;
+}
+.scripts-heading {
+  gap: 9px;
+  margin: 0 0 8px 6px;
+  color: var(--muted);
+}
+.scripts-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text);
+}
+.scripts-heading button {
+  margin-left: auto;
+}
+#scripts-dialog > p {
+  margin: 12px 8px 6px;
+  color: var(--muted);
+}
+#scripts-dialog > div button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+  border: none;
+}
+#scripts-dialog > div button:not(.run-button) {
+  background: transparent;
+}
+#scripts-dialog > div button:not(.run-button):hover,
+#scripts-dialog .script-row:has([aria-current='true']),
+#scripts-dialog .script-more[aria-expanded='true'] {
+  background: #493852;
 }
 #delete-script-dialog {
   width: min(400px, 92vw);
@@ -84,61 +138,71 @@
 .delete-script-confirm:hover {
   background: #ffb6c1;
 }
-.script-row,
-.script-actions,
-.script-row form {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  font-size: 14px;
-}
 .script-actions {
-  margin-bottom: 16px;
-  color: #d4c7db;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: var(--page);
+  margin-bottom: 8px;
+  padding: 10px;
+  border-radius: 6px;
+}
+.script-actions div {
+  flex: 1 1 145px;
+}
+.script-actions span {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 12px;
 }
 .script-row {
-  padding: 10px 0;
-  border-top: 1px solid #554b59;
+  border-radius: 5px;
+  flex-wrap: wrap;
 }
-.script-row form {
-  width: 100%;
-}
-.script-row input,
 .script-open {
   min-width: 0;
   flex: 1;
-}
-.script-open {
-  background: transparent;
   text-align: left;
-  border-color: transparent;
   overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 .script-open[aria-current='true'] {
   color: var(--accent);
-  background: #493852;
 }
-#scripts-btn {
-  margin-left: auto;
-  justify-self: end;
-  grid-column: 3;
-  grid-row: 1;
-  align-self: center;
-  font-size: 14px;
-  padding: 7px 12px;
+.script-more,
+.script-open:not([aria-current='true']) .stat-icon {
+  color: var(--muted);
 }
-@media (max-width: 900px) {
-  .studio-navigation {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.script-more {
+  letter-spacing: 1px;
+}
+.script-options {
+  width: 100%;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  background: var(--page);
+  border-radius: 5px;
+}
+.scripts-footer {
+  border-top: 1px solid var(--border);
+  margin-top: 8px;
+  padding-top: 6px;
+  justify-content: flex-end;
+}
+.script-delete {
+  color: #ffb1b8;
+}
+@media (max-width: 570px) {
+  #scripts-dialog {
+    max-height: calc(100dvh - 160px);
+    padding: 8px;
   }
-  .studio-navigation .view-tabs {
-    grid-column: 1/-1;
+  .script-options {
+    justify-content: space-between;
   }
-  #scripts-btn {
-    grid-column: 2;
-    grid-row: 2;
-    margin: 0 auto;
+  .script-options .stat-icon {
+    display: none;
   }
 }
 #team-cards .character-title,

@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { exported, source, completed } from "./browser_support.mjs";
+import {
+  exported,
+  source,
+  completed,
+  openReportMenu,
+} from "./browser_support.mjs";
 
 async function downloadFormat(page, format, output) {
   const download = page.waitForEvent("download");
-  await page.locator("#export-report-btn").click();
+  await openReportMenu(page);
   await page.locator("#export-report-" + format).click();
   const file = await download;
   assert.ok(file.suggestedFilename().endsWith("-report." + format));
@@ -69,8 +74,18 @@ export async function reportRunIsolation(page) {
     mimeType: "application/json",
   });
   await page.waitForFunction(() => window.__finishReportRead);
+  const controlSizes = () =>
+    page
+      .locator(".editor-actions, .editor-actions > .run-button")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => [node.offsetWidth, node.offsetHeight]),
+      );
+  const idleSizes = await controlSizes();
   await page.locator("#run-btn").click();
   await page.waitForFunction(() => window.__finishRun);
+  assert.equal(await page.locator("#run-btn").count(), 0);
+  assert.ok(await page.locator("#stop-btn").isEnabled());
+  assert.deepEqual(await controlSizes(), idleSizes);
   await page.locator("#tools-btn").click();
   assert.equal(await page.locator("#import-report-btn").isDisabled(), true);
   await page.evaluate(() => {
@@ -83,6 +98,8 @@ export async function reportRunIsolation(page) {
     delete window.__finishRun;
   });
   await completed(page);
+  assert.ok(await page.locator("#run-btn").isEnabled());
+  assert.deepEqual(await controlSizes(), idleSizes);
   const current = await exported(page);
   assert.equal(current.report.seed, 103);
   assert.deepEqual(
@@ -119,11 +136,12 @@ export async function portableReportAcceptance(page, root, output) {
   assert.equal(expected.report.relative_elapsed_us, 120_000_000);
   assert.ok(expected.report.absolute_elapsed_us > 120_000_000);
   await source(page, text + "\n# a later editor draft");
+  assert.deepEqual(await exported(page), expected);
   await page.locator("#tab-results").click();
   let downloads = 0;
   const count = () => downloads++;
   page.on("download", count);
-  await page.locator("#export-report-btn").click();
+  await openReportMenu(page);
   assert.equal(
     await page.locator('#report-export-menu [role="menuitem"]').count(),
     3,
@@ -153,7 +171,7 @@ export async function portableReportAcceptance(page, root, output) {
       .evaluate((el) => document.activeElement === el),
     true,
   );
-  await page.locator("#export-report-btn").click();
+  await openReportMenu(page);
   await page.locator("#view-title").click();
   assert.equal(await page.locator("#report-export-menu").count(), 0);
   const compressed = await downloadFormat(
@@ -353,11 +371,16 @@ export async function portableReportAcceptance(page, root, output) {
       path: path.join(output, `report-live-${width}.png`),
       animations: "disabled",
     });
+    if (width === 390) await page.locator("#tab-sample").click();
     const image = await downloadFormat(
       page,
       "png",
       path.join(output, `report-export-${width}.png`),
     );
+    if (width === 390) {
+      assert.equal(await page.locator("#sample-view").isVisible(), true);
+      await page.locator("#tab-results").click();
+    }
     const dimensions = await page.evaluate(
       async ({ buffer }) => {
         const bytes = Uint8Array.from(atob(buffer), (c) => c.charCodeAt(0));
@@ -467,18 +490,20 @@ export async function portableReportAcceptance(page, root, output) {
       }),
     });
   });
-  const exportButton = page.locator("#export-report-btn");
+  const menuButton = page.locator("#tools-btn");
   const notice = page.locator(".share-link-notice[data-tone]");
   const alert = notice.getByRole("alert");
-  const beforePreparing = await exportButton.boundingBox();
-  await exportButton.click();
+  const beforePreparing = await menuButton.boundingBox();
+  await openReportMenu(page);
   await page.locator("#export-report-png").click();
   await notice
     .getByRole("status")
     .filter({ hasText: "Preparing report" })
     .waitFor();
-  assert.deepEqual(await exportButton.boundingBox(), beforePreparing);
-  assert.equal(await exportButton.isDisabled(), true);
+  assert.deepEqual(await menuButton.boundingBox(), beforePreparing);
+  await menuButton.click();
+  assert.equal(await page.locator("#export-report-btn").isDisabled(), true);
+  await page.keyboard.press("Escape");
   const beforeStale = downloads;
   await importReport(page, compressed);
   await page.evaluate(() => {
@@ -495,11 +520,11 @@ export async function portableReportAcceptance(page, root, output) {
       callback(null);
     };
   });
-  const beforeFailure = await exportButton.boundingBox();
-  await exportButton.click();
+  const beforeFailure = await menuButton.boundingBox();
+  await openReportMenu(page);
   await page.locator("#export-report-png").click();
   await alert.filter({ hasText: /could not encode/ }).waitFor();
-  assert.deepEqual(await exportButton.boundingBox(), beforeFailure);
+  assert.deepEqual(await menuButton.boundingBox(), beforeFailure);
   assert.equal(downloads, beforeStale);
   await page.evaluate(() => {
     HTMLCanvasElement.prototype.toBlob = window.__originalReportToBlob;
