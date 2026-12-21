@@ -152,6 +152,19 @@ const { report } = engine.runSourceSample({ compiled, seed: 42 });
 assert.equal(report.execution_completed, true);
 assert.ok(report.trace.some((event) => event.event_kind === 'target_broken'));
 
+const rails = buildSearchItems('targets', 'Stage 12');
+assert.ok(rails.some((item) => item.name.includes('Mammon')));
+for (const item of rails) {
+  const result = engine.compileSource(source.replace(breakable.code, item.code));
+  assert.deepEqual(result.diagnostics, [], item.name);
+  assert.ok(result.compiled);
+  const [target] = result.compiled.request.targets;
+  assert.equal(target.is_boss, true, item.name);
+  assert.equal(target.level, 90, item.name);
+  assert.equal(target.defense, 1080, item.name);
+  assert.equal(Object.keys(target.elemental_resistances ?? {}).length, 2, item.name);
+}
+
 const rangeSource = source.replace('mint attack;', range.code);
 const rangeResult = engine.compileSource(rangeSource);
 assert.deepEqual(rangeResult.diagnostics, []);
