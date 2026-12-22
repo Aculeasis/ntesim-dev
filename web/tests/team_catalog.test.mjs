@@ -76,6 +76,8 @@ for (const script of curated) {
   assert.equal(entry.options.seed, 42);
   assert.equal(entry.options.crit, 'random');
   const { options } = engine.compileSource(script.source);
+  assert.equal(options.strict, false, script.id);
+  assert.equal(entry.options.strict, options.strict, script.id);
   assert.equal(options.swap_delay_specified, true, script.id);
   assert.equal(options.swap_delay_us, 200_000, script.id);
   assert.equal(entry.options.swap_delay_us, options.swap_delay_us, script.id);
