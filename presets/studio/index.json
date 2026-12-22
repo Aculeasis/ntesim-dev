@@ -56,6 +56,12 @@
       "selectable": true
     },
     {
+      "id": "zankou-lacrimosa",
+      "label": "Zankou · Scorch / Blackbird / Sakiri / Lacrimosa",
+      "file": "zankou-lacrimosa.nte",
+      "selectable": true
+    },
+    {
       "id": "nanally-hexed",
       "label": "Nanally · Hexed / Linko",
       "file": "nanally-hexed.nte",
@@ -143,6 +149,12 @@
       "id": "akane-stain",
       "label": "Akane Rin · Stain / Blackbird / Elyms / Linko",
       "file": "akane-stain.nte",
+      "selectable": true
+    },
+    {
+      "id": "akane-sakiri",
+      "label": "Akane Rin · Stain / Blackbird / Elyms / Sakiri",
+      "file": "akane-sakiri.nte",
       "selectable": true
     },
     {

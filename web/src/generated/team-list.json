@@ -261,6 +261,90 @@
       ]
     },
     {
+      "id": "zankou-lacrimosa",
+      "label": "Zankou · Scorch / Blackbird / Sakiri / Lacrimosa",
+      "dps": { "status": "ready", "mean": 86572 },
+      "quality": "modeled",
+      "source_sha256": "b31fe80388e3bb209f2b383b93783fbc8eb704afdd2d5d130013ebd7b8ff96a7",
+      "actors": [
+        {
+          "character_id": "character:1036",
+          "awakening": [],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_demonblade",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit4" }
+        },
+        {
+          "character_id": "character:1042",
+          "awakening": [],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_twinbirds",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit3" }
+        },
+        {
+          "character_id": "character:1003",
+          "awakening": [4],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_mofeikesi",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit11" }
+        },
+        {
+          "character_id": "character:1004",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_rose", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit1" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
       "id": "nanally-hexed",
       "label": "Nanally · Hexed / Linko",
       "dps": { "status": "ready", "mean": 43551 },
@@ -1435,6 +1519,85 @@
           "level": 80,
           "weapon": { "id": "weapon:fork_moon", "level": 80, "max_level": 80, "refinement": 1 },
           "set": { "count": 4, "id": "set:Suit2" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "akane-sakiri",
+      "label": "Akane Rin · Stain / Blackbird / Elyms / Sakiri",
+      "dps": { "status": "ready", "mean": 89019 },
+      "quality": "modeled",
+      "source_sha256": "d2b92f087192e206a64bc35a1bdc2ca84c4287a7716ae317bd4f426f81773965",
+      "actors": [
+        {
+          "character_id": "character:1057",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_prism", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit5" }
+        },
+        {
+          "character_id": "character:1042",
+          "awakening": [],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_twinbirds",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit3" }
+        },
+        {
+          "character_id": "character:1090",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_elyms", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit11" }
+        },
+        {
+          "character_id": "character:1003",
+          "awakening": [4],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_mofeikesi",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit8" }
         }
       ],
       "options": {

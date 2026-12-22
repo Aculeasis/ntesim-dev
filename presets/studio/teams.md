@@ -121,7 +121,7 @@ The [manifest](index.json) selects the default and available teams. Read the cor
 
 - [Zankou Insight](zankou-insight.nte) and [Zankou Blackbird](zankou-blackbird.nte) invest in Daffodill nodes `[3,4,5]` for Insight and Sakiri `[4]` for the extra ATK carrier. The three selected nodes cost three awakenings. [Break](zankou-break.nte) instead buys Zankou `[5]` and Daffodill `[3,5]` for their Break interactions.
 - In Insight, earn Phantom Step returns and Black Tome readiness through real entries. Preserve the uninterrupted Illusion window through enhanced Soulcross and use the earned free Inferno before its deadline. Refresh supports at lawful boundaries through the end, even when the last action will be clipped. In Blackbird, avoid empty Daffodill entries immediately before the handoff.
-- [Shinku Charge](shinku-elyms.nte) and [Akane Stain](akane-stain.nte) assume the standard level-80 offensive specialization (+40% ATK) for Elyms because her slot-table row was unavailable. Akane Rin's `EquipmentSlots_akane` and `SlotsEffect_akane` confirm the Type III bonus for Akane herself.
+- All Team list builds assume the standard level-80 offensive specialization (+40% ATK) for Elyms because her slot-table row was unavailable. Akane Rin's `EquipmentSlots_akane` and `SlotsEffect_akane` confirm the Type III bonus for Akane herself.
 
 ## Model limits
 

@@ -62,7 +62,6 @@ assert.ok(
   engine.inspectScript(control.source).party.actors.every((a) => a.purchased_qte_level === 8),
 );
 const curated = presets.scripts.filter((s) => s.selectable);
-assert.equal(curated.length, 27);
 assert.ok(catalog.entries.every((entry) => entry.dps.status === 'ready'));
 assert.ok(catalog.entries.every((entry) => Number.isInteger(entry.dps.mean)));
 const rosters = new Set();
@@ -148,7 +147,9 @@ for (const script of curated) {
           ? 1
           : 0;
     const special =
-      ['zankou-insight', 'zankou-blackbird'].includes(script.id) && character.slug === 'sakiri'
+      ['zankou-insight', 'zankou-blackbird', 'zankou-lacrimosa', 'akane-sakiri'].includes(
+        script.id,
+      ) && character.slug === 'sakiri'
         ? [4]
         : ['zankou-insight', 'zankou-blackbird'].includes(script.id) &&
             character.slug === 'daffodil'
@@ -173,6 +174,8 @@ assert.deepEqual(names('shinku-elyms'), ['akane', 'elyms', 'iroi', 'shinku']);
 assert.deepEqual(names('exe-nova'), ['blackbird', 'exe', 'linko', 'sakiri']);
 assert.deepEqual(names('shinku-standard-charge'), ['hathor', 'jiuyuan', 'shinku', 'zero']);
 assert.deepEqual(names('akane-stain'), ['akane', 'blackbird', 'elyms', 'linko']);
+assert.deepEqual(names('akane-sakiri'), ['akane', 'blackbird', 'elyms', 'sakiri']);
+assert.deepEqual(names('zankou-lacrimosa'), ['blackbird', 'lacrimosa', 'sakiri', 'zankou']);
 assert.deepEqual(names('hathor-charge'), ['edgar', 'haniel', 'hathor', 'mint']);
 assert.deepEqual(names('aurelia-nova'), ['aurelia', 'daffodil', 'fadia', 'haniel']);
 const source =

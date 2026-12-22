@@ -197,7 +197,7 @@ for (const preset of SCRIPT_PRESETS) {
   if (preset.id.endsWith('-charge') || preset.id === 'shinku-elyms') {
     assert.ok(execution.report.reaction_counts.Charge > 0, `${preset.id} must trigger Charge`);
   }
-  if (['akane-stain', 'shinku-elyms'].includes(preset.id)) {
+  if (['akane-stain', 'akane-sakiri', 'shinku-elyms'].includes(preset.id)) {
     const elymsBurstHits = execution.report.hit_receipts.filter((hit) =>
       execution.report.metadata_catalog[hit.metadata_id].packet.damage_effect_id.startsWith(
         'GE_Player_Elyms_UltraSkill',
