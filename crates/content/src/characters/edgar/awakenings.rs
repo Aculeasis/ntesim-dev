@@ -141,22 +141,20 @@ impl crate::characters::OwnerState for State {
             None
         }
     }
-    fn resources(&self) -> crate::characters::ResourceSummaries {
-        std::collections::BTreeMap::from([(
-            "edgar.keys_of_truth".into(),
-            ntesim_core::kernel::state::Pool::new(self.keys_of_truth.into(), 3)
-                .expect("Edgar keys capped at three"),
-        )])
+    fn resources(&self, out: &mut crate::characters::ResourceSummaries) {
+        crate::characters::state::write_resources(
+            out,
+            [(
+                "edgar.keys_of_truth",
+                ntesim_core::kernel::state::Pool::new(self.keys_of_truth.into(), 3)
+                    .expect("Edgar keys capped at three"),
+            )],
+        );
     }
-    fn fractional_resources(
-        &self,
-        _now_us: u64,
-    ) -> Result<crate::characters::FractionalSummaries, String> {
-        let mut summaries = std::collections::BTreeMap::new();
-        if let Some(pool) = &self.pending_charge {
-            summaries.insert("edgar.pending_charge".into(), pool.summary()?.into());
-        }
-        Ok(summaries)
+    fn exact_resource(&self) -> Option<(&'static str, &ntesim_core::kernel::state::ExactPool)> {
+        self.pending_charge
+            .as_ref()
+            .map(|pool| ("edgar.pending_charge", pool))
     }
     fn deployment(&self, _now: u64) -> Option<(&'static str, u64)> {
         self.field.as_ref().map(|field| ("field", field.until))

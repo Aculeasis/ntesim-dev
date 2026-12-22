@@ -358,7 +358,7 @@ pub(crate) fn on_domain_end(
     let field = ctx.state.actors[actor_index].character.baicang_mut()?;
     if field.domain_generation == generation && ctx.state.current_time_us >= field.domain_until_us {
         field.fatal_hit_armed = false;
-        ctx.queue.retain(|event| !matches!(&event.data,
+        ctx.queue.retain_raw(|_, event| !matches!(&event.data,
             GameEventData::Content(crate::callbacks::ContentEvent::BaicangDomainTick { actor_index: source, generation: live, .. }
                 | crate::callbacks::ContentEvent::BaicangFieldWords { actor_index: source, generation: live, .. })
                 if *source == actor_index && *live == generation));

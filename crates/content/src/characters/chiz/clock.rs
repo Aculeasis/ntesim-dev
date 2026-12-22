@@ -187,7 +187,7 @@ pub(crate) fn stop(
                 .map(|progress| deadline(clock, &action, progress))
                 .transpose()?
                 .is_some_and(|due| now >= due);
-        queue.retain(|event| {
+        queue.retain_raw(|_, event| {
             !owns(event, &action)
                 || released && matches!(event.data, GameEventData::HitDelivery { .. })
         });
@@ -198,7 +198,7 @@ pub(crate) fn stop(
 pub(crate) fn exit(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
     let now = ctx.state.current_time_us;
     if ctx.state.actors[owner].hp == 0 {
-        ctx.queue.retain(|event| !matches!(&event.data,
+        ctx.queue.retain_raw(|_, event| !matches!(&event.data,
             GameEventData::HitDelivery {actor_index,ability_id,..} if *actor_index==owner && ability_id=="GA_Chiichan073_Melee")
             && !matches!(&event.data,GameEventData::Content(crate::callbacks::ContentEvent::Chiz(super::events::Event::HitPause {owner:source,..})) if *source==owner));
     }

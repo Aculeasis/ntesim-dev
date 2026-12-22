@@ -196,57 +196,68 @@ impl Timepiece {
             .is_some_and(|mode| now >= mode.entry_us && now < mode.end_us)
     }
 
-    fn grant_recovery(
-        &mut self,
-        from_us: u64,
-        to_us: u64,
-        rate_per_sec: u128,
-    ) -> Result<(), String> {
-        let elapsed = to_us.saturating_sub(from_us);
-        if elapsed == 0 {
-            return Ok(());
-        }
-        self.pool
-            .grant(F::new(u128::from(elapsed) * rate_per_sec, 1_000_000)?)?;
+    pub(crate) fn settle_to(&mut self, now_us: u64) -> Result<(), String> {
+        Self::recover(
+            &mut self.pool,
+            self.passive,
+            &mut self.a3_until_us,
+            self.settled_until_us,
+            now_us,
+        )?;
+        self.settled_until_us = self.settled_until_us.max(now_us);
         Ok(())
     }
 
-    pub(crate) fn settle_to(&mut self, now_us: u64) -> Result<(), String> {
-        if now_us <= self.settled_until_us {
+    fn recover(
+        pool: &mut ExactPool,
+        passive: bool,
+        a3_until_us: &mut Option<u64>,
+        mut cursor: u64,
+        now_us: u64,
+    ) -> Result<(), String> {
+        if now_us <= cursor {
             return Ok(());
         }
-        let mut cursor = self.settled_until_us;
-        if let Some(a3_end) = self.a3_until_us {
+        let mut grant = |elapsed: u64| -> Result<(), String> {
+            pool.grant(F::new(u128::from(elapsed) * PASSIVE_PER_SEC, 1_000_000)?)?;
+            Ok(())
+        };
+        if let Some(a3_end) = *a3_until_us {
             let segment_end = a3_end.min(now_us);
             if segment_end > cursor {
-                if self.passive {
-                    self.grant_recovery(cursor, segment_end, PASSIVE_PER_SEC)?;
+                if passive {
+                    grant(segment_end - cursor)?;
                 }
-                self.grant_recovery(cursor, segment_end, PASSIVE_PER_SEC)?;
+                grant(segment_end - cursor)?;
                 cursor = segment_end;
             }
             if segment_end >= a3_end {
-                self.a3_until_us = None;
+                *a3_until_us = None;
             }
         }
-        if cursor < now_us {
-            if self.passive {
-                self.grant_recovery(cursor, now_us, PASSIVE_PER_SEC)?;
-            }
-            cursor = now_us;
+        if passive && cursor < now_us {
+            grant(now_us - cursor)?;
         }
-        self.settled_until_us = cursor;
         Ok(())
     }
 
-    pub(crate) fn projected(&self, now_us: u64) -> Result<Self, String> {
-        let mut projected = self.clone();
-        projected.settle_to(now_us)?;
-        Ok(projected)
+    // Projection needs the resource ledger and recovery window, never the
+    // recorded actions and their packet metadata.
+    fn projected(&self, now_us: u64) -> Result<(ExactPool, Option<u64>), String> {
+        let mut pool = self.pool.clone();
+        let mut a3 = self.a3_until_us;
+        Self::recover(
+            &mut pool,
+            self.passive,
+            &mut a3,
+            self.settled_until_us,
+            now_us,
+        )?;
+        Ok((pool, a3))
     }
 
     pub(crate) fn summary(&self, now_us: u64) -> Result<ExactPoolSummary, String> {
-        self.projected(now_us)?.pool.summary()
+        self.projected(now_us)?.0.summary()
     }
 
     /// Earliest threshold before the next change of recovery rate. Callers
@@ -256,16 +267,16 @@ impl Timepiece {
         now_us: u64,
         threshold: u64,
     ) -> Result<Option<u64>, String> {
-        let projected = self.projected(now_us)?;
-        if !projected.passive {
+        let (pool, a3_until_us) = self.projected(now_us)?;
+        if !self.passive {
             return Ok(None);
         }
-        let current = projected.pool.current();
+        let current = pool.current();
         let target = F::new(threshold.into(), 1)?;
         if !target.try_cmp(current)?.is_gt() {
             return Ok(Some(now_us));
         }
-        let rate = if projected.a3_until_us.is_some() {
+        let rate = if a3_until_us.is_some() {
             PASSIVE_PER_SEC * 2
         } else {
             PASSIVE_PER_SEC
@@ -276,9 +287,7 @@ impl Timepiece {
         let deadline = now_us
             .checked_add(elapsed)
             .ok_or("Timepiece threshold clock overflow")?;
-        Ok(Some(
-            deadline.min(projected.a3_until_us.unwrap_or(deadline)),
-        ))
+        Ok(Some(deadline.min(a3_until_us.unwrap_or(deadline))))
     }
 }
 
@@ -359,8 +368,9 @@ pub(crate) fn resource_admission_failure(
         crate::characters::RuntimeState::Hotori(state) => state,
         _ => return None,
     };
-    let timepiece = match state.timepiece.projected(now_us) {
-        Ok(timepiece) => timepiece,
+    let timepiece = &state.timepiece;
+    let current = match timepiece.projected(now_us) {
+        Ok((pool, _)) => pool.current(),
         Err(message) => return Some(rejection(message)),
     };
     use crate::simulation::{RotationWarningKind as Kind, rejection::AdmissionFailure};
@@ -387,7 +397,6 @@ pub(crate) fn resource_admission_failure(
             reason,
         ));
     }
-    let current = timepiece.pool.current();
     let cost = if skill { SKILL_COST } else { BURST_COST };
     match current.try_cmp(cost) {
         Ok(order) if (skill && order.is_gt()) || (!skill && order.is_eq()) => None,
@@ -1020,7 +1029,7 @@ impl Event {
 
 impl crate::runtime_api::OwnerEnergy for Timepiece {
     fn current(&self, now: u64) -> Result<F, String> {
-        Ok(self.projected(now)?.pool.current())
+        Ok(self.projected(now)?.0.current())
     }
     fn cost(&self, ability: &str) -> u64 {
         ability_cost(ability)

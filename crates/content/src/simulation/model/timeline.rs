@@ -208,6 +208,18 @@ pub struct GameActorStateDelta {
         Option<BTreeMap<String, ntesim_core::kernel::state::ResourcePoolSummary>>,
 }
 
+// Consecutive deltas generally replace the balances under the same keys.
+// Reuse those nodes while folding, including the large exact pool summaries.
+fn replace_resources<T: Clone>(out: &mut BTreeMap<String, T>, next: &BTreeMap<String, T>) {
+    if out.keys().eq(next.keys()) {
+        for (previous, current) in out.values_mut().zip(next.values()) {
+            previous.clone_from(current);
+        }
+    } else {
+        out.clone_from(next);
+    }
+}
+
 impl GameActorStateDelta {
     pub fn from_summary(summary: &GameActorStateSummary) -> Self {
         Self {
@@ -357,10 +369,10 @@ impl GameActorStateDelta {
             return Err("actor delta slot does not match folded actor".into());
         }
         if let Some(character_id) = &self.character_id {
-            actor.character_id = character_id.clone();
+            actor.character_id.clone_from(character_id);
         }
         if let Some(attack_mode) = &self.attack_mode {
-            actor.attack_mode = attack_mode.clone();
+            actor.attack_mode.clone_from(attack_mode);
         }
         if let Some(hp) = self.hp {
             actor.hp = hp;
@@ -375,13 +387,15 @@ impl GameActorStateDelta {
             actor.energy_capacity = energy_capacity;
         }
         if let Some(active_shields) = &self.active_shields {
-            actor.active_shields = active_shields.clone();
+            actor.active_shields.clone_from(active_shields);
         }
         if let Some(fireflies_stacks) = self.fireflies_stacks {
             actor.fireflies_stacks = fireflies_stacks;
         }
         if let Some(active_fireflies_stacks) = &self.active_fireflies_stacks {
-            actor.active_fireflies_stacks = active_fireflies_stacks.clone();
+            actor
+                .active_fireflies_stacks
+                .clone_from(active_fireflies_stacks);
         }
         if let Some(energy_conserved) = self.energy_conserved {
             actor.energy_conserved = energy_conserved;
@@ -402,13 +416,13 @@ impl GameActorStateDelta {
             actor.charge_remainder = charge_remainder;
         }
         if let Some(cycle) = &self.cycle {
-            actor.cycle = cycle.clone();
+            actor.cycle.clone_from(cycle);
         }
         if let Some(resources) = &self.resources {
-            actor.resources = resources.clone();
+            replace_resources(&mut actor.resources, resources);
         }
         if let Some(fractional_resources) = &self.fractional_resources {
-            actor.fractional_resources = fractional_resources.clone();
+            replace_resources(&mut actor.fractional_resources, fractional_resources);
         }
         Ok(())
     }
@@ -457,7 +471,7 @@ pub struct GameStateFrame {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub buff_diff: Option<BuffTimelineDiff>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stamina: Option<GameStaminaState>,
+    pub stamina: Option<Box<GameStaminaState>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timers: Option<Vec<GameTimerRef>>,
     /// Exclusive receipt-prefix ends: every newly emitted receipt belongs to

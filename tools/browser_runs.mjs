@@ -23,7 +23,8 @@ export async function inlineRecoveryAcceptance(page, root) {
   const valid = fs
     .readFileSync(path.join(root, "presets/studio/shinku-elyms.nte"), "utf8")
     .replace(/\r\n/g, "\n");
-  const broken = valid.replace("elyms swap;", "elyms swap;\nelyms swap;");
+  const repeatedSwap = "elyms swap;\nelyms swap;";
+  const broken = valid.replace("elyms swap;", repeatedSwap);
   const editor = page.locator("#script-input");
   const diagnostic = page.locator("#trial-diagnostic");
   const issue = page.locator(".run-issue");
@@ -59,10 +60,10 @@ export async function inlineRecoveryAcceptance(page, root) {
   await page.mouse.click(box.x + 50, box.y + box.height + 10);
   await marker.waitFor({ state: "hidden" });
   const cursor = await editor.evaluate((area) => area.selectionStart);
-  const following = broken.indexOf(
-    "while",
-    broken.indexOf("elyms swap;\nelyms swap;"),
-  );
+  // The click below the diagnostic should land on the next source line.
+  const endOfSwap = broken.indexOf(repeatedSwap) + repeatedSwap.length;
+  const following = broken.indexOf("\n", endOfSwap) + 1;
+  assert.ok(following > 0);
   assert.ok(cursor >= following && cursor <= broken.indexOf("\n", following));
   await editor.fill(broken + "\n# new draft");
   assert.equal(await issue.count(), 0);

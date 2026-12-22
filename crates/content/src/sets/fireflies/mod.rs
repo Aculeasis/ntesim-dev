@@ -17,6 +17,9 @@ fn is_fireflies(buff: &ntesim_core::buffs::dispatch::ActiveBuffInstance, actor: 
 }
 
 pub(crate) fn stack_count(buffs: &ntesim_core::buffs::dispatch::BuffManager, actor: usize) -> u32 {
+    if !buffs.may_have_id(BUFF_ID) {
+        return 0;
+    }
     buffs
         .instances()
         .iter()
@@ -25,29 +28,36 @@ pub(crate) fn stack_count(buffs: &ntesim_core::buffs::dispatch::BuffManager, act
         .sum()
 }
 
-pub(crate) fn stacks(
+pub(crate) fn write_stacks(
     buffs: &ntesim_core::buffs::dispatch::BuffManager,
     actor: usize,
-) -> Result<Vec<GameFirefliesStack>, String> {
+    out: &mut Vec<GameFirefliesStack>,
+) -> Result<u32, String> {
     use ntesim_core::buffs::dispatch::BuffDuration;
-    buffs
+    out.clear();
+    if !buffs.may_have_id(BUFF_ID) {
+        return Ok(0);
+    }
+    let mut count = 0;
+    for buff in buffs
         .instances()
         .iter()
         .filter(|buff| is_fireflies(buff, actor))
-        .map(|buff| {
-            let expires_at_us = match buff.duration {
-                BuffDuration::Timed { expires_at_us, .. } => expires_at_us,
-                BuffDuration::Permanent => return Err("Fireflies stacks must be timed".into()),
-            };
-            let value = buff
-                .stat_modifiers
-                .get("crit_damage_bonus")
-                .copied()
-                .ok_or("Fireflies stack lacks critical damage value")?;
-            Ok(GameFirefliesStack {
-                expires_at_us,
-                crit_damage_bonus: crate::simulation::ExactFraction::from_ratio(value)?,
-            })
-        })
-        .collect()
+    {
+        let expires_at_us = match buff.duration {
+            BuffDuration::Timed { expires_at_us, .. } => expires_at_us,
+            BuffDuration::Permanent => return Err("Fireflies stacks must be timed".into()),
+        };
+        let value = buff
+            .stat_modifiers
+            .get("crit_damage_bonus")
+            .copied()
+            .ok_or("Fireflies stack lacks critical damage value")?;
+        count += buff.stacks;
+        out.push(GameFirefliesStack {
+            expires_at_us,
+            crit_damage_bonus: crate::simulation::ExactFraction::from_ratio(value)?,
+        });
+    }
+    Ok(count)
 }

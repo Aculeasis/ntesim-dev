@@ -234,226 +234,173 @@ pub enum GameExecutionLimit {
     AbsoluteTime { limit_us: u64 },
 }
 
-#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(deny_unknown_fields)]
-pub struct GameEventPayload {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ability_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub damage_effect_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub utility_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub buff_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub shield_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub packet_group_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub input: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub attack_mode: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reaction: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub element: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reason: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cause: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub condition: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub outcome: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mark: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub action: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lamb_type: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dummy_event: Option<GameDummyCombatEvent>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub target_index: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub to_target_index: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub next_target_index: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub command_index: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub event_index: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub parent_hit_index: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub slot: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ordinal: Option<u8>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stacks: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stacks_before: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub max_stacks: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub level: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub count: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub consumed: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub remaining: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub generation: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub discord_generation: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scorch_generation: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub nova_generation: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bud_id: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub word_generation: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub price_index: Option<usize>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub price_pct: Option<i32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub recipients: Option<Vec<usize>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub resource_deposits: Option<BTreeMap<String, GameResourceDepositReceipt>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub duration_us: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub expires_at_us: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub completes_at_us: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cooldown_until_us: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub recovery_before_us: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub recovery_after_us: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub leave_grant_due_us: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub phase_origin_us: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub delay_us: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rate_ppm: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub admitted: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub active: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub all: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub full: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub leaving: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub enhanced: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub copied: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub fixed: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub defeated: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub death: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub launchable: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub first_crit: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub critical: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub field_cancelled: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub target_alive: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cancelled: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub amount: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub threshold: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gross: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub applied: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub overflow: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hp_before: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hp_after: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hp_max: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hp_max_before: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub delivered_damage: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub absorbed_by_shields: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub absorbed_by_effects: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub energy: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pool: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub atk_add: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub atk_percent: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub def_percent: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub def_ignore: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub crit_rate_bonus: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub crit_damage_bonus: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub damage_bonus: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mental_damage_bonus: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub atk_ratio: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exact_amount: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exact_before: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exact_after: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exact_delta: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exact_raw: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exact_scaled: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exact_carry: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exact_efficiency: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exact_capacity: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub exact_overflow: Option<ExactFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wide_basis: Option<ntesim_core::kernel::state::WideFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wide_amount: Option<ntesim_core::kernel::state::WideFraction>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wide_overflow: Option<ntesim_core::kernel::state::WideFraction>,
+// A payload is sparse. Build it inline so compact runs can discard events
+// without allocating. Only the detailed trace retains the large fractions.
+// Declare the wire fields once to keep their names and emission order in sync.
+macro_rules! event_payload {
+    (
+        fields { $($field:ident: $ty:ty,)* }
+        exact { $($exact:ident,)* }
+        wide { $($wide:ident,)* }
+    ) => {
+        #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+        #[serde(deny_unknown_fields)]
+        pub struct GameEventPayload<Amount = ExactFraction, Wide = ntesim_core::kernel::state::WideFraction> {
+            $(#[serde(skip_serializing_if = "Option::is_none")]
+            pub $field: Option<$ty>,)*
+            $(#[serde(skip_serializing_if = "Option::is_none")]
+            pub $exact: Option<Amount>,)*
+            $(#[serde(skip_serializing_if = "Option::is_none")]
+            pub $wide: Option<Wide>,)*
+        }
+
+        impl<Amount, Wide> Default for GameEventPayload<Amount, Wide> {
+            fn default() -> Self {
+                Self {
+                    $($field: None,)*
+                    $($exact: None,)*
+                    $($wide: None,)*
+                }
+            }
+        }
+
+        impl GameEventPayload {
+            pub(crate) fn into_recorded(self) -> RecordedEventPayload {
+                RecordedEventPayload {
+                    $($field: self.$field,)*
+                    $($exact: self.$exact.map(Box::new),)*
+                    $($wide: self.$wide.map(Box::new),)*
+                }
+            }
+        }
+    };
 }
+
+event_payload! {
+    fields {
+        ability_id: String,
+        damage_effect_id: String,
+        utility_id: String,
+        buff_id: String,
+        shield_id: String,
+        packet_group_id: String,
+        input: String,
+        attack_mode: String,
+        source: String,
+        reaction: String,
+        element: String,
+        reason: String,
+        cause: String,
+        condition: String,
+        outcome: String,
+        mark: String,
+        action: String,
+        lamb_type: String,
+        dummy_event: GameDummyCombatEvent,
+        target_index: usize,
+        to_target_index: usize,
+        next_target_index: usize,
+        command_index: usize,
+        event_index: usize,
+        parent_hit_index: usize,
+        slot: usize,
+        ordinal: u8,
+        stacks: u32,
+        stacks_before: u32,
+        max_stacks: u32,
+        level: u32,
+        count: usize,
+        consumed: u32,
+        remaining: u32,
+        generation: u64,
+        discord_generation: u64,
+        scorch_generation: u64,
+        nova_generation: u64,
+        bud_id: u64,
+        word_generation: u64,
+        price_index: usize,
+        price_pct: i32,
+        recipients: Vec<usize>,
+        resource_deposits: BTreeMap<String, GameResourceDepositReceipt>,
+        duration_us: u64,
+        expires_at_us: u64,
+        completes_at_us: u64,
+        cooldown_until_us: u64,
+        recovery_before_us: u64,
+        recovery_after_us: u64,
+        leave_grant_due_us: u64,
+        phase_origin_us: u64,
+        delay_us: u64,
+        rate_ppm: u32,
+        admitted: bool,
+        active: bool,
+        all: bool,
+        full: bool,
+        leaving: bool,
+        enhanced: bool,
+        copied: bool,
+        fixed: bool,
+        defeated: bool,
+        death: bool,
+        launchable: bool,
+        first_crit: bool,
+        critical: bool,
+        field_cancelled: bool,
+        target_alive: bool,
+        cancelled: bool,
+        amount: u64,
+        threshold: u64,
+        gross: u64,
+        applied: u64,
+        overflow: u64,
+        hp_before: u64,
+        hp_after: u64,
+        hp_max: u64,
+        hp_max_before: u64,
+        delivered_damage: u64,
+        absorbed_by_shields: u64,
+        absorbed_by_effects: u64,
+        energy: u64,
+        pool: u64,
+    }
+    exact {
+        atk_add,
+        atk_percent,
+        def_percent,
+        def_ignore,
+        crit_rate_bonus,
+        crit_damage_bonus,
+        damage_bonus,
+        mental_damage_bonus,
+        atk_ratio,
+        exact_amount,
+        exact_before,
+        exact_after,
+        exact_delta,
+        exact_raw,
+        exact_scaled,
+        exact_carry,
+        exact_efficiency,
+        exact_capacity,
+        exact_overflow,
+    }
+    wide {
+        wide_basis,
+        wide_amount,
+        wide_overflow,
+    }
+}
+
+pub type RecordedEventPayload =
+    GameEventPayload<Box<ExactFraction>, Box<ntesim_core::kernel::state::WideFraction>>;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub struct GameEventReceipt {
+pub struct GameEventReceipt<
+    Payload = Box<RecordedEventPayload>,
+    Energy = Box<GameEnergyReceipt>,
+    Fanout = Box<GameEnergyFanoutReceipt>,
+> {
     pub time_us: u64,
     pub phase: String,
     pub event_kind: String,
@@ -464,24 +411,29 @@ pub struct GameEventReceipt {
     pub from_actor: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to_actor: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub energy_change: Option<Energy>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub energy_fanout: Option<Fanout>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub energy_change: Option<GameEnergyReceipt>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub energy_fanout: Option<GameEnergyFanoutReceipt>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub data: Option<GameEventPayload>,
+    pub data: Option<Payload>,
 }
 
-impl GameEventReceipt {
+impl<Payload, Energy, Fanout> GameEventReceipt<Payload, Energy, Fanout>
+where
+    Energy: std::borrow::Borrow<GameEnergyReceipt>,
+    Fanout: std::borrow::Borrow<GameEnergyFanoutReceipt>,
+{
     pub fn energy_grants(&self) -> Vec<GameEnergyGrantReceipt> {
         self.iter_energy_grants().collect()
     }
 
-    pub(crate) fn iter_energy_grants(&self) -> impl Iterator<Item = GameEnergyGrantReceipt> + '_ {
-        let (single, fanout) = match &self.energy_change {
-            Some(GameEnergyReceipt::Grant(grant)) => (Some(grant), self.energy_fanout.as_ref()),
+    pub fn iter_energy_grants(&self) -> impl Iterator<Item = GameEnergyGrantReceipt> + '_ {
+        let fanout = self.energy_fanout.as_ref().map(|value| value.borrow());
+        let (single, fanout) = match self.energy_change.as_ref().map(|value| value.borrow()) {
+            Some(GameEnergyReceipt::Grant(grant)) => (Some(grant), fanout),
             Some(GameEnergyReceipt::Spend(_)) => (None, None),
-            None => (None, self.energy_fanout.as_ref()),
+            None => (None, fanout),
         };
         single
             .cloned()
@@ -490,7 +442,7 @@ impl GameEventReceipt {
     }
 
     pub fn energy_spend(&self) -> Option<&GameEnergySpendReceipt> {
-        match &self.energy_change {
+        match self.energy_change.as_ref().map(|value| value.borrow()) {
             Some(GameEnergyReceipt::Spend(spend)) => Some(spend),
             _ => None,
         }
@@ -667,7 +619,7 @@ pub struct GameHitReceipt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub switch_origin: Option<GameSwitchOrigin>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub break_contribution: Option<GameBreakContribution>,
+    pub break_contribution: Option<Box<GameBreakContribution>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command_index: Option<usize>,
     pub time_us: u64,

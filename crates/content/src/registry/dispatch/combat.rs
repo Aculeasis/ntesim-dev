@@ -15,7 +15,9 @@ pub(crate) fn parry_actor(
     actor: usize,
     event: usize,
 ) -> Result<crate::simulation::GameActorParryReceipt, String> {
-    lookup_kit(&ctx.request.actors[actor].character_id)
+    ctx.state.actors[actor]
+        .character
+        .kit()
         .ok_or("unsupported parry/combat-transition owner")?
         .parry_actor(ctx, actor, event)
 }
@@ -152,7 +154,9 @@ pub(crate) fn break_efficiency_bonus(
 }
 
 pub(crate) fn break_modifiers(ctx: &DamageSourceContext<'_>) -> Result<BreakModifiers, String> {
-    lookup_kit(&ctx.config.character_id)
+    ctx.actor
+        .character
+        .kit()
         .map_or_else(BreakModifiers::neutral, |kit| kit.break_modifiers(ctx))
 }
 
@@ -200,17 +204,22 @@ pub(crate) fn validate_unmodeled_scorch_dot_delivery(
 }
 
 pub(crate) fn on_hp_loss_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    lookup_kit(&ctx.config.character_id).map_or(Ok(()), |kit| kit.on_hp_loss_hit(ctx))
+    ctx.actor
+        .character
+        .kit()
+        .map_or(Ok(()), |kit| kit.on_hp_loss_hit(ctx))
 }
 
 pub(crate) fn packet_cycle_grant(
-    config: &GameActorConfig,
+    actor: &ActorRuntime,
     effect: &str,
     group: Option<&str>,
     resource_multiplier: u32,
 ) -> Result<Option<ExactFraction>, String> {
-    let Some(kit) =
-        lookup_kit(&config.character_id).filter(|kit| kit.grants_packet_cycle(effect, group))
+    let Some(kit) = actor
+        .character
+        .kit()
+        .filter(|kit| kit.grants_packet_cycle(effect, group))
     else {
         return Ok(None);
     };
@@ -219,7 +228,7 @@ pub(crate) fn packet_cycle_grant(
     else {
         return Ok(None);
     };
-    let grant = crate::simulation::native_fraction(value)?;
+    let grant = crate::simulation::native_fraction(value);
     let multiplier = kit.packet_cycle_multiplier(effect, resource_multiplier);
     Ok(Some(if multiplier == 1 {
         grant
@@ -229,19 +238,19 @@ pub(crate) fn packet_cycle_grant(
 }
 
 pub(crate) fn before_hit_handler(
-    character_id: &str,
+    actor: &ActorRuntime,
 ) -> Option<crate::registry::traits::BeforeHitHandler> {
-    lookup_kit(character_id)?.before_hit_handler()
+    actor.character.kit()?.before_hit_handler()
 }
 
 #[inline]
 pub(crate) fn recipient_modifiers(
     ctx: &RecipientContext<'_>,
-    value: HitModifiers,
-) -> Result<HitModifiers, String> {
+    value: &mut HitModifiers,
+) -> Result<(), String> {
     match ctx.source_actor.character.kit() {
         Some(kit) => kit.recipient_modifiers(ctx, value),
-        None => Ok(value),
+        None => Ok(()),
     }
 }
 
@@ -283,9 +292,12 @@ pub(crate) fn on_zero_periodic_delivery(
     target_index: usize,
     effect_id: &str,
 ) -> Result<(), String> {
-    lookup_kit(&ctx.request.actors[actor_index].character_id).map_or(Ok(()), |kit| {
-        kit.on_zero_periodic_delivery(ctx, actor_index, target_index, effect_id)
-    })
+    ctx.state.actors[actor_index]
+        .character
+        .kit()
+        .map_or(Ok(()), |kit| {
+            kit.on_zero_periodic_delivery(ctx, actor_index, target_index, effect_id)
+        })
 }
 
 pub(crate) fn observe_recorded_admission(

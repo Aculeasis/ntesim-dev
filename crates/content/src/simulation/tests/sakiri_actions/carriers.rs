@@ -282,7 +282,15 @@ fn sakiri_burst_source_weapon_base_projection_and_rejected_refresh_preserve_both
             .trace
             .iter()
             .filter(|e| e.event_kind == "sakiri_atk_buff")
-            .map(|e| e.data.as_ref().unwrap().atk_add.unwrap())
+            .map(|e| {
+                e.data
+                    .as_ref()
+                    .unwrap()
+                    .atk_add
+                    .as_deref()
+                    .copied()
+                    .unwrap()
+            })
             .collect::<Vec<_>>()
     };
     assert_eq!(grants(&high), grants(&console));

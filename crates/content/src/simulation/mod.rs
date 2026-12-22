@@ -52,6 +52,7 @@ pub use model::{
 pub(crate) use talents::project as project_talent_inputs;
 pub(crate) use talents::{configured_abilities, qte_coordinate};
 pub use trace::GameTrace;
+pub(crate) use trace::PendingEvent;
 mod validation;
 pub(crate) mod vitals;
 
@@ -70,8 +71,9 @@ pub use model::{
     GameRejectedAction, GameScenarioProgramRequest, GameScenarioReport, GameScenarioRequest,
     GameShieldAbsorptionReceipt, GameSwitchOrigin, GameTargetBreakProfileConfig,
     GameTargetBreakStateSummary, GameTargetConfig, GameTargetStateSummary, NativeScalingStat,
-    OrdinaryHitEnergyBasis, PlayerInput, PlayerInputReceipt, ResearchActionMetadata,
-    ResearchCritPolicy, ResearchCritRollPolicy, ResearchFixedCritRate, StochasticCritPolicy,
+    OrdinaryHitEnergyBasis, PlayerInput, PlayerInputReceipt, RecordedEventPayload,
+    ResearchActionMetadata, ResearchCritPolicy, ResearchCritRollPolicy, ResearchFixedCritRate,
+    StochasticCritPolicy,
 };
 pub use model::{ActorWarning, RotationBlock, RotationWarning, RotationWarningKind};
 pub use model::{GameActionTiming, GameInitialResources, GameStopPolicy, ZeroGender};

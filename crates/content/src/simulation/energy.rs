@@ -41,14 +41,7 @@ impl EnergySnapshot {
     }
 
     #[inline]
-    pub(crate) fn receipt(
-        &self,
-        actor: &ActorRuntime,
-        source: GameEnergySource,
-        source_actor_index: usize,
-        recipient_actor_index: usize,
-        charge_basis: Option<ExactFraction>,
-    ) -> Result<GameEnergyReceipt, String> {
+    fn amounts(&self, actor: &ActorRuntime) -> Result<(u64, u64, u64), String> {
         let gross = actor
             .granted_energy
             .checked_sub(self.granted)
@@ -65,6 +58,19 @@ impl EnergySnapshot {
         if retained.checked_add(overflow) != Some(gross) {
             return Err("energy receipt does not conserve gross grant".into());
         }
+        Ok((gross, retained, overflow))
+    }
+
+    #[inline]
+    pub(crate) fn receipt(
+        &self,
+        actor: &ActorRuntime,
+        source: GameEnergySource,
+        source_actor_index: usize,
+        recipient_actor_index: usize,
+        charge_basis: Option<ExactFraction>,
+    ) -> Result<GameEnergyReceipt, String> {
+        let (gross, retained, overflow) = self.amounts(actor)?;
         Ok(GameEnergyReceipt::Grant(GameEnergyGrantReceipt {
             source,
             source_actor_index,
@@ -200,7 +206,7 @@ pub(crate) fn ordinary_hit_grants(
             owner.display_name, metadata.packet.damage_effect_id
         )
     })?;
-    let mut base = crate::simulation::native_fraction(native_charge)?;
+    let mut base = crate::simulation::native_fraction(native_charge);
     if base.is_zero() {
         return Ok(false);
     }
@@ -219,7 +225,7 @@ pub(crate) fn ordinary_hit_grants(
     let mut single = None;
     let mut recipients = Vec::new();
     for (recipient_index, recipient) in actors.iter_mut().enumerate() {
-        if recipient.hp == 0 || !recipient.accepts_shared_energy() {
+        if recipient.hp == 0 || !recipient.character.accepts_shared_energy() {
             continue;
         }
         let coefficient = if recipient_index == charge_owner {
@@ -233,6 +239,18 @@ pub(crate) fn ordinary_hit_grants(
         if recipient_index == active_actor_index {
             active_gained = snapshot.gained(recipient);
         }
+        if !trace.detailed() {
+            let (gross, retained, overflow) = snapshot.amounts(recipient)?;
+            trace.record_grant(super::trace::BatchGrant {
+                kind: event_kind.into(),
+                recipient_actor_index: recipient_index,
+                source: owner.source,
+                gross,
+                retained,
+                overflow,
+            });
+            continue;
+        }
         let receipt = snapshot.receipt(
             recipient,
             owner.source,
@@ -241,10 +259,6 @@ pub(crate) fn ordinary_hit_grants(
             Some(gross),
         )?;
         if let GameEnergyReceipt::Grant(mut grant) = receipt {
-            if !trace.detailed() {
-                trace.batch_grant(event_kind.into(), &grant);
-                continue;
-            }
             grant.hit_basis = Some(OrdinaryHitEnergyBasis {
                 base,
                 distribution: coefficient,

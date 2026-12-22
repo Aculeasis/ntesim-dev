@@ -144,22 +144,25 @@ impl crate::characters::OwnerState for State {
             None
         }
     }
-    fn resources(&self) -> crate::characters::ResourceSummaries {
-        std::collections::BTreeMap::from([
-            (
-                "haniel.harmony".into(),
-                ntesim_core::kernel::state::Pool::new(u64::from(self.harmony), 3)
-                    .expect("Harmony below four"),
-            ),
-            (
-                "haniel.plot_armor".into(),
-                ntesim_core::kernel::state::Pool::new(
-                    u64::from(self.plot),
-                    u64::from(self.plot_cap.max(4)),
-                )
-                .expect("Plot Armor capped"),
-            ),
-        ])
+    fn resources(&self, out: &mut crate::characters::ResourceSummaries) {
+        crate::characters::state::write_resources(
+            out,
+            [
+                (
+                    "haniel.harmony",
+                    ntesim_core::kernel::state::Pool::new(u64::from(self.harmony), 3)
+                        .expect("Harmony below four"),
+                ),
+                (
+                    "haniel.plot_armor",
+                    ntesim_core::kernel::state::Pool::new(
+                        u64::from(self.plot),
+                        u64::from(self.plot_cap.max(4)),
+                    )
+                    .expect("Plot Armor capped"),
+                ),
+            ],
+        );
     }
     fn deployment(&self, _now: u64) -> Option<(&'static str, u64)> {
         self.hootie_until_us.map(|end| ("hootie", end))

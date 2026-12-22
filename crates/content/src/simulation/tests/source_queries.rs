@@ -43,7 +43,7 @@ fn source_set_cycle_energy_overwrites_start_cycle_and_funds_a_real_switch() {
             && event
                 .data
                 .as_ref()
-                .and_then(|data| data.exact_carry)
+                .and_then(|data| data.exact_carry.as_deref())
                 .is_some_and(|carry| !carry.is_zero())
     }));
     assert!(

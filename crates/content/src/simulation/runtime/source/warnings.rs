@@ -117,6 +117,7 @@ impl Trial<'_> {
             &[],
             &[],
             false,
+            Some(&self.program.party),
         )?;
         probe.live_source = true;
         probe.batch = None;

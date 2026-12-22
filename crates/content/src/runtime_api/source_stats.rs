@@ -73,13 +73,9 @@ pub(crate) fn team_stats(
     state: &GameSimulatorState,
     target_count: usize,
 ) -> Result<HitModifiers, String> {
-    crate::characters::team::combat_modifiers(
-        request,
-        state,
-        target_count,
-        None,
-        HitModifiers::new(ExactFraction::new(0, 1)?)?,
-    )
+    let mut modifiers = HitModifiers::new(ExactFraction::new(0, 1)?)?;
+    crate::characters::team::combat_modifiers(request, state, target_count, None, &mut modifiers)?;
+    Ok(modifiers)
 }
 
 /// Combine party, owner and equipment effects that need no specific packet.

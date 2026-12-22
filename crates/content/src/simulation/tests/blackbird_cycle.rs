@@ -237,12 +237,13 @@ fn blackbird_cycle_is_independent_of_talent_representation() {
 #[test]
 fn blackbird_cycle_binding_rejects_other_owners() {
     let req = chains(1, 1);
+    let state = crate::simulation::state::GameSimulatorState::new(&req);
     for packet in [
         "GE_Player_Cang_Melee1_Damage",
         "GE_Player_Mint_Skill1_Damage_New",
     ] {
         assert!(
-            crate::registry::packet_cycle_grant(&req.actors[0], packet, None, 1)
+            crate::registry::packet_cycle_grant(&state.actors[0], packet, None, 1)
                 .unwrap()
                 .is_none()
         );

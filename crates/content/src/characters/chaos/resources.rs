@@ -1,8 +1,7 @@
 //! Exact ordinary Crime is independent from Ultimate charge and Esper Cycle.
 use crate::runtime_api::ActorHitContext;
 use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest, state::ActorRuntime};
-use ntesim_core::kernel::state::{ExactPool, ExactPoolSummary};
-use std::collections::BTreeMap;
+use ntesim_core::kernel::state::ExactPool;
 
 pub(crate) fn initialize(
     request: &GameScenarioRequest,
@@ -23,15 +22,6 @@ pub(crate) fn initial_pool(initial: Option<crate::formula::Ratio>) -> Result<Exa
             .transpose()?
             .unwrap_or(ExactFraction::new(0, 1)?),
     )
-}
-
-pub(crate) fn summary(
-    state: &super::skill::State,
-) -> Result<BTreeMap<String, ExactPoolSummary>, String> {
-    match &state.crime {
-        Some(pool) => Ok(BTreeMap::from([("chaos.crime".into(), pool.summary()?)])),
-        None => Ok(BTreeMap::new()),
-    }
 }
 
 // BP_ChaosLogicObj's DT_ChaosEffectFigure GE-key lookup. Each mapped primary is

@@ -157,6 +157,7 @@ pub(crate) fn atk_percent(
     }
     let projected = actor
         .equipment
+        .prepared
         .atk_percent_projection
         .get_or_init(|| AtkPercent::prepare(config, three_elements));
     let bonuses = match projected {

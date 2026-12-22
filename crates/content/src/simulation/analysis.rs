@@ -27,13 +27,21 @@ pub fn damage_bin_count(elapsed_us: u64, bucket_us: u64) -> usize {
 
 /// Merge adjacent buckets without rounding or dropping an odd final bin.
 pub fn merge_damage_bins(bins: &mut Vec<u128>) -> Result<(), String> {
-    let count = bins.len().div_ceil(2);
-    for i in 0..count {
-        bins[i] = bins[2 * i]
-            .checked_add(bins.get(2 * i + 1).copied().unwrap_or(0))
-            .ok_or("rounded observation overflow")?;
+    merge_damage_columns(bins, 1)
+}
+
+/// Time-major layout. Merge each trial with its own next time bin.
+pub(super) fn merge_damage_columns(bins: &mut Vec<u128>, width: usize) -> Result<(), String> {
+    let count = (bins.len() / width).div_ceil(2);
+    for row in 0..count {
+        for column in 0..width {
+            let from = 2 * row * width + column;
+            bins[row * width + column] = bins[from]
+                .checked_add(bins.get(from + width).copied().unwrap_or(0))
+                .ok_or("rounded observation overflow")?;
+        }
     }
-    bins.truncate(count);
+    bins.truncate(count * width);
     Ok(())
 }
 

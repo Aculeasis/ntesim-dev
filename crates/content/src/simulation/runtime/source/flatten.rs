@@ -459,7 +459,7 @@ impl PreparedSourceScenario {
             seed,
             None,
             Recording::Sample,
-            1,
+            &[],
             |_| Ok(false),
             |_, occurrence| {
                 if let Input::WaitForEnergy(value) = &occurrence.input {
@@ -503,7 +503,7 @@ impl PreparedSourceScenario {
         let mut steps = plan(self, &original, &energy_thresholds)?;
         let candidate = prepared(&render(&setup, &steps, timing_comments)?, self)?;
         let mut cursor = 0;
-        candidate.execute_trial_with_hook(seed, None, Recording::Sample, 1, |_| Ok(false),
+        candidate.execute_trial_with_hook(seed, None, Recording::Sample, &[], |_| Ok(false),
             |trial, occurrence| {
                 let step = steps.get_mut(cursor).ok_or("Flatten alignment produced an extra input.")?;
                 cursor += 1;

@@ -677,7 +677,7 @@ fn rishi_source_arc_defeat_energy_uses_native_refinements_and_charge_efficiency(
         let grants: Vec<_> = report
             .trace
             .iter()
-            .filter_map(|event| match &event.energy_change {
+            .filter_map(|event| match event.energy_change.as_deref() {
                 Some(GameEnergyReceipt::Grant(grant))
                     if matches!(grant.source, GameEnergySource::RishiEclipse) =>
                 {
@@ -793,7 +793,7 @@ fn rishi_defeat_during_field_grants_flat_energy_with_source_receipt() {
         assert_eq!(trace[0].event_kind, "rishi_eclipse_energy");
         let change = trace[0]
             .energy_change
-            .as_ref()
+            .as_deref()
             .expect("energy grant must carry a receipt");
         let crate::simulation::GameEnergyReceipt::Grant(grant) = change else {
             panic!("expected an energy grant receipt");

@@ -6,6 +6,7 @@ use super::{
     GameStateBoundary, GameStateFrame, GameTargetStateSummary,
 };
 use ntesim_core::buffs::dispatch::{ActiveBuffInstance, BuffDuration, BuffRecipient, DecayPolicy};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 fn stamina_state(stamina: &super::CombatStaminaReport) -> GameStaminaState {
@@ -28,8 +29,10 @@ pub(crate) struct Recorder {
     pub(crate) buff_catalog: Vec<GameBuffCatalogEntry>,
     pub(crate) timer_catalog: Vec<super::GameTimerDefinition>,
     previous_timers: Vec<super::GameTimerRef>,
+    timer_scratch: Vec<super::GameTimerRef>,
     previous_inspection: Vec<PreviousInspection>,
     previous_actors: Vec<GameActorStateSummary>,
+    actor_scratch: Vec<GameActorStateSummary>,
     previous_targets: Vec<GameTargetStateSummary>,
     previous_buffs: Vec<ActiveBuffRef>,
     buff_revision: Option<u64>,
@@ -83,7 +86,8 @@ impl Recorder {
             .mode_clock
             .elapsed_us(ClockDomain::ObjectLifetime)
             .ok_or("missing object clock")?;
-        let mut refs = Vec::with_capacity(self.previous_timers.len());
+        let mut refs = std::mem::take(&mut self.timer_scratch);
+        refs.clear();
         // Build the owned key only on the first observation of a timer.
         let mut record = |owner, prefix: &str, key: &str, clock_basis, expires_at_us| {
             let timer_def_id = self
@@ -307,7 +311,7 @@ impl Recorder {
                 targets: Vec::new(),
                 buffs: None,
                 buff_diff: None,
-                stamina,
+                stamina: stamina.map(Box::new),
                 timers: Some(timers),
                 hits_end,
                 healing_end,
@@ -315,7 +319,8 @@ impl Recorder {
             });
             return Ok(());
         }
-        let actors = state.actor_summaries(request)?;
+        let mut actors = std::mem::take(&mut self.actor_scratch);
+        state.write_actor_summaries(request, &mut actors)?;
         let revision = state.buffs.instance_revision();
         let buffs_changed = self.buff_revision != Some(revision);
         let meta = (state.active_actor_index, hits_end, healing_end, trace_end);
@@ -349,13 +354,13 @@ impl Recorder {
                 targets: targets.clone(),
                 buffs: Some(buffs.clone()),
                 buff_diff: None,
-                stamina: stamina.clone(),
+                stamina: stamina.clone().map(Box::new),
                 timers: Some(timers.clone()),
                 hits_end,
                 healing_end,
                 trace_end,
             };
-            self.previous_actors = actors;
+            self.actor_scratch = std::mem::replace(&mut self.previous_actors, actors);
             self.previous_targets = targets;
             self.previous_buffs = buffs;
             self.previous_stamina = stamina;
@@ -399,6 +404,9 @@ impl Recorder {
             .flatten();
 
         let timer_delta = (self.previous_timers != timers).then(|| timers.clone());
+        self.timer_scratch = std::mem::replace(&mut self.previous_timers, timers);
+        self.actor_scratch = std::mem::replace(&mut self.previous_actors, actors);
+        self.previous_stamina = stamina;
         if inspection.is_empty()
             && actor_deltas.is_empty()
             && target_deltas.is_empty()
@@ -407,15 +415,9 @@ impl Recorder {
             && timer_delta.is_none()
             && self.previous_meta == Some(meta)
         {
-            self.previous_actors = actors;
-            self.previous_stamina = stamina;
-            self.previous_meta = Some(meta);
             return Ok(());
         }
 
-        self.previous_actors = actors;
-        self.previous_stamina = stamina;
-        self.previous_timers = timers;
         self.previous_meta = Some(meta);
         self.frames.push(GameStateFrame {
             time_us: state.current_time_us,
@@ -427,7 +429,7 @@ impl Recorder {
             targets: target_deltas,
             buffs: None,
             buff_diff,
-            stamina: stamina_delta,
+            stamina: stamina_delta.map(Box::new),
             timers: timer_delta,
             hits_end,
             healing_end,
@@ -633,9 +635,11 @@ fn fireflies_stacks_for_actor(
     Ok((total, stacks))
 }
 
-struct TimelineFold {
+struct TimelineFold<'a> {
     actors: Vec<GameActorStateSummary>,
-    targets: Vec<GameTargetStateSummary>,
+    // A target delta replaces the entire state. Borrow it until the final
+    // idle gap needs a mutable copy to project absolute deadlines.
+    targets: Vec<Cow<'a, GameTargetStateSummary>>,
     buffs: Vec<ActiveBuffRef>,
     stamina: Option<GameStaminaState>,
     last_non_final_time_us: u64,
@@ -661,7 +665,7 @@ fn validate_buff_diff(
     }
     let mut upsert_ids = BTreeSet::new();
     for item in &diff.upsert {
-        if !upsert_ids.insert(item.instance_id) {
+        if diff.upsert.len() > 1 && !upsert_ids.insert(item.instance_id) {
             return Err("duplicate instance_id in buff_diff.upsert".into());
         }
         if remove_ids.contains(&item.instance_id) {
@@ -686,15 +690,15 @@ fn validate_buff_diff(
     Ok(())
 }
 
-fn apply_frame_deltas(
-    frame: &GameStateFrame,
+fn apply_frame_deltas<'a>(
+    frame: &'a GameStateFrame,
     catalog: &[GameBuffCatalogEntry],
     n_actors: usize,
-    fold: &mut TimelineFold,
+    fold: &mut TimelineFold<'a>,
 ) -> Result<(), String> {
     let mut seen_slots = BTreeSet::new();
     for delta in &frame.actors {
-        if !seen_slots.insert(delta.slot) {
+        if frame.actors.len() > 1 && !seen_slots.insert(delta.slot) {
             return Err("duplicate actor delta slot in timeline frame".into());
         }
         if !delta.has_changes() {
@@ -704,15 +708,15 @@ fn apply_frame_deltas(
     }
     let mut seen_targets = BTreeSet::new();
     for target in &frame.targets {
-        if !seen_targets.insert(target.target_index) {
+        if frame.targets.len() > 1 && !seen_targets.insert(target.target_index) {
             return Err("duplicate target slot in timeline frame".into());
         }
-        fold.targets[target.target_index] = target.clone();
+        fold.targets[target.target_index] = Cow::Borrowed(target);
     }
     if let Some(diff) = &frame.buff_diff {
         validate_buff_diff(diff, catalog, n_actors, &mut fold.buffs)?;
     }
-    if let Some(stamina) = &frame.stamina {
+    if let Some(stamina) = frame.stamina.as_deref() {
         fold.stamina = Some(stamina.clone());
     }
     fold.last_non_final_time_us = frame.time_us;
@@ -728,7 +732,7 @@ impl super::GameScenarioReport {
         self.validate_timeline_impl(&world_pauses)
     }
 
-    fn validate_timeline_boundaries(&self) -> Result<TimelineFold, String> {
+    fn validate_timeline_boundaries(&self) -> Result<TimelineFold<'_>, String> {
         if self.state_timeline.len() < 2 {
             return Err("state timeline requires initial and final boundary frames".into());
         }
@@ -789,7 +793,7 @@ impl super::GameScenarioReport {
         {
             return Err("state timeline does not reconcile native boundary states/receipts".into());
         }
-        if last.stamina != self.combat_stamina.as_ref().map(stamina_state)
+        if last.stamina.as_deref() != self.combat_stamina.as_ref().map(stamina_state).as_ref()
             || first.stamina.is_some() != last.stamina.is_some()
         {
             return Err("state timeline stamina does not match the combat report".into());
@@ -820,9 +824,9 @@ impl super::GameScenarioReport {
         }
         Ok(TimelineFold {
             actors: initial_actors,
-            targets: first.targets.clone(),
+            targets: first.targets.iter().map(Cow::Borrowed).collect(),
             buffs: initial_buffs.clone(),
-            stamina: first.stamina.clone(),
+            stamina: first.stamina.as_deref().cloned(),
             last_non_final_time_us: first.time_us,
         })
     }
@@ -853,7 +857,7 @@ impl super::GameScenarioReport {
 
     fn reconcile_folded_timeline(
         &self,
-        mut fold: TimelineFold,
+        mut fold: TimelineFold<'_>,
         last: &GameStateFrame,
         world_pauses: &[[u64; 2]],
     ) -> Result<(), String> {
@@ -874,12 +878,17 @@ impl super::GameScenarioReport {
             if fold.actors != self.final_actor_states {
                 return Err("folded timeline actor deltas do not match final_actor_states".into());
             }
-            if fold.targets != self.final_target_states {
+            if fold
+                .targets
+                .iter()
+                .map(Cow::as_ref)
+                .ne(&self.final_target_states)
+            {
                 return Err(
                     "folded timeline target states do not match final_target_states".into(),
                 );
             }
-            if fold.stamina != last.stamina {
+            if fold.stamina.as_ref() != last.stamina.as_deref() {
                 return Err("folded timeline stamina does not match final frame".into());
             }
             return Ok(());
@@ -901,7 +910,7 @@ impl super::GameScenarioReport {
 
     fn reconcile_idle_tail(
         &self,
-        fold: &TimelineFold,
+        fold: &TimelineFold<'_>,
         last_time_us: u64,
         hp_max_changed_actors: &BTreeSet<usize>,
     ) -> Result<(), String> {
@@ -978,9 +987,9 @@ impl super::GameScenarioReport {
             .zip(&self.final_target_states)
             .enumerate()
         {
-            folded_target.statuses =
+            folded_target.to_mut().statuses =
                 reconstruct_target_statuses(&fold.buffs, &self.buff_catalog, j)?;
-            if &folded_target != final_target {
+            if folded_target.as_ref() != final_target {
                 return Err(
                     "folded timeline target state does not match final_target_states".into(),
                 );
@@ -1063,7 +1072,7 @@ impl super::GameScenarioReport {
     }
 }
 
-impl TimelineFold {
+impl TimelineFold<'_> {
     fn project_idle_deadlines(&mut self, world_pauses: &[[u64; 2]]) -> Result<(), String> {
         // Absolute projections are current at the last event. Buff expiries
         // already use World coordinates and need no extra pause adjustment.
@@ -1083,6 +1092,7 @@ impl TimelineFold {
                 }
             }
             for target in &mut self.targets {
+                let target = target.to_mut();
                 shift(&mut target.airborne_until_us)?;
                 if let Some(state) = &mut target.break_state
                     && let Some(deadline) = &mut state.broken_until_us

@@ -279,7 +279,7 @@ pub fn observe(
         (f64, f64, f64),
     > = ntesim_core::FastHashMap::default();
     for event in &report.trace {
-        for grant in event.energy_grants() {
+        for grant in event.iter_energy_grants() {
             let key = (
                 grant.recipient_actor_index,
                 grant.source,
@@ -293,7 +293,7 @@ pub fn observe(
     }
     let mut energy = energy_acc
         .into_iter()
-        .map(|((slot, source, kind), totals)| ((slot, source, kind.to_string()), totals))
+        .map(|((slot, source, kind), totals)| ((slot, source, kind.into()), totals))
         .collect();
     let mut actions = vec![Values::new(); request.actors.len()];
     count_actions(report, &mut actions)?;
@@ -437,7 +437,7 @@ fn accumulate_hits(report: &GameScenarioReport, bucket_us: u64) -> Result<HitTot
             .into_iter()
             .map(|((actor, ability, effect), (damage, hits))| {
                 (
-                    (actor, ability.to_owned(), effect.to_owned()),
+                    (actor, ability.into(), effect.into()),
                     (damage as f64, hits as f64),
                 )
             })

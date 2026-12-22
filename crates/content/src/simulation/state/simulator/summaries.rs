@@ -5,26 +5,53 @@ impl GameSimulatorState {
         &self,
         request: &GameScenarioRequest,
     ) -> Result<Vec<GameActorStateSummary>, String> {
-        let mut actor_summaries = Vec::with_capacity(self.actors.len());
+        let mut summaries = Vec::with_capacity(self.actors.len());
+        self.write_actor_summaries(request, &mut summaries)?;
+        Ok(summaries)
+    }
+
+    pub(crate) fn write_actor_summaries(
+        &self,
+        request: &GameScenarioRequest,
+        summaries: &mut Vec<GameActorStateSummary>,
+    ) -> Result<(), String> {
         let modifiers = HpMaxModifiers::new(&self.buffs);
+        summaries.truncate(self.actors.len());
         for (i, a) in self.actors.iter().enumerate() {
-            let fractional_resources =
-                crate::registry::fractional_resource_summaries(a, self.current_time_us)?;
+            let (
+                mut character_id,
+                mut attack_mode,
+                mut resources,
+                mut fractional_resources,
+                mut active_fireflies_stacks,
+                mut active_shields,
+            ) = summaries
+                .get_mut(i)
+                .map(|old| {
+                    (
+                        std::mem::take(&mut old.character_id),
+                        std::mem::take(&mut old.attack_mode),
+                        std::mem::take(&mut old.resources),
+                        std::mem::take(&mut old.fractional_resources),
+                        std::mem::take(&mut old.active_fireflies_stacks),
+                        std::mem::take(&mut old.active_shields),
+                    )
+                })
+                .unwrap_or_default();
+            crate::registry::write_resource_summaries(
+                a,
+                self.current_time_us,
+                &mut resources,
+                &mut fractional_resources,
+            )?;
             let energy = a.energy_totals(self.current_time_us)?;
-            actor_summaries.push(GameActorStateSummary {
-                slot: i,
-                character_id: request.actors[i].character_id.clone(),
-                attack_mode: crate::characters::player_inputs::attack_mode(
-                    &request.actors[i].character_id,
-                    a,
-                )
-                .into(),
-                hp: a.hp,
-                hp_max: modifiers.for_actor(i, a).unwrap_or(a.hp_max),
-                energy: energy.current,
-                energy_capacity: a.combat_energy_capacity(),
-                active_shields: a
-                    .shields
+            character_id.clone_from(&request.actors[i].character_id);
+            crate::characters::player_inputs::attack_mode(a).clone_into(&mut attack_mode);
+            let fireflies_stacks =
+                crate::gear::write_fireflies_stacks(&self.buffs, i, &mut active_fireflies_stacks)?;
+            active_shields.clear();
+            active_shields.extend(
+                a.shields
                     .iter()
                     .filter(|shield| shield.expires_at_us > self.current_time_us)
                     .map(|shield| crate::simulation::GameActorShieldSummary {
@@ -34,10 +61,19 @@ impl GameSimulatorState {
                         remaining_hp: shield.remaining_hp,
                         max_hp: shield.max_hp,
                         expires_at_us: shield.expires_at_us,
-                    })
-                    .collect(),
-                fireflies_stacks: crate::gear::active_stacks(&self.buffs, i),
-                active_fireflies_stacks: crate::gear::stacks(&self.buffs, i)?,
+                    }),
+            );
+            let summary = GameActorStateSummary {
+                slot: i,
+                character_id,
+                attack_mode,
+                hp: a.hp,
+                hp_max: modifiers.for_actor(i, a).unwrap_or(a.hp_max),
+                energy: energy.current,
+                energy_capacity: a.combat_energy_capacity(),
+                active_shields,
+                fireflies_stacks,
+                active_fireflies_stacks,
                 energy_conserved: energy.conserved,
                 initial_energy: energy.initial,
                 granted_energy: energy.granted,
@@ -45,11 +81,16 @@ impl GameSimulatorState {
                 overflow_energy: energy.overflow,
                 charge_remainder: (!a.charge_remainder.is_zero()).then_some(a.charge_remainder),
                 cycle: a.cycle_ledger.summary(&a.cycle),
-                resources: crate::registry::resource_summaries(a),
+                resources,
                 fractional_resources,
-            });
+            };
+            if let Some(slot) = summaries.get_mut(i) {
+                *slot = summary;
+            } else {
+                summaries.push(summary);
+            }
         }
-        Ok(actor_summaries)
+        Ok(())
     }
 
     pub(crate) fn target_summaries(&self) -> Result<Vec<GameTargetStateSummary>, String> {

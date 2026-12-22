@@ -15,21 +15,22 @@ pub(crate) struct State {
 }
 
 impl crate::characters::OwnerState for State {
-    fn resources(&self) -> crate::characters::ResourceSummaries {
-        self.pressed
-            .as_ref()
-            .map_or_else(Default::default, |pressed| {
-                std::collections::BTreeMap::from([(
-                    "chiz.skill_stocks".into(),
-                    pressed.stocks.clone(),
-                )])
-            })
+    fn resources(&self, out: &mut crate::characters::ResourceSummaries) {
+        let Some(pressed) = &self.pressed else {
+            out.clear();
+            return;
+        };
+        crate::characters::state::write_resources(
+            out,
+            [("chiz.skill_stocks", pressed.stocks.clone())],
+        );
     }
     fn fractional_resources(
         &self,
         _now_us: u64,
-    ) -> Result<crate::characters::FractionalSummaries, String> {
-        super::resource::summary(self)
+        out: &mut crate::characters::FractionalSummaries,
+    ) -> Result<(), String> {
+        super::resource::write_summary(self, out)
     }
 
     fn pause_owner_timers(

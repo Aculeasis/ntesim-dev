@@ -59,11 +59,8 @@ pub(super) fn admit(
         }));
     }
     let config = &ctx.request.actors[actor_index];
-    let mode_before = crate::characters::player_inputs::attack_mode(
-        &config.character_id,
-        &ctx.state.actors[actor_index],
-    )
-    .to_owned();
+    let mode_before =
+        crate::characters::player_inputs::attack_mode(&ctx.state.actors[actor_index]).to_owned();
     crate::characters::player_inputs::validate(&config.character_id, input)?;
     let key = match input {
         PlayerInput::Special => "special",
@@ -299,7 +296,7 @@ fn commit_mode_input(
     let config = &ctx.request.actors[actor_index];
     crate::characters::player_inputs::apply(actor, input, &config.character_id, ctx.request)?;
     crate::registry::on_player_input(ctx.request, config, actor, input)?;
-    Ok(crate::characters::player_inputs::attack_mode(&config.character_id, actor).to_owned())
+    Ok(crate::characters::player_inputs::attack_mode(actor).to_owned())
 }
 
 fn admit_arc(
@@ -334,11 +331,8 @@ fn admit_arc(
     ) {
         return Ok(Some(failure));
     }
-    let mode = crate::characters::player_inputs::attack_mode(
-        &config.character_id,
-        &ctx.state.actors[actor_index],
-    )
-    .to_owned();
+    let mode =
+        crate::characters::player_inputs::attack_mode(&ctx.state.actors[actor_index]).to_owned();
     let actor = &mut ctx.state.actors[actor_index];
     actor
         .ability_cooldowns
@@ -374,9 +368,6 @@ fn admit_arc(
             ..Default::default()
         }),
     });
-    if arc.random_selection() {
-        ctx.hits.group = None;
-    }
     arc.activate(
         &mut crate::runtime_api::CallbackContext {
             state: ctx.state,
@@ -419,7 +410,6 @@ fn record(
         time_us: ctx.state.current_time_us,
         attack_mode_before: mode_before,
         attack_mode_after: crate::characters::player_inputs::attack_mode(
-            &ctx.request.actors[actor_index].character_id,
             &ctx.state.actors[actor_index],
         )
         .into(),

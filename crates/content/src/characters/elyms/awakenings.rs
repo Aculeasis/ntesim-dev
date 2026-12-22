@@ -182,10 +182,10 @@ pub(crate) fn crit_bonus(
 
 pub(crate) fn recipient_modifiers(
     ctx: &RecipientContext<'_>,
-    mut value: HitModifiers,
-) -> Result<HitModifiers, String> {
+    value: &mut HitModifiers,
+) -> Result<(), String> {
     if ctx.source_actor.hp == 0 {
-        return Ok(value);
+        return Ok(());
     }
     let state = ctx.source_actor.character.elyms()?;
     if state.q_atk_buff_active
@@ -193,14 +193,18 @@ pub(crate) fn recipient_modifiers(
             .packet
             .is_some_and(|packet| packet.semantic_tags.contains(FOLLOW_UP_DAMAGE_TAG))
     {
-        value = value.add_damage(PARAMETERS.q_followup_dmg_bonus)?;
+        value.damage_bonus = value.damage_bonus.add(PARAMETERS.q_followup_dmg_bonus)?;
     }
     if ctx.source_config.awakening.has_effect(4) {
-        value = value.add_crit_damage(PARAMETERS.a4_team_crit_dmg_bonus)?;
+        value.crit_damage_bonus = value
+            .crit_damage_bonus
+            .add(PARAMETERS.a4_team_crit_dmg_bonus)?;
     }
     if ctx.source_config.awakening.has_resonance_6() {
-        value = value.add_resistance_reduction(PARAMETERS.r6_all_res_ignore)?;
+        value.resistance_reduction = value
+            .resistance_reduction
+            .add(PARAMETERS.r6_all_res_ignore)?;
     }
     let _ = BuffStackingScope::PerSource;
-    Ok(value)
+    Ok(())
 }

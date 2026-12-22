@@ -182,11 +182,10 @@ impl crate::characters::OwnerState for State {
     fn normal_stage(&self, now: u64) -> Option<usize> {
         Some(super::timing::normal_stage(self, now))
     }
-    fn fractional_resources(
-        &self,
-        _now_us: u64,
-    ) -> Result<crate::characters::FractionalSummaries, String> {
-        super::resource_summaries(self).map(crate::characters::state::exact_summaries)
+    fn exact_resource(&self) -> Option<(&'static str, &ntesim_core::kernel::state::ExactPool)> {
+        self.fading_reason
+            .as_ref()
+            .map(|pool| ("shinku.fading_reason", pool))
     }
 
     fn pause_owner_timers(

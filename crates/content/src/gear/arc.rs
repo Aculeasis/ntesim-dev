@@ -241,17 +241,6 @@ impl Arc {
         }
     }
 
-    pub(crate) fn random_selection(self) -> bool {
-        match self {
-            Self::SilentGarden(_) => true,
-            Self::Eclipse { .. }
-            | Self::EclipseCancel
-            | Self::OfficerWhisker(_)
-            | Self::BlackBook(_)
-            | Self::CommanderTigerTalisman(_) => false,
-        }
-    }
-
     pub(crate) fn activate(
         self,
         ctx: &mut CallbackContext<'_>,

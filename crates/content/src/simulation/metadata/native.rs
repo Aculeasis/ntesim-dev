@@ -209,7 +209,7 @@ fn native_packet_value(
                     native.effect_id
                 )
             })?;
-            crate::simulation::native_fraction(scalar)
+            Ok(crate::simulation::native_fraction(scalar))
         })
         .transpose()
 }

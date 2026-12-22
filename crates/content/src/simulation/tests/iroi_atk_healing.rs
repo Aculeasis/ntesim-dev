@@ -81,11 +81,11 @@ fn iroi_healing_reads_live_atk_zones_and_weapon_stats_without_hp_or_damage_zones
         // 1282 * .943 = 1208.926 -> 1209, independent of HP/crit/damage zones.
         let payload = trace[0].data.as_ref().unwrap();
         assert_eq!(
-            payload.exact_raw,
+            payload.exact_raw.as_deref().copied(),
             Some(ExactFraction::new(1282, 1).unwrap())
         );
         assert_eq!(
-            payload.atk_ratio,
+            payload.atk_ratio.as_deref().copied(),
             Some(ExactFraction::new(943, 1000).unwrap())
         );
         assert_eq!((payload.gross, payload.applied), (Some(1209), Some(1209)));
@@ -95,11 +95,11 @@ fn iroi_healing_reads_live_atk_zones_and_weapon_stats_without_hp_or_damage_zones
         // The expired .20/flat30 buff leaves weapon .16: 1112 * .943 -> 1049.
         let payload = trace[0].data.as_ref().unwrap();
         assert_eq!(
-            payload.exact_raw,
+            payload.exact_raw.as_deref().copied(),
             Some(ExactFraction::new(1112, 1).unwrap())
         );
         assert_eq!(
-            payload.atk_ratio,
+            payload.atk_ratio.as_deref().copied(),
             Some(ExactFraction::new(943, 1000).unwrap())
         );
         assert_eq!(payload.gross, Some(1049));
@@ -138,12 +138,24 @@ fn iroi_healing_queries_living_team_atk_and_never_revives_or_heals_from_a_dead_s
     req.actors.push(hotori);
     let mut state = GameSimulatorState::new(&req);
     assert_eq!(
-        heal(&req, &mut state)[0].data.as_ref().unwrap().exact_raw,
+        heal(&req, &mut state)[0]
+            .data
+            .as_ref()
+            .unwrap()
+            .exact_raw
+            .as_deref()
+            .copied(),
         Some(ExactFraction::new(1210, 1).unwrap())
     );
     state.actors[2].hp = 0;
     assert_eq!(
-        heal(&req, &mut state)[0].data.as_ref().unwrap().exact_raw,
+        heal(&req, &mut state)[0]
+            .data
+            .as_ref()
+            .unwrap()
+            .exact_raw
+            .as_deref()
+            .copied(),
         Some(ExactFraction::new(1000, 1).unwrap())
     );
     state.actors[0].hp = 0;

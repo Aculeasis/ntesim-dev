@@ -27,6 +27,48 @@ fn decimal_arithmetic_and_start_hp_settle_exactly() {
 }
 
 #[test]
+fn arithmetic_agrees_with_wide_rationals_across_the_inline_boundary() {
+    use num_bigint::BigInt;
+    use num_rational::BigRational;
+    let m = i64::MAX;
+    let values = [
+        (0, 1),
+        (1, 3),
+        (-5, 2),
+        (m - 1, m),
+        (-m, m - 1),
+        (m, m - 2),
+        (m, 1),
+        (i64::MIN, 1),
+        (3, i64::MIN),
+    ]
+    .map(|(n, d)| BigRational::new(BigInt::from(n), BigInt::from(d)));
+    let exact = |n: &BigRational| ExactNumber::from_rational(n.clone()).unwrap();
+    for a in &values {
+        let x = exact(a);
+        assert_eq!(x.floor(), exact(&a.floor()));
+        assert_eq!(x.ceil(), exact(&a.ceil()));
+        assert_eq!(x.negate(), exact(&-a));
+        for b in &values {
+            let y = exact(b);
+            assert_eq!(x.cmp(&y), a.cmp(b));
+            assert_eq!(x.add(&y).unwrap(), exact(&(a + b)));
+            assert_eq!(x.subtract(&y).unwrap(), exact(&(a - b)));
+            assert_eq!(x.multiply(&y).unwrap(), exact(&(a * b)));
+            if !y.is_zero() {
+                assert_eq!(x.divide(&y).unwrap(), exact(&(a / b)));
+                assert_eq!(x.remainder(&y).unwrap(), exact(&(a % b)));
+            }
+        }
+    }
+    assert_eq!(ExactNumber::from(i64::MIN), exact(&values[7]));
+    assert_eq!(
+        number("9223372036854775808 - 9223372036854775807").to_safe_integer(),
+        Ok(1)
+    );
+}
+
+#[test]
 fn signed_rounding_remainder_and_numeric_builtins() {
     for (source, expected) in [
         ("floor(-1.2)", -2),

@@ -67,37 +67,16 @@ pub(super) fn settle(
     if !eligibility::can_deliver(ctx, &delivery)? {
         return Ok(());
     }
-    let speculative_buffs = eligibility::prepare(ctx, &delivery)?;
-    // Preview the wearer's ignore only for this impact. The normal contact
-    // path below still owns consumption, team effects and the persistent window.
-    let mut impact =
-        std::borrow::Cow::Borrowed(speculative_buffs.as_ref().unwrap_or(&ctx.state.buffs));
-    if original_support.is_some()
-        && let Some(reaction) = super::reactions::support_reaction(
-            ctx,
-            identity.command_index,
-            identity.actor_index,
-            identity.target_index,
-            true,
-        )
-    {
-        crate::gear::apply_participant_effects(
-            ctx.request,
-            identity.actor_index,
-            ctx.state.mode_clock.relative_us(),
-            &reaction,
-            &mut impact,
-        )?;
-    }
-    let calculated = calculation::evaluate(ctx.request, ctx.state, &delivery, &impact, ctx.hits)?;
-    super::reactions::validate_dot_replacement(
-        ctx,
-        identity.target_index,
-        &delivery.metadata.packet,
-    )?;
-    let rolled = calculation::roll(ctx, &delivery, &calculated)?;
+    let mut preview = eligibility::prepare(ctx, &delivery)?;
     let trigger_hit_index = ctx.hits.len();
-    let outcome = effects::apply_damage(ctx, &delivery, speculative_buffs, &calculated, rolled)?;
+    let impact = calculate_impact(ctx, &delivery).and_then(|(calculated, rolled)| {
+        effects::apply_damage(ctx, &delivery, &mut preview, &calculated, rolled)
+    });
+    // Calculation or HP settlement can fail before the contact decision.
+    if let Some(preview) = preview {
+        preview.restore(&mut ctx.state.buffs);
+    }
+    let outcome = impact?;
     crate::registry::observe_applied_hp(
         ctx.request,
         ctx.state,
@@ -184,4 +163,39 @@ pub(super) fn settle(
         )?;
     }
     Ok(())
+}
+
+fn calculate_impact(
+    ctx: &mut EventContext<'_>,
+    delivery: &HitDelivery,
+) -> Result<(calculation::CalculatedHit, calculation::RolledHit), String> {
+    let identity = delivery.identity;
+    // Preview the wearer's ignore only for this impact. The normal contact
+    // path below still owns consumption, team effects and the persistent window.
+    let mut impact = std::borrow::Cow::Borrowed(&ctx.state.buffs);
+    if delivery.original_support.is_some()
+        && let Some(reaction) = super::reactions::support_reaction(
+            ctx,
+            identity.command_index,
+            identity.actor_index,
+            identity.target_index,
+            true,
+        )
+    {
+        crate::gear::apply_participant_effects(
+            ctx.request,
+            identity.actor_index,
+            ctx.state.mode_clock.relative_us(),
+            &reaction,
+            &mut impact,
+        )?;
+    }
+    let calculated = calculation::evaluate(ctx.request, ctx.state, delivery, &impact, ctx.hits)?;
+    super::reactions::validate_dot_replacement(
+        ctx,
+        identity.target_index,
+        &delivery.metadata.packet,
+    )?;
+    let rolled = calculation::roll(ctx, delivery, &calculated)?;
+    Ok((calculated, rolled))
 }

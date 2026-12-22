@@ -25,7 +25,7 @@ pub(crate) fn cancel_cinematic(
             .end_pause(cast.context, state.current_time_us)
             .map_err(|e| e.to_string())?;
         state.cinematic_casts.remove(&actor);
-        queue.retain(|event| !matches!(event.data, GameEventData::CinematicRelease { context } if context == cast.context));
+        queue.retain_raw(|_, event| !matches!(event.data, GameEventData::CinematicRelease { context } if context == cast.context));
     }
     Ok(())
 }

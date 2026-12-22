@@ -13,10 +13,12 @@ pub(crate) const ABILITY: &str = "weapon:fork_jingmotingyuan:arc";
 pub(crate) const HARSH: &str = "GE_Fork_serenity_Skill1_Damage1";
 pub(crate) const NAGGING: &str = "GE_Fork_serenity_Skill2_Damage";
 pub(crate) const FINAL: &str = "GE_Fork_serenity_Skill2_Damage2";
+const OUTCOMES: u64 = 2;
 
 #[derive(Clone, Debug)]
 pub(crate) struct State {
     pub(crate) rng: crate::rng::Rng,
+    compact_outcomes: Vec<u64>,
     pub(crate) receipts: Option<Vec<crate::simulation::GameProcSelectionReceipt>>,
 }
 
@@ -25,6 +27,21 @@ pub(crate) fn selector(index: usize) -> u64 {
 }
 
 impl State {
+    // The Arc has a dedicated stream and consumes exactly one selection on
+    // activation. A companion may share the schedule only if every draw agrees.
+    pub(crate) fn matches_selections(&self, seed: u64, actor: usize) -> Result<bool, String> {
+        if self.compact_outcomes.is_empty() {
+            return Ok(true);
+        }
+        let mut stream = crate::rng::Stream::new(seed, selector(actor))?;
+        for &expected in &self.compact_outcomes {
+            if stream.uniform_value(OUTCOMES)? != expected {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
     pub(crate) fn new(seed: u64, actor_index: usize, record_detail: bool) -> Result<Self, String> {
         Ok(Self {
             rng: crate::rng::Rng::new(
@@ -35,6 +52,7 @@ impl State {
                 )]),
             )?,
             receipts: record_detail.then(Vec::new),
+            compact_outcomes: Vec::new(),
         })
     }
 }
@@ -97,7 +115,7 @@ pub(crate) fn activate(
         .ok_or("Silent Garden RNG missing")?;
     let stream = format!("weapon:jingmotingyuan:{actor_index}");
     let outcome = if let Some(receipts) = &mut runtime.receipts {
-        let sample = runtime.rng.uniform(&stream, 2)?;
+        let sample = runtime.rng.uniform(&stream, OUTCOMES)?;
         let outcome = sample.value;
         receipts.push(crate::simulation::GameProcSelectionReceipt {
             time_us: ctx.state.current_time_us,
@@ -109,7 +127,9 @@ pub(crate) fn activate(
         });
         outcome
     } else {
-        runtime.rng.uniform_value(&stream, 2)?
+        let outcome = runtime.rng.uniform_value(&stream, OUTCOMES)?;
+        runtime.compact_outcomes.push(outcome);
+        outcome
     };
     let hp_after = actor.hp;
     ctx.trace.detail(|| GameEventReceipt {

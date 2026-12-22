@@ -135,7 +135,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
         action.owner,
         action.recovery,
     )?);
-    ctx.queue.retain(|event|!matches!(&event.data,GameEventData::HitDelivery {command_index,actor_index,..} if *command_index==ctx.command_index && *actor_index==ctx.actor_index));
+    ctx.queue.retain_raw(|_, event|!matches!(&event.data,GameEventData::HitDelivery {command_index,actor_index,..} if *command_index==ctx.command_index && *actor_index==ctx.actor_index));
     if let Some(due) = due {
         enqueue(
             ctx.queue,
@@ -178,7 +178,7 @@ pub(super) fn apply(
         .take()
         .ok_or("Chiz held Full finish has no paid input")?;
     hold.finished = true;
-    ctx.queue.retain(|event|!matches!(&event.data,GameEventData::Content(crate::callbacks::ContentEvent::Chiz(super::super::super::events::Event::HeldPhase {owner:source_owner,command:source_command,..})) if *source_owner==owner && *source_command==command));
+    ctx.queue.retain_raw(|_, event|!matches!(&event.data,GameEventData::Content(crate::callbacks::ContentEvent::Chiz(super::super::super::events::Event::HeldPhase {owner:source_owner,command:source_command,..})) if *source_owner==owner && *source_command==command));
     start_full(ctx, owner, source, activate)
 }
 

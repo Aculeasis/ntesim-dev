@@ -107,8 +107,8 @@ pub(crate) fn damage_bonus(
 
 pub(crate) fn recipient_modifiers(
     ctx: &RecipientContext<'_>,
-    mut value: HitModifiers,
-) -> Result<HitModifiers, String> {
+    value: &mut HitModifiers,
+) -> Result<(), String> {
     if ctx.source_config.awakening.has_effect(6)
         && ctx
             .packet
@@ -116,7 +116,7 @@ pub(crate) fn recipient_modifiers(
     {
         value.crit_rate_bonus = value.crit_rate_bonus.add(PARAMETERS.a6_skill_crit_rate)?;
     }
-    Ok(value)
+    Ok(())
 }
 
 impl crate::characters::OwnerState for State {
@@ -124,13 +124,7 @@ impl crate::characters::OwnerState for State {
         self.airborne = false;
         self.riposte_ready = false;
     }
-    fn fractional_resources(
-        &self,
-        _now_us: u64,
-    ) -> Result<crate::characters::FractionalSummaries, String> {
-        Ok(BTreeMap::from([(
-            "linko.modulation".into(),
-            self.modulation.0.summary()?.into(),
-        )]))
+    fn exact_resource(&self) -> Option<(&'static str, &ntesim_core::kernel::state::ExactPool)> {
+        Some(("linko.modulation", &self.modulation.0))
     }
 }

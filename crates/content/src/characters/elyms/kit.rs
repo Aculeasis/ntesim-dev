@@ -251,8 +251,8 @@ impl CharacterKit for Kit {
     fn recipient_modifiers(
         &self,
         ctx: &RecipientContext<'_>,
-        value: HitModifiers,
-    ) -> Result<HitModifiers, String> {
+        value: &mut HitModifiers,
+    ) -> Result<(), String> {
         super::awakenings::recipient_modifiers(ctx, value)
     }
     fn cast_buff_duration(&self, _config: &GameActorConfig, ability: &str) -> Option<u64> {

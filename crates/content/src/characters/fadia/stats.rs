@@ -210,6 +210,9 @@ fn target(
     let hp_before = runtime.hp_current;
     runtime.hp_max = after;
     runtime.hp_current = runtime.hp_current.min(after);
+    runtime.group_damage_limit = runtime
+        .group_damage_limit
+        .min(after.saturating_sub(ctx.request.targets[target].hp_max / 2));
     if ctx.state.record_detail {
         ctx.state
             .structural_hp_changes

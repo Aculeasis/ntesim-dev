@@ -197,6 +197,7 @@ pub(crate) fn observe_applied_hp(
         hit.target_index,
         &metadata.packet.damage_effect_id,
         hit.applied_hp_loss,
+        hits.companion_damage(),
     );
     Ok(())
 }
@@ -210,7 +211,7 @@ pub(crate) fn on_nova_removed(
 ) -> Result<Vec<crate::runtime_api::NovaEndEffect>, String> {
     let mut effects = Vec::new();
     for owner in 0..ctx.request.actors.len() {
-        if let Some(kit) = lookup_kit(&ctx.request.actors[owner].character_id)
+        if let Some(kit) = ctx.state.actors[owner].character.kit()
             && let Some(effect) = kit.nova_removed(
                 ctx,
                 owner,

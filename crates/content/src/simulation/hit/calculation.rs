@@ -281,7 +281,7 @@ pub(super) fn evaluate(
     let actor_config = &request.actors[actor_index];
     let actor = &state.actors[actor_index];
     let target_count = state.living_target_count();
-    let needs_owned_counts = crate::registry::reads_owned_status_counts(&actor_config.character_id);
+    let needs_owned_counts = crate::registry::reads_owned_status_counts(actor);
     let owned_status_counts_storage;
     let owned_status_counts = if needs_owned_counts {
         owned_status_counts_storage = crate::simulation::state::owned_status_counts(
@@ -346,12 +346,12 @@ pub(super) fn evaluate(
         .copied()
         .unwrap_or(target.resistance);
     let before_team = modifiers.damage_bonus;
-    modifiers = crate::characters::team::combat_modifiers(
+    crate::characters::team::combat_modifiers(
         request,
         state,
         target_count,
         Some(&metadata.packet),
-        modifiers,
+        &mut modifiers,
     )?;
 
     let team_has_three_elements = state.team_has_three_elements()?;

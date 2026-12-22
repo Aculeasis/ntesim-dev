@@ -10,6 +10,30 @@ struct TimedEvent {
     event: ScheduledGameEvent,
     payload_pause_offset: u64,
 }
+impl TimedEvent {
+    /// Expose the projected deadline to the editor, then restore the domain
+    /// clock even if the editor failed after partially updating the event.
+    fn edit<T>(
+        &mut self,
+        now_us: u64,
+        elapsed_us: u64,
+        edit: impl FnOnce(&mut ScheduledGameEvent) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let offset = now_us - elapsed_us;
+        super::timer_policy::project_payload(
+            &mut self.event.data,
+            offset - self.payload_pause_offset,
+        );
+        self.payload_pause_offset = offset;
+        self.event.time_us = projected_time(now_us, elapsed_us, self.event.time_us);
+        let result = edit(&mut self.event);
+        self.event.time_us = elapsed_us
+            .checked_add(self.event.time_us.saturating_sub(now_us))
+            .expect("semantic deadline is bounded by its absolute input");
+        result
+    }
+}
+
 impl Ord for TimedEvent {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         self.event.cmp(&other.event)
@@ -26,7 +50,7 @@ struct DomainQueue {
     domain: ClockDomain,
     elapsed_us: u64,
     running: bool,
-    events: BinaryHeap<TimedEvent>,
+    events: BinaryHeap<Box<TimedEvent>>,
 }
 
 impl DomainQueue {
@@ -92,13 +116,57 @@ pub(crate) struct CastId {
     pub(crate) playback: bool,
 }
 
+// The heaps move pointers while restoring priority. Reuse a bounded number
+// of their allocations across deliveries, never the previous event's payload.
+#[derive(Debug, Default)]
+struct EventStorage {
+    #[allow(clippy::vec_box)] // Free list for the boxed heap entries.
+    spare: Vec<Box<TimedEvent>>,
+}
+
+impl Clone for EventStorage {
+    fn clone(&self) -> Self {
+        // Forecasts need the queued events only.
+        Self::default()
+    }
+}
+
+impl EventStorage {
+    const SPARE_LIMIT: usize = 16;
+
+    fn store(&mut self, event: TimedEvent) -> Box<TimedEvent> {
+        if let Some(mut slot) = self.spare.pop() {
+            *slot = event;
+            slot
+        } else {
+            Box::new(event)
+        }
+    }
+
+    fn take(&mut self, mut slot: Box<TimedEvent>) -> TimedEvent {
+        if self.spare.len() >= Self::SPARE_LIMIT {
+            return *slot;
+        }
+        let event = TimedEvent {
+            event: ScheduledGameEvent {
+                data: std::mem::replace(&mut slot.event.data, GameEventData::ResumeLiveEnergyWait),
+                ..slot.event
+            },
+            payload_pause_offset: slot.payload_pause_offset,
+        };
+        self.spare.push(slot);
+        event
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct EventQueue {
     now_us: u64,
     // Only the active clock domains participate in each head scan. Keep
     // them contiguous and sorted for deterministic iteration and draining.
     domains: Vec<DomainQueue>,
-    spare_events: Vec<BinaryHeap<TimedEvent>>,
+    spare_events: Vec<BinaryHeap<Box<TimedEvent>>>,
+    storage: EventStorage,
     policy: ClockProgression,
     next_head: Cell<Option<Option<(usize, EventHead)>>>,
     detached_domains: BTreeMap<u64, ClockDomain>,
@@ -115,6 +183,7 @@ impl Default for EventQueue {
             now_us: 0,
             domains: Vec::new(),
             spare_events: Vec::new(),
+            storage: EventStorage::default(),
             policy: ClockProgression::default(),
             next_head: Cell::new(None),
             detached_domains: BTreeMap::new(),
@@ -329,10 +398,10 @@ impl EventQueue {
             .elapsed_us
             .checked_add(event.time_us.saturating_sub(self.now_us))
             .expect("semantic deadline is bounded by its absolute input");
-        queue.events.push(TimedEvent {
+        queue.events.push(self.storage.store(TimedEvent {
             event,
             payload_pause_offset: self.now_us - queue.elapsed_us,
-        });
+        }));
     }
     pub(crate) fn bind_action(&mut self, domain: ClockDomain) {
         let context = match domain {
@@ -356,7 +425,8 @@ impl EventQueue {
         if let Some(index) = self.domains.iter().position(|queue| queue.domain == old) {
             let queue = self.domains.remove(index);
             self.next_head.set(None);
-            for event in queue.events {
+            for slot in queue.events {
+                let event = self.storage.take(slot);
                 self.push_on(
                     domain,
                     Self::project_owned(self.now_us, queue.elapsed_us, event),
@@ -364,6 +434,7 @@ impl EventQueue {
             }
         }
     }
+    #[cfg(test)]
     fn projected(&self, queue: &DomainQueue, timed: &TimedEvent) -> ScheduledGameEvent {
         Self::project_owned(self.now_us, queue.elapsed_us, timed.clone())
     }
@@ -412,7 +483,7 @@ impl EventQueue {
         Some(Self::project_owned(
             self.now_us,
             queue.elapsed_us,
-            queue.events.pop()?,
+            self.storage.take(queue.events.pop()?),
         ))
     }
     pub(crate) fn len(&self) -> usize {
@@ -482,6 +553,7 @@ impl EventQueue {
             .count()
     }
 
+    #[cfg(test)]
     pub(crate) fn iter(&self) -> impl Iterator<Item = ScheduledGameEvent> + '_ {
         self.domains.iter().flat_map(move |queue| {
             queue
@@ -513,127 +585,87 @@ impl EventQueue {
             queue.events.retain(|timed| timed.event.seq != seq);
         }
     }
+    fn edit_by_seq<T>(
+        &mut self,
+        seq: u64,
+        edit: impl FnOnce(&mut ScheduledGameEvent) -> Result<T, String>,
+    ) -> Result<Option<T>, String> {
+        for queue in &mut self.domains {
+            let Some(index) = queue
+                .events
+                .as_slice()
+                .iter()
+                .position(|timed| timed.event.seq == seq)
+            else {
+                continue;
+            };
+            self.next_head.set(None);
+            if index == 0 {
+                let mut head = queue.events.peek_mut().expect("located queue head");
+                return head.edit(self.now_us, queue.elapsed_us, edit).map(Some);
+            }
+            let mut events = std::mem::take(&mut queue.events).into_vec();
+            debug_assert_eq!(events[index].event.seq, seq);
+            let result = events[index].edit(self.now_us, queue.elapsed_us, edit);
+            queue.events = BinaryHeap::from(events);
+            return result.map(Some);
+        }
+        Ok(None)
+    }
+
     pub(crate) fn mutate_by_seq(
         &mut self,
         seq: u64,
-        f: impl FnOnce(&mut ScheduledGameEvent) -> Result<(), String>,
+        edit: impl FnOnce(&mut ScheduledGameEvent) -> Result<(), String>,
     ) -> Result<bool, String> {
-        let now_us = self.now_us;
-        let mut f = Some(f);
-        for queue in &mut self.domains {
-            if !queue.events.iter().any(|timed| timed.event.seq == seq) {
-                continue;
-            }
-            let elapsed_us = queue.elapsed_us;
-            let mut vec = std::mem::take(&mut queue.events).into_vec();
-            let mut res = Ok(());
-            for timed in &mut vec {
-                if timed.event.seq == seq {
-                    let paused = now_us - elapsed_us - timed.payload_pause_offset;
-                    super::timer_policy::project_payload(&mut timed.event.data, paused);
-                    timed.event.time_us = projected_time(now_us, elapsed_us, timed.event.time_us);
-                    if let Some(func) = f.take() {
-                        res = func(&mut timed.event);
-                    }
-                    timed.event.time_us = elapsed_us
-                        .checked_add(timed.event.time_us.saturating_sub(now_us))
-                        .expect("semantic deadline is bounded by its absolute input");
-                    timed.payload_pause_offset = now_us - elapsed_us;
-                    break;
-                }
-            }
-            queue.events = BinaryHeap::from(vec);
-            self.next_head.set(None);
-            res?;
-            return Ok(true);
-        }
-        Ok(false)
+        Ok(self.edit_by_seq(seq, edit)?.is_some())
     }
+
     pub(crate) fn mutate_by_seq_and_clone(
         &mut self,
         seq: u64,
-        f: impl FnOnce(&mut ScheduledGameEvent) -> Result<(), String>,
+        edit: impl FnOnce(&mut ScheduledGameEvent) -> Result<(), String>,
         clone_needed: bool,
     ) -> Result<Option<ScheduledGameEvent>, String> {
-        let now_us = self.now_us;
-        for queue in &mut self.domains {
-            if !queue.events.iter().any(|timed| timed.event.seq == seq) {
-                continue;
-            }
-            let elapsed_us = queue.elapsed_us;
-            let mut vec = std::mem::take(&mut queue.events).into_vec();
-            let mut cloned = None;
-            let mut res = Ok(());
-            let mut f = Some(f);
-            for timed in &mut vec {
-                if timed.event.seq == seq {
-                    let paused = now_us - elapsed_us - timed.payload_pause_offset;
-                    super::timer_policy::project_payload(&mut timed.event.data, paused);
-                    timed.event.time_us = projected_time(now_us, elapsed_us, timed.event.time_us);
-                    if let Some(func) = f.take() {
-                        res = func(&mut timed.event);
-                    }
-                    if clone_needed && res.is_ok() {
-                        cloned = Some(timed.event.clone());
-                    }
-                    timed.event.time_us = elapsed_us
-                        .checked_add(timed.event.time_us.saturating_sub(now_us))
-                        .expect("semantic deadline is bounded by its absolute input");
-                    timed.payload_pause_offset = now_us - elapsed_us;
-                    break;
-                }
-            }
-            queue.events = BinaryHeap::from(vec);
-            self.next_head.set(None);
-            res?;
-            return Ok(cloned);
-        }
-        Err("target sequence missing from queue".into())
+        self.edit_by_seq(seq, |event| {
+            edit(event)?;
+            Ok(clone_needed.then(|| event.clone()))
+        })?
+        .ok_or_else(|| "target sequence missing from queue".into())
     }
+
     pub(crate) fn update_events_in_place(
         &mut self,
         mut matches: impl FnMut(&ScheduledGameEvent) -> bool,
         mut updater: impl FnMut(u64, &mut ScheduledGameEvent) -> Result<Option<u64>, String>,
     ) -> Result<(), String> {
-        let now_us = self.now_us;
-        let mut any_changed = false;
         for queue in &mut self.domains {
-            if !queue.events.iter().any(|timed| matches(&timed.event)) {
+            let Some(first) = queue
+                .events
+                .as_slice()
+                .iter()
+                .position(|timed| matches(&timed.event))
+            else {
                 continue;
-            }
-            let elapsed_us = queue.elapsed_us;
-            let mut vec = std::mem::take(&mut queue.events).into_vec();
-            let mut res = Ok(());
-            for timed in &mut vec {
-                if !matches(&timed.event) {
-                    continue;
-                }
-                let paused = now_us - elapsed_us - timed.payload_pause_offset;
-                super::timer_policy::project_payload(&mut timed.event.data, paused);
-                let projected = projected_time(now_us, elapsed_us, timed.event.time_us);
-                timed.event.time_us = projected;
-                timed.payload_pause_offset = now_us - elapsed_us;
-                match updater(projected, &mut timed.event) {
-                    Ok(Some(new_abs)) => timed.event.time_us = new_abs,
-                    Ok(None) => {}
-                    Err(err) => {
-                        res = Err(err);
-                        timed.event.time_us = elapsed_us
-                            .checked_add(timed.event.time_us.saturating_sub(now_us))
-                            .expect("semantic deadline is bounded by its absolute input");
-                        break;
-                    }
-                }
-                timed.event.time_us = elapsed_us
-                    .checked_add(timed.event.time_us.saturating_sub(now_us))
-                    .expect("semantic deadline is bounded by its absolute input");
-                any_changed = true;
-            }
-            queue.events = BinaryHeap::from(vec);
-            res?;
-        }
-        if any_changed {
+            };
             self.next_head.set(None);
+            let mut events = std::mem::take(&mut queue.events).into_vec();
+            let result = events[first..]
+                .iter_mut()
+                .enumerate()
+                .try_for_each(|(i, timed)| {
+                    if i != 0 && !matches(&timed.event) {
+                        return Ok(());
+                    }
+                    timed.edit(self.now_us, queue.elapsed_us, |event| {
+                        if let Some(deadline) = updater(event.time_us, event)? {
+                            event.time_us = deadline;
+                        }
+                        Ok(())
+                    })
+                });
+            queue.events = BinaryHeap::from(events);
+            result?;
         }
         Ok(())
     }
@@ -654,7 +686,8 @@ impl EventQueue {
         // Mode changes typically reinsert the same events. Keep the empty
         // heaps until sync, with a fresh clock origin for projected deadlines.
         for queue in &mut self.domains {
-            for event in queue.events.drain() {
+            for slot in queue.events.drain() {
+                let event = self.storage.take(slot);
                 self.detached_domains.insert(event.event.seq, queue.domain);
                 events.push(Self::project_owned(self.now_us, queue.elapsed_us, event));
             }
@@ -685,7 +718,7 @@ impl EventQueue {
                 if now == elapsed && timed.event.time_us >= now {
                     keep(&timed.event)
                 } else {
-                    keep(&Self::project_owned(now, elapsed, timed.clone()))
+                    keep(&Self::project_owned(now, elapsed, timed.as_ref().clone()))
                 }
             });
         }
@@ -721,6 +754,90 @@ mod tests {
     use super::*;
     use crate::callbacks::ContentEvent;
     use ntesim_core::execution::CausalPriority;
+
+    #[test]
+    fn reused_queue_storage_keeps_only_live_events_in_forecasts() {
+        let mut queue = EventQueue::new();
+        let event = |seq: u64| ScheduledGameEvent {
+            time_us: 100 - seq,
+            priority: CausalPriority::ProcCallback,
+            seq,
+            data: GameEventData::LiveEnergyWait {
+                wait_index: seq as usize,
+            },
+        };
+        for seq in 0..32 {
+            queue.push_on(ClockDomain::World, event(seq));
+        }
+        for seq in (0..32).rev() {
+            assert_eq!(queue.pop(), Some(event(seq)));
+        }
+        assert_eq!(queue.storage.spare.len(), EventStorage::SPARE_LIMIT);
+        for seq in [32, 34, 33] {
+            queue.push_on(ClockDomain::World, event(seq));
+        }
+        let mut forecast = queue.clone();
+        assert!(forecast.storage.spare.is_empty());
+        for queue in [&mut queue, &mut forecast] {
+            for seq in [34, 33, 32] {
+                assert_eq!(queue.pop(), Some(event(seq)));
+            }
+            assert_eq!(queue.pop(), None);
+        }
+    }
+
+    #[test]
+    fn edits_maintain_head_order_and_restore_deadlines_after_errors() {
+        let mut queue = EventQueue::new();
+        for seq in 1..=4 {
+            queue.push_on(
+                ClockDomain::World,
+                ScheduledGameEvent {
+                    time_us: seq * 10,
+                    priority: CausalPriority::ProcCallback,
+                    seq,
+                    data: GameEventData::ResumeLiveEnergyWait,
+                },
+            );
+        }
+        assert_eq!(queue.peek().unwrap().time_us, 10);
+        let edited = queue
+            .mutate_by_seq_and_clone(
+                1,
+                |event| {
+                    event.time_us = 50;
+                    Ok(())
+                },
+                true,
+            )
+            .unwrap()
+            .unwrap();
+        assert_eq!(edited.time_us, 50);
+        assert_eq!(queue.peek().unwrap().time_us, 20);
+        assert!(
+            queue
+                .mutate_by_seq(3, |event| {
+                    event.time_us = 5;
+                    Ok(())
+                })
+                .unwrap()
+        );
+        assert_eq!(queue.peek().unwrap().time_us, 5);
+        assert!(!queue.mutate_by_seq(99, |_| unreachable!()).unwrap());
+        let error = queue.update_events_in_place(
+            |event| event.seq == 3,
+            |_, event| {
+                event.time_us = 40;
+                Err("invalid update".into())
+            },
+        );
+        assert_eq!(error.unwrap_err(), "invalid update");
+        assert_eq!(queue.peek().unwrap().time_us, 20);
+        let order: Vec<_> = std::iter::from_fn(|| queue.pop())
+            .map(|event| event.seq)
+            .collect();
+        assert_eq!(order, [2, 3, 4, 1]);
+    }
 
     #[test]
     fn pruning_an_empty_domain_preserves_the_next_replay() {

@@ -139,8 +139,8 @@ pub(crate) fn crit_rate_bonus(
 
 pub(crate) fn recipient_modifiers(
     ctx: &RecipientContext<'_>,
-    mut value: HitModifiers,
-) -> Result<HitModifiers, String> {
+    value: &mut HitModifiers,
+) -> Result<(), String> {
     let active = matches!(
         &ctx.source_actor.character,
         crate::characters::RuntimeState::Baicang(state)
@@ -149,9 +149,9 @@ pub(crate) fn recipient_modifiers(
     // Milestone resonance_6 (Buff_Cang023_Level6_Extra_TeamAtkUP = 0.20):
     // activates at 6 total selected awakenings (distinct from individual node Effect6).
     if ctx.source_config.awakening.has_resonance_6() && active {
-        value = value.add_atk_percent(ExactFraction::new(1, 5)?)?;
+        value.atk_percent = value.atk_percent.add(ExactFraction::new(1, 5)?)?;
     }
-    Ok(value)
+    Ok(())
 }
 
 impl crate::characters::OwnerState for State {

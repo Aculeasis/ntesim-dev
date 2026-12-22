@@ -447,7 +447,7 @@ fn streaming_offsets_retain_only_the_first_replay_and_attribute_support_and_arc(
     let arc_damage: f64 = detailed
         .sources
         .iter()
-        .filter(|((_, ability, _), _)| ability == "weapon:fork_BlackBook:arc")
+        .filter(|((_, ability, _), _)| ability.as_ref() == "weapon:fork_BlackBook:arc")
         .map(|(_, (damage, _))| damage)
         .sum();
     assert!(arc_damage > 0.);
@@ -565,6 +565,57 @@ fn source_columns_keep_zeroes_when_ordered_keys_diverge_between_trials() {
     assert_eq!(
         hits,
         [("a", 0., 5. / 3.), ("b", 0., 7. / 3.), ("c", 0., 2.)]
+    );
+}
+
+#[test]
+fn rejected_chunks_leave_sparse_columns_and_repeated_snapshots_intact() {
+    use ntesim_content::simulation::GameEnergySource;
+
+    let program = program("", "mint attack;");
+    let mut collector = Collector::new(program.export().request, 3).unwrap();
+    let mut first = observe_batch(completed_batch(&program, 42));
+    first.energy.clear();
+    let mut second = first.clone();
+    second.sample.seed = 43;
+    second.actions[0].insert("special".into(), 6.);
+    second.energy.insert(
+        (0, GameEnergySource::MintHit, "bonus".into()),
+        (12., 9., 3.),
+    );
+    let mut last = first.clone();
+    last.sample.seed = 44;
+    collector.add_observation(first).unwrap();
+    let snapshot = |c: &Collector| serde_json::to_value(c.snapshot(0.).unwrap()).unwrap();
+    let before = snapshot(&collector);
+    for mut bad in [second.clone(), last.clone()] {
+        if bad.sample.seed == 44 {
+            bad.actors.clear();
+        }
+        assert!(
+            collector
+                .add_observations(vec![second.clone(), bad])
+                .is_err()
+        );
+        assert_eq!(snapshot(&collector), before);
+    }
+
+    collector.add_observations(vec![second, last]).unwrap();
+    let aggregate = collector.snapshot(0.).unwrap();
+    let action = &aggregate.actors[0].actions["special"];
+    assert_eq!((action.count, action.mean, action.p50), (3, 2., 0.));
+    let energy = &aggregate.energy_sources[0];
+    assert_eq!(
+        (
+            energy.energy.mean,
+            energy.effective.mean,
+            energy.overflow.mean
+        ),
+        (4., 3., 1.)
+    );
+    assert_eq!(
+        snapshot(&collector),
+        serde_json::to_value(aggregate).unwrap()
     );
 }
 

@@ -438,6 +438,29 @@ fn successful_sparse_run_expires_statuses_at_horizon_without_synthetic_events() 
     assert_eq!(report["pending_events"], 0);
 }
 
+fn first_actor_team_modifiers(
+    request: &crate::simulation::GameScenarioRequest,
+    state: &GameSimulatorState,
+    time_us: u64,
+    target_count: usize,
+) -> HitModifiers {
+    let mut result = HitModifiers::new(ExactFraction::new(0, 1).unwrap()).unwrap();
+    crate::characters::team::modifiers(
+        &RecipientContext {
+            source_index: 0,
+            source_config: &request.actors[0],
+            source_actor: &state.actors[0],
+            team_actors: &state.actors,
+            time_us,
+            target_count,
+            packet: None,
+        },
+        &mut result,
+    )
+    .unwrap();
+    result
+}
+
 #[test]
 fn recipient_declarations_cover_alive_expiry_target_count_and_element_boundaries() {
     for (owner, element, atk, damage, crit) in [
@@ -514,21 +537,8 @@ fn recipient_declarations_cover_alive_expiry_target_count_and_element_boundaries
                 )
                 .unwrap();
         }
-        let eval = |actor: &crate::simulation::state::ActorRuntime, time, count| {
-            let mut result = crate::characters::team::modifiers(
-                &RecipientContext {
-                    source_index: 0,
-                    source_config: &req.actors[0],
-                    source_actor: actor,
-                    team_actors: &state.actors,
-
-                    time_us: time,
-                    target_count: count,
-                    packet: None,
-                },
-                HitModifiers::new(ExactFraction::new(0, 1).unwrap()).unwrap(),
-            )
-            .unwrap();
+        let eval = |time, count| {
+            let mut result = first_actor_team_modifiers(&req, &state, time, count);
             let stats = state
                 .buffs
                 .get_stat_modifiers_for_actor(0, 0, time)
@@ -554,28 +564,15 @@ fn recipient_declarations_cover_alive_expiry_target_count_and_element_boundaries
             }
             result
         };
-        let result = eval(&state.actors[0], 9, 1);
+        let result = eval(9, 1);
         assert_eq!(result.atk_percent.to_f64(), atk, "{owner}");
         assert_eq!(result.damage_bonus.to_f64(), damage, "{owner}");
         assert_eq!(result.crit_damage_bonus.to_f64(), crit, "{owner}");
-        let expired = eval(&state.actors[0], 10, 2);
+        let expired = eval(10, 2);
         assert_eq!(expired.damage_bonus.to_f64(), 0.0, "{owner}");
         state.actors[0].hp = 0;
         // The composition-based Blackbird R6 remains active after defeat.
-        let dead = crate::characters::team::modifiers(
-            &RecipientContext {
-                source_index: 0,
-                source_config: &req.actors[0],
-                source_actor: &state.actors[0],
-                team_actors: &state.actors,
-
-                time_us: 9,
-                target_count: 1,
-                packet: None,
-            },
-            HitModifiers::new(ExactFraction::new(0, 1).unwrap()).unwrap(),
-        )
-        .unwrap();
+        let dead = first_actor_team_modifiers(&req, &state, 9, 1);
         assert_eq!(dead.damage_bonus.to_f64(), 0.0);
         assert_eq!(dead.atk_percent.to_f64(), 0.0);
         let expected_crit = if owner == "character:1042" { 0.3 } else { 0.0 };
@@ -612,20 +609,7 @@ fn recipient_lifecycle_keeps_blackbird_resonance_separate_from_timed_snapshots()
         )
         .unwrap();
 
-    let passive = crate::characters::team::modifiers(
-        &RecipientContext {
-            source_index: 0,
-            source_config: &req.actors[0],
-            source_actor: &state.actors[0],
-            team_actors: &state.actors,
-
-            time_us: 0,
-            target_count: 1,
-            packet: None,
-        },
-        HitModifiers::new(ExactFraction::new(0, 1).unwrap()).unwrap(),
-    )
-    .unwrap();
+    let passive = first_actor_team_modifiers(&req, &state, 0, 1);
     assert_eq!(
         passive.crit_damage_bonus,
         ExactFraction::new(3, 10).unwrap()

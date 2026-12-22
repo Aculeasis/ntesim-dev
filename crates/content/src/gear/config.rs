@@ -332,7 +332,7 @@ impl GearProcConfig {
     pub(crate) fn shares_hit_control(&self) -> bool {
         match self {
             Self::Nakupeda { .. } | Self::KnightCandyCritDamage { .. } => false,
-            // Silent Garden draws only on ARC activation, guarded at admission.
+            // Compact groups verify Silent Garden selections before releasing rows.
             Self::JingmotingyuanCrit { .. }
             | Self::DevilsBloodDamage { .. }
             | Self::NorosAtk { .. }

@@ -2,8 +2,9 @@ use ntesim_content::simulation::{
     ActorWarning, GameEnergySource, RotationWarning, RotationWarningKind,
 };
 use ntesim_contracts::{Quality, TimeBasisPair};
-use ntesim_research::trials::studio::{Observation, Sample};
+use ntesim_research::trials::studio::{Observation, Sample, Values};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 const MAGIC: &[u8; 8] = b"NTEOBS4\0";
 const WARNING_KINDS: &[RotationWarningKind] = {
@@ -70,7 +71,8 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<Observation>, String> {
         let raw = reader.read_bytes(len)?;
         let text = std::str::from_utf8(raw)
             .map_err(|_| "invalid UTF-8 in binary observation string table".to_string())?;
-        strings.push(text);
+        // The same source and energy names recur across every row in the chunk.
+        strings.push(Arc::<str>::from(text));
     }
 
     let mut observations = Vec::with_capacity(obs_count.min(4096));
@@ -190,7 +192,7 @@ fn encode_observation<'a>(
 
 fn decode_observation(
     reader: &mut Reader<'_>,
-    strings: &[&str],
+    strings: &[Arc<str>],
     sample: Sample,
 ) -> Result<Observation, String> {
     let quality = decode_quality(reader.read_u8()?)?;
@@ -222,8 +224,8 @@ fn decode_observation(
         .map(|_| {
             let key = (
                 reader.read_usize()?,
-                read_interned(reader, strings)?,
-                read_interned(reader, strings)?,
+                read_interned(reader, strings)?.clone(),
+                read_interned(reader, strings)?.clone(),
             );
             Ok((key, (reader.read_f64()?, reader.read_f64()?)))
         })
@@ -235,7 +237,7 @@ fn decode_observation(
             let key = (
                 reader.read_usize()?,
                 decode_energy_source(reader.read_u8()?)?,
-                read_interned(reader, strings)?,
+                read_interned(reader, strings)?.clone(),
             );
             Ok((
                 key,
@@ -259,7 +261,7 @@ fn decode_observation(
     let reaction_count = reader.read_usize()?;
     let mut reactions = BTreeMap::new();
     for _ in 0..reaction_count {
-        let name = read_interned(reader, strings)?;
+        let name = read_interned(reader, strings)?.to_string();
         let count = reader.read_u32()?;
         reactions.insert(name, count);
     }
@@ -274,7 +276,7 @@ fn decode_observation(
             let actor_index = reader.read_usize()?;
             let wait_us = reader.read_u64()?;
             let skipped = reader.read_u64()?;
-            let example = read_interned(reader, strings)?;
+            let example = read_interned(reader, strings)?.to_string();
             let more_lines = reader.read_u8()? != 0;
             let mut lines = Vec::new();
             for _ in 0..reader.read_usize()? {
@@ -353,7 +355,7 @@ fn decode_sample(reader: &mut Reader<'_>) -> Result<Sample, String> {
 fn encode_values<'a>(
     out: &mut Vec<u8>,
     interner: &mut StringInterner<'a>,
-    values: &'a BTreeMap<String, f64>,
+    values: &'a Values,
 ) -> Result<(), String> {
     write_usize(out, values.len())?;
     for (key, &value) in values {
@@ -363,16 +365,13 @@ fn encode_values<'a>(
     Ok(())
 }
 
-fn decode_values(
-    reader: &mut Reader<'_>,
-    strings: &[&str],
-) -> Result<BTreeMap<String, f64>, String> {
+fn decode_values(reader: &mut Reader<'_>, strings: &[Arc<str>]) -> Result<Values, String> {
     let count = reader.read_usize()?;
     let mut values = BTreeMap::new();
     for _ in 0..count {
-        let key = read_interned(reader, strings)?;
+        let key = read_interned(reader, strings)?.to_string();
         let value = reader.read_f64()?;
-        values.insert(key, value);
+        values.insert(key.into(), value);
     }
     Ok(values)
 }
@@ -463,11 +462,13 @@ observation_tags!(GameEnergySource, encode_energy_source, decode_energy_source, 
     ExeHit = 37,
 });
 
-fn read_interned(reader: &mut Reader<'_>, strings: &[&str]) -> Result<String, String> {
+fn read_interned<'a>(
+    reader: &mut Reader<'_>,
+    strings: &'a [Arc<str>],
+) -> Result<&'a Arc<str>, String> {
     let idx = reader.read_u32()? as usize;
     strings
         .get(idx)
-        .map(|&text| text.to_owned())
         .ok_or_else(|| format!("binary observation string index {idx} out of range"))
 }
 
@@ -576,7 +577,7 @@ mod tests {
             .map(|tag| {
                 let src = decode_energy_source(tag).expect("valid tag");
                 (
-                    (usize::from(tag), src, format!("kind_{}", tag % 3)),
+                    (usize::from(tag), src, format!("kind_{}", tag % 3).into()),
                     (1.5, 2.25, 0.5),
                 )
             })
@@ -598,14 +599,11 @@ mod tests {
                     hits: 89.0,
                     events: 140.0,
                 },
-                support: BTreeMap::from([("gross_healing".to_string(), 10.5)]),
-                actors: vec![BTreeMap::from([("dps".to_string(), 1000.5)])],
-                actions: vec![BTreeMap::from([("skill".to_string(), 42.0)])],
-                action_damage: vec![BTreeMap::from([("qte".to_string(), 999.5)])],
-                sources: BTreeMap::from([(
-                    (0, "skill".to_string(), "scorch".to_string()),
-                    (999.5, 12.0),
-                )]),
+                support: BTreeMap::from([("gross_healing".into(), 10.5)]),
+                actors: vec![BTreeMap::from([("dps".into(), 1000.5)])],
+                actions: vec![BTreeMap::from([("skill".into(), 42.0)])],
+                action_damage: vec![BTreeMap::from([("qte".into(), 999.5)])],
+                sources: BTreeMap::from([((0, "skill".into(), "scorch".into()), (999.5, 12.0))]),
                 energy: all_sources,
                 targets: vec![123_456.75, 0.0],
                 bins: vec![

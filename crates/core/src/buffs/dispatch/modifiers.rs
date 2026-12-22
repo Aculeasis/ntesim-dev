@@ -245,6 +245,111 @@ pub struct StatStack<'a> {
     pub refresh_policy: RefreshPolicy,
 }
 
+/// Undo one provisional buff application before any later mutations.
+/// An insertion only needs the original counters. Expiry or replacement
+/// can affect several instances and needs the original manager.
+#[must_use = "restore the preview if the hit does not connect"]
+pub struct BuffPreview {
+    snapshot: Option<Box<BuffManager>>,
+    next_instance_id: u64,
+    revision: u64,
+}
+
+impl BuffPreview {
+    pub fn restore(self, buffs: &mut BuffManager) {
+        if let Some(snapshot) = self.snapshot {
+            *buffs = *snapshot;
+        } else if buffs.next_instance_id != self.next_instance_id {
+            debug_assert_eq!(buffs.next_instance_id, self.next_instance_id + 1);
+            buffs.active_buffs.pop();
+            buffs.next_instance_id = self.next_instance_id;
+            buffs.rebuild_index();
+            buffs.index.revision = self.revision;
+            buffs.party_modifiers.invalidate();
+        }
+    }
+}
+
+/// A timed target effect whose tags and modifiers are fixed across applications.
+/// Its immutable definition can be reused across targets and trials.
+pub struct TargetEffect<'a> {
+    pub id: &'a str,
+    pub source: &'a str,
+    pub stacking_scope: BuffStackingScope,
+    pub duration_us: u64,
+    pub max_stacks: u32,
+    pub semantic_tags: &'a std::collections::BTreeSet<String>,
+    pub stat_modifiers: &'a BTreeMap<String, Ratio>,
+}
+
+impl BuffManager {
+    /// Identical snapshots need only a new deadline and the new stack count.
+    /// Apply changes of owner, definition and sparse expiry through the full
+    /// validation path so an incompatible application stays atomic.
+    pub fn apply_target_effect(
+        &mut self,
+        effect: TargetEffect<'_>,
+        target: usize,
+        owner_actor: usize,
+        now_us: u64,
+        stacks: u32,
+    ) -> Result<(), DispatchError> {
+        if stacks == 0 {
+            return Ok(());
+        }
+        let recipient = BuffRecipient::SpecificTarget(target.into());
+        if !self.has_due_expiry(now_us)
+            && let Some(buff) = self.active_buffs.iter_mut().find(|buff| {
+                buff.id == effect.id
+                    && buff.recipient == recipient
+                    && buff.owner_actor == owner_actor
+                    && buff.source == effect.source
+            })
+            && let BuffDuration::Timed {
+                duration_us,
+                expires_at_us,
+            } = buff.duration
+            && duration_us == effect.duration_us
+            && buff.refresh_policy == RefreshPolicy::Reset
+            && buff.decay_policy == DecayPolicy::AllAtOnce
+            && buff.source_lifetime == BuffSourceLifetime::Snapshot
+            && buff.stacking_scope == effect.stacking_scope
+            && buff.max_stacks == effect.max_stacks
+            && &buff.semantic_tags == effect.semantic_tags
+            && &buff.stat_modifiers == effect.stat_modifiers
+        {
+            let next = now_us
+                .checked_add(duration_us)
+                .ok_or(DispatchError::ArithmeticOverflow)?;
+            buff.stacks = buff.stacks.saturating_add(stacks).min(effect.max_stacks);
+            buff.duration = BuffDuration::Timed {
+                duration_us,
+                expires_at_us: next,
+            };
+            self.update_expiry(Some(expires_at_us), Some(next));
+            return Ok(());
+        }
+        self.apply_reset_stacks(
+            BuffDefinition {
+                stacking_scope: effect.stacking_scope,
+                semantic_tags: effect.semantic_tags.clone(),
+                source_lifetime: BuffSourceLifetime::Snapshot,
+                id: effect.id.into(),
+                source: effect.source.into(),
+                recipient,
+                duration_us: Some(effect.duration_us),
+                refresh_policy: RefreshPolicy::Reset,
+                max_stacks: effect.max_stacks,
+                decay_policy: DecayPolicy::AllAtOnce,
+                stat_modifiers: effect.stat_modifiers.clone(),
+            },
+            owner_actor,
+            now_us,
+            stacks,
+        )
+    }
+}
+
 impl BuffDefinition {
     pub fn validate(&self) -> Result<(), DispatchError> {
         if self.id.is_empty()
@@ -612,6 +717,26 @@ impl BuffManager {
             }
         }
         earliest.filter(|_| count == grant.max_stacks)
+    }
+
+    /// Make a single application visible to the impact calculation. With
+    /// no due expiry, a new key can only append. Disallow can also leave
+    /// the original snapshot untouched. Other cases take the full snapshot.
+    pub fn preview_buff(
+        &mut self,
+        def: BuffDefinition,
+        owner_actor: usize,
+        now_us: u64,
+    ) -> Result<BuffPreview, DispatchError> {
+        let may_replace =
+            def.refresh_policy != RefreshPolicy::Disallow && self.may_have_id(&def.id);
+        let preview = BuffPreview {
+            snapshot: (may_replace || self.has_due_expiry(now_us)).then(|| Box::new(self.clone())),
+            next_instance_id: self.next_instance_id,
+            revision: self.index.revision,
+        };
+        self.apply_buff(def, owner_actor, now_us)?;
+        Ok(preview)
     }
 
     /// Application is atomic, including expiry and checked extension. Reset and

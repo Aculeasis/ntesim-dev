@@ -198,7 +198,7 @@ pub(super) fn tables(
         if let Some(spend) = e.energy_spend() {
             energy.push(vec![i.to_string(), e.time_us.to_string(), json(spend)?]);
         }
-        for grant in e.energy_grants() {
+        for grant in e.iter_energy_grants() {
             energy.push(vec![i.to_string(), e.time_us.to_string(), json(&grant)?]);
         }
     }

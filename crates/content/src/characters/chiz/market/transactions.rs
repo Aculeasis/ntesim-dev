@@ -77,7 +77,7 @@ pub(crate) fn exit(ctx: &mut CallbackContext<'_>, owner: usize, death: bool) -> 
     };
     session.closing = true;
     let generation = market.generation;
-    ctx.queue.retain(|event|!matches!(&event.data,crate::simulation::events::GameEventData::Content(crate::callbacks::ContentEvent::Chiz(super::super::events::Event::Market(Event::Price{owner:source,generation:epoch,..}|Event::Exit{owner:source,generation:epoch}))) if *source==owner && *epoch==generation));
+    ctx.queue.retain_raw(|_, event|!matches!(&event.data,crate::simulation::events::GameEventData::Content(crate::callbacks::ContentEvent::Chiz(super::super::events::Event::Market(Event::Price{owner:source,generation:epoch,..}|Event::Exit{owner:source,generation:epoch}))) if *source==owner && *epoch==generation));
     if death {
         session.pending.clear();
     }

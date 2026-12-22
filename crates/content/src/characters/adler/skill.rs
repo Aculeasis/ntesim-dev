@@ -430,8 +430,8 @@ pub(crate) fn shield_break_overflow_effect(
 
 pub(crate) fn recipient_modifiers(
     ctx: &crate::runtime_api::RecipientContext<'_>,
-    mut value: crate::runtime_api::HitModifiers,
-) -> Result<crate::runtime_api::HitModifiers, String> {
+    value: &mut crate::runtime_api::HitModifiers,
+) -> Result<(), String> {
     if ctx.source_config.awakening.has_resonance_6()
         && ctx.source_actor.hp > 0
         && ctx.packet.is_some_and(|p| {
@@ -448,10 +448,12 @@ pub(crate) fn recipient_modifiers(
                 })
         });
         if shield_active {
-            value = value.add_damage(crate::simulation::ExactFraction::new(1, 10)?)?;
+            value.damage_bonus = value
+                .damage_bonus
+                .add(crate::simulation::ExactFraction::new(1, 10)?)?;
         }
     }
-    Ok(value)
+    Ok(())
 }
 
 #[cfg(test)]

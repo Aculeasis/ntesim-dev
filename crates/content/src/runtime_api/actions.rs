@@ -317,7 +317,7 @@ pub(crate) trait SwitchSubstitution {
     ) -> Result<
         (
             ntesim_data::reaction_values::ReactionResult,
-            crate::simulation::GameEventReceipt,
+            crate::simulation::PendingEvent,
         ),
         String,
     >;

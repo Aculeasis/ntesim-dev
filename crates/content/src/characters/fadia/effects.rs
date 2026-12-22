@@ -264,6 +264,8 @@ fn transfer(
     else {
         return Ok(());
     };
+    // Both reservation and delivery depend on the target's actual HP.
+    ctx.state.targets[target].group_damage_limit = 0;
     let amount = minimum(
         minimum(request, remainder(&mark)?)?,
         F::new(ctx.state.targets[target].hp_current.into(), 1)?,

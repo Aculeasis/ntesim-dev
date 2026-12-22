@@ -400,7 +400,8 @@ pub(crate) type CombatTransitionHandler =
         usize,
         usize,
     ) -> Result<crate::simulation::GameActorCombatTransitionReceipt, String>;
-pub(crate) type BeforeHitHandler = fn(&mut HitContext<'_>) -> Result<(), String>;
+pub(crate) type BeforeHitHandler =
+    fn(&mut HitContext<'_>) -> Result<Option<ntesim_core::buffs::dispatch::BuffPreview>, String>;
 
 pub(crate) trait FieldPolicy {
     fn before_field_entry(
@@ -827,9 +828,9 @@ pub(crate) trait CharacterKit: Sync + ActionPolicy + FieldPolicy + EnergyPolicy 
     fn recipient_modifiers(
         &self,
         _ctx: &RecipientContext<'_>,
-        value: HitModifiers,
-    ) -> Result<HitModifiers, String> {
-        Ok(value)
+        _value: &mut HitModifiers,
+    ) -> Result<(), String> {
+        Ok(())
     }
     fn cancel_after_defeat(&self, _effect_id: &str) -> bool {
         false

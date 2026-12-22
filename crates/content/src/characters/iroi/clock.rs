@@ -558,18 +558,9 @@ pub(crate) fn interrupt(
         return Ok(receipt);
     }
     receipt.interrupted_command_index = Some(action.command);
-    let before = ctx
-        .queue
-        .iter()
-        .filter(|event| matches!(event.data, GameEventData::HitDelivery { .. }))
-        .count();
+    let before = ctx.queue.hit_delivery_count();
     stop(actor, ctx.queue, now)?;
-    receipt.cancelled_hit_deliveries = before
-        - ctx
-            .queue
-            .iter()
-            .filter(|event| matches!(event.data, GameEventData::HitDelivery { .. }))
-            .count();
+    receipt.cancelled_hit_deliveries = before - ctx.queue.hit_delivery_count();
     actor.locked_until_us = now;
     let state = actor.character.iroi_mut()?;
     state.normal_stage = 0;

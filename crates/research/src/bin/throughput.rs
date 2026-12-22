@@ -203,8 +203,8 @@ fn main() -> Result<(), String> {
                     let value = sources
                         .entry((
                             hit.actor_index,
-                            metadata.action.ability_id.clone(),
-                            metadata.packet.damage_effect_id.clone(),
+                            metadata.action.ability_id.as_str(),
+                            metadata.packet.damage_effect_id.as_str(),
                         ))
                         .or_default();
                     *value = value.checked_add(damage).ok_or("oracle source overflow")?;
@@ -219,7 +219,7 @@ fn main() -> Result<(), String> {
                     actor.insert("damage".into(), damage as f64);
                 }
                 for (key, values) in &mut rounded.sources {
-                    values.0 = sources[key] as f64;
+                    values.0 = sources[&(key.0, key.1.as_ref(), key.2.as_ref())] as f64;
                 }
                 rounded.targets = targets.into_iter().map(|v| v as f64).collect();
                 rounded.bins = bins;

@@ -301,15 +301,14 @@ fn absolute_buckets_promote_on_aligned_dyadic_grids_and_preserve_shorter_totals(
         row
     };
     let mut collector = Collector::new(request, 3).unwrap();
-    collector
-        .add_observation(make(42, 140_000_000, 135, 120000.))
-        .unwrap();
-    collector
-        .add_observation(make(43, 260_000_000, 250, 240000.))
-        .unwrap();
-    collector
-        .add_observation(make(44, 600_000_000, 550, 360000.))
-        .unwrap();
+    let mut rows = vec![
+        make(42, 140_000_000, 135, 120000.),
+        make(43, 260_000_000, 250, 240000.),
+        make(44, 600_000_000, 550, 360000.),
+    ];
+    for row in &rows {
+        collector.add_observation(row.clone()).unwrap();
+    }
     let aggregate = collector.snapshot(0.).unwrap();
     assert_eq!(aggregate.bucket_seconds, 4.);
     assert_eq!(aggregate.timeline.len(), 150);
@@ -317,14 +316,18 @@ fn absolute_buckets_promote_on_aligned_dyadic_grids_and_preserve_shorter_totals(
     assert_eq!(aggregate.timeline.last().unwrap().cumulative.mean, 240000.);
     assert_eq!(aggregate.metrics.dps.relative.as_ref().unwrap().mean, 2000.);
     assert_eq!(aggregate.metrics.absolute_duration.max, 600.);
-    let restored = collector.rows.clone();
-    let mut reordered = Collector::new(collector.request.clone(), 3).unwrap();
-    for row in restored {
-        reordered.add_observation(row).unwrap();
+    // Loading an already coarsened chunk must reproduce the incremental grid.
+    for row in &mut rows {
+        while row.bucket_us < 4_000_000 {
+            merge_damage_bins(&mut row.bins).unwrap();
+            row.bucket_us *= 2;
+        }
     }
+    let mut restored = Collector::new(collector.request.clone(), 3).unwrap();
+    restored.add_observations(rows).unwrap();
     assert_eq!(
         serde_json::to_value(aggregate).unwrap(),
-        serde_json::to_value(reordered.snapshot(0.).unwrap()).unwrap()
+        serde_json::to_value(restored.snapshot(0.).unwrap()).unwrap()
     );
 }
 

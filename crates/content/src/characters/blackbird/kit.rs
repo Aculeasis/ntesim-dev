@@ -284,8 +284,8 @@ impl CharacterKit for Kit {
     fn recipient_modifiers(
         &self,
         ctx: &RecipientContext<'_>,
-        value: HitModifiers,
-    ) -> Result<HitModifiers, String> {
+        value: &mut HitModifiers,
+    ) -> Result<(), String> {
         super::awakenings::recipient_modifiers(ctx, value)
     }
     fn cancel_after_defeat(&self, effect_id: &str) -> bool {

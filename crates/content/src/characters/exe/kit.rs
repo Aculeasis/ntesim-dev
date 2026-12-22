@@ -183,6 +183,13 @@ impl EnergyPolicy for Kit {
 }
 
 impl CharacterKit for Kit {
+    fn recipient_modifiers(
+        &self,
+        ctx: &crate::runtime_api::RecipientContext<'_>,
+        value: &mut HitModifiers,
+    ) -> Result<(), String> {
+        super::passives::ally_modifiers(ctx, value)
+    }
     fn initialize(
         &self,
         _request: &GameScenarioRequest,

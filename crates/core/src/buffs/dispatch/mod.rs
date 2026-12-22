@@ -10,9 +10,9 @@ pub use icd::{
 };
 mod modifiers;
 pub use modifiers::{
-    ActiveBuffInstance, BuffDefinition, BuffDuration, BuffManager, BuffRecipient,
+    ActiveBuffInstance, BuffDefinition, BuffDuration, BuffManager, BuffPreview, BuffRecipient,
     BuffSourceLifetime, BuffStackingScope, CachedActorModifiers, DecayPolicy, RefreshPolicy,
-    StatStack, TargetRecipient,
+    StatStack, TargetEffect, TargetRecipient,
 };
 mod callbacks;
 pub use callbacks::{

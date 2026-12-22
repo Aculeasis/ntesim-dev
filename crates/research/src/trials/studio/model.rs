@@ -3,6 +3,7 @@ use ntesim_content::simulation::{GameEnergySource, RotationWarning};
 use ntesim_contracts::{Quality, TimeBasisPair};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -128,9 +129,12 @@ pub(super) const SUPPORT_METRICS: [&str; 4] = [
     "shield_absorbed",
 ];
 
-pub type Values = BTreeMap<String, f64>;
-pub type EnergyTotals = BTreeMap<(usize, GameEnergySource, String), (f64, f64, f64)>;
-pub type SourceKey = (usize, String, String);
+// Native observations use fixed metric and action names. Decoded observations
+// can own arbitrary transported keys without changing their order.
+pub type Values = BTreeMap<std::borrow::Cow<'static, str>, f64>;
+pub type EnergyKey = (usize, GameEnergySource, Arc<str>);
+pub type EnergyTotals = BTreeMap<EnergyKey, (f64, f64, f64)>;
+pub type SourceKey = (usize, Arc<str>, Arc<str>);
 
 mod map_as_vec {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};

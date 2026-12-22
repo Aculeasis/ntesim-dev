@@ -73,7 +73,7 @@ impl PreparedExecution {
         mut self,
         request: &GameScenarioRequest,
         seed: u64,
-    ) -> Result<Option<Vec<super::super::batch::CompletedSourceTrial>>, String> {
+    ) -> Result<Option<super::super::batch::TrialRows>, String> {
         if let Some(stamina) = &mut self.state.combat_stamina {
             stamina.advance(self.state.current_time_us)?;
         }

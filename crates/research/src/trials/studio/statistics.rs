@@ -27,7 +27,7 @@ impl CompensatedSum {
         self.sum = next;
     }
 
-    pub(super) fn total(self) -> f64 {
+    pub(super) fn total(&self) -> f64 {
         self.sum
     }
 }

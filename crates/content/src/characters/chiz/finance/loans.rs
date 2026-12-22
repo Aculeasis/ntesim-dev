@@ -79,31 +79,33 @@ impl State {
     }
 
     pub(crate) fn acquire(&mut self, amount: ExactFraction) -> Result<(), String> {
-        if self
+        let amount = wide_fraction(amount)?;
+        let market_active = self
             .market
             .as_ref()
-            .is_some_and(|market| market.session.is_some())
+            .is_some_and(|market| market.session.is_some());
+        if !market_active
+            && let Some(pool) = &self.debt
+            && !pool.current().is_zero()
         {
-            self.balance_mut().grant(wide_fraction(amount)?)?;
-            return Ok(());
-        }
-        let mut own = self.wallet.clone();
-        let mut debt = self.debt.clone();
-        let amount = wide_fraction(amount)?;
-        let repaid = if let Some(pool) = &mut debt {
-            pool.spend_up_to(amount.clone())?
+            // Keep the repayment provisional until the wallet accepts the rest.
+            // Each WidePool mutation is itself atomic on a precision failure.
+            let mut debt = pool.clone();
+            let repaid = debt.spend_up_to(amount.clone())?;
+            self.wallet.grant(amount - repaid)?;
+            self.debt = Some(debt);
         } else {
-            BigRational::zero()
-        };
-        own.grant(amount - repaid)?;
-        self.wallet = own;
-        self.debt = debt;
+            self.balance_mut().grant(amount)?;
+        }
         Ok(())
     }
 
     pub(crate) fn spend(&mut self, maximum: BigRational) -> Result<BigRational, String> {
         if maximum < BigRational::zero() {
             return Err("Chiz spend cannot be negative".into());
+        }
+        if &maximum <= self.balance() {
+            return self.balance_mut().spend_up_to(maximum);
         }
         let actual = maximum.min(self.available());
         if self

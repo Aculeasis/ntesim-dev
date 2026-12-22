@@ -4,15 +4,12 @@ use crate::simulation::ExactFraction;
 
 pub(crate) fn general_modifiers(
     config: &crate::simulation::GameActorConfig,
-    owned_status_counts: &std::collections::BTreeMap<String, usize>,
+    owned_status_count: impl FnOnce(&str) -> usize,
     mut value: crate::runtime_api::HitModifiers,
 ) -> Result<crate::runtime_api::HitModifiers, String> {
     // per 1055AwakenEffect.json / DT_KuharaEffectFigure.json Buff_Kuhara_Seed_AtkUp = 0.05
     if config.awakening.has_effect(1) {
-        let bound_targets = owned_status_counts
-            .get(super::pact::STATUS)
-            .copied()
-            .unwrap_or(0);
+        let bound_targets = owned_status_count(super::pact::STATUS);
         value = value.add_atk_percent(
             PARAMETERS
                 .a1_atk_per_bound_target
@@ -33,7 +30,11 @@ pub(crate) fn damage_bonus(
         return Ok(dmg_bonus);
     }
 
-    dmg_bonus = general_modifiers(ctx.config, ctx.owned_status_counts, dmg_bonus)?;
+    dmg_bonus = general_modifiers(
+        ctx.config,
+        |id| ctx.owned_status_counts.get(id).copied().unwrap_or_default(),
+        dmg_bonus,
+    )?;
 
     // per 1055AwakenEffect.json / DT_KuharaEffectFigure.json Kuhara_DmgUp_L5 = 0.08
     if actor_config.awakening.has_effect(5)

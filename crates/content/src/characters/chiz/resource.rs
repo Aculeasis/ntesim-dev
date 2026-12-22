@@ -100,30 +100,36 @@ pub(crate) fn grant_normal(
     Ok(())
 }
 
-pub(crate) fn summary(
+pub(crate) fn write_summary(
     state: &super::awakenings::State,
-) -> Result<
-    std::collections::BTreeMap<String, ntesim_core::kernel::state::ResourcePoolSummary>,
-    String,
-> {
+    out: &mut crate::characters::FractionalSummaries,
+) -> Result<(), String> {
     if let Some(finance) = &state.finance {
-        let mut summaries = std::collections::BTreeMap::from([(
-            "chiz.grain".into(),
-            finance.wallet.summary()?.into(),
-        )]);
-        if let Some(debt) = &finance.debt {
-            summaries.insert("chiz.loan_debt".into(), debt.summary()?.into());
+        for (name, pool) in [
+            ("chiz.grain", Some(&finance.wallet)),
+            ("chiz.loan_debt", finance.debt.as_ref()),
+            (
+                "chiz.market",
+                finance.market.as_ref().map(|market| &market.wallet),
+            ),
+        ] {
+            let Some(pool) = pool else {
+                out.remove(name);
+                continue;
+            };
+            let summary = pool.resource_summary()?;
+            if let Some(previous) = out.get_mut(name) {
+                if previous != summary {
+                    *previous = summary.clone();
+                }
+            } else {
+                out.insert(name.into(), summary.clone());
+            }
         }
-        if let Some(market) = &finance.market {
-            summaries.insert("chiz.market".into(), market.wallet.summary()?.into());
-        }
-        return Ok(summaries);
+    } else if let Some(grain) = &state.grain {
+        crate::characters::state::write_exact_resource(out, "chiz.grain", grain.summary()?);
+    } else {
+        out.clear();
     }
-    match &state.grain {
-        Some(grain) => Ok(std::collections::BTreeMap::from([(
-            "chiz.grain".into(),
-            grain.summary()?.into(),
-        )])),
-        None => Ok(Default::default()),
-    }
+    Ok(())
 }

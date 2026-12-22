@@ -39,11 +39,13 @@ pub(crate) fn damage_bonus(
 
 pub(crate) fn recipient_modifiers(
     ctx: &RecipientContext<'_>,
-    mut value: HitModifiers,
-) -> Result<HitModifiers, String> {
+    value: &mut HitModifiers,
+) -> Result<(), String> {
     // Milestone resonance_6: team Crit DMG at 6 total awakenings
     if ctx.source_config.awakening.has_resonance_6() {
-        value = value.add_crit_damage(PARAMETERS.resonance_team_crit_damage)?;
+        value.crit_damage_bonus = value
+            .crit_damage_bonus
+            .add(PARAMETERS.resonance_team_crit_damage)?;
     }
-    Ok(value)
+    Ok(())
 }

@@ -616,6 +616,8 @@ fn source_clock_ordinary_defeat_clips_notify_and_completion_cinematics() {
     }
 }
 
+const JIUYUAN_A2: &str = include_str!("../../../../../presets/studio/shinku-standard-charge.nte");
+
 #[test]
 fn compact_groups_preserve_independent_rolls_and_live_settlement() {
     // Isolate Baicang's ordinary damage from the Arc's independent rolls.
@@ -631,15 +633,24 @@ fn compact_groups_preserve_independent_rolls_and_live_settlement() {
         include_str!("../../../../../presets/studio/exe-nova.nte"),
         without_arc.as_str(),
         include_str!("../../../../../presets/studio/hotori-blossom.nte"),
+        include_str!("../../../../../presets/studio/aurelia-nova.nte"),
+        JIUYUAN_A2,
     ] {
         let program =
             PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
-        let rows = program.compact_trials(43, 5).unwrap().unwrap();
+        let rows = program
+            .compact_trials(43, &[44, 45, 46, 47])
+            .unwrap()
+            .unwrap();
         assert_eq!(rows.len(), 5, "{}", source.lines().next().unwrap());
         assert!(rows.iter().any(|r| r.total_damage != rows[0].total_damage));
+        if source == JIUYUAN_A2 {
+            assert!(rows.iter().any(|r| r.healing != rows[0].healing));
+            assert!(rows.iter().all(|r| r.healing[1] == rows[0].healing[1]));
+        }
         for (index, row) in rows.iter().enumerate() {
             let expected = program
-                .compact_trials(43 + index as u64, 1)
+                .compact_trials(43 + index as u64, &[])
                 .unwrap()
                 .unwrap();
             assert_eq!(row, &expected[0]);
@@ -648,25 +659,119 @@ fn compact_groups_preserve_independent_rolls_and_live_settlement() {
 }
 
 #[test]
+fn compact_groups_keep_empty_timelines_and_merge_long_timelines_per_seed() {
+    let setup =
+        "options stop=victory crit=random; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        target hp=100000000 def=0 resist%=0; active mint;";
+    for (actions, bucket_us) in [
+        ("wait(1);", 1_000_000),
+        (
+            "mint attack; wait(239); mint attack; wait(2); mint attack; wait(241);",
+            4_000_000,
+        ),
+    ] {
+        let program = PreparedSourceScenario::new(
+            &format!("{setup} {actions}"),
+            Default::default(),
+            &Default::default(),
+        )
+        .unwrap();
+        let rows = program.compact_trials(43, &[44, 45]).unwrap().unwrap();
+        assert_eq!(rows.len(), 3);
+        for row in rows {
+            assert_eq!(row.bucket_us, bucket_us);
+            assert_eq!(row.bins.iter().sum::<u128>(), row.total_damage);
+            assert_eq!(
+                row,
+                program.compact_trials(row.seed, &[]).unwrap().unwrap()[0]
+            );
+        }
+    }
+}
+
+#[test]
+fn prepared_gear_keeps_refinements_separate_and_restarts_weapon_rng_per_seed() {
+    let source = include_str!("../../../../../presets/studio/baicang-scorch.nte");
+    let refined = source.replace(
+        "fork_jingmotingyuan refine=1",
+        "fork_jingmotingyuan refine=5",
+    );
+    let prepare = |source: &str| {
+        PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap()
+    };
+    let trial = |program: &PreparedSourceScenario, seed| {
+        program
+            .compact_trials(seed, &[])
+            .unwrap()
+            .unwrap()
+            .remove(0)
+    };
+    let first = prepare(source);
+    let other = prepare(&refined);
+    let original = trial(&first, 42);
+    let upgraded = trial(&other, 42);
+    assert_ne!(original.total_damage, upgraded.total_damage);
+    assert_eq!(trial(&first, 43), trial(&prepare(source), 43));
+    assert_eq!(trial(&first, 42), original);
+    assert_eq!(trial(&other, 42), upgraded);
+}
+
+#[test]
+fn compact_groups_split_silent_garden_at_independent_selections() {
+    let source = include_str!("../../../../../presets/studio/baicang-linko.nte");
+    let program =
+        PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
+    let seeds: Vec<_> = (44..93).collect();
+    let shared = program.compact_trials(43, &seeds).unwrap().unwrap();
+    assert!(shared.len() > 1 && shared.len() < 50);
+    assert!(
+        shared
+            .windows(2)
+            .any(|pair| pair[1].seed > pair[0].seed + 1)
+    );
+    let mut batches = program.run_batches(43, 53);
+    for seed in 43..96 {
+        let row = batches.next().unwrap();
+        let crate::simulation::SourceTrialOutcome::Completed(actual) = row.unwrap() else {
+            panic!("expected successful trial")
+        };
+        let expected = program.compact_trials(seed, &[]).unwrap().unwrap();
+        assert_eq!(actual, expected[0]);
+    }
+    assert!(batches.next().is_none());
+}
+
+#[test]
 fn compact_groups_fall_back_for_damage_dependent_control_and_independent_random_effects() {
+    let injured = JIUYUAN_A2.replace(
+        "active shinku;",
+        "incoming zero at=1 damage=5000; active shinku;",
+    );
     for source in [
-        include_str!("../../../../../presets/studio/baicang-linko.nte"),
+        injured.as_str(),
+        "options stop=victory crit=random; fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; incoming fadia at=2 damage=300; active fadia; fadia skill; wait(3);",
         include_str!("../../../../../presets/studio/zankou-break.nte"),
         include_str!("../../../../../presets/studio/chiz-charge.nte"),
-        "options stop=victory crit=random; baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1; baicang add weapon=fork_jingmotingyuan refine=5; target hp=100000000 def=0 resist%=0; active baicang; baicang arc; wait(3);",
         "options stop=victory crit=random; exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0; active exe; exe attack; wait(1);",
         "options stop=victory crit=random; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1); if .target.hp > 100 { mint attack; }",
         "options duration=4 crit=random stop=victory; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1 def=0 resist%=0; active mint; mint attack; wait(1);",
     ] {
         let program =
             PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
-        assert_eq!(program.compact_trials(43, 3).unwrap().unwrap().len(), 1);
+        assert_eq!(
+            program
+                .compact_trials(43, &[44, 45])
+                .unwrap()
+                .unwrap()
+                .len(),
+            1
+        );
         for (index, row) in program.run_batches(43, 3).enumerate() {
             let crate::simulation::SourceTrialOutcome::Completed(actual) = row.unwrap() else {
                 panic!("expected successful trial")
             };
             let expected = program
-                .compact_trials(43 + index as u64, 1)
+                .compact_trials(43 + index as u64, &[])
                 .unwrap()
                 .unwrap();
             assert_eq!(actual, expected[0]);
@@ -684,19 +789,30 @@ fn compact_groups_keep_seed_order_across_groups_and_abandon_an_unsafe_companion(
         active mint; while .time < 3 { mint attack; wait(1); }";
     let program =
         PreparedSourceScenario::new(script, Default::default(), &Default::default()).unwrap();
-    let rows = program.compact_trials(42, 9).unwrap().unwrap();
+    let companions: Vec<_> = (43..=51).collect();
+    let rows = program
+        .compact_trials(42, &companions[..8])
+        .unwrap()
+        .unwrap();
     assert_eq!(rows.len(), 9);
     assert!(rows.iter().all(|row| row.total_damage < 320));
-    assert!(program.compact_trials(51, 1).unwrap().unwrap()[0].total_damage >= 320);
-    assert_eq!(program.compact_trials(42, 10).unwrap().unwrap().len(), 1);
+    assert!(program.compact_trials(51, &[]).unwrap().unwrap()[0].total_damage >= 320);
+    assert_eq!(
+        program
+            .compact_trials(42, &companions)
+            .unwrap()
+            .unwrap()
+            .len(),
+        1
+    );
     let multiple = script.replace(
         "target hp=640 max_hp=640",
         "target hp=10000000 def=0 resist%=0; target hp=20000000",
     );
     let program =
         PreparedSourceScenario::new(&multiple, Default::default(), &Default::default()).unwrap();
-    let mut groups = program.run_batches(42, 103);
-    for seed in 42..145 {
+    let mut groups = program.run_batches(42, 203);
+    for seed in 42..245 {
         let crate::simulation::SourceTrialOutcome::Completed(actual) =
             groups.next().unwrap().unwrap()
         else {
@@ -704,9 +820,27 @@ fn compact_groups_keep_seed_order_across_groups_and_abandon_an_unsafe_companion(
         };
         assert_eq!(actual.seed, seed);
         assert_eq!(actual.damage_by_target.len(), 2);
-        assert_eq!(actual, program.compact_trials(seed, 1).unwrap().unwrap()[0]);
+        assert_eq!(
+            actual,
+            program.compact_trials(seed, &[]).unwrap().unwrap()[0]
+        );
     }
     assert!(groups.next().is_none());
+
+    let mut overflowing = program.run_batches(u64::MAX - 1, 3);
+    for seed in [u64::MAX - 1, u64::MAX] {
+        let crate::simulation::SourceTrialOutcome::Completed(row) =
+            overflowing.next().unwrap().unwrap()
+        else {
+            panic!("expected successful trial")
+        };
+        assert_eq!(row.seed, seed);
+    }
+    assert_eq!(
+        overflowing.next().unwrap().err().as_deref(),
+        Some("seed overflow")
+    );
+    assert!(overflowing.next().is_none());
 }
 
 #[test]

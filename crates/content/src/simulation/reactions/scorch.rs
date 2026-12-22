@@ -138,20 +138,31 @@ pub(super) fn apply_scorch_with_application(
         },
     );
     let target_stacks_needed = if resonance_refresh { stack_cap } else { 1 };
-    apply_status_with_cap(
-        ctx,
-        target_index,
-        snapshot.owner_index,
-        SCORCH_STATUS_ID,
+    static TAGS: std::sync::LazyLock<BTreeSet<String>> = std::sync::LazyLock::new(|| {
         BTreeSet::from([
             crate::characters::packet_semantics::SCORCH_STATUS_TAG.to_owned(),
             crate::characters::packet_semantics::DOT_DAMAGE_TAG.to_owned(),
             "Ability.Player.Buff.Reaction.ZhouAn".to_owned(),
-        ]),
-        SCORCH_DURATION_US,
-        stack_cap,
-        target_stacks_needed,
-    )?;
+        ])
+    });
+    ctx.state
+        .buffs
+        .apply_target_effect(
+            ntesim_core::buffs::dispatch::TargetEffect {
+                id: SCORCH_STATUS_ID,
+                source: REACTION_SOURCE,
+                stacking_scope: BuffStackingScope::Shared,
+                duration_us: SCORCH_DURATION_US,
+                max_stacks: stack_cap,
+                semantic_tags: &TAGS,
+                stat_modifiers: &BTreeMap::new(),
+            },
+            target_index,
+            snapshot.owner_index,
+            ctx.state.mode_clock.relative_us(),
+            target_stacks_needed,
+        )
+        .map_err(|error| format!("reaction status application failed: {error:?}"))?;
     if application == Application::Refresh {
         // Word and Silent Sunset refreshes count without triggering a new switch reaction.
         ctx.state

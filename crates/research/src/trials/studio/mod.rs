@@ -6,12 +6,14 @@ use ntesim_content::simulation::{GameScenarioReport, GameScenarioRequest};
 use ntesim_contracts::{ENGINE_SOURCE_SHA256, ENGINE_VERSION, Quality};
 use std::collections::{BTreeMap, HashSet};
 
+mod columns;
 mod model;
 mod observe;
 mod snapshot;
 mod statistics;
+use columns::{Columns, Row};
 use model::*;
-pub use model::{Aggregate, AggregateMetrics, Observation, ReactionAggregate, Sample};
+pub use model::{Aggregate, AggregateMetrics, Observation, ReactionAggregate, Sample, Values};
 pub use observe::{ObservedTrial, execute_trials, observe, observe_batch};
 use statistics::{CompensatedSum, Statistics, summarize};
 
@@ -19,7 +21,8 @@ pub struct Collector {
     request: GameScenarioRequest,
     combat_setup_sha256: String,
     requested: u64,
-    rows: Vec<Observation>,
+    rows: Vec<Row>,
+    columns: Columns,
     seen: HashSet<u64>,
     bucket_us: u64,
     quality: Quality,
@@ -33,6 +36,7 @@ impl Collector {
         }
         Ok(Self {
             combat_setup_sha256: request.aggregation_setup_sha256()?,
+            columns: Columns::new(request.actors.len()),
             request,
             requested,
             rows: Vec::new(),
@@ -72,10 +76,18 @@ impl Collector {
     }
 
     pub fn add_observation(&mut self, row: Observation) -> Result<(), String> {
-        self.add_observations(vec![row])
+        self.add_chunk([row])
     }
 
     pub fn add_observations(&mut self, rows: Vec<Observation>) -> Result<(), String> {
+        self.add_chunk(rows)
+    }
+
+    fn add_chunk(
+        &mut self,
+        chunk: impl AsRef<[Observation]> + IntoIterator<Item = Observation>,
+    ) -> Result<(), String> {
+        let rows = chunk.as_ref();
         let Some(first) = rows.first() else {
             return Ok(());
         };
@@ -88,11 +100,11 @@ impl Collector {
         } else {
             self.quality.clone()
         };
-        let mut chunk_seeds = HashSet::with_capacity(rows.len());
+        let mut chunk_seeds = HashSet::new();
         let mut target_us = self.bucket_us;
-        for row in &rows {
+        for row in rows {
             let seed = row.sample.seed;
-            if !self.accepts_seed(seed) || !chunk_seeds.insert(seed) {
+            if !self.accepts_seed(seed) || (rows.len() > 1 && !chunk_seeds.insert(seed)) {
                 return Err("observation seed mismatch or limit reached".into());
             }
             if row.quality != expected_quality {
@@ -101,31 +113,28 @@ impl Collector {
             self.validate_observation(row)?;
             target_us = target_us.max(row.bucket_us);
         }
-        self.commit_chunk(rows, expected_quality, target_us);
+
+        // The entire chunk is validated. Only now may we re-bin the prefix
+        // or append metrics that will be visible to subsequent snapshots.
+        if target_us > self.bucket_us {
+            for previous in &mut self.rows {
+                previous.bins.coarsen(self.bucket_us, target_us);
+            }
+        }
+        for mut row in chunk {
+            Self::coarsen(&mut row.bins, row.bucket_us, target_us);
+            self.seen.insert(row.sample.seed);
+            self.rows.push(self.columns.append(self.rows.len(), row));
+        }
+        self.bucket_us = target_us;
+        self.quality = expected_quality;
         Ok(())
     }
 
-    // No earlier row may be re-binned until every new observation has passed.
-    fn commit_chunk(&mut self, rows: Vec<Observation>, quality: Quality, target_us: u64) {
-        let current_us = self.bucket_us;
-        if target_us > current_us {
-            for previous in &mut self.rows {
-                Self::coarsen_observation(previous, target_us);
-            }
-        }
-        for mut row in rows {
-            Self::coarsen_observation(&mut row, target_us);
-            self.seen.insert(row.sample.seed);
-            self.rows.push(row);
-        }
-        self.bucket_us = target_us;
-        self.quality = quality;
-    }
-
-    fn coarsen_observation(row: &mut Observation, target_us: u64) {
-        while row.bucket_us < target_us {
-            merge_damage_bins(&mut row.bins).expect("validated bin sum fits u128");
-            row.bucket_us *= 2;
+    fn coarsen(bins: &mut Vec<u128>, mut width: u64, target_us: u64) {
+        while width < target_us {
+            merge_damage_bins(bins).expect("validated bin sum fits u128");
+            width *= 2;
         }
     }
 

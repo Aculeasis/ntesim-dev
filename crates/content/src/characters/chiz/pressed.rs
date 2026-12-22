@@ -731,7 +731,7 @@ pub(crate) fn exit(
     if ctx.state.actors[owner].hp != 0 {
         return Ok(());
     }
-    ctx.queue.retain(|event| !matches!(&event.data, GameEventData::HitDelivery {actor_index,ability_id,..} if *actor_index == owner && ability_id == ABILITY)
+    ctx.queue.retain_raw(|_, event| !matches!(&event.data, GameEventData::HitDelivery {actor_index,ability_id,..} if *actor_index == owner && ability_id == ABILITY)
         && !matches!(&event.data, GameEventData::Content(crate::callbacks::ContentEvent::Chiz(super::events::Event::PressSettlement {owner:source,..} | super::events::Event::PressPause {owner:source,..} | super::events::Event::HeldPhase {owner:source,..})) if *source == owner));
     if let Some(state) = &mut ctx.state.actors[owner].character.chiz_mut()?.pressed {
         state.actions.clear();
@@ -804,7 +804,7 @@ pub(super) fn input_gate(actor: &ActorRuntime, input: &str) -> Option<u64> {
 }
 
 fn remove_montage(queue: &mut EventQueue, action: &Action) {
-    queue.retain(|event|!matches!(&event.data,GameEventData::HitDelivery {metadata,..} if metadata.binding.energy_group_id.as_ref().is_some_and(|group|action.groups.contains_key(group))));
+    queue.retain_raw(|_, event|!matches!(&event.data,GameEventData::HitDelivery {metadata,..} if metadata.binding.energy_group_id.as_ref().is_some_and(|group|action.groups.contains_key(group))));
 }
 
 fn cancel_active_montage(actor: &ActorRuntime, queue: &mut EventQueue) {

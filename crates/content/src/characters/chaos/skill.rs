@@ -222,11 +222,8 @@ impl crate::characters::OwnerState for Box<State> {
             None
         }
     }
-    fn fractional_resources(
-        &self,
-        _now_us: u64,
-    ) -> Result<crate::characters::FractionalSummaries, String> {
-        super::resources::summary(self).map(crate::characters::state::exact_summaries)
+    fn exact_resource(&self) -> Option<(&'static str, &ntesim_core::kernel::state::ExactPool)> {
+        self.crime.as_ref().map(|pool| ("chaos.crime", pool))
     }
 
     fn advance_skill_marker(

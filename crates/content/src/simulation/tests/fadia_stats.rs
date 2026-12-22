@@ -77,6 +77,10 @@ fn fadia_nova_exact_source_cap_literal_twenty_and_rollback_do_not_heal_or_damage
         stats::nova_end(&mut ctx, 0, 0).unwrap();
         let grants = index.min(5);
         assert_eq!(ctx.state.targets[0].hp_max, 200000 - 20000 * grants);
+        assert_eq!(
+            ctx.state.targets[0].group_damage_limit,
+            100000 - 20000 * grants
+        );
         assert_eq!(ctx.state.actors[0].hp_max, 13500 + 1000 * grants);
         assert_eq!(ctx.state.actors[1].hp_max, 13500 + 1000 * grants);
         assert_eq!(ctx.state.actors[1].hp, 12500);
@@ -86,6 +90,7 @@ fn fadia_nova_exact_source_cap_literal_twenty_and_rollback_do_not_heal_or_damage
     assert_eq!(ctx.state.actors[0].energy.current(), 0);
     stats::leave(&mut ctx, 0).unwrap();
     assert_eq!(ctx.state.targets[0].hp_max, 200000);
+    assert_eq!(ctx.state.targets[0].group_damage_limit, 0);
     assert_eq!(ctx.state.targets[0].hp_current, 100000); // Rollback does not restore lost current HP.
     for actor in &ctx.state.actors {
         assert_eq!(actor.hp_max, 12500);

@@ -30,7 +30,7 @@ impl Action {
             .cancel_window
             .ok_or("Baicang clock requires an admitted producer")?;
         let mut anchors = Vec::new();
-        for event in ctx.queue.iter() {
+        for (impact_us, event) in ctx.queue.raw_iter() {
             let emitted = match &event.data {
                 GameEventData::HitDelivery {
                     actor_index,
@@ -54,7 +54,7 @@ impl Action {
                                 .ok_or("Baicang branch emitter overflow")?,
                         )
                     } else {
-                        Some(window.emitted_at(damage_effect_id, event.time_us)?)
+                        Some(window.emitted_at(damage_effect_id, impact_us)?)
                     }
                 }
                 GameEventData::Content(
@@ -87,8 +87,7 @@ impl Action {
                     offset: emitted_at
                         .checked_sub(ctx.time_us)
                         .ok_or("Baicang emitter before input")?,
-                    travel: event
-                        .time_us
+                    travel: impact_us
                         .checked_sub(emitted_at)
                         .ok_or("Baicang impact before emission")?,
                     emitted_at,

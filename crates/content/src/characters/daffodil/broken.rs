@@ -52,7 +52,7 @@ fn receipt(
     owner: usize,
     end: u64,
     kind: &str,
-) -> GameEventReceipt {
+) -> crate::simulation::PendingEvent {
     GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ReactionOrBreak".into(),

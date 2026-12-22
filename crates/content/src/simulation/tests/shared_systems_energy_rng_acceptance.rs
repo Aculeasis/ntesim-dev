@@ -24,7 +24,7 @@ fn shared_energy_and_rng_continuing_rotation_preserves_streams_and_conservation(
             let key = (
                 grant.recipient_actor_index,
                 grant.source,
-                event.event_kind.clone(),
+                std::sync::Arc::from(event.event_kind.as_str()),
             );
             let (gross, retained, overflow) = grants.entry(key).or_insert((0.0, 0.0, 0.0));
             *gross += grant.gross as f64;

@@ -51,19 +51,23 @@ fn receipts_match_excluding_indices(
     candidate: &serde_json::Map<String, Value>,
 ) -> bool {
     let existing_len = existing.len() - usize::from(existing.contains_key("command_indices"));
-    existing_len == candidate.len() && candidate.iter().all(|(k, v)| existing.get(k) == Some(v))
+    let candidate_len = candidate.len()
+        - usize::from(candidate.contains_key("command_index"))
+        - usize::from(candidate.contains_key("command_indices"));
+    existing_len == candidate_len
+        && existing
+            .iter()
+            .all(|(key, value)| key == "command_indices" || candidate.get(key) == Some(value))
 }
 
 pub(crate) fn push_receipt(
     receipts: &mut Vec<Value>,
-    mut receipt: Value,
+    receipt: std::borrow::Cow<'_, Value>,
     command_index: usize,
 ) -> Result<(), String> {
-    let Some(map) = receipt.as_object_mut() else {
+    let Some(map) = receipt.as_object() else {
         return Err("talent projection receipt must be a JSON object".into());
     };
-    map.remove("command_index");
-    map.remove("command_indices");
     for existing in receipts.iter_mut() {
         let Some(existing_map) = existing.as_object_mut() else {
             continue;
@@ -78,22 +82,37 @@ pub(crate) fn push_receipt(
             return Ok(());
         }
     }
+    let mut receipt = receipt.into_owned();
+    let map = receipt.as_object_mut().expect("checked talent receipt");
+    map.remove("command_index");
     map.insert("command_indices".into(), json!([command_index]));
     receipts.push(receipt);
     Ok(())
 }
 
-/// Scoped to descriptor preparation for one immutable party. Alternate
-/// actions and overrides are projected separately for each input.
-#[derive(Default)]
-pub(super) struct PrimaryLevels(BTreeMap<usize, BTreeMap<String, Value>>);
+/// Eager descriptors and later live variants share the same immutable
+/// party. Populate each slot in validation order to preserve diagnostics.
+pub(super) struct PrimaryLevels(Vec<std::sync::OnceLock<CompiledLevels>>);
+type CompiledLevels = Result<BTreeMap<String, Value>, String>;
+
+impl PrimaryLevels {
+    pub(super) fn new(request: &GameScenarioRequest) -> Self {
+        Self(
+            request
+                .actors
+                .iter()
+                .map(|_| std::sync::OnceLock::new())
+                .collect(),
+        )
+    }
+}
 
 fn compile_primary_levels(
     request: &GameScenarioRequest,
     actor: &GameActorConfig,
     native: &str,
     talents: [u32; 3],
-) -> Result<BTreeMap<String, Value>, String> {
+) -> CompiledLevels {
     let tables = ntesim_data::skill_levels::frozen::tables();
     let progression = ntesim_data::skill_levels::progression(
         &actor.character_id,
@@ -163,12 +182,12 @@ fn compile_primary_levels(
 pub(crate) fn project(
     request: &GameScenarioRequest,
 ) -> Result<Option<(GameScenarioRequest, Vec<Value>)>, String> {
-    project_with_levels(request, &mut PrimaryLevels::default())
+    project_with_levels(request, &PrimaryLevels::new(request))
 }
 
 pub(super) fn project_with_levels(
     request: &GameScenarioRequest,
-    primary: &mut PrimaryLevels,
+    primary: &PrimaryLevels,
 ) -> Result<Option<(GameScenarioRequest, Vec<Value>)>, String> {
     if request.actors.iter().all(|a| a.talent_levels.is_none()) {
         return Ok(None);
@@ -185,12 +204,10 @@ pub(super) fn project_with_levels(
             .strip_prefix("character:")
             .ok_or("canonical talent character ID required")?;
         // Validate every actor even when a descriptor invokes only one.
-        let levels = match primary.0.entry(actor_index) {
-            std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
-            std::collections::btree_map::Entry::Vacant(entry) => {
-                entry.insert(compile_primary_levels(request, actor, native, talents)?)
-            }
-        };
+        let levels = primary.0[actor_index]
+            .get_or_init(|| compile_primary_levels(request, actor, native, talents))
+            .as_ref()
+            .map_err(Clone::clone)?;
         if !request.actions.iter().any(|command| {
             matches!(command, GameActionCommand::InvokeAbility { actor_index: owner, .. } if *owner == actor_index)
         }) {
@@ -277,7 +294,7 @@ pub(super) fn project_with_levels(
     raw_receipts.sort_by_key(|(index, _)| *index);
     let mut receipts = Vec::new();
     for (index, receipt) in raw_receipts {
-        push_receipt(&mut receipts, receipt, index)?;
+        push_receipt(&mut receipts, std::borrow::Cow::Owned(receipt), index)?;
     }
     Ok(Some((projected, receipts)))
 }

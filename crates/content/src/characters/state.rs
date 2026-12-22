@@ -1,10 +1,20 @@
-use crate::registry::traits::CharacterKit;
+use crate::registry::traits::{CharacterKit, EnergyPolicy};
+
+// Most native IDs differ only in their last two bytes. Select candidates
+// by those bytes and still verify the complete ID, including the prefix.
+const fn kit_suffix(id: &str) -> u16 {
+    match id.as_bytes().last_chunk::<2>() {
+        Some(bytes) => u16::from_be_bytes(*bytes),
+        None => 0,
+    }
+}
 
 // One executable binding per owner. Catalog presence alone does not imply a kit.
 macro_rules! roster {
     ($($id:expr => $variant:ident($state:ty), $owner:ident;)+) => {
         $(impl super::$owner::kit::Kit {
             pub(crate) const ID: &'static str = $id;
+            const SUFFIX: u16 = kit_suffix(Self::ID);
         })+
         #[derive(Clone, Debug)]
         pub(crate) enum RuntimeState {
@@ -12,15 +22,17 @@ macro_rules! roster {
             $($variant($state),)+
         }
         pub(crate) fn lookup_kit(character_id: &str) -> Option<&'static dyn CharacterKit> {
-            match character_id {
-                $(super::$owner::kit::Kit::ID => Some(&super::$owner::kit::Kit),)+
+            match kit_suffix(character_id) {
+                $(super::$owner::kit::Kit::SUFFIX if character_id == $id =>
+                    Some(&super::$owner::kit::Kit),)+
                 _ => None,
             }
         }
         impl RuntimeState {
             pub(crate) fn new(character_id: &str) -> Self {
-                match character_id {
-                    $(super::$owner::kit::Kit::ID => Self::$variant(Default::default()),)+
+                match kit_suffix(character_id) {
+                    $(super::$owner::kit::Kit::SUFFIX if character_id == $id =>
+                        Self::$variant(Default::default()),)+
                     _ => Self::Generic,
                 }
             }
@@ -28,6 +40,29 @@ macro_rules! roster {
                 match self {
                     $(Self::$variant(_) => Some(&super::$owner::kit::Kit),)+
                     Self::Generic => None,
+                }
+            }
+            // These queries run for every party member at an event or grant.
+            // Direct dispatch lets all the default implementations fold together.
+            #[inline]
+            pub(crate) fn keeps_buds_running(&self, now: u64) -> bool {
+                match self {
+                    $(Self::$variant(state) => OwnerState::keeps_buds_running(state, now),)+
+                    Self::Generic => false,
+                }
+            }
+            #[inline]
+            pub(crate) fn owner_energy(&self) -> Option<&dyn crate::runtime_api::OwnerEnergy> {
+                match self {
+                    $(Self::$variant(state) => OwnerState::energy(state),)+
+                    Self::Generic => None,
+                }
+            }
+            #[inline]
+            pub(crate) fn accepts_shared_energy(&self) -> bool {
+                match self {
+                    $(Self::$variant(_) => EnergyPolicy::accepts_shared_energy(&super::$owner::kit::Kit),)+
+                    Self::Generic => true,
                 }
             }
             pub(crate) fn owner_state(&self) -> Option<&dyn OwnerState> {
@@ -91,6 +126,22 @@ roster! {
     "character:1046" => Zero(super::zero::awakenings::State), zero;
 }
 
+#[test]
+fn roster_requires_the_complete_identifier() {
+    assert!(lookup_kit("character:1033").is_some());
+    for other in [
+        "",
+        "3",
+        "33",
+        "character:1133",
+        "character:1033\0",
+        "CHARACTER:1033",
+    ] {
+        assert!(lookup_kit(other).is_none());
+        assert!(matches!(RuntimeState::new(other), RuntimeState::Generic));
+    }
+}
+
 impl RuntimeState {
     /// Review every owner for independent RNG, HP reads and damage feedback.
     /// The group verifies positive contact and target HP above half throughout.
@@ -100,11 +151,11 @@ impl RuntimeState {
         targets: usize,
     ) -> bool {
         match self {
-            Self::Generic | Self::Adler(_) | Self::Chiz(_) | Self::Fadia(_) => false,
+            Self::Generic | Self::Adler(_) | Self::Chiz(_) => false,
             // The Exe branch targets minimum HP. With one target and the
             // half-HP guard both targeting and execution are invariant.
             Self::Exe(_) => targets == 1,
-            Self::Iroi(_) | Self::Jiuyuan(_) => !config.awakening.has_effect(2),
+            Self::Iroi(_) => !config.awakening.has_effect(2),
             Self::Akane(_)
             | Self::Aurelia(_)
             | Self::Baicang(_)
@@ -113,9 +164,11 @@ impl RuntimeState {
             | Self::Daffodil(_)
             | Self::Edgar(_)
             | Self::Elyms(_)
+            | Self::Fadia(_)
             | Self::Haniel(_)
             | Self::Hathor(_)
             | Self::Hotori(_)
+            | Self::Jiuyuan(_)
             | Self::Lacrimosa(_)
             | Self::Linko(_)
             | Self::Mint(_)
@@ -388,13 +441,37 @@ pub(crate) type ResourceSummaries =
 pub(crate) type FractionalSummaries =
     std::collections::BTreeMap<String, ntesim_core::kernel::state::ResourcePoolSummary>;
 
-pub(super) fn exact_summaries(
-    pools: std::collections::BTreeMap<String, ntesim_core::kernel::state::ExactPoolSummary>,
-) -> FractionalSummaries {
-    pools
-        .into_iter()
-        .map(|(key, pool)| (key, pool.into()))
-        .collect()
+pub(super) fn write_exact_resource(
+    out: &mut FractionalSummaries,
+    key: &'static str,
+    value: ntesim_core::kernel::state::ExactPoolSummary,
+) {
+    if out.len() == 1
+        && let Some(ntesim_core::kernel::state::ResourcePoolSummary::Exact(current)) =
+            out.get_mut(key)
+    {
+        if **current != value {
+            *std::sync::Arc::make_mut(current) = value;
+        }
+    } else {
+        write_resources(out, [(key, value.into())]);
+    }
+}
+
+// A timeline reuses the same scratch maps for each actor. Update the
+// existing nodes on the common path and replace all keys on a shape change.
+pub(super) fn write_resources<T, const N: usize>(
+    out: &mut std::collections::BTreeMap<String, T>,
+    fields: [(&'static str, T); N],
+) {
+    if out.len() == N && fields.iter().all(|(name, _)| out.contains_key(*name)) {
+        for (name, value) in fields {
+            *out.get_mut(name).expect("checked resource key") = value;
+        }
+    } else {
+        *out =
+            std::collections::BTreeMap::from(fields.map(|(name, value)| (name.to_owned(), value)));
+    }
 }
 
 /// Hooks that only need the owner's typed state, never another actor or the queue.
@@ -446,11 +523,23 @@ pub(crate) trait OwnerState {
     fn blossom_buds(&self) -> Option<crate::registry::BlossomBudPolicy> {
         None
     }
-    fn resources(&self) -> ResourceSummaries {
-        Default::default()
+    fn resources(&self, out: &mut ResourceSummaries) {
+        out.clear();
     }
-    fn fractional_resources(&self, _now_us: u64) -> Result<FractionalSummaries, String> {
-        Ok(Default::default())
+    fn exact_resource(&self) -> Option<(&'static str, &ntesim_core::kernel::state::ExactPool)> {
+        None
+    }
+    fn fractional_resources(
+        &self,
+        _now_us: u64,
+        out: &mut FractionalSummaries,
+    ) -> Result<(), String> {
+        if let Some((name, pool)) = self.exact_resource() {
+            write_exact_resource(out, name, pool.summary()?);
+        } else {
+            out.clear();
+        }
+        Ok(())
     }
     /// During a World-timed suspension, deployment includes the remaining
     /// suspension and the object's unspent lifetime.

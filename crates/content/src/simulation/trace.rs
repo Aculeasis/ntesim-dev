@@ -11,6 +11,11 @@ pub(super) struct BatchGrant {
     pub overflow: u64,
 }
 
+// Producers construct optional fields inline. Only detailed traces allocate
+// them, so an ordinary event pays no space for an unused grant or payload.
+pub(crate) type PendingEvent =
+    GameEventReceipt<super::GameEventPayload, GameEnergyReceipt, super::GameEnergyFanoutReceipt>;
+
 /// Keeps audit events for playback and the energy inputs for compact trials.
 pub struct GameTrace {
     detailed: bool,
@@ -28,23 +33,22 @@ impl GameTrace {
     }
 
     #[inline]
-    fn append(&mut self, event: GameEventReceipt) {
-        // Each detailed receipt carries a large optional payload inline.
-        // Split large doublings in two to limit unused slots without
-        // repeatedly moving the trace when the allocator cannot grow in place.
-        let len = self.events.len();
-        if len >= 4096 && len == self.events.capacity() {
-            let extra = if len.is_power_of_two() {
-                len / 2
-            } else {
-                len.next_power_of_two() - len
-            };
-            self.events.reserve_exact(extra);
-        }
-        self.events.push(event);
+    fn append(&mut self, event: PendingEvent) {
+        self.events.push(GameEventReceipt {
+            time_us: event.time_us,
+            phase: event.phase,
+            event_kind: event.event_kind,
+            active_actor: event.active_actor,
+            hit_index: event.hit_index,
+            from_actor: event.from_actor,
+            to_actor: event.to_actor,
+            energy_change: event.energy_change.map(Box::new),
+            energy_fanout: event.energy_fanout.map(Box::new),
+            data: event.data.map(|payload| Box::new(payload.into_recorded())),
+        });
     }
 
-    pub(crate) fn detail(&mut self, event: impl FnOnce() -> GameEventReceipt) {
+    pub(crate) fn detail(&mut self, event: impl FnOnce() -> PendingEvent) {
         if self.detailed {
             self.append(event());
         }
@@ -52,7 +56,7 @@ impl GameTrace {
 
     pub(crate) fn try_detail(
         &mut self,
-        event: impl FnOnce() -> Result<GameEventReceipt, String>,
+        event: impl FnOnce() -> Result<PendingEvent, String>,
     ) -> Result<(), String> {
         if self.detailed {
             self.append(event()?);
@@ -64,11 +68,13 @@ impl GameTrace {
         self.detailed
     }
 
-    pub(crate) fn extend_details(&mut self, events: Vec<GameEventReceipt>) {
-        self.events.extend(events);
+    pub(crate) fn extend_details(&mut self, events: Vec<PendingEvent>) {
+        for event in events {
+            self.append(event);
+        }
     }
 
-    pub(crate) fn push(&mut self, event: GameEventReceipt) {
+    pub(crate) fn push(&mut self, event: PendingEvent) {
         if self.detailed {
             self.append(event);
         } else if event.energy_fanout.is_some() {
@@ -80,9 +86,8 @@ impl GameTrace {
         }
     }
 
-    pub(super) fn batch_grant(&mut self, kind: Cow<'static, str>, grant: &GameEnergyGrantReceipt) {
-        debug_assert!(!self.detailed);
-        self.grants.push(BatchGrant {
+    fn batch_grant(&mut self, kind: Cow<'static, str>, grant: &GameEnergyGrantReceipt) {
+        self.record_grant(BatchGrant {
             kind,
             recipient_actor_index: grant.recipient_actor_index,
             source: grant.source,
@@ -90,6 +95,11 @@ impl GameTrace {
             retained: grant.retained,
             overflow: grant.overflow,
         });
+    }
+
+    pub(super) fn record_grant(&mut self, grant: BatchGrant) {
+        debug_assert!(!self.detailed);
+        self.grants.push(grant);
     }
 
     pub(super) fn drain_grants(&mut self) -> std::vec::Drain<'_, BatchGrant> {

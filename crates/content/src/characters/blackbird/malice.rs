@@ -1,8 +1,7 @@
 //! Ordinary Malice, separately conserved from integer Charge and Cycle ledgers.
 use crate::runtime_api::{ActorHitContext, CastContext};
 use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest, state::ActorRuntime};
-use ntesim_core::kernel::state::{ExactPool, ExactPoolSummary};
-use std::collections::BTreeMap;
+use ntesim_core::kernel::state::ExactPool;
 
 #[derive(Clone, Debug)]
 pub(crate) struct PendingExtra {
@@ -36,21 +35,6 @@ pub(crate) fn initial_pool(initial: Option<crate::formula::Ratio>) -> Result<Exa
             .transpose()?
             .unwrap_or(ExactFraction::new(0, 1)?),
     )
-}
-
-pub(crate) fn summary(
-    state: &super::skill::State,
-) -> Result<BTreeMap<String, ExactPoolSummary>, String> {
-    state
-        .malice
-        .as_ref()
-        .map(|pool| {
-            Ok(BTreeMap::from([(
-                "blackbird.malice".into(),
-                pool.summary()?,
-            )]))
-        })
-        .unwrap_or_else(|| Ok(BTreeMap::new()))
 }
 
 pub(crate) fn on_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {

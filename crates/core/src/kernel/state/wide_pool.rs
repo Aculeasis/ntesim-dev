@@ -4,8 +4,9 @@ use super::{ExactPool, ExactPoolSummary};
 use crate::combat::exact::ExactFraction;
 use num_bigint::BigInt;
 use num_rational::BigRational;
-use num_traits::Signed;
+use num_traits::{Signed, Zero};
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 const MAX_COMPONENT_BITS: u64 = 4096;
 // The largest 4096-bit integer needs 1234 decimal digits.
@@ -32,6 +33,23 @@ pub fn wide_fraction(value: ExactFraction) -> Result<BigRational, String> {
     ))
 }
 
+// Timeline reads outnumber changes. Cache the checked report representation
+// separately from the ledger, without copying it into speculative states.
+#[derive(Debug, Default, Eq)]
+struct ReportCache(std::sync::OnceLock<ResourcePoolSummary>);
+
+impl PartialEq for ReportCache {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+
+impl Clone for ReportCache {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WidePool {
     capacity: BigRational,
@@ -40,6 +58,7 @@ pub struct WidePool {
     granted: BigRational,
     spent: BigRational,
     overflow: BigRational,
+    report: ReportCache,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -117,13 +136,15 @@ pub struct WidePoolSummary {
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(untagged)]
 pub enum ResourcePoolSummary {
-    Wide(WidePoolSummary),
-    Exact(ExactPoolSummary),
+    // Timeline deltas retain small maps of immutable balances. Keep each
+    // summary out of the tree node and share it with unchanged frames.
+    Wide(Arc<WidePoolSummary>),
+    Exact(Arc<ExactPoolSummary>),
 }
 
 impl From<ExactPoolSummary> for ResourcePoolSummary {
     fn from(value: ExactPoolSummary) -> Self {
-        Self::Exact(value)
+        Self::Exact(Arc::new(value))
     }
 }
 
@@ -149,7 +170,7 @@ impl From<WidePoolSummary> for ResourcePoolSummary {
                 conserved: value.conserved,
             })
         })();
-        small.map_or_else(|| Self::Wide(value), Self::Exact)
+        small.map_or_else(|| Self::Wide(Arc::new(value)), Self::from)
     }
 }
 
@@ -163,6 +184,7 @@ impl WidePool {
             granted: wide_fraction(value.granted)?,
             spent: wide_fraction(value.spent)?,
             overflow: wide_fraction(value.overflow)?,
+            report: ReportCache::default(),
         })
     }
 
@@ -177,11 +199,20 @@ impl WidePool {
     /// Spend the available part of an exact requested amount. Resource owners
     /// decide whether an unpaid remainder may draw a separate credit line.
     pub fn spend_up_to(&mut self, maximum: BigRational) -> Result<BigRational, String> {
-        let actual = checked(maximum)?.min(self.current.clone());
-        let current = checked(&self.current - &actual)?;
+        let maximum = checked(maximum)?;
+        if maximum.is_zero() || self.current.is_zero() {
+            return Ok(BigRational::zero());
+        }
+        let (actual, current) = if maximum >= self.current {
+            (self.current.clone(), BigRational::zero())
+        } else {
+            let current = checked(&self.current - &maximum)?;
+            (maximum, current)
+        };
         let spent = checked(&self.spent + &actual)?;
         self.current = current;
         self.spent = spent;
+        self.report.0.take();
         Ok(actual)
     }
 
@@ -189,16 +220,46 @@ impl WidePool {
     /// A precision-limit failure leaves every ledger field unchanged.
     pub fn grant(&mut self, amount: BigRational) -> Result<(BigRational, BigRational), String> {
         let amount = checked(amount)?;
-        let applied = amount.clone().min(&self.capacity - &self.current);
+        if amount.is_zero() {
+            return Ok((amount, BigRational::zero()));
+        }
+        let granted = checked(&self.granted + &amount)?;
+        if !self.initial.is_zero() {
+            checked(&self.initial + &granted)?;
+        }
+        // Most compounding gains fit. Avoid subtracting the balance from
+        // capacity and normalizing two more rationals for a zero excess.
+        if self.current == self.capacity {
+            self.overflow = checked(&self.overflow + &amount)?;
+            self.granted = granted;
+            self.report.0.take();
+            return Ok((BigRational::zero(), amount));
+        }
+        let next = &self.current + &amount;
+        if next <= self.capacity {
+            self.current = checked(next)?;
+            self.granted = granted;
+            self.report.0.take();
+            return Ok((amount, BigRational::zero()));
+        }
+        let applied = &self.capacity - &self.current;
         let excess = checked(&amount - &applied)?;
-        let current = checked(&self.current + &applied)?;
-        let granted = checked(&self.granted + amount)?;
-        checked(&self.initial + &granted)?;
         let overflow = checked(&self.overflow + &excess)?;
-        self.current = current;
+        self.current.clone_from(&self.capacity);
         self.granted = granted;
         self.overflow = overflow;
+        self.report.0.take();
         Ok((applied, excess))
+    }
+
+    /// Reuse the same conservation check and string conversion between
+    /// mutations, including when a balance is too wide for numeric JSON.
+    pub fn resource_summary(&self) -> Result<&ResourcePoolSummary, String> {
+        if let Some(summary) = self.report.0.get() {
+            return Ok(summary);
+        }
+        let summary = self.summary()?.into();
+        Ok(self.report.0.get_or_init(|| summary))
     }
 
     pub fn summary(&self) -> Result<WidePoolSummary, String> {
@@ -327,6 +388,61 @@ mod tests {
             serde_json::to_value(ResourcePoolSummary::from(pool.summary().unwrap())).unwrap(),
             serde_json::to_value(small.summary().unwrap()).unwrap()
         );
+    }
+
+    #[test]
+    fn report_cache_tracks_spends_grants_and_capped_overflow_independently_on_clones() {
+        let mut pool = WidePool::from_exact(&ExactPool::new(f(100, 1), f(20, 1)).unwrap()).unwrap();
+        let initial = pool.resource_summary().unwrap().clone();
+        let copy = pool.clone();
+        assert_eq!(copy, pool);
+        let check = |pool: &WidePool| {
+            assert_eq!(
+                pool.resource_summary().unwrap(),
+                &ResourcePoolSummary::from(pool.summary().unwrap())
+            );
+        };
+        pool.grant(wide_fraction(f(8, 3)).unwrap()).unwrap();
+        check(&pool);
+        pool.spend_up_to(wide_fraction(f(2, 1)).unwrap()).unwrap();
+        check(&pool);
+        pool.grant(wide_fraction(f(100, 1)).unwrap()).unwrap();
+        check(&pool);
+        pool.grant(wide_fraction(f(1, 1)).unwrap()).unwrap();
+        check(&pool);
+        assert_eq!(copy.resource_summary().unwrap(), &initial);
+    }
+
+    #[test]
+    fn previously_reported_balances_survive_promotion_to_wide_and_further_grants() {
+        let mut pool = WidePool::from_exact(&ExactPool::new(f(100, 1), f(20, 1)).unwrap()).unwrap();
+        let first = pool.resource_summary().unwrap().clone();
+        let first_wire = serde_json::to_value(&first).unwrap();
+        let tiny = BigRational::new(BigInt::from(1), BigInt::from(1) << 130);
+        pool.grant(tiny.clone()).unwrap();
+        let second = pool.resource_summary().unwrap().clone();
+        let second_wire = serde_json::to_value(&second).unwrap();
+        pool.grant(tiny).unwrap();
+        assert!(matches!(first, ResourcePoolSummary::Exact(_)));
+        assert!(matches!(second, ResourcePoolSummary::Wide(_)));
+        assert_ne!(&second, pool.resource_summary().unwrap());
+        assert_eq!(serde_json::to_value(first).unwrap(), first_wire);
+        assert_eq!(serde_json::to_value(second).unwrap(), second_wire);
+    }
+
+    #[test]
+    fn full_wallet_keeps_overflow_and_checks_the_initial_plus_granted_limit() {
+        let mut pool = WidePool::from_exact(&ExactPool::new(f(1, 1), f(1, 1)).unwrap()).unwrap();
+        let before = pool.clone();
+        let largest = BigRational::from_integer((BigInt::from(1) << MAX_COMPONENT_BITS) - 1);
+        assert!(pool.grant(largest).is_err());
+        assert_eq!(pool, before);
+        let amount = wide_fraction(f(7, 3)).unwrap();
+        assert_eq!(
+            pool.grant(amount.clone()).unwrap(),
+            (BigRational::zero(), amount)
+        );
+        assert!(pool.summary().unwrap().conserved);
     }
 
     #[test]

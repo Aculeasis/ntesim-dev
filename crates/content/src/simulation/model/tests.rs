@@ -1,6 +1,29 @@
 use super::*;
 
 #[test]
+fn recorded_event_payload_keeps_the_exact_wire_format_and_rejects_unknown_fields() {
+    let wire = r#"{"ability_id":"test","stacks":2,"exact_amount":"7/4","wide_basis":"340282366920938463463374607431768211457/3"}"#;
+    let pending: GameEventPayload = serde_json::from_str(wire).unwrap();
+    let recorded = pending.into_recorded();
+    assert_eq!(serde_json::to_string(&recorded).unwrap(), wire);
+    assert_eq!(
+        serde_json::from_str::<RecordedEventPayload>(wire).unwrap(),
+        recorded
+    );
+    assert_eq!(
+        serde_json::to_string(&RecordedEventPayload::default()).unwrap(),
+        "{}"
+    );
+    for invalid in [
+        r#"{"unknown":5}"#,
+        r#"{"exact_amount":"1/0"}"#,
+        r#"{"wide_basis":"01/7"}"#,
+    ] {
+        assert!(serde_json::from_str::<RecordedEventPayload>(invalid).is_err());
+    }
+}
+
+#[test]
 fn invoke_commands_default_to_atk_scaling() {
     let action: GameActionCommand = serde_json::from_value(serde_json::json!({
         "kind": "invoke_ability",

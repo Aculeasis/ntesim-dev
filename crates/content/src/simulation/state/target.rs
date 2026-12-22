@@ -9,6 +9,9 @@ pub(crate) struct TargetRuntime {
     pub(crate) base_defense: Option<u64>,
     pub(crate) is_boss: bool,
     pub(crate) hp_current: u64,
+    /// Exclusive damage limit for shared trials, including temporary HP caps.
+    /// A zero bound forces independent trials for HP-dependent transfers.
+    pub(crate) group_damage_limit: u64,
     pub(crate) hp_max: u64,
     pub(crate) defense: u64,
     pub(crate) resistance: Ratio,

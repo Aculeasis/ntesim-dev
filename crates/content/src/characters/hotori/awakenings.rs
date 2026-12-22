@@ -79,18 +79,22 @@ pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFract
 
 pub(crate) fn recipient_modifiers(
     ctx: &RecipientContext<'_>,
-    mut value: HitModifiers,
-) -> Result<HitModifiers, String> {
+    value: &mut HitModifiers,
+) -> Result<(), String> {
     // Individual node Effect5: DT_JinEffectFigure.json Jin_lv5_SingleDamUp = 0.15.
     if ctx.source_config.awakening.has_effect(5) && ctx.target_count == 1 {
-        value = value.add_damage(PARAMETERS.a5_single_target_damage_bonus)?;
+        value.damage_bonus = value
+            .damage_bonus
+            .add(PARAMETERS.a5_single_target_damage_bonus)?;
     }
     // Milestone resonance_6 (Jin_lvExtra_AtkUp): activates at 6 total awakenings,
     // granting 0.30 of each recipient's own base ATK to the team.
     if ctx.source_config.awakening.has_resonance_6() {
-        value = value.add_atk_percent(PARAMETERS.resonance_team_atk_percent)?;
+        value.atk_percent = value
+            .atk_percent
+            .add(PARAMETERS.resonance_team_atk_percent)?;
     }
-    Ok(value)
+    Ok(())
 }
 
 impl crate::characters::OwnerState for State {
@@ -104,11 +108,14 @@ impl crate::characters::OwnerState for State {
     fn fractional_resources(
         &self,
         now_us: u64,
-    ) -> Result<crate::characters::FractionalSummaries, String> {
-        Ok(std::collections::BTreeMap::from([(
-            "hotori.timepiece".into(),
-            self.timepiece.summary(now_us)?.into(),
-        )]))
+        out: &mut crate::characters::FractionalSummaries,
+    ) -> Result<(), String> {
+        crate::characters::state::write_exact_resource(
+            out,
+            "hotori.timepiece",
+            self.timepiece.summary(now_us)?,
+        );
+        Ok(())
     }
     fn keeps_buds_running(&self, now: u64) -> bool {
         self.timepiece.breakthrough >= 2 && self.timepiece.mode_active(now)

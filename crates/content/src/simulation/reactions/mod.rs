@@ -346,7 +346,18 @@ impl ReactionRuntime {
         }
     }
 
-    const SCORCH_STREAMS: [&str; 4] = ["scorch:0", "scorch:1", "scorch:2", "scorch:3"];
+    const SCORCH_STREAMS: [(&str, u64); 4] = [
+        ("scorch:0", 54),
+        ("scorch:1", 55),
+        ("scorch:2", 56),
+        ("scorch:3", 57),
+    ];
+
+    pub(super) fn scorch_selector(slot: usize) -> Option<u64> {
+        Self::SCORCH_STREAMS
+            .get(slot)
+            .map(|&(_, selector)| selector)
+    }
 
     fn reaction_rng(&mut self) -> Result<&mut crate::rng::Rng, String> {
         if self.rng.is_none() {
@@ -354,8 +365,7 @@ impl ReactionRuntime {
                 self.seed,
                 Self::SCORCH_STREAMS
                     .into_iter()
-                    .enumerate()
-                    .map(|(slot, name)| (name.to_owned(), 54 + slot as u64))
+                    .map(|(name, selector)| (name.to_owned(), selector))
                     .chain([(crate::characters::adler::temperance::RNG_STREAM.into(), 58)])
                     .collect(),
             )?);
@@ -369,7 +379,7 @@ impl ReactionRuntime {
         record_detail: bool,
     ) -> Result<(bool, Option<crate::rng::Sample>), String> {
         let rng = self.reaction_rng()?;
-        let stream = *Self::SCORCH_STREAMS
+        let (stream, _) = *Self::SCORCH_STREAMS
             .get(owner_index)
             .ok_or("invalid Scorch owner")?;
         if record_detail {
@@ -903,19 +913,6 @@ pub(super) fn apply_status(
     tags: BTreeSet<String>,
     duration_us: u64,
 ) -> Result<(), String> {
-    apply_status_with_cap(ctx, target_index, owner_index, id, tags, duration_us, 1, 1)
-}
-
-pub(super) fn apply_status_with_cap(
-    ctx: &mut EventContext<'_>,
-    target_index: usize,
-    owner_index: usize,
-    id: &str,
-    tags: BTreeSet<String>,
-    duration_us: u64,
-    stack_cap: u32,
-    stacks: u32,
-) -> Result<(), String> {
     ctx.state
         .buffs
         .apply_reset_stacks(
@@ -928,13 +925,13 @@ pub(super) fn apply_status_with_cap(
                 duration_us: Some(duration_us),
                 stat_modifiers: BTreeMap::new(),
                 semantic_tags: tags,
-                max_stacks: stack_cap,
+                max_stacks: 1,
                 refresh_policy: RefreshPolicy::Reset,
                 decay_policy: DecayPolicy::AllAtOnce,
             },
             owner_index,
             ctx.state.mode_clock.relative_us(),
-            stacks,
+            1,
         )
         .map_err(|error| format!("reaction status application failed: {error:?}"))
 }

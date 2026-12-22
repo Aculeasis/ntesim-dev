@@ -171,7 +171,7 @@ impl HitDetails {
             autonomous_event_index: hit.autonomous_event_index,
             control_applications: detail.control_applications,
             switch_origin: hit.switch_origin.clone(),
-            break_contribution: detail.break_contribution,
+            break_contribution: detail.break_contribution.map(Box::new),
             command_index: hit.command_index,
             time_us: hit.time_us,
             actor_index: hit.actor_index,

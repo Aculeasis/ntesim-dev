@@ -1,23 +1,9 @@
 use super::*;
 
-// Both maps are ordered. Most trials visit the same sources, so walk the
-// matching prefix once and look up only the remaining, possibly sparse keys.
-fn fill_columns<'a, K: Ord, V, C>(
-    columns: &mut BTreeMap<&'a K, C>,
-    row: &'a BTreeMap<K, V>,
-    mut empty: impl FnMut() -> C,
-    mut write: impl FnMut(&mut C, &V),
-) {
-    let mut entries = row.iter().peekable();
-    for (&key, column) in columns.iter_mut() {
-        let Some((_, value)) = entries.next_if(|&(candidate, _)| candidate == key) else {
-            break;
-        };
-        write(column, value);
-    }
-    for (key, value) in entries {
-        write(columns.entry(key).or_insert_with(&mut empty), value);
-    }
+fn dense_stats(buf: &mut Vec<f64>, values: &[f64]) -> Statistics {
+    buf.clear();
+    buf.extend_from_slice(values);
+    summarize(buf)
 }
 
 impl Collector {
@@ -61,7 +47,7 @@ impl Collector {
         Ok(groups.into_values().collect())
     }
 
-    fn stats_into(&self, buf: &mut Vec<f64>, get: impl Fn(&Observation) -> f64) -> Statistics {
+    fn stats_into(&self, buf: &mut Vec<f64>, get: impl Fn(&Row) -> f64) -> Statistics {
         buf.clear();
         buf.extend(self.rows.iter().map(get));
         summarize(buf)
@@ -72,7 +58,7 @@ impl Collector {
         buf: &mut Vec<f64>,
         has_rel: bool,
         has_abs: bool,
-        damage: impl Fn(usize, &Observation) -> f64,
+        damage: impl Fn(usize, &Row) -> f64,
     ) -> ntesim_contracts::TimeBasisPair<Statistics> {
         let mut rates = |seconds: fn(&Sample) -> f64| {
             buf.clear();
@@ -115,44 +101,46 @@ impl Collector {
             .iter()
             .enumerate()
             .map(|(i, actor)| {
-                let mut action_cols: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
-                let mut action_damage: BTreeMap<&str, CompensatedSum> = BTreeMap::new();
-                for (row_idx, row) in self.rows.iter().enumerate() {
-                    for (k, &v) in &row.actions[i] {
-                        action_cols.entry(k.as_str()).or_insert_with(|| vec![0.; n])[row_idx] = v;
-                    }
-                    for (kind, &amount) in &row.action_damage[i] {
-                        action_damage.entry(kind.as_str()).or_default().add(amount);
-                    }
-                }
+                let columns = &self.columns.actors[i];
+                let damage = &columns.metrics["damage"];
+                let field_stats = |buf: &mut Vec<f64>,
+                                   basis: fn(
+                    ntesim_contracts::TimeBasisPair<u64>,
+                ) -> Option<u64>| {
+                    buf.clear();
+                    buf.extend(
+                        columns
+                            .field
+                            .iter()
+                            .map(|&times| basis(times).expect("validated field time") as f64 / 1e6),
+                    );
+                    summarize(buf)
+                };
                 Actor {
                     slot: actor.slot,
                     character_id: actor.character_id.clone(),
-                    dps: self.rate_stats_into(
-                        buf,
-                        has_rel,
-                        has_abs,
-                        |_, row| row.actors[i]["damage"],
-                    ),
+                    dps: self.rate_stats_into(buf, has_rel, has_abs, |index, _| damage[index]),
                     field: ntesim_contracts::TimeBasisPair {
-                        relative: Some(self.stats_into(buf, |row| {
-                            row.field_times[i].relative.unwrap() as f64 / 1e6
-                        })),
-                        absolute: Some(self.stats_into(buf, |row| {
-                            row.field_times[i].absolute.unwrap() as f64 / 1e6
-                        })),
+                        relative: Some(field_stats(buf, |times| times.relative)),
+                        absolute: Some(field_stats(buf, |times| times.absolute)),
                     },
-                    metrics: ACTOR_METRICS
-                        .into_iter()
-                        .map(|key| (key.into(), self.stats_into(buf, |row| row.actors[i][key])))
+                    metrics: columns
+                        .metrics
+                        .iter()
+                        .map(|(&key, values)| (key.into(), dense_stats(buf, values)))
                         .collect(),
-                    actions: action_cols
-                        .into_iter()
-                        .map(|(key, mut vals)| (key.to_string(), summarize(&mut vals)))
+                    actions: columns
+                        .actions
+                        .iter()
+                        .map(|(key, values)| {
+                            values.expand(buf, n, |&count| count);
+                            (key.to_string(), summarize(buf))
+                        })
                         .collect(),
-                    action_damage: action_damage
-                        .into_iter()
-                        .map(|(kind, sum)| (kind.to_owned(), sum.total() / n as f64))
+                    action_damage: columns
+                        .action_damage
+                        .iter()
+                        .map(|(kind, sum)| (kind.clone(), sum.total() / n as f64))
                         .collect(),
                 }
             })
@@ -166,59 +154,44 @@ impl Collector {
         has_abs: bool,
     ) -> (Vec<Source>, Vec<Energy>) {
         let n = self.rows.len();
-        let mut source_cols: BTreeMap<&(usize, String, String), (Vec<f64>, Vec<f64>)> =
-            BTreeMap::new();
-        let mut energy_cols: BTreeMap<
-            &(usize, ntesim_content::simulation::GameEnergySource, String),
-            (Vec<f64>, Vec<f64>, Vec<f64>),
-        > = BTreeMap::new();
-        for (row_idx, row) in self.rows.iter().enumerate() {
-            fill_columns(
-                &mut source_cols,
-                &row.sources,
-                || (vec![0.; n], vec![0.; n]),
-                |entry, &(dmg, hits)| {
-                    entry.0[row_idx] = dmg;
-                    entry.1[row_idx] = hits;
-                },
-            );
-            fill_columns(
-                &mut energy_cols,
-                &row.energy,
-                || (vec![0.; n], vec![0.; n], vec![0.; n]),
-                |entry, &(en, eff, ov)| {
-                    entry.0[row_idx] = en;
-                    entry.1[row_idx] = eff;
-                    entry.2[row_idx] = ov;
-                },
-            );
-        }
-
-        let mut sources: Vec<_> = source_cols
-            .into_iter()
-            .map(|(key, (mut dmg_vals, mut hits_vals))| {
-                let dps = self.rate_stats_into(buf, has_rel, has_abs, |i, _| dmg_vals[i]);
+        let mut damage = Vec::with_capacity(n);
+        let mut sources: Vec<_> = self
+            .columns
+            .sources
+            .iter()
+            .map(|(key, values)| {
+                values.expand(&mut damage, n, |v| v.0);
+                let dps = self.rate_stats_into(buf, has_rel, has_abs, |i, _| damage[i]);
+                values.expand(buf, n, |v| v.1);
                 Source {
                     actor_index: key.0,
-                    ability_id: key.1.clone(),
-                    effect_id: key.2.clone(),
-                    damage: summarize(&mut dmg_vals),
+                    ability_id: key.1.to_string(),
+                    effect_id: key.2.to_string(),
+                    damage: summarize(&mut damage),
                     dps,
-                    hits: summarize(&mut hits_vals),
+                    hits: summarize(buf),
                 }
             })
             .collect();
         sources.sort_by(|a, b| b.damage.mean.total_cmp(&a.damage.mean));
 
-        let energy_sources = energy_cols
-            .into_iter()
-            .map(|(key, (mut en_vals, mut eff_vals, mut ov_vals))| Energy {
-                actor_index: key.0,
-                source: key.1,
-                kind: key.2.clone(),
-                energy: summarize(&mut en_vals),
-                effective: summarize(&mut eff_vals),
-                overflow: summarize(&mut ov_vals),
+        let energy_sources = self
+            .columns
+            .energy
+            .iter()
+            .map(|(key, values)| {
+                let mut stats = |metric: fn(&(f64, f64, f64)) -> f64| {
+                    values.expand(buf, n, metric);
+                    summarize(buf)
+                };
+                Energy {
+                    actor_index: key.0,
+                    source: key.1,
+                    kind: key.2.to_string(),
+                    energy: stats(|v| v.0),
+                    effective: stats(|v| v.1),
+                    overflow: stats(|v| v.2),
+                }
             })
             .collect();
 
@@ -244,10 +217,10 @@ impl Collector {
                 let width = width_us as f64 / 1e6;
                 buf.clear();
                 for (row, total) in self.rows.iter().zip(&mut cumulative) {
-                    let mut amount = row.bins.get(i).copied().unwrap_or(0);
+                    let mut amount = row.bins.amount(i);
                     // Only the last displayed interval includes its right edge.
                     if i + 1 == count {
-                        amount += row.bins.get(count).copied().unwrap_or(0);
+                        amount += row.bins.amount(count);
                     }
                     *total += amount;
                     buf.push(amount as f64 / width);
@@ -288,19 +261,24 @@ impl Collector {
             absolute_duration: self.stats_into(&mut buf, |row| row.sample.absolute_seconds()),
             hits: self.stats_into(&mut buf, |row| row.sample.hits),
             events: self.stats_into(&mut buf, |row| row.sample.events),
-            gross_healing: self.stats_into(&mut buf, |row| row.support["gross_healing"]),
-            healing: self.stats_into(&mut buf, |row| row.support["healing"]),
-            excess_healing: self.stats_into(&mut buf, |row| row.support["excess_healing"]),
-            shield_absorbed: self.stats_into(&mut buf, |row| row.support["shield_absorbed"]),
+            gross_healing: dense_stats(&mut buf, &self.columns.support["gross_healing"]),
+            healing: dense_stats(&mut buf, &self.columns.support["healing"]),
+            excess_healing: dense_stats(&mut buf, &self.columns.support["excess_healing"]),
+            shield_absorbed: dense_stats(&mut buf, &self.columns.support["shield_absorbed"]),
         };
         let available = available_reactions(&self.request);
         let mut reactions: Vec<_> = available
             .into_iter()
             .map(|name| {
-                let stats = self.stats_into(&mut buf, |row| {
-                    row.reactions.get(&name).copied().unwrap_or(0) as f64
-                });
-                ReactionAggregate { name, stats }
+                self.columns
+                    .reactions
+                    .get(&name)
+                    .unwrap_or(&Default::default())
+                    .expand(&mut buf, n, |&count| f64::from(count));
+                ReactionAggregate {
+                    name,
+                    stats: summarize(&mut buf),
+                }
             })
             .collect();
         reactions.sort_by(|a, b| {

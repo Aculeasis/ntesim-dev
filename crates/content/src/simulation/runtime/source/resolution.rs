@@ -82,6 +82,7 @@ pub(super) fn normalize(command: &mut GameActionCommand, actor: usize) -> Result
 }
 
 pub(super) struct ActionCache {
+    primary: crate::simulation::talents::PrimaryLevels,
     descriptor_ids: Vec<std::collections::BTreeMap<String, usize>>,
     entries: std::sync::RwLock<ntesim_core::fast_hash::FastHashMap<ActionCacheKey, CachedAction>>,
 }
@@ -92,12 +93,17 @@ impl ActionCache {
         limits: &ExecutionLimits,
         required_actions: &std::collections::BTreeSet<(usize, &str)>,
         max_actions: usize,
-        mut primary: crate::simulation::talents::PrimaryLevels,
+        primary: crate::simulation::talents::PrimaryLevels,
     ) -> Self {
         let mut initial_cache = ntesim_core::fast_hash::FastHashMap::default();
         let mut descriptor_ids = Vec::with_capacity(config.actors.len());
         let initial_state = (!required_actions.is_empty()).then(|| {
-            crate::simulation::state::GameSimulatorState::new_with_seed(request, request.seed, true)
+            crate::simulation::state::GameSimulatorState::new_with_seed(
+                request,
+                request.seed,
+                true,
+                None,
+            )
         });
         for (actor_index, actor) in config.actors.iter().enumerate() {
             let mut ids = std::collections::BTreeMap::new();
@@ -130,12 +136,13 @@ impl ActionCache {
                 }
                 let params = actions::Parameters::default();
                 let key = ActionCacheKey::new(actor_index, descriptor_id, command, &params);
-                let resolution = compute(request, limits, &key.command, &params, &mut primary);
+                let resolution = compute(request, limits, &key.command, &params, &primary);
                 initial_cache.insert(key, resolution.map(std::sync::Arc::new));
             }
             descriptor_ids.push(ids);
         }
         Self {
+            primary,
             descriptor_ids,
             entries: std::sync::RwLock::new(initial_cache),
         }
@@ -165,7 +172,7 @@ impl ActionCache {
             &program.limits,
             &key.command,
             params,
-            &mut Default::default(),
+            &self.primary,
         )
         .map(std::sync::Arc::new);
         let mut cache = self
@@ -183,7 +190,7 @@ fn compute(
     limits: &ExecutionLimits,
     command: &GameActionCommand,
     params: &actions::Parameters,
-    primary: &mut crate::simulation::talents::PrimaryLevels,
+    primary: &crate::simulation::talents::PrimaryLevels,
 ) -> Result<ResolvedActionDescriptor, String> {
     #[cfg(feature = "performance-diagnostics")]
     let _span = crate::performance::Span::new("source.compute_descriptor");

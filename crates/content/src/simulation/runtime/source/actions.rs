@@ -383,7 +383,7 @@ impl Trial<'_> {
             for receipt in &resolved.talent_receipts {
                 crate::simulation::talents::push_receipt(
                     &mut self.talents,
-                    receipt.clone(),
+                    std::borrow::Cow::Borrowed(receipt),
                     index,
                 )?;
             }

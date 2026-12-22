@@ -90,7 +90,7 @@ pub struct PreparedSourceScenario {
     request: GameScenarioRequest,
     source_limits: CompileLimits,
     limits: ExecutionLimits,
-    damage_bonuses: std::sync::Arc<[crate::simulation::hit::PreparedDamageBonuses]>,
+    party: crate::simulation::state::PreparedParty,
     action_cache: resolution::ActionCache,
 }
 
@@ -132,12 +132,12 @@ impl PreparedSourceScenario {
             crate::simulation::GameActionAdmissionOrder::AfterSettledEvents;
         request.action_timing = crate::simulation::GameActionTiming::Source;
         let required_actions = actions::validate_actions(&config)?;
-        let mut primary = crate::simulation::talents::PrimaryLevels::default();
+        let primary = crate::simulation::talents::PrimaryLevels::new(&request);
         {
             #[cfg(feature = "performance-diagnostics")]
             let _span = crate::performance::Span::new("source.talent_projection");
             if let Some((projected, _)) =
-                crate::simulation::talents::project_with_levels(&request, &mut primary)
+                crate::simulation::talents::project_with_levels(&request, &primary)
                     .map_err(|message| failure(message, loc))?
             {
                 request = projected;
@@ -157,11 +157,7 @@ impl PreparedSourceScenario {
             source_limits.max_actions,
             primary,
         );
-        let damage_bonuses = request
-            .actors
-            .iter()
-            .map(crate::simulation::hit::PreparedDamageBonuses::new)
-            .collect();
+        let party = crate::simulation::state::PreparedParty::new(&request);
         let program_sha256 = crate::dsl::editing::report_source_sha256(source, script)
             .map_err(|message| failure(message, loc))?;
         request
@@ -174,7 +170,7 @@ impl PreparedSourceScenario {
             request,
             source_limits,
             limits: *limits,
-            damage_bonuses,
+            party,
             action_cache,
         })
     }
@@ -292,9 +288,9 @@ impl PreparedSourceScenario {
 
     /// Summarize a successful trial and rerun failed seeds for inspection.
     pub fn run_batch(&self, seed: u64) -> Result<super::SourceTrialOutcome, String> {
-        if let Some(mut rows) = self.compact_trials(seed, 1)? {
+        if let Some(mut rows) = self.compact_group(seed, &[])? {
             return Ok(super::SourceTrialOutcome::Completed(
-                rows.pop().expect("single trial"),
+                rows.next().expect("single trial")?,
             ));
         }
         Ok(super::SourceTrialOutcome::Failed(Box::new(
@@ -310,31 +306,66 @@ impl PreparedSourceScenario {
         first_seed: u64,
         count: u64,
     ) -> impl Iterator<Item = Result<super::SourceTrialOutcome, String>> + '_ {
-        const GROUP_SIZE: usize = 50;
+        const GROUP_SIZE: usize = 200;
         (0..count).step_by(GROUP_SIZE).flat_map(move |start| {
             let len = (count - start).min(GROUP_SIZE as u64);
-            let mut rows = first_seed
-                .checked_add(start)
-                .filter(|_| len > 1)
-                .and_then(|seed| self.compact_trials(seed, len).ok().flatten())
-                .unwrap_or_default()
-                .into_iter();
+            let seeds = (start..start + len)
+                .map(|offset| first_seed.checked_add(offset))
+                .collect::<Option<Vec<_>>>()
+                .unwrap_or_default();
+            let mut groups = self.grouped_rows(seeds);
             (start..start + len).map(move |offset| {
-                if let Some(row) = rows.next() {
+                let seed = first_seed.checked_add(offset).ok_or("seed overflow")?;
+                if let Some(group) = groups
+                    .iter_mut()
+                    .find(|group| group.next_seed() == Some(seed))
+                    && let Some(Ok(row)) = group.next()
+                {
                     return Ok(super::SourceTrialOutcome::Completed(row));
                 }
-                self.run_batch(first_seed.checked_add(offset).ok_or("seed overflow")?)
+                self.run_batch(seed)
             })
         })
     }
 
+    // Silent Garden may split the group by Arc selections. Retry unmatched
+    // seeds together while sharing pays off, then leave any gaps to run_batch.
+    fn grouped_rows(&self, mut pending: Vec<u64>) -> Vec<super::batch::TrialRows> {
+        let mut groups = Vec::new();
+        while let [seed, companions @ ..] = pending.as_slice()
+            && !companions.is_empty()
+            && let Ok(Some(group)) = self.compact_group(*seed, companions)
+        {
+            let done = group.len() == pending.len() || group.len() <= 1;
+            if !done {
+                pending.retain(|&seed| !group.contains(seed));
+            }
+            groups.push(group);
+            if done {
+                break;
+            }
+        }
+        groups
+    }
+
+    #[cfg(test)]
     fn compact_trials(
         &self,
         seed: u64,
-        count: u64,
+        companions: &[u64],
     ) -> Result<Option<Vec<super::CompletedSourceTrial>>, String> {
+        self.compact_group(seed, companions)?
+            .map(Iterator::collect)
+            .transpose()
+    }
+
+    fn compact_group(
+        &self,
+        seed: u64,
+        companions: &[u64],
+    ) -> Result<Option<super::batch::TrialRows>, String> {
         let (mut trial, _) =
-            self.execute_trial(seed, None, Recording::Batch, count, |_| Ok(false))?;
+            self.execute_trial(seed, None, Recording::Batch, companions, |_| Ok(false))?;
         if trial.diagnostic.is_some() {
             return Ok(None);
         }
@@ -352,13 +383,15 @@ impl PreparedSourceScenario {
         resume: Option<&SourceCheckpoint>,
         cancel: impl FnMut(SourceBoundary) -> Result<bool, String>,
     ) -> Result<SourceControlReport, String> {
-        let (trial, checkpoint) = self.execute_trial(seed, resume, Recording::Sample, 1, cancel)?;
+        let (trial, checkpoint) =
+            self.execute_trial(seed, resume, Recording::Sample, &[], cancel)?;
         self.finish_sample(seed, trial, checkpoint)
     }
 
     /// Regenerate only the selected replay seed. Ordinary samples never collect factors.
     pub fn inspect_damage(&self, seed: u64) -> Result<crate::simulation::DamageInspection, String> {
-        let (mut trial, _) = self.execute_trial(seed, None, Recording::Damage, 1, |_| Ok(false))?;
+        let (mut trial, _) =
+            self.execute_trial(seed, None, Recording::Damage, &[], |_| Ok(false))?;
         let calculations = trial
             .execution
             .hit_receipts
@@ -410,10 +443,12 @@ impl PreparedSourceScenario {
         seed: u64,
         resume: Option<&SourceCheckpoint>,
         recording: Recording,
-        count: u64,
+        companions: &[u64],
         mut cancel: impl FnMut(SourceBoundary) -> Result<bool, String>,
     ) -> Result<(Trial<'_>, Option<SourceCheckpoint>), String> {
-        self.execute_trial_with_hook(seed, resume, recording, count, &mut cancel, |_, _| Ok(()))
+        self.execute_trial_with_hook(seed, resume, recording, companions, &mut cancel, |_, _| {
+            Ok(())
+        })
     }
 
     fn execute_trial_with_hook(
@@ -421,7 +456,7 @@ impl PreparedSourceScenario {
         seed: u64,
         resume: Option<&SourceCheckpoint>,
         recording: Recording,
-        count: u64,
+        companions: &[u64],
         mut cancel: impl FnMut(SourceBoundary) -> Result<bool, String>,
         mut before_input: impl FnMut(&mut Trial<'_>, &Occurrence<'_>) -> Result<(), String>,
     ) -> Result<(Trial<'_>, Option<SourceCheckpoint>), String> {
@@ -455,16 +490,21 @@ impl PreparedSourceScenario {
                 .map(|(_, loc)| loc.clone())
                 .collect()
         };
-        let mut execution =
-            PreparedExecution::new_with_timeline_option(&request, seed, &[], &[], record_timeline)?;
-        execution.state.damage_bonuses = Some(self.damage_bonuses.clone());
+        let mut execution = PreparedExecution::new_with_timeline_option(
+            &request,
+            seed,
+            &[],
+            &[],
+            record_timeline,
+            Some(&self.party),
+        )?;
         if matches!(recording, Recording::Damage) {
             execution.hit_receipts.calculations = Some(Vec::new());
         }
         execution.live_source = true;
-        if count > 1 && !self.config.has_stochastic_hurt() {
+        if !companions.is_empty() && !self.config.has_stochastic_hurt() {
             execution.hit_receipts.group =
-                super::TrialGroup::start(&request, &execution.state, count)?;
+                super::TrialGroup::start(&request, &execution.state, companions)?;
         }
         let mut trial = Trial {
             program: self,

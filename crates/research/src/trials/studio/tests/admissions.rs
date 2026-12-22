@@ -136,7 +136,7 @@ fn controls_utilities_and_cancelled_contacts_count_only_admitted_actions() {
         }
         let counts: Values = expected
             .into_iter()
-            .map(|(key, value)| (key.to_owned(), value))
+            .map(|(key, value)| (key.into(), value))
             .collect();
         assert_eq!(row.actions[0], counts);
         assert_eq!(

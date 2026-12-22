@@ -7,8 +7,7 @@ pub(crate) mod skill;
 pub(crate) mod timing;
 
 use crate::simulation::ExactFraction;
-use ntesim_core::kernel::state::{ExactPool, ExactPoolSummary};
-use std::collections::BTreeMap;
+use ntesim_core::kernel::state::ExactPool;
 
 pub(crate) const CHARACTER_ID: &str = "character:1076";
 
@@ -60,16 +59,6 @@ pub(crate) fn initialize(
         u8::try_from(tier).map_err(|_| "Shinku breakthrough tier exceeds the modeled range")?;
     state.fading_reason = Some(initial_fading_reason()?);
     Ok(())
-}
-
-pub(crate) fn resource_summaries(
-    state: &awakenings::State,
-) -> Result<BTreeMap<String, ExactPoolSummary>, String> {
-    let mut summaries = BTreeMap::new();
-    if let Some(pool) = &state.fading_reason {
-        summaries.insert("shinku.fading_reason".into(), pool.summary()?);
-    }
-    Ok(summaries)
 }
 
 pub(crate) const CINEMATIC_RELEASE: super::cinematics::Release =

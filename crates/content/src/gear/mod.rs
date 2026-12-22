@@ -1,3 +1,4 @@
+pub(crate) use crate::sets::fireflies::write_stacks as write_fireflies_stacks;
 pub(crate) mod arc;
 pub(crate) mod break_intensity;
 mod buff_tracking;
@@ -8,9 +9,7 @@ pub(crate) mod source_stats;
 mod state;
 pub(crate) mod validation;
 
-pub(crate) use buff_tracking::{
-    active_stacks, post_expire_gear_buffs, pre_expire_gear_buffs, stacks,
-};
+pub(crate) use buff_tracking::{active_stacks, post_expire_gear_buffs, pre_expire_gear_buffs};
 pub(crate) use charge_efficiency::validate_multiplier as validate_charge_multiplier;
 pub use config::GearProcConfig;
 pub(crate) use dispatch::{
@@ -21,7 +20,7 @@ pub(crate) use dispatch::{
     on_target_defeated, on_team_hit, schedule_cast_buff,
 };
 pub(crate) use state::{
-    RuntimeState, initialize, initialize_runtime, proc_rng_receipts, take_proc_selection_receipts,
-    validate_rng_selectors,
+    PreparedGear, RuntimeState, initialize, initialize_runtime, proc_rng_receipts,
+    take_proc_selection_receipts, validate_rng_selectors,
 };
 pub(crate) use validation::{validate_action_deadlines, validate_config};

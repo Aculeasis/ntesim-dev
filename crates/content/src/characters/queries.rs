@@ -29,11 +29,15 @@ impl crate::simulation::state::GameSimulatorState {
             RuntimeState::Iroi(_) => {
                 super::iroi::awakenings::general_modifiers(config, actor, value)
             }
-            RuntimeState::Jiuyuan(_) => {
-                let counts =
-                    crate::simulation::state::owned_status_counts(&self.buffs, &self.targets, slot);
-                super::jiuyuan::awakenings::general_modifiers(config, &counts, value)
-            }
+            RuntimeState::Jiuyuan(_) => super::jiuyuan::awakenings::general_modifiers(
+                config,
+                |id| {
+                    crate::simulation::state::owned_status_ids(&self.buffs, &self.targets, slot)
+                        .filter(|&status| status == id)
+                        .count()
+                },
+                value,
+            ),
             RuntimeState::Linko(_) => super::linko::awakenings::general_modifiers(config, value),
             RuntimeState::Nanally(_) => {
                 super::nanally::awakenings::general_modifiers(config, value)

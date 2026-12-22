@@ -155,21 +155,33 @@ fn drive_team_hit(
     (state, trace.into_events())
 }
 
-#[test]
-pub(crate) fn team_anima_hit_grants_one_stack_to_each_living_wearer_including_off_field() {
-    let (req, packet) = team_hit_fixture();
-    // source is the teammate (actor 1), not the wearer
-    let (state, trace) = drive_team_hit(&req, &packet, 1, 5_000_000, |_| {});
-    // the off-field wearer admits exactly one stack; the teammate admits none
+fn assert_one_off_field_stack(state: &crate::simulation::state::GameSimulatorState) {
     assert_eq!(crate::sets::fireflies::stack_count(&state.buffs, 0), 1);
     assert_eq!(crate::sets::fireflies::stack_count(&state.buffs, 1), 0);
-    let stacks = crate::sets::fireflies::stacks(&state.buffs, 0).unwrap();
+    let mut stacks = Vec::new();
+    assert_eq!(
+        crate::sets::fireflies::write_stacks(&state.buffs, 0, &mut stacks).unwrap(),
+        1
+    );
     assert_eq!(stacks.len(), 1);
     assert_eq!(stacks[0].expires_at_us, 15_000_000);
     assert_eq!(
         stacks[0].crit_damage_bonus,
         crate::simulation::ExactFraction::new(2, 25).unwrap()
     );
+    assert_eq!(
+        crate::sets::fireflies::write_stacks(&state.buffs, 1, &mut stacks).unwrap(),
+        0
+    );
+    assert!(stacks.is_empty());
+}
+
+#[test]
+pub(crate) fn team_anima_hit_grants_one_stack_to_each_living_wearer_including_off_field() {
+    let (req, packet) = team_hit_fixture();
+    // source is the teammate (actor 1), not the wearer
+    let (state, trace) = drive_team_hit(&req, &packet, 1, 5_000_000, |_| {});
+    assert_one_off_field_stack(&state);
     // the stack feeds the crit_damage_bonus modifier key summed into the CRIT DMG zone
     // even while the wearer is not the active actor
     let living: BTreeSet<usize> = [0, 1].into_iter().collect();
@@ -242,14 +254,5 @@ fn multi_dummy_fixture(
 pub(crate) fn team_anima_hit_admits_connected_hits_on_each_dummy() {
     let (req, packet) = multi_dummy_fixture(3);
     let (state, _) = drive_team_hit(&req, &packet, 1, 5_000_000, |_| {});
-    // the off-field wearer admits exactly one stack; the teammate admits none
-    assert_eq!(crate::sets::fireflies::stack_count(&state.buffs, 0), 1);
-    assert_eq!(crate::sets::fireflies::stack_count(&state.buffs, 1), 0);
-    let stacks = crate::sets::fireflies::stacks(&state.buffs, 0).unwrap();
-    assert_eq!(stacks.len(), 1);
-    assert_eq!(stacks[0].expires_at_us, 15_000_000);
-    assert_eq!(
-        stacks[0].crit_damage_bonus,
-        crate::simulation::ExactFraction::new(2, 25).unwrap()
-    );
+    assert_one_off_field_stack(&state);
 }

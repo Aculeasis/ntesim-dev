@@ -610,18 +610,9 @@ pub(crate) fn interrupt(
         .clock
         .as_ref()
         .and_then(|c| c.active.as_ref().map(|a| a.command).or(c.input_command));
-    let before = ctx
-        .queue
-        .iter()
-        .filter(|e| matches!(e.data, GameEventData::HitDelivery { .. }))
-        .count();
+    let before = ctx.queue.hit_delivery_count();
     stop(actor, ctx.queue, now, ctx.state.combat_stamina.as_mut())?;
-    receipt.cancelled_hit_deliveries = before
-        - ctx
-            .queue
-            .iter()
-            .filter(|e| matches!(e.data, GameEventData::HitDelivery { .. }))
-            .count();
+    receipt.cancelled_hit_deliveries = before - ctx.queue.hit_delivery_count();
     actor.locked_until_us = now;
     let state = actor.character.mint_mut()?;
     state.normal_stage = 0;

@@ -163,7 +163,7 @@ pub fn run(
         let seed = request.experiment.seeds[index % request.experiment.seeds.len()];
         let (row, events) = run_trial(&programs[candidate], seed, &request.experiment);
         checkpoint.events_charged += events;
-        let bytes = encode(&row)?.len();
+        let bytes = receipt_bytes(&row)?;
         if checkpoint.retained_receipt_bytes + bytes > request.experiment.max_receipt_bytes {
             halt_diagnostic = Some("retained receipt budget exhausted".into());
             // Work was consumed, but this trial cannot become part of the retained prefix.

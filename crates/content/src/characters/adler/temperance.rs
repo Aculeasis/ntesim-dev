@@ -1,6 +1,6 @@
-use crate::simulation::state::{ActorRuntime, TimedBuffDeclaration, apply_timed_buff};
-use crate::simulation::{ExactFraction, GameScenarioRequest};
-use ntesim_core::buffs::dispatch::{BuffManager, BuffRecipient, BuffStackingScope};
+use crate::simulation::state::ActorRuntime;
+use crate::{formula::Ratio, simulation::GameScenarioRequest};
+use ntesim_core::buffs::dispatch::{BuffManager, BuffStackingScope, TargetEffect};
 use std::collections::BTreeMap;
 
 pub(crate) const RNG_STREAM: &str = "adler.temperance";
@@ -62,39 +62,59 @@ fn apply(
     now_us: u64,
     outcome: u64,
 ) -> Result<&'static str, String> {
-    let tenth = ExactFraction::new(1, 10)?;
-    let modifiers = match outcome {
-        0 => BTreeMap::from([("atk_percent_reduction".into(), ExactFraction::new(1, 5)?)]),
-        1 => [
-            "PHYSICAL",
-            "MENTAL",
-            "ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS",
-            "ECharacterElementType::CHARACTER_ELEMENT_TYPE_NATURE",
-            "ECharacterElementType::CHARACTER_ELEMENT_TYPE_INCANTATION",
-            "ECharacterElementType::CHARACTER_ELEMENT_TYPE_CHAOS",
-            "ECharacterElementType::CHARACTER_ELEMENT_TYPE_PSYCHE",
-            "ECharacterElementType::CHARACTER_ELEMENT_TYPE_LAKSHANA",
-        ]
-        .into_iter()
-        .map(|channel| (format!("resistance_reduction:{channel}"), tenth))
-        .collect(),
-        2 => BTreeMap::from([("incoming_break_efficiency".into(), tenth)]),
-        _ => return Err("invalid Adler Temperance outcome".into()),
-    };
-    let id = OUTCOMES[outcome as usize];
-    apply_timed_buff(
-        buffs,
-        TimedBuffDeclaration::reset(
-            id,
-            SOURCE,
-            BuffRecipient::SpecificTarget(target.into()),
-            DURATION_US,
-            BuffStackingScope::PerSource,
-            modifiers,
-        ),
-        owner,
-        now_us,
-    )?;
+    // Refreshes can reuse all eight resistance channels without rebuilding
+    // either the channel names or their modifier maps on each Scorch.
+    static MODIFIERS: std::sync::LazyLock<[BTreeMap<String, Ratio>; 3]> =
+        std::sync::LazyLock::new(|| {
+            let tenth = Ratio {
+                numerator: 1,
+                denominator: 10,
+            };
+            [
+                BTreeMap::from([(
+                    "atk_percent_reduction".into(),
+                    Ratio {
+                        numerator: 1,
+                        denominator: 5,
+                    },
+                )]),
+                [
+                    "PHYSICAL",
+                    "MENTAL",
+                    "ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS",
+                    "ECharacterElementType::CHARACTER_ELEMENT_TYPE_NATURE",
+                    "ECharacterElementType::CHARACTER_ELEMENT_TYPE_INCANTATION",
+                    "ECharacterElementType::CHARACTER_ELEMENT_TYPE_CHAOS",
+                    "ECharacterElementType::CHARACTER_ELEMENT_TYPE_PSYCHE",
+                    "ECharacterElementType::CHARACTER_ELEMENT_TYPE_LAKSHANA",
+                ]
+                .into_iter()
+                .map(|channel| (format!("resistance_reduction:{channel}"), tenth))
+                .collect(),
+                BTreeMap::from([("incoming_break_efficiency".into(), tenth)]),
+            ]
+        });
+    let outcome = usize::try_from(outcome).map_err(|_| "invalid Adler Temperance outcome")?;
+    let id = *OUTCOMES
+        .get(outcome)
+        .ok_or("invalid Adler Temperance outcome")?;
+    buffs
+        .apply_target_effect(
+            TargetEffect {
+                id,
+                source: SOURCE,
+                stacking_scope: BuffStackingScope::PerSource,
+                duration_us: DURATION_US,
+                max_stacks: 1,
+                semantic_tags: &Default::default(),
+                stat_modifiers: &MODIFIERS[outcome],
+            },
+            target,
+            owner,
+            now_us,
+            1,
+        )
+        .map_err(|error| format!("buff application failed: {error:?}"))?;
     Ok(id)
 }
 

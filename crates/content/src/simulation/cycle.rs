@@ -151,7 +151,7 @@ pub(super) fn on_packet(
     }
     let config = &ctx.request.actors[actor_index];
     let Some(raw) = crate::registry::packet_cycle_grant(
-        config,
+        &ctx.state.actors[actor_index],
         &metadata.packet.damage_effect_id,
         group,
         resource_multiplier,

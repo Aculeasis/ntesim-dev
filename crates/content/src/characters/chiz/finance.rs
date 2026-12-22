@@ -90,7 +90,7 @@ fn arm(
             clock.source_alive = false;
         }
         if clock.next_due_us.take().is_some() {
-            queue.retain(|event| !matches!(&event.data,GameEventData::Content(crate::callbacks::ContentEvent::Chiz(super::events::Event::Interest {owner:source,..})) if *source==owner));
+            queue.retain_raw(|_, event| !matches!(&event.data,GameEventData::Content(crate::callbacks::ContentEvent::Chiz(super::events::Event::Interest {owner:source,..})) if *source==owner));
         }
         return Ok(());
     }

@@ -26,13 +26,14 @@ pub struct Sample {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
-struct Stream {
+pub struct Stream {
     sequence: u64,
     state: u64,
     draws: u64,
 }
 
 impl Stream {
+    #[inline]
     fn word(&mut self) -> u32 {
         let old = self.state;
         self.state = old
@@ -42,7 +43,12 @@ impl Stream {
         shifted.rotate_right((old >> 59) as u32)
     }
 
-    fn new(seed: u64, sequence: u64) -> Self {
+    /// One explicitly selected stream for callers that already index by
+    /// owner, such as the lanes of a compact trial group.
+    pub fn new(seed: u64, sequence: u64) -> Result<Self, String> {
+        if sequence > u64::MAX >> 1 {
+            return Err("RNG sequence selector exceeds 63 bits".into());
+        }
         let mut stream = Self {
             sequence,
             state: 0,
@@ -51,7 +57,34 @@ impl Stream {
         stream.word();
         stream.state = stream.state.wrapping_add(seed);
         stream.word();
-        stream
+        Ok(stream)
+    }
+
+    #[inline]
+    pub fn uniform_value(&mut self, bound: u64) -> Result<u64, String> {
+        check_bound(bound)?;
+        self.sample(bound, MAX_ATTEMPTS, |_, _| {})
+    }
+
+    #[inline]
+    fn sample(
+        &mut self,
+        bound: u64,
+        limit: usize,
+        mut observe: impl FnMut(u64, u32),
+    ) -> Result<u64, String> {
+        let mut candidate = self.clone();
+        let threshold = WORD_RANGE % bound;
+        for _ in 0..limit {
+            let (index, value) = candidate.next_word()?;
+            let word = u64::from(value);
+            observe(index, value);
+            if word >= threshold {
+                *self = candidate;
+                return Ok(word % bound);
+            }
+        }
+        Err("RNG rejection attempt limit exceeded".into())
     }
 
     fn draw(&mut self, name: &str) -> Result<Draw, String> {
@@ -63,6 +96,7 @@ impl Stream {
         })
     }
 
+    #[inline]
     fn next_word(&mut self) -> Result<(u64, u32), String> {
         let next = self
             .draws
@@ -73,6 +107,14 @@ impl Stream {
         self.draws = next;
         Ok((index, value))
     }
+}
+
+#[inline]
+fn check_bound(bound: u64) -> Result<(), String> {
+    if !(1..=WORD_RANGE).contains(&bound) {
+        return Err("RNG bound must be in 1..=2^32".into());
+    }
+    Ok(())
 }
 
 /// Explicit sequence selectors avoid implicit stream allocation by call order.
@@ -92,13 +134,11 @@ impl Rng {
             if name.is_empty() {
                 return Err("RNG stream name is empty".into());
             }
-            if sequence > u64::MAX >> 1 {
-                return Err("RNG sequence selector exceeds 63 bits".into());
-            }
+            let stream = Stream::new(seed, sequence)?;
             if !seen.insert(sequence) {
                 return Err("RNG sequence selector is reused".into());
             }
-            streams.insert(name, Stream::new(seed, sequence));
+            streams.insert(name, stream);
         }
         Ok(Self {
             version: VERSION,
@@ -154,24 +194,11 @@ impl Rng {
         name: &str,
         bound: u64,
         limit: usize,
-        mut observe: impl FnMut(u64, u32),
+        observe: impl FnMut(u64, u32),
     ) -> Result<u64, String> {
-        if !(1..=WORD_RANGE).contains(&bound) {
-            return Err("RNG bound must be in 1..=2^32".into());
-        }
+        check_bound(bound)?;
         let original = self.streams.get_mut(name).ok_or("unknown RNG stream")?;
-        let mut candidate = original.clone();
-        let threshold = WORD_RANGE % bound;
-        for _ in 0..limit {
-            let (index, value) = candidate.next_word()?;
-            let word = u64::from(value);
-            observe(index, value);
-            if word >= threshold {
-                *original = candidate;
-                return Ok(word % bound);
-            }
-        }
-        Err("RNG rejection attempt limit exceeded".into())
+        original.sample(bound, limit, observe)
     }
 }
 

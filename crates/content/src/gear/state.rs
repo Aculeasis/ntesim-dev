@@ -1,10 +1,27 @@
 use super::config::GearProcConfig;
+use std::sync::{Arc, OnceLock};
+
+/// A prepared party has fixed equipment and elements. Lazy projections keep
+/// unsupported parameters dormant until the first input or hit that uses them.
+#[derive(Debug, Default)]
+pub(crate) struct PreparedGear {
+    pub(super) damage_effects: Box<[super::dispatch::DamageEffect]>,
+    arc_projection: OnceLock<Result<super::arc::Arc, String>>,
+    pub(super) atk_percent_projection: OnceLock<super::source_stats::AtkPercent>,
+}
+
+impl PreparedGear {
+    pub(crate) fn new(config: &crate::simulation::GameActorConfig) -> Arc<Self> {
+        Arc::new(Self {
+            damage_effects: super::dispatch::damage_effects(config),
+            ..Default::default()
+        })
+    }
+}
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct RuntimeState {
-    pub(super) damage_effects: std::sync::Arc<[super::dispatch::DamageEffect]>,
-    arc_projection: std::sync::OnceLock<Result<super::arc::Arc, String>>,
-    pub(super) atk_percent_projection: std::sync::OnceLock<super::source_stats::AtkPercent>,
+    pub(super) prepared: Arc<PreparedGear>,
     pub(crate) good_boy: crate::weapons::good_boy::State,
     pub(crate) noros: crate::weapons::noros::State,
     pub(crate) oraora: crate::weapons::oraora::State,
@@ -31,12 +48,21 @@ pub(crate) struct RuntimeState {
 }
 
 impl RuntimeState {
+    /// A failed speculative draw drops the companion seed. Its ordinary
+    /// execution will report an error if the same failure is reached there.
+    pub(crate) fn matches_group_selections(&self, seed: u64, slot: usize) -> bool {
+        self.jingmotingyuan
+            .as_ref()
+            .is_none_or(|garden| garden.matches_selections(seed, slot).unwrap_or(false))
+    }
+
     /// Equipment configuration is fixed for this actor throughout the run.
     pub(crate) fn projected_arc(
         &self,
         config: &crate::simulation::GameActorConfig,
     ) -> Result<super::arc::Arc, String> {
-        self.arc_projection
+        self.prepared
+            .arc_projection
             .get_or_init(|| super::arc::Arc::project(config))
             .clone()
     }
@@ -47,9 +73,12 @@ pub(crate) fn initialize_runtime(
     actor_index: usize,
     seed: u64,
     record_detail: bool,
+    prepared: Option<&Arc<PreparedGear>>,
 ) -> Result<RuntimeState, String> {
     let mut runtime = RuntimeState {
-        damage_effects: super::dispatch::damage_effects(config),
+        prepared: prepared
+            .cloned()
+            .unwrap_or_else(|| PreparedGear::new(config)),
         ..Default::default()
     };
     if config

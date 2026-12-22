@@ -75,15 +75,12 @@ impl super::super::finance::State {
 
     pub(super) fn revalue(&mut self, price: i16) -> Result<u128, String> {
         let market = self.market.as_mut().ok_or("Chiz settlement lacks market")?;
-        let before = market.wallet.current().clone();
+        let change = market.wallet.current()
+            * wide_fraction(ExactFraction::new(price.unsigned_abs().into(), 100)?)?;
         if price >= 0 {
-            market
-                .wallet
-                .grant(&before * wide_fraction(ExactFraction::new(price as u128, 100)?)?)?;
+            market.wallet.grant(change)?;
         } else {
-            market.wallet.spend_up_to(
-                &before * wide_fraction(ExactFraction::new(price.unsigned_abs().into(), 100)?)?,
-            )?;
+            market.wallet.spend_up_to(change)?;
         }
         market
             .wallet

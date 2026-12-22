@@ -98,6 +98,30 @@ fn bounded_sampling_records_rejections_and_full_word_range() {
 }
 
 #[test]
+fn indexed_stream_preserves_named_draws_rejections_and_invalid_bounds() {
+    let mut audited = golden();
+    let mut indexed = Stream::new(42, 54).unwrap();
+    assert!(Stream::new(42, 1 << 63).is_err());
+    for bound in [
+        0,
+        (1 << 31) + 1,
+        (1 << 31) + 1,
+        WORD_RANGE + 1,
+        2,
+        97,
+        WORD_RANGE,
+    ] {
+        assert_eq!(
+            indexed.uniform_value(bound),
+            audited
+                .uniform("critical", bound)
+                .map(|sample| sample.value)
+        );
+        assert_eq!(indexed, audited.streams["critical"]);
+    }
+}
+
+#[test]
 fn counter_overflow_and_attempt_limit_roll_back_all_tentative_draws() {
     let mut rng = golden();
     rng.streams.get_mut("critical").unwrap().draws = u64::MAX;

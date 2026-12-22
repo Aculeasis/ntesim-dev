@@ -110,7 +110,7 @@ impl SwitchSubstitution for SheepSupport {
         command_index: usize,
         old_actor: usize,
         target_actor_index: usize,
-    ) -> Result<(ReactionResult, GameEventReceipt), String> {
+    ) -> Result<(ReactionResult, crate::simulation::PendingEvent), String> {
         let Self {
             lamb_type,
             is_cosmos,

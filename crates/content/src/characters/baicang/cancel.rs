@@ -93,10 +93,10 @@ impl Window {
 }
 
 pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
-    let packet_owned = ctx
+    let packet = ctx
         .queue
-        .iter()
-        .filter_map(|event| match &event.data {
+        .raw_iter()
+        .filter_map(|(time_us, event)| match &event.data {
             GameEventData::HitDelivery {
                 command_index,
                 actor_index,
@@ -107,13 +107,12 @@ pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
                 && *actor_index == ctx.actor_index
                 && *target_index == ctx.target_index =>
             {
-                Some((event.time_us, event.seq, damage_effect_id.clone()))
+                Some((time_us, event.seq, damage_effect_id.as_str()))
             }
             _ => None,
         })
         .min_by_key(|(time, seq, _)| (*time, *seq))
         .map(|(_, _, packet)| packet);
-    let packet = packet_owned.as_deref();
     let hold = ctx
         .request
         .hold_inputs

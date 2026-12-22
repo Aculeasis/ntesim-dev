@@ -45,6 +45,8 @@ impl AbilityTimingOverrides {
 pub(crate) struct GameSimulatorState {
     pub(crate) record_detail: bool,
     pub(crate) healing_receipts: Vec<crate::simulation::GameHealingReceipt>,
+    /// Alternate base amounts for a contiguous set of heals in this event.
+    pub(crate) companion_heals: Vec<(std::ops::Range<usize>, Vec<ExactFraction>)>,
     pub(crate) seed: u64,
     pub(crate) damage_bonuses: Option<Arc<[crate::simulation::hit::PreparedDamageBonuses]>>,
     pub(crate) origins: crate::simulation::origin::Origins,
@@ -81,6 +83,32 @@ pub(crate) struct GameSimulatorState {
     pub(crate) reactions: crate::simulation::reactions::ReactionRuntime,
     #[cfg(test)]
     pub(crate) active_actor_energy_gain_observations: usize,
+}
+
+/// Shared by trials of the same compiled source. Mutable combat state,
+/// including RNG streams for equipment, is initialized per seed below.
+pub(crate) struct PreparedParty {
+    gear: Vec<Arc<crate::gear::PreparedGear>>,
+    damage_bonuses: Arc<[crate::simulation::hit::PreparedDamageBonuses]>,
+    three_elements: Result<bool, String>,
+}
+
+impl PreparedParty {
+    pub(crate) fn new(request: &GameScenarioRequest) -> Self {
+        Self {
+            gear: request
+                .actors
+                .iter()
+                .map(crate::gear::PreparedGear::new)
+                .collect(),
+            damage_bonuses: request
+                .actors
+                .iter()
+                .map(crate::simulation::hit::PreparedDamageBonuses::new)
+                .collect(),
+            three_elements: crate::gear::source_stats::team_has_three_elements(request),
+        }
+    }
 }
 
 impl GameSimulatorState {
@@ -173,14 +201,16 @@ impl GameSimulatorState {
 impl GameSimulatorState {
     #[cfg(test)]
     pub(crate) fn new(request: &GameScenarioRequest) -> Self {
-        Self::new_with_seed(request, request.seed, true)
+        Self::new_with_seed(request, request.seed, true, None)
     }
 
     pub(crate) fn new_with_seed(
         request: &GameScenarioRequest,
         seed: u64,
         record_detail: bool,
+        party: Option<&PreparedParty>,
     ) -> Self {
+        let observes_vitals = crate::registry::observes_vitals(request);
         let mut actors = Vec::with_capacity(request.actors.len());
         for a in &request.actors {
             let (hp_max_base, hp_max_static_bonus) = super::actor::initial_hp_projection(a)
@@ -195,7 +225,7 @@ impl GameSimulatorState {
                     (a.initial_energy, a.energy_capacity)
                 };
             actors.push(ActorRuntime {
-                combat_hp_losses: crate::registry::observes_vitals(request).then(Vec::new),
+                combat_hp_losses: observes_vitals.then(Vec::new),
                 aiming: false,
                 hp: a.initial_hp,
                 hp_max: a.initial_hp_max,
@@ -224,8 +254,14 @@ impl GameSimulatorState {
                 character: crate::characters::RuntimeState::new(&a.character_id),
                 // Report unsupported elements only when a grant needs them.
                 element: ntesim_data::character::definition(&a.character_id).map(|row| row.element),
-                equipment: crate::gear::initialize_runtime(a, actors.len(), seed, record_detail)
-                    .expect("validated equipment runtime initialization must succeed"),
+                equipment: crate::gear::initialize_runtime(
+                    a,
+                    actors.len(),
+                    seed,
+                    record_detail,
+                    party.map(|p| &p.gear[actors.len()]),
+                )
+                .expect("validated equipment runtime initialization must succeed"),
                 initial_energy: ordinary_energy,
                 packet_energy_groups: Default::default(),
                 single_support_contact: None,
@@ -254,6 +290,7 @@ impl GameSimulatorState {
                 base_defense: t.base_defense,
                 is_boss: t.is_boss,
                 hp_current: t.hp_current,
+                group_damage_limit: t.hp_current.saturating_sub(t.hp_max / 2),
                 hp_max: t.hp_max,
                 defense: t.defense,
                 resistance: t.resistance,
@@ -281,8 +318,9 @@ impl GameSimulatorState {
         Self {
             record_detail,
             healing_receipts: Vec::new(),
+            companion_heals: Vec::new(),
             seed,
-            damage_bonuses: None,
+            damage_bonuses: party.map(|p| p.damage_bonuses.clone()),
             origins: crate::simulation::origin::Origins::default(),
             input_receipts: Vec::new(),
             evidence_catalog: Default::default(),
@@ -300,7 +338,10 @@ impl GameSimulatorState {
             replay_clocks: Default::default(),
             timer_bindings: Default::default(),
             active_actor_index: request.active_actor_index,
-            team_has_three_elements: crate::gear::source_stats::team_has_three_elements(request),
+            team_has_three_elements: party.map_or_else(
+                || crate::gear::source_stats::team_has_three_elements(request),
+                |p| p.three_elements.clone(),
+            ),
             actors,
             targets,
             hits_settled: 0,

@@ -93,22 +93,25 @@ impl crate::characters::OwnerState for State {
     fn reset_chain_effects(&mut self) {
         self.riposte_ready = false;
     }
-    fn resources(&self) -> crate::characters::ResourceSummaries {
-        std::collections::BTreeMap::from([
-            (
-                "daffodil.resonance".into(),
-                ntesim_core::kernel::state::Pool::new(u64::from(self.resonance_stacks), 2)
-                    .expect("Daffodil Resonance is capped at two"),
-            ),
-            (
-                "daffodil.phantom_step_charges".into(),
-                ntesim_core::kernel::state::Pool::new(
-                    u64::from(self.phantom.charges),
-                    u64::from(super::phantom::CHARGE_CAP),
-                )
-                .expect("Daffodil Phantom Step charges are capped at two"),
-            ),
-        ])
+    fn resources(&self, out: &mut crate::characters::ResourceSummaries) {
+        crate::characters::state::write_resources(
+            out,
+            [
+                (
+                    "daffodil.resonance",
+                    ntesim_core::kernel::state::Pool::new(u64::from(self.resonance_stacks), 2)
+                        .expect("Daffodil Resonance is capped at two"),
+                ),
+                (
+                    "daffodil.phantom_step_charges",
+                    ntesim_core::kernel::state::Pool::new(
+                        u64::from(self.phantom.charges),
+                        u64::from(super::phantom::CHARGE_CAP),
+                    )
+                    .expect("Daffodil Phantom Step charges are capped at two"),
+                ),
+            ],
+        );
     }
 
     fn pause_owner_timers(

@@ -1,17 +1,16 @@
-//! Adjacent compact trials can share the live scheduler while control flow,
-//! resources and contact predicates are identical. Only crit draws, damage
-//! and remaining target HP may vary. Every lane starts from the same request.
+//! Compact trials within a chunk can share the live scheduler while control flow,
+//! resources and contact predicates are identical. Only crit draws, damage,
+//! target HP and excess healing may vary. Every lane starts from the same request.
 //! No trace or mutable state survives the group.
-use super::{CompletedSourceTrial, DamageTotals, GameScenarioRequest, SettledHit, SourceIds};
+use super::{DamageTotals, GameScenarioRequest, SettledHit};
 use crate::simulation::{
     ExactFraction, hit_history::DamageRoll, reactions::ReactionRuntime, state::GameSimulatorState,
 };
 
-struct Lane {
-    seed: u64,
-    rng: Option<crate::rng::Rng>,
-    reactions: ReactionRuntime,
-    totals: DamageTotals,
+pub(super) struct Lane {
+    pub(super) column: usize,
+    pub(super) seed: u64,
+    pub(super) healing: [f64; 3],
 }
 
 pub(in crate::simulation) struct TrialGroup {
@@ -19,8 +18,8 @@ pub(in crate::simulation) struct TrialGroup {
     // packet can read its parent before receipts are reduced to totals.
     event_damage: Vec<u64>,
     first_hit: usize,
-    streams: Vec<String>,
-    damage_limits: Vec<u128>,
+    actor_streams: Vec<Vec<crate::rng::Stream>>,
+    scorch_streams: Vec<Vec<crate::rng::Stream>>,
     lanes: Vec<Lane>,
 }
 
@@ -28,9 +27,9 @@ impl TrialGroup {
     pub(in crate::simulation::runtime) fn start(
         request: &GameScenarioRequest,
         state: &GameSimulatorState,
-        count: u64,
+        companions: &[u64],
     ) -> Result<Option<Box<Self>>, String> {
-        if count <= 1
+        if companions.is_empty()
             || !state
                 .actors
                 .iter()
@@ -47,40 +46,43 @@ impl TrialGroup {
         {
             return Ok(None);
         }
-        // HP only decreases. Above half HP no target dies, no settlement
-        // clips damage, and all admitted low-HP conditions stay false.
-        let Some(damage_limits) = request
-            .targets
-            .iter()
-            .map(|t| t.hp_current.checked_sub(t.hp_max / 2 + 1).map(u128::from))
-            .collect::<Option<Vec<_>>>()
-        else {
+        if request.targets.iter().any(|t| t.hp_current <= t.hp_max / 2) {
             return Ok(None);
+        }
+        let mut actor_streams = Vec::with_capacity(request.actors.len());
+        let mut scorch_streams = Vec::with_capacity(request.actors.len());
+        let streams = |selector: Option<u64>| -> Result<Vec<_>, String> {
+            let Some(selector) = selector else {
+                return Ok(Vec::new());
+            };
+            companions
+                .iter()
+                .map(|&seed| crate::rng::Stream::new(seed, selector))
+                .collect()
         };
-        let mut lanes = Vec::with_capacity((count - 1) as usize);
-        for offset in 1..count {
-            let seed = request.seed.checked_add(offset).ok_or("seed overflow")?;
-            lanes.push(Lane {
-                seed,
-                rng: request
-                    .stochastic_crit
-                    .as_ref()
-                    .map(|p| crate::rng::Rng::new(seed, p.actor_sequences.clone()))
-                    .transpose()?,
-                reactions: ReactionRuntime::new(seed),
-                totals: DamageTotals::new(request),
-            });
+        for (slot, actor) in request.actors.iter().enumerate() {
+            let selector = request
+                .stochastic_crit
+                .as_ref()
+                .and_then(|policy| policy.actor_sequences.get(&actor.character_id))
+                .copied();
+            actor_streams.push(streams(selector)?);
+            scorch_streams.push(streams(ReactionRuntime::scorch_selector(slot))?);
         }
         Ok(Some(Box::new(Self {
-            event_damage: Vec::with_capacity(lanes.len()),
+            event_damage: Vec::with_capacity(companions.len()),
             first_hit: 0,
-            streams: request
-                .actors
+            actor_streams,
+            scorch_streams,
+            lanes: companions
                 .iter()
-                .map(|a| a.character_id.clone())
+                .enumerate()
+                .map(|(index, &seed)| Lane {
+                    column: index + 1,
+                    seed,
+                    healing: [0.; 3],
+                })
                 .collect(),
-            damage_limits,
-            lanes,
         })))
     }
 
@@ -96,32 +98,41 @@ impl TrialGroup {
             return None;
         }
         let width = self.lanes.len();
-        // The primary already resolved one parent amount. Typically only
-        // the other crit outcome needs a second exact multiplication.
-        let mut alternate = None;
-        for (index, lane) in self.lanes.iter_mut().enumerate() {
-            let amount = match &roll {
-                DamageRoll::Fixed => hit.rounded_damage,
-                DamageRoll::Actor { rate, damage } => {
-                    let stream = &self.streams[hit.actor_index];
-                    let draw = lane
-                        .rng
-                        .as_mut()?
-                        .uniform_value(stream, rate.denominator)
-                        .ok()?;
-                    damage[usize::from(draw < rate.numerator)]
+        match roll {
+            DamageRoll::Fixed => self
+                .event_damage
+                .resize(self.event_damage.len() + width, hit.rounded_damage),
+            DamageRoll::Actor { rate, damage } => {
+                let streams = self.actor_streams.get_mut(hit.actor_index)?;
+                if streams.len() != width {
+                    return None;
                 }
-                DamageRoll::Scorch { damage } => {
-                    let (crit, _) = lane.reactions.sample_scorch(hit.actor_index, false).ok()?;
-                    damage[usize::from(crit)]
+                for stream in streams {
+                    let draw = stream.uniform_value(rate.denominator).ok()?;
+                    self.event_damage
+                        .push(damage[usize::from(draw < rate.numerator)]);
                 }
-                DamageRoll::ScaledParent {
-                    factor,
-                    parent_damage,
-                } => {
-                    let parent = hit.parent_hit_index?.checked_sub(self.first_hit)?;
+            }
+            DamageRoll::Scorch { damage } => {
+                let streams = self.scorch_streams.get_mut(hit.actor_index)?;
+                if streams.len() != width {
+                    return None;
+                }
+                for stream in streams {
+                    self.event_damage
+                        .push(damage[usize::from(stream.uniform_value(2).ok()? == 0)]);
+                }
+            }
+            DamageRoll::ScaledParent {
+                factor,
+                parent_damage,
+            } => {
+                // Typically only the other crit outcome needs a second exact multiplication.
+                let parent = hit.parent_hit_index?.checked_sub(self.first_hit)?;
+                let mut alternate = None;
+                for index in 0..width {
                     let amount = *self.event_damage.get(parent * width + index)?;
-                    if amount == *parent_damage {
+                    let scaled = if amount == parent_damage {
                         hit.rounded_damage
                     } else if let Some((previous, scaled)) = alternate
                         && previous == amount
@@ -130,20 +141,29 @@ impl TrialGroup {
                     } else {
                         let scaled = ExactFraction::try_new(u128::from(amount), 1)
                             .ok()?
-                            .try_mul(*factor)
+                            .try_mul(factor)
                             .ok()?
                             .try_round_u64()
                             .ok()?;
                         alternate = Some((amount, scaled));
                         scaled
+                    };
+                    if (scaled == 0) != (hit.rounded_damage == 0) {
+                        return None;
                     }
+                    self.event_damage.push(scaled);
                 }
-                DamageRoll::Pending(amounts) => *amounts.get(index)?,
-            };
-            if (amount == 0) != (hit.rounded_damage == 0) {
-                return None;
             }
-            self.event_damage.push(amount);
+            DamageRoll::Pending(amounts) => {
+                if amounts.len() != width
+                    || amounts
+                        .iter()
+                        .any(|&a| (a == 0) != (hit.rounded_damage == 0))
+                {
+                    return None;
+                }
+                self.event_damage.extend(amounts);
+            }
         }
         Some(())
     }
@@ -152,18 +172,9 @@ impl TrialGroup {
         &self.event_damage[self.event_damage.len() - self.lanes.len()..]
     }
 
-    pub(super) fn record(
-        &mut self,
-        hit: &SettledHit,
-        index: usize,
-        source: usize,
-    ) -> Result<(), String> {
+    pub(super) fn damage(&self, index: usize) -> &[u64] {
         let start = (index - self.first_hit) * self.lanes.len();
-        for (i, lane) in self.lanes.iter_mut().enumerate() {
-            lane.totals
-                .record(hit, source, self.event_damage[start + i])?;
-        }
-        Ok(())
+        &self.event_damage[start..start + self.lanes.len()]
     }
 
     pub(super) fn finish_event(&mut self, hits: usize) {
@@ -171,33 +182,51 @@ impl TrialGroup {
         self.first_hit = hits;
     }
 
-    pub(super) fn finish(
-        self,
-        common: &CompletedSourceTrial,
-        sources: &SourceIds,
-        first: &DamageTotals,
-        out: &mut Vec<CompletedSourceTrial>,
-    ) -> Result<(), String> {
-        // Check the whole group before releasing any rows. If even one
-        // lane could cross a threshold, run the other seeds individually.
-        if std::iter::once(first)
-            .chain(self.lanes.iter().map(|lane| &lane.totals))
-            .any(|totals| {
-                totals
-                    .by_target
-                    .iter()
-                    .zip(&self.damage_limits)
-                    .any(|(damage, limit)| damage > limit)
-            })
-        {
-            return Ok(());
+    /// A different overheal is observable, but does not change combat.
+    /// Only share the event when every recipient ends at the same HP.
+    pub(super) fn record_heal(
+        &mut self,
+        heal: &crate::simulation::GameHealingReceipt,
+        bases: Option<&[ExactFraction]>,
+    ) -> Option<()> {
+        for (index, lane) in self.lanes.iter_mut().enumerate() {
+            let gross = if let Some(bases) = bases {
+                let gross = ntesim_core::combat::exact::exact_healing(
+                    *bases.get(index)?,
+                    heal.outgoing_bonus,
+                    heal.incoming_bonus,
+                )
+                .ok()?
+                .try_round_u64()
+                .ok()?;
+                // Positive excess proves the primary filled the recipient.
+                // With zero excess we cannot infer its missing HP.
+                if gross < heal.applied || (heal.excess == 0 && gross != heal.gross) {
+                    return None;
+                }
+                gross
+            } else {
+                heal.gross
+            };
+            lane.healing[0] += gross as f64;
+            lane.healing[1] += heal.applied as f64;
+            lane.healing[2] += (gross - heal.applied) as f64;
         }
-        out.reserve(self.lanes.len() + 1);
-        for lane in self.lanes {
-            let mut row = common.clone();
-            row.seed = lane.seed;
-            out.push(lane.totals.finish(sources, row)?);
+        Some(())
+    }
+
+    pub(super) fn finish(self, damage: &DamageTotals, state: &GameSimulatorState) -> Vec<Lane> {
+        if !damage.safe_for_group(state) {
+            return Vec::new();
         }
-        Ok(())
+        let mut lanes = self.lanes;
+        lanes.retain(|lane| {
+            state
+                .actors
+                .iter()
+                .enumerate()
+                .all(|(slot, actor)| actor.equipment.matches_group_selections(lane.seed, slot))
+        });
+        lanes
     }
 }

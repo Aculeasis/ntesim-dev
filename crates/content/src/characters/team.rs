@@ -54,12 +54,12 @@ pub(crate) fn combat_modifiers(
     state: &GameSimulatorState,
     target_count: usize,
     packet: Option<&crate::simulation::metadata::PacketMetadata>,
-    mut modifiers: HitModifiers,
-) -> Result<HitModifiers, String> {
+    value: &mut HitModifiers,
+) -> Result<(), String> {
     for (source_index, (source_config, source_actor)) in
         request.actors.iter().zip(&state.actors).enumerate()
     {
-        modifiers = crate::characters::team::modifiers(
+        modifiers(
             &RecipientContext {
                 source_index,
                 source_config,
@@ -69,17 +69,17 @@ pub(crate) fn combat_modifiers(
                 target_count,
                 packet,
             },
-            modifiers,
+            value,
         )?;
     }
-    Ok(modifiers)
+    Ok(())
 }
 
 #[inline]
 pub(crate) fn modifiers(
     ctx: &RecipientContext<'_>,
-    value: HitModifiers,
-) -> Result<HitModifiers, String> {
+    value: &mut HitModifiers,
+) -> Result<(), String> {
     // Blackbird's R6 carrier remains active while its source is in the party.
     if ctx.source_actor.hp == 0
         && !matches!(
@@ -87,10 +87,9 @@ pub(crate) fn modifiers(
             crate::characters::RuntimeState::Blackbird(_)
         )
     {
-        return Ok(value);
+        return Ok(());
     }
-    let value = crate::registry::recipient_modifiers(ctx, value)?;
-    super::exe::passives::ally_modifiers(ctx, value)
+    crate::registry::recipient_modifiers(ctx, value)
 }
 
 pub(crate) fn on_target_defeated(

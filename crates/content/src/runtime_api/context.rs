@@ -277,7 +277,7 @@ pub struct HitContext<'a> {
     pub(crate) ability_id: &'a str,
     pub(crate) damage_effect_id: &'a str,
     pub(crate) target_index: usize,
-    pub(crate) buffs: std::borrow::Cow<'a, ntesim_core::buffs::dispatch::BuffManager>,
+    pub(crate) buffs: &'a mut ntesim_core::buffs::dispatch::BuffManager,
 }
 pub(crate) struct CallbackContext<'a> {
     pub(crate) state: &'a mut GameSimulatorState,
@@ -396,14 +396,14 @@ impl DamageSourceContext<'_> {
 }
 
 impl HitContext<'_> {
-    pub(crate) fn refresh_status(
+    pub(crate) fn preview_status(
         &mut self,
         id: &str,
         duration_us: u64,
-        reductions: std::collections::BTreeMap<String, ExactFraction>,
-    ) -> Result<(), String> {
-        crate::simulation::state::apply_target_status(
-            self.buffs.to_mut(),
+        reductions: impl IntoIterator<Item = (&'static str, ExactFraction)>,
+        policy: ntesim_core::buffs::dispatch::RefreshPolicy,
+    ) -> Result<Option<ntesim_core::buffs::dispatch::BuffPreview>, String> {
+        let definition = crate::simulation::state::target_status_definition(
             crate::simulation::state::TargetStatusDeclaration {
                 source_actor: self.actor_index,
                 source: self.config.character_id.clone(),
@@ -413,7 +413,14 @@ impl HitContext<'_> {
                 duration_us,
                 reductions,
             },
-        )
+            policy,
+        )?;
+        self.buffs
+            .preview_buff(definition, self.actor_index, self.world_time_us)
+            .map(Some)
+            .map_err(|error| {
+                format!("target status application failed: buff application failed: {error:?}")
+            })
     }
 }
 

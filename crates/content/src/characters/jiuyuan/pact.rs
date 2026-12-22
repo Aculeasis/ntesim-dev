@@ -50,6 +50,7 @@ pub(crate) struct Pact {
     pub(crate) deadline_us: u64,
     pub(crate) phase: PactPhase,
     pub(crate) accumulated_hp_loss: u64,
+    companion_hp_loss: Option<Vec<u64>>,
     pub(crate) application: Application,
 }
 
@@ -265,6 +266,10 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, application: Application) -> 
                 .ok_or("Pact deadline overflow")?,
             phase: PactPhase::Seed,
             accumulated_hp_loss: 0,
+            companion_hp_loss: ctx.request.actors[actor_index]
+                .awakening
+                .has_effect(2)
+                .then(Vec::new),
             application,
         },
     );
@@ -447,6 +452,7 @@ pub(crate) fn consume_bud(
     let mut app = pact.application.clone();
     app.command_index = command_index;
     let accumulated_hp = pact.accumulated_hp_loss;
+    let companion_hp = pact.companion_hp_loss.take().unwrap_or_default();
 
     if is_burst {
         let state = &mut *ctx.state;
@@ -477,12 +483,20 @@ pub(crate) fn consume_bud(
         before.notify_gain(ctx, actor_index)?;
 
         if ctx.request.actors[actor_index].awakening.has_effect(2) && accumulated_hp > 0 {
-            let base_heal =
-                ExactFraction::new(accumulated_hp.into(), 1)?.mul(ExactFraction::new(5, 100)?)?;
+            let base_heal = pact_heal(accumulated_hp)?;
+            let start = ctx.state.healing_receipts.len();
             for recipient in 0..ctx.state.actors.len() {
                 if ctx.state.actors[recipient].hp > 0 {
                     ctx.settle_healing(actor_index, recipient, base_heal)?;
                 }
+            }
+            let end = ctx.state.healing_receipts.len();
+            if !companion_hp.is_empty() && start != end {
+                let bases = companion_hp
+                    .into_iter()
+                    .map(pact_heal)
+                    .collect::<Result<_, _>>()?;
+                ctx.state.companion_heals.push((start..end, bases));
             }
         }
     }
@@ -621,17 +635,28 @@ pub(crate) fn on_branch_power_hit(
     Ok(())
 }
 
+fn pact_heal(loss: u64) -> Result<ExactFraction, String> {
+    ExactFraction::new(loss.into(), 1)?.mul(ExactFraction::new(5, 100)?)
+}
+
 pub(crate) fn observe_damage(
     actor: &mut crate::simulation::state::ActorRuntime,
     target: usize,
     effect: &str,
     applied_hp: u64,
+    companion_damage: &[u64],
 ) {
     if matches!(effect, SEED | PISTIL_FOLLOWUP)
         && let crate::characters::RuntimeState::Jiuyuan(jiuyuan) = &mut actor.character
         && let Some(pact) = jiuyuan.pacts.get_mut(&target)
     {
         pact.accumulated_hp_loss = pact.accumulated_hp_loss.saturating_add(applied_hp);
+        if let Some(losses) = &mut pact.companion_hp_loss {
+            losses.resize(companion_damage.len(), 0);
+            for (loss, damage) in losses.iter_mut().zip(companion_damage) {
+                *loss = loss.saturating_add(*damage);
+            }
+        }
     }
 }
 

@@ -119,6 +119,31 @@ pub(super) fn encode(value: &impl Serialize) -> Result<Vec<u8>, String> {
     serde_json::to_vec(value).map_err(|e| e.to_string())
 }
 
+/// Enforce the retained byte budget with exactly the same JSON encoding
+/// as export, without keeping a second copy of the detailed run in memory.
+fn receipt_bytes(run: &Run) -> Result<usize, String> {
+    #[derive(Default)]
+    struct Size(usize);
+
+    impl std::io::Write for Size {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0 = self
+                .0
+                .checked_add(buf.len())
+                .ok_or(std::io::ErrorKind::FileTooLarge)?;
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let mut size = Size::default();
+    serde_json::to_writer(&mut size, run).map_err(|error| error.to_string())?;
+    Ok(size.0)
+}
+
 pub fn eligible(execution: &SourceScenarioReport) -> bool {
     completed(execution) && execution.report.game_dps_computed
 }
@@ -220,7 +245,7 @@ fn batch_prepared(
         }
         let (row, events) = run_trial(program, *seed, request);
         result.events_charged += events;
-        let size = encode(&row)?.len();
+        let size = receipt_bytes(&row)?;
         if result.retained_receipt_bytes + size > request.max_receipt_bytes {
             result.halt_diagnostic = Some("retained receipt budget exhausted".into());
             break;

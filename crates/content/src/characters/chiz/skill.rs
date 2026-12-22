@@ -50,27 +50,19 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
     Ok(())
 }
 
-pub(crate) fn before_hit(ctx: &mut crate::runtime_api::HitContext<'_>) -> Result<(), String> {
-    if ctx.config.awakening.has_resonance_6() {
-        use crate::simulation::state::{TargetStatusDeclaration, apply_target_status_with_policy};
-        use ntesim_core::buffs::dispatch::RefreshPolicy;
-
-        apply_target_status_with_policy(
-            ctx.buffs.to_mut(),
-            TargetStatusDeclaration {
-                source_actor: ctx.actor_index,
-                source: ctx.config.character_id.clone(),
-                target_index: ctx.target_index,
-                id: "chiz.homecoming".into(),
-                now_us: ctx.world_time_us,
-                duration_us: super::parameters::PARAMETERS.homecoming_duration_us,
-                reductions: std::collections::BTreeMap::from([(
-                    "ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS".into(),
-                    super::parameters::PARAMETERS.homecoming_resistance_reduction,
-                )]),
-            },
-            RefreshPolicy::Disallow,
-        )?;
+pub(crate) fn before_hit(
+    ctx: &mut crate::runtime_api::HitContext<'_>,
+) -> Result<Option<ntesim_core::buffs::dispatch::BuffPreview>, String> {
+    if !ctx.config.awakening.has_resonance_6() {
+        return Ok(None);
     }
-    Ok(())
+    ctx.preview_status(
+        "chiz.homecoming",
+        super::parameters::PARAMETERS.homecoming_duration_us,
+        [(
+            "ECharacterElementType::CHARACTER_ELEMENT_TYPE_COSMOS",
+            super::parameters::PARAMETERS.homecoming_resistance_reduction,
+        )],
+        ntesim_core::buffs::dispatch::RefreshPolicy::Disallow,
+    )
 }

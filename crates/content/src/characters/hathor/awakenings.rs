@@ -113,33 +113,32 @@ impl crate::characters::OwnerState for State {
             None
         }
     }
-    fn resources(&self) -> crate::characters::ResourceSummaries {
-        self.power.as_ref().map_or_else(Default::default, |power| {
-            std::collections::BTreeMap::from([
+    fn resources(&self, out: &mut crate::characters::ResourceSummaries) {
+        let Some(power) = &self.power else {
+            out.clear();
+            return;
+        };
+        crate::characters::state::write_resources(
+            out,
+            [
                 (
-                    "hathor.express_delivery_power".into(),
+                    "hathor.express_delivery_power",
                     ntesim_core::kernel::state::Pool::new(self.express_delivery_power.into(), 6)
                         .expect("Hathor Power bounded by six"),
                 ),
                 (
-                    "hathor.a5_earned".into(),
+                    "hathor.a5_earned",
                     ntesim_core::kernel::state::Pool::new(power.earned.into(), 15)
                         .expect("Hathor A5 earned bounded by fifteen"),
                 ),
-            ])
-        })
+            ],
+        );
     }
-    fn fractional_resources(
-        &self,
-        _now_us: u64,
-    ) -> Result<crate::characters::FractionalSummaries, String> {
-        Ok(match &self.power {
-            Some(power) => std::collections::BTreeMap::from([(
-                "hathor.express_delivery_power".into(),
-                power.pool.summary()?.into(),
-            )]),
-            None => Default::default(),
-        })
+    fn exact_resource(&self) -> Option<(&'static str, &ntesim_core::kernel::state::ExactPool)> {
+        self.power
+            .as_ref()
+            .map(|power| &power.pool)
+            .map(|pool| ("hathor.express_delivery_power", pool))
     }
 
     fn pause_owner_timers(

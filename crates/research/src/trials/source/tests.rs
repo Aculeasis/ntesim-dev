@@ -82,6 +82,14 @@ fn batch_keeps_exact_native_seed_trials_and_never_averages_a_failed_prefix() {
             .diagnostic
             .is_some()
     );
+    for batch in [&report, &failed] {
+        let bytes = batch
+            .runs
+            .iter()
+            .map(|row| encode(row).unwrap().len())
+            .sum::<usize>();
+        assert_eq!(batch.retained_receipt_bytes, bytes);
+    }
     let mut limited = request.clone();
     limited.max_receipt_bytes = encode(&report.runs[0]).unwrap().len();
     let truncated = batch(&source, &limited).unwrap();

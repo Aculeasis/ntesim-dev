@@ -362,12 +362,11 @@ fn chiz_r6_causal_primary_uses_short_target_resistance_status_before_calculation
             world_time_us: time,
 
             target_index: 0,
-            buffs: std::borrow::Cow::Borrowed(buffs),
+            buffs,
         };
-        crate::characters::chiz::skill::before_hit(&mut context).unwrap();
-        if let std::borrow::Cow::Owned(updated) = context.buffs {
-            *buffs = updated;
-        }
+        crate::characters::chiz::skill::before_hit(&mut context)
+            .unwrap()
+            .unwrap()
     };
     let reduction = |buffs: &ntesim_core::buffs::dispatch::BuffManager| {
         crate::simulation::state::target_resistance_reduction(
@@ -378,12 +377,16 @@ fn chiz_r6_causal_primary_uses_short_target_resistance_status_before_calculation
         .unwrap()
     };
     let homecoming = ExactFraction::new(1, 10).unwrap();
-    apply(&mut buffs, 100_000);
-    apply(&mut buffs, 120_000);
+    let miss = apply(&mut buffs, 100_000);
+    assert_eq!(reduction(&buffs), homecoming);
+    miss.restore(&mut buffs);
+    assert!(reduction(&buffs).is_zero());
+    let _ = apply(&mut buffs, 100_000);
+    let _ = apply(&mut buffs, 120_000);
     buffs.advance_time(149_999);
     assert_eq!(reduction(&buffs), homecoming);
     buffs.advance_time(150_000);
     assert!(reduction(&buffs).is_zero());
-    apply(&mut buffs, 150_000);
+    let _ = apply(&mut buffs, 150_000);
     assert_eq!(reduction(&buffs), homecoming);
 }

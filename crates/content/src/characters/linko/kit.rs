@@ -253,8 +253,8 @@ impl CharacterKit for Kit {
     fn recipient_modifiers(
         &self,
         ctx: &crate::runtime_api::RecipientContext<'_>,
-        value: HitModifiers,
-    ) -> Result<HitModifiers, String> {
+        value: &mut HitModifiers,
+    ) -> Result<(), String> {
         super::awakenings::recipient_modifiers(ctx, value)
     }
     fn cast_buff_duration(&self, config: &GameActorConfig, ability: &str) -> Option<u64> {

@@ -273,7 +273,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
         .take(super::BOX_TARGET_CAP)
         .map(|(index, _)| index)
         .collect::<Vec<_>>();
-    ctx.queue.retain(|queued| {
+    ctx.queue.retain_raw(|_, queued| {
         if let GameEventData::HitDelivery {
             metadata,
             target_index,

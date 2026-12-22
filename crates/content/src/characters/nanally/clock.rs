@@ -362,22 +362,13 @@ pub(crate) fn interrupt(
         return Err("Nanally interruption reached an unbound pending action".into());
     }
     let cooldown = actor.ability_cooldowns.get("GA_Nanally_Skill").copied();
-    let count = ctx
-        .queue
-        .iter()
-        .filter(|event| matches!(event.data, GameEventData::HitDelivery { .. }))
-        .count();
+    let count = ctx.queue.hit_delivery_count();
     let command = end(actor, ctx.queue)?;
     actor.locked_until_us = now;
     actor.character.nanally_mut()?.normal_stage = 0;
     actor.character.nanally_mut()?.normal_started_us = None;
     actor.character.nanally_mut()?.heavy_resume = None;
-    let cancelled = count
-        - ctx
-            .queue
-            .iter()
-            .filter(|event| matches!(event.data, GameEventData::HitDelivery { .. }))
-            .count();
+    let cancelled = count - ctx.queue.hit_delivery_count();
     Ok(crate::simulation::GameActorInterruptReceipt {
         event_index,
         actor_index: owner,

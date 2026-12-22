@@ -210,9 +210,7 @@ pub(super) type DamageEffect = fn(
 
 /// Select handlers once, in settlement order. Each handler still reads live
 /// state and applies its own stacking, eligibility and packet checks.
-pub(super) fn damage_effects(
-    config: &crate::simulation::GameActorConfig,
-) -> std::sync::Arc<[DamageEffect]> {
+pub(super) fn damage_effects(config: &crate::simulation::GameActorConfig) -> Box<[DamageEffect]> {
     use crate::{sets, weapons};
     let mut effects: Vec<DamageEffect> = Vec::new();
     macro_rules! equipped {
@@ -287,7 +285,7 @@ pub(crate) fn damage_bonus(
         ctx.time_us,
         ctx.team_has_three_elements,
     )?)?;
-    for effect in ctx.actor.equipment.damage_effects.iter() {
+    for effect in ctx.actor.equipment.prepared.damage_effects.iter() {
         modifiers = effect(ctx, packet, modifiers)?;
     }
     Ok(modifiers)

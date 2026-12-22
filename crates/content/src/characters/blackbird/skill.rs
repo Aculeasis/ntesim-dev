@@ -361,11 +361,8 @@ impl crate::characters::OwnerState for Box<State> {
             None
         }
     }
-    fn fractional_resources(
-        &self,
-        _now_us: u64,
-    ) -> Result<crate::characters::FractionalSummaries, String> {
-        super::malice::summary(self).map(crate::characters::state::exact_summaries)
+    fn exact_resource(&self) -> Option<(&'static str, &ntesim_core::kernel::state::ExactPool)> {
+        self.malice.as_ref().map(|pool| ("blackbird.malice", pool))
     }
 
     fn pause_owner_timers(

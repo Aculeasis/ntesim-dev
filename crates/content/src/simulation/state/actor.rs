@@ -62,12 +62,7 @@ pub(crate) struct CombatEnergyTotals {
 
 impl ActorRuntime {
     pub(crate) fn owner_energy(&self) -> Option<&dyn crate::runtime_api::OwnerEnergy> {
-        self.character.owner_state()?.energy()
-    }
-    pub(crate) fn accepts_shared_energy(&self) -> bool {
-        self.character
-            .kit()
-            .is_none_or(|kit| kit.accepts_shared_energy())
+        self.character.owner_energy()
     }
     pub(crate) fn combat_energy(&self, now: u64) -> Result<ExactFraction, String> {
         match self.owner_energy() {
@@ -76,7 +71,10 @@ impl ActorRuntime {
         }
     }
     pub(crate) fn combat_energy_whole(&self, now: u64) -> Result<u64, String> {
-        let energy = self.combat_energy(now)?;
+        let Some(pool) = self.owner_energy() else {
+            return Ok(self.energy.current());
+        };
+        let energy = pool.current(now)?;
         Ok((energy.numerator / energy.denominator) as u64)
     }
 

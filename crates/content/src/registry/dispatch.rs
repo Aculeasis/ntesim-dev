@@ -71,8 +71,11 @@ pub(crate) fn cooldown_override(
     lookup_kit(&config.character_id)?.cooldown_override(actor, ability_id, damage_effect_id)
 }
 
-pub(crate) fn reads_owned_status_counts(character_id: &str) -> bool {
-    lookup_kit(character_id).is_some_and(CharacterKit::reads_owned_status_counts)
+pub(crate) fn reads_owned_status_counts(actor: &ActorRuntime) -> bool {
+    actor
+        .character
+        .kit()
+        .is_some_and(CharacterKit::reads_owned_status_counts)
 }
 
 pub(crate) fn preserves_cooldown(
@@ -168,7 +171,7 @@ pub(crate) fn observe_party_hit(
     packet_group: Option<&str>,
 ) -> Result<(), String> {
     for owner in 0..ctx.request.actors.len() {
-        if let Some(kit) = lookup_kit(&ctx.request.actors[owner].character_id) {
+        if let Some(kit) = ctx.state.actors[owner].character.kit() {
             kit.observe_party_hit(ctx, owner, hit_index, hits, packet_group)?;
         }
     }
@@ -181,7 +184,7 @@ pub(crate) fn observe_cycle_hit(
     hits: &[crate::simulation::hit_history::SettledHit],
 ) -> Result<(), String> {
     for owner in 0..ctx.request.actors.len() {
-        if let Some(kit) = lookup_kit(&ctx.request.actors[owner].character_id) {
+        if let Some(kit) = ctx.state.actors[owner].character.kit() {
             kit.observe_cycle_hit(ctx, owner, hit_index, hits)?;
         }
     }
@@ -195,7 +198,7 @@ pub(crate) fn on_actor_defeated(
     crate::simulation::pause::cancel_cinematic(ctx.state, ctx.queue, actor, None)?;
     crate::weapons::dotted_horizon::on_defeat(ctx.state, actor);
     ctx.state.actors[actor].equipment.police_rat.on_defeat();
-    if let Some(kit) = lookup_kit(&ctx.request.actors[actor].character_id) {
+    if let Some(kit) = ctx.state.actors[actor].character.kit() {
         kit.on_defeat(&mut ctx.state.actors[actor]);
         kit.on_field_exit(ctx, actor, false)?;
     }
@@ -213,15 +216,15 @@ pub(crate) fn on_field_entry(
     trigger: crate::simulation::GameCausalTrigger,
 ) -> Result<(), String> {
     for owner in 0..ctx.request.actors.len() {
-        if let Some(kit) = lookup_kit(&ctx.request.actors[owner].character_id) {
+        if let Some(kit) = ctx.state.actors[owner].character.kit() {
             kit.before_field_entry(ctx, owner, actor)?;
         }
     }
-    if let Some(kit) = lookup_kit(&ctx.request.actors[actor].character_id) {
+    if let Some(kit) = ctx.state.actors[actor].character.kit() {
         kit.on_field_entry(ctx, actor)?;
     }
     for owner in 0..ctx.request.actors.len() {
-        if let Some(kit) = lookup_kit(&ctx.request.actors[owner].character_id) {
+        if let Some(kit) = ctx.state.actors[owner].character.kit() {
             kit.on_party_entry(ctx, owner, actor, trigger)?;
         }
     }
@@ -240,7 +243,7 @@ pub(crate) fn on_vitals_changed(
     trigger: crate::simulation::GameCausalTrigger,
 ) -> Result<(), String> {
     for owner in 0..ctx.request.actors.len() {
-        if let Some(kit) = lookup_kit(&ctx.request.actors[owner].character_id) {
+        if let Some(kit) = ctx.state.actors[owner].character.kit() {
             if changes
                 .iter()
                 .any(|change| change.actor_index == owner && change.before == 0 && change.after > 0)
@@ -258,7 +261,9 @@ pub(crate) fn on_connected_packet(
     key: usize,
     hit: &crate::simulation::hit_history::ConnectedHit<'_>,
 ) -> Result<(), String> {
-    lookup_kit(&ctx.request.actors[hit.hit.actor_index].character_id)
+    ctx.state.actors[hit.hit.actor_index]
+        .character
+        .kit()
         .map_or(Ok(()), |kit| kit.on_connected_packet(ctx, key, hit))
 }
 
@@ -269,9 +274,12 @@ pub(crate) fn source_atk_percent(
     now: u64,
     world: u64,
 ) -> Result<ExactFraction, String> {
-    lookup_kit(&config.character_id).map_or(ExactFraction::new(0, 1), |kit| {
-        kit.source_atk_percent(request, config, actor, now, world)
-    })
+    actor
+        .character
+        .kit()
+        .map_or(ExactFraction::new(0, 1), |kit| {
+            kit.source_atk_percent(request, config, actor, now, world)
+        })
 }
 
 pub(crate) fn on_field_exit(
@@ -281,31 +289,28 @@ pub(crate) fn on_field_exit(
 ) -> Result<(), String> {
     ctx.state.actors[actor].aiming = false;
     ctx.state.actors[actor].character.reset_normal_chain();
-    lookup_kit(&ctx.request.actors[actor].character_id).map_or(Ok(()), |kit| {
-        kit.on_field_exit(ctx, actor, continue_redirect)
-    })
-}
-
-pub(crate) fn resource_summaries(
-    actor: &crate::simulation::state::ActorRuntime,
-) -> std::collections::BTreeMap<String, ntesim_core::kernel::state::Pool> {
-    actor
+    ctx.state.actors[actor]
         .character
-        .owner_state()
-        .map_or_else(Default::default, |state| state.resources())
+        .kit()
+        .map_or(Ok(()), |kit| {
+            kit.on_field_exit(ctx, actor, continue_redirect)
+        })
 }
 
-pub(crate) fn fractional_resource_summaries(
+pub(crate) fn write_resource_summaries(
     actor: &ActorRuntime,
     now_us: u64,
-) -> Result<
-    std::collections::BTreeMap<String, ntesim_core::kernel::state::ResourcePoolSummary>,
-    String,
-> {
-    actor.character.owner_state().map_or_else(
-        || Ok(Default::default()),
-        |state| state.fractional_resources(now_us),
-    )
+    resources: &mut crate::characters::ResourceSummaries,
+    fractional: &mut crate::characters::FractionalSummaries,
+) -> Result<(), String> {
+    if let Some(state) = actor.character.owner_state() {
+        state.resources(resources);
+        state.fractional_resources(now_us, fractional)?;
+    } else {
+        resources.clear();
+        fractional.clear();
+    }
+    Ok(())
 }
 
 pub fn primary_packet(character_id: &str, ability: &str) -> Option<&'static str> {
@@ -320,7 +325,7 @@ pub(crate) fn initialize_combat(
     crate::characters::hathor::gaze::initialize(ctx)?;
     crate::characters::mint::clock::tenacity::initialize(ctx)?;
     for owner in 0..ctx.request.actors.len() {
-        if let Some(kit) = lookup_kit(&ctx.request.actors[owner].character_id) {
+        if let Some(kit) = ctx.state.actors[owner].character.kit() {
             kit.initialize_combat(ctx, owner)?;
         }
     }

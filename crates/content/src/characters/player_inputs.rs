@@ -36,8 +36,10 @@ pub(crate) fn apply(
     Ok(())
 }
 
-pub(crate) fn attack_mode(character: &str, actor: &ActorRuntime) -> &'static str {
-    crate::registry::lookup_kit(character)
+pub(crate) fn attack_mode(actor: &ActorRuntime) -> &'static str {
+    actor
+        .character
+        .kit()
         .and_then(|kit| kit.input_mode(actor))
         .unwrap_or(if actor.aiming { "aim" } else { "normal" })
 }

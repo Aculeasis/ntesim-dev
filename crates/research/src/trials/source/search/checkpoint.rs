@@ -104,7 +104,7 @@ impl Checkpoint {
                 .checked_add(charged)
                 .ok_or("checkpoint event count overflow")?;
             bytes = bytes
-                .checked_add(encode(row)?.len())
+                .checked_add(receipt_bytes(row)?)
                 .ok_or("checkpoint receipt size overflow")?;
         }
         if events != self.events_charged || bytes != self.retained_receipt_bytes {

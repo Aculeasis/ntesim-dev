@@ -74,7 +74,39 @@ pub const TABLE_NAME: &str = "typed_native_damage";
 pub const SOURCE_ID: &str = "table:typed_native_damage";
 const OVERLAY_TABLE: &str = "DT_SkillDamageData";
 
+// Charge and Cycle usually use the same canonical ID. Keep the owner
+// binding alongside the packet, including the absence of a Cycle grant.
+struct PacketGrants {
+    packet: &'static Packet,
+    cycle_milli: Option<u64>,
+}
+
+fn packet_grants(id: &str) -> Option<&'static PacketGrants> {
+    static INDEX: OnceLock<HashMap<&'static str, PacketGrants>> = OnceLock::new();
+    INDEX
+        .get_or_init(|| {
+            PACKET_GROUPS
+                .iter()
+                .flat_map(|group| group.iter())
+                .map(|packet| {
+                    (
+                        packet.native_id,
+                        PacketGrants {
+                            packet,
+                            cycle_milli: owner_cycle_milli(packet.native_id),
+                        },
+                    )
+                })
+                .collect()
+        })
+        .get(id)
+}
+
 fn cycle_milli(id: &str) -> Option<u64> {
+    packet_grants(id).map_or_else(|| owner_cycle_milli(id), |grants| grants.cycle_milli)
+}
+
+fn owner_cycle_milli(id: &str) -> Option<u64> {
     akane::cycle_milli(id)
         .or_else(|| adler::cycle_milli(id))
         .or_else(|| cang::cycle_milli(id))
@@ -220,6 +252,10 @@ fn lookup_typed_packet(id: &str) -> Result<Option<&'static Packet>, String> {
     if !id.is_ascii() {
         return Err("non-ASCII native metadata row IDs are unsupported".into());
     }
+    if let Some(grants) = packet_grants(id) {
+        return Ok(Some(grants.packet));
+    }
+    // Only Charge accepts alternate casing. Defer the folded index until needed.
     let index = TYPED_PACKET_INDEX
         .get_or_init(|| {
             let mut map = HashMap::with_capacity(700);
@@ -330,6 +366,30 @@ pub fn overlay() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn packet_grants_preserve_frozen_scalars_and_owner_spelling() {
+        let tables = crate::skill_levels::frozen::tables();
+        for (id, row) in transport()["rows"].as_object().unwrap() {
+            let expected = |field: &str| {
+                row.get(field)
+                    .map(crate::native::parse_native_scalar)
+                    .transpose()
+            };
+            let charge = expected("ChargeAdd");
+            assert_eq!(charge_add("ntesim-current", tables, id), charge, "{id}");
+            assert_eq!(
+                charge_add("ntesim-current", tables, &id.to_ascii_lowercase()),
+                charge,
+                "{id}"
+            );
+            assert_eq!(cycle_add(tables, id), expected("HeterochromeAdd"), "{id}");
+        }
+        assert_eq!(
+            cycle_add(tables, "ge_player_mint_skill1_damage_new").unwrap(),
+            None
+        );
+    }
 
     #[test]
     fn only_consumed_packet_fields_and_exact_coordinates_are_retained() {

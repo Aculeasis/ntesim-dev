@@ -584,7 +584,7 @@ pub(crate) fn interrupt(
         };
         if reaches {
             let count_deliveries = |queue: &crate::simulation::timer_queue::EventQueue| {
-                queue.iter().filter(|event| matches!(&event.data,
+                queue.raw_iter().filter(|(_, event)| matches!(&event.data,
                     crate::simulation::events::GameEventData::HitDelivery { actor_index, command_index, .. }
                     if *actor_index == owner && *command_index == action.command)).count()
             };

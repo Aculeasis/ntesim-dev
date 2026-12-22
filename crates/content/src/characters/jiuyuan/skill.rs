@@ -330,7 +330,9 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     super::pact::on_cast(ctx)
 }
 
-pub(crate) fn before_hit(ctx: &mut HitContext<'_>) -> Result<(), String> {
+pub(crate) fn before_hit(
+    ctx: &mut HitContext<'_>,
+) -> Result<Option<ntesim_core::buffs::dispatch::BuffPreview>, String> {
     // Only the Skill opener and final Normal plant a Pact. Later Skill
     // packets can land after a Pact that blocked the opener has closed.
     let applies_pact = (ctx.ability_id == "GA_Kuhara_Skill"
@@ -339,28 +341,25 @@ pub(crate) fn before_hit(ctx: &mut HitContext<'_>) -> Result<(), String> {
             && ctx.damage_effect_id == "GE_Player_Kuhara_Melee5_Damage");
     if applies_pact
         && (!crate::simulation::state::target_has_status(
-            &ctx.buffs,
+            ctx.buffs,
             ctx.actor_index,
             &ctx.config.character_id,
             ctx.target_index,
             super::pact::STATUS,
         ))
     {
-        let reductions = if ctx.config.awakening.has_resonance_6() {
-            std::collections::BTreeMap::from([(
-                "ECharacterElementType::CHARACTER_ELEMENT_TYPE_NATURE".into(),
-                PARAMETERS.resonance_resistance_reduction,
-            )])
-        } else {
-            Default::default()
-        };
-        ctx.refresh_status(
+        let reductions = ctx.config.awakening.has_resonance_6().then_some((
+            "ECharacterElementType::CHARACTER_ELEMENT_TYPE_NATURE",
+            PARAMETERS.resonance_resistance_reduction,
+        ));
+        return ctx.preview_status(
             super::pact::STATUS,
             super::pact::STATUS_DURATION_US,
             reductions,
-        )?;
+            ntesim_core::buffs::dispatch::RefreshPolicy::Reset,
+        );
     }
-    Ok(())
+    Ok(None)
 }
 
 impl crate::characters::OwnerState for State {

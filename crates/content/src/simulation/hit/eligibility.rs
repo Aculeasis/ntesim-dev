@@ -1,5 +1,4 @@
 use super::*;
-use std::borrow::Cow;
 
 pub(super) fn can_deliver(
     ctx: &mut EventContext<'_>,
@@ -99,7 +98,7 @@ pub(super) fn can_deliver(
 pub(super) fn prepare(
     ctx: &mut EventContext<'_>,
     delivery: &HitDelivery,
-) -> Result<Option<ntesim_core::buffs::dispatch::BuffManager>, String> {
+) -> Result<Option<ntesim_core::buffs::dispatch::BuffPreview>, String> {
     let HitIdentity {
         actor_index,
         target_index,
@@ -131,8 +130,8 @@ pub(super) fn prepare(
             crate::registry::validate_unmodeled_scorch_dot_delivery(source_config, source_actor)?;
         }
     }
-    let speculative_buffs = if atk_rate.numerator != 0
-        && let Some(before_hit) = crate::registry::before_hit_handler(&actor_config.character_id)
+    if atk_rate.numerator != 0
+        && let Some(before_hit) = crate::registry::before_hit_handler(&state.actors[actor_index])
     {
         let mut hit_context = crate::runtime_api::HitContext {
             config: actor_config,
@@ -142,15 +141,9 @@ pub(super) fn prepare(
             world_time_us: state.mode_clock.relative_us(),
 
             target_index,
-            buffs: Cow::Borrowed(&state.buffs),
+            buffs: &mut state.buffs,
         };
-        before_hit(&mut hit_context)?;
-        match hit_context.buffs {
-            Cow::Borrowed(_) => None,
-            Cow::Owned(buffs) => Some(buffs),
-        }
-    } else {
-        None
-    };
-    Ok(speculative_buffs)
+        return before_hit(&mut hit_context);
+    }
+    Ok(None)
 }

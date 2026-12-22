@@ -53,7 +53,7 @@ impl PreparedExecution {
         branches: &[crate::simulation::GameLiveBranch],
         energy_waits: &[crate::simulation::GameLiveEnergyWait],
     ) -> Result<Self, String> {
-        Self::new_with_timeline_option(request, seed, branches, energy_waits, true)
+        Self::new_with_timeline_option(request, seed, branches, energy_waits, true, None)
     }
 
     pub(crate) fn new_with_timeline_option(
@@ -62,13 +62,14 @@ impl PreparedExecution {
         branches: &[crate::simulation::GameLiveBranch],
         energy_waits: &[crate::simulation::GameLiveEnergyWait],
         record_timeline: bool,
+        party: Option<&crate::simulation::state::PreparedParty>,
     ) -> Result<Self, String> {
         let rng = request
             .stochastic_crit
             .as_ref()
             .map(|policy| Rng::new(seed, policy.actor_sequences.clone()))
             .transpose()?;
-        let mut state = GameSimulatorState::new_with_seed(request, seed, record_timeline);
+        let mut state = GameSimulatorState::new_with_seed(request, seed, record_timeline, party);
         for (config, actor) in request.actors.iter().zip(&mut state.actors) {
             crate::registry::initialize_actor(config, actor, request)?;
         }
@@ -346,9 +347,9 @@ impl PreparedExecution {
             self.queue
                 .set_bud_stop_exception(self.state.actors.iter().any(|actor| {
                     actor.hp > 0
-                        && actor.character.owner_state().is_some_and(|owner| {
-                            owner.keeps_buds_running(self.state.current_time_us)
-                        })
+                        && actor
+                            .character
+                            .keeps_buds_running(self.state.current_time_us)
                 }));
             self.observe_event(request)?;
             if self.party_defeated {

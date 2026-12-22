@@ -61,14 +61,14 @@ impl TimedBuffDeclaration {
     }
 }
 
-pub(crate) struct TargetStatusDeclaration {
+pub(crate) struct TargetStatusDeclaration<R = BTreeMap<String, ExactFraction>> {
     pub(crate) source_actor: usize,
     pub(crate) source: String,
     pub(crate) target_index: usize,
     pub(crate) id: String,
     pub(crate) now_us: u64,
     pub(crate) duration_us: u64,
-    pub(crate) reductions: BTreeMap<String, ExactFraction>,
+    pub(crate) reductions: R,
 }
 
 struct ManagedBuffApplication {
@@ -154,15 +154,25 @@ pub(crate) fn apply_target_status(
     buffs: &mut ntesim_core::buffs::dispatch::BuffManager,
     declaration: TargetStatusDeclaration,
 ) -> Result<(), String> {
-    apply_target_status_with_policy(
-        buffs,
+    let owner = declaration.source_actor;
+    let now = declaration.now_us;
+    let definition = target_status_definition(
         declaration,
         ntesim_core::buffs::dispatch::RefreshPolicy::Reset,
+    )?;
+    apply_managed_buff(
+        buffs,
+        ManagedBuffApplication {
+            definition,
+            owner_actor: owner,
+            now_us: now,
+        },
     )
+    .map_err(|error| format!("target status application failed: {error}"))
 }
 
-fn resistance_modifiers(
-    reductions: BTreeMap<String, ExactFraction>,
+fn resistance_modifiers<K: std::fmt::Display>(
+    reductions: impl IntoIterator<Item = (K, ExactFraction)>,
 ) -> Result<BTreeMap<String, Ratio>, String> {
     reductions
         .into_iter()
@@ -180,36 +190,27 @@ fn resistance_modifiers(
         .collect()
 }
 
-pub(crate) fn apply_target_status_with_policy(
-    buffs: &mut ntesim_core::buffs::dispatch::BuffManager,
-    declaration: TargetStatusDeclaration,
+pub(crate) fn target_status_definition<K: std::fmt::Display>(
+    declaration: TargetStatusDeclaration<impl IntoIterator<Item = (K, ExactFraction)>>,
     refresh_policy: ntesim_core::buffs::dispatch::RefreshPolicy,
-) -> Result<(), String> {
+) -> Result<ntesim_core::buffs::dispatch::BuffDefinition, String> {
     use ntesim_core::buffs::dispatch::{
         BuffDefinition, BuffRecipient, BuffStackingScope, DecayPolicy,
     };
     let stat_modifiers = resistance_modifiers(declaration.reductions)?;
-    apply_managed_buff(
-        buffs,
-        ManagedBuffApplication {
-            definition: BuffDefinition {
-                stacking_scope: BuffStackingScope::PerSource,
-                semantic_tags: Default::default(),
-                source_lifetime: Default::default(),
-                id: declaration.id,
-                source: declaration.source,
-                recipient: BuffRecipient::SpecificTarget(declaration.target_index.into()),
-                duration_us: Some(declaration.duration_us),
-                refresh_policy,
-                max_stacks: 1,
-                decay_policy: DecayPolicy::AllAtOnce,
-                stat_modifiers,
-            },
-            owner_actor: declaration.source_actor,
-            now_us: declaration.now_us,
-        },
-    )
-    .map_err(|error| format!("target status application failed: {error}"))
+    Ok(BuffDefinition {
+        stacking_scope: BuffStackingScope::PerSource,
+        semantic_tags: Default::default(),
+        source_lifetime: Default::default(),
+        id: declaration.id,
+        source: declaration.source,
+        recipient: BuffRecipient::SpecificTarget(declaration.target_index.into()),
+        duration_us: Some(declaration.duration_us),
+        refresh_policy,
+        max_stacks: 1,
+        decay_policy: DecayPolicy::AllAtOnce,
+        stat_modifiers,
+    })
 }
 
 /// Apply an owner-declared target status carrying opaque semantic labels and a
@@ -281,25 +282,30 @@ pub(crate) fn owned_status_counts(
     targets: &[TargetRuntime],
     source_actor: usize,
 ) -> BTreeMap<String, usize> {
-    use ntesim_core::buffs::dispatch::{BuffRecipient, TargetRecipient};
     let mut counts = BTreeMap::new();
-    for buff in buffs.instances() {
-        if buff.owner_actor == source_actor
-            && match &buff.recipient {
-                BuffRecipient::SpecificTarget(TargetRecipient::Index(idx)) => {
-                    targets.get(*idx).is_some_and(|t| t.hp_current > 0)
-                }
-                BuffRecipient::SpecificTarget(TargetRecipient::Name(name)) => name
-                    .parse::<usize>()
-                    .ok()
-                    .is_some_and(|idx| targets.get(idx).is_some_and(|t| t.hp_current > 0)),
-                _ => false,
-            }
-        {
-            *counts.entry(buff.id.clone()).or_insert(0) += 1;
-        }
+    for id in owned_status_ids(buffs, targets, source_actor) {
+        *counts.entry(id.to_owned()).or_default() += 1;
     }
     counts
+}
+
+pub(crate) fn owned_status_ids<'a>(
+    buffs: &'a ntesim_core::buffs::dispatch::BuffManager,
+    targets: &'a [TargetRuntime],
+    source_actor: usize,
+) -> impl Iterator<Item = &'a str> {
+    use ntesim_core::buffs::dispatch::{BuffRecipient, TargetRecipient};
+    buffs.instances().iter().filter_map(move |buff| {
+        if buff.owner_actor != source_actor {
+            return None;
+        }
+        let target = match &buff.recipient {
+            BuffRecipient::SpecificTarget(TargetRecipient::Index(idx)) => *idx,
+            BuffRecipient::SpecificTarget(TargetRecipient::Name(name)) => name.parse().ok()?,
+            _ => return None,
+        };
+        (targets.get(target)?.hp_current > 0).then_some(buff.id.as_str())
+    })
 }
 
 pub(crate) fn target_resistance_reduction(

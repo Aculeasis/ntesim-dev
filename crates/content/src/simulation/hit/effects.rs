@@ -13,7 +13,7 @@ pub(super) struct HitOutcome {
 pub(super) fn apply_damage(
     ctx: &mut EventContext<'_>,
     delivery: &HitDelivery,
-    speculative_buffs: Option<ntesim_core::buffs::dispatch::BuffManager>,
+    preview: &mut Option<ntesim_core::buffs::dispatch::BuffPreview>,
     calculated: &CalculatedHit,
     rolled: RolledHit,
 ) -> Result<HitOutcome, String> {
@@ -51,10 +51,11 @@ pub(super) fn apply_damage(
         .map_err(|error| format!("target damage settlement failed: {error:?}"))?;
     let applied_hp_loss = settlement.hp_lost;
     let target_defeated = settlement.died;
-    if !damage_exact.is_zero()
-        && let Some(speculative) = speculative_buffs
+    // Exact contact commits the status even if damage rounds to zero.
+    if let Some(preview) = preview.take()
+        && damage_exact.is_zero()
     {
-        state.buffs = speculative;
+        preview.restore(&mut state.buffs);
     }
     state.targets[target_index].hp_current = target_vitals.hp();
     state.hits_settled = state

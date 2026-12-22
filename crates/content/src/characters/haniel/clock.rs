@@ -456,11 +456,7 @@ pub(crate) fn interrupt(
         .and_then(|c| c.active.as_ref())
         .filter(|_| now < before)
         .map(|a| a.command);
-    let count = ctx
-        .queue
-        .iter()
-        .filter(|e| matches!(e.data, GameEventData::HitDelivery { .. }))
-        .count();
+    let count = ctx.queue.hit_delivery_count();
     if command.is_some() {
         stop(actor, ctx.queue, now)?;
         actor.locked_until_us = now;
@@ -474,12 +470,7 @@ pub(crate) fn interrupt(
         actor_index: owner,
         time_us: now,
         interrupted_command_index: command,
-        cancelled_hit_deliveries: count
-            - ctx
-                .queue
-                .iter()
-                .filter(|e| matches!(e.data, GameEventData::HitDelivery { .. }))
-                .count(),
+        cancelled_hit_deliveries: count - ctx.queue.hit_delivery_count(),
         recovery_before_us: before,
         recovery_after_us: actor.locked_until_us,
         skill_cooldown_before_us: cooldown,

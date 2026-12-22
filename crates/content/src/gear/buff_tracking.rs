@@ -5,13 +5,6 @@ pub(crate) fn active_stacks(
     crate::sets::fireflies::stack_count(buffs, actor_index)
 }
 
-pub(crate) fn stacks(
-    buffs: &ntesim_core::buffs::dispatch::BuffManager,
-    actor_index: usize,
-) -> Result<Vec<crate::simulation::GameFirefliesStack>, String> {
-    crate::sets::fireflies::stacks(buffs, actor_index)
-}
-
 pub(crate) struct ExpireGearBuffsTracker {
     fireflies_before: [u32; 4],
     actors_count: usize,
@@ -22,11 +15,7 @@ pub(crate) fn pre_expire_gear_buffs(
     actors_count: usize,
 ) -> ExpireGearBuffsTracker {
     let mut fireflies_before = [0u32; 4];
-    if buffs
-        .instances()
-        .iter()
-        .any(|b| b.id == crate::sets::fireflies::BUFF_ID)
-    {
+    if buffs.may_have_id(crate::sets::fireflies::BUFF_ID) {
         let count = actors_count.min(4);
         for (actor, slot) in fireflies_before.iter_mut().enumerate().take(count) {
             *slot = active_stacks(buffs, actor);

@@ -63,17 +63,17 @@ pub(crate) fn damage_bonus(
 #[inline]
 pub(crate) fn ally_modifiers(
     ctx: &RecipientContext<'_>,
-    value: HitModifiers,
-) -> Result<HitModifiers, String> {
-    if ctx.source_config.character_id != ID
-        || !ctx.source_config.awakening.has_effect(4)
+    value: &mut HitModifiers,
+) -> Result<(), String> {
+    if !ctx.source_config.awakening.has_effect(4)
         || !ctx
             .packet
             .is_some_and(|packet| packet.semantic_tags.contains(SUMMON_DAMAGE_TAG))
     {
-        return Ok(value);
+        return Ok(());
     }
-    value.add_damage(ExactFraction::new(1, 10)?)
+    value.damage_bonus = value.damage_bonus.add(ExactFraction::new(1, 10)?)?;
+    Ok(())
 }
 
 pub(crate) fn observe_ally_hit(
