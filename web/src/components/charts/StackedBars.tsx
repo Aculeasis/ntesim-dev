@@ -84,7 +84,7 @@ export function StackedBars({
             </div>
           );
         })}
-        <div className={share ? 'chart-row' : undefined}>
+        <div className={share ? 'chart-row stack-axis' : 'stack-axis'}>
           <div className="bar-axis">
             {ticks.map((f) => (
               <span key={f}>{share ? `${f * 100}%` : format(max * f, 2)}</span>

@@ -22,7 +22,8 @@ export function DamagePanels({
     lastTime = a.timeline[a.timeline.length - 1]?.time,
     horizon = lastTime ?? 0;
   const [timeline, setTimeline] = useState('dps'),
-    [kind, setKind] = useState('dps');
+    [kind, setKind] = useState('dps'),
+    [distribution, setDistribution] = useState('character');
   const elements = new Map<string, number>();
   const element = (id: string) =>
     CATALOG.characters.find((c) => c.id === id)?.element || tr('Unknown');
@@ -32,6 +33,8 @@ export function DamagePanels({
     if (dpsStat) elements.set(name, (elements.get(name) || 0) + dpsStat.mean);
   }
   const aggregateDps = a.metrics.dps?.[timeBasis] ?? null;
+  const fieldActors = a.actors.filter((x) => x.field[timeBasis].mean > 0);
+  const noFieldActors = a.actors.filter((x) => x.field[timeBasis].mean === 0);
   const field = kind === 'hits' ? 'hits' : kind === 'dps' ? 'dps' : 'damage';
   const units: [string, string][] = [
     ['dps', 'DPS'],
@@ -78,29 +81,62 @@ export function DamagePanels({
         </Panel>
       </div>
       {aggregateDps ? (
-        <div className="three-column">
-          <Panel title={tr('Character DPS Distribution')}>
-            <div id="character-pie">
+        <div className="three-column damage-distributions">
+          <Panel
+            title={tr('DPS Distribution')}
+            controls={
+              <select
+                id="dps-distribution"
+                aria-label={tr('DPS distribution grouping')}
+                value={distribution}
+                onChange={(event) => setDistribution(event.target.value)}
+              >
+                <option value="character">{tr('Character')}</option>
+                <option value="element">{tr('Element')}</option>
+              </select>
+            }
+          >
+            <div id={distribution === 'character' ? 'character-pie' : 'element-pie'}>
               <PieChart
-                rows={a.actors.map((x) => ({
-                  name: display.character(x.character_id),
-                  value: x.dps[timeBasis]!.mean,
-                  color: palette[x.slot % palette.length],
-                }))}
+                rows={
+                  distribution === 'character'
+                    ? a.actors.map((x) => ({
+                        name: display.character(x.character_id),
+                        value: x.dps[timeBasis]!.mean,
+                        color: palette[x.slot % palette.length],
+                      }))
+                    : [...elements].map(([name, value]) => ({
+                        name: tr(name),
+                        value,
+                        color: elementColors[name],
+                      }))
+                }
                 label="DPS"
               />
             </div>
           </Panel>
-          <Panel title={tr('DPS by Character Element')}>
-            <div id="element-pie">
-              <PieChart
-                rows={[...elements].map(([name, value]) => ({
-                  name: tr(name),
-                  value,
-                  color: elementColors[name],
-                }))}
-                label="DPS"
-              />
+          <Panel title={tr('DPS by Field Time')}>
+            <div
+              id="field-dps"
+              title={tr(
+                'Mean total damage / mean field time (seconds), including off-field damage.',
+              )}
+            >
+              {fieldActors.length > 0 && (
+                <PieChart
+                  rows={fieldActors.map((x) => ({
+                    name: display.character(x.character_id),
+                    value: x.damage.mean / x.field[timeBasis].mean,
+                    color: palette[x.slot % palette.length],
+                  }))}
+                  label="DPS"
+                />
+              )}
+              {noFieldActors.map((x) => (
+                <p className="chart-note" key={x.slot}>
+                  {tr('{0}: unavailable (no field time).', display.character(x.character_id))}
+                </p>
+              ))}
             </div>
           </Panel>
           <Panel title={tr('Target DPS Distribution')}>

@@ -74,7 +74,7 @@ export function EnergyPanels({
   const hasReactions = Boolean(a.reactions && a.reactions.length > 0);
   return (
     <>
-      <div className={hasReactions ? 'three-column' : 'two-column'}>
+      <div className={`${hasReactions ? 'three-column' : 'two-column'} energy-overview`}>
         <Panel
           title={tr('Actions')}
           className="actions-panel"
@@ -146,65 +146,67 @@ export function EnergyPanels({
           </Panel>
         )}
       </div>
-      <Panel
-        title={tr('Energy Per Source')}
-        controls={
-          <Select
-            id="energy-type"
-            label={tr('Accounting')}
-            value={field}
-            onChange={setField}
-            options={[
-              ['energy', tr('Gross granted')],
-              ['effective', tr('Retained')],
-              ['overflow', tr('Overflow')],
-            ]}
-          />
-        }
-      >
-        <div id="energy-sources">
-          <div className="energy-accounting">
-            <span>
-              {tr('Gross') + ' '}
-              {format(total('energy'), 2)}
-            </span>
-            <span>
-              {tr('Retained') + ' '}
-              {format(total('effective'), 2)}
-            </span>
-            <span>
-              {tr('Overflow') + ' '}
-              {format(total('overflow'), 2)}
-            </span>
+      <div className="energy-details">
+        <Panel
+          title={tr('Energy Per Source')}
+          controls={
+            <Select
+              id="energy-type"
+              label={tr('Accounting')}
+              value={field}
+              onChange={setField}
+              options={[
+                ['energy', tr('Gross granted')],
+                ['effective', tr('Retained')],
+                ['overflow', tr('Overflow')],
+              ]}
+            />
+          }
+        >
+          <div id="energy-sources">
+            <div className="energy-accounting">
+              <span>
+                {tr('Gross') + ' '}
+                {format(total('energy'), 2)}
+              </span>
+              <span>
+                {tr('Retained') + ' '}
+                {format(total('effective'), 2)}
+              </span>
+              <span>
+                {tr('Overflow') + ' '}
+                {format(total('overflow'), 2)}
+              </span>
+            </div>
+            <StackedBars
+              rows={[...sources.values()].sort(
+                (x, y) => y.values.reduce((n, v) => n + v, 0) - x.values.reduce((n, v) => n + v, 0),
+              )}
+              series={a.actors.map((x) => ({
+                name: display.character(x.character_id),
+                color: palette[x.slot % palette.length],
+              }))}
+              unit={tr('energy')}
+            />
           </div>
-          <StackedBars
-            rows={[...sources.values()].sort(
-              (x, y) => y.values.reduce((n, v) => n + v, 0) - x.values.reduce((n, v) => n + v, 0),
-            )}
-            series={a.actors.map((x) => ({
-              name: display.character(x.character_id),
-              color: palette[x.slot % palette.length],
-            }))}
-            unit={tr('energy')}
-          />
-        </div>
-      </Panel>
-      <Panel title={tr('Character Energy at End of Simulation')}>
-        <div id="ending-energy">
-          <BarChart
-            rows={a.actors.map((x) => ({
-              name: display.character(x.character_id),
-              value: x.energy.mean,
-              min: x.energy.min,
-              max: x.energy.max,
-              std: x.energy.std,
-              color: palette[x.slot % palette.length],
-            }))}
-            unit={tr('energy')}
-            max={Math.max(...request.actors.map((x) => x.energy_capacity))}
-          />
-        </div>
-      </Panel>
+        </Panel>
+        <Panel title={tr('Character Energy at End of Simulation')}>
+          <div id="ending-energy">
+            <BarChart
+              rows={a.actors.map((x) => ({
+                name: display.character(x.character_id),
+                value: x.energy.mean,
+                min: x.energy.min,
+                max: x.energy.max,
+                std: x.energy.std,
+                color: palette[x.slot % palette.length],
+              }))}
+              unit={tr('energy')}
+              max={Math.max(...request.actors.map((x) => x.energy_capacity))}
+            />
+          </div>
+        </Panel>
+      </div>
     </>
   );
 }

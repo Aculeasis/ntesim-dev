@@ -119,6 +119,8 @@ export function checkResultPanels(result: TrialResult) {
     grant(1, 'sakiri_hit', 'sakiri_unmapped_ordinary_variant', [4, 4, 0]),
   ];
   const energy = renderToStaticMarkup(<EnergyPanels result={resources} />);
+  assert.match(energy, /class="(?:two|three)-column energy-overview"/);
+  assert.match(energy, /class="energy-details"/);
   const actions = energy.split('id="action-chart"')[1].split('</section>')[0];
   assert.match(energy, /id="actions-view"[^>]*><option value="counts" selected="">Counts/);
   assert.match(actions, />Attack<.*>Skill<.*>Ult<.*>QTE<.*>Arc<.*>Other</);
@@ -147,7 +149,16 @@ export function checkResultPanels(result: TrialResult) {
   assert.match(damage, /Damage Timeline \(absolute time\)/);
   assert.match(damage, /Damage per second/);
   assert.match(damage, /Cumulative Damage/);
-  assert.match(damage, /DPS by Character Element/);
+  assert.match(
+    damage,
+    /id="dps-distribution"[^>]*aria-label="DPS distribution grouping"[^>]*><option value="character" selected="">Character<\/option><option value="element">Element<\/option>/,
+  );
+  assert.match(damage, /<h2>DPS Distribution<\/h2>/);
+  assert.match(damage, /class="three-column damage-distributions"/);
+  assert.doesNotMatch(damage, /Character DPS Distribution|DPS by Character Element|Group by/);
+  assert.match(damage, /id="character-pie"/);
+  assert.doesNotMatch(damage, /id="element-pie"/);
+  assert.match(damage, /DPS by Field Time/);
   assert.match(damage, /Owner: Mint/);
   assert.match(
     damage,
@@ -162,4 +173,69 @@ export function checkResultPanels(result: TrialResult) {
   assert.ok(
     damage.indexOf('Damage Timeline (absolute time)') < damage.indexOf('Cumulative Damage'),
   );
+  const fieldRates = structuredClone(result);
+  fieldRates.aggregate.actors = [
+    {
+      ...result.aggregate.actors[0],
+      slot: 2,
+      character_id: 'sakiri',
+      damage: observed(1200),
+      field: { relative: observed(3), absolute: observed(4) },
+    },
+    {
+      ...result.aggregate.actors[0],
+      slot: 0,
+      character_id: 'mint',
+      damage: observed(600),
+      field: { relative: observed(6), absolute: observed(8) },
+    },
+    {
+      ...result.aggregate.actors[0],
+      slot: 3,
+      character_id: 'zero',
+      damage: observed(50),
+      field: { relative: observed(0), absolute: observed(2) },
+    },
+    {
+      ...result.aggregate.actors[0],
+      slot: 1,
+      character_id: 'iroi',
+      damage: observed(0),
+      field: { relative: observed(1), absolute: observed(1) },
+    },
+  ];
+  const fieldCard = (trial: TrialResult, timeBasis: 'relative' | 'absolute') =>
+    renderToStaticMarkup(<DamagePanels result={trial} timeBasis={timeBasis} />)
+      .split('id="field-dps"')[1]
+      ?.split('</section>')[0];
+  const relativeField = fieldCard(fieldRates, 'relative')!;
+  assert.match(relativeField, /Mean total damage \/ mean field time \(seconds\)/);
+  assert.match(relativeField, /including off-field damage/);
+  assert.match(relativeField, /class="pie-chart"/);
+  assert.match(relativeField, /title="Sakiri: 400 DPS"/);
+  assert.match(relativeField, /title="Mint: 100 DPS"/);
+  assert.match(relativeField, /title="Iroi: 0 DPS"/);
+  assert.match(relativeField, />80%<\/b>/);
+  assert.match(relativeField, />20%<\/b>/);
+  assert.match(relativeField, /Zero: unavailable \(no field time\)/);
+  assert.doesNotMatch(relativeField, /NaN|Infinity|bar-error|>min |aria-label="Zero/);
+  assert.match(relativeField, /background:#6eafe2/);
+  const absoluteField = fieldCard(fieldRates, 'absolute')!;
+  assert.match(absoluteField, /title="Sakiri: 300 DPS"/);
+  assert.match(absoluteField, /title="Mint: 75 DPS"/);
+  assert.match(absoluteField, /title="Zero: 25 DPS"/);
+  assert.match(absoluteField, />75%<\/b>/);
+  assert.match(absoluteField, />18\.8%<\/b>/);
+  assert.match(absoluteField, />6\.3%<\/b>/);
+  assert.doesNotMatch(absoluteField, /unavailable|NaN|Infinity/);
+  for (const actor of fieldRates.aggregate.actors) actor.field.relative = observed(0);
+  const noField = fieldCard(fieldRates, 'relative')!;
+  assert.match(noField, /Sakiri: unavailable \(no field time\)/);
+  assert.match(noField, /Iroi: unavailable \(no field time\)/);
+  assert.doesNotMatch(noField, /pie-chart|NaN|Infinity/);
+  fieldRates.aggregate.metrics.dps.relative = null;
+  const unavailable = renderToStaticMarkup(<DamagePanels result={fieldRates} />);
+  assert.match(unavailable, /Relative DPS unavailable for this seed set/);
+  assert.doesNotMatch(unavailable, /id="field-dps"|id="character-pie"|id="element-pie"/);
+  assert.match(fieldCard(fieldRates, 'absolute')!, /title="Sakiri: 300 DPS"/);
 }

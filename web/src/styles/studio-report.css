@@ -66,7 +66,6 @@
   gap: 8px;
 }
 
-.rollup-heading select,
 .rollup-heading button,
 .panel-title-group button,
 .time-basis-toggle {
@@ -77,7 +76,6 @@
 
 .rollup-heading select {
   max-width: 95px;
-  padding: 2px;
 }
 
 .rollup-heading button,
@@ -132,6 +130,35 @@
   align-items: stretch;
 }
 
+.simulation-report .energy-overview > .panel {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+
+.simulation-report .energy-overview .panel-heading {
+  min-height: 24px;
+}
+
+.simulation-report .energy-overview #action-chart {
+  display: contents;
+}
+
+.simulation-report .energy-overview .actions-panel .stack-legend {
+  grid-row: 2;
+  justify-content: center;
+  margin: 0 0 14px;
+}
+
+.simulation-report .energy-overview :is(.actions-panel .stacked-chart, #esper-cycles) {
+  grid-row: 3;
+}
+
+.simulation-report .energy-overview #field-time {
+  grid-row: 2 / span 2;
+}
+
 .target-header-line > strong {
   font-size: 12px;
   font-weight: 600;
@@ -161,6 +188,23 @@
 
 .simulation-report .three-column {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.simulation-report .damage-distributions > .panel {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+
+.simulation-report .damage-distributions .panel-heading h2 {
+  width: auto;
+  line-height: 16px;
+}
+
+.simulation-report .damage-distributions .panel-heading select {
+  /* Keep the control's hit area without making the title row taller. */
+  margin-block: -4px;
 }
 
 .simulation-report .time-chart {
@@ -219,8 +263,108 @@
   font-size: 10px;
 }
 
+.simulation-report .energy-overview :is(.bar-chart, .stacked-chart) {
+  container-type: inline-size;
+  display: grid;
+  align-content: start;
+  grid-template-columns: fit-content(96px) minmax(0, 1fr) max-content;
+  gap: 6px 8px;
+}
+
+.simulation-report .energy-overview .stacked-chart-share {
+  grid-template-columns: fit-content(96px) minmax(0, 1fr);
+}
+
+.simulation-report .energy-overview .chart-name {
+  min-width: 0;
+  text-align: left;
+}
+
+.simulation-report .energy-overview :is(.bar-chart, .stacked-chart) > .chart-row {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  gap: 0 8px;
+  margin: 0;
+}
+
+.simulation-report .energy-overview .stack-axis {
+  display: contents;
+}
+
+.simulation-report .energy-overview :is(.bar-chart, .stacked-chart) .bar-axis {
+  grid-column: 2;
+  min-width: 0;
+  margin: 6px 0 0;
+}
+
 .simulation-report summary {
   cursor: pointer;
+}
+
+@container (max-width: 320px) {
+  .simulation-report .energy-overview :is(.bar-chart, .stacked-chart) > .chart-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+
+  .simulation-report .energy-overview :is(.bar-space, .stack-space) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .simulation-report .energy-overview .chart-value {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .simulation-report .energy-overview :is(.bar-chart, .stacked-chart) .bar-axis {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1051px) {
+  .simulation-report .energy-details {
+    display: grid;
+    grid-template-columns: fit-content(28%) minmax(0, 1fr) max-content;
+    column-gap: 10px;
+  }
+
+  .simulation-report
+    .energy-details
+    :is(.panel, #energy-sources, #ending-energy, .bar-chart, .stacked-chart, .chart-row) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    column-gap: 10px;
+  }
+
+  .simulation-report
+    .energy-details
+    :is(.panel-heading, .energy-accounting, .stack-legend, .empty-chart) {
+    grid-column: 1 / -1;
+  }
+
+  .simulation-report .energy-details :is(.bar-chart, .stacked-chart) {
+    row-gap: 6px;
+  }
+
+  .simulation-report .energy-details .chart-row {
+    margin: 0;
+  }
+
+  .simulation-report .energy-details .chart-name {
+    min-width: 0;
+  }
+
+  .simulation-report .energy-details .stack-axis {
+    display: contents;
+  }
+
+  .simulation-report .energy-details .bar-axis {
+    grid-column: 2;
+    min-width: 0;
+    margin: 6px 0 0;
+  }
 }
 
 @media (max-width: 1050px) {

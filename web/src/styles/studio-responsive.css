@@ -68,9 +68,6 @@
   .editor-toolbar > span {
     display: none;
   }
-  .editor-toolbar select {
-    font-size: 11px;
-  }
   .editor-shell #line-numbers {
     min-width: 31px;
     padding: 12px 5px;
@@ -128,9 +125,6 @@
   }
   .panel-title-group h2 {
     width: auto;
-  }
-  .panel-heading select {
-    font-size: 10px;
   }
   .reference-gallery {
     grid-template-columns: repeat(2, minmax(0, 1fr));

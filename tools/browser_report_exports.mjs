@@ -187,9 +187,221 @@ export async function portableReportAcceptance(page, root, output) {
     "import must not start simulation",
   );
 
+  for (const width of [1800, 1440, 1200, 900, 678, 390]) {
+    await page.setViewportSize({ width, height: 1000 });
+    if (width >= 1051) {
+      const energyCharts = await page
+        .locator("#energy-sources, #ending-energy")
+        .evaluateAll((charts) =>
+          charts.map((chart) => {
+            const bar = chart.querySelector(".stack-space, .bar-space");
+            const bounds = bar.getBoundingClientRect();
+            const row = bar.closest(".chart-row").getBoundingClientRect();
+            const axis = chart
+              .querySelector(".bar-axis")
+              .getBoundingClientRect();
+            const labels = [...chart.querySelectorAll(".chart-name")];
+            return {
+              inset: bounds.left - row.left,
+              longestLabel: Math.max(
+                ...labels.map((label) => {
+                  const range = document.createRange();
+                  range.selectNodeContents(label);
+                  return range.getBoundingClientRect().width;
+                }),
+              ),
+              labelsVisible: labels.every(
+                (label) =>
+                  getComputedStyle(label).whiteSpace === "nowrap" &&
+                  label.scrollWidth <= label.clientWidth + 1 &&
+                  label.scrollHeight <= label.clientHeight + 1,
+              ),
+              axisAligned:
+                Math.abs(axis.left - bounds.left) < 1 &&
+                Math.abs(axis.right - bounds.right) < 1,
+            };
+          }),
+        );
+      assert.equal(energyCharts.length, 2);
+      const longestLabel = Math.max(
+        ...energyCharts.map((chart) => chart.longestLabel),
+      );
+      for (const chart of energyCharts) {
+        assert.ok(
+          Math.abs(chart.inset - longestLabel - 10) < 1,
+          "Wide energy charts must share a content-sized label column",
+        );
+        assert.ok(chart.axisAligned, "Energy axes must follow the wider plot");
+        assert.ok(
+          chart.labelsVisible,
+          "Energy source labels must remain visible on one line",
+        );
+      }
+    }
+    for (const mode of ["counts", "damage"]) {
+      await page.locator("#actions-view").selectOption(mode);
+      const rows = await page
+        .locator("#action-chart .chart-row, #esper-cycles .chart-row")
+        .evaluateAll((rows) =>
+          rows.flatMap((row) => {
+            const bar = row.querySelector(".stack-space, .bar-space");
+            if (!bar) return [];
+            const panel = row.closest(".panel").getBoundingClientRect();
+            const bounds = bar.getBoundingClientRect();
+            const name = row
+              .querySelector(".chart-name")
+              .getBoundingClientRect();
+            const value = row
+              .querySelector(".chart-value")
+              ?.getBoundingClientRect();
+            const axis = row
+              .closest(".stacked-chart, .bar-chart")
+              .querySelector(".bar-axis");
+            const axisBounds = axis.getBoundingClientRect();
+            const ticks = [...axis.children].map((tick) => {
+              const bounds = tick.getBoundingClientRect();
+              return { left: bounds.left, right: bounds.right };
+            });
+            return [
+              {
+                width: bounds.width,
+                contained:
+                  bounds.left >= panel.left && bounds.right <= panel.right,
+                valueContained: !value || value.right <= panel.right,
+                labelCompact: name.bottom <= bounds.top || name.width <= 97,
+                axisAligned:
+                  Math.abs(axisBounds.left - bounds.left) < 1 &&
+                  Math.abs(axisBounds.right - bounds.right) < 1,
+                ticksSeparated: ticks.every(
+                  (tick, index) =>
+                    index === 0 || ticks[index - 1].right <= tick.left,
+                ),
+              },
+            ];
+          }),
+        );
+      assert.ok(rows.length > 0);
+      for (const row of rows) {
+        assert.ok(
+          row.width > 80,
+          `${width}px ${mode}: chart bars must retain usable width`,
+        );
+        assert.ok(
+          row.contained && row.valueContained,
+          `${width}px ${mode}: chart overflow`,
+        );
+        assert.ok(
+          row.labelCompact,
+          `${width}px ${mode}: oversized chart labels`,
+        );
+        assert.ok(
+          row.axisAligned,
+          `${width}px ${mode}: chart axis is not aligned with bars`,
+        );
+        assert.ok(
+          row.ticksSeparated,
+          `${width}px ${mode}: chart ticks overlap`,
+        );
+      }
+      const placement = await page
+        .locator(".energy-overview")
+        .evaluate((group) => {
+          const actions = group.querySelector("#action-chart");
+          const legend = actions
+            .querySelector(".stack-legend")
+            .getBoundingClientRect();
+          const actionBar = actions
+            .querySelector(".stack-space")
+            .getBoundingClientRect();
+          const reactionBar = group.querySelector("#esper-cycles .bar-space");
+          const sameRow =
+            reactionBar &&
+            Math.abs(
+              reactionBar.closest(".panel").getBoundingClientRect().top -
+                actions.closest(".panel").getBoundingClientRect().top,
+            ) < 1;
+          return {
+            legendAbove: legend.bottom <= actionBar.top,
+            legendCentered:
+              getComputedStyle(actions.querySelector(".stack-legend"))
+                .justifyContent === "center",
+            plotsAligned:
+              !sameRow ||
+              Math.abs(
+                actionBar.top - reactionBar.getBoundingClientRect().top,
+              ) < 1,
+          };
+        });
+      assert.ok(placement.legendAbove, "Actions legend belongs above the plot");
+      assert.ok(placement.legendCentered, "Actions legend must be centered");
+      assert.ok(
+        placement.plotsAligned,
+        "Overview plots must start on the same line",
+      );
+    }
+  }
+  await page.locator("#actions-view").selectOption("counts");
+
   const images = [];
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
+    const selectors = await page
+      .locator("select:visible")
+      .evaluateAll((controls) =>
+        controls.map((control) => ({
+          name: control.getAttribute("aria-label") || control.id,
+          height: getComputedStyle(control).height,
+        })),
+      );
+    for (const selector of selectors) {
+      assert.equal(
+        selector.height,
+        "24px",
+        `${selector.name} must use the compact selector`,
+      );
+    }
+    const distributions = await page
+      .locator(".damage-distributions > .panel")
+      .evaluateAll((cards) =>
+        cards.map((card) => {
+          const panel = card.getBoundingClientRect();
+          const pie = card.querySelector(".pie-chart").getBoundingClientRect();
+          const heading = card
+            .querySelector(".panel-heading")
+            .getBoundingClientRect();
+          const title = card.querySelector("h2").getBoundingClientRect();
+          const select = card.querySelector("select")?.getBoundingClientRect();
+          return {
+            top: panel.top,
+            pieTop: pie.top,
+            pieWidth: pie.width,
+            headingHeight: heading.height,
+            titleHeight: title.height,
+            inline:
+              select &&
+              Math.abs(
+                select.top + select.height / 2 - title.top - title.height / 2,
+              ) < 1,
+          };
+        }),
+      );
+    assert.equal(distributions.length, 3);
+    if (distributions[0].inline) {
+      assert.ok(
+        distributions[0].headingHeight <=
+          Math.max(...distributions.map((card) => card.titleHeight)) + 1,
+        "An inline selector must not add height above the pie charts",
+      );
+    }
+    for (const card of distributions.slice(1)) {
+      if (Math.abs(card.top - distributions[0].top) < 1) {
+        assert.ok(
+          Math.abs(card.pieTop - distributions[0].pieTop) < 1,
+          "Distribution selectors must not shift neighboring pie charts",
+        );
+        assert.ok(Math.abs(card.pieWidth - distributions[0].pieWidth) < 1);
+      }
+    }
     const dpsBasis = page.getByRole("button", {
       name: "Damage per second time basis",
     });
