@@ -37,6 +37,19 @@ pub(crate) fn source_completion(response: impl serde::Serialize) -> Result<(Valu
 
 #[derive(Debug, PartialEq, Eq, Subcommand)]
 pub(crate) enum CliCommand {
+    /// Fit a four-piece cartridge and maximize specialization on a character's console
+    PlanConsole {
+        /// Character slug from the script
+        character: String,
+        /// Cartridge slug from the script
+        cartridge: String,
+        /// Add comparison substats for the fitted modules and S cartridge
+        #[arg(long, value_parser = ["crit", "support", "ci", "bi", "hp-bi"])]
+        recipe: Option<String>,
+        /// Include a level-20 orange cartridge main (e.g. cd, atk, ci, chaos)
+        #[arg(long)]
+        main: Option<String>,
+    },
     /// Project static stats for a single actor
     ProjectStudioActor {
         #[arg(value_name = "request")]

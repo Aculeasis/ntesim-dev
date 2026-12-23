@@ -7,6 +7,20 @@ pub(crate) fn dispatch_package_and_stats(
     cmd: &CliCommand,
 ) -> Result<Option<(Value, bool)>, String> {
     match cmd {
+        CliCommand::PlanConsole {
+            character,
+            cartridge,
+            recipe,
+            main,
+        } => Ok(Some((
+            ntesim_research::console::plan(
+                character,
+                cartridge,
+                recipe.as_deref(),
+                main.as_deref(),
+            )?,
+            true,
+        ))),
         CliCommand::StudioBuildCatalog => Ok(Some((studio_build_catalog()?, true))),
         CliCommand::ProjectStudioActors { input } => Ok(Some((
             actor_suite_report(&fs::read(input).map_err(|e| e.to_string())?)?,

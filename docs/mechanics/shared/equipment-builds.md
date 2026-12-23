@@ -1,10 +1,28 @@
 # Authored console stats and equipped set effects
 
-The public build artifact is the shared NTE script. Enter totals from an existing layout with [`add stats`](../../NTE_DSL.md#additional-stats). Console layouts, packing, module mains/substats and specialization are outside the model; do not infer or add them automatically. See the [authored build requirements](../../../openspec/specs/runtime-content/spec.md#requirement-authored-console-stats).
+The public build artifact is the shared NTE script. Enter totals from an existing layout or the [console planner](#planning-a-console) with [`add stats`](../../NTE_DSL.md#additional-stats). The script compiler does not infer a layout or add module stats and specialization automatically. See the [authored build requirements](../../../openspec/specs/runtime-content/spec.md#requirement-authored-console-stats).
 
 `cartridge count=2/4` activates the corresponding set effects, including static stat bonuses. Do not also include those set bonuses in authored additions. Dynamic effects remain owned by their [set mechanic](../sets/README.md).
 
 Party-dependent bonuses use the complete script roster before initial HP is set. For example, [A Time Will Come](../weapons/koinobori/passive.md) at T1 gives level 80 Adler in the [three-element script](../../../examples/koinobori-shield-cycles.nte) 14,302 × 1.10 = 15,732.2 HP, rounded once to 15,732. Replacing Zero with Sakiri leaves two elements and 14,302 HP. A standalone character preview has no party and excludes the conditional bonus.
+
+## Planning a console
+
+The optional [native planner](../../RUNBOOK.md#console-planning) uses
+[typed geometry and specialization data](../../../crates/research/src/console/data.rs)
+to prepare script additions. The [Team list tables](../../../presets/studio/teams.md#console-specialization)
+identify the client sources and show how to count the fitted modules.
+Every required piece also counts toward
+specialization if its size matches. The layout assumes all 20 cells are unlocked
+and uses only the listed shape orientations. Repeated shapes assume separate
+copies, as seen in `DT_TrialEquipmentSlotsDataTable` for Nanally and Zero.
+Zero uses the shared `EquipmentSlots_Female` board for both avatars.
+
+At level 20, orange `CT_EquipmentBaseAttribute` rows for `AtkAdd` and
+`HPMaxAdd` scale with size at 21 ATK and 280 HP per cell. The
+[stat calculation](../../../crates/research/src/console/stats.rs) adds optional
+cartridge mains and comparison rolls independently. Inventory, roll availability
+and the best DPS allocation remain outside the search.
 
 ## Puka Boot Camp
 
@@ -30,8 +48,8 @@ The twelve [typed set definitions](../../../crates/data/src/set_definitions.rs)
 preserve 2-/4-piece thresholds, static pack references, null buffs and the exact
 buff paths checked by owner projectors. English titles/descriptions serve
 Studio aliases and tooltips through its catalog export. Source localization
-metadata, game icons, geometry and relive flags stay cache-only; they do not
-participate in build compilation. Definition evidence uses
+metadata, game icons and relive flags stay cache-only. Only the planner needs
+module geometry. Definition evidence uses
 `table:typed_set_definitions`; explicit test/research overlays remain separate.
 Diabolos and Street Boxer four-piece effects use their owner projectors and
 runtime handlers. Street Boxer's unconditional `Lakshana_4_1` crit fraction is

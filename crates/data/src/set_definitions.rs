@@ -1,6 +1,7 @@
 //! Equipped set thresholds, static packs and owner-checked buff dependencies.
 //! English titles/descriptions supply Studio labels and tooltips. Original
-//! localization metadata, icons, geometry and relive flags are cache-only.
+//! localization metadata, icons and relive flags are cache-only. The console
+//! planner owns shape requirements independently of set effect compilation.
 use crate::native::Table;
 use serde_json::{Map, Value, json};
 use std::{collections::BTreeMap, sync::OnceLock};

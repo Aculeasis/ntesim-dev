@@ -66,6 +66,12 @@ assert.ok(catalog.entries.every((entry) => entry.dps.status === 'ready'));
 assert.ok(catalog.entries.every((entry) => Number.isInteger(entry.dps.mean)));
 const rosters = new Set();
 const standard = new Set(['baicang', 'daffodil', 'jiuyuan', 'sakiri', 'fadia', 'hathor']);
+function checkRolls(rolls, expected) {
+  const stats = rolls.split(',');
+  assert.equal(stats.length, expected, rolls);
+  assert.equal(new Set(stats).size, expected, rolls);
+  for (const stat of stats) assert.match(stat, /^(atk|hp%|cr|cd|dmg|ci|bi)$/);
+}
 for (const script of curated) {
   const entry = catalog.entries.find((e) => e.id === script.id);
   const rotation = script.source.replace(/#.*$/gm, '');
@@ -121,15 +127,26 @@ for (const script of curated) {
       .join(','),
   );
   assert.equal(party.actors.filter((a) => a.set?.id === 'set:Suit11').length, 1);
-  const lines = [
-    ...script.source.matchAll(/^# C: (.*); III x4: (.*); IV: (.*); II: (.*) \/ (.*)\.$/gm),
+  const allocations = [
+    ...script.source.matchAll(/^# (\w+): (\d+) useful lines; .*\r?\n# C: (.*)\.\r?\n\1 char /gm),
   ];
-  assert.equal(lines.length, 4);
-  for (const line of lines) {
-    assert.equal(
-      line[1].split(',').length + 4 * line[2].split(',').length + line[3].split(',').length + 2,
-      15,
-    );
+  assert.equal(allocations.length, party.actors.length, script.id);
+  for (const [, name, expected, allocation] of allocations) {
+    const [cartridge, ...modules] = allocation.split('; ');
+    checkRolls(cartridge, 3);
+    let lines = 3;
+    let cells = 0;
+    for (const group of modules) {
+      const match = /^(II|III|IV)(?: x([1-9]\d*))?: (.+)$/.exec(group);
+      assert.ok(match, group);
+      const [, type, count, rolls] = match;
+      const size = { II: 2, III: 3, IV: 4 }[type];
+      checkRolls(rolls, 2);
+      cells += size * Number(count ?? 1);
+      lines += 2 * Number(count ?? 1);
+    }
+    assert.equal(cells, 20, name);
+    assert.equal(lines, Number(expected), name);
   }
   for (const a of party.actors) {
     const character = CATALOG.characters.find((c) => c.id === a.character_id);

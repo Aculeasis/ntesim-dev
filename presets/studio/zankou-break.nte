@@ -1,30 +1,30 @@
 #@name="Zankou A1 · Break / Daffodill A2"
 # Curated comparison profile: see teams.md for exact stat-line values and assumptions.
 options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
-# zankou: 15 useful lines; recipe=bi; main=bi:180.
-# C: bi,cr,dmg; III x4: bi,atk; IV: bi,atk; II: bi / atk.
+# zankou: 17 useful lines; recipe=bi; main=bi:180.
+# C: bi,cr,dmg; III x4: bi,atk; IV: bi,atk; II x2: bi,atk.
 zankou char lvl=80/80 awakening=[5] talent=8;
 zankou add weapon=fork_demonblade refine=1 lvl=80/80;
 zankou add cartridge=crimsontwinbutterflies count=4;
-zankou add stats hp=5600 atk=420 bi=348 cr%=0.1 dmg%=0.1 atk%=0.2250 cd%=0.64;
-# daffodil: 15 useful lines; recipe=bi; main=bi:180.
-# C: bi,cr,dmg; III x4: bi,atk; IV: bi,atk; II: bi / atk.
+zankou add stats hp=5600 atk=420 bi=360 cr%=0.1 dmg%=0.1 atk%=0.25 cd%=0.64;
+# daffodil: 17 useful lines; recipe=bi; main=bi:180.
+# C: bi,cr,dmg; III x4: bi,atk; IV: bi,atk; II x2: bi,atk.
 daffodil char lvl=80/80 awakening=[3,5] talent=8;
 daffodil add weapon=fork_blackbook refine=1 lvl=80/80;
 daffodil add cartridge=diabolos count=4;
-daffodil add stats hp=5600 atk=420 bi=348 cr%=0.1 dmg%=0.1 atk%=0.2250 chaos%=0.4;
-# adler: 15 useful lines; recipe=bi; main=bi:180.
-# C: bi,cr,dmg; III x4: bi,atk; IV: bi,atk; II: bi / atk.
+daffodil add stats hp=5600 atk=420 bi=360 cr%=0.1 dmg%=0.1 atk%=0.25 chaos%=0.4;
+# adler: 17 useful lines; recipe=bi; main=bi:180.
+# C: bi,cr,dmg; III x6: bi,atk; II: bi,atk.
 adler char lvl=80/80 awakening=[1,2,3,4,5,6] talent=8;
 adler add weapon=fork_tuansanlang refine=1 lvl=80/80;
 adler add cartridge=kingdomsguard count=4;
-adler add stats hp=5600 atk=420 bi=348 cr%=0.1 dmg%=0.1 atk%=0.2250 def%=0.48;
-# sakiri: 15 useful lines; recipe=support; main=atk%:.375.
-# C: atk,cr,dmg; III x4: atk,cr; IV: atk,cr; II: atk / cr.
+adler add stats hp=5600 atk=420 bi=360 cr%=0.1 dmg%=0.1 atk%=0.25 def%=0.72;
+# sakiri: 17 useful lines; recipe=support; main=atk%:.375.
+# C: atk,cr,dmg; III x6: atk,cr; II: atk,cr.
 sakiri char lvl=80/80 awakening=[6] talent=8;
 sakiri add weapon=fork_mofeikesi refine=1 lvl=80/80;
 sakiri add cartridge=speedyhedgehog count=4;
-sakiri add stats hp=5600 atk=420 atk%=0.7250 cr%=0.28 dmg%=0.1 incantation%=0.36;
+sakiri add stats hp=5600 atk=420 atk%=0.75 cr%=0.3 dmg%=0.1 incantation%=0.54;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active zankou;

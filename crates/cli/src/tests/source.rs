@@ -564,3 +564,39 @@ fn cli_flatten_compact_prints_text_and_optionally_exports() {
     assert!(!complete);
     assert!(failed.as_str().unwrap().contains("verified rejection"));
 }
+
+#[test]
+fn plan_console_outputs_compilable_script_lines() {
+    let args = [
+        "plan-console",
+        "nanally",
+        "lostradiance",
+        "--recipe",
+        "crit",
+        "--main",
+        "cd",
+    ]
+    .map(String::from);
+    let (plan, ok) = execute(&args).unwrap();
+    assert!(ok);
+    assert_eq!(plan["stats"]["useful_lines"], 19);
+    assert_eq!(
+        plan["stats"]["add_stats"],
+        "nanally add stats atk=420 cd%=1.2 cr%=0.6 dmg%=0.1 hp=5600;"
+    );
+    let source = format!(
+        "options duration=10;
+         nanally char lvl=80/80 awakening=[] talent=8;
+         nanally add weapon=fork_tigertally refine=1 lvl=80/80;
+         {} {}
+         target hp=1000000 lvl=80 resist%=0.2; active nanally; nanally attack;",
+        plan["add_cartridge"].as_str().unwrap(),
+        plan["stats"]["add_stats"].as_str().unwrap()
+    );
+    let temp = workspace("console");
+    let file = temp.0.join("plan.nte");
+    std::fs::write(&file, source).unwrap();
+    let (diagnostics, valid) =
+        execute(&["validate-script".into(), file.display().to_string()]).unwrap();
+    assert!(valid, "{diagnostics}");
+}

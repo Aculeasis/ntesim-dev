@@ -1,30 +1,30 @@
 #@name="Chaos · Remora / Stain"
 # Curated comparison profile: see teams.md for exact stat-line values and assumptions.
 options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
-# chaos: 15 useful lines; recipe=crit; main=cd:.6.
-# C: cr,cd,dmg; III x4: cr,cd; IV: cr,cd; II: cr / cd.
+# chaos: 17 useful lines; recipe=crit; main=cd:.6.
+# C: cr,cd,dmg; III x4: cr,cd; IV: cr,cd; II x2: cr,cd.
 chaos char lvl=80/80 awakening=[] talent=8;
 chaos add weapon=fork_goldwool refine=1 lvl=80/80;
 chaos add cartridge=streetboxer count=4;
-chaos add stats hp=5600 atk=420 cr%=0.28 cd%=1.80 dmg%=0.1;
-# hathor: 15 useful lines; recipe=crit; main=cd:.6.
-# C: cr,cd,dmg; III x4: cr,cd; IV: cr,cd; II: cr / cd.
+chaos add stats hp=5600 atk=420 cr%=0.3 cd%=1.84 dmg%=0.1;
+# hathor: 17 useful lines; recipe=crit; main=cd:.6.
+# C: cr,cd,dmg; III x4: cr,cd; IV: cr,cd; II x2: cr,cd.
 hathor char lvl=80/80 awakening=[1] talent=8;
 hathor add weapon=fork_wushoutieyu refine=1 lvl=80/80;
 hathor add cartridge=streetboxer count=4;
-hathor add stats hp=5600 atk=420 cr%=0.28 cd%=1.16 dmg%=0.1 atk%=0.4;
-# zero: 15 useful lines; recipe=ci; main=ci:180.
-# C: ci,cr,dmg; III x4: ci,atk; IV: ci,atk; II: ci / atk.
+hathor add stats hp=5600 atk=420 cr%=0.3 cd%=1.2 dmg%=0.1 atk%=0.4;
+# zero: 17 useful lines; recipe=ci; main=ci:180.
+# C: ci,cr,dmg; III x6: ci,atk; II: ci,atk.
 zero char lvl=80/80 awakening=6 talent=8;
 zero add weapon=fork_rishi refine=1 lvl=80/80;
 zero add cartridge=speedyhedgehog count=4;
-zero add stats hp=5600 atk=420 ci=348 cr%=0.1 dmg%=0.1 atk%=0.6250;
-# haniel: 15 useful lines; recipe=support; main=atk%:.375.
-# C: atk,cr,dmg; III x4: atk,cr; IV: atk,cr; II: atk / cr.
+zero add stats hp=5600 atk=420 ci=360 cr%=0.1 dmg%=0.1 atk%=0.85;
+# haniel: 17 useful lines; recipe=support; main=atk%:.375.
+# C: atk,cr,dmg; III x2: atk,cr; IV x2: atk,cr; II x3: atk,cr.
 haniel char lvl=80/80 awakening=[1,2,3,4,5,6] talent=8;
 haniel add weapon=fork_bitgame refine=1 lvl=80/80;
 haniel add cartridge=shadowcreed count=4;
-haniel add stats hp=5600 atk=420 atk%=1.1250 cr%=0.28 dmg%=0.1;
+haniel add stats hp=5600 atk=420 atk%=0.95 cr%=0.3 dmg%=0.1;
 # Stationary Boss dummy with control immunity. No incoming attacks or assumed parries.
 target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
 active chaos;

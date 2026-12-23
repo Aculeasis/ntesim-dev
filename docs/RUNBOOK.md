@@ -16,6 +16,38 @@ target/debug/ntesim run-compiled-script target/program.json
 
 The CLI writes JSON to stdout by default. Exit 0 means the command succeeded, 2 preserves a failed or incomplete result, and 1 signals an input, engine or I/O error. Check report quality separately. See `--help` and [command definitions](../crates/cli/src/commands/definition.rs).
 
+### Console planning
+
+Use character and cartridge slugs from a script. The planner fits the four
+[required shapes](../presets/studio/teams.md#four-piece-module-requirements),
+maximizes specialization across the whole board, then prefers Type II fillers.
+
+```sh
+target/debug/ntesim plan-console haniel shadowcreed
+target/debug/ntesim plan-console nanally lostradiance --recipe crit --main cd
+```
+
+In `grid`, each letter identifies one piece in `modules` and `#` marks a
+blocked cell. The first example gives Haniel three II, two III and two IV
+modules. Her two III modules add 20% ATK. Copy `add_cartridge` and
+`stats.add_stats` into the build in place of its previous console lines.
+Decimal strings use [DSL units](NTE_DSL.md#additional-stats). The simulator
+applies set effects separately. Run `validate-script` on the complete build
+after replacing the lines. The planner only sees the console. With
+[`crit=random`](mechanics/shared/research-critical-hits.md#admission-and-eligibility),
+the combined static CRIT Rate must stay at or below 100%. If it exceeds that
+limit, reallocate CRIT Rate lines or change the cartridge main.
+
+- With no flags the report includes level-20 orange module mains and
+  specialization only. See [planning assumptions](mechanics/shared/equipment-builds.md#planning-a-console).
+- `--main` adds a level-20 orange cartridge main. Use `cr`, `cd`, `atk`, `hp`,
+  `def`, `ci`, `bi`, `heal`, `mental` or an elemental bonus key without the
+  percent sign. `mental` adds Mental damage and `psyche` adds Psyche damage.
+- `--recipe` adds [comparison substats](../presets/studio/teams.md#console-substats)
+  from `crit`, `support`, `ci`, `bi` or `hp-bi`. The S cartridge gets three
+  useful lines. Each module gets both recipe stats at its size's roll values.
+  `stats.useful_lines` reports `3 + 2 × module count` with no overall cap.
+
 ### Cancellation and resume
 
 ```sh

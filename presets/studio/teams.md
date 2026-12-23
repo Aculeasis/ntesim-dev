@@ -28,12 +28,24 @@ sets, missing Arcs and different HP assumptions are intentionally preserved;
 its score is the outcome of its own script. Its rotation uses actual switch
 reaction readiness and the ensuing owner recovery.
 
-## Fifteen useful lines
+## Console substats
 
-The historical comparison convention specifies fifteen useful substat lines **per character**, across the whole console. The [Mint reference](../../docs/mechanics/characters/mint/build-candidate-context.md)
-retains that budget. Values below recover the historical published-value
-hypothesis from the earlier equipment substat table.
-They are comparison inputs, not a certification of native roll-pool legality.
+Use [`plan-console`](../../docs/RUNBOOK.md#console-planning) with the character
+and cartridge slugs from the script. For `--main`, take the stat name before
+the colon and omit any trailing `%`. For example, Haniel's
+`recipe=support; main=atk%:.375` in [Aurelia Nova](aurelia-nova.nte) maps to
+`plan-console haniel speedyhedgehog --recipe support --main atk`.
+
+The planner fits the four required shapes, maximizes matching modules for
+the character and fills remaining space with Type II modules.
+All 20 cells contribute 420 flat ATK and 5600 HP in total.
+The simulator applies character, Arc and declared set stats separately.
+
+Each module contributes **two useful substats** and the S cartridge contributes
+**three**. The total is `3 + 2 × module count`, with no cap. Module size
+determines each line's value. Script comments list the allocation and any
+substitutions. The table gives comparison values. It does not establish
+which rolls can occur together in the game.
 
 | One useful line | S cartridge | Type II | Type III | Type IV |
 | --- | ---: | ---: | ---: | ---: |
@@ -46,39 +58,96 @@ They are comparison inputs, not a certification of native roll-pool legality.
 | General damage | 10% | 2% | 3% | 4% |
 | Cycle or Break Intensity | 60 | 12 | 18 | 24 |
 
-Use the same authored contribution convention throughout: one S cartridge,
-two Type II, four Type III and one Type IV equivalent. Their module main
-contributions sum to flat ATK 420 and HP 5600. This twenty-cell-equivalent
-budget names stat categories only; the simulator neither packs a layout nor
-proves its obtainability. Per-character specialization is included explicitly
-from the frozen `DT_CharacterEquipmentSlotsData`/`DT_EquipmentModifySlotsEffect`
-source values: two matching Type II or four matching Type III contributions.
-Character, Arc and declared set stats remain automatic and are excluded from
-these authored additions.
+### Comparison recipes
 
-| Recipe | Cartridge's three lines | Each of four Type III | Type IV | The two Type II | Total substat additions |
-| --- | --- | --- | --- | --- | --- |
-| `crit` | CR, CD, general damage | CR, CD | CR, CD | CR / CD | CR 28%, CD 56%, damage 10% |
-| `support` | ATK%, CR, general damage | ATK%, CR | ATK%, CR | ATK% / CR | ATK 35%, CR 28%, damage 10% |
-| `ci` | CI, CR, general damage | CI, ATK% | CI, ATK% | CI / ATK% | CI 168, ATK 22.5%, CR 10%, damage 10% |
-| `bi` | BI, CR, general damage | BI, ATK% | BI, ATK% | BI / ATK% | BI 168, ATK 22.5%, CR 10%, damage 10% |
-| `hp-bi` | BI, CR, general damage | BI, HP% | BI, HP% | BI / HP% | BI 168, HP 22.5%, CR 10%, damage 10% |
+Each module gets both stats in its recipe. For these five recipes, the
+value of each module roll scales with its cell count. A full board covers
+20 cells, so the substat totals below hold for any mix of sizes before
+substitutions. For example, `crit` gives 10% CR on the cartridge plus
+`2 × 2% + 4 × 3% + 1 × 4% = 20%` on a board of two II, four III and one IV.
 
-Every row allocates `3 + 4*2 + 2 + 1 + 1 = 15` lines. A cartridge main is
-additional to those lines: CD 60%, CR 30%, ATK 37.5%, DEF 52.5%, an elemental
-bonus 37.5%, or CI/BI 180. These level-20 orange main values come from the
-frozen `CT_EquipmentBaseAttribute` source. The chosen main and recipe appear
-beside every character declaration. Specialization, mains and automatic set
-bonuses do not consume or duplicate the fifteen useful lines.
+| Recipe | S cartridge | Each module | Total substat additions |
+| --- | --- | --- | --- |
+| `crit` | CR, CD, general damage | CR, CD | CR 30%, CD 60%, damage 10% |
+| `support` | ATK%, CR, general damage | ATK%, CR | ATK 37.5%, CR 30%, damage 10% |
+| `ci` | CI, CR, general damage | CI, ATK% | CI 180, ATK 25%, CR 10%, damage 10% |
+| `bi` | BI, CR, general damage | BI, ATK% | BI 180, ATK 25%, CR 10%, damage 10% |
+| `hp-bi` | BI, CR, general damage | BI, HP% | BI 180, HP 25%, CR 10%, damage 10% |
+
+The cartridge main adds a separate stat such as CD 60%, CR 30%, ATK 37.5%,
+DEF 52.5%, an elemental bonus of 37.5%, or CI/BI 180. These level-20 orange
+main values come from the frozen `CT_EquipmentBaseAttribute` source. The chosen
+main and recipe appear beside every character declaration. Specialization,
+mains and automatic set bonuses do not consume useful lines.
+
+### Console specialization
+
+Each matching module grants its character's bonus. In the client table
+`DT_CharacterEquipmentSlotsData`, `OwnerGridCount` identifies the module type
+and `ModifyPropID` selects the row in `DT_EquipmentModifySlotsEffect`.
+Multiply that row's `ModifyData` value by the number of matching modules and
+include the result once in [`add stats`](../../docs/NTE_DSL.md#additional-stats).
+
+| Characters | Matching type | Per module |
+| --- | --- | --- |
+| Jiuyuan, Nanally | II | 6% CR |
+| Fadia | II | 6% HP |
+| Baicang, Mint | III | 7.5% CR |
+| Blackbird, Elyms, Exe, Linko | III | 8% CR |
+| Chaos, Shinku, Zankou | III | 16% CD |
+| Akane Rin, Aurelia, Haniel, Hathor, Iroi, Skia, Zero | III | 10% ATK |
+| Adler | III | 12% DEF |
+| Edgar | III | 10% HP |
+| Daffodill, Lacrimosa | III | 10% Chaos DMG |
+| Chiz, Hotori | III | 10% Cosmos DMG |
+| Sakiri | III | 9% Incantation DMG |
+
+For [Elyms](shinku-elyms.nte), `EquipmentSlots_elyms` selects
+`SlotsEffect_elyms`. The `crit` recipe and four Type III modules give
+`cr%=0.62` from `0.30 + 4 × 0.08`.
+
+In [Akane Stain](akane-stain.nte) and [Akane Sakiri](akane-sakiri.nte),
+Elyms wears Speedy Hedgehog with six Type III modules. The default `crit`
+recipe would bring her static CR to 107%. Keep the CD main and replace CR
+with general damage on three Type III modules. This trades 9 percentage
+points of CR for 9% general damage, leaving 98% CR including her character
+and Arc.
 
 The script's `add stats` is the sum of the chosen recipe, cartridge main,
 module main contributions and explicit specialization. For example, a
-Cycle-built Zero has authored CI `168+180=348`, ATK `420`, HP `5600`, CR `0.1`,
-general damage `0.1` and ATK percentage `0.225+4*0.1=0.625`. Rust then adds his
+[Cycle-built Zero](nanally-blossom.nte) with Speedy Hedgehog has one Type II
+and six Type III modules. His CI is `60 + 12 + 6 × 18 + 180 = 360`. His ATK
+percentage is `0.025 + 6 × 0.0375 + 6 × 0.1 = 0.85`. Rust then adds his
 character/Arc/set values once. Flat `ci`/`bi` are intensity points, not damage
 percentages.
 
-Repeated personal sets are intentional: Fireflies stacks, Diabolos's Chaos
+### Four-piece module requirements
+
+`DT_EquipmentSuitData.SuitGeometryCondition` lists the four required shapes.
+The table omits the `EquipmentGeometry_` prefix and groups shapes by their cell
+count in `DT_EquipmentShapeFeatureData`. Both `Z3` and `Z4` occupy four cells.
+
+| Cartridge | Type II | Type III | Type IV |
+| --- | --- | --- | --- |
+| Diabolos | Shu2 | ZhiJiao2, ZhiJiao4 | Hen4 |
+| Fireflies and the Forest | Hen2 | Shu3, ZhiJiao1 | Z4 |
+| Devil's Blood: Curse | Shu2 | Shu3, ZhiJiao2 | Z4 |
+| Crimson: Twin Butterflies | Shu2 | Hen3, ZhiJiao4 | Z3 |
+| Street Boxer | Hen2 | Hen3, ZhiJiao3 | Z3 |
+| Lost Radiance | Hen2 | ZhiJiao1, ZhiJiao3 | Shu4 |
+| Kingdom's Guard | — | Hen3, Shu3, ZhiJiao3, ZhiJiao4 | — |
+| Shadow Creed | Hen2, Shu2 | — | Hen4, Z4 |
+| Thea's Night Tavern | — | Hen3, Shu3, ZhiJiao1, ZhiJiao2 | — |
+| Tiny Big Adventure | Hen2, Shu2 | — | Hen4, Z3 |
+| Speedy Hedgehog | — | ZhiJiao1, ZhiJiao2, ZhiJiao3, ZhiJiao4 | — |
+| Quiet Manor | Hen2, Shu2 | — | Shu4, Z4 |
+
+Shadow Creed, Tiny Big Adventure and Quiet Manor require two Type IV modules.
+Each cartridge leaves eight cells for additional modules. The planner uses
+four more II for Type II specialization or two III and one II for Type III
+specialization. It allows [repeated shapes](../../docs/mechanics/shared/equipment-builds.md#planning-a-console).
+
+Repeated personal sets are intentional. Fireflies stacks, Diabolos's Chaos
 resistance ignore, Lost Radiance's DEF ignore and Shadow Creed's ATK belong to
 their wearer. Two Diabolos damage dealers do not duplicate a shared party buff.
 Speedy Hedgehog supplies the shared ATK effect and has one assigned owner.
@@ -120,7 +189,6 @@ The [manifest](index.json) selects the default and available teams. Read the cor
 
 - [Zankou Insight](zankou-insight.nte) and [Zankou Blackbird](zankou-blackbird.nte) invest in Daffodill nodes `[3,4,5]` for Insight and Sakiri `[4]` for the extra ATK carrier. The three selected nodes cost three awakenings. [Break](zankou-break.nte) instead buys Zankou `[5]` and Daffodill `[3,5]` for their Break interactions.
 - In Insight, earn Phantom Step returns and Black Tome readiness through real entries. Preserve the uninterrupted Illusion window through enhanced Soulcross and use the earned free Inferno before its deadline. Refresh supports at lawful boundaries through the end, even when the last action will be clipped. In Blackbird, avoid empty Daffodill entries immediately before the handoff.
-- All Team list builds assume the standard level-80 offensive specialization (+40% ATK) for Elyms because her slot-table row was unavailable. Akane Rin's `EquipmentSlots_akane` and `SlotsEffect_akane` confirm the Type III bonus for Akane herself.
 
 ## Model limits
 
