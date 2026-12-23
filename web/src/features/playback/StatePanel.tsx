@@ -8,7 +8,7 @@ import { Artwork, Icon } from '../../components/ui/Artwork';
 import { format, palette } from '../../components/ui/format';
 import { CATALOG } from '../../domain/catalog';
 import { display } from '../../domain/localization';
-import { elements } from '../../domain/elements';
+import { resistanceChannels } from '../../domain/elements';
 import { fraction } from '../../domain/reports/statistics';
 import {
   activeTimers,
@@ -60,7 +60,7 @@ function Details({
         {input.level !== undefined && <Stat name={tr('Level')} value={input.level} />}
         <Stat name={tr('DEF')} value={t.defense} />
         {t.attack && <Stat name={tr('ATK')} value={fraction(t.attack)} />}
-        {elements.map(([id, label]) => (
+        {resistanceChannels.map(([id, label]) => (
           <Stat
             key={id}
             name={tr(label) + ' ' + tr('base RES')}

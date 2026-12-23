@@ -35,6 +35,7 @@ pub struct Actor {
     pub slot: usize,
     pub character_id: String,
     pub dps: TimeBasisPair<Statistics>,
+    pub mental_dps: TimeBasisPair<Statistics>,
     pub field: TimeBasisPair<Statistics>,
     #[serde(flatten)]
     pub metrics: BTreeMap<String, Statistics>,
@@ -121,13 +122,29 @@ pub struct Aggregate {
     pub reactions: Vec<ReactionAggregate>,
 }
 
-pub(super) const ACTOR_METRICS: [&str; 5] = ["damage", "hits", "energy", "granted", "effective"];
+pub(super) const ACTOR_METRICS: [&str; 6] = [
+    "damage",
+    "mental_damage",
+    "hits",
+    "energy",
+    "granted",
+    "effective",
+];
 pub(super) const SUPPORT_METRICS: [&str; 4] = [
     "gross_healing",
     "healing",
     "excess_healing",
     "shield_absorbed",
 ];
+
+impl Observation {
+    pub fn metric_name(name: &str) -> Option<&'static str> {
+        ACTOR_METRICS
+            .into_iter()
+            .chain(SUPPORT_METRICS)
+            .find(|&key| key == name)
+    }
+}
 
 // Native observations use fixed metric and action names. Decoded observations
 // can own arbitrary transported keys without changing their order.

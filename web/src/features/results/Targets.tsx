@@ -1,5 +1,5 @@
 import { tr } from '../../domain/locale';
-import { elements } from '../../domain/elements';
+import { resistanceChannels } from '../../domain/elements';
 import type { Target } from '../../domain/contracts/scenario';
 import { fraction } from '../../domain/reports/statistics';
 import { format, palette } from '../../components/ui/format';
@@ -25,7 +25,7 @@ export function Targets({ targets }: { targets: Target[] }) {
                 {tr('Lvl') + ' '}
                 <b>{t.level ?? '—'}</b>
               </span>
-              <span>
+              <span className="target-hp">
                 {tr('HP') + ' '}
                 <b>{format(t.hp_current)}</b> / {format(t.hp_max)}
               </span>
@@ -37,20 +37,27 @@ export function Targets({ targets }: { targets: Target[] }) {
           </div>
           <div
             className="target-resistances"
-            aria-label={tr('Target {0} elemental resistances', t.target_index + 1)}
+            role="group"
+            aria-label={`${tr('Target RES')} ${t.target_index + 1}`}
           >
-            {elements.map(([key, name]) => {
+            {resistanceChannels.map(([key, name]) => {
               const overridden = t.elemental_resistances?.[key];
               const value = format(fraction(overridden ?? t.resistance) * 100, 2) + '%';
               return (
                 <span
                   key={key}
-                  className="target-resistance"
+                  className={
+                    key === 'MENTAL' ? 'target-resistance mental-resistance' : 'target-resistance'
+                  }
                   title={tr(
                     '{0} resistance: {1} ({2})',
                     tr(name),
                     value,
-                    overridden ? tr('element override') : tr('base resistance'),
+                    overridden === undefined
+                      ? tr('base resistance')
+                      : key === 'MENTAL'
+                        ? 'mental%'
+                        : tr('element override'),
                   )}
                 >
                   <Artwork category="elements" id={name} alt={tr(name)} />

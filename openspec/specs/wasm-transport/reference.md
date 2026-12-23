@@ -101,7 +101,7 @@ delta because the caller already has the verified samples. Invalid samples leave
 
 ### Parallel chunk frames
 
-[Parallel trials](../../../crates/wasm/src/source_trials.rs) return one sample per completed seed. `run_source_chunk_bin` prefixes the metadata envelope with byte 1 and its little-endian u32 byte length. The envelope contains the optional first execution and failure. The following [observation buffer](../../../crates/wasm/src/obs_bin.rs) contains the eight-byte `NTEOBS4\0` signature, little-endian u32 completed count, ordered samples, interned strings and aggregate inputs.
+[Parallel trials](../../../crates/wasm/src/source_trials.rs) return one sample per completed seed. `run_source_chunk_bin` prefixes the metadata envelope with byte 1 and its little-endian u32 byte length. The envelope contains the optional first execution and failure. The following [observation buffer](../../../crates/wasm/src/obs_bin.rs) contains the eight-byte `NTEOBS5\0` signature, little-endian u32 completed count, ordered samples, interned strings and aggregate inputs.
 
 The coordinator reads samples from the same buffer it forwards to `add_source_observations_bin`, prefixed by little-endian f64 elapsed milliseconds and one snapshot flag byte. The JSON chunk response carries samples in its observation rows.
 
@@ -163,6 +163,7 @@ seeds, matching context and combined budgets are required. Failed runs cannot yi
 committing an observation. It owns actor/source/target/action/field-time and
 timeline aggregation, population deviation and interpolated empirical quantiles.
 Compact trial observations carry rounded damage totals by actor and action category.
+Actor fields `mental_damage` and `mental_dps` measure the Mental share of `damage` and `dps`, including Nova.
 The actor aggregate exposes `action_damage` as a category-to-mean-damage map across
 completed seeds. Categories use the delivered hit metadata before public source merging.
 [Native summaries](../combat-execution/reference.md#reports-failures-and-horizon) use `TimeBasisPair<T>` fields `{ relative, absolute }` for DPS, retained and granted EPS, HPS, SHP, field time and contribution rates. Zero relative duration makes relative rates and SHP null. Canonical comparisons and Team list rankings use relative DPS.

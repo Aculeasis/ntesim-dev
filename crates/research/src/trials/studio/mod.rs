@@ -250,6 +250,9 @@ impl Collector {
                 }
             }
             let damage = actor["damage"];
+            if actor["mental_damage"] > damage {
+                return Err("observation Mental damage exceeds actor damage".into());
+            }
             let grouped_damage: f64 = action_damage.values().sum();
             if action_damage.values().any(|&value| !nonneg_finite(value))
                 || (grouped_damage - damage).abs() > damage * 1e-12

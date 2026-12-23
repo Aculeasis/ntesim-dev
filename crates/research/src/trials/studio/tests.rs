@@ -376,6 +376,49 @@ fn batch_observations_preserve_full_trial_metrics_and_failure_inspection() {
 }
 
 #[test]
+fn mental_dps_includes_direct_hits_and_nova_across_grouped_trials() {
+    let source = include_str!("../../../../../presets/studio/aurelia-nova.nte");
+    let program =
+        PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
+    let mut collector = Collector::new(program.request().clone(), 3).unwrap();
+    let mut direct = 0;
+    let mut nova = 0;
+    let mut expected = vec![[0.; 2]; program.request().actors.len()];
+    for (offset, batch) in program.run_batches(program.seed(), 3).enumerate() {
+        let SourceTrialOutcome::Completed(trial) = batch.unwrap() else {
+            panic!("expected successful batch")
+        };
+        let row = observe_batch(trial);
+        let report = program.run(program.seed() + offset as u64).unwrap().report;
+        let mut mental = vec![0_u128; expected.len()];
+        for hit in &report.hit_receipts {
+            let packet = &report.hit_metadata(hit).unwrap().packet;
+            if packet.damage_kind == ntesim_core::combat::DamageKind::Mental {
+                mental[hit.actor_index] += u128::from(hit.rounded_damage);
+                if packet.damage_effect_id == "ntesim.reaction.nova" {
+                    nova += hit.rounded_damage;
+                } else {
+                    direct += hit.rounded_damage;
+                }
+            }
+        }
+        let detailed = observe(program.request(), &report, true).unwrap();
+        for (i, amount) in mental.into_iter().enumerate() {
+            assert_eq!(row.actors[i]["mental_damage"], amount as f64);
+            assert_eq!(detailed.actors[i]["mental_damage"], amount as f64);
+            expected[i][0] += amount as f64 / row.sample.relative_seconds();
+            expected[i][1] += amount as f64 / row.sample.absolute_seconds();
+        }
+        collector.add_observation(row).unwrap();
+    }
+    assert!(direct > 0 && nova > 0);
+    for (actor, rates) in collector.snapshot(0.).unwrap().actors.iter().zip(expected) {
+        assert!((actor.mental_dps.relative.as_ref().unwrap().mean - rates[0] / 3.).abs() < 1e-8);
+        assert!((actor.mental_dps.absolute.as_ref().unwrap().mean - rates[1] / 3.).abs() < 1e-8);
+    }
+}
+
+#[test]
 fn failed_admission_keeps_detailed_evidence_at_every_offset() {
     let program = program("", "mint burst;");
     for offset in [0, 1] {
@@ -566,6 +609,37 @@ fn source_columns_keep_zeroes_when_ordered_keys_diverge_between_trials() {
         hits,
         [("a", 0., 5. / 3.), ("b", 0., 7. / 3.), ("c", 0., 2.)]
     );
+}
+
+#[test]
+fn mental_statistics_include_zero_trials_before_and_after_first_hit() {
+    let program = program("", "mint attack;");
+    let mut collector = Collector::new(program.export().request, 3).unwrap();
+    let first = observe_batch(completed_batch(&program, 42));
+    collector.add_observation(first.clone()).unwrap();
+    let initial = collector.snapshot(0.).unwrap();
+    assert_eq!(
+        initial.actors[0].metrics["mental_damage"],
+        Statistics::constant(1, 0.)
+    );
+    assert_eq!(
+        collector.columns.actors[0].metrics["mental_damage"].capacity(),
+        0
+    );
+
+    let mut second = first.clone();
+    second.sample.seed = 43;
+    second.actors[0].insert("mental_damage".into(), 30.);
+    let mut third = first;
+    third.sample.seed = 44;
+    collector.add_observations(vec![second, third]).unwrap();
+    let snapshot = collector.snapshot(0.).unwrap();
+    let actor = &snapshot.actors[0];
+    assert_eq!(
+        actor.metrics["mental_damage"],
+        summarize(&mut [0., 30., 0.])
+    );
+    assert_eq!(actor.mental_dps.relative.as_ref().unwrap().mean, 1.);
 }
 
 #[test]

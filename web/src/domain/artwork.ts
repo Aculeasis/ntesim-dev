@@ -114,5 +114,6 @@ export const ARTWORK: Record<string, Record<string, string>> = {
     Psyche: 'elements_psyche.webp',
     Lakshana: 'elements_lakshana.webp',
     Cosmos: 'elements_cosmos.webp',
+    Mental: 'elements_mental.webp',
   },
 };

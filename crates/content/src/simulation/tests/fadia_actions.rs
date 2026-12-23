@@ -429,7 +429,7 @@ fn fadia_burst_native_projection_uses_max_hp() {
 }
 
 #[test]
-fn fadia_psyche_uses_its_override_while_burst_mental_uses_common_resistance() {
+fn fadia_psyche_and_mental_use_independent_resistance_overrides() {
     let mut normal_baseline = request();
     normal_baseline.targets[0].resistance = Ratio {
         numerator: 1,
@@ -448,6 +448,9 @@ fn fadia_psyche_uses_its_override_while_burst_mental_uses_common_resistance() {
         ),
         ("NATURE".into(), Ratio::zero()),
     ]);
+    normal_override.targets[0]
+        .elemental_resistances
+        .insert("MENTAL".into(), Ratio::zero());
     let normal_changed = run_game_scenario(&normal_override, &ExecutionLimits::default()).unwrap();
     assert_eq!(
         ExactFraction::new(1, 4)
@@ -488,6 +491,22 @@ fn fadia_psyche_uses_its_override_while_burst_mental_uses_common_resistance() {
         .zip(burst_changed["hit_receipts"].as_array().unwrap())
     {
         assert_eq!(base["non_crit_damage"], changed["non_crit_damage"]);
+    }
+    burst_override.targets[0]
+        .elemental_resistances
+        .insert("MENTAL".into(), Ratio::zero());
+    let unresisted = run_game_scenario(&burst_override, &ExecutionLimits::default()).unwrap();
+    for (i, hit) in burst_base["hit_receipts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .enumerate()
+    {
+        let damage: ExactFraction = serde_json::from_value(hit["non_crit_damage"].clone()).unwrap();
+        assert_eq!(
+            unresisted["hit_receipts"][i]["non_crit_damage"],
+            serde_json::json!(damage.mul(ExactFraction::new(5, 4).unwrap()).unwrap())
+        );
     }
 }
 

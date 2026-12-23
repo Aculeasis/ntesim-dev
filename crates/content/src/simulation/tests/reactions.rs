@@ -537,6 +537,25 @@ fn nova_reapplication_uses_the_damage_owner_and_bypasses_defense() {
             assert_eq!(hit["non_crit_damage"], damage);
             assert_eq!(hit["critical"], false);
         }
+        req.targets[0].elemental_resistances.insert(
+            "MENTAL".into(),
+            Ratio {
+                numerator: 1,
+                denominator: 10,
+            },
+        );
+        req.targets[0]
+            .elemental_resistances
+            .insert("PSYCHE".into(), Ratio::zero());
+        let changed = run(&req);
+        let hits = reaction_hits(&changed, "ntesim.reaction.nova");
+        assert_eq!(hits.len(), 2);
+        for hit in hits {
+            assert_eq!(
+                hit["non_crit_damage"],
+                if haniel_ci == 0 { "40500/1" } else { "44550/1" }
+            );
+        }
     }
 }
 

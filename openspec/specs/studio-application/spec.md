@@ -75,11 +75,11 @@ Results and exports SHALL use the [native per-trial summaries](../combat-executi
 
 ### Requirement: Target and contribution identity
 
-Studio SHALL show target level, HP, DEF and element resistances with explicit overrides falling back to base resistance. Keep owner colors and legends consistent with selected characters and distinguish their elements from individual hit elements.
+Studio SHALL show target level, HP, DEF and resistances for all six elements and Mental. Missing overrides use the base resistance. Keep owner colors and legends consistent with selected characters and distinguish their elements from individual hit elements.
 
 #### Scenario: Element overrides
 - **WHEN** a dummy has base resistance 20% and Anima resistance 30%
-- **THEN** show Anima at 30% and the other five elements at 20%
+- **THEN** show Anima at 30% and the other five elements and Mental at 20%
 
 #### Scenario: Detailed source view
 - **WHEN** a run starts or is imported
@@ -666,12 +666,17 @@ Studio site tools SHALL support revision-checked replacement and targeted edits 
 
 ### Requirement: Selectable damage distributions
 
-Results SHALL combine character and character-element DPS distributions in one card, initially showing characters. The selector SHALL preserve owner colors and use character elements rather than individual hit elements, following the [native summaries](../combat-execution/reference.md#reports-failures-and-horizon).
+The DPS card SHALL default to Character and preserve owner colors. Element SHALL combine positive Mental DPS across owners and group remaining DPS by character element using [native summaries](../combat-execution/reference.md#reports-failures-and-horizon).
 
 #### Scenario: Select character elements
 - **WHEN** the user selects character elements by keyboard or pointer
-- **THEN** the same card groups actor DPS by their character elements
+- **THEN** the same card groups the remaining actor DPS by character element after allocating Mental DPS once
 - **AND** the selection survives shared time-basis changes and delivered chunks without rerunning simulation
+
+#### Scenario: Mixed damage
+- **WHEN** a Psyche actor contributes 80 DPS including 30 Mental DPS and a Chaos actor contributes 20 DPS entirely from Nova
+- **THEN** Element shows 50% Psyche and 50% Mental while Character retains 80% and 20%
+- **AND** a run without Mental damage has no Mental slice
 
 ### Requirement: Character damage per field second
 

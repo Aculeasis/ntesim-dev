@@ -7,4 +7,6 @@ export const elements = [
   ['COSMOS', 'Cosmos'],
 ] as const;
 
-export const elementLabels: Record<string, string> = Object.fromEntries(elements);
+export const resistanceChannels = [...elements, ['MENTAL', 'Mental']] as const;
+
+export const elementLabels: Record<string, string> = Object.fromEntries(resistanceChannels);

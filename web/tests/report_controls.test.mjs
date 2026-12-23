@@ -7,7 +7,7 @@ import { distributionModel } from '../src/components/charts/models.ts';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Targets } from '../src/features/results/Targets.tsx';
-import { DamagePanels } from '../src/features/results/DamagePanels.tsx';
+import { DamagePanels, elementDpsRows } from '../src/features/results/DamagePanels.tsx';
 import { Summary } from '../src/features/results/Summary.tsx';
 import { checkFieldTimeControls } from './field-time-cases.mjs';
 import { ResultsPage } from '../src/features/results/ResultsPage.tsx';
@@ -128,12 +128,20 @@ target.resistance = '1/5';
 target.elemental_resistances = {
   NATURE: '3/10',
   PSYCHE: '1/10',
+  MENTAL: '0/1',
 };
 const targets = renderToStaticMarkup(createElement(Targets, { targets: [target] }));
 assert.match(targets, /Anima resistance: 30% \(element override\)/);
 assert.match(targets, /Psyche resistance: 10%/);
 assert.match(targets, /Cosmos resistance: 20% \(base resistance\)/);
 assert.equal((targets.match(/class="target-resistance"/g) || []).length, 6);
+assert.match(targets, /Mental resistance: 0% \(mental%\)/);
+assert.match(targets, /elements_mental.webp/);
+delete target.elemental_resistances.MENTAL;
+assert.match(
+  renderToStaticMarkup(createElement(Targets, { targets: [target] })),
+  /Mental resistance: 20% \(base resistance\)/,
+);
 assert.deepEqual(elementColors, {
   Anima: '#62d8b1',
   Incantation: '#f45e88',
@@ -141,7 +149,33 @@ assert.deepEqual(elementColors, {
   Chaos: '#a992e8',
   Lakshana: '#ecdb68',
   Psyche: '#64c4e5',
+  Mental: '#f483df',
 });
+const distributionActors = [
+  {
+    character_id: 'character:1039',
+    dps: { relative: { mean: 80 }, absolute: { mean: 50 } },
+    mental_dps: { relative: { mean: 30 }, absolute: { mean: 20 } },
+  },
+  {
+    character_id: 'character:1004',
+    dps: { relative: { mean: 20 }, absolute: { mean: 10 } },
+    mental_dps: { relative: { mean: 20 }, absolute: { mean: 10 } },
+  },
+];
+for (const [basis, value] of [
+  ['relative', 50],
+  ['absolute', 30],
+]) {
+  assert.deepEqual(elementDpsRows(distributionActors, basis), [
+    { name: 'Psyche', value, color: elementColors.Psyche },
+    { name: 'Mental', value, color: elementColors.Mental },
+  ]);
+}
+assert.deepEqual(
+  elementDpsRows([{ ...distributionActors[0], mental_dps: { relative: { mean: 0 } } }], 'relative'),
+  [{ name: 'Psyche', value: 80, color: elementColors.Psyche }],
+);
 for (const [effect_id, name] of [
   ['ntesim.reaction.scorch', 'Scorch (DoT)'],
   ['ntesim.reaction.blossom', 'Blossom · Vita pistil'],

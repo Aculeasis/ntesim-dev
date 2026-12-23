@@ -96,6 +96,12 @@ export async function checkPortableReportImports(reportState, importedReport, en
       v.aggregate.actors = [{}];
     },
     (v) => {
+      v.aggregate.actors[0].slot = 1;
+    },
+    (v) => {
+      v.aggregate.actors[0].character_id = 'character:1019';
+    },
+    (v) => {
       v.party.actors = [{}];
     },
     (v) => {
@@ -132,6 +138,32 @@ export async function checkPortableReportImports(reportState, importedReport, en
       delete v.aggregate.actors[0].field.absolute;
     },
     (v) => {
+      v.aggregate.actors[0].mental_dps.relative.mean = v.aggregate.actors[0].dps.relative.mean + 1;
+    },
+    (v) => {
+      const actor = v.aggregate.actors[0];
+      assert.ok(actor.damage.mean > 0 && actor.mental_dps.absolute.mean === 0);
+      actor.mental_damage = actor.damage;
+    },
+    (v) => {
+      const actor = v.aggregate.actors[0];
+      actor.mental_dps.absolute = actor.dps.absolute;
+    },
+    (v) => {
+      // Internally consistent totals still have to match the recorded hits.
+      const actor = v.aggregate.actors[0];
+      actor.mental_damage = actor.damage;
+      actor.mental_dps = actor.dps;
+    },
+    (v) => {
+      const actor = v.aggregate.actors[0];
+      actor.mental_damage = actor.damage;
+      actor.mental_dps = {
+        absolute: actor.dps.absolute,
+        relative: { ...actor.dps.relative, mean: actor.dps.relative.mean / 2 },
+      };
+    },
+    (v) => {
       v.aggregate.actors[0].action_damage = { attack: -1 };
     },
   ]) {
@@ -142,6 +174,12 @@ export async function checkPortableReportImports(reportState, importedReport, en
       /simulation report data|clock contract|timer policy|native.*clock|native.*timer|relative.*duration/,
     );
   }
+  const missingMental = structuredClone(original);
+  delete missingMental.aggregate.actors[0].mental_dps;
+  await assert.rejects(
+    importReportFile(new File([JSON.stringify(missingMental)], 'old.json'), engine),
+    /missing the Mental damage breakdown/i,
+  );
   const missingActionDamage = structuredClone(original);
   delete missingActionDamage.aggregate.actors[0].action_damage;
   await assert.rejects(

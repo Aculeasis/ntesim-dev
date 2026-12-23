@@ -7,6 +7,7 @@ export const elementColors: Record<string, string> = {
   Chaos: '#a992e8',
   Lakshana: '#ecdb68',
   Psyche: '#64c4e5',
+  Mental: '#f483df',
 };
 const numberFormatters = new Map<string, Intl.NumberFormat>();
 function formatter(digits: number) {

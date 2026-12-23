@@ -60,6 +60,11 @@ export function checkObservationTransport(engine, compiled, first, summary) {
       decodeObservationSamples(chunk.observations_bin),
       summary.samples.slice(start_offset, start_offset + count),
     );
+    // Older chunks lack the required per-actor Mental damage metric.
+    const previous = chunk.observations_bin.slice();
+    previous.set(new TextEncoder().encode('NTEOBS4\0'));
+    assert.throws(() => decodeObservationSamples(previous), /header/);
+    assert.throws(() => engine.addSourceObservationsBin(previous, 0, snapshot), /header/);
     // Both readers must reject reserved bits before the valid chunk is committed.
     const corrupt = chunk.observations_bin.slice();
     const firstDpsFlags = 8 + 4 + 8 + 8; // magic, count, seed, damage

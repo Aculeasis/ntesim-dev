@@ -10,6 +10,8 @@ Declare each [target](../../NTE_DSL.md#targets) with HP, common resistance and e
 target lvl=80 hp=100000000 resist%=0.2 boss=true;
 ```
 
+In `DT_MonsterPackData`, `DamageResistPsychicallyBase` sets Mental resistance independently of Normal and Psyche resistance.
+
 The standard dummy uses `600 + 6 × target level` DEF. Training dummies at levels 50, 60, 70 and 80 have 900, 960, 1020 and 1080 base DEF with no percentage or flat adjustments. Applying that progression at other levels is a modeling assumption. Use `def` to override it.
 
 `boss` is an explicit eligibility assumption for character/gear effects. It never resolves an enemy identity. Multiple target declarations create multiple dummies; all are in range, subject only to each owner's recipient cap/distribution rule. Coordinates do not participate in this model: `pos` and structured `position_mm` inputs reject, and the UI displays no position map. Target level remains an explicit mechanic input, including Zero's level-gated execute condition. There are no concrete enemy catalogs, native profile or pack lookups, spawn/level arrays, enemy forms, enemy skills, scripted boss phases or automatic target presets. `type` and `pack` fields reject, including in legacy imported requests.

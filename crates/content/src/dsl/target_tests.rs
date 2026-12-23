@@ -18,7 +18,7 @@ fn compile(source: &str) -> Result<crate::simulation::GameTargetConfig, validati
 #[test]
 fn target_compilation_preserves_independent_vitals_and_exact_element_resistances() {
     let target = compile(
-        "target resist%=0.1+0.2 max_hp=100 hp=40+10 def=3*7 anima%=0 psyche%=1/7 boss=true;",
+        "target resist%=0.1+0.2 max_hp=100 hp=40+10 def=3*7 anima%=0 psyche%=1/7 mental%=0 boss=true;",
     )
     .unwrap();
     assert_eq!(
@@ -30,6 +30,7 @@ fn target_compilation_preserves_independent_vitals_and_exact_element_resistances
         (target.resistance.numerator, target.resistance.denominator),
         (3, 10)
     );
+    assert_eq!(target.elemental_resistances["MENTAL"].numerator, 0);
     assert_eq!(target.elemental_resistances["NATURE"].numerator, 0);
     assert_eq!(
         (
@@ -129,6 +130,7 @@ fn target_original_atk_is_explicit_nonnegative_and_distinguishes_zero_from_missi
 
 #[test]
 fn invalid_target_fields_and_types_fail_instead_of_rounding_or_disabling_them() {
+    assert!(parse_nte("target hp=10 def=0 resist%=0 mental%=0 mental%=1;").is_err());
     for fields in [
         "hp=10 def=0 resist=0",
         "hp=10 def=0 resist%=0 psyche=0",
@@ -144,6 +146,7 @@ fn invalid_target_fields_and_types_fail_instead_of_rounding_or_disabling_them() 
         "hp=10 lvl=80 resist%=0 boss=true control_immune=1",
         "hp=10 lvl=80 def=-1 resist%=0",
         "hp=10 def=0 resist%=0 anima%=-1",
+        "hp=10 def=0 resist%=0 mental%=-1",
         "hp=10 def=0 resist%=0 lvl=4294967296",
         "hp=10 def=0 resist%=0 unknown=1",
         "hp=10 def=0 resist%=0 pos=0",

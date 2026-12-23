@@ -11,6 +11,6 @@ export interface Target {
   defense: number;
   resistance: Ratio;
   elemental_resistances?: Partial<
-    Record<'NATURE' | 'CHAOS' | 'COSMOS' | 'INCANTATION' | 'LAKSHANA' | 'PSYCHE', Ratio>
+    Record<'NATURE' | 'CHAOS' | 'COSMOS' | 'INCANTATION' | 'LAKSHANA' | 'PSYCHE' | 'MENTAL', Ratio>
   >;
 }

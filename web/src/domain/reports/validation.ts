@@ -33,6 +33,7 @@ export function validateObservations(
   report: ScenarioReport,
   liveBranches: LiveBranch[] = [],
   liveEnergyWaits: LiveEnergyWait[] = [],
+  mentalDamage?: bigint[],
 ) {
   const clocks = new ClockIndex(report);
   if (
@@ -102,7 +103,10 @@ export function validateObservations(
       throw new Error('Hit receipt is outside the executed absolute interval.');
     finite(fraction(hit.damage));
     finite(hit.applied_hp_loss);
-    receiptDamage += targetVitals.settle(hit, exactFraction(hit.damage));
+    const rounded = targetVitals.settle(hit, exactFraction(hit.damage));
+    receiptDamage += rounded;
+    if (mentalDamage && metadata.packet.damage_kind === 'mental')
+      mentalDamage[hit.actor_index] += rounded;
   }
   targetVitals.finish(report.final_target_states);
   const actionLedger = report.action_metadata_ledger;

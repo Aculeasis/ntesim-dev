@@ -3,7 +3,7 @@ use super::*;
 // A source may be shared by multiple actors. Include the actor here so a
 // group needs one dense row per observed combination. All rows emitted
 // by the group can share the same source names.
-pub(super) type SourceIds = BTreeMap<(usize, Arc<str>, Arc<str>, &'static str), usize>;
+pub(super) type SourceIds = BTreeMap<(usize, Arc<str>, Arc<str>, &'static str, bool), usize>;
 
 /// Each target, source and time bin stores consecutive damage amounts for
 /// the primary and its companions. Counts and bucket boundaries are shared.
@@ -145,18 +145,14 @@ impl DamageTotals {
     ) -> Result<CompletedSourceTrial, String> {
         // A group without hits never needed to widen its all-zero ledger.
         let column = if self.hits.is_empty() { 0 } else { column };
-        let mut by_actor = vec![(0_u128, 0_u64); trial.actions.len()];
+        let mut by_actor = vec![ActorDamage::default(); trial.actions.len()];
         let mut action_damage = vec![BTreeMap::new(); by_actor.len()];
         let mut damage_by_source = BTreeMap::<_, (u128, u64)>::new();
-        for ((actor, ability, effect, category), &source) in source_ids {
+        for ((actor, ability, effect, category, mental), &source) in source_ids {
             let damage = self.by_source[source * self.width + column];
             let hits = self.hits[source];
             let actor_total = by_actor.get_mut(*actor).ok_or("invalid damage actor")?;
-            add_damage(&mut actor_total.0, damage)?;
-            actor_total.1 = actor_total
-                .1
-                .checked_add(hits)
-                .ok_or("hit count overflow")?;
+            actor_total.record(damage, hits, *mental)?;
             add_damage(action_damage[*actor].entry(*category).or_default(), damage)?;
             let total = damage_by_source
                 .entry((*actor, ability.clone(), effect.clone()))
@@ -166,7 +162,7 @@ impl DamageTotals {
         }
         let total_damage = by_actor
             .iter()
-            .try_fold(0_u128, |sum, actor| sum.checked_add(actor.0))
+            .try_fold(0_u128, |sum, actor| sum.checked_add(actor.total))
             .ok_or("damage total overflow")?;
         let bins: Vec<_> = self
             .bins

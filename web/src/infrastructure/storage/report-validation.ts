@@ -7,7 +7,7 @@ import type { RotationWarning, ScenarioReport } from '../../domain/contracts/rep
 import { validateRotationWarnings } from '../../domain/reports/rotation-warnings';
 import type { ScenarioRequest } from '../../domain/contracts/scenario';
 import { validateObservations } from '../../domain/reports/validation';
-import { CLOCK_CONTRACT, TIMER_POLICY, type TimeBasis } from '../../domain/contracts/clocks';
+import { CLOCK_CONTRACT, TIMER_POLICY } from '../../domain/contracts/clocks';
 
 const invalid = () => new Error('Missing or invalid simulation report data.');
 const record = (value: unknown): Record<string, unknown> => {
@@ -38,6 +38,7 @@ function validateExecution(
   compiled: Record<string, unknown>,
   request: Record<string, unknown>,
   report: Record<string, unknown>,
+  mentalDamage?: bigint[],
 ) {
   const base = record(compiled.request);
   const binding = record(request.source_replay_binding);
@@ -73,7 +74,13 @@ function validateExecution(
     'action_timing',
   ])
     if (!sameObservation(base[key], request[key])) throw invalid();
-  validateObservations(request as unknown as ScenarioRequest, report as unknown as ScenarioReport);
+  validateObservations(
+    request as unknown as ScenarioRequest,
+    report as unknown as ScenarioReport,
+    undefined,
+    undefined,
+    mentalDamage,
+  );
 }
 
 export function validateReportBundle(
@@ -138,7 +145,7 @@ export function validateReportBundle(
     for (const field of ['mean', 'min', 'max', 'std'])
       if (typeof stats[field] !== 'number' || !Number.isFinite(stats[field])) throw invalid();
   }
-  validateSamples(samples, firstSeed, request);
+  const durations = validateSamples(samples, firstSeed, request);
   // Compare playback against the already validated first row, including both SHP rates.
   const firstSample = record(samples[0]);
   const firstSampleDps = record(firstSample.dps);
@@ -155,11 +162,7 @@ export function validateReportBundle(
     firstSampleShp.absolute !== reportShp.absolute
   )
     throw invalid();
-  const extent =
-    samples.reduce<number>(
-      (max, sample) => Math.max(max, count(record(sample).absolute_elapsed_us)),
-      0,
-    ) / 1e6;
+  const extent = durations.absolute.max / 1e6;
   const timeline = array(aggregate.timeline);
   if (extent === 0 && timeline.length) throw invalid();
   if (extent > 0 && record(timeline.at(-1)).time !== extent) throw invalid();
@@ -175,21 +178,29 @@ export function validateReportBundle(
   record(report.final_buff_state);
   array(record(report.final_buff_state).instances);
   for (const hit of array(report.hit_receipts)) count(record(hit).metadata_id);
-  validateStatistics(aggregate, metrics, samples);
   const actors = array(request.actors);
   validateRotationWarnings(
     aggregate.rotation_warnings as RotationWarning[] | undefined,
     actors.length,
     completed,
   );
-  if (array(party.actors).length !== actors.length || !array(request.targets).length)
+  const summaries = array(aggregate.actors);
+  if (
+    array(party.actors).length !== actors.length ||
+    summaries.length !== actors.length ||
+    !array(request.targets).length
+  )
     throw invalid();
   for (const [slot, actor] of array(party.actors).entries()) {
     const row = record(actor);
     const config = record(actors[slot]);
+    const summary = record(summaries[slot]);
     if (
       typeof row.character_id !== 'string' ||
       row.character_id !== config.character_id ||
+      config.slot !== slot ||
+      summary.slot !== slot ||
+      summary.character_id !== row.character_id ||
       row.gender !== config.gender ||
       (row.gender !== undefined &&
         (row.character_id !== 'character:1046' ||
@@ -218,7 +229,9 @@ export function validateReportBundle(
     report.execution_completed !== true
   )
     throw invalid();
-  validateExecution(compiled, request, report);
+  const firstMental = Array<bigint>(actors.length).fill(0n);
+  validateExecution(compiled, request, report, firstMental);
+  validateStatistics(aggregate, metrics, durations, firstMental);
 
   if (bundle.failed_trial !== null) {
     const failed = record(bundle.failed_trial),
@@ -249,6 +262,10 @@ export function validateReportBundle(
 }
 
 function validateSamples(samples: unknown[], firstSeed: bigint, request: Record<string, unknown>) {
+  const durations = {
+    relative: { min: Infinity, max: 0 },
+    absolute: { min: Infinity, max: 0 },
+  };
   for (const [index, sample] of samples.entries()) {
     const row = record(sample);
     if (seed(row.seed) !== firstSeed + BigInt(index))
@@ -260,6 +277,10 @@ function validateSamples(samples: unknown[], firstSeed: bigint, request: Record<
     const relative = count(row.relative_elapsed_us),
       absolute = count(row.absolute_elapsed_us);
     if (relative > absolute || absolute > count(request.absolute_limit_us)) throw invalid();
+    durations.relative.min = Math.min(durations.relative.min, relative);
+    durations.relative.max = Math.max(durations.relative.max, relative);
+    durations.absolute.min = Math.min(durations.absolute.min, absolute);
+    durations.absolute.max = Math.max(durations.absolute.max, absolute);
 
     for (const key of RATE_METRICS) {
       const pair = record(row[key]);
@@ -282,42 +303,62 @@ function validateSamples(samples: unknown[], firstSeed: bigint, request: Record<
     if (absolute > 0 && dpsPair.absolute !== (row.damage as number) / (absolute / 1e6))
       throw invalid();
   }
+  return durations;
 }
 
 function validateStatistics(
   aggregate: Record<string, unknown>,
   metrics: Record<string, unknown>,
-  samples: unknown[],
+  durations: ReturnType<typeof validateSamples>,
+  firstMental: bigint[],
 ) {
   const statistics = (value: unknown) => {
     const stats = record(value);
     for (const key of ['count', 'mean', 'min', 'max', 'std', 'p25', 'p50', 'p75'])
       if (typeof stats[key] !== 'number' || !Number.isFinite(stats[key])) throw invalid();
   };
-  const availabilityCache = new Map<string, boolean>();
-  const isAvailable = (key: string, b: TimeBasis) => {
-    const cacheKey = `${key}:${b}`;
-    const cached = availabilityCache.get(cacheKey);
-    if (cached !== undefined) return cached;
-    const available = samples.every((sample) => record(record(sample)[key])[b] !== null);
-    availabilityCache.set(cacheKey, available);
-    return available;
-  };
-
-  const rate = (value: unknown, key = 'dps') => {
+  const rate = (value: unknown) => {
     const pair = record(value);
     for (const b of ['relative', 'absolute'] as const) {
-      if (isAvailable(key, b)) statistics(pair[b]);
+      if (durations[b].min > 0) statistics(pair[b]);
       else if (pair[b] !== null) throw invalid();
     }
+    return pair;
   };
-  for (const key of RATE_METRICS) rate(metrics[key], key);
-  for (const row of array(aggregate.actors)) {
+  for (const key of RATE_METRICS) rate(metrics[key]);
+  for (const [slot, row] of array(aggregate.actors).entries()) {
     const actor = record(row);
-    count(actor.slot);
-    if (typeof actor.character_id !== 'string') throw invalid();
-    rate(actor.dps);
-    for (const key of ['damage', 'hits', 'energy', 'granted', 'effective']) statistics(actor[key]);
+    if (actor.mental_dps === undefined || actor.mental_damage === undefined)
+      throw new Error('Report is missing the Mental damage breakdown. Regenerate this report.');
+    const totalDps = rate(actor.dps);
+    const mentalDps = rate(actor.mental_dps);
+    for (const key of ['damage', 'mental_damage', 'hits', 'energy', 'granted', 'effective'])
+      statistics(actor[key]);
+    const damage = record(actor.damage).mean as number;
+    const stats = record(actor.mental_damage);
+    const mental = stats.mean as number;
+    const first = Number(firstMental[slot]);
+    if (
+      stats.count !== aggregate.completed ||
+      mental < 0 ||
+      mental > damage ||
+      first < (stats.min as number) ||
+      first > (stats.max as number) ||
+      (aggregate.completed === 1 && mental !== first)
+    )
+      throw invalid();
+    for (const basis of ['relative', 'absolute'] as const) {
+      const { min, max } = durations[basis];
+      if (min === 0) continue;
+      const dps = record(mentalDps[basis]).mean as number;
+      // The mean of per-trial rates is bounded by the longest and shortest trials.
+      if (
+        dps > (record(totalDps[basis]).mean as number) ||
+        dps < (mental / (max / 1e6)) * (1 - 1e-12) ||
+        dps > (mental / (min / 1e6)) * (1 + 1e-12)
+      )
+        throw invalid();
+    }
     const field = record(actor.field);
     statistics(field.relative);
     statistics(field.absolute);
@@ -329,8 +370,7 @@ function validateStatistics(
       if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw invalid();
       groupedDamage += value;
     }
-    const damage = record(actor.damage).mean as number;
-    if (damage < 0 || Math.abs(groupedDamage - damage) > damage * 1e-12) throw invalid();
+    if (Math.abs(groupedDamage - damage) > damage * 1e-12) throw invalid();
   }
   for (const row of array(aggregate.sources)) {
     const entry = record(row);

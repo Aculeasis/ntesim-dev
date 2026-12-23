@@ -497,3 +497,11 @@ The [native CLI](../../../docs/RUNBOOK.md#concrete-rotation-scripts) SHALL offer
 #### Scenario: Skip an unavailable stance action
 - **WHEN** Shinku lacks Fading Reason without known recovery or Blackbird lacks Skill permission
 - **THEN** the blocked input spends nothing and the next statement runs with a resource or availability warning respectively
+
+### Requirement: Independent Mental resistance on targets
+
+A [target](../../../docs/NTE_DSL.md#targets) SHALL accept `mental%` as an exact nonnegative resistance ratio defaulting to `resist%`, independent of `psyche%`.
+
+#### Scenario: Explicit zero
+- **WHEN** a target declares `resist%=0.3 psyche%=0.1 mental%=0`
+- **THEN** the target has zero Mental resistance, 10% Psyche resistance and 30% common resistance

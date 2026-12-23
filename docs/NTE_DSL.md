@@ -181,7 +181,7 @@ Repeated `add stats` lines add together. All values are nonnegative. Omitted key
 Targets are stationary dummies. The first is `t0`, the second is `t1` and so on, in declaration order. Each needs `hp`, `resist%` and at least one of `def` or `lvl`. When both are present, `def` sets defense and `lvl` still sets the level.
 
 ```nte
-target hp=10000000 lvl=80 resist%=0.2 psyche%=0.1;
+target hp=10000000 lvl=80 resist%=0.2 psyche%=0.1 mental%=0.3;
 target hp=5000000 def=800 resist%=0 boss=true
     break_gauge=15 max_break_gauge=30 broken_duration=3s discord_fraction%=0.1;
 ```
@@ -194,6 +194,7 @@ target hp=5000000 def=800 resist%=0 boss=true
 | `base_def` | `def` | Nonnegative whole base DEF for effects that scale with it. |
 | `resist%` | Required | Common resistance fraction. |
 | `anima%`, `chaos%`, `cosmos%`, `incantation%`, `lakshana%`, `psyche%` | `resist%` | Replace the common resistance for that element. |
+| `mental%` | `resist%` | Resistance to direct Mental damage and standard Nova, independent of `psyche%`. |
 | `lvl` | `80` | Whole target level. Must be positive for incoming damage calculated before defense. |
 | `original_atk` | Omitted | Nonnegative whole initial ATK. Required when Haniel's Nova extraction uses it. |
 | `boss` | `false` | Assume Boss status for effects that check it. |

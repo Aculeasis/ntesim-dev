@@ -171,7 +171,9 @@ for (const item of rails) {
   assert.equal(target.is_boss, true, item.name);
   assert.equal(target.level, 90, item.name);
   assert.equal(target.defense, 1080, item.name);
-  assert.equal(Object.keys(target.elemental_resistances ?? {}).length, 2, item.name);
+  const { MENTAL, ...elements } = target.elemental_resistances ?? {};
+  assert.equal(Object.keys(elements).length, 2, item.name);
+  assert.equal(MENTAL, item.name.includes('Serenetti') ? '1/10' : undefined, item.name);
 }
 
 const rangeSource = source.replace('mint attack;', range.code);

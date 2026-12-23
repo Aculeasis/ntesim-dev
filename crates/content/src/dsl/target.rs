@@ -12,13 +12,14 @@ use super::{
 };
 use crate::simulation::GameTargetConfig;
 
-const ELEMENTS: [(&str, &str); 6] = [
+const RESISTANCES: [(&str, &str); 7] = [
     ("anima%", "NATURE"),
     ("chaos%", "CHAOS"),
     ("cosmos%", "COSMOS"),
     ("incantation%", "INCANTATION"),
     ("lakshana%", "LAKSHANA"),
     ("psyche%", "PSYCHE"),
+    ("mental%", "MENTAL"),
 ];
 
 pub fn compile_target(
@@ -55,7 +56,7 @@ pub fn compile_target(
             "discord_fraction%",
         ]
         .contains(&key.as_str())
-            && !ELEMENTS.iter().any(|(name, _)| name == key)
+            && !RESISTANCES.iter().any(|(name, _)| name == key)
         {
             return Err(fields.error(key, format!("Unsupported target field '{key}'.")));
         }
@@ -98,7 +99,7 @@ pub fn compile_target(
         _ => return Err(fields.error("boss", "target boss must be true or false.".into())),
     };
     let mut elemental_resistances = BTreeMap::new();
-    for (name, element) in ELEMENTS {
+    for (name, element) in RESISTANCES {
         if values.contains_key(name) {
             elemental_resistances.insert(element.into(), fields.ratio(&values, name)?);
         }

@@ -337,14 +337,15 @@ pub(super) fn evaluate(
         }
         _ => res_key,
     };
-    let target_resistance = packet_element_name
-        .and_then(|element| {
-            request.targets[target_index]
-                .elemental_resistances
-                .get(element)
-        })
-        .copied()
-        .unwrap_or(target.resistance);
+    let config = &request.targets[target_index];
+    let target_resistance = if mental {
+        config.mental_resistance()
+    } else {
+        packet_element_name
+            .and_then(|element| config.elemental_resistances.get(element))
+            .copied()
+            .unwrap_or(target.resistance)
+    };
     let before_team = modifiers.damage_bonus;
     crate::characters::team::combat_modifiers(
         request,

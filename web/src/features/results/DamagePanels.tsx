@@ -1,4 +1,6 @@
 import { tr } from '../../domain/locale';
+import type { TimeBasis } from '../../domain/contracts/clocks';
+import type { ActorAggregate } from '../../domain/contracts/trials';
 import type { DamageInterval } from '../../domain/replay/events';
 import { useState } from 'react';
 import { display } from '../../domain/localization';
@@ -9,6 +11,27 @@ import { TimeChart } from '../../components/charts/TimeChart';
 import { PieChart } from '../../components/charts/PieChart';
 import { BarChart } from '../../components/charts/BarChart';
 import { SourceDamagePanel, type SourceDamageProps } from './SourceDamagePanel';
+
+export function elementDpsRows(actors: ActorAggregate[], basis: TimeBasis) {
+  const elements = new Map<string, number>();
+  let mental = 0;
+  for (const actor of actors) {
+    const total = actor.dps[basis];
+    const part = actor.mental_dps[basis];
+    if (!total || !part) continue;
+    mental += part.mean;
+    const remaining = total.mean - part.mean;
+    if (remaining <= 0) continue;
+    const name = CATALOG.characters.find((c) => c.id === actor.character_id)?.element || 'Unknown';
+    elements.set(name, (elements.get(name) ?? 0) + remaining);
+  }
+  if (mental > 0) elements.set('Mental', mental);
+  return Array.from(elements, ([name, value]) => ({
+    name: tr(name),
+    value,
+    color: elementColors[name],
+  }));
+}
 
 export function DamagePanels({
   onInspect,
@@ -24,14 +47,6 @@ export function DamagePanels({
   const [timeline, setTimeline] = useState('dps'),
     [kind, setKind] = useState('dps'),
     [distribution, setDistribution] = useState('character');
-  const elements = new Map<string, number>();
-  const element = (id: string) =>
-    CATALOG.characters.find((c) => c.id === id)?.element || tr('Unknown');
-  for (const x of a.actors) {
-    const name = element(x.character_id);
-    const dpsStat = x.dps?.[timeBasis];
-    if (dpsStat) elements.set(name, (elements.get(name) || 0) + dpsStat.mean);
-  }
   const aggregateDps = a.metrics.dps?.[timeBasis] ?? null;
   const fieldActors = a.actors.filter((x) => x.field[timeBasis].mean > 0);
   const noFieldActors = a.actors.filter((x) => x.field[timeBasis].mean === 0);
@@ -105,11 +120,7 @@ export function DamagePanels({
                         value: x.dps[timeBasis]!.mean,
                         color: palette[x.slot % palette.length],
                       }))
-                    : [...elements].map(([name, value]) => ({
-                        name: tr(name),
-                        value,
-                        color: elementColors[name],
-                      }))
+                    : elementDpsRows(a.actors, timeBasis)
                 }
                 label="DPS"
               />

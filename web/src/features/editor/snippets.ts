@@ -11,9 +11,9 @@ import { CATALOG, originalCatalog, weaponTraits } from '../../domain/catalog';
 
 const CONTEMPLATIVE_CAT_EQUIPMENT = 'chiz add weapon=fork_mamen refine=1 fons=1000000;';
 
-function railsTarget(hp: number, first: string, second: string) {
+function railsTarget(hp: number, ...weaknesses: string[]) {
   return `target lvl=90 hp=${hp} def=1080 original_atk=2726
-  resist%=0.3 ${first}%=0.1 ${second}%=0.1
+  resist%=0.3 ${weaknesses.map((key) => key + '%=0.1').join(' ')}
   boss=true break_gauge=50 broken_duration=10s;`;
 }
 
@@ -54,7 +54,7 @@ export const CODE_SNIPPETS: Record<string, [string, string][]> = {
     ],
     ['Force Break on t0', 'set target.t0.break_gauge = 0;'],
     ['Mammon · Heart Circle · Stage 12', railsTarget(5_461_864, 'cosmos', 'chaos')],
-    ['Serenetti · Heart Circle · Stage 12', railsTarget(5_461_864, 'chaos', 'psyche')],
+    ['Serenetti · Heart Circle · Stage 12', railsTarget(5_461_864, 'chaos', 'psyche', 'mental')],
     ['Morphix · Frozen Circle · Stage 12', railsTarget(4_930_440, 'psyche', 'lakshana')],
     ['Tomato Devil · Sunset Circle · Stage 12', railsTarget(3_655_302, 'anima', 'incantation')],
     ['Nestbound Bird · Whisper Circle · Stage 12', railsTarget(3_233_537, 'cosmos', 'lakshana')],

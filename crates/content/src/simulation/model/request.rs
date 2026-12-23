@@ -253,6 +253,15 @@ pub struct GameTargetConfig {
     pub break_profile: Option<GameTargetBreakProfileConfig>,
 }
 
+impl GameTargetConfig {
+    pub(crate) fn mental_resistance(&self) -> Ratio {
+        self.elemental_resistances
+            .get("MENTAL")
+            .copied()
+            .unwrap_or(self.resistance)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct GameTargetBreakProfileConfig {

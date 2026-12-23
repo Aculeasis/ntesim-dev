@@ -108,7 +108,7 @@ pub(in crate::simulation) fn settle(
         snapshot.cycle_intensity,
     )?;
     let resistance = resistance_factor(
-        ExactFraction::from_ratio(ctx.request.targets[event.target_index].resistance)?,
+        ExactFraction::from_ratio(ctx.request.targets[event.target_index].mental_resistance())?,
         crate::simulation::state::target_resistance_reduction(
             &ctx.state.buffs,
             event.target_index,

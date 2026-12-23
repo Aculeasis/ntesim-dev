@@ -47,6 +47,7 @@ fn instantaneous_completions_keep_receipts_without_rates() {
             aggregate.metrics.granted_eps,
             aggregate.metrics.hps,
             aggregate.metrics.shp,
+            aggregate.actors[0].mental_dps.clone(),
         ] {
             assert!(pair.relative.is_none() && pair.absolute.is_none());
         }

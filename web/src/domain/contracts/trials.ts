@@ -18,6 +18,8 @@ export interface TrialSample extends Rates<number> {
   events: number;
 }
 export interface ActorAggregate {
+  mental_damage: Statistics;
+  mental_dps: TimeBasisPair<Statistics>;
   dps: TimeBasisPair<Statistics>;
   slot: number;
   character_id: string;

@@ -148,11 +148,17 @@ impl Columns {
         for (i, (actions, damage)) in row.actions.into_iter().zip(row.action_damage).enumerate() {
             let actor = &mut self.actors[i];
             for key in ACTOR_METRICS {
-                actor
-                    .metrics
-                    .entry(key)
-                    .or_default()
-                    .push(row.actors[i][key]);
+                let column = actor.metrics.entry(key).or_default();
+                let value = row.actors[i][key];
+                // An empty column represents all zeros until the first contribution.
+                if column.is_empty() {
+                    if value.to_bits() == 0 {
+                        continue;
+                    }
+                    column.reserve(index + 1);
+                    column.resize(index, 0.);
+                }
+                column.push(value);
             }
             actor.field.push(row.field_times[i]);
             append_sparse(&mut actor.actions, index, actions);

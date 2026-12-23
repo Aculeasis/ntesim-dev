@@ -102,7 +102,15 @@ impl Collector {
             .enumerate()
             .map(|(i, actor)| {
                 let columns = &self.columns.actors[i];
-                let damage = &columns.metrics["damage"];
+                let rates = |buf: &mut Vec<f64>, damage: &[f64]| {
+                    if damage.is_empty() {
+                        return ntesim_contracts::TimeBasisPair {
+                            relative: has_rel.then(|| Statistics::constant(n, 0.)),
+                            absolute: has_abs.then(|| Statistics::constant(n, 0.)),
+                        };
+                    }
+                    self.rate_stats_into(buf, has_rel, has_abs, |index, _| damage[index])
+                };
                 let field_stats = |buf: &mut Vec<f64>,
                                    basis: fn(
                     ntesim_contracts::TimeBasisPair<u64>,
@@ -119,7 +127,8 @@ impl Collector {
                 Actor {
                     slot: actor.slot,
                     character_id: actor.character_id.clone(),
-                    dps: self.rate_stats_into(buf, has_rel, has_abs, |index, _| damage[index]),
+                    dps: rates(buf, &columns.metrics["damage"]),
+                    mental_dps: rates(buf, &columns.metrics["mental_damage"]),
                     field: ntesim_contracts::TimeBasisPair {
                         relative: Some(field_stats(buf, |times| times.relative)),
                         absolute: Some(field_stats(buf, |times| times.absolute)),
@@ -127,7 +136,14 @@ impl Collector {
                     metrics: columns
                         .metrics
                         .iter()
-                        .map(|(&key, values)| (key.into(), dense_stats(buf, values)))
+                        .map(|(&key, values)| {
+                            let stats = if values.is_empty() {
+                                Statistics::constant(n, 0.)
+                            } else {
+                                dense_stats(buf, values)
+                            };
+                            (key.into(), stats)
+                        })
                         .collect(),
                     actions: columns
                         .actions

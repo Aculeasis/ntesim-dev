@@ -7,7 +7,7 @@ use crate::simulation::hit_history::{HitHistory, SettledHit};
 use crate::simulation::{
     GameActorDamageReceipt, GameEnergySource, GameScenarioRequest, SourceScenarioReport,
     analysis::{FIRST_BUCKET_US, accumulate_shield_absorption, damage_bucket_us},
-    report_actions::{damage_kind, player_action_kind},
+    report_actions::{ActorDamage, damage_kind, player_action_kind},
 };
 use damage::{DamageTotals, SourceIds};
 pub(in crate::simulation) use group::TrialGroup;
@@ -32,7 +32,7 @@ pub struct CompletedSourceTrial {
     pub total_damage: u128,
     pub hits: usize,
     pub events: usize,
-    pub damage_by_actor: Vec<(u128, u64)>,
+    pub damage_by_actor: Vec<ActorDamage>,
     pub damage_by_source: BTreeMap<(usize, Arc<str>, Arc<str>), (u128, u64)>,
     pub damage_by_target: Vec<u128>,
     pub bucket_us: u64,
@@ -215,6 +215,7 @@ impl BatchReceipts {
                 Arc::from(metadata.action.ability_id.as_str()),
                 Arc::from(metadata.packet.damage_effect_id.as_str()),
                 category,
+                metadata.packet.damage_kind == ntesim_core::combat::DamageKind::Mental,
             ))
             .or_insert(next);
         self.source_by_packet[packet_id] = Some((actor, id));

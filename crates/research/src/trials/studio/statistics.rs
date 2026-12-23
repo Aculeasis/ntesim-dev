@@ -32,12 +32,9 @@ impl CompensatedSum {
     }
 }
 
-pub(super) fn summarize(values: &mut [f64]) -> Statistics {
-    let count = values.len();
-    let first = values[0];
-    let first_bits = first.to_bits();
-    if values.iter().all(|v| v.to_bits() == first_bits) {
-        return Statistics {
+impl Statistics {
+    pub(super) fn constant(count: usize, first: f64) -> Self {
+        Self {
             count,
             min: first,
             max: first,
@@ -46,7 +43,16 @@ pub(super) fn summarize(values: &mut [f64]) -> Statistics {
             p25: first,
             p50: first,
             p75: first,
-        };
+        }
+    }
+}
+
+pub(super) fn summarize(values: &mut [f64]) -> Statistics {
+    let count = values.len();
+    let first = values[0];
+    let first_bits = first.to_bits();
+    if values.iter().all(|v| v.to_bits() == first_bits) {
+        return Statistics::constant(count, first);
     }
     values.sort_unstable_by(f64::total_cmp);
     let mean = if values[0] == values[count - 1] {

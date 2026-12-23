@@ -4,7 +4,7 @@ use ntesim_content::simulation::analysis::{
 };
 use ntesim_content::simulation::{
     CompletedSourceTrial, GameEnergySource, GameScenarioReport, GameScenarioRequest, PlayerInput,
-    report_actions::{admitted_action_kind, damage_action_kind, player_action_kind},
+    report_actions::{ActorDamage, admitted_action_kind, damage_action_kind, player_action_kind},
 };
 use ntesim_content::simulation::{
     PreparedSourceScenario, SourceScenarioReport, SourceTrialOutcome,
@@ -87,10 +87,11 @@ impl Measurements {
     }
 }
 
-fn actor_metrics(damage: u128, hits: u64, energy: u64, granted: f64, retained: f64) -> Values {
+fn actor_metrics(damage: ActorDamage, energy: u64, granted: f64, retained: f64) -> Values {
     values(ACTOR_METRICS.into_iter().zip([
-        damage as f64,
-        hits as f64,
+        damage.total as f64,
+        damage.mental as f64,
+        damage.hits as f64,
         energy as f64,
         granted,
         retained,
@@ -115,7 +116,7 @@ pub fn observe_batch(trial: CompletedSourceTrial) -> Observation {
     let mut actors = Vec::with_capacity(trial.final_energy.len());
     let mut granted = 0.;
     let mut retained = 0.;
-    for (slot, (energy, (damage, hits))) in trial
+    for (slot, (energy, damage)) in trial
         .final_energy
         .into_iter()
         .zip(trial.damage_by_actor)
@@ -130,7 +131,7 @@ pub fn observe_batch(trial: CompletedSourceTrial) -> Observation {
             });
         granted += gross;
         retained += effective;
-        actors.push(actor_metrics(damage, hits, energy, gross, effective));
+        actors.push(actor_metrics(damage, energy, gross, effective));
     }
     Observation {
         rotation_warnings: trial.rotation_warnings,
@@ -172,10 +173,12 @@ pub fn observe_batch(trial: CompletedSourceTrial) -> Observation {
 }
 
 fn values(values: impl IntoIterator<Item = (&'static str, f64)>) -> Values {
-    values
-        .into_iter()
-        .map(|(key, value)| (key.into(), value))
-        .collect()
+    // These small maps fit in a single node. Bulk collection stages a sorted Vec.
+    let mut result = Values::new();
+    for (key, value) in values {
+        result.insert(key.into(), value);
+    }
+    result
 }
 
 fn count_actions(report: &GameScenarioReport, actions: &mut [Values]) -> Result<(), String> {
@@ -372,7 +375,7 @@ pub fn observe(
 }
 
 struct HitTotals {
-    actors: Vec<(u128, u64)>,
+    actors: Vec<ActorDamage>,
     actions: Vec<BTreeMap<&'static str, u128>>,
     sources: BTreeMap<super::model::SourceKey, (f64, f64)>,
     targets: Vec<f64>,
@@ -382,7 +385,7 @@ struct HitTotals {
 fn accumulate_hits(report: &GameScenarioReport, bucket_us: u64) -> Result<HitTotals, String> {
     let mut sources: ntesim_core::FastHashMap<(usize, &str, &str), (u128, u128)> =
         ntesim_core::FastHashMap::default();
-    let mut actors = vec![(0_u128, 0_u64); report.final_actor_states.len()];
+    let mut actors = vec![ActorDamage::default(); report.final_actor_states.len()];
     let mut action_damage = vec![BTreeMap::new(); report.final_actor_states.len()];
     let mut targets = vec![0_u128; report.final_target_states.len()];
     let mut bins = vec![0_u128; damage_bin_count(report.absolute_elapsed_us, bucket_us)];
@@ -397,11 +400,14 @@ fn accumulate_hits(report: &GameScenarioReport, bucket_us: u64) -> Result<HitTot
         let actor = actors
             .get_mut(hit.actor_index)
             .ok_or("invalid damage actor")?;
-        add(&mut actor.0, amount)?;
-        actor.1 += 1; // Bounded by the receipt vector length.
         let metadata = report
             .hit_metadata(hit)
             .ok_or("invalid damage source metadata")?;
+        actor.record(
+            amount,
+            1,
+            metadata.packet.damage_kind == ntesim_core::combat::DamageKind::Mental,
+        )?;
         let category = damage_action_kind(metadata);
         add(
             action_damage[hit.actor_index].entry(category).or_default(),
@@ -580,7 +586,7 @@ fn settle_energy(
     energy: &mut super::model::EnergyTotals,
     request: &GameScenarioRequest,
     report: &GameScenarioReport,
-    damage: Vec<(u128, u64)>,
+    damage: Vec<ActorDamage>,
 ) -> Result<(Vec<Values>, f64, f64), String> {
     let mut actors = Vec::with_capacity(damage.len());
     let mut total_granted = 0.;
@@ -631,10 +637,8 @@ fn settle_energy(
                 ),
             );
         }
-        let (amount, hits) = damage[slot];
         actors.push(actor_metrics(
-            amount,
-            hits,
+            damage[slot],
             state.energy,
             state.granted_energy as f64,
             retained as f64,

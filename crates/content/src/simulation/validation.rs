@@ -645,7 +645,7 @@ fn validate_targets(request: &GameScenarioRequest) -> Result<(), String> {
         for (element, resistance) in &t.elemental_resistances {
             if !matches!(
                 element.as_str(),
-                "NATURE" | "CHAOS" | "COSMOS" | "INCANTATION" | "LAKSHANA" | "PSYCHE"
+                "NATURE" | "CHAOS" | "COSMOS" | "INCANTATION" | "LAKSHANA" | "PSYCHE" | "MENTAL"
             ) {
                 return Err(format!(
                     "target {j} has unsupported resistance element '{element}'"
