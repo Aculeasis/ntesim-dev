@@ -23,11 +23,6 @@ Energy starts at each character's cap. Resources and cooldowns continue
 between rotation rounds. Absolute playback continues during Time Stop; the
 relative duration and ordinary World timers pause under the current timer policy.
 
-S5 remains a separate historical control outside the Team list. Its duplicate support
-sets, missing Arcs and different HP assumptions are intentionally preserved;
-its score is the outcome of its own script. Its rotation uses actual switch
-reaction readiness and the ensuing owner recovery.
-
 ## Console substats
 
 Use [`plan-console`](../../docs/RUNBOOK.md#console-planning) with the character
@@ -185,7 +180,7 @@ Ultimate every other round. Keep extra branches only where the team needs them.
 
 ## Composition and rotation choices
 
-The [manifest](index.json) selects the default and available teams. Read the corresponding script for the roster, selected nodes, equipment and inputs. Keep each script's allocation comments beside its build. Preserve the separate S5 control. For [saved scores and refresh](../../docs/DEVELOPMENT.md#studio-team-list-generation), use the recorded source and engine identities. Editing a script does not refresh its score.
+The [manifest](index.json) selects the default and available teams. Read the corresponding script for the roster, selected nodes, equipment and inputs. Keep each script's allocation comments beside its build. For [saved scores and refresh](../../docs/DEVELOPMENT.md#studio-team-list-generation), use the recorded source and engine identities. Editing a script does not refresh its score.
 
 - [Zankou Insight](zankou-insight.nte) and [Zankou Blackbird](zankou-blackbird.nte) invest in Daffodill nodes `[3,4,5]` for Insight and Sakiri `[4]` for the extra ATK carrier. The three selected nodes cost three awakenings. [Break](zankou-break.nte) instead buys Zankou `[5]` and Daffodill `[3,5]` for their Break interactions.
 - In Insight, earn Phantom Step returns and Black Tome readiness through real entries. Preserve the uninterrupted Illusion window through enhanced Soulcross and use the earned free Inferno before its deadline. Refresh supports at lawful boundaries through the end, even when the last action will be clipped. In Blackbird, avoid empty Daffodill entries immediately before the handoff.
