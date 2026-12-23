@@ -8,7 +8,7 @@ fn skia_spread_and_converge_reach_each_living_dummy() {
         for dead_primary in [false, true] {
             let source = format!(
                 "options iteration=1 duration=6 crit=fixed;
-                skia char lvl=80/80 awakening=0 talent=1,1,{level} qte=1 start_energy=100;
+                skia char lvl=80/80 awakening=0 talent=1,1,{level},1 start_energy=100;
                 target hp=100000000 def=0 resist%=0;
                 target hp=100000000 def=0 resist%=0;
                 target hp=100000000 def=0 resist%=0;

@@ -118,7 +118,7 @@ fn syntax_errors_have_utf16_editor_ranges_after_unicode_comments_and_crlf() {
 
 #[test]
 fn declaration_expressions_and_params_preserve_arithmetic_structure() {
-    let script = parse_nte("options duration=1+2*3; const n=1; mint char talent=n+1,2*2,3+2 qte=2*2 +params=[start_hp%=0.3-0.2]; active mint; mint skill[hold=1+2,target=t0], attack:5;").unwrap();
+    let script = parse_nte("options duration=1+2*3; const n=1; mint char talent=n+1,2*2,3+2,2*2 +params=[start_hp%=0.3-0.2]; active mint; mint skill[hold=1+2,target=t0], attack:5;").unwrap();
     assert!(
         matches!(&script.options[0].value.kind, ExpressionKind::Binary { op, .. } if op == "+")
     );
@@ -130,7 +130,9 @@ fn declaration_expressions_and_params_preserve_arithmetic_structure() {
     else {
         panic!("expected character")
     };
-    assert!(matches!(&talents.burst.kind, ExpressionKind::Binary { op, .. } if op == "+"));
+    assert!(
+        matches!(&talents.expressions()[2].kind, ExpressionKind::Binary { op, .. } if op == "+")
+    );
     assert_eq!(extra_fields[0].0, "start_hp%");
     assert!(matches!(&extra_fields[0].1.kind, ExpressionKind::Binary { op, .. } if op == "-"));
 }

@@ -159,8 +159,8 @@ fn ordinary_switch_does_not_start_haniel_hathor_or_edgar_attacks() {
     for owner in ["haniel", "hathor", "edgar"] {
         let source = format!(
             "options stop=victory crit=fixed;
-             mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
-             {owner} char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+             mint char lvl=80/80 awakening=[] talent=1;
+             {owner} char lvl=80/80 awakening=[] talent=1;
              target hp=100000 def=0 resist%=0;
              active mint; {owner} swap; wait(900ms); mint swap;"
         );
@@ -187,8 +187,8 @@ fn ordinary_switch_does_not_start_haniel_hathor_or_edgar_attacks() {
 fn implicit_source_switch_admits_qualified_support_before_the_requested_attack() {
     let mut req = crate::dsl::compiler::compile_scenario(
         "options duration=2;
-         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+         mint char lvl=80/80 awakening=0 talent=1;
+         sakiri char lvl=80/80 awakening=0 talent=1;
          target hp=100000000 def=0 resist%=0;
          active mint; sakiri attack;",
         Default::default(),
@@ -259,9 +259,9 @@ fn lacrimosa_a6_allows_a_free_reaction_and_preserves_standard_paid_support() {
     for initial_cycle in [0, 100] {
         let source = format!(
             "options stop=victory crit=fixed;
-        lacrimosa char lvl=80/80 awakening=[6] talent=1,1,1 qte=1 +params=[technique=rider];
-        sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle={initial_cycle};
-        aurelia char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
+        lacrimosa char lvl=80/80 awakening=[6] talent=1 +params=[technique=rider];
+        sakiri char lvl=80/80 awakening=[] talent=1 start_cycle={initial_cycle};
+        aurelia char lvl=80/80 awakening=[] talent=1 start_cycle=100;
         target hp=100000000 def=0 resist%=0;
         active lacrimosa;
         lacrimosa skill; wait_until(0.9);
@@ -305,8 +305,8 @@ fn lacrimosa_a6_entry_window_expires_at_five_seconds() {
     ] {
         let source = format!(
             "options stop=victory;
-            lacrimosa char lvl=80/80 awakening=[6] talent=1,1,1 qte=1 +params=[technique={technique}];
-            sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle={cycle};
+            lacrimosa char lvl=80/80 awakening=[6] talent=1 +params=[technique={technique}];
+            sakiri char lvl=80/80 awakening=[] talent=1 start_cycle={cycle};
             target hp=100000000 def=0 resist%=0; active lacrimosa;
             lacrimosa skill; wait_until(0.9); sakiri swap;
             wait_until({when}); lacrimosa swap;"
@@ -337,9 +337,9 @@ fn lacrimosa_a6_entry_window_expires_at_five_seconds() {
 #[test]
 fn lacrimosa_a6_free_nova_can_trigger_discord_against_live_scorch() {
     let source = "options stop=victory;
-        lacrimosa char lvl=80/80 awakening=[6] talent=1,1,1 qte=1 +params=[technique=rider];
-        sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
-        aurelia char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        lacrimosa char lvl=80/80 awakening=[6] talent=1 +params=[technique=rider];
+        sakiri char lvl=80/80 awakening=[] talent=1 start_cycle=100;
+        aurelia char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0; active sakiri;
         lacrimosa swap; lacrimosa skill; wait(0); aurelia swap; wait(0.9); lacrimosa swap;";
     let result = crate::simulation::PreparedSourceScenario::new(
@@ -370,8 +370,8 @@ fn lacrimosa_a6_free_nova_can_trigger_discord_against_live_scorch() {
 fn iroi_support_damage_cap_and_heal_share_qte_level_but_use_separate_events() {
     let source = format!(
         "options stop=victory crit=fixed;
-        zero char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100 start_hp%=0.5;
-        iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=8 start_hp%=0.5;
+        zero char lvl=80/80 awakening=[] talent=1 start_cycle=100 start_hp%=0.5;
+        iroi char lvl=80/80 awakening=[] talent=1,1,1,8 start_hp%=0.5;
         {} active zero; iroi swap[target=t12];",
         "target hp=100000000 def=0 resist%=0;".repeat(13)
     );
@@ -416,9 +416,9 @@ fn iroi_support_damage_cap_and_heal_share_qte_level_but_use_separate_events() {
 fn iroi_support_heals_sample_live_atk_after_the_first_a5_grant() {
     let result = super::support::run_completed_source(
         "options duration=5 crit=fixed;
-        zero char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
-        iroi char lvl=80/80 awakening=[5] talent=1,1,1 qte=8;
-        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        zero char lvl=80/80 awakening=[] talent=1 start_cycle=100;
+        iroi char lvl=80/80 awakening=[5] talent=1,1,1,8;
+        mint char lvl=80/80 awakening=[] talent=1;
         target hp=1000000000 def=0 resist%=0; active zero;
         iroi swap; wait(6);",
     );

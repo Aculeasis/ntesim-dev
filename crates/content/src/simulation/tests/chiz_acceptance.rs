@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 fn request(targets: usize) -> GameScenarioRequest {
     let mut req = super::chiz_market::request(targets);
     let mut ally = crate::dsl::compiler::compile_scenario(
-        "options duration=20; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        "options duration=20; hotori char lvl=80/80 awakening=0 talent=1;
          target hp=100000000 def=1080 resist%=0; active hotori;",
         Default::default(),
     )

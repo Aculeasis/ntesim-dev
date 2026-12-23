@@ -1,9 +1,8 @@
 use super::{GameActionCommand, PreparedSourceScenario, completed, run};
 use crate::simulation::tests::assert_native_replay;
 
-const IROI: &str =
-    "iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;";
-const MINT: &str = "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=0.01;";
+const IROI: &str = "iroi char lvl=80/80 awakening=0 talent=8 start_energy=100 start_moon=100;";
+const MINT: &str = "mint char lvl=80/80 awakening=0 talent=1 start_hp%=0.01;";
 const REVIVE: &str =
     "iroi skill[hold=400ms]; wait_until(2); iroi burst; wait(1); set iroi.res.cycle=0;";
 
@@ -16,7 +15,7 @@ fn party(actors: &str, incoming: &str, actions: &str) -> String {
 
 #[test]
 fn revived_ally_cannot_switch_or_request_support_from_another_lamb() {
-    let team = format!("{IROI} zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8; {MINT}");
+    let team = format!("{IROI} zero char lvl=80/80 awakening=0 talent=8; {MINT}");
     for input in ["mint swap;", "mint attack;"] {
         let actions = format!(
             "{REVIVE} zero swap; wait(2); set zero.res.cycle=100;
@@ -81,7 +80,7 @@ fn revival_uses_live_max_hp_and_restores_incoming_eligibility() {
 #[test]
 fn fallen_ally_retains_overflow_until_ivory_revival() {
     let result = run(&party(
-        &format!("{IROI} mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=100;"),
+        &format!("{IROI} mint char lvl=80/80 awakening=0 talent=1 start_hp=100;"),
         "incoming mint at=100ms damage=100; incoming mint at=200ms damage=30;",
         "wait(300ms); iroi burst; wait(1); set iroi.res.cycle=0; mint swap;",
     ));
@@ -97,7 +96,7 @@ fn fallen_ally_retains_overflow_until_ivory_revival() {
 
 #[test]
 fn lambs_neither_receive_nor_redirect_fadias_incoming_shares() {
-    let team = format!("{IROI} fadia char lvl=80/80 awakening=0 talent=8,8,8 qte=8; {MINT}");
+    let team = format!("{IROI} fadia char lvl=80/80 awakening=0 talent=8; {MINT}");
     let result = run(&party(
         &team,
         "incoming mint at=1s damage=100; incoming iroi at=1s damage=100;",
@@ -126,12 +125,12 @@ fn lambs_neither_receive_nor_redirect_fadias_incoming_shares() {
 fn party_and_lowest_hp_heals_ignore_regressed_bodies() {
     for (healer, actions, expected) in [
         (
-            "jiuyuan char lvl=80/80 awakening=[2] talent=8,8,8 qte=8 start_energy=100;",
+            "jiuyuan char lvl=80/80 awakening=[2] talent=8 start_energy=100;",
             "jiuyuan swap; jiuyuan skill; wait(6); jiuyuan burst; wait(1);",
             &[0, 1][..],
         ),
         (
-            "edgar char lvl=80/80 awakening=0 talent=8,8,8 qte=8;",
+            "edgar char lvl=80/80 awakening=0 talent=8;",
             "edgar swap; edgar skill; wait(3);",
             &[1][..],
         ),
@@ -160,7 +159,7 @@ fn party_and_lowest_hp_heals_ignore_regressed_bodies() {
 #[test]
 fn nakupeda_selects_the_lowest_ratio_among_real_bodies() {
     let team = format!(
-        "haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        "haniel char lvl=80/80 awakening=0 talent=1 start_energy=120;
         haniel add weapon=fork_nakupeda refine=1; {IROI} {MINT}"
     );
     let source = party(
@@ -255,7 +254,7 @@ fn revived_body_defeat_returns_control_and_restarts_one_lamb() {
 
 #[test]
 fn lamb_resumes_after_iroi_defeat_with_another_living_ally() {
-    let team = format!("{IROI} {MINT} zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;");
+    let team = format!("{IROI} {MINT} zero char lvl=80/80 awakening=0 talent=1;");
     let result = run(&party(
         &team,
         "incoming mint at=100ms damage=1000000; incoming iroi at=8 damage=1000000;",
@@ -315,7 +314,7 @@ fn fatal_debt_lamb_uses_the_settled_event_ordinal_on_replay() {
         };
         let result = run(&format!(
             "options stop=victory crit=fixed;
-            baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120 start_hp=1000;
+            baicang char lvl=80/80 awakening=0 talent=1 start_energy=120 start_hp=1000;
             {IROI} target hp=1000000000 def=1080 resist%=0.2; active baicang;
             {fatal} incoming baicang at=3s damage=2000; baicang burst; wait_until(15);"
         ));
@@ -364,8 +363,8 @@ fn ivory_revival_does_not_restore_deliveries_canceled_by_defeat() {
     ] {
         let team = format!(
             "{IROI}
-            {who} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
-            hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;"
+            {who} char lvl=80/80 awakening=0 talent=8 start_energy=100;
+            hotori char lvl=80/80 awakening=0 talent=8;"
         );
         for (incoming, expected) in [
             (String::new(), count),
@@ -403,9 +402,7 @@ fn ivory_revival_does_not_restore_deliveries_canceled_by_defeat() {
 fn baicang_defeat_cancels_bless_damage_and_healing_even_before_revival() {
     for restore in ["", "set iroi.res.cycle=0; baicang swap;"] {
         let result = run(&party(
-            &format!(
-                "{IROI} baicang char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=120;"
-            ),
+            &format!("{IROI} baicang char lvl=80/80 awakening=0 talent=8 start_energy=120;"),
             "incoming baicang at=6.1 damage=99999; incoming baicang at=6.1 damage=99999;",
             &format!(
                 "iroi burst; wait_until(5); baicang swap; baicang attack:3;
@@ -436,7 +433,7 @@ fn baicang_defeat_cancels_bless_damage_and_healing_even_before_revival() {
 
 fn fallen_owner(name: &str, nodes: &str, actions: &str) -> String {
     party(
-        &format!("{IROI} {name} char lvl=80/80 awakening={nodes} talent=8,8,8 qte=8 start_hp=100;"),
+        &format!("{IROI} {name} char lvl=80/80 awakening={nodes} talent=8 start_hp=100;"),
         &format!("incoming {name} at=100ms damage=100;"),
         &format!(
             "wait(300ms); iroi burst; wait_until(6); set iroi.res.cycle=0; {name} swap; {actions}"
@@ -491,7 +488,7 @@ fn ivory_revival_restarts_shinku_watch_after_defeat() {
 #[test]
 fn voluntary_regression_does_not_restart_hathors_proximity() {
     let result = run(&party(
-        &format!("{IROI} hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8;"),
+        &format!("{IROI} hathor char lvl=80/80 awakening=0 talent=8;"),
         "",
         &format!("{REVIVE} hathor swap; wait(6);"),
     ));
@@ -522,7 +519,7 @@ fn renewed_proximity_uses_only_world_observations_available_at_revival() {
     // At 6 s absolute the initial cinematic leaves World at 1.995253 s.
     // The dummy is outside range until World 3 s, then needs all five seconds.
     let result = run(&party(
-        &format!("{IROI} hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_hp=100;"),
+        &format!("{IROI} hathor char lvl=80/80 awakening=0 talent=8 start_hp=100;"),
         "incoming hathor at=100ms damage=100;
         dummy proximity at=100ms in_proximity=false target=t0;
         dummy proximity at=3 in_proximity=true target=t0;",

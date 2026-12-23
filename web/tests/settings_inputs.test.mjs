@@ -22,7 +22,7 @@ try {
   );
   assert.throws(() => engine.parseOptionInput('seed', '1.5'), /integer/);
   const source =
-    'options duration=3; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist%=0; active mint; mint attack;';
+    'options duration=3; mint char lvl=80/80 awakening=0 talent=1; target hp=1000 def=0 resist%=0; active mint; mint attack;';
   const defaults = engine.compileSource(source).options;
   assert.equal(
     engine.editOptions(source, { strict: engine.parseOptionInput('strict', 'true') }),
@@ -56,7 +56,7 @@ try {
   };
   const delayed = engine.editOptions(source, changes);
   const catSource =
-    'options duration=3; chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1; chiz add weapon=fork_mamen refine=1 fons=1000000; target hp=1000 def=0 resist%=0; active chiz; chiz attack;';
+    'options duration=3; chiz char lvl=80/80 awakening=0 talent=1; chiz add weapon=fork_mamen refine=1 fons=1000000; target hp=1000 def=0 resist%=0; active chiz; chiz attack;';
   const editedCat = engine.editOptions(catSource, changes);
   assert.equal(
     editedCat,

@@ -4,8 +4,8 @@ fn adler_recast_ticks(followup: &str) -> [Vec<(u64, usize, u64)>; 2] {
     let targets = "target hp=1000000000 def=0 resist%=0;".repeat(21);
     let result = crate::simulation::tests::support::run_completed_source(&format!(
         "options duration=21 crit=fixed;
-         adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_karma=20;
-         zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+         adler char lvl=80/80 awakening=0 talent=1 start_karma=20;
+         zankou char lvl=80/80 awakening=0 talent=1;
          {targets} active adler;
          adler skill; wait_until(8); zankou swap; zankou skill; zankou attack;
          wait_until(14); adler swap; wait_until(16.1); adler skill;
@@ -121,9 +121,9 @@ fn qualifying_illusion_spread_caps_both_independent_trains_and_preserves_vile_as
 #[test]
 fn spread_preserves_four_carriers_and_the_original_nightmare_owner_without_recursion() {
     let source = "options duration=55 crit=fixed;
-        adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        lacrimosa char lvl=80/80 awakening=[4] talent=1,1,1 qte=1 start_cycle=100;
-        zankou char lvl=80/80 awakening=[4] talent=1,1,1 qte=1 start_energy=120;
+        adler char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        lacrimosa char lvl=80/80 awakening=[4] talent=1 start_cycle=100;
+        zankou char lvl=80/80 awakening=[4] talent=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
         active adler; adler skill; lacrimosa swap; lacrimosa skill; zankou swap;
         zankou burst; zankou skill; zankou attack; wait(.duration);";
@@ -163,8 +163,8 @@ fn spread_preserves_four_carriers_and_the_original_nightmare_owner_without_recur
 #[test]
 fn illusion_spread_refreshes_adler_attached_dot_without_restarting_its_native_phase() {
     let source =
-        "options duration=20 crit=fixed; adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        "options duration=20 crit=fixed; adler char lvl=80/80 awakening=0 talent=1;
+        zankou char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
         active adler; adler skill; wait(0); zankou swap; zankou skill; zankou attack; wait(.duration);";
     let result = crate::simulation::PreparedSourceScenario::new(

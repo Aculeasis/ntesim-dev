@@ -148,7 +148,7 @@ fn target_def_reduction_uses_base_clamps_and_expires_at_the_real_deadline() {
 
 #[test]
 fn sakiri_after_hit_control_reaches_zero_rounded_loss_but_not_a_defeated_target() {
-    let src = "options stop=victory crit=fixed; sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; target hp=1000000 def=0 resist%=0 control_immune=false; active sakiri; sakiri burst;";
+    let src = "options stop=victory crit=fixed; sakiri char lvl=80/80 awakening=0 talent=1 start_energy=120; target hp=1000000 def=0 resist%=0 control_immune=false; active sakiri; sakiri burst;";
     let mut req = super::support::live_source_request(src);
     req.actors[0].static_stats.base_atk = 1;
     req.actors[0].static_stats.atk = Ratio {

@@ -4,9 +4,9 @@ use serde_json::{Value, json};
 
 fn request(enhanced: bool) -> GameScenarioRequest {
     let source = "options duration=30 crit=fixed;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-        hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        hotori char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        chaos char lvl=80/80 awakening=0 talent=1 start_energy=0;
+        hathor char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=1080 resist%=0;
         target hp=100000000 def=1080 resist%=0; active hotori;";
     let mut req = crate::dsl::compiler::compile_scenario(source, Default::default())
@@ -291,9 +291,9 @@ fn chaos_remora_samples_live_atk_after_its_real_listener_was_armed() {
 fn chaos_remora_uses_relative_combat_time_during_cinematic_pause() {
     let mut req = crate::dsl::compiler::compile_scenario(
         "options duration=30 crit=fixed;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+        hotori char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        chaos char lvl=80/80 awakening=0 talent=1 start_energy=0;
+        mint char lvl=80/80 awakening=0 talent=1 start_energy=100;
         target hp=100000000 def=1080 resist%=0;
         active hotori;
         chaos swap;
@@ -332,8 +332,8 @@ fn chaos_remora_expiry_preserves_the_latest_application_parent() {
 
     let result = run_source(
         "options duration=14;
-        chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        elyms char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        chaos char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        elyms char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active chaos;
         elyms swap; wait(14);",
     );
@@ -366,9 +366,9 @@ fn chaos_remora_expiry_preserves_the_latest_application_parent() {
 
     let result = run_source(
         "options duration=12;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        zero char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        skia char lvl=80/80 awakening=0 talent=1;
+        chaos char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active zero;
         skia swap; wait_until(1.4); skia skill; wait(12);",
     );

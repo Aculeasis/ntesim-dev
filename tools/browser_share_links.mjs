@@ -114,7 +114,7 @@ async function checkScriptNames(page) {
   assert.equal(await title.textContent(), "Local variant");
 
   const script =
-    "options stop=victory iteration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);";
+    "options stop=victory iteration=1; mint char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);";
   await page.evaluate((s) => navigator.clipboard.writeText(s), script);
   await input.selectText();
   await input.press("Control+v");
@@ -664,7 +664,10 @@ async function checkDraftWorkflow(page, root) {
   assert.equal(await gender.inputValue(), "female");
   await page.locator("#build-qte").fill("7");
   await apply.click();
-  assert.match(await input.inputValue(), /zero char [^;]*qte=7 gender=female/);
+  assert.match(
+    await input.inputValue(),
+    /zero char [^;]*talent=8,8,8,7 gender=female/,
+  );
   await input.fill(script);
   await weapon.click();
   await page.locator("#build-dialog [name=refine]").fill("2");

@@ -1,7 +1,7 @@
 use super::compiler::*;
 use crate::simulation::GameActionCommand;
 
-const PREFIX: &str = "options duration=20; mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8; target hp=10000000 def=1080 resist%=0.2; active mint;";
+const PREFIX: &str = "options duration=20; mint char lvl=80/80 awakening=0 talent=8; target hp=10000000 def=1080 resist%=0.2; active mint;";
 
 #[test]
 fn authored_flat_intensities_preserve_exact_independent_stat_zones() {
@@ -48,7 +48,7 @@ fn fadia_public_burst_spends_full_native_pool_and_shortage_is_atomic() {
     for energy in [100, 119, 120] {
         let source = format!(
             "options duration=12 iteration=1 crit=fixed;
-            fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy={energy};
+            fadia char lvl=80/80 awakening=0 talent=1 start_energy={energy};
             fadia add weapon=fork_arachne refine=1;
             target hp=100000000 def=0 resist%=0; active fadia; fadia burst;"
         );
@@ -89,7 +89,7 @@ fn fadia_public_burst_spends_full_native_pool_and_shortage_is_atomic() {
 fn authored_break_profile_runs_continuing_break_and_recovery_cycles() {
     let compiled = compile_scenario(
         "options iteration=1 duration=8 crit=fixed;
-         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+         mint char lvl=80/80 awakening=0 talent=1;
          target hp=100000000 def=0 resist%=0 break_gauge=1/1000 max_break_gauge=1/1000 broken_duration=0.1;
          active mint; mint attack; wait(2); mint attack; wait(2); mint attack;",
         CompileLimits::default(),
@@ -240,12 +240,12 @@ fn nonprogress_loops_and_invalid_assignments_report_source_diagnostics() {
         );
     }
     assert!(validate_script(&format!("{PREFIX}mint attack;")).is_empty());
-    assert!(!validate_script(&PREFIX.replace("talent=8,8,8", "talent=0,8,8")).is_empty());
+    assert!(!validate_script(&PREFIX.replace("talent=8", "talent=0,8,8,8")).is_empty());
 }
 
 #[test]
 fn authored_hold_is_an_exact_duration_bound_to_each_ability_command() {
-    let source = "options duration=8; nanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    let source = "options duration=8; nanally char lvl=80/80 awakening=0 talent=8;
         target hp=100000000 def=1080 resist%=0; active nanally;
         let held=3000ms; nanally attack[hold=held]:2;";
     let compiled = compile_scenario(source, Default::default()).unwrap();

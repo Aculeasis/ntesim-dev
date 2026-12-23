@@ -69,7 +69,6 @@ impl ActorDraft {
             level,
             awakening,
             talents,
-            qte,
             extra_fields,
         } = &declaration.kind
         else {
@@ -97,48 +96,51 @@ impl ActorDraft {
         };
         let talents = talents
             .as_ref()
-            .ok_or_else(|| fail("char requires three talent levels.".into()))?;
-        let qte = qte
-            .as_ref()
-            .ok_or_else(|| fail("char requires qte=<level>.".into()))?;
+            .ok_or_else(|| fail("char requires talent.".into()))?;
         let character_id = catalog.resolve("character", actor).map_err(fail)?;
         let breakthrough =
             ntesim_data::skill_levels::breakthrough(&character_id, level.current, Some(level.cap))
                 .map_err(fail)?;
         let abilities = crate::simulation::configured_abilities(&character_id).map_err(fail)?;
         // Validate even unused purchases while their source expressions are available.
-        let mut purchase =
-            |label: &str, ability: &str, expression: &Expression| -> Result<u32, Diagnostic> {
-                let at_value = |message| failure(message, &expression.loc);
-                let value = integer(&evaluate(expression, scope, evaluator)?).map_err(at_value)?;
-                let purchased = u32::try_from(value)
-                    .map_err(|_| at_value(format!("{label} level exceeds its integer range.")))?;
-                crate::build::skill_levels::effective_skill_array_index(
-                    ntesim_data::skill_levels::frozen::tables(),
-                    &character_id,
-                    ability,
-                    purchased,
-                    breakthrough,
-                    &selection,
-                )
-                .map_err(|error| {
-                    at_value(format!(
-                        "{actor}: invalid purchased {label} level {purchased} at {}/{}: {error}",
-                        level.current, level.cap,
-                    ))
-                })?;
-                Ok(purchased)
+        let mut purchased = [0; 4];
+        for (index, label) in ["Normal", "Skill", "Ultimate", "QTE"]
+            .into_iter()
+            .enumerate()
+        {
+            let expression = match talents {
+                TalentLevels::Shared(level) => level.as_ref(),
+                TalentLevels::Individual(levels) => &levels[index],
             };
-        let purchased = [
-            purchase("Normal", abilities[0], &talents.normal)?,
-            purchase("Skill", abilities[1], &talents.skill)?,
-            purchase("Ultimate", abilities[2], &talents.burst)?,
-        ];
-        let qte_level = purchase("QTE", abilities[3], qte)?;
+            let at_value = |message| failure(message, &expression.loc);
+            let level_value = if index > 0 && matches!(talents, TalentLevels::Shared(_)) {
+                purchased[0]
+            } else {
+                let value = integer(&evaluate(expression, scope, evaluator)?).map_err(at_value)?;
+                u32::try_from(value)
+                    .map_err(|_| at_value(format!("{label} level exceeds its integer range.")))?
+            };
+            crate::build::skill_levels::effective_skill_array_index(
+                ntesim_data::skill_levels::frozen::tables(),
+                &character_id,
+                abilities[index],
+                level_value,
+                breakthrough,
+                &selection,
+            )
+            .map_err(|error| {
+                at_value(format!(
+                    "{actor}: invalid purchased {label} level {level_value} at {}/{}: {error}",
+                    level.current, level.cap,
+                ))
+            })?;
+            purchased[index] = level_value;
+        }
+        let [normal, skill, ultimate, qte_level] = purchased;
         let mut draft = Self {
             name: actor.clone(),
             loc: declaration.loc.clone(),
-            talents: purchased,
+            talents: [normal, skill, ultimate],
             qte_level,
             gender: None,
             request: studio_projection::Request {

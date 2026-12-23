@@ -134,7 +134,7 @@ fn haniel_cannon_uses_the_live_normal_stage_before_committing_the_hold() {
 fn haniel_cannon_source_replays_rejected_chain_and_riposte_holds() {
     let setup = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
-        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        haniel char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active haniel;";
     for (first, hold, gate, hits, reason) in [
         ("attack", "hold=200ms", 305_512, 1, "Cannon"),

@@ -230,7 +230,7 @@ fn mint_held_interruption_and_death_release_recovery_gate_and_never_revive_packe
 fn mint_held_field_exit_waits_for_completion_independently_of_the_skill_gate() {
     let mut req = held(100, 20);
     let mut ally = crate::dsl::compiler::compile_scenario(
-        "options duration=10; zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        "options duration=10; zero char lvl=80/80 awakening=0 talent=1;
          target hp=100000000 def=1080 resist%=0; active zero;",
         Default::default(),
     )

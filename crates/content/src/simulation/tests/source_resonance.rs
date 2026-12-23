@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 fn source(initial: &str, awakening: u8, actions: &str) -> String {
     format!(
         "options stop=victory crit=fixed;
-        daffodil char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1 {initial};
+        daffodil char lvl=80/80 awakening={awakening} talent=1 {initial};
         target hp=100000000 def=0 resist%=0; active daffodil; {actions}"
     )
 }
@@ -171,9 +171,9 @@ fn source_resonance_actual_party_supports_refill_the_next_cast_after_field_exit(
     .replace("start_resonance=2;", "start_resonance=2 start_cycle=100;")
     .replace(
         "active daffodil;",
-        "sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1; active daffodil;",
+        "sakiri char lvl=80/80 awakening=0 talent=1;
+         mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+         zero char lvl=80/80 awakening=0 talent=1; active daffodil;",
     );
     let result = run(&text);
     let value = serde_json::to_value(&result.report).unwrap();

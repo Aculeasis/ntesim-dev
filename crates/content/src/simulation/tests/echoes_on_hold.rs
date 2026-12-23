@@ -579,9 +579,9 @@ fn echoes_on_hold_counts_native_off_field_packets_once_per_fanout() {
 
     let source = "
         options iteration=1 stop=victory crit=fixed;
-        haniel char lvl=80/80 awakening=4 talent=1,8,10 qte=8 start_energy=120;
+        haniel char lvl=80/80 awakening=4 talent=1,8,10,8 start_energy=120;
         haniel add weapon=fork_elyms refine=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0 boss=false;
         target hp=100000000 def=0 resist%=0 boss=false;
         active haniel;

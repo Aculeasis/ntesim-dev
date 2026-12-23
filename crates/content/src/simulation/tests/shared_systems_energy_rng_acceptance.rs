@@ -4,10 +4,10 @@ use super::*;
 fn shared_energy_and_rng_continuing_rotation_preserves_streams_and_conservation() {
     let source = "
         options stop=victory crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=50 start_cycle=100;
+        mint char lvl=80/80 awakening=0 talent=1 start_energy=50 start_cycle=100;
         mint add stats ce%=0.12;
-        sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=118;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        sakiri char lvl=80/80 awakening=0 talent=1 start_energy=118;
+        zero char lvl=80/80 awakening=0 talent=1 start_energy=0;
         target hp=100000000 def=1080 resist%=0; active mint;
         mint skill; sakiri swap; sakiri burst; zero swap; zero skill;
         wait_until(12); mint swap; mint skill;";

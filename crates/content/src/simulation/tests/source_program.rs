@@ -2,7 +2,7 @@ use crate::dsl::compiler::CompileLimits;
 use crate::execution::ExecutionLimits;
 use crate::simulation::{PreparedSourceScenario, SourceOccurrenceKind, SourceScenarioReport};
 
-const PREFIX: &str = "options stop=victory iteration=1 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint;";
+const PREFIX: &str = "options stop=victory iteration=1 crit=fixed; mint char lvl=80/80 awakening=0 talent=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint;";
 
 fn run(rotation: &str) -> SourceScenarioReport {
     run_script(&format!("{PREFIX}{rotation}"))
@@ -73,7 +73,7 @@ fn source_input_delay_offsets_each_press_without_losing_followup_timing() {
 
     let switch = PREFIX.replace(
         "target hp",
-        "zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp",
+        "zero char lvl=80/80 awakening=0 talent=1; target hp",
     );
     let baseline = times(&run_script(&format!("{switch} mint attack; zero attack;")));
     let input_only = switch.replace("stop=victory", "stop=victory input_delay=20ms");
@@ -306,7 +306,7 @@ fn source_sparse_waits_do_not_create_polls_and_empty_live_loops_fail() {
 #[test]
 fn source_failure_export_stops_continuing_effects_and_rejects_invalid_boundaries() {
     let source = "options duration=30 crit=random; # 😀\n\
-        jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;\
+        jiuyuan char lvl=80/80 awakening=0 talent=1;\
         target hp=100000000 def=0 resist%=0; active jiuyuan;\
         jiuyuan skill; let n=1/(.actor.energy-.actor.energy);";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
@@ -483,7 +483,7 @@ fn source_admission_failure_keeps_the_repeated_occurrence_and_stops() {
 #[test]
 fn source_native_plunge_deadlines_preserve_profiles_and_continuing_resources() {
     let source = "options stop=victory crit=fixed;
-        chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        chaos char lvl=80/80 awakening=0 talent=1 start_energy=0;
         target hp=1000000 def=1080 resist%=0; active chaos;
         chaos plunge[airtime=600ms,height_bonus%=1/2]:2;";
     let result =
@@ -505,8 +505,8 @@ fn source_native_plunge_deadlines_preserve_profiles_and_continuing_resources() {
 #[test]
 fn source_implicit_switches_use_native_support_and_retain_occurrence_ownership() {
     let source = "options stop=victory crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
+        mint char lvl=80/80 awakening=0 talent=1 start_energy=0 start_cycle=100;
+        zero char lvl=80/80 awakening=0 talent=1 start_energy=0 start_cycle=100;
         target hp=100000000 def=1080 resist%=0; active mint;
         repeat 2 {mint attack; zero attack; wait(2);}";
     let result =
@@ -608,7 +608,7 @@ fn source_action_and_native_event_limits_retain_the_completed_prefix() {
     assert!(crate::simulation::run_game_scenario_report(&corrupted, &Default::default()).is_err());
 
     // An event budget can also stop autonomous work during a final wait.
-    let source = "options duration=30; jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active jiuyuan; jiuyuan skill;";
+    let source = "options duration=30; jiuyuan char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; active jiuyuan; jiuyuan skill;";
     let prefix = PreparedSourceScenario::new(
         &format!("{source} let n=1/(.actor.energy-.actor.energy);"),
         Default::default(),
@@ -641,7 +641,7 @@ fn source_action_and_native_event_limits_retain_the_completed_prefix() {
 #[test]
 fn source_gap_length_does_not_increase_scheduler_work() {
     let counts = [1, 599].map(|gap| {
-        let source = format!("options stop=victory; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist%=0; active mint; wait_until({gap}); if .time=={gap} {{wait(0);}}");
+        let source = format!("options stop=victory; mint char lvl=80/80 awakening=0 talent=1; target hp=1000 def=0 resist%=0; active mint; wait_until({gap}); if .time=={gap} {{wait(0);}}");
         let result = PreparedSourceScenario::new(&source, Default::default(), &ExecutionLimits::default()).unwrap().run(42).unwrap();
         assert!(result.report.success && result.report.execution_completed);
         result.report.total_events_processed
@@ -651,8 +651,7 @@ fn source_gap_length_does_not_increase_scheduler_work() {
 
 #[test]
 fn source_command_budget_retains_an_admitted_implicit_switch_prefix() {
-    let source =
-        format!("{PREFIX}zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1; zero attack;");
+    let source = format!("{PREFIX}zero char lvl=80/80 awakening=0 talent=1; zero attack;");
     let program = PreparedSourceScenario::new(
         &source,
         CompileLimits {
@@ -712,8 +711,8 @@ fn source_idle_warnings_use_contiguous_time_and_coalesce_source_occurrences() {
 #[test]
 fn compile_rejects_invalid_constant_hold_and_tracks_reseeded_incoming_locations() {
     for bad in [
-        "options duration=1; aurelia char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000000 def=0 resist%=0; active aurelia; aurelia attack[hold=-1];",
-        "options duration=1; aurelia char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000000 def=0 resist%=0; active aurelia; aurelia attack[hold=true];",
+        "options duration=1; aurelia char lvl=80/80 awakening=0 talent=1; target hp=1000000 def=0 resist%=0; active aurelia; aurelia attack[hold=-1];",
+        "options duration=1; aurelia char lvl=80/80 awakening=0 talent=1; target hp=1000000 def=0 resist%=0; active aurelia; aurelia attack[hold=true];",
     ] {
         assert!(
             crate::simulation::PreparedSourceScenario::new(
@@ -726,7 +725,7 @@ fn compile_rejects_invalid_constant_hold_and_tracks_reseeded_incoming_locations(
     }
 
     let source = "options duration=1 seed=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=10000000 def=0 resist%=0;
         active mint;
         incoming mint at=500ms damage=10;

@@ -280,7 +280,7 @@ fn source_build_enables_street_boxer_four_piece_and_diabolos_stays_inert_off_ele
     let run = |cartridge: &str, count: u8| {
         let compiled = crate::dsl::compiler::compile_scenario(
             &format!(
-                "options iteration=1 duration=2 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; \
+                "options iteration=1 duration=2 crit=fixed; mint char lvl=80/80 awakening=0 talent=1; \
                  mint add cartridge={cartridge} count={count}; \
                  target hp=100000000 def=0 resist%=0; active mint; mint attack;"
             ),

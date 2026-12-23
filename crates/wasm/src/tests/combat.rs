@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn wide_resource_transport_preserves_native_decimal_components_in_json_and_binary() {
     let source = "options duration=150 crit=fixed;
-        chiz char lvl=80/80 awakening=2 talent=8,8,8 qte=8 start_energy=0;
+        chiz char lvl=80/80 awakening=2 talent=8 start_energy=0;
         chiz add weapon=fork_mamen refine=1 fons=0;
         target hp=100000000 def=1080 resist%=0; active chiz; chiz attack;";
     let input = serde_json::to_vec(&serde_json::json!({
@@ -37,7 +37,7 @@ fn wide_resource_transport_preserves_native_decimal_components_in_json_and_binar
 #[test]
 fn combat_resource_deposits_preserve_decimal_components_in_json_and_binary() {
     let mut request = ntesim_content::dsl::compiler::compile_scenario(
-        "options duration=3; chiz char lvl=80/80 awakening=5 talent=8,8,8 qte=8;
+        "options duration=3; chiz char lvl=80/80 awakening=5 talent=8;
          chiz add weapon=fork_mamen refine=1 fons=0;
          target hp=100000000 def=1080 resist%=0; active chiz;",
         Default::default(),
@@ -100,7 +100,7 @@ assert.deepEqual(decodeWire(Uint8Array.from(binary)),native);
 
 #[test]
 fn hathor_power_energy_and_pool_receipts_preserve_json_and_binary_transport() {
-    let source = "options duration=3; hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0; hathor add weapon=fork_wushoutieyu refine=1; hathor add cartridge=streetboxer count=4; target hp=1000000 def=0 resist%=0; active hathor; hathor skill;";
+    let source = "options duration=3; hathor char lvl=80/80 awakening=0 talent=8 start_energy=0; hathor add weapon=fork_wushoutieyu refine=1; hathor add cartridge=streetboxer count=4; target hp=1000000 def=0 resist%=0; active hathor; hathor skill;";
     let request = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
@@ -118,7 +118,7 @@ fn hathor_power_energy_and_pool_receipts_preserve_json_and_binary_transport() {
 
 #[test]
 fn hathor_gaze_dummy_observations_preserve_native_json_binary_and_replay() {
-    let source = "options duration=12; hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0; hathor add weapon=fork_wushoutieyu refine=1; target hp=1000000 def=0 resist%=0; active hathor; hathor skill;";
+    let source = "options duration=12; hathor char lvl=80/80 awakening=0 talent=8 start_energy=0; hathor add weapon=fork_wushoutieyu refine=1; target hp=1000000 def=0 resist%=0; active hathor; hathor skill;";
     let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
@@ -145,7 +145,7 @@ fn hathor_gaze_dummy_observations_preserve_native_json_binary_and_replay() {
 
 #[test]
 fn hathor_held_and_dummy_incoming_provenance_preserve_json_binary_transport() {
-    let source = "options duration=8; hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0; hathor add weapon=fork_wushoutieyu refine=1; target hp=1000000 def=0 resist%=0; active hathor; hathor skill;";
+    let source = "options duration=8; hathor char lvl=80/80 awakening=0 talent=8 start_energy=0; hathor add weapon=fork_wushoutieyu refine=1; target hp=1000000 def=0 resist%=0; active hathor; hathor skill;";
     let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
@@ -180,7 +180,7 @@ fn hathor_held_and_dummy_incoming_provenance_preserve_json_binary_transport() {
 
 #[test]
 fn incoming_defense_basis_and_sampled_exact_def_preserve_json_binary_transport() {
-    let source = "options duration=2; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000000 def=0 resist%=0; incoming mint at=1 damage=1000; active mint; wait(2);";
+    let source = "options duration=2; mint char lvl=80/80 awakening=0 talent=1; target hp=1000000 def=0 resist%=0; incoming mint at=1 damage=1000; active mint; wait(2);";
     let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
@@ -208,7 +208,7 @@ fn incoming_defense_basis_and_sampled_exact_def_preserve_json_binary_transport()
 
 #[test]
 fn hathor_burst_snapshot_and_expiry_preserve_json_binary_transport() {
-    let source = "options duration=12; hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100; hathor add weapon=fork_wushoutieyu refine=1; target hp=1000000 def=0 resist%=0; active hathor; hathor burst;";
+    let source = "options duration=12; hathor char lvl=80/80 awakening=0 talent=8 start_energy=100; hathor add weapon=fork_wushoutieyu refine=1; target hp=1000000 def=0 resist%=0; active hathor; hathor burst;";
     let req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
@@ -222,7 +222,7 @@ fn hathor_burst_snapshot_and_expiry_preserve_json_binary_transport() {
 #[test]
 fn hathor_paid_cyclone_and_restored_cooldown_preserve_json_binary_transport() {
     use ntesim_content::simulation::GameActionCommand;
-    let source = "options duration=12; hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100; hathor add weapon=fork_wushoutieyu refine=1; target hp=1000000 def=1080 resist%=0; active hathor; hathor burst;";
+    let source = "options duration=12; hathor char lvl=80/80 awakening=0 talent=8 start_energy=100; hathor add weapon=fork_wushoutieyu refine=1; target hp=1000000 def=1080 resist%=0; active hathor; hathor burst;";
     let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
@@ -259,7 +259,7 @@ fn hathor_paid_cyclone_and_restored_cooldown_preserve_json_binary_transport() {
 #[test]
 fn hathor_combat_reentry_and_future_gaze_deadline_preserve_json_binary_transport() {
     use ntesim_content::simulation::{GameActionCommand, GameActorCombatTransitionEvent};
-    let source = "options duration=12; hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8; hathor add weapon=fork_wushoutieyu refine=1; target hp=1000000 def=1080 resist%=0; active hathor; hathor skill;";
+    let source = "options duration=12; hathor char lvl=80/80 awakening=0 talent=8; hathor add weapon=fork_wushoutieyu refine=1; target hp=1000000 def=1080 resist%=0; active hathor; hathor skill;";
     let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
@@ -304,10 +304,9 @@ fn hathor_combat_reentry_and_future_gaze_deadline_preserve_json_binary_transport
 #[test]
 fn hathor_paid_response_and_qualified_support_preserve_json_binary_transport() {
     use ntesim_content::simulation::{GameActionCommand, PlayerInput};
-    let source =
-        "options duration=5; haniel char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
+    let source = "options duration=5; haniel char lvl=80/80 awakening=0 talent=8 start_cycle=100;
         haniel add weapon=fork_bitgame refine=1;
-        hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        hathor char lvl=80/80 awakening=0 talent=8 start_energy=0;
         hathor add weapon=fork_wushoutieyu refine=1;
         target hp=1000000 def=1080 resist%=0; active hathor; hathor attack;";
     let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
@@ -354,7 +353,7 @@ fn hathor_paid_response_and_qualified_support_preserve_json_binary_transport() {
 #[test]
 fn hathor_airattack_exact_stamina_and_early_landing_preserve_json_binary_transport() {
     let source="options duration=5 stamina_capacity=100 initial_stamina=35 stamina_recovery_rate=0 stamina_use_efficiency%=1;
-        hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        hathor char lvl=80/80 awakening=0 talent=8 start_energy=0;
         hathor add weapon=fork_wushoutieyu refine=1;
         target hp=1000000 def=1080 resist%=0; active hathor; hathor attack;";
     let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
@@ -390,7 +389,7 @@ fn hathor_airattack_exact_stamina_and_early_landing_preserve_json_binary_transpo
 #[test]
 fn hathor_branch_fallback_preserves_exact_stamina_and_packets_in_json_binary_transport() {
     let source = "options duration=6 stamina_capacity=100 initial_stamina=100 stamina_recovery_rate=0 stamina_use_efficiency%=1;
-        hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        hathor char lvl=80/80 awakening=0 talent=8 start_energy=0;
         hathor add weapon=fork_wushoutieyu refine=1;
         target hp=1000000 def=1080 resist%=0; active hathor; hathor attack;";
     let mut req = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())
@@ -442,9 +441,9 @@ fn hathor_branch_fallback_preserves_exact_stamina_and_packets_in_json_binary_tra
 #[test]
 fn atk_transfer_receipts_and_optional_dummy_attack_preserve_json_and_binary_transport() {
     let source = "options duration=7;
-        haniel char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        haniel char lvl=80/80 awakening=0 talent=8;
         haniel add weapon=fork_bitgame refine=1;
-        lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        lacrimosa char lvl=80/80 awakening=0 talent=8;
         lacrimosa add weapon=fork_rose refine=1;
         target hp=1000000 def=0 resist%=0 original_atk=1000; active lacrimosa;";
     let mut request = ntesim_content::dsl::compiler::compile_scenario(source, Default::default())

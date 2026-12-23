@@ -1,8 +1,8 @@
 use crate::simulation::{ExactFraction, PreparedSourceScenario, SourceScenarioReport};
 
 const PREFIX: &str = "options stop=victory iteration=1 crit=random;
-    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_hp=1000;
-    zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=7 start_hp=1000;
+    mint char lvl=80/80 awakening=0 talent=1 start_energy=0 start_hp=1000;
+    zero char lvl=80/80 awakening=0 talent=1 start_energy=7 start_hp=1000;
     target hp=100000000 def=0 resist%=0; active mint;";
 
 use crate::simulation::tests::support::run_source as run;
@@ -10,8 +10,8 @@ use crate::simulation::tests::support::run_source as run;
 #[test]
 fn source_set_cycle_energy_overwrites_start_cycle_and_funds_a_real_switch() {
     let result = run("options stop=victory crit=fixed;
-        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=0;
-        zero char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=40;
+        mint char lvl=80/80 awakening=[] talent=1 start_energy=0;
+        zero char lvl=80/80 awakening=[] talent=1 start_cycle=40;
         target hp=100000000 def=0 resist%=0; active mint;
         if .zero.res.cycle!=40 || .mint.res.cycle!=0 {let fail=1/0;}
         set zero.res.cycle = 0;
@@ -87,9 +87,9 @@ fn source_zero_skill_funds_two_real_blossoms_with_authored_intensity() {
     for initial in [0, 100] {
         let source = format!(
             "options duration=32 iteration=1 crit=random;
-            zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle={initial};
+            zero char lvl=80/80 awakening=0 talent=8 start_cycle={initial};
             zero add stats ci=100.25; zero add stats ci=247.75;
-            mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            mint char lvl=80/80 awakening=0 talent=8;
             target lvl=80 hp=100000000 def=0 resist%=0;
             active zero;
             repeat 2 {{
@@ -142,8 +142,8 @@ fn source_zero_r6_buffs_party_on_qualified_support_and_expires_on_time() {
     let simulate = |nodes| {
         run(&format!(
             "options stop=victory iteration=1 crit=fixed;
-        zero char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1 start_cycle=100;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        zero char lvl=80/80 awakening={nodes} talent=1 start_cycle=100;
+        mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
         mint add stats ci=600;
         target hp=100000000 def=0 resist%=0; active zero;
         mint swap; mint attack;
@@ -371,7 +371,7 @@ fn source_named_queries_do_not_draw_rng_and_unknown_visited_names_diagnose() {
 #[test]
 fn source_hpmax_query_reads_dynamic_set_stacks_and_equal_time_expiry() {
     let result = run("options stop=victory crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000;
+        mint char lvl=80/80 awakening=0 talent=1 start_hp=1000;
         mint add cartridge=tinybigadventure count=4;
         target hp=100000000 def=0 resist%=0;
         incoming mint at=1 damage=100; active mint;
@@ -402,8 +402,8 @@ fn source_hpmax_query_reads_dynamic_set_stacks_and_equal_time_expiry() {
 fn source_team_stamina_reads_exact_continuing_account_and_recovery_boundaries() {
     let prefix = "options stop=victory crit=random stamina_capacity=40 initial_stamina=30
         stamina_use_efficiency%=1 stamina_recovery_rate=5;
-        nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        nanally char lvl=80/80 awakening=0 talent=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active nanally;";
     let actions = "nanally dash; wait(0.4); nanally dash;
         wait_until(2.9); wait_until(3); mint swap;
@@ -454,7 +454,7 @@ fn source_team_stamina_requires_profile_and_preserves_fractional_or_zero_account
         let result = run(&format!(
             "options stop=victory crit=fixed stamina_capacity=40.25
             initial_stamina={initial} stamina_use_efficiency%=0.5 stamina_recovery_rate=0;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            mint char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=0 resist%=0; active mint;
             if .team.stamina!={initial} || .team.staminamax!=40.25 {{let assertion_failure=1/0;}}
             wait_until(600);
@@ -479,8 +479,8 @@ fn source_aiming_queries_follow_native_toggles_dash_skill_and_field_exit() {
     for owner in ["adler", "nanally", "jiuyuan"] {
         let result = run(&format!(
             "options stop=victory crit=random;
-            {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            {owner} char lvl=80/80 awakening=0 talent=1;
+            mint char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=0 resist%=0; active {owner};
             if .{owner}.aiming.active {{let assertion_failure=1/0;}}
             {owner} special;
@@ -518,8 +518,8 @@ fn source_aiming_queries_follow_native_toggles_dash_skill_and_field_exit() {
 #[test]
 fn source_lacrimosa_form_queries_preserve_native_mode_across_switches_and_two_cycles() {
     let result = run("options stop=victory crit=random;
-        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        lacrimosa char lvl=80/80 awakening=0 talent=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active lacrimosa;
         for let i=0; i<2; i=i+1 {
             if !.lacrimosa.ranged.active || .lacrimosa.melee.active {let assertion_failure=1/0;}
@@ -544,7 +544,7 @@ fn source_lacrimosa_form_queries_preserve_native_mode_across_switches_and_two_cy
 #[test]
 fn source_nanally_states_follow_two_continuing_cast_cycles_without_free_burst_damage() {
     let result = run("options stop=victory crit=random;
-        nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+        nanally char lvl=80/80 awakening=0 talent=1 start_energy=100;
         nanally add stats ce%=1;
         target hp=100000000 def=0 resist%=0; active nanally;
         if .nanally.authority.active || .nanally.underboss.active
@@ -581,7 +581,7 @@ fn source_nanally_states_follow_two_continuing_cast_cycles_without_free_burst_da
 #[test]
 fn source_adler_karma_is_persistent_and_skill_consumption_continues_across_cycles() {
     let result = run("options stop=victory crit=random;
-        adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        adler char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active adler;
         if .adler.res.karma!=0 {let assertion_failure=1/0;}
         repeat 2 {
@@ -603,7 +603,7 @@ fn source_adler_karma_is_persistent_and_skill_consumption_continues_across_cycle
 #[test]
 fn source_aurelia_reads_native_cadenza_and_crescendo_at_exact_expiry() {
     let result = run("options stop=victory crit=random;
-        aurelia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        aurelia char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active aurelia;
         if .aurelia.mods.cadenza || .aurelia.cadenza.active
             || .aurelia.mods.crescendo || .aurelia.res.crescendo {let assertion_failure=1/0;}
@@ -637,8 +637,8 @@ fn source_aurelia_burst_leaves_cadenza_inactive_and_projects_harmonics_at_b2() {
     for (level, expected_harmonics) in [("30/30", 0), ("40/40", 3)] {
         let result = run(&format!(
             "options stop=victory crit=fixed;
-            aurelia char lvl={level} awakening=[2] talent=1,1,1 qte=1 start_energy=120 start_cycle=100;
-            lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            aurelia char lvl={level} awakening=[2] talent=1 start_energy=120 start_cycle=100;
+            lacrimosa char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=0 resist%=0; active aurelia;
             aurelia burst;
             if .aurelia.cadenza.active {{let assertion_failure=1/0;}}
@@ -671,7 +671,7 @@ fn source_aurelia_burst_leaves_cadenza_inactive_and_projects_harmonics_at_b2() {
 #[test]
 fn source_aurelia_contact_times_split_powered_slots_and_settle_shared_resources() {
     let result = run("options stop=victory crit=fixed;
-        aurelia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        aurelia char lvl=80/80 awakening=0 talent=1 start_energy=120;
         target hp=100000000 def=0 resist%=0 break_gauge=45 max_break_gauge=45 broken_duration=5;
         target hp=100000000 def=0 resist%=0 break_gauge=45 max_break_gauge=45 broken_duration=5;
         active aurelia; aurelia skill;
@@ -771,7 +771,7 @@ fn source_aurelia_contact_times_split_powered_slots_and_settle_shared_resources(
 #[test]
 fn source_aurelia_plunge_and_paid_critical_dodge_bind_secondary_packets() {
     let result = run("options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100 stamina_use_efficiency%=1 stamina_recovery_rate=10;
-        aurelia char lvl=80/80 awakening=[2] talent=1,1,1 qte=1;
+        aurelia char lvl=80/80 awakening=[2] talent=1;
         target hp=100000000 def=0 resist%=0; active aurelia;
         aurelia plunge[airtime=0.5,height_bonus%=0.5];
         aurelia dash[critical=true];
@@ -821,7 +821,7 @@ fn source_aurelia_plunge_and_paid_critical_dodge_bind_secondary_packets() {
 #[test]
 fn source_adler_projects_righteous_heart_and_burst_callbacks() {
     let result = run("options stop=victory crit=fixed;
-        adler char lvl=80/80 awakening=[1,5] talent=1,1,1 qte=1 start_energy=120;
+        adler char lvl=80/80 awakening=[1,5] talent=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; active adler; adler burst; wait(4);");
     assert!(
         result.report.success && result.report.execution_completed,
@@ -845,7 +845,7 @@ fn source_jiuyuan_pact_uses_resonance_count_instead_of_node_six() {
     for (nodes, reductions) in [("[6]", 0), ("6", 1)] {
         let result = run(&format!(
             "options stop=victory crit=fixed;
-            jiuyuan char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1;
+            jiuyuan char lvl=80/80 awakening={nodes} talent=1;
             target hp=100000000 def=0 resist%=0; active jiuyuan; jiuyuan skill; wait(2);"
         ));
         assert!(
@@ -880,7 +880,7 @@ fn source_owner_query_names_distinguish_absent_modifiers_from_unknown_fields() {
     ] {
         let result = run(&format!(
             "options duration=1 crit=random;
-            {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            {owner} char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=0 resist%=0; active {owner};
             wait(.{owner}.{field});"
         ));
@@ -896,8 +896,8 @@ fn source_owner_query_names_distinguish_absent_modifiers_from_unknown_fields() {
 fn source_adler_blessing_follows_its_living_carrier_and_expires_without_refresh() {
     for (awakening, lifetime) in [(0, 8), (6, 12)] {
         let result = run(&format!("options stop=victory crit=random;
-            adler char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            adler char lvl=80/80 awakening={awakening} talent=1;
+            mint char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=0 resist%=0; active adler;
             if .adler.blessing.active || .adler.mods.blessing {{let assertion_failure=1/0;}}
             for let cycle=0; cycle<2; cycle=cycle+1 {{
@@ -924,8 +924,8 @@ fn source_adler_blessing_follows_its_living_carrier_and_expires_without_refresh(
 #[test]
 fn source_adler_blessing_depletion_is_immediately_visible_off_field() {
     let result = run("options stop=victory crit=random;
-        adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        adler char lvl=80/80 awakening=0 talent=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         mint add stats hp=100000;
         target hp=100000000 def=0 resist%=0; active adler;
         incoming mint at=3 damage=50000;
@@ -944,8 +944,8 @@ fn source_adler_blessing_depletion_is_immediately_visible_off_field() {
 #[test]
 fn source_adler_death_removes_the_off_field_blessing_query() {
     let result = run("options stop=victory crit=random;
-        adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        adler char lvl=80/80 awakening=0 talent=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active adler;
         incoming adler at=3 damage=50000;
         adler skill; wait(0); mint swap;
@@ -963,7 +963,7 @@ fn source_adler_death_removes_the_off_field_blessing_query() {
 #[test]
 fn source_edgar_keys_capture_at_field_spawn_and_wake_expires_in_two_cycles() {
     let result = run("options stop=victory crit=random;
-        edgar char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+        edgar char lvl=80/80 awakening=0 talent=1 start_energy=100;
         edgar add stats ce%=1;
         target hp=100000000 def=0 resist%=0; active edgar;
         if .edgar.res.keys || .edgar.mods.finnegans_wake
@@ -990,9 +990,9 @@ fn source_edgar_keys_capture_at_field_spawn_and_wake_expires_in_two_cycles() {
 #[test]
 fn source_edgar_off_field_key_observer_is_initialized_without_an_owner_action() {
     let result = run("options stop=victory crit=random;
-        edgar char lvl=80/80 awakening=1 talent=1,1,1 qte=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        edgar char lvl=80/80 awakening=1 talent=1;
+        mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        zero char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active mint;
         zero swap;
         if .edgar.res.keys!=1 || .edgar.onfield {let assertion_failure=1/0;}");
@@ -1025,7 +1025,7 @@ fn source_baicang_word_caps_and_exact_individual_expiry_remain_owner_defined() {
     for (awakening, cap) in [(0, 3), (3, 4)] {
         let result = run(&format!(
             "options stop=victory crit=random;
-            baicang char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1;
+            baicang char lvl=80/80 awakening={awakening} talent=1;
             target hp=100000000 def=0 resist%=0; active baicang;
             repeat 3 {{baicang attack:5;}}
             if .baicang.res.words!={cap} {{let assertion_failure=1/0;}}
@@ -1040,7 +1040,7 @@ fn source_baicang_word_caps_and_exact_individual_expiry_remain_owner_defined() {
         super::assert_native_replay(&result);
     }
     let result = run("options stop=victory crit=random;
-        baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        baicang char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active baicang;
         repeat 2 {
             baicang attack:2;
@@ -1081,9 +1081,9 @@ fn baicang_domain_query_does_not_expose_an_unborn_field_as_active() {
 #[test]
 fn source_fadia_lilith_permission_expires_and_clears_on_field_exit_across_cycles() {
     let result = run("options stop=victory crit=random;
-        fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        fadia char lvl=80/80 awakening=0 talent=1 start_energy=120;
         fadia add stats ce%=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active fadia;
         if .fadia.lilith.active || .fadia.mods.lilith || .fadia.out_of_combat.active {let assertion_failure=1/0;}
         for let cycle=0; cycle<2; cycle=cycle+1 {
@@ -1109,7 +1109,7 @@ fn source_fadia_lilith_permission_expires_and_clears_on_field_exit_across_cycles
 #[test]
 fn source_fadia_burst_opens_five_second_lilith_window() {
     let source = "options stop=victory crit=random;
-        fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        fadia char lvl=80/80 awakening=0 talent=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; active fadia;
         fadia burst;
         if !.fadia.lilith.active || .fadia.mods.lilith!=5 {let assertion_failure=1/0;}
@@ -1146,9 +1146,9 @@ fn source_fadia_burst_opens_five_second_lilith_window() {
 #[test]
 fn source_linko_mark_waits_for_a_redirect_hit_after_fadia_transfers_hp() {
     let result = run("options stop=victory crit=fixed;
-        linko char lvl=80/80 awakening=[1] talent=1,1,1 qte=1;
-        fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        linko char lvl=80/80 awakening=[1] talent=1;
+        fadia char lvl=80/80 awakening=0 talent=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=1000000000 def=0 resist%=0;
         incoming fadia at=10 damage=50;
         active linko; fadia swap; fadia skill; wait_until(11);
@@ -1172,8 +1172,8 @@ fn source_linko_mark_waits_for_a_redirect_hit_after_fadia_transfers_hp() {
 #[test]
 fn source_linko_two_cycles_keep_battle_clock_and_off_field_marks() {
     let result = run("options stop=victory crit=random;
-        linko char lvl=80/80 awakening=[1,3] talent=1,1,1 qte=1 start_energy=100;
-        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        linko char lvl=80/80 awakening=[1,3] talent=1 start_energy=100;
+        mint char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0; active linko;
         repeat 2 {
             linko skill[sync=\"mint\"];
@@ -1220,8 +1220,8 @@ fn source_linko_two_cycles_keep_battle_clock_and_off_field_marks() {
 #[test]
 fn source_linko_defeat_clears_live_permission_and_cancels_pending_companion_pulses() {
     let result = run("options stop=victory crit=random;
-        linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=100;
-        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        linko char lvl=80/80 awakening=[] talent=1 start_energy=100;
+        mint char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0; active linko;
         incoming linko at=4 damage=100000000;
         linko burst[sync=\"mint\"]; mint swap;

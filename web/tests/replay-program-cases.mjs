@@ -22,8 +22,8 @@ function branch(request, timestamp_us, condition) {
 export function checkReplayPrograms(engine) {
   checkShiftedSchedule(engine);
   const rotation = `options stop=victory crit=fixed;
-    iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
-    mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_hp%=0.01;
+    iroi char lvl=80/80 awakening=0 talent=8 start_energy=100 start_moon=100;
+    mint char lvl=80/80 awakening=0 talent=8 start_hp%=0.01;
     target hp=100000000 def=0 resist%=0; active iroi;
     iroi skill[hold=400ms]; wait_until(2); iroi burst; wait(1);
     set iroi.res.cycle=0; mint swap; wait_until(18504747us);`;
@@ -57,8 +57,8 @@ export function checkReplayPrograms(engine) {
   const nova = sample(
     engine,
     `options duration=8 crit=fixed;
-    fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-    lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    fadia char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+    lacrimosa char lvl=80/80 awakening=0 talent=1;
     target hp=200000 def=1080 resist%=0.99; active fadia;
     lacrimosa swap; wait(.duration);`,
   );

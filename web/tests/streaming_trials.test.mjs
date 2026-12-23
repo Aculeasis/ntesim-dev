@@ -41,7 +41,7 @@ checkChunkRanges(summary.samples);
 
 {
   const blocked = engine.compileSource(`options duration=3 strict=false iteration=3;
-    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+    mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
     target hp=100000000 def=0 resist%=0; active mint;
     mint burst, burst, attack; wait(3);`).compiled;
   engine.startSourceTrials(blocked);
@@ -279,8 +279,8 @@ try {
 
   const supportSource =
     'options iteration=2 duration=10 crit=fixed seed=42; ' +
-    'iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=1.0; ' +
-    'adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0; ' +
+    'iroi char lvl=80/80 awakening=0 talent=1 start_hp%=1.0; ' +
+    'adler char lvl=80/80 awakening=0 talent=8 start_energy=0; ' +
     'target hp=100000000 def=0 resist%=0; ' +
     'active iroi; iroi skill; wait(1); adler swap; adler skill; wait_until(10);';
   const supportRun = await controller.execute('SIMULATE_NTE', { source: supportSource });
@@ -328,9 +328,9 @@ try {
     'hotori burst; while .hotori.time_stop.active { hotori attack; }',
   ]) {
     const pausedSource = `options duration=30 iteration=3 crit=fixed seed=42;
-      mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-      zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-      hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+      mint char lvl=80/80 awakening=0 talent=1;
+      zero char lvl=80/80 awakening=0 talent=1;
+      hotori char lvl=80/80 awakening=0 talent=1;
       target hp=1000000000 def=0 resist%=0; active ${rotation.startsWith('hotori') ? 'hotori' : 'mint'};
       ${rotation} wait(60);`;
     const paused = await controller.execute('SIMULATE_NTE', { source: pausedSource });
@@ -395,7 +395,7 @@ try {
   }
   const wide = await controller.execute('SIMULATE_NTE', {
     source: `options duration=3 iteration=2 seed=42 crit=fixed;
-      mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+      mint char lvl=80/80 awakening=0 talent=1;
       mint add stats atk=1000000 dmg%=100000000000;
       target hp=1 def=0 resist%=0; target hp=1 def=0 resist%=0;
       active mint; wait(1); mint attack;`,

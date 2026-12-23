@@ -305,8 +305,8 @@ fn nanally_plunge_cat_uses_burst_talent_without_height_and_counts_one_group_for_
 #[test]
 fn nanally_aim_positive_packet_distributes_native_charge_to_living_party_once() {
     let compiled = crate::dsl::compiler::compile_scenario(
-        "options duration=3 crit=random; nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        "options duration=3 crit=random; nanally char lvl=80/80 awakening=0 talent=1 start_energy=0;
+         mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
          target hp=100000000 def=1080 resist%=0; active nanally;
          nanally special; nanally attack:2;", Default::default()).unwrap();
     let report = run(&compiled.request);

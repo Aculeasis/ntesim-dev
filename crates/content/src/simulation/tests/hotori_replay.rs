@@ -615,8 +615,8 @@ fn hotori_playback_without_records_does_not_touch_the_replay_model() {
 #[test]
 fn hotori_replayed_support_does_not_arm_akanes_next_field_entry() {
     let source = "options stop=victory crit=fixed;
-        hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
-        akane char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        hotori char lvl=80/80 awakening=0 talent=8 start_cycle=100;
+        akane char lvl=80/80 awakening=0 talent=8;
         target hp=1000000000 def=0 resist%=0; active hotori;
         hotori skill; wait_until(2); akane swap; wait_until(5); hotori swap;
         wait_until(25); hotori burst; wait(16);
@@ -650,8 +650,8 @@ fn hotori_replayed_zero_skill_consumes_one_extra_hit_per_cast() {
     for (gender, kit) in [("", "046"), ("gender=female", "051")] {
         let result = super::support::run_completed_source(&format!(
             "options duration=45 crit=fixed;
-            hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            zero char lvl=80/80 {gender} awakening=6 talent=8,8,8 qte=8;
+            hotori char lvl=80/80 awakening=0 talent=8;
+            zero char lvl=80/80 {gender} awakening=6 talent=8;
             target lvl=80 hp=1000000000 def=0 resist%=0; target lvl=80 hp=1000000000 def=0 resist%=0;
             active hotori; hotori skill; wait_until(2); zero swap; zero skill;
             wait_until(7); hotori swap; wait_until(26); hotori burst; wait(50);",
@@ -684,9 +684,9 @@ fn hotori_replayed_support_renews_a_word_and_pays_the_malice_marker() {
         // The first Word has expired. Malice starts at 20 and each Support grants 20.
         let result=super::support::run_completed_source(&format!(
             "options duration=55 crit=fixed;
-            hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            {outgoing} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
-            {owner} char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            hotori char lvl=80/80 awakening=0 talent=8;
+            {outgoing} char lvl=80/80 awakening=0 talent=8 start_cycle=100;
+            {owner} char lvl=80/80 awakening=0 talent=8;
             target hp=1000000000 def=0 resist%=0; target hp=1000000000 def=0 resist%=0;
             active hotori; hotori skill; wait_until(2); {outgoing} swap; wait_until(4); {owner} swap;
             wait_until(7); hotori swap; wait_until(26); hotori burst; wait(16);
@@ -700,9 +700,9 @@ fn hotori_replayed_support_renews_a_word_and_pays_the_malice_marker() {
 fn hotori_replayed_support_activates_baicang_silence_without_advancing_its_timer() {
     let result = super::support::run_completed_source(
         "options duration=45 swap_delay=200ms crit=fixed;
-         baicang char lvl=80/80 awakening=[4] talent=8,8,8 qte=8;
-         mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
-         hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+         baicang char lvl=80/80 awakening=[4] talent=8;
+         mint char lvl=80/80 awakening=0 talent=8 start_cycle=100;
+         hotori char lvl=80/80 awakening=0 talent=8;
          target hp=1000000000 def=1080 resist%=0.2;
          active hotori;
          hotori skill; wait_until(2); mint swap; wait_until(4); baicang swap;
@@ -738,9 +738,9 @@ fn hotori_replayed_support_activates_baicang_silence_without_advancing_its_timer
 fn hotori_replayed_blackbird_skill_rearms_the_controller_and_grants_malice() {
     let result = super::support::run_completed_source(
         "options duration=80 crit=fixed;
-        hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-        blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-        mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        hotori char lvl=80/80 awakening=0 talent=8;
+        blackbird char lvl=80/80 awakening=0 talent=8;
+        mint char lvl=80/80 awakening=0 talent=8;
         target hp=1000000000 def=0 resist%=0; active hotori; hotori skill; wait_until(2);
         blackbird swap; blackbird skill; wait_until(5); mint swap;
         repeat 5 { mint attack; wait(2); }

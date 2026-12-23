@@ -2,9 +2,9 @@
 # an off-field Support followed by her charge-funded Phantom Step entry.
 options iteration=1 duration=120 seed=42;
 
-daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_resonance=2;
+daffodil char lvl=80/80 awakening=0 talent=8 start_resonance=2;
 daffodil add stats ce%=0.1;
-zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+zero char lvl=80/80 awakening=0 talent=8;
 
 target hp=100000000 def=1080 resist%=0;
 target hp=100000000 def=1080 resist%=0;

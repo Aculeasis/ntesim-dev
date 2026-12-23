@@ -88,7 +88,7 @@ fn haniel_harmony_counts_direct_attacks_across_ability_rows_and_ignores_automati
         let (active, third) = if ally == "blackbird" {
             (
                 "blackbird",
-                "daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;",
+                "daffodil char lvl=80/80 awakening=0 talent=8 start_cycle=100;",
             )
         } else {
             ("haniel", "")
@@ -96,8 +96,8 @@ fn haniel_harmony_counts_direct_attacks_across_ability_rows_and_ignores_automati
         let awakening = u8::from(ally == "hathor");
         let result = support::run_completed_source(&format!(
             "options duration=25 swap_delay=200ms crit=fixed;
-             haniel char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-             {ally} char lvl=80/80 awakening={awakening} talent=8,8,8 qte=8;
+             haniel char lvl=80/80 awakening=0 talent=8;
+             {ally} char lvl=80/80 awakening={awakening} talent=8;
              {third}
              target hp=1000000000 def=1080 resist%=0.2 original_atk=1000;
              active {active}; {rotation} wait(30);"
@@ -123,8 +123,8 @@ fn haniel_replayed_hootie_counts_katana_once_during_time_stop() {
     // two Katana attacks. The Harmony cooldown cannot advance during Time Stop.
     let result = support::run_completed_source(
         "options duration=45 swap_delay=200ms crit=fixed;
-         hotori char lvl=80/80 awakening=[1,2] talent=8,8,8 qte=8;
-         haniel char lvl=80/80 awakening=[1,2] talent=8,8,8 qte=8;
+         hotori char lvl=80/80 awakening=[1,2] talent=8;
+         haniel char lvl=80/80 awakening=[1,2] talent=8;
          target hp=1000000000 def=1080 resist%=0.2;
          active hotori; hotori skill; wait_until(2); haniel swap; haniel skill;
          delay(700ms); hotori swap; wait_until(26); hotori burst; hotori attack:2;

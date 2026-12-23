@@ -12,7 +12,7 @@ fn export(source: &str, limits: ExecutionLimits) -> SourceReportExport {
 #[test]
 fn source_export_reconciles_exact_views_and_replays_complete_and_failed_inputs() {
     let source = "options duration=25 crit=random;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
         mint add weapon=fork_lingganzhongjiezhe refine=1; mint add cartridge=crimsontwinbutterflies count=4;
         mint add stats atk%=0.5 atk=500;
         target hp=100000000 def=0 resist%=0; active mint;

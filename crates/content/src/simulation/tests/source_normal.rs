@@ -17,7 +17,7 @@ fn source_next_normal_tracks_two_continuing_chains_for_every_released_owner() {
         };
         let result = run(&format!(
             "options stop=victory crit=fixed;
-            {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            {name} char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=0 resist%=0; active {name};
             repeat 2 {{
                 for let stage=1; stage<={length}; stage=stage+1 {{
@@ -44,7 +44,7 @@ fn guarded_and_delayed_normals_continue_the_same_open_section() {
     ] {
         let opening = format!(
             "options stop=victory crit=fixed;
-            {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            {owner} char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=0 resist%=0; active {owner}; {owner} attack;"
         );
         let tap = run(&format!("{opening} {owner} attack;"));
@@ -86,7 +86,7 @@ fn guarded_and_delayed_normals_continue_the_same_open_section() {
 #[test]
 fn haniel_second_section_closes_before_ordinary_recovery() {
     let opening = "options stop=victory crit=fixed;
-        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        haniel char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active haniel; haniel attack:2;";
     let inside = run(&format!("{opening} delay(18658us); haniel attack;"));
     assert!(inside.report.execution_completed, "{:?}", inside.diagnostic);
@@ -111,7 +111,7 @@ fn haniel_second_section_closes_before_ordinary_recovery() {
 fn aurelia_riposte_opens_the_third_legato_section_before_ordinary_recovery() {
     let opening = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=10;
-        aurelia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        aurelia char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active aurelia;
         aurelia dash[critical=true]; aurelia attack;";
     let result = run(&format!(
@@ -158,7 +158,7 @@ fn aurelia_riposte_opens_the_third_legato_section_before_ordinary_recovery() {
 #[test]
 fn source_next_normal_reads_exact_gap_expiry_and_actual_packet_selection() {
     let result = run("options stop=victory crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active mint;
         if .mint.normal!=1 {let assertion_failure=1/0;}
         mint attack;
@@ -206,8 +206,8 @@ fn source_next_normal_reads_exact_gap_expiry_and_actual_packet_selection() {
 #[test]
 fn source_next_normal_survives_a_skipped_swap_and_resets_on_field_exit() {
     let result = run("options stop=victory crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1;
+        zero char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active mint;
         mint attack;
         if .mint.normal!=2 {let assertion_failure=1/0;}
@@ -227,7 +227,7 @@ fn source_next_normal_survives_a_skipped_swap_and_resets_on_field_exit() {
 #[test]
 fn source_next_normal_queries_leave_rng_and_native_replay_unchanged() {
     let prefix = "options stop=victory crit=random;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active mint;";
     let baseline = run(&format!(
         "{prefix} repeat 2 {{for let i=1; i<=5; i=i+1 {{mint attack;}}}}"
@@ -300,7 +300,7 @@ fn source_next_normal_reads_owner_boundaries_and_modes_without_advancing_them() 
 #[test]
 fn counted_loops_preserve_adjacent_inputs_and_read_only_counters() {
     let source = "options stop=victory crit=fixed;
-        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        haniel char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active haniel;";
     let direct = run(&format!("{source} haniel attack:3;"));
     for rotation in [
@@ -396,7 +396,7 @@ fn riposte_normal_opens_at_the_owner_gate_and_uses_the_previewed_stage() {
         let opening = format!(
             "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
             stamina_use_efficiency%=1 stamina_recovery_rate=10;
-            {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {variant};
+            {name} char lvl=80/80 awakening=0 talent=1 {variant};
             target hp=100000000 def=0 resist%=0; active {name};
             {setup} {name} dash[critical=true]; {name} attack;"
         );
@@ -483,7 +483,7 @@ fn riposte_normal_opens_at_the_owner_gate_and_uses_the_previewed_stage() {
 fn nanally_riposte_follow_up_respects_exact_presses_expiry_and_interruptions() {
     let opening = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=10;
-        nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        nanally char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active nanally;
         nanally dash[critical=true]; nanally attack[after=516666us];";
     let recorded = run(&format!(
@@ -571,7 +571,7 @@ fn riposte_normal_window_excludes_daffodil_branch_and_mint_approach() {
         let opening = format!(
             "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
             stamina_use_efficiency%=1 stamina_recovery_rate=10;
-            {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            {name} char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=0 resist%=0; active {name};
             {name} dash[critical=true]; {name} attack;"
         );

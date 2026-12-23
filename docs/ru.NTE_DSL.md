@@ -10,7 +10,7 @@
 ```nte
 options duration=5 iteration=1;
 
-shinku char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+shinku char lvl=80/80 awakening=0 talent=8;
 shinku add stats atk%=0.2 cr%=0.3;
 target hp=10000000 def=1080 resist%=0.2;
 active shinku;
@@ -45,7 +45,7 @@ while .time < .duration {
 
 ```nte
 const extra_atk = 0.1;
-mint char lvl=80/80 awakening=[1,3] talent=8,8,8 qte=8;
+mint char lvl=80/80 awakening=[1,3] talent=8;
 mint add stats atk%=0.2+extra_atk;  # Adds 30% of base ATK
 ```
 
@@ -107,7 +107,7 @@ options duration=10 iteration=1
 ## Персонажи и снаряжение
 
 ```nte
-mint char lvl=80/80 awakening=[1,3] talent=8,8,8 qte=8
+mint char lvl=80/80 awakening=[1,3] talent=8
     +params=[start_energy=0,start_hp%=0.75];
 mint add weapon=fork_lingganzhongjiezhe refine=1 lvl=80/80;
 mint add cartridge=firefliesandtheforest count=4;
@@ -117,15 +117,15 @@ mint add stats hp=5600 atk=420 cr%=0.28 cd%=1.16;
 <a id="character-declaration"></a>
 ### Объявление персонажа
 
-Для каждого персонажа обязательны `lvl`, `awakening`, `talent` и `qte`. Снаряжение и дополнительные статы можно не указывать.
+Для каждого персонажа обязательны `lvl`, `awakening` и `talent`. Снаряжение и дополнительные статы можно не указывать.
 
 | Поле | Описание |
 | --- | --- |
 | `lvl=80/80` | Текущий и максимальный уровни на допустимой ступени прокачки. |
 | `awakening=3` | Первые три эффекта пробуждения. Можно указать ранг от 0 до 6. |
 | `awakening=[1,3]` | Вместо ранга перечислите разные эффекты от 1 до 6 в любом порядке. `[]` отключает все эффекты. |
-| `talent=8,8,8` | Прокачанные уровни обычной атаки, навыка и ульты в указанном порядке. |
-| `qte=8` | Уровень навыка поддержки. Прокачка всех навыков должна быть доступна на текущей ступени развития персонажа. |
+| `talent=8,8,8,6` | Уровни обычной атаки, навыка, ульты и навыка поддержки в указанном порядке. Все уровни должны быть доступны на текущей ступени развития персонажа. |
+| `talent=6` | Задаёт уровень 6 всем четырём талантам. Равнозначно `talent=6,6,6,6`. |
 
 `awakening=[1,3]` открывает эффекты 1 и 3 при уровне пробуждения 2. Бонусы резонанса зависят от числа выбранных эффектов и активируются на трёх и шести. Указывайте уровни навыков до бонусов.
 
@@ -159,7 +159,7 @@ mint add stats hp=5600 atk=420 cr%=0.28 cd%=1.16;
 | Цзююань | `start_bullets` | От 0 до 6 пуль договора розы, по умолчанию 0. |
 | Лакримоза | `technique` | Для обычного навыка выберите `morning` (по умолчанию), `tomato`, `tome`, `swallow`, `arachne` или `rider`. |
 | Занку | `start_kindling` | `0` или `1` заряд «Разжигания», по умолчанию 0. |
-| Ноль | `gender` | `male` (по умолчанию) или `female` на весь бой. Напишите `zero char lvl=80/80 gender=female awakening=6 talent=9,10,10 qte=8;` или добавьте `gender=female` в `+params`. Оба варианта занимают один и тот же слот в команде и используют команды `zero`. От выбора зависят попадания обычной атаки и навыка поддержки, а также время ввода. |
+| Ноль | `gender` | `male` (по умолчанию) или `female` на весь бой. Напишите `zero char lvl=80/80 gender=female awakening=6 talent=9,10,10,8;` или добавьте `gender=female` в `+params`. Оба варианта занимают один и тот же слот в команде и используют команды `zero`. От выбора зависят попадания обычной атаки и навыка поддержки, а также время ввода. |
 
 <a id="weapons-and-cartridges"></a>
 ### Дуги и картриджи
@@ -623,8 +623,8 @@ else { mint attack; }
 
 ```nte
 options stop=victory iteration=1;
-hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=119;
-mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+hotori char lvl=80/80 awakening=0 talent=8 start_energy=119;
+mint char lvl=80/80 awakening=0 talent=8;
 target hp=10000000 def=1080 resist%=0.2;
 active hotori;
 
@@ -659,7 +659,7 @@ declaration  = character | weapon | cartridge | stats | target | active
              | hurt | incoming | dummy | interrupt | combat ;
 character    = name "char" character_field { character_field } ";" ;
 character_field = "lvl" "=" level | "awakening" "=" awakening
-               | "talent" "=" triple | "qte" "=" expression
+               | "talent" "=" talents
                | "+" "params" "=" "[" [ pairs ] "]" | pair ;
 technique    = "set" "lacrimosa.params.technique" "=" ( name | string_literal ) ";" ;
 awakening    = integer | "[" [ integer { "," integer } [ "," ] ] "]" ;
@@ -681,7 +681,7 @@ pairs        = pair { "," pair } [ "," ] ;
 hurt_pair    = key "=" expression [ "," expression ] ;
 key          = identifier [ "%" ] ;
 level        = integer "/" integer ;
-triple       = expression "," expression "," expression ;
+talents      = expression [ "," expression "," expression "," expression ] ;
 boolean      = "true" | "false" ;
 statement    = action_list | variable | constant | assignment | setter | expression ";"
              | conditional | while_loop | for_loop | repeat_loop

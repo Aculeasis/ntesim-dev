@@ -1,6 +1,6 @@
 use super::{compiler::SourceRequest, source::compile_response};
 
-const PREFIX: &str = "options duration=20; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint;";
+const PREFIX: &str = "options duration=20; mint char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; active mint;";
 
 #[test]
 fn native_compilation_retains_live_source_without_running_or_unrolling_loops() {

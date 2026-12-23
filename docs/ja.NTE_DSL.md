@@ -10,7 +10,7 @@ Studioで次のスクリプトを実行し、5秒間のローテーションを�
 ```nte
 options duration=5 iteration=1;
 
-shinku char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+shinku char lvl=80/80 awakening=0 talent=8;
 shinku add stats atk%=0.2 cr%=0.3;
 target hp=10000000 def=1080 resist%=0.2;
 active shinku;
@@ -45,7 +45,7 @@ while .time < .duration {
 
 ```nte
 const extra_atk = 0.1;
-mint char lvl=80/80 awakening=[1,3] talent=8,8,8 qte=8;
+mint char lvl=80/80 awakening=[1,3] talent=8;
 mint add stats atk%=0.2+extra_atk;  # Adds 30% of base ATK
 ```
 
@@ -107,7 +107,7 @@ options duration=10 iteration=1
 ## キャラと装備
 
 ```nte
-mint char lvl=80/80 awakening=[1,3] talent=8,8,8 qte=8
+mint char lvl=80/80 awakening=[1,3] talent=8
     +params=[start_energy=0,start_hp%=0.75];
 mint add weapon=fork_lingganzhongjiezhe refine=1 lvl=80/80;
 mint add cartridge=firefliesandtheforest count=4;
@@ -117,15 +117,15 @@ mint add stats hp=5600 atk=420 cr%=0.28 cd%=1.16;
 <a id="character-declaration"></a>
 ### キャラの宣言
 
-キャラごとに`lvl`、`awakening`、`talent`、`qte`が必要です。装備と追加ステータスは任意です。
+キャラごとに`lvl`、`awakening`、`talent`が必要です。装備と追加ステータスは任意です。
 
 | フィールド | 意味 |
 | --- | --- |
 | `lvl=80/80` | 現在のレベルと上限。育成段階に合った組み合わせを指定します。 |
 | `awakening=3` | 先頭から3つの効果を選択します。段階は0～6で指定します。 |
 | `awakening=[1,3]` | 段階の代わりに1～6の効果を重複なく任意の順で列挙します。`[]`では何も選択しません。 |
-| `talent=8,8,8` | 通常攻撃、バイレールスキル、EXレール終結の順に、育成で上げたレベルを指定します。 |
-| `qte=8` | サポートスキルの育成レベル。各スキルのレベルはキャラの育成段階で到達できる範囲に限ります。 |
+| `talent=8,8,8,6` | 通常攻撃、バイレールスキル、EXレール終結、サポートスキルの順に、育成で上げたレベルを指定します。各レベルはキャラの育成段階で到達できる範囲に限ります。 |
+| `talent=6` | 4つすべてをレベル6に設定します。`talent=6,6,6,6`と同じです。 |
 
 `awakening=[1,3]`では覚醒レベル2で効果1と3が解放されます。共鳴ボーナスは選択数が3個と6個のときに発動します。レベルにはボーナス適用前の値を入力してください。
 
@@ -159,7 +159,7 @@ mint add stats hp=5600 atk=420 cr%=0.28 cd%=1.16;
 | 九原 | `start_bullets` | 薔薇の弾丸の数。0～6の整数、既定値0。 |
 | レクイエム | `technique` | 通常時のスキルを`morning`（既定値）、`tomato`、`tome`、`swallow`、`arachne`、`rider`から選択します。 |
 | 残虹 | `start_kindling` | 蓄焔。0または1、既定値0。 |
-| 「零」 | `gender` | 戦闘全体で`male`（既定値）または`female`を使います。`zero char lvl=80/80 gender=female awakening=6 talent=9,10,10 qte=8;`と書くか、`+params`に`gender=female`を指定します。どちらも同じ`zero`コマンドと編成枠を使います。選択によって通常攻撃とサポートスキルのヒット内容や入力タイミングが変わります。 |
+| 「零」 | `gender` | 戦闘全体で`male`（既定値）または`female`を使います。`zero char lvl=80/80 gender=female awakening=6 talent=9,10,10,8;`と書くか、`+params`に`gender=female`を指定します。どちらも同じ`zero`コマンドと編成枠を使います。選択によって通常攻撃とサポートスキルのヒット内容や入力タイミングが変わります。 |
 
 <a id="weapons-and-cartridges"></a>
 ### 武器と駆動コア
@@ -623,8 +623,8 @@ else { mint attack; }
 
 ```nte
 options stop=victory iteration=1;
-hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=119;
-mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+hotori char lvl=80/80 awakening=0 talent=8 start_energy=119;
+mint char lvl=80/80 awakening=0 talent=8;
 target hp=10000000 def=1080 resist%=0.2;
 active hotori;
 
@@ -659,7 +659,7 @@ declaration  = character | weapon | cartridge | stats | target | active
              | hurt | incoming | dummy | interrupt | combat ;
 character    = name "char" character_field { character_field } ";" ;
 character_field = "lvl" "=" level | "awakening" "=" awakening
-               | "talent" "=" triple | "qte" "=" expression
+               | "talent" "=" talents
                | "+" "params" "=" "[" [ pairs ] "]" | pair ;
 technique    = "set" "lacrimosa.params.technique" "=" ( name | string_literal ) ";" ;
 awakening    = integer | "[" [ integer { "," integer } [ "," ] ] "]" ;
@@ -681,7 +681,7 @@ pairs        = pair { "," pair } [ "," ] ;
 hurt_pair    = key "=" expression [ "," expression ] ;
 key          = identifier [ "%" ] ;
 level        = integer "/" integer ;
-triple       = expression "," expression "," expression ;
+talents      = expression [ "," expression "," expression "," expression ] ;
 boolean      = "true" | "false" ;
 statement    = action_list | variable | constant | assignment | setter | expression ";"
              | conditional | while_loop | for_loop | repeat_loop

@@ -732,7 +732,7 @@ fn packets<'a>(report: &'a serde_json::Value, effect: &str) -> Vec<&'a serde_jso
 fn iroi_riposte_from_critical_dodge_consumed_once_and_grants_energy_and_moon() {
     let source = r#"
 options iteration=1 duration=8 crit=fixed stamina_capacity=60 initial_stamina=60 stamina_use_efficiency%=1 stamina_recovery_rate=0;
-iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+iroi char lvl=80/80 awakening=0 talent=1 start_energy=0;
 target hp=100000000 def=0 resist%=0;
 active iroi;
 
@@ -888,9 +888,9 @@ fn source_iroi_mirror_image_preserves_pistils_during_charge_cooldown() {
     use crate::simulation::PreparedSourceScenario;
 
     let script = "options duration=17 crit=fixed;
-        hathor char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
-        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
-        iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        hathor char lvl=80/80 awakening=[] talent=1 start_cycle=100;
+        shinku char lvl=80/80 awakening=[] talent=1 start_cycle=100;
+        iroi char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0; active hathor;
         shinku swap; iroi swap; wait_until(16); wait(.duration);";
     let result = PreparedSourceScenario::new(script, Default::default(), &Default::default())
@@ -920,9 +920,9 @@ fn source_iroi_mirror_image_preserves_pistils_during_charge_cooldown() {
 fn blossom_uses_live_owner_def_ignore_for_parent_and_copy_off_field() {
     let result = super::support::run_completed_source(
         "options duration=30 crit=fixed;
-        elyms char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
+        elyms char lvl=80/80 awakening=[] talent=1 start_cycle=100;
         elyms add weapon=fork_elyms refine=1;
-        iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        iroi char lvl=80/80 awakening=[] talent=1;
         iroi add stats ci=120;
         target hp=100000000 def=1080 resist%=0.2; active elyms;
         wait(10); iroi swap; elyms swap; wait(.duration);",
@@ -947,9 +947,9 @@ fn blossom_uses_live_owner_def_ignore_for_parent_and_copy_off_field() {
 fn mirror_image_combines_the_original_owners_passive_with_team_def_ignore() {
     let result = super::support::run_completed_source(
         "options duration=5 crit=fixed;
-        shinku char lvl=80/80 awakening=[1] talent=1,1,1 qte=1 start_cycle=100;
+        shinku char lvl=80/80 awakening=[1] talent=1 start_cycle=100;
         shinku add stats ci=600;
-        iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        iroi char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=1080 resist%=0.2; active shinku;
         iroi swap; wait(.duration);",
     );

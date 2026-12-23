@@ -4,9 +4,9 @@ import { runSourceFixture } from '../native-suite.mjs';
 // Transport uses legal continuing source, never synthetic QTE/cooldown commands.
 export function daffodilScenarios(engine) {
   const baseline = `options stop=victory crit=random seed=42;
-    daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=120 start_resonance=2;
+    daffodil char lvl=80/80 awakening=0 talent=8 start_energy=120 start_resonance=2;
     daffodil add weapon=fork_appliance refine=1;
-    zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+    zero char lvl=80/80 awakening=0 talent=1 start_cycle=100;
     target hp=100000000 def=1080 resist%=0.2 break_gauge=1/1000 max_break_gauge=30 broken_duration=0.1;
     target hp=100000000 def=1080 resist%=0.2 break_gauge=1/1000 max_break_gauge=30 broken_duration=0.1;
     active zero; daffodil swap; daffodil skill, attack:2, burst;

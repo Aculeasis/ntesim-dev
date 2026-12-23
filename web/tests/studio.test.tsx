@@ -34,7 +34,7 @@ import { checkReplayPanels } from './render-helpers';
 const compiled = engine.compileSource(getPresetSource('s5')).compiled!;
 const inspection = engine.inspectScript(getPresetSource('s5')).party!;
 const reportSource =
-  'options stop=victory iteration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);';
+  'options stop=victory iteration=1; mint char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);';
 const reportCompiled = engine.compileSource(reportSource).compiled!;
 const execution = engine.runSourceSample({ compiled: reportCompiled, seed: 42 });
 const bundle = (
@@ -93,7 +93,7 @@ const located = engine.compileSource(broken).diagnostics[0];
 assert.equal(broken.replace(/\r\n?/g, '\n').slice(...textareaRange(broken, located.loc)), '2');
 // Use native locations, command identity and the exact submitted text for editor repairs.
 const rotation =
-  '# 🦀\r\noptions stop=victory seed=78;\r\nmint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;\r\nakane char lvl=80/80 awakening=0 talent=1,1,1 qte=1;\r\ntarget hp=100000000 def=0 resist%=0; active mint;\r\n';
+  '# 🦀\r\noptions stop=victory seed=78;\r\nmint char lvl=80/80 awakening=0 talent=1;\r\nakane char lvl=80/80 awakening=0 talent=1;\r\ntarget hp=100000000 def=0 resist%=0; active mint;\r\n';
 const swap = '  akane swap;\r\n';
 const sample = (actions: string) =>
   engine.runSourceSample({
@@ -103,8 +103,9 @@ const sample = (actions: string) =>
 const repeated = sample(swap + swap + 'wait(1);');
 const pending = engine.runSourceSample({
   compiled: engine.compileSource(
-    rotation.replace('stop=victory', 'duration=20').replace('qte=1;', 'qte=1 start_energy=0;') +
-      'wait_for_energy(100);',
+    rotation
+      .replace('stop=victory', 'duration=20')
+      .replace('talent=1;', 'talent=1 start_energy=0;') + 'wait_for_energy(100);',
   ).compiled!,
   seed: 78,
 });

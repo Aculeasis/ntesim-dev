@@ -1,9 +1,9 @@
 # Exact resource transport fixture; intentionally no damage inputs.
 options duration=41 iteration=1 seed=42 crit=fixed;
-chiz char lvl=80/80 awakening=2 talent=1,1,1 qte=1 start_grains=0.000001 start_loans=0;
-hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_power=5 start_energy=0;
-iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_moon=0.1;
-haniel char lvl=80/80 awakening=1 talent=1,1,1 qte=1 start_plot=6;
+chiz char lvl=80/80 awakening=2 talent=1 start_grains=0.000001 start_loans=0;
+hathor char lvl=80/80 awakening=0 talent=1 start_power=5 start_energy=0;
+iroi char lvl=80/80 awakening=0 talent=1 start_moon=0.1;
+haniel char lvl=80/80 awakening=1 talent=1 start_plot=6;
 target hp=100000000 def=0 resist%=0;
 active chiz;
 

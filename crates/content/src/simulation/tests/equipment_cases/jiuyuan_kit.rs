@@ -4,7 +4,7 @@ use super::*;
 fn jiuyuan_rose_pact_a1_a5_and_resonance_6() {
     let source = "
         options stop=victory crit=fixed;
-        jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+        jiuyuan char lvl=80/80 awakening=0 talent=1 start_energy=100;
         target hp=100000000 def=1080 resist%=0; active jiuyuan;
         jiuyuan skill; wait_until(2); jiuyuan burst; wait_until(9); jiuyuan attack;";
     // Skill and Burst use Lv1 before resonance and Lv2 after it. The Pact

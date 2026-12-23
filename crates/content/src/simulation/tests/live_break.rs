@@ -271,9 +271,9 @@ fn source_break_evaluates_defense_ignore_per_contributor_and_target() {
     ] {
         let run = run_completed_source(&format!(
             "options duration=3 crit=fixed;
-            chaos char lvl=80/80 awakening=[2] talent=8,8,8 qte=8;
-            shinku char lvl=80/80 awakening={shinku} talent=8,8,8 qte=8;
-            lacrimosa char lvl=80/80 awakening={lacrimosa} talent=8,8,8 qte=8;
+            chaos char lvl=80/80 awakening=[2] talent=8;
+            shinku char lvl=80/80 awakening={shinku} talent=8;
+            lacrimosa char lvl=80/80 awakening={lacrimosa} talent=8;
             {dummy} {dummy} {dummy} active chaos; chaos skill; wait(4);"
         ));
         let mut counts = [[0; 3]; 3];
@@ -299,7 +299,7 @@ fn source_break_captures_timed_defense_ignore_before_and_at_expiry() {
         for (at, expected) in [(expiry - 1, percent), (expiry, 0)] {
             let run = run_completed_source(&format!(
                 "options duration=18 crit=fixed;
-                {owner} char lvl=80/80 awakening=6 talent=8,8,8 qte=8;
+                {owner} char lvl=80/80 awakening=6 talent=8;
                 target hp=100000000 def=1080 resist%=0 break_gauge=30 broken_duration=3;
                 active {owner}; {owner} burst; wait_until({at}us);
                 set target.t0.break_gauge=0; wait(30);"
@@ -324,10 +324,10 @@ fn source_break_combines_team_resistance_ignore_with_the_wearers_live_diabolos()
     ] {
         let run = run_completed_source(&format!(
             "options duration=22 crit=fixed;
-            blackbird char lvl=80/80 awakening=[] talent=8,8,8 qte=8 start_cycle=100;
-            daffodil char lvl=80/80 awakening=[] talent=8,8,8 qte=8;
+            blackbird char lvl=80/80 awakening=[] talent=8 start_cycle=100;
+            daffodil char lvl=80/80 awakening=[] talent=8;
             daffodil add cartridge=diabolos count=4;
-            elyms char lvl=80/80 awakening=6 talent=8,8,8 qte=8;
+            elyms char lvl=80/80 awakening=6 talent=8;
             target hp=100000000 def=1080 resist%=0.2 break_gauge=30 broken_duration=3;
             active blackbird; daffodil swap; wait_until({at}us);
             set target.t0.break_gauge=0; wait(5);"

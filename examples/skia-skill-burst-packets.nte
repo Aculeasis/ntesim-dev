@@ -1,7 +1,7 @@
 # Unequipped Skia rotation with two Skill casts and one Burst.
 options iteration=1 duration=24 crit=fixed;
-skia char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+skia char lvl=80/80 awakening=0 talent=8;
+mint char lvl=80/80 awakening=0 talent=8;
 target hp=10000000 def=1080 resist%=0;
 active skia;
 skia skill, burst;

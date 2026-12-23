@@ -487,7 +487,7 @@ fn source_arc(tier: u32, rotation: &str) -> GameScenarioRequest {
     let source = format!(
         "options iteration=1 duration=310 crit=fixed stamina_capacity=60 initial_stamina=60
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
-        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        haniel char lvl=80/80 awakening=0 talent=1 start_energy=0;
         haniel add weapon=fork_rishi refine={tier};
         target hp=100000000 def=0 resist%=0; active haniel; {rotation}"
     );
@@ -544,7 +544,7 @@ fn rishi_explicit_source_arc_repeats_without_cost_at_exact_cooldown_for_all_tier
 #[test]
 fn rishi_live_arc_ready_follows_the_next_press_and_its_cooldown() {
     let source = "options iteration=1 stop=victory crit=fixed;
-        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        haniel char lvl=80/80 awakening=0 talent=1;
         haniel add weapon=fork_rishi refine=1;
         target hp=100000000 def=0 resist%=0; active haniel;
         if .haniel.arc.ready { haniel arc; }
@@ -655,7 +655,7 @@ fn rishi_source_arc_defeat_energy_uses_native_refinements_and_charge_efficiency(
     ] {
         let source = format!(
             "options iteration=1 duration=20 crit=fixed;
-            haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+            haniel char lvl=80/80 awakening=0 talent=1 start_energy=120;
             haniel add weapon=fork_rishi refine={tier};
             target hp=1 def=0 resist%=0; active haniel; haniel arc, burst;"
         );

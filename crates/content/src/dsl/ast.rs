@@ -73,10 +73,18 @@ pub struct LevelPair {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct TalentTriple {
-    pub normal: Expression,
-    pub skill: Expression,
-    pub burst: Expression,
+pub enum TalentLevels {
+    Shared(Box<Expression>),
+    Individual(Box<[Expression; 4]>),
+}
+
+impl TalentLevels {
+    pub fn expressions(&self) -> &[Expression] {
+        match self {
+            Self::Shared(level) => std::slice::from_ref(level),
+            Self::Individual(levels) => levels.as_slice(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -85,8 +93,7 @@ pub enum DeclarationKind {
         actor: String,
         level: Option<LevelPair>,
         awakening: Option<AwakeningSelection>,
-        talents: Option<Box<TalentTriple>>,
-        qte: Option<Box<Expression>>,
+        talents: Option<TalentLevels>,
         extra_fields: Vec<(String, Expression)>,
     },
     Weapon {

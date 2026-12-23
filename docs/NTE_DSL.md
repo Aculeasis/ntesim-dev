@@ -9,7 +9,7 @@ Run this script in Studio to try a five-second rotation. Shinku starts with full
 ```nte
 options duration=5 iteration=1;
 
-shinku char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+shinku char lvl=80/80 awakening=0 talent=8;
 shinku add stats atk%=0.2 cr%=0.3;
 target hp=10000000 def=1080 resist%=0.2;
 active shinku;
@@ -43,7 +43,7 @@ Use `const` during setup for numbers that later declarations and the rotation ca
 
 ```nte
 const extra_atk = 0.1;
-mint char lvl=80/80 awakening=[1,3] talent=8,8,8 qte=8;
+mint char lvl=80/80 awakening=[1,3] talent=8;
 mint add stats atk%=0.2+extra_atk;  # Adds 30% of base ATK
 ```
 
@@ -101,7 +101,7 @@ Each spend pauses recovery for two World seconds. Recovery continues across swit
 ## Characters and equipment
 
 ```nte
-mint char lvl=80/80 awakening=[1,3] talent=8,8,8 qte=8
+mint char lvl=80/80 awakening=[1,3] talent=8
     +params=[start_energy=0,start_hp%=0.75];
 mint add weapon=fork_lingganzhongjiezhe refine=1 lvl=80/80;
 mint add cartridge=firefliesandtheforest count=4;
@@ -110,15 +110,15 @@ mint add stats hp=5600 atk=420 cr%=0.28 cd%=1.16;
 
 ### Character declaration
 
-Each character needs `lvl`, `awakening`, `talent` and `qte`. Equipment and additional stats are optional.
+Each character needs `lvl`, `awakening` and `talent`. Equipment and additional stats are optional.
 
 | Field | Meaning |
 | --- | --- |
 | `lvl=80/80` | Current level and level cap at a legal progression step. |
 | `awakening=3` | Select the first three effects. Use a rank from 0 to 6. |
 | `awakening=[1,3]` | Alternative to a rank. List distinct effects from 1 to 6 in any order. `[]` selects none. |
-| `talent=8,8,8` | Purchased Normal, Skill and Ultimate levels, in that order. |
-| `qte=8` | Purchased Support Skill level. All purchased levels must be legal for the character's progression. |
+| `talent=8,8,8,6` | Purchased levels in Normal, Skill, Ultimate and Support Skill order. Each level must be legal for the character's progression. |
+| `talent=6` | Sets all four levels to 6, equivalent to `talent=6,6,6,6`. |
 
 `awakening=[1,3]` unlocks effects 1 and 3 at awakening level 2. Resonance bonuses use the number selected and activate at three and six. Enter purchased levels before bonuses.
 
@@ -151,7 +151,7 @@ Write optional fields directly on the `char` line or group them in `+params=[...
 | Jiuyuan | `start_bullets` | 0–6 whole bullets, default 0. |
 | Lacrimosa | `technique` | `morning` (default), `tomato`, `tome`, `swallow`, `arachne` or `rider` for her ordinary Skill. |
 | Zankou | `start_kindling` | 0 or 1, default 0. |
-| Zero | `gender` | `male` (default) or `female` for the whole fight. Use `zero char lvl=80/80 gender=female awakening=6 talent=9,10,10 qte=8;` or place `gender=female` in `+params`. Both use the same `zero` commands and party slot. Normal and Support packets and input timing depend on the selection. |
+| Zero | `gender` | `male` (default) or `female` for the whole fight. Use `zero char lvl=80/80 gender=female awakening=6 talent=9,10,10,8;` or place `gender=female` in `+params`. Both use the same `zero` commands and party slot. Normal and Support packets and input timing depend on the selection. |
 
 ### Weapons and cartridges
 
@@ -583,8 +583,8 @@ Hotori starts one point short of her Ultimate. This complete script waits for pa
 
 ```nte
 options stop=victory iteration=1;
-hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=119;
-mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+hotori char lvl=80/80 awakening=0 talent=8 start_energy=119;
+mint char lvl=80/80 awakening=0 talent=8;
 target hp=10000000 def=1080 resist%=0.2;
 active hotori;
 
@@ -617,7 +617,7 @@ declaration  = character | weapon | cartridge | stats | target | active
              | hurt | incoming | dummy | interrupt | combat ;
 character    = name "char" character_field { character_field } ";" ;
 character_field = "lvl" "=" level | "awakening" "=" awakening
-               | "talent" "=" triple | "qte" "=" expression
+               | "talent" "=" talents
                | "+" "params" "=" "[" [ pairs ] "]" | pair ;
 technique    = "set" "lacrimosa.params.technique" "=" ( name | string_literal ) ";" ;
 awakening    = integer | "[" [ integer { "," integer } [ "," ] ] "]" ;
@@ -639,7 +639,7 @@ pairs        = pair { "," pair } [ "," ] ;
 hurt_pair    = key "=" expression [ "," expression ] ;
 key          = identifier [ "%" ] ;
 level        = integer "/" integer ;
-triple       = expression "," expression "," expression ;
+talents      = expression [ "," expression "," expression "," expression ] ;
 boolean      = "true" | "false" ;
 statement    = action_list | variable | constant | assignment | setter | expression ";"
              | conditional | while_loop | for_loop | repeat_loop

@@ -3,8 +3,8 @@ use crate::simulation::tests::support::run_source as run;
 #[test]
 fn source_skia_to_baicang_uses_actual_control_and_continuing_native_entry_state() {
     let result = run("options stop=victory crit=random;
-        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000;
+        skia char lvl=80/80 awakening=0 talent=1;
+        baicang char lvl=80/80 awakening=0 talent=1 start_hp=1000;
         target hp=100000000 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0; active skia;
         for let i=0; i<2; i=i+1 {
@@ -57,8 +57,8 @@ fn source_skia_to_baicang_uses_actual_control_and_continuing_native_entry_state(
 #[test]
 fn source_baicang_implicit_entry_selects_the_same_native_three_pulses() {
     let prefix = "options stop=victory crit=random;
-        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        skia char lvl=80/80 awakening=0 talent=1;
+        baicang char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active skia;
         skia skill; wait(0);";
     let implicit = run(&format!("{prefix} baicang attack;"));
@@ -95,8 +95,8 @@ fn source_baicang_implicit_entry_selects_the_same_native_three_pulses() {
 #[test]
 fn source_off_field_baicang_assists_low_hp_fadia_before_any_cast() {
     let result = run("options stop=victory crit=fixed;
-        baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000;
+        baicang char lvl=80/80 awakening=0 talent=1;
+        fadia char lvl=80/80 awakening=0 talent=1 start_hp=1000;
         target hp=1000000 def=0 resist%=0; active fadia;
         wait(2);");
     assert!(result.report.execution_completed, "{:?}", result.diagnostic);
@@ -117,8 +117,8 @@ fn source_off_field_baicang_assists_low_hp_fadia_before_any_cast() {
 #[test]
 fn source_baicang_support_word_refreshes_existing_scorch() {
     let result = run("options stop=victory crit=fixed;
-        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        lacrimosa char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        baicang char lvl=80/80 awakening=0 talent=1;
         target hp=1000000 def=0 resist%=0; active lacrimosa;
         baicang swap; wait_until(18);");
     assert!(result.report.execution_completed, "{:?}", result.diagnostic);
@@ -147,8 +147,8 @@ fn source_baicang_support_word_refreshes_existing_scorch() {
 #[test]
 fn source_baicang_support_direct_swap_uses_its_own_projected_lock() {
     let result = run("options duration=4 crit=fixed;
-        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        lacrimosa char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        baicang char lvl=80/80 awakening=0 talent=1;
         target hp=1000000 def=0 resist%=0; active lacrimosa;
         baicang swap; lacrimosa swap; wait_until(4);");
     assert!(result.report.execution_completed, "{:?}", result.diagnostic);
@@ -159,8 +159,8 @@ fn source_baicang_support_direct_swap_uses_its_own_projected_lock() {
 #[test]
 fn source_baicang_ally_execute_credits_its_owner_and_links_the_triggering_hit() {
     let result = run("options stop=victory crit=fixed;
-        baicang char lvl=80/80 awakening=6 talent=1,1,1 qte=1 start_energy=120;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        baicang char lvl=80/80 awakening=6 talent=1 start_energy=120;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=103968 max_hp=1000000 def=0 resist%=0 boss=false;
         active baicang; baicang burst; mint swap; mint attack;");
     let report = &result.report;
@@ -183,7 +183,7 @@ fn source_baicang_ally_execute_credits_its_owner_and_links_the_triggering_hit() 
 #[test]
 fn source_baicang_burst_enables_execute_and_fatal_hit_interception() {
     let result = run("options stop=victory crit=fixed;
-        baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000 start_energy=120;
+        baicang char lvl=80/80 awakening=0 talent=1 start_hp=1000 start_energy=120;
         target hp=10000 max_hp=100000 def=0 resist%=0;
         target hp=1000000 def=0 resist%=0;
         incoming baicang at=3 damage=1200;
@@ -219,8 +219,8 @@ fn shortened_baicang_domain_includes_a_due_tick_and_starts_debt_after_expiry() {
     ] {
         let result = run(&format!(
             "options stop=victory crit=fixed;
-            baicang char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_hp=1000 start_energy=120;
-            hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+            baicang char lvl=80/80 awakening=0 talent=8 start_hp=1000 start_energy=120;
+            hotori char lvl=80/80 awakening=0 talent=1 start_energy=120;
             target hp=100000000 def=0 resist%=0;
             incoming baicang at={incoming_us}us damage=2000;
             active baicang; baicang burst; hotori swap; wait_until(5); {action} wait(24);"

@@ -249,7 +249,7 @@ fn tiger_tally_buff_applies_to_the_native_melee_tagged_branch_and_plunge() {
     use crate::simulation::tests::support::make_action;
     let mut original = crate::dsl::compiler::compile_scenario(
         "options duration=8 crit=fixed;
-        hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        hathor char lvl=80/80 awakening=0 talent=1;
         hathor add weapon=fork_tigertally refine=1;
         hathor add stats dmg%=0.25;
         target hp=100000000 def=0 resist%=0 boss=false; active hathor;",

@@ -4,7 +4,7 @@ fn source(actions: &str) -> String {
     format!(
         "options stop=victory crit=random seed=42 stamina_capacity=60 initial_stamina=60
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
-        daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        daffodil char lvl=80/80 awakening=0 talent=8 start_energy=0;
         target hp=100000000 def=1080 resist%=0;
         target hp=100000000 def=1080 resist%=0; active daffodil; {actions}"
     )
@@ -19,7 +19,7 @@ fn redirect_swap_keeps_daffodil_skill_off_field_until_actual_interruption() {
     let rotation = "daffodil skill; lacrimosa swap; delay(900ms); daffodil swap; wait(2s);";
     let script = source(rotation).replacen(
         "target hp=",
-        "lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=",
+        "lacrimosa char lvl=80/80 awakening=0 talent=1; target hp=",
         1,
     );
     let result = run(&script);
@@ -73,9 +73,9 @@ fn redirect_swap_keeps_daffodil_skill_off_field_until_actual_interruption() {
 #[test]
 fn returning_during_resonance_keeps_the_same_skill_open_for_another_switch() {
     let result = run("options stop=victory crit=fixed;
-        daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-        lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-        zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        daffodil char lvl=80/80 awakening=0 talent=8;
+        lacrimosa char lvl=80/80 awakening=0 talent=8;
+        zero char lvl=80/80 awakening=0 talent=8;
         target hp=1000000000 def=0 resist%=0; active daffodil;
         daffodil skill; delay(50ms); lacrimosa swap; delay(900ms);
         daffodil swap; zero swap; wait(2s);");
@@ -110,8 +110,8 @@ fn resonance_keeps_cast_progress_but_not_world_cooldown_during_elyms_pauses() {
     ] {
         let result = run(&format!(
             "options stop=victory crit=fixed;
-            daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            elyms char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+            daffodil char lvl=80/80 awakening=0 talent=8;
+            elyms char lvl=80/80 awakening=0 talent=8 start_energy=100;
             target hp=1000000000 def=0 resist%=0;
             {setup} let start = .time; daffodil skill; delay(267ms); elyms swap; elyms {action}; wait(2s);
             if .daffodil.skill.cd + .time - start != 16.182290 {{ let failure = 1/0; }}"

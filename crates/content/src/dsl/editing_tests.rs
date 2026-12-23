@@ -100,7 +100,7 @@ fn settings_delays_are_exact_and_clear_removes_only_the_requested_delay() {
 
 #[test]
 fn settings_edit_live_and_invalid_rotation_drafts_without_execution() {
-    let prefix = "# 😀\r\noptions duration=(10+10) seed=1+1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000000 def=0 resist%=0; active mint;";
+    let prefix = "# 😀\r\noptions duration=(10+10) seed=1+1; mint char lvl=80/80 awakening=0 talent=1; target hp=1000000 def=0 resist%=0; active mint;";
     for rotation in ["while 1 {}", "wait(-1);", "while .time<10 {mint attack;}"] {
         let source = format!("{prefix}\r\n{rotation}");
         let changes = serde_json::from_value(json!({"duration":20,"seed":3})).unwrap();
@@ -126,7 +126,7 @@ fn settings_edit_live_and_invalid_rotation_drafts_without_execution() {
 
 #[test]
 fn settings_edit_allows_switching_stop_to_victory_with_duration_preserved() {
-    let source = "options duration=120 stop=time; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist%=0; active mint;";
+    let source = "options duration=120 stop=time; mint char lvl=80/80 awakening=0 talent=1; target hp=1000 def=0 resist%=0; active mint;";
     let changes = serde_json::from_value(json!({"duration": 120, "stop": "victory"})).unwrap();
     let edited = edit_options(source, &changes).unwrap();
     assert!(edited.contains("stop=victory"));
@@ -144,7 +144,7 @@ fn settings_edit_allows_switching_stop_to_victory_with_duration_preserved() {
 fn build_edit_keeps_unchanged_stat_expressions_when_merging_additions() {
     let source = "options duration=30;
         const rolls=4;
-        nanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        nanally char lvl=80/80 awakening=0 talent=8;
         nanally add stats atk=120 cr%=rolls * 0.1 cd%=1.16; # first
         const piece=150;
         nanally add stats atk=piece * # two pieces
@@ -173,13 +173,24 @@ fn build_edit_keeps_unchanged_stat_expressions_when_merging_additions() {
 
 #[test]
 fn build_edit_preserves_unrelated_source_and_verifies_gear() {
-    let source = "# 😀\r\noptions duration=5;\r\nnanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8 +params=[start_energy=0]; # character note\r\nnanally add stats atk=100;\r\ntarget hp=1000000 def=0 resist%=0; active nanally; while 1 { nanally attack; }";
+    let source = "# 😀\r\noptions duration=5;\r\nnanally char lvl=80/80 awakening=0 talent=8 +params=[start_energy=0]; # character note\r\nnanally add stats atk=100;\r\ntarget hp=1000000 def=0 resist%=0; active nanally; while 1 { nanally attack; }";
     let mut build = json!({"slot":0,"additive_stats":{"atk":"100/1"},"level":80,"max_level":80,"awakening":[1,3],"talent_levels":[7,8,8],"purchased_qte_level":6,"weapon":{"id":"weapon:fork_tigertally","refinement":1,"level":80,"max_level":80},"set":{"id":"set:Suit5","count":2}});
     let apply = |s: &str, b: &serde_json::Value| {
         build_edit::edit(s, &serde_json::from_value(b.clone()).unwrap())
     };
+    let mut support_only = json!({
+        "slot":0, "level":80, "max_level":80, "awakening":[], "additive_stats":{"atk":"100/1"},
+        "talent_levels":[8,8,8], "purchased_qte_level":7
+    });
+    let expanded = apply(source, &support_only).unwrap();
+    assert_eq!(expanded, source.replace("talent=8", "talent=8,8,8,7"));
+    support_only["purchased_qte_level"] = json!(8);
+    assert_eq!(apply(&expanded, &support_only).unwrap(), source);
+    let explicit = source.replace("talent=8", "talent=8,8,8,8");
+    assert_eq!(apply(&explicit, &support_only).unwrap(), explicit);
+
     let equipped = apply(source, &build).unwrap();
-    assert!(equipped.contains("awakening=[1,3] talent=7,8,8 qte=6 +params=[start_energy=0]; # character note\r\nnanally add weapon=fork_tigertally refine=1 lvl=80/80;\r\nnanally add cartridge=streetboxer count=2;"));
+    assert!(equipped.contains("awakening=[1,3] talent=7,8,8,6 +params=[start_energy=0]; # character note\r\nnanally add weapon=fork_tigertally refine=1 lvl=80/80;\r\nnanally add cartridge=streetboxer count=2;"));
     assert!(equipped.ends_with(source.split_once("# character note").unwrap().1));
     build["weapon"]["refinement"] = json!(2);
     assert_eq!(
@@ -189,7 +200,7 @@ fn build_edit_preserves_unrelated_source_and_verifies_gear() {
     build["weapon"] = json!(null);
     build["set"] = json!(null);
     assert!(!apply(&equipped, &build).unwrap().contains("add weapon"));
-    let repeated = source.replace("atk=100;", "atk=20*3 cd%=0; # first\r\nnanally add stats atk=40; # second\r\nmint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; mint add stats hp=0;");
+    let repeated = source.replace("atk=100;", "atk=20*3 cd%=0; # first\r\nnanally add stats atk=40; # second\r\nmint char lvl=80/80 awakening=0 talent=1; mint add stats hp=0;");
     build["additive_stats"] = json!({"atk":"100/1", "crit_damage_bonus":"0/1"});
     let unchanged = apply(&repeated, &build).unwrap();
     assert!(unchanged.contains("atk=20*3 cd%=0; # first\r\nnanally add stats atk=40; # second"));
@@ -224,9 +235,9 @@ fn build_edit_preserves_unrelated_source_and_verifies_gear() {
 #[test]
 fn weapon_choices_follow_the_wearer_independently_of_arc_inputs() {
     let source = "options duration=5;
-        nanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        nanally char lvl=80/80 awakening=0 talent=8;
         nanally add weapon=fork_tigertally refine=1;
-        hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        hotori char lvl=80/80 awakening=0 talent=8;
         target hp=1000000 def=0 resist%=0; active nanally;
         while 1 { if .nanally.arc.ready { nanally arc; } hotori attack; }";
     let choices = build_edit::weapon_choices(source, 0).unwrap();
@@ -248,7 +259,7 @@ fn weapon_choices_follow_the_wearer_independently_of_arc_inputs() {
 
 #[test]
 fn zero_gender_is_optional_unique_and_preserved_by_build_edits() {
-    let source = "options duration=5; zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8; target hp=1000000 def=0 resist%=0; active zero;";
+    let source = "options duration=5; zero char lvl=80/80 awakening=0 talent=8; target hp=1000000 def=0 resist%=0; active zero;";
     let build = json!({"slot":0,"additive_stats":{},"level":80,"max_level":80,"awakening":[],"talent_levels":[7,8,8],"purchased_qte_level":8});
     let edit = |s: &str, b: &serde_json::Value| {
         build_edit::edit(s, &serde_json::from_value(b.clone()).unwrap()).unwrap()
@@ -264,7 +275,7 @@ fn zero_gender_is_optional_unique_and_preserved_by_build_edits() {
         " gender=male start_hp%=0.5",
         " +params=[start_energy=0,gender=male,start_cycle=1]",
     ] {
-        let original = source.replace("qte=8;", &format!("qte=8{authored};"));
+        let original = source.replace("talent=8;", &format!("talent=8{authored};"));
         let mut female = build.clone();
         female["gender"] = json!("female");
         let edited = edit(&original, &female);
@@ -284,15 +295,16 @@ fn zero_gender_is_optional_unique_and_preserved_by_build_edits() {
         "gender=male +params=[gender=female]",
     ] {
         assert!(
-            inspection::prepare(&source.replace("qte=8;", &format!("qte=8 {field};"))).is_err()
+            inspection::prepare(&source.replace("talent=8;", &format!("talent=8 {field};")))
+                .is_err()
         );
     }
-    let male = source.replace("qte=8;", "qte=8 gender=male;");
+    let male = source.replace("talent=8;", "talent=8 gender=male;");
     assert!(inspection::prepare(&male.replace("zero", "mint")).is_err());
     assert!(
         inspection::prepare(&male.replace(
             "target",
-            "zero char lvl=80/80 gender=female awakening=6 talent=9,10,10 qte=8; target"
+            "zero char lvl=80/80 gender=female awakening=6 talent=9,10,10,8; target"
         ))
         .is_err()
     );

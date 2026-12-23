@@ -3,8 +3,8 @@ use crate::simulation::{GameActionCommand, GameDashDirection};
 const SOURCE: &str =
     "options stop=victory crit=random seed=42 stamina_capacity=100 initial_stamina=100
     stamina_use_efficiency%=1 stamina_recovery_rate=0;
-    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    edgar char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    mint char lvl=80/80 awakening=0 talent=1;
+    edgar char lvl=80/80 awakening=0 talent=1;
     target hp=100000000 def=0 resist%=0; active mint;
     let back=1;
     repeat 2 {
@@ -62,7 +62,7 @@ fn source_hathor_party_projection_binds_native_paid_dodges_ripostes_and_default_
 #[test]
 fn source_hathor_ordinary_inputs_use_two_native_continuing_five_stage_clocks() {
     let result = run("options stop=victory crit=random seed=42;
-        hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        hathor char lvl=80/80 awakening=0 talent=8 start_energy=0;
         target hp=100000000 def=0 resist%=0; active hathor;
         repeat 2 {hathor attack:5;}");
     assert!(
@@ -246,7 +246,7 @@ fn source_invalid_direction_values_and_unsupported_owners_do_not_leave_orphaned_
     ] {
         let result = run(&format!(
             "options duration=1 crit=random;
-            sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            sakiri char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=0 resist%=0; active sakiri;
             let flag={value}; sakiri dash[back=flag];"
         ));
@@ -265,7 +265,7 @@ fn source_closed_direction_flags_diagnose_exact_utf16_literal_and_operator_range
     for (value, highlighted) in [("2", "2"), ("1/2", "/"), ("\"back\"", "\"back\"")] {
         let source = format!(
             "options duration=1 crit=random; // 😀
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            mint char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=0 resist%=0; active mint;
             mint dash[back={value}];"
         );

@@ -1,9 +1,9 @@
 options iteration=1 duration=31 crit=fixed;
 
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
-zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
-iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
+mint char lvl=80/80 awakening=0 talent=1 start_energy=0 start_cycle=100;
+zero char lvl=80/80 awakening=0 talent=1 start_energy=0;
+nanally char lvl=80/80 awakening=0 talent=1 start_energy=0 start_cycle=100;
+iroi char lvl=80/80 awakening=0 talent=1 start_energy=0 start_cycle=100;
 zero add weapon=fork_policerat refine=1;
 target hp=100000000 def=0 resist%=0 boss=false;
 target hp=100000000 def=0 resist%=0 boss=false;

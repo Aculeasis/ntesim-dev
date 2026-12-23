@@ -77,8 +77,8 @@ fn iroi_continuing_skill_keeps_gun_flight_and_syringe_ticks_on_world_time() {
     for delay in [0, 600_000] {
         let result = crate::simulation::tests::support::run_completed_source(&format!(
             "options stop=victory crit=fixed;
-            iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            iroi char lvl=80/80 awakening=0 talent=8;
+            mint char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=0 resist%=0; active iroi;
             iroi skill; delay({delay}us); mint burst; wait(4s);"
         ));

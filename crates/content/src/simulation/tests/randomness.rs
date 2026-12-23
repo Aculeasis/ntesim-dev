@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn native_source_quality_distinguishes_supported_runs_and_research_metadata() {
     use crate::dsl::compiler::SourceRequest;
-    let source = "options duration=10 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(.duration);";
+    let source = "options duration=10 crit=fixed; mint char lvl=80/80 awakening=0 talent=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(.duration);";
     let trial = run_source(
         &SourceRequest {
             source: source.into(),

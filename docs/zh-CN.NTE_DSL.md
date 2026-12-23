@@ -10,7 +10,7 @@
 ```nte
 options duration=5 iteration=1;
 
-shinku char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+shinku char lvl=80/80 awakening=0 talent=8;
 shinku add stats atk%=0.2 cr%=0.3;
 target hp=10000000 def=1080 resist%=0.2;
 active shinku;
@@ -45,7 +45,7 @@ while .time < .duration {
 
 ```nte
 const extra_atk = 0.1;
-mint char lvl=80/80 awakening=[1,3] talent=8,8,8 qte=8;
+mint char lvl=80/80 awakening=[1,3] talent=8;
 mint add stats atk%=0.2+extra_atk;  # Adds 30% of base ATK
 ```
 
@@ -107,7 +107,7 @@ options duration=10 iteration=1
 ## 角色与装备
 
 ```nte
-mint char lvl=80/80 awakening=[1,3] talent=8,8,8 qte=8
+mint char lvl=80/80 awakening=[1,3] talent=8
     +params=[start_energy=0,start_hp%=0.75];
 mint add weapon=fork_lingganzhongjiezhe refine=1 lvl=80/80;
 mint add cartridge=firefliesandtheforest count=4;
@@ -117,15 +117,15 @@ mint add stats hp=5600 atk=420 cr%=0.28 cd%=1.16;
 <a id="character-declaration"></a>
 ### 角色声明
 
-每名角色都必须填写 `lvl`、`awakening`、`talent` 和 `qte`。装备与附加属性可选。
+每名角色都必须填写 `lvl`、`awakening` 和 `talent`。装备与附加属性可选。
 
 | 字段 | 含义 |
 | --- | --- |
 | `lvl=80/80` | 当前等级和等级上限，组合必须符合养成阶段限制。 |
 | `awakening=3` | 选择前 3 个觉醒效果。可填写 0 到 6 的觉醒等级。 |
 | `awakening=[1,3]` | 也可直接列出效果编号。可按任意顺序选择 1 到 6，不能重复。`[]` 表示不选。 |
-| `talent=8,8,8` | 依次填写普通攻击、变轨技能和极轨终结的等级（不含加成）。 |
-| `qte=8` | 援护技的等级（不含加成）。所有等级都必须符合角色当前养成阶段的限制。 |
+| `talent=8,8,8,6` | 依次填写普通攻击、变轨技能、极轨终结和援护技的等级（不含加成）。所有等级都必须符合角色当前养成阶段的限制。 |
+| `talent=6` | 将四项等级都设为 6，等同于 `talent=6,6,6,6`。 |
 
 `awakening=[1,3]` 表示觉醒等级为 2，解锁第 1 和第 3 个效果。共鸣加成按已选效果数量计算，分别在选满 3 个和 6 个时激活。填写技能等级时不要计入加成。
 
@@ -159,7 +159,7 @@ mint add stats hp=5600 atk=420 cr%=0.28 cd%=1.16;
 | 九原 | `start_bullets` | 玫约子弹，0–6 发，取整数，默认为 0。 |
 | 安魂曲 | `technique` | 常规变轨技能可选 `morning`（默认）、`tomato`、`tome`、`swallow`、`arachne` 或 `rider`。 |
 | 残虹 | `start_kindling` | 蓄焰，取 0 或 1，默认为 0。 |
-| 「零」 | `gender` | 整场战斗使用 `male`（默认）或 `female`。可写成 `zero char lvl=80/80 gender=female awakening=6 talent=9,10,10 qte=8;`，也可在 `+params` 中填写 `gender=female`。两者共用 `zero` 指令和同一个队伍位置。性别会影响普攻和援护技的伤害结算方式，以及按键时机。 |
+| 「零」 | `gender` | 整场战斗使用 `male`（默认）或 `female`。可写成 `zero char lvl=80/80 gender=female awakening=6 talent=9,10,10,8;`，也可在 `+params` 中填写 `gender=female`。两者共用 `zero` 指令和同一个队伍位置。性别会影响普攻和援护技的伤害结算方式，以及按键时机。 |
 
 <a id="weapons-and-cartridges"></a>
 ### 武器与卡带
@@ -623,8 +623,8 @@ else { mint attack; }
 
 ```nte
 options stop=victory iteration=1;
-hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=119;
-mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+hotori char lvl=80/80 awakening=0 talent=8 start_energy=119;
+mint char lvl=80/80 awakening=0 talent=8;
 target hp=10000000 def=1080 resist%=0.2;
 active hotori;
 
@@ -659,7 +659,7 @@ declaration  = character | weapon | cartridge | stats | target | active
              | hurt | incoming | dummy | interrupt | combat ;
 character    = name "char" character_field { character_field } ";" ;
 character_field = "lvl" "=" level | "awakening" "=" awakening
-               | "talent" "=" triple | "qte" "=" expression
+               | "talent" "=" talents
                | "+" "params" "=" "[" [ pairs ] "]" | pair ;
 technique    = "set" "lacrimosa.params.technique" "=" ( name | string_literal ) ";" ;
 awakening    = integer | "[" [ integer { "," integer } [ "," ] ] "]" ;
@@ -681,7 +681,7 @@ pairs        = pair { "," pair } [ "," ] ;
 hurt_pair    = key "=" expression [ "," expression ] ;
 key          = identifier [ "%" ] ;
 level        = integer "/" integer ;
-triple       = expression "," expression "," expression ;
+talents      = expression [ "," expression "," expression "," expression ] ;
 boolean      = "true" | "false" ;
 statement    = action_list | variable | constant | assignment | setter | expression ";"
              | conditional | while_loop | for_loop | repeat_loop

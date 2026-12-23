@@ -181,7 +181,7 @@ fn hathor_gaze_caps_natural_awards_and_schedules_only_real_boundaries() {
 #[test]
 fn hathor_gaze_dummy_declarations_bind_the_first_and_last_target() {
     let source = "options duration=5;
-        hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        hathor char lvl=80/80 awakening=0 talent=1;
         target hp=100 def=0 resist%=0; target hp=100 def=0 resist%=0;
         dummy proximity at=100ms in_proximity=true target=0;
         dummy proximity at=200ms in_proximity=false target=t0;

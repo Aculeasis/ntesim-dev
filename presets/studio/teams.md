@@ -6,9 +6,8 @@ New teams use 1,000 seeds starting at 42, random crit and 120 relative
 combat seconds. Every selectable Team list script uses
 [`strict=false`](../../docs/NTE_DSL.md#when-an-input-fails) and declares
 `swap_delay=200ms` for explicit and implicit switches after the first press.
-Characters and Arcs are level 80/80. Purchased Normal, Skill and Burst levels are 8/8/8.
-Every Team list character declares
-`qte=8`. Rust applies earned Resonance upgrades to the applicable talents. Baseline awakening counts
+Characters and Arcs are level 80/80. All four purchased talents are level 8
+(`talent=8`). Rust applies earned Resonance upgrades to the applicable talents. Baseline awakening counts
 are A0 limited S, A1 standard S and A6 A-rank/Chiz/Zero. Individual selected
 nodes are explicit in each script. Arcs use T1 unless an entry declares an
 exception. A count of one does not require selecting awakening node 1.

@@ -29,8 +29,8 @@ fn source_parry_dodges_pay_stamina_and_bind_actual_inputs_without_critical_dodge
         let source = format!(
             "options stop=victory crit=random seed=42 stamina_capacity=60 initial_stamina=60
             stamina_use_efficiency%=1 stamina_recovery_rate=0;
-            {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+            {owner} char lvl=80/80 awakening=0 talent=1 start_energy=0;
+            mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
             target hp=100000000 def=1080 resist%=0; active mint;
             repeat 2 {{{owner} dash[parry=true]; {owner} attack; wait(1);}}"
         );
@@ -111,8 +111,8 @@ fn source_parry_qualified_support_settles_the_finisher_then_phantom_step() {
     for (hp, recipients) in [(100_000_000, 2), (1, 1)] {
         let source = format!(
             "options stop=victory crit=random seed=42;
-            daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
-            fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+            daffodil char lvl=80/80 awakening=0 talent=1 start_energy=120;
+            fadia char lvl=80/80 awakening=0 talent=1 start_cycle=100;
             target max_hp=100000000 hp={hp} def=1080 resist%=0;
             target hp=100000000 def=1080 resist%=0; active daffodil;
             daffodil burst[target=t1]; fadia swap; wait(1); daffodil swap[target=t1,parry=true];"
@@ -179,7 +179,7 @@ fn source_parry_qualified_support_settles_the_finisher_then_phantom_step() {
 fn source_parry_blackbird_form_grants_one_real_skill_permission_without_an_extra_attack() {
     let source = "options stop=victory crit=random seed=42 stamina_capacity=30 initial_stamina=30
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
-        blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+        blackbird char lvl=80/80 awakening=0 talent=1 start_energy=100;
         target hp=100000000 def=1080 resist%=0; active blackbird;
         blackbird burst; blackbird dash[parry=true];
         if !.blackbird.skill.ready {let assertion_failure=1/0;}
@@ -213,8 +213,8 @@ fn source_parry_parameters_diagnose_unvisited_types_and_owner_families_with_utf1
     ] {
         let source = format!(
             "# 🛡️\noptions duration=10 crit=fixed;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            mint char lvl=80/80 awakening=0 talent=1;
+            haniel char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=1080 resist%=0; active mint;
             if 0 {{{action};}}"
         );
@@ -296,8 +296,8 @@ fn source_parry_invalid_entry_fails_without_switch_or_grant_and_replays_its_fail
     for active in ["mint", "daffodil"] {
         let source = format!(
             "options duration=10 crit=fixed;
-            daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            daffodil char lvl=80/80 awakening=0 talent=1;
+            mint char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=1080 resist%=0; active {active};
             daffodil swap[parry=true];"
         );
@@ -347,8 +347,8 @@ pub(super) fn assert_rejected_entry(result: &SourceScenarioReport) {
 #[test]
 fn source_parry_rejected_ivory_revival_keeps_the_settled_prefix() {
     let source = "options duration=30 crit=fixed;
-        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
-        daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        iroi char lvl=80/80 awakening=0 talent=8 start_energy=100 start_moon=100;
+        daffodil char lvl=80/80 awakening=0 talent=8 start_energy=0;
         target hp=100000000 def=1080 resist%=0; active iroi;
         iroi skill[hold=0.4]; wait(1); iroi burst; wait(1); daffodil swap[parry=true];";
     let control = run(&source
@@ -383,10 +383,10 @@ fn daffodil_book_overlaps_support_and_step_and_preserves_off_field_hits() {
     for arc in ["arc", "arc[after=900ms]", "arc[after=1450ms]"] {
         let source = format!(
             "options stop=victory crit=random seed=42;
-            daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+            daffodil char lvl=80/80 awakening=0 talent=1 start_energy=120;
             daffodil add weapon=fork_blackbook refine=4 lvl=80/80;
-            fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-            zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+            fadia char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+            zankou char lvl=80/80 awakening=0 talent=1 start_cycle=100;
             target hp=100000000 def=1080 resist%=0; active zankou;
             daffodil swap; daffodil burst; fadia swap; wait(1); daffodil swap;
             daffodil {arc}; fadia swap[after=950ms]; wait(3);"

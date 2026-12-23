@@ -762,7 +762,7 @@ fn packets<'a>(report: &'a serde_json::Value, effect: &str) -> Vec<&'a serde_jso
 fn mint_riposte_from_critical_dodge_consumed_once_and_grants_energy() {
     let source = r#"
 options iteration=1 duration=8 crit=fixed stamina_capacity=60 initial_stamina=60 stamina_use_efficiency%=1 stamina_recovery_rate=0;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
 target hp=100000000 def=0 resist%=0;
 active mint;
 
@@ -815,7 +815,7 @@ wait(0.8); mint attack;
 fn mint_a1_critical_riposte_resets_skill_cooldown_with_guard() {
     let source = r#"
 options iteration=1 duration=8 crit=fixed stamina_capacity=60 initial_stamina=60 stamina_use_efficiency%=1 stamina_recovery_rate=0;
-mint char lvl=80/80 awakening=1 talent=1,1,1 qte=1 start_energy=0;
+mint char lvl=80/80 awakening=1 talent=1 start_energy=0;
 target hp=100000000 def=0 resist%=0;
 active mint;
 
@@ -906,8 +906,8 @@ fn mint_hold_opener_delivers_four_hits_before_the_first_spin() {
 fn mint_passive2_entry_def_buff_lifecycle() {
     let source = r#"
 options iteration=1 stop=victory crit=fixed stamina_capacity=60 initial_stamina=60 stamina_use_efficiency%=1 stamina_recovery_rate=0;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
+nanally char lvl=80/80 awakening=0 talent=1 start_energy=0;
 target lvl=80 hp=100000000 def=0 resist%=0;
 active mint;
 incoming mint at=0.5 damage=1000 source=t0 basis=before_defense;

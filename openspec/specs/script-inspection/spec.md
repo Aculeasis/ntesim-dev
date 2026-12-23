@@ -36,9 +36,9 @@ Inspection SHALL return a null party on syntax, binding or configuration failure
 - **THEN** the party is null and a typed source diagnostic identifies the failure
 
 #### Scenario: Missing QTE in a party declaration
-- **GIVEN** one party member omits `qte`
+- **GIVEN** one party member omits `talent` or ends its level list after Ultimate
 - **WHEN** inspection validates the configuration
-- **THEN** the party is null and the source diagnostic identifies the missing field at that character declaration
+- **THEN** the party is null and the source diagnostic identifies the missing field or incomplete list at that character declaration
 
 ### Requirement: Editor source coordinates
 
@@ -51,7 +51,7 @@ Diagnostics SHALL expose typed codes, one-based line and column and zero-based U
 
 ### Requirement: Atomic character build editing
 
-Studio source editing SHALL validate a requested character build change without running the rotation, preserving unrelated declarations, comments and unchanged authored stat totals with their original expressions. Invalid edits SHALL return diagnostics without a replacement script.
+Studio source editing SHALL validate a requested character build change without running the rotation, preserving unrelated declarations, comments and unchanged authored stat totals with their original expressions. When a purchase changes, Studio SHALL write the shortest applicable [talent form](../../../docs/NTE_DSL.md). Invalid edits SHALL return diagnostics without a replacement script.
 
 #### Scenario: Edit a character with optional gear
 - **GIVEN** a script with multiple characters and an unbounded rotation
@@ -66,6 +66,12 @@ Studio source editing SHALL validate a requested character build change without 
 - **WHEN** a selected character's exact additive totals or set of keys changes
 - **THEN** the script has one `add stats` declaration for that character containing all supplied totals including explicit zero
 - **AND** clearing the last key removes that character's additions
+
+#### Scenario: Change only Support Skill
+- **GIVEN** a character with `talent=6`
+- **WHEN** the player raises Support Skill to 7
+- **THEN** the editor writes `talent=6,6,6,7`
+- **AND** restoring Support Skill to 6 writes `talent=6`
 
 ### Requirement: Character weapon choices
 

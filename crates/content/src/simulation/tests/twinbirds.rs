@@ -45,8 +45,8 @@ fn fixture() -> GameScenarioRequest {
 fn nova_request(tier: u32) -> GameScenarioRequest {
     let source = format!(
         "options iteration=1 duration=15 crit=fixed;
-        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        lacrimosa char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        blackbird char lvl=80/80 awakening=0 talent=1;
         blackbird add weapon=fork_twinbirds refine={tier};
         target hp=100000000 def=1080 resist%=0;
         active lacrimosa; blackbird swap; wait(3); lacrimosa swap;"

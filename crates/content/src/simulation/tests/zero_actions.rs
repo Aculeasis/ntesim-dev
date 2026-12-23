@@ -64,7 +64,7 @@ fn zero_normal_contact_and_followup_are_independent_of_admission_order() {
 fn zero_normal_two_jump_cancels_only_its_unissued_contact() {
     let result = PreparedSourceScenario::new(
         "options stop=victory crit=fixed;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        zero char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active zero;
         zero attack:2; zero jump;",
         Default::default(),
@@ -89,8 +89,8 @@ fn zero_normal_two_jump_cancels_only_its_unissued_contact() {
 fn zero_redirect_swaps_immediately_and_keeps_its_last_contact() {
     let result = PreparedSourceScenario::new(
         "options stop=victory crit=fixed;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        zero char lvl=80/80 awakening=0 talent=1;
+        hotori char lvl=80/80 awakening=0 talent=1;
         target lvl=80 hp=100000000 def=0 resist%=0; active zero;
         zero skill; hotori swap; wait(2s);",
         Default::default(),
@@ -121,7 +121,7 @@ fn zero_redirect_swaps_immediately_and_keeps_its_last_contact() {
 fn zero_source_skill_and_burst_settle_the_armed_montage_contacts() {
     let result = PreparedSourceScenario::new(
         "options stop=victory crit=fixed;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+        zero char lvl=80/80 awakening=0 talent=1 start_energy=100;
         target hp=100000000 def=0 resist%=0; active zero;
         zero skill, burst, attack;",
         Default::default(),
@@ -167,8 +167,8 @@ fn zero_source_skill_and_burst_settle_the_armed_montage_contacts() {
 fn zero_burst_swap_waits_for_the_switch_notify_after_ordinary_recovery() {
     let result = PreparedSourceScenario::new(
         "options stop=victory crit=fixed;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        zero char lvl=80/80 awakening=0 talent=1 start_energy=100;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active zero;
         zero burst; mint swap;",
         Default::default(),
@@ -349,7 +349,7 @@ fn zero_off_field_delivery_and_dead_target_boundary() {
 fn zero_secondary_actions_use_one_area_packet_and_native_resources() {
     let source = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        zero char lvl=80/80 awakening=0 talent=1 start_energy=0;
         target hp=100000000 def=0 resist%=0 break_gauge=10 max_break_gauge=10 broken_duration=3;
         target hp=100000000 def=0 resist%=0 break_gauge=10 max_break_gauge=10 broken_duration=3;
         active zero; zero dash[back=true,critical=true]; zero attack;
@@ -468,7 +468,7 @@ fn zero_secondary_actions_use_one_area_packet_and_native_resources() {
 fn zero_female_shared_actions_keep_native_identities_and_variant_gates() {
     let source = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
-        zero char lvl=80/80 gender=female awakening=6 talent=9,10,10 qte=8;
+        zero char lvl=80/80 gender=female awakening=6 talent=9,10,10,8;
         target lvl=80 hp=100000000 def=0 resist%=0; active zero;
         zero skill, burst; zero dash[critical=true]; zero attack;
         delay(200ms); zero jump; zero plunge[airtime=500ms,height_bonus%=1/2]; zero attack;";

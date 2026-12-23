@@ -25,8 +25,8 @@ pub(super) fn request() -> GameScenarioRequest {
 fn source_request(rotation: &str) -> GameScenarioRequest {
     super::support::live_source_request(&format!(
         "options stop=victory crit=fixed;
-        aurelia char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=120;
-        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        aurelia char lvl=80/80 awakening=[] talent=1 start_energy=120;
+        mint char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=1080 resist%=0; active aurelia;
         {rotation}"
     ))
@@ -710,7 +710,7 @@ fn aurelia_stage_3_power_selection_and_all_target_aoe() {
 fn aurelia_crescendo_b4_stacks_increase_later_bullet_damage() {
     let mut request = super::support::live_source_request(
         "options stop=victory crit=fixed;
-        aurelia char lvl=80/80 awakening=[] talent=8,8,8 qte=1;
+        aurelia char lvl=80/80 awakening=[] talent=8,8,8,1;
         target hp=100000000 def=0 resist%=0; active aurelia;
         aurelia attack:3;",
     );

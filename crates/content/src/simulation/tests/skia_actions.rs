@@ -254,8 +254,8 @@ fn skia_a2_crit_rate_buff_begins_after_first_skill_hit() {
 fn skia_a2_follows_the_continuing_skill_while_gnaw_ends_on_exit() {
     let result = super::support::run_exported_source(
         "options stop=victory crit=fixed;
-        skia char lvl=80/80 awakening=2 talent=1,1,1 qte=1;
-        elyms char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+        skia char lvl=80/80 awakening=2 talent=1;
+        elyms char lvl=80/80 awakening=0 talent=1 start_energy=100;
         target hp=1000000000 def=0 resist%=0;
         active skia; skia skill; elyms burst; wait(2s);",
     );
@@ -529,7 +529,7 @@ fn skia_normal_chain_damage_multiplicity_loop_and_resonance() {
 #[test]
 fn source_skia_projects_the_grounded_combo_and_skill_gates() {
     let setup = "options stop=victory crit=fixed;
-        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        skia char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active skia;";
     let run = |rotation: &str| {
         crate::simulation::PreparedSourceScenario::new(
@@ -588,8 +588,8 @@ fn source_skia_projects_the_grounded_combo_and_skill_gates() {
 fn source_skia_grounded_direct_switch_uses_its_own_fallback() {
     let result = crate::simulation::PreparedSourceScenario::new(
         "options stop=victory crit=fixed;
-        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        skia char lvl=80/80 awakening=0 talent=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active skia;
         skia attack:4; mint swap;",
         Default::default(),
@@ -610,7 +610,7 @@ fn source_skia_grounded_direct_switch_uses_its_own_fallback() {
 fn source_skia_ordinary_dash_admits_ready_skill_at_the_same_timestamp() {
     let result = crate::simulation::PreparedSourceScenario::new(
         "options stop=victory crit=fixed;
-        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        skia char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active skia;
         skia dash; skia skill;",
         Default::default(),
@@ -636,8 +636,8 @@ fn source_skia_ordinary_dash_admits_ready_skill_at_the_same_timestamp() {
 #[test]
 fn source_skia_qte_contact_pauses_recovery_and_direct_switch_separately() {
     let setup = "options stop=victory crit=fixed;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        zero char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        skia char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active zero;";
     for (next, expected) in [("zero swap", 1_530_463), ("skia attack", 1_645_741)] {
         let result = crate::simulation::PreparedSourceScenario::new(
@@ -877,8 +877,8 @@ fn skia_melee_exits_gnaw_before_the_first_contact() {
 #[test]
 fn skia_suppression_reapplies_existing_remora_once_per_skill_lock() {
     let source = "options duration=10 crit=fixed;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        zero char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        skia char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active zero;
         skia swap; wait_until(1.4); skia skill;";
     let req = crate::dsl::compiler::compile_scenario(source, Default::default())

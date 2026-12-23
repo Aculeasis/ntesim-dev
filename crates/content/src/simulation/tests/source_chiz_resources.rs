@@ -25,7 +25,7 @@ fn source_chiz_normal_only_applies_a2_and_r3_from_battle_entry() {
     for (awakening, expected) in [("[2]", 495), ("[1,3,6]", 675)] {
         let result = run(&format!(
             "options duration=2;
-            chiz char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1;
+            chiz char lvl=80/80 awakening={awakening} talent=1;
             target hp=100000000 def=0 resist%=0; active chiz;
             if !.chiz.debt.active {{let assertion_failure=1/0;}}
             chiz attack;
@@ -45,7 +45,7 @@ fn source_chiz_normal_only_applies_a2_and_r3_from_battle_entry() {
 #[test]
 fn source_chiz_grain_availability_owns_mode_and_market_repays_before_savings() {
     let prefix = "options stop=victory crit=random;
-        chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_grains=500 start_loans=100;
+        chiz char lvl=80/80 awakening=0 talent=1 start_grains=500 start_loans=100;
         target hp=100000000 def=0 resist%=0; active chiz;";
     for (starting_grain, expected_grain, mode_check) in [
         (0, "0", "!.chiz.debt.active || .chiz.surplus.active"),
@@ -113,7 +113,7 @@ fn source_chiz_grain_availability_owns_mode_and_market_repays_before_savings() {
 #[test]
 fn source_chiz_a5_entry_grant_remains_separate_from_authored_initial_savings() {
     let result = run("options stop=victory crit=fixed;
-        chiz char lvl=80/80 awakening=[5] talent=1,1,1 qte=1 start_grains=1;
+        chiz char lvl=80/80 awakening=[5] talent=1 start_grains=1;
         target hp=100000000 def=0 resist%=0; active chiz;
         if .chiz.res.grains!=15000 {let assertion_failure=1/0;}");
     assert!(
@@ -132,7 +132,7 @@ fn source_chiz_a5_entry_grant_remains_separate_from_authored_initial_savings() {
     }
     assert_eq!(pool["conserved"], true);
     let paid = run("options stop=victory crit=fixed;
-        chiz char lvl=80/80 awakening=[5] talent=1,1,1 qte=1 start_grains=1 start_loans=100;
+        chiz char lvl=80/80 awakening=[5] talent=1 start_grains=1 start_loans=100;
         target hp=100000000 def=0 resist%=0; active chiz;
         if .chiz.res.grains!=14901 || .chiz.res.loans!=0 {let assertion_failure=1/0;}");
     assert!(
@@ -158,7 +158,7 @@ fn source_chiz_initial_resources_validate_owner_level_and_awakening() {
     ] {
         let source = format!(
             "options duration=1; {name} char lvl=80/80 awakening={awakening}
-            talent=1,1,1 {parameter}; target hp=100000000 def=0 resist%=0; active {name};"
+            talent=1 {parameter}; target hp=100000000 def=0 resist%=0; active {name};"
         );
         assert!(
             PreparedSourceScenario::new(&source, Default::default(), &Default::default()).is_err(),
@@ -166,7 +166,7 @@ fn source_chiz_initial_resources_validate_owner_level_and_awakening() {
         );
     }
     let result = run("options stop=victory crit=fixed;
-        chiz char lvl=80/80 awakening=1 talent=1,1,1 qte=1 start_grains=16500 start_loans=16500;
+        chiz char lvl=80/80 awakening=1 talent=1 start_grains=16500 start_loans=16500;
         target hp=100000000 def=0 resist%=0; active chiz;
         if .chiz.res.grains!=16500 || .chiz.res.loans!=16500 {let assertion_failure=1/0;}");
     assert!(result.report.success && result.report.execution_completed);
@@ -174,7 +174,7 @@ fn source_chiz_initial_resources_validate_owner_level_and_awakening() {
     for (amount, valid) in [(500, true), (501, false)] {
         let source = format!(
             "options stop=victory crit=fixed;
-            chiz char lvl=1/20 awakening=0 talent=1,1,1 qte=1 start_grains={amount} start_loans=500;
+            chiz char lvl=1/20 awakening=0 talent=1 start_grains={amount} start_loans=500;
             target hp=100000000 def=0 resist%=0; active chiz;
             if .chiz.res.grains!=500 || .chiz.res.loans!=500 {{let assertion_failure=1/0;}}"
         );
@@ -191,7 +191,7 @@ fn source_chiz_initial_resources_validate_owner_level_and_awakening() {
 #[test]
 fn source_chiz_saved_identity_retains_explicit_zero_principal() {
     let source = "options stop=victory crit=fixed;
-        chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_grains=0 start_loans=0;
+        chiz char lvl=80/80 awakening=0 talent=1 start_grains=0 start_loans=0;
         target hp=100000000 def=0 resist%=0; active chiz;";
     let mut compiled = crate::dsl::source::compile_response(&crate::dsl::compiler::SourceRequest {
         source: source.into(),
@@ -218,8 +218,8 @@ fn source_chiz_saved_identity_retains_explicit_zero_principal() {
 #[test]
 fn source_chiz_stocks_refill_on_native_deadlines_and_hoarding_follows_field_control() {
     let result = run("options stop=victory crit=random;
-        chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_grains=0;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        chiz char lvl=80/80 awakening=0 talent=1 start_grains=0;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active mint;
         if .chiz.res.skill_stocks!=3 || .chiz.hoarding.active || .chiz.out_of_combat.active {let assertion_failure=1/0;}
         for let i=0; i<2; i=i+1 {
@@ -257,7 +257,7 @@ fn source_chiz_stocks_refill_on_native_deadlines_and_hoarding_follows_field_cont
 #[test]
 fn source_chiz_stock_query_is_available_and_unknown_names_fail() {
     let prefix = "options duration=1 crit=random;
-        chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        chiz char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active chiz;";
     let result = run(&format!("{prefix} wait(.chiz.res.skill_stocks);"));
     assert!(result.report.success, "{:?}", result.diagnostic);

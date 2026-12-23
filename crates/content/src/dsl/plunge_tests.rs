@@ -1,13 +1,13 @@
 use super::*;
 
 const PREFIX: &str = "options duration=10 crit=fixed;
-    baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    baicang char lvl=80/80 awakening=0 talent=1;
     target hp=1000000 def=1080 resist%=0; active baicang; ";
 
 #[test]
 fn chaos_authored_plunge_script_preserves_two_native_cycles_and_exact_channels() {
     let source = "options duration=3 crit=fixed;
-        chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        chaos char lvl=80/80 awakening=0 talent=1 start_energy=0;
         target hp=1000000 def=1080 resist%=0; active chaos;
         chaos plunge[airtime=600ms,height_bonus%=1/2]:2;";
     let compiled = compiler::compile_scenario(source, Default::default()).unwrap();

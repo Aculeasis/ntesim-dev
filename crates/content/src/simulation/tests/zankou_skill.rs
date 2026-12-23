@@ -12,8 +12,8 @@ fn request(normal: u32, skill: u32, duration: u64, rotation: &str) -> GameScenar
     let energy = if rotation.contains("burst") { 120 } else { 0 };
     let source = format!(
         "options stop=victory crit=fixed;
-        zankou char lvl=80/80 awakening=0 talent={normal},{skill},1 qte={skill} start_energy={energy};
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        zankou char lvl=80/80 awakening=0 talent={normal},{skill},1,{skill} start_energy={energy};
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
         active zankou; {rotation}"
     );
@@ -57,7 +57,7 @@ use crate::simulation::tests::support::run_json as run;
 fn selected_a6_changes_only_the_actual_enhanced_soulcross_final_contact() {
     let run = |nodes: &str| {
         let source = format!(
-            "options stop=victory crit=fixed;zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1;target hp=100000000 def=0 resist%=0;target hp=100000000 def=0 resist%=0;active zankou;repeat 4 {{zankou attack; wait(0);}} zankou skill; wait(0); repeat 4 {{zankou attack; wait(0);}} zankou skill;"
+            "options stop=victory crit=fixed;zankou char lvl=80/80 awakening={nodes} talent=1;target hp=100000000 def=0 resist%=0;target hp=100000000 def=0 resist%=0;active zankou;repeat 4 {{zankou attack; wait(0);}} zankou skill; wait(0); repeat 4 {{zankou attack; wait(0);}} zankou skill;"
         );
         let result = crate::simulation::PreparedSourceScenario::new(
             &source,
@@ -104,8 +104,8 @@ fn selected_a6_counts_live_scorch_stacks_per_target() {
     let run = |nodes: &str| {
         let source = format!(
             "options stop=victory crit=fixed;
-            zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1;
-            lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            zankou char lvl=80/80 awakening={nodes} talent=1;
+            lacrimosa char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
             active zankou; lacrimosa swap; wait(1.5);
             zankou attack:4; zankou skill; wait(4); zankou skill;"
@@ -383,9 +383,9 @@ fn reality_skill_can_switch_before_the_first_hit() {
 
 #[test]
 fn support_switch_gate_uses_contact_pause_and_its_exact_native_boundary() {
-    let source="options stop=victory crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; zankou swap;";
+    let source="options stop=victory crit=fixed; mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        zankou char lvl=80/80 awakening=0 talent=1;
+        zero char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; active mint; zankou swap;";
     let base = crate::simulation::PreparedSourceScenario::new(
         source,
         Default::default(),

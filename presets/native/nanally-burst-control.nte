@@ -1,6 +1,6 @@
 # Two funded continuing Burst periods: native windup, summon marker and exact carry.
 options duration=76 iteration=1 seed=42;
-nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+nanally char lvl=80/80 awakening=0 talent=1 start_energy=100;
 target hp=100000000 def=1080 resist%=0;
 active nanally;
 nanally burst;

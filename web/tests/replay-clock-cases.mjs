@@ -11,7 +11,7 @@ export function checkReplayClocks(engine, report) {
     return createReplay(result.request, result.report);
   }
   const adler = replay(`options iteration=1 duration=32 crit=fixed;
-    adler char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
+    adler char lvl=80/80 awakening=6 talent=1;
     target hp=100000000 def=0 resist%=0;
     incoming adler at=20 damage=1000; active adler; adler skill; wait_until(32);`);
   const hp = adler.stateAt(0, 0).native.actors[0].hp;
@@ -22,8 +22,8 @@ export function checkReplayClocks(engine, report) {
   assert.equal(adler.stateAt(20_000_000).native.actors[0].hp, hp - 1000);
   const stopped = replay(`options iteration=1 stop=victory crit=fixed
     stamina_capacity=40 initial_stamina=30 stamina_use_efficiency%=1 stamina_recovery_rate=5;
-    adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+    adler char lvl=80/80 awakening=0 talent=1;
+    hotori char lvl=80/80 awakening=0 talent=1 start_energy=120;
     target hp=1000000000 def=0 resist%=0 break_gauge=1 max_break_gauge=30 broken_duration=10;
     active adler; adler skill; wait_until(2); adler dash; hotori burst;`);
   const end = stopped.report.absolute_elapsed_us;
@@ -45,7 +45,7 @@ export function checkReplayClocks(engine, report) {
     assert.throws(() => createReplay(stopped.request, stamina), /stamina/i);
   }
   const mint = replay(`options iteration=1 stop=victory crit=fixed;
-    mint char lvl=80/80 awakening=5 talent=1,1,1 qte=1;
+    mint char lvl=80/80 awakening=5 talent=1;
     target hp=100000000 def=0 resist%=0;
     active mint; mint skill; wait_until(15); mint attack;`);
   assert.equal(effects(mint, mint.stateAt(2_000_000), 0, false).expired, false);
@@ -77,7 +77,7 @@ export function checkReplayClocks(engine, report) {
     timer_pauses: [pause(1, 'active_stop', 35_000_000, 45_000_000)],
   });
   const incomingSource = `options duration=3 iteration=1 crit=fixed;
-  mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+  mint char lvl=80/80 awakening=0 talent=1 start_energy=100;
   target hp=100000000 def=0 resist%=0;
   incoming mint at=1 damage=1;
   incoming mint at=4 damage=1;
@@ -100,9 +100,9 @@ export function checkReplayClocks(engine, report) {
     /Incoming damage receipt/,
   );
   const shared = replay(`options duration=2 iteration=1 crit=fixed;
-    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    mint char lvl=80/80 awakening=0 talent=1;
+    fadia char lvl=80/80 awakening=0 talent=1;
+    zero char lvl=80/80 awakening=0 talent=1;
     target lvl=80 hp=100000000 def=0 resist%=0;
     incoming mint at=500ms damage=1000 source=t0 basis=before_defense;
     incoming mint at=1s damage=1000;
@@ -124,8 +124,8 @@ export function checkReplayClocks(engine, report) {
     assert.throws(() => createReplay(shared.request, invalid), /incoming damage/i);
   }
   const chain = replay(`options stop=victory iteration=1 crit=fixed;
-    baicang char lvl=80/80 awakening=6 talent=1,1,1 qte=1 start_energy=120;
-    fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    baicang char lvl=80/80 awakening=6 talent=1 start_energy=120;
+    fadia char lvl=80/80 awakening=0 talent=1;
     target hp=105674 max_hp=1000000 def=0 resist%=0 boss=false;
     incoming fadia at=3 damage=50;
     active baicang; baicang burst; fadia swap; fadia skill; wait_until(8);`);

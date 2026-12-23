@@ -483,9 +483,9 @@ fn akane_rin_far_side_of_the_moon_redirect_and_perfect_pitch_synergy() {
 
     let res = crate::simulation::PreparedSourceScenario::new(
         "options stop=victory iteration=1 crit=random;\n\
-         akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_string_energy=30;\n\
+         akane char lvl=80/80 awakening=0 talent=10 start_string_energy=30;\n\
          akane add weapon=fork_prism refine=1;\n\
-         chaos char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100;\n\
+         chaos char lvl=80/80 awakening=0 talent=10 start_cycle=100;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active akane;\n\
          akane skill;\n\

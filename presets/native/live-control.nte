@@ -1,9 +1,9 @@
 # Unequipped A0 source-executor fixture; no console stats are assumed.
 options duration=30 iteration=1 seed=42 crit=fixed;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=66.1;
-blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_malice=0.1;
-chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_crime=100;
+mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
+hotori char lvl=80/80 awakening=0 talent=1 start_energy=66.1;
+blackbird char lvl=80/80 awakening=0 talent=1 start_energy=0 start_malice=0.1;
+chaos char lvl=80/80 awakening=0 talent=1 start_energy=0 start_crime=100;
 target hp=100000000 def=1080 resist%=0.2;
 active mint;
 

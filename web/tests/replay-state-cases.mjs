@@ -15,10 +15,10 @@ import { usePlayback } from '../src/features/playback/usePlayback.ts';
 
 export function checkReplayMeters(wasm, compileNte, engine) {
   const { request } = compileNte(`options iteration=1 duration=6 crit=fixed;
-    zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=37;
-    zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    zero char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+    mint char lvl=80/80 awakening=0 talent=1 start_cycle=37;
+    zankou char lvl=80/80 awakening=0 talent=1;
+    nanally char lvl=80/80 awakening=0 talent=1;
     target hp=100000000 def=0 resist%=0; active zero; wait(1);`);
   request.actions = [
     { kind: 'switch_actor', timestamp_us: 1000000, target_actor_index: 1, cooldown_us: 0 },
@@ -69,9 +69,9 @@ function combatStatsAt(model, slot, time) {
 
 function checkWeaponElementBonus(engine) {
   const { compiled } = engine.compileSource(`options duration=12 crit=fixed;
-    haniel char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    haniel char lvl=80/80 awakening=0 talent=8;
     haniel add weapon=fork_bitgame refine=1;
-    chiz char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    chiz char lvl=80/80 awakening=0 talent=8;
     chiz add weapon=fork_mamen refine=1 fons=250000;
     target hp=100000000 def=1080 resist%=0.2; active haniel;
     haniel attack; wait(2); chiz swap; wait(2); haniel swap; wait(12);`);
@@ -88,8 +88,8 @@ function checkWeaponElementBonus(engine) {
 
 function checkLiveEfficiency(engine) {
   const { compiled } = engine.compileSource(`options duration=12 crit=fixed;
-    exe char lvl=80/80 awakening=[2,4,6] talent=8,8,8 qte=8;
-    chiz char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    exe char lvl=80/80 awakening=[2,4,6] talent=8;
+    chiz char lvl=80/80 awakening=0 talent=8;
     chiz add stats ce%=0.33;
     target hp=100000000 def=1080 resist%=0.2; active exe;
     exe attack; wait(2); chiz swap; chiz attack; wait(2); exe swap; wait(12);`);
@@ -106,7 +106,7 @@ function checkLiveEfficiency(engine) {
 function checkHeldStamina(engine) {
   const { compiled } = engine.compileSource(`options duration=8 crit=fixed
     stamina_capacity=100 initial_stamina=100 stamina_use_efficiency%=1 stamina_recovery_rate=0;
-    mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    mint char lvl=80/80 awakening=0 talent=8;
     target hp=1000000 def=1080 resist%=0.2;
     active mint; mint attack[hold=3s]; wait(8);`);
   const { request, report } = engine.runSourceSample({ compiled, seed: 42 });
@@ -122,8 +122,8 @@ function checkHeldStamina(engine) {
 
 function checkReplayInitialEnergy(engine) {
   const encounter = `options stop=victory crit=fixed;
-    jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    jiuyuan char lvl=80/80 awakening=0 talent=1;
+    hotori char lvl=80/80 awakening=0 talent=1;
     target hp=1000000000 def=0 resist%=0;`;
   const sample = (rotation) => {
     const { compiled } = engine.compileSource(`${encounter} ${rotation}`);
@@ -154,8 +154,8 @@ function checkReplayInitialEnergy(engine) {
 
 function checkReplayStructuralHp(engine) {
   const { compiled } = engine.compileSource(`options duration=10 crit=fixed;
-    fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-    daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    fadia char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+    daffodil char lvl=80/80 awakening=0 talent=1;
     target hp=1000000 def=1080 resist%=0.9; active fadia; daffodil swap; wait_until(10);`);
   const { request, report } = engine.runSourceSample({ compiled, seed: 42 });
   const change = report.structural_hp_changes.find((entry) => entry.recipient.kind === 'target');
@@ -388,7 +388,7 @@ export function checkNanallyRemoval(engine) {
   const { request, report } = engine.runSourceSample({
     compiled: engine.compileSource(`
       options stop=victory crit=fixed;
-      nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+      nanally char lvl=80/80 awakening=0 talent=1;
       target hp=100000000 def=0 resist%=0;
       active nanally;
       nanally skill; wait(3s); nanally skill;
@@ -407,7 +407,7 @@ export function checkJumpControl(engine) {
   const jump = engine.runSourceSample({
     compiled: engine.compileSource(
       `options stop=victory seed=42 crit=fixed;
-    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    mint char lvl=80/80 awakening=0 talent=1;
     target hp=100000000 def=0 resist%=0; active mint; mint jump;`,
     ).compiled,
     seed: 42,

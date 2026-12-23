@@ -1,6 +1,6 @@
 options duration=14 iteration=1 crit=fixed;
-fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+fadia char lvl=80/80 awakening=0 talent=1 start_energy=120;
+mint char lvl=80/80 awakening=0 talent=1;
 fadia add weapon=fork_arachne refine=1;
 fadia add cartridge=quietmanor count=4;
 fadia add stats dmg%=0.25;

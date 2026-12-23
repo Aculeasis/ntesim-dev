@@ -84,7 +84,7 @@ fn cli_cooperative_cancel_retains_prefix_and_resumes_from_relocated_checkpoint()
 fn cli_exports_lossless_reports_and_replays_relocated_complete_and_failed_prefixes() {
     let directory = workspace("report");
     let source = directory.join("input.nte");
-    let original = "options stop=victory; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; mint skill;";
+    let original = "options stop=victory; mint char lvl=80/80 awakening=0 talent=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; mint skill;";
     for complete in [true, false] {
         let output = directory.join(if complete { "complete" } else { "failed" });
         std::fs::write(
@@ -144,7 +144,7 @@ fn cli_flatten_writes_only_verified_new_scripts_with_authored_or_overridden_seed
     let directory = workspace("flatten");
     let input = directory.join("input.nte");
     let original = "options stop=victory seed=71;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
         target hp=100000000 def=0 resist%=0; active mint;
         let count=2; repeat count {mint attack;}";
     std::fs::write(&input, original).unwrap();
@@ -259,7 +259,7 @@ fn cli_source_experiments_read_native_scripts_and_preserve_rejections() {
     assert!(complete);
     assert_eq!(comparison["mean_damage_delta"]["numerator"], "0");
     let failed_path = directory.join("failed.nte");
-    let setup = "options duration=10 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint;";
+    let setup = "options duration=10 crit=fixed; mint char lvl=80/80 awakening=0 talent=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint;";
     for (rotation, code, detail) in [
         ("mint burst;", "admission", "100 missing"),
         ("wait(4);", "rotation_ended", "6s remaining"),
@@ -474,7 +474,7 @@ fn cli_source_outcomes_survive_saved_artifacts_and_native_export_replay() {
     ] {
         let source = format!(
             "options duration=20 crit=fixed; # 😀\n\
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;\
+            mint char lvl=80/80 awakening=0 talent=1 start_energy=0;\
             target hp=100000000 def=0 resist%=0; active mint; {rotation}"
         );
         std::fs::write(&source_path, source).unwrap();
@@ -528,7 +528,7 @@ fn cli_flatten_compact_prints_text_and_optionally_exports() {
     let input = directory.join("team.nte");
     let output = directory.join("rotation.nte");
     let script = "options stop=victory seed=71;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
         target hp=100000000 def=0 resist%=0; active mint; mint attack:2;";
     std::fs::write(&input, script).unwrap();
     let run = |flags: &[&str]| {

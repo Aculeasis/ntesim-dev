@@ -143,7 +143,6 @@ impl Parser {
         let mut level = None;
         let mut awakening = None;
         let mut talents = None;
-        let mut qte = None;
         let mut extra_fields = Vec::new();
         let mut keys = BTreeSet::new();
 
@@ -182,10 +181,7 @@ impl Parser {
                     awakening = Some(self.parse_awakening()?);
                 }
                 "talent" => {
-                    talents = Some(Box::new(self.parse_talent_triple()?));
-                }
-                "qte" => {
-                    qte = Some(Box::new(self.parse_expression()?));
+                    talents = Some(self.parse_talents()?);
                 }
                 _ => {
                     let val = self.parse_expression()?;
@@ -200,7 +196,6 @@ impl Parser {
                 level,
                 awakening,
                 talents,
-                qte,
                 extra_fields,
             },
             loc,
@@ -230,17 +225,27 @@ impl Parser {
         }
     }
 
-    fn parse_talent_triple(&mut self) -> Result<TalentTriple, ParserError> {
+    fn parse_talents(&mut self) -> Result<TalentLevels, ParserError> {
         let normal = self.parse_expression()?;
-        self.expect(&TokenKind::Comma)?;
-        let skill = self.parse_expression()?;
-        self.expect(&TokenKind::Comma)?;
-        let burst = self.parse_expression()?;
-        Ok(TalentTriple {
-            normal,
-            skill,
-            burst,
-        })
+        if self.peek() != &TokenKind::Comma {
+            return Ok(TalentLevels::Shared(Box::new(normal)));
+        }
+        let invalid_count = |loc| ParserError {
+            message: "talent requires one level or four levels (Normal, Skill, Ultimate, QTE)."
+                .into(),
+            loc,
+        };
+        let mut next = || {
+            if !self.match_token(&TokenKind::Comma) {
+                return Err(invalid_count(self.current_loc()));
+            }
+            self.parse_expression()
+        };
+        let levels = [normal, next()?, next()?, next()?];
+        if self.peek() == &TokenKind::Comma {
+            return Err(invalid_count(self.current_loc()));
+        }
+        Ok(TalentLevels::Individual(Box::new(levels)))
     }
 
     fn parse_add_decl(

@@ -10,7 +10,7 @@ fn source(actions: &str) -> String {
     format!(
         "options stop=victory crit=fixed seed=42 stamina_capacity=200 initial_stamina=200
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
-        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        iroi char lvl=80/80 awakening=0 talent=8 start_energy=0;
         target hp=100000000 def=1080 resist%=0;
         active iroi; {actions}"
     )
@@ -19,9 +19,9 @@ fn source(actions: &str) -> String {
 #[test]
 fn source_iroi_voluntary_regression_held_skill_spends_cooldown_and_switch_lock() {
     let text = "options stop=victory crit=fixed;
-        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0 start_cycle=100;
-        zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-        adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        iroi char lvl=80/80 awakening=0 talent=8 start_energy=0 start_cycle=100;
+        zero char lvl=80/80 awakening=0 talent=8 start_energy=0;
+        adler char lvl=80/80 awakening=0 talent=8 start_energy=0;
         target hp=100000000 def=1080 resist%=0;
         active iroi;
         iroi skill[hold=400ms]; wait(1); zero swap;";
@@ -238,9 +238,9 @@ fn source_iroi_riposte_skill_and_jump_cancel_unissued_impact() {
 #[test]
 fn source_iroi_qualified_sheep_support_on_switch_to_regressed_ally() {
     let script = "options stop=victory crit=fixed;
-        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0 start_cycle=100;
-        zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
-        daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        iroi char lvl=80/80 awakening=0 talent=8 start_energy=0 start_cycle=100;
+        zero char lvl=80/80 awakening=0 talent=8 start_energy=0;
+        daffodil char lvl=80/80 awakening=0 talent=8 start_energy=0;
         target hp=100000000 def=1080 resist%=0;
         active iroi;
         iroi skill[hold=400ms]; wait(1);
@@ -312,8 +312,8 @@ fn source_iroi_qualified_sheep_support_on_switch_to_regressed_ally() {
 fn source_iroi_sheep_support_cannot_deliver_an_entry_parry() {
     // An explicit fill makes the unchanged Cycle ledger visible even on rejection.
     let script = "options stop=victory crit=fixed;
-        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
-        daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        iroi char lvl=80/80 awakening=0 talent=8 start_energy=100 start_moon=100;
+        daffodil char lvl=80/80 awakening=0 talent=8 start_energy=0;
         target hp=100000000 def=1080 resist%=0; active iroi;
         set iroi.res.cycle = 100; iroi skill[hold=0.4]; wait(1); daffodil swap[parry=true];";
     let rejected = run(script);
@@ -362,8 +362,8 @@ fn source_iroi_sheep_support_cannot_deliver_an_entry_parry() {
 #[test]
 fn source_iroi_ivory_revival_on_switch_in_ivory_dream() {
     let script = "options stop=victory crit=fixed;
-        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
-        zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        iroi char lvl=80/80 awakening=0 talent=8 start_energy=100 start_moon=100;
+        zero char lvl=80/80 awakening=0 talent=8 start_energy=0;
         target hp=100000000 def=1080 resist%=0;
         active iroi;
         iroi skill[hold=400ms]; wait(1); iroi burst;
@@ -446,8 +446,8 @@ fn source_iroi_regression_lamb_ai_and_qte_use_skill_talent_and_single_moon() {
     // At talent=8, GunAI_Skill1 coefficient is 0.951 (not 1.0) and grants 3 Moon once per shot.
     // Sheep Support QTE Guang/Zhou coefficient is 3.428 (not 1.0) and grants 5 Moon once.
     let script = "options stop=victory crit=fixed seed=42;
-        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0 start_cycle=100;
-        zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        iroi char lvl=80/80 awakening=0 talent=8 start_energy=0 start_cycle=100;
+        zero char lvl=80/80 awakening=0 talent=8 start_energy=0;
         target hp=100000000 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0;
         active iroi;

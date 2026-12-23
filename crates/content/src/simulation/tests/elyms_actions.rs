@@ -8,7 +8,7 @@ use crate::simulation::tests::support::json_hits as hits;
 fn elyms_combat_start_skill1_then_power_e1_redirect_and_selective_cooldown_bypass() {
     let res = run_script(
         "options stop=victory iteration=1 crit=fixed;\n\
-         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=0 start_energy=100;\n\
+         elyms char lvl=80/80 awakening=0 talent=10 start_cycle=0 start_energy=100;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          if .elyms.res.connection != 0 || .elyms.power_e1.active != 0 || .elyms.power_e2.active != 0 { let fail = 1 / 0; }\n\
@@ -76,7 +76,7 @@ fn elyms_combat_start_skill1_then_power_e1_redirect_and_selective_cooldown_bypas
     // Optical Illusion consumed on Skill3 doubles DMG Ratio (+100% CoefModify vs 0 stacks).
     let no_stack = run_script(
         "options stop=victory iteration=1 crit=fixed;\n\
-         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
+         elyms char lvl=80/80 awakening=0 talent=10;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          wait(13);\n\
@@ -93,7 +93,7 @@ fn elyms_combat_start_skill1_then_power_e1_redirect_and_selective_cooldown_bypas
     let skill3_1_with_1_stack = res.report.hit_receipts[27].rounded_damage;
     let baseline_skill3 = run_script(
         "options stop=victory iteration=1 crit=fixed;\n\
-         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
+         elyms char lvl=80/80 awakening=0 talent=10;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms skill;\n\
@@ -121,7 +121,7 @@ fn elyms_combat_start_skill1_then_power_e1_redirect_and_selective_cooldown_bypas
 fn elyms_secondary_aim_plunge_riposte_and_qte_dispatch() {
     let aim_and_branch = run_script(
         "options stop=victory iteration=1 crit=fixed;\n\
-         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
+         elyms char lvl=80/80 awakening=0 talent=10;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms attack[hold=0.25];\n\
@@ -150,8 +150,8 @@ fn elyms_secondary_aim_plunge_riposte_and_qte_dispatch() {
     // Riposte + Plunge + QTE
     let secondary = run_script(
         "options stop=victory iteration=1 crit=fixed stamina_capacity=200 initial_stamina=200 stamina_use_efficiency%=1 stamina_recovery_rate=0;\n\
-         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100;\n\
-         akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100;\n\
+         elyms char lvl=80/80 awakening=0 talent=10 start_cycle=100;\n\
+         akane char lvl=80/80 awakening=0 talent=10 start_cycle=100;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms dash[critical=true];\n\
@@ -187,7 +187,7 @@ fn elyms_secondary_aim_plunge_riposte_and_qte_dispatch() {
 fn elyms_normal_four_jump_cancels_only_its_unissued_contacts() {
     let result = run_script(
         "options stop=victory iteration=1 crit=fixed;\n\
-         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
+         elyms char lvl=80/80 awakening=0 talent=10;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms attack:4;\n\
@@ -220,7 +220,7 @@ fn elyms_normal_four_jump_cancels_only_its_unissued_contacts() {
 #[test]
 fn elyms_perfect_evade_jump_and_burst_use_distinct_input_windows() {
     let source = "options stop=victory iteration=1 crit=fixed stamina_capacity=100 initial_stamina=100 stamina_use_efficiency%=1 stamina_recovery_rate=0;\n\
-        elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;\n\
+        elyms char lvl=80/80 awakening=0 talent=10 start_energy=100;\n\
         target hp=100000000 def=0 resist%=0;\n\
         active elyms;\n\
         elyms dash[back=true,critical=true];\n\
@@ -258,8 +258,8 @@ fn elyms_perfect_evade_jump_and_burst_use_distinct_input_windows() {
 fn elyms_switch_after_qte_uses_lock_end_and_projects_hitpause_once() {
     let result = run_script(
         "options stop=victory iteration=1 crit=fixed;\n\
-         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
-         skia char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100;\n\
+         elyms char lvl=80/80 awakening=0 talent=10;\n\
+         skia char lvl=80/80 awakening=0 talent=10 start_cycle=100;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active skia;\n\
          elyms swap;\n\
@@ -293,7 +293,7 @@ fn elyms_switch_after_qte_uses_lock_end_and_projects_hitpause_once() {
 fn elyms_redirect_jump_waits_for_cinematic_release() {
     let result = run_script(
         "options stop=victory iteration=1 crit=fixed;\n\
-         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10;\n\
+         elyms char lvl=80/80 awakening=0 talent=10;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms skill; elyms skill; elyms jump;\n",
@@ -314,10 +314,10 @@ fn elyms_ultra_aoe_vs_st_atkbase_followup_and_on_the_line_pause_resume() {
     // 1 target at Medium Connection -> ST UltraSkillB + AtkBase team buff + Follow-up + Remembrance pause/resume + Echoes on Hold.
     let st = run_script(
         "options stop=victory iteration=1 crit=fixed;\n\
-         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;\n\
+         elyms char lvl=80/80 awakening=0 talent=10 start_energy=100;\n\
          elyms add weapon=fork_elyms refine=1;\n\
          elyms add stats atk=500 atk%=0.5;\n\
-         haniel char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=0;\n\
+         haniel char lvl=80/80 awakening=0 talent=10 start_cycle=0;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms skill;\n\
@@ -408,8 +408,8 @@ fn elyms_ultra_aoe_vs_st_atkbase_followup_and_on_the_line_pause_resume() {
 
     // 2 living targets -> AoE UltraSkillA1/A2 and XieTongSkillA1
     let aoe_source = "options stop=victory iteration=1 crit=fixed;\n\
-         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy=100;\n\
-         haniel char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=0;\n\
+         elyms char lvl=80/80 awakening=0 talent=10 start_energy=100;\n\
+         haniel char lvl=80/80 awakening=0 talent=10 start_cycle=0;\n\
          target hp=100000000 def=0 resist%=0;\n\
          target hp=90000000 def=0 resist%=0;\n\
          active elyms;\n\
@@ -501,7 +501,7 @@ fn elyms_relay_node_observes_fractional_hit_gains_only_below_capacity() {
     for (start, ce, expected) in [(1_u64, 0, 8), (99, 0, 2), (99, 2, 1), (100, 0, 0)] {
         let result = run_completed_source(&format!(
             "options stop=victory crit=fixed;
-             elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_energy={start};
+             elyms char lvl=80/80 awakening=0 talent=10 start_energy={start};
              elyms add stats ce%={ce};
              target hp=100000000 def=0 resist%=0;
              active elyms;
@@ -539,8 +539,8 @@ fn elyms_relay_node_ignores_full_shinku_and_off_field_gains() {
     for (start, expected) in [(59, 1), (60, 0)] {
         let result = run_completed_source(&format!(
             "options stop=victory crit=fixed;
-             shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy={start};
-             elyms char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+             shinku char lvl=80/80 awakening=0 talent=1 start_energy={start};
+             elyms char lvl=80/80 awakening=0 talent=1 start_energy=0;
              target hp=100000000 def=0 resist%=0;
              active shinku;
              set shinku.res.menacing_gaze = 8;
@@ -569,8 +569,8 @@ fn elyms_relay_node_remora_cooperation() {
     // Remora Enhancement: Elyms + Akane trigger Remora -> Elyms schedules +7.5s delayed Remora which fires Akane Perfect Pitch without infinite recursion!
     let remora_res = PreparedSourceScenario::new(
         "options stop=victory iteration=1 crit=fixed;\n\
-         akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100 start_energy=0;\n\
-         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100 start_energy=0;\n\
+         akane char lvl=80/80 awakening=0 talent=10 start_cycle=100 start_energy=0;\n\
+         elyms char lvl=80/80 awakening=0 talent=10 start_cycle=100 start_energy=0;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms attack;\n\
@@ -621,8 +621,8 @@ fn elyms_passive2_awakenings_and_resonances_r3_r6() {
     // Compare A0 vs C6 R6 (`Skill1 -> Skill2 -> Skill3 (4 stacks + Skill3Extra) -> Q -> Remembrance`), checking A3/R3/A1/A2/A4/A5/A6/R6!
     let c6 = run_script(
         "options stop=victory iteration=1 crit=fixed;\n\
-         elyms char lvl=80/80 awakening=6 talent=10,10,10 qte=10 start_cycle=0 start_energy=100;\n\
-         haniel char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=0;\n\
+         elyms char lvl=80/80 awakening=6 talent=10 start_cycle=0 start_energy=100;\n\
+         haniel char lvl=80/80 awakening=0 talent=10 start_cycle=0;\n\
          target hp=100000000 def=1000 resist%=0.2;\n\
          active elyms;\n\
          if .elyms.res.cycle != 100 { let fail = 1 / 0; }\n\
@@ -676,7 +676,7 @@ fn elyms_passive2_awakenings_and_resonances_r3_r6() {
 fn elyms_a3_grants_stacks_on_skill3_without_resonance() {
     let result = run_script(
         "options stop=victory iteration=1 crit=fixed;\n\
-         elyms char lvl=80/80 awakening=[3] talent=10,10,10 qte=10;\n\
+         elyms char lvl=80/80 awakening=[3] talent=10;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          elyms skill;\n\
@@ -699,8 +699,8 @@ fn elyms_two_cycle_manual_oracle_and_dsl_queries() {
     // Use cross-element Akane (`LAKSHANA` -> `COSMOS` Remora) so `swap` admits Support QTE on both transitions.
     let oracle = run_script(
         "options stop=victory iteration=1 crit=fixed;\n\
-         elyms char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100 start_energy=100;\n\
-         akane char lvl=80/80 awakening=0 talent=10,10,10 qte=10 start_cycle=100;\n\
+         elyms char lvl=80/80 awakening=0 talent=10 start_cycle=100 start_energy=100;\n\
+         akane char lvl=80/80 awakening=0 talent=10 start_cycle=100;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          // Cycle 1: Weak -> Skill1 (PowerE1) -> Skill2 (Medium, 1 Optical Illusion) -> Attack x3 (PowerE2) -> Skill3 (Strong, consumes 1) -> Burst -> Swap out -> Swap in (QTE advances Weak -> Medium, +1 stack).\n\
@@ -753,9 +753,9 @@ fn redirected_skill1_loses_unissued_hits_and_power_when_elyms_is_defeated() {
     {
         let result = run_completed_source(&format!(
             "options stop=victory crit=fixed;
-            iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
-            elyms char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            haniel char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            iroi char lvl=80/80 awakening=0 talent=8 start_energy=100 start_moon=100;
+            elyms char lvl=80/80 awakening=0 talent=8;
+            haniel char lvl=80/80 awakening=0 talent=8;
             target hp=1000000000 def=0 resist%=0; {incoming}
             active iroi; iroi burst; wait_until(5); set iroi.res.cycle=0; elyms swap;
             wait_until(7); elyms skill; haniel swap; iroi swap;

@@ -26,7 +26,7 @@ fn program(options: &str, rotation: &str) -> PreparedSourceScenario {
         "wait(.duration);"
     };
     PreparedSourceScenario::new(
-        &format!("options duration=10 iteration=2 seed=42 crit=fixed {options}; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; {rotation} {tail}"),
+        &format!("options duration=10 iteration=2 seed=42 crit=fixed {options}; mint char lvl=80/80 awakening=0 talent=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; {rotation} {tail}"),
         Default::default(), &Default::default(),
     ).unwrap()
 }
@@ -131,7 +131,7 @@ fn live_observations_reconcile_damage_energy_actions_time_and_transactional_fail
 
 #[test]
 fn support_statistics_use_canonical_heals_actual_duration_and_zero_activity() {
-    let source = "options duration=10 iteration=2 seed=42 crit=fixed; iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=0.99; target hp=100000000 def=0 resist%=0; active iroi; iroi skill; wait(.duration);";
+    let source = "options duration=10 iteration=2 seed=42 crit=fixed; iroi char lvl=80/80 awakening=0 talent=1 start_hp%=0.99; target hp=100000000 def=0 resist%=0; active iroi; iroi skill; wait(.duration);";
     let program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
     let mut collector = Collector::new(program.export().request.clone(), 2).unwrap();
@@ -302,7 +302,7 @@ fn victory_uses_real_elapsed_duration_and_failed_runs_never_enter_statistics() {
 fn large_action_damage_means_reconcile_across_many_seeds() {
     let program = PreparedSourceScenario::new(
         "options stop=victory iteration=64000 seed=42 crit=fixed;
-         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+         mint char lvl=80/80 awakening=0 talent=1;
          mint add stats atk=600000000004;
          target hp=1000000000000 def=0 resist%=0; active mint; mint attack;",
         Default::default(),
@@ -464,7 +464,7 @@ fn streaming_offsets_retain_only_the_first_replay_and_attribute_support_and_arc(
 fn reaction_aggregation_across_trials_and_mono_element_exclusion() {
     let mono = PreparedSourceScenario::new(
         "options stop=victory iteration=2 seed=42 crit=fixed;
-         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+         mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
          target hp=100000000 def=0 resist%=0; active mint; wait(1);",
         Default::default(),
         &Default::default(),
@@ -481,8 +481,8 @@ fn reaction_aggregation_across_trials_and_mono_element_exclusion() {
 
     let dual = PreparedSourceScenario::new(
         "options stop=victory iteration=2 seed=42 crit=fixed;
-         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=0;
+         zero char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+         mint char lvl=80/80 awakening=0 talent=1 start_cycle=0;
          target hp=100000000 def=0 resist%=0; active zero; mint swap; wait(3);",
         Default::default(),
         &Default::default(),

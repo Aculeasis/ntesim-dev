@@ -3,7 +3,7 @@
 # Ultimate admission is at 1.3s; a Normal at 20.5s is inside the window, the next
 # begins at the exact 21.3s expiry, and the final one begins after expiry.
 options iteration=1 duration=23 crit=fixed;
-mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+mint char lvl=80/80 awakening=0 talent=8;
 mint add cartridge=lostradiance count=4;
 target hp=10000000 def=1080 resist%=0;
 active mint;

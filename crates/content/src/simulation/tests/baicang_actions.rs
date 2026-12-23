@@ -742,8 +742,8 @@ fn revived_baicang_starts_a_distinct_domain_before_the_previous_tick() {
     use crate::simulation::tests::support::switch;
     let mut req = crate::dsl::compiler::compile_scenario(
         "options duration=12 crit=fixed;
-        baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000 start_energy=120;
-        iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100 start_moon=100;
+        baicang char lvl=80/80 awakening=0 talent=1 start_hp=1000 start_energy=120;
+        iroi char lvl=80/80 awakening=0 talent=1 start_energy=100 start_moon=100;
         target hp=100000000 def=0 resist%=0;
         incoming baicang at=500ms damage=1000; incoming baicang at=510ms damage=1;
         active baicang;",

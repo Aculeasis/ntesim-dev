@@ -5,7 +5,7 @@ use crate::simulation::tests::support::run_source as run;
 #[test]
 fn source_set_menacing_gaze_preserves_passive_timing_and_feeds_the_next_hit() {
     let result = run("options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        shinku char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0; active shinku;
         set shinku.res.menacing_gaze = 7;
         if .shinku.menacing_gaze.active || .shinku.res.menacing_gaze!=7 {let fail=1/0;}
@@ -42,8 +42,8 @@ fn source_set_menacing_gaze_preserves_passive_timing_and_feeds_the_next_hit() {
 #[test]
 fn source_set_menacing_gaze_checks_presence_field_and_selected_awakenings() {
     let script = "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=[3,4] talent=1,1,1 qte=1;
-        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        shinku char lvl=80/80 awakening=[3,4] talent=1;
+        mint char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0; active mint;
         set shinku.res.menacing_gaze = 16;
         if .shinku.onfield || .shinku.res.menacing_gaze!=16 {let fail=1/0;}
@@ -83,7 +83,7 @@ fn source_set_menacing_gaze_checks_presence_field_and_selected_awakenings() {
         super::assert_native_replay(&result);
     }
 
-    let missing = "options stop=victory; mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+    let missing = "options stop=victory; mint char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0; active mint; set shinku.res.menacing_gaze = 0;";
     let errors = PreparedSourceScenario::new(missing, Default::default(), &Default::default())
         .err()
@@ -94,7 +94,7 @@ fn source_set_menacing_gaze_checks_presence_field_and_selected_awakenings() {
 #[test]
 fn source_zankou_live_permissions_and_readiness_drive_two_complete_legal_rotations() {
     let source="options stop=victory crit=random;
-        zankou char lvl=80/80 awakening=[4] talent=1,1,1 qte=1 start_energy=120;
+        zankou char lvl=80/80 awakening=[4] talent=1 start_energy=120;
         zankou add stats ce%=1;
         target hp=1000000000 def=0 resist%=0;active zankou;
         if !.zankou.bloodfeast.active || !.zankou.burst.ready {let assertion_failure=1/0;}
@@ -134,7 +134,7 @@ fn source_zankou_live_permissions_and_readiness_drive_two_complete_legal_rotatio
 
 #[test]
 fn source_zankou_free_finisher_queries_expire_on_the_same_real_microsecond_as_admission() {
-    let result=run("options stop=victory;zankou char lvl=80/80 awakening=[4] talent=1,1,1 qte=1 start_energy=120;target hp=100000000 def=0 resist%=0;active zankou;
+    let result=run("options stop=victory;zankou char lvl=80/80 awakening=[4] talent=1 start_energy=120;target hp=100000000 def=0 resist%=0;active zankou;
         zankou burst;let end=.time+.zankou.mods.free_inferno;
         if end!=5 {let assertion_failure=1/0;}
         wait(end-.time-0.000001);
@@ -232,7 +232,7 @@ fn source_chaos_native_periods_preserve_paid_verdicts_across_form_expiry() {
 #[test]
 fn source_blackbird_selects_transformed_plunge_skill_and_finisher_over_two_cycles() {
     let result = run("options stop=victory crit=random;
-        blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+        blackbird char lvl=80/80 awakening=0 talent=8 start_energy=100;
         blackbird add weapon=fork_twinbirds refine=1;
         blackbird add stats ce%=1.1;
         target hp=100000000 def=0 resist%=0; active blackbird;
@@ -342,8 +342,8 @@ fn source_blackbird_selects_transformed_plunge_skill_and_finisher_over_two_cycle
 #[test]
 fn source_shinku_crimson_refreshes_and_expires_across_two_continuing_cycles() {
     let result = run("options stop=victory crit=random;
-        shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=60;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        shinku char lvl=80/80 awakening=0 talent=1 start_energy=60;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active shinku;
         if .shinku.surging_crimson.active || .shinku.mods.surging_crimson {let assertion_failure=1/0;}
         let burst_start=.time;
@@ -379,7 +379,7 @@ fn source_shinku_skill_to_normal_uses_the_montage_for_each_stance() {
 
     let expected = [[842_716, 299_995], [766_776, 383_513]];
     let result = run("options stop=victory crit=fixed;
-            shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=60;
+            shinku char lvl=80/80 awakening=0 talent=1 start_energy=60;
             target hp=100000000 def=0 resist%=0 boss=true; active shinku;
             shinku skill, attack:2;
             shinku burst;
@@ -437,8 +437,8 @@ fn source_shinku_return_keeps_the_skill_normal_gate_only_in_the_same_stance() {
     ] {
         let result = run(&format!(
             "options stop=victory crit=fixed;
-            shinku char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=60;
-            mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            shinku char lvl=80/80 awakening=0 talent=8 start_energy=60;
+            mint char lvl=80/80 awakening=0 talent=8;
             target hp=100000000 def=0 resist%=0; active shinku;
             {setup} shinku skill; mint swap; wait(900ms); shinku attack;"
         ));
@@ -461,8 +461,8 @@ fn source_shinku_judgment_direct_swap_waits_for_the_switch_fallback() {
     use crate::simulation::GameActionCommand;
 
     let result = run("options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60;
-        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        shinku char lvl=80/80 awakening=[] talent=1 start_energy=60;
+        mint char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0; active shinku;
         set shinku.res.menacing_gaze = 8;
         shinku burst; shinku skill;
@@ -495,7 +495,7 @@ fn source_shinku_judgment_direct_swap_waits_for_the_switch_fallback() {
 #[test]
 fn source_shinku_queries_preserve_rng_and_unknown_names_diagnose_at_the_source() {
     let prefix = "options stop=victory crit=random;
-        shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=60;
+        shinku char lvl=80/80 awakening=0 talent=1 start_energy=60;
         target hp=100000000 def=0 resist%=0; active shinku;";
     let baseline = run(&format!("{prefix} shinku burst; shinku attack:5;"));
     let observed = run(&format!(
@@ -534,8 +534,8 @@ fn source_shinku_queries_preserve_rng_and_unknown_names_diagnose_at_the_source()
 #[test]
 fn source_skia_gnaw_observes_actual_entry_and_clears_on_field_exit() {
     let result = run("options stop=victory crit=random;
-        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        skia char lvl=80/80 awakening=0 talent=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active skia;
         if .skia.gnaw.active || .skia.mods.gnaw {let assertion_failure=1/0;}
         for let i=0; i<2; i=i+1 {
@@ -568,9 +568,9 @@ fn source_skia_gnaw_observes_actual_entry_and_clears_on_field_exit() {
 #[test]
 fn source_zankou_kindling_is_generated_by_qualified_switch_and_spent_by_burst() {
     let result = run("options stop=victory crit=random;
-        zankou char lvl=80/80 awakening=[2] talent=1,1,1 qte=1 start_energy=120;
+        zankou char lvl=80/80 awakening=[2] talent=1 start_energy=120;
         zankou add stats ce%=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
         target hp=100000000 def=0 resist%=0; active zankou;
         if .zankou.res.kindling || .zankou.hunt.active || .zankou.mods.scorch_enhancement
             || .zankou.scorch_enhancement.active {let assertion_failure=1/0;}
@@ -597,7 +597,7 @@ fn source_mint_riposte_guard_reads_its_native_cooldown_reset_gate() {
     let result = run(
         "options stop=victory crit=random stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=20;
-        mint char lvl=80/80 awakening=1 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=1 talent=1;
         target hp=100000000 def=0 resist%=0; active mint;
         if .mint.mods.riposte_guard || .mint.riposte_guard.active {let assertion_failure=1/0;}
         repeat 2 {
@@ -629,7 +629,7 @@ fn source_mint_riposte_guard_reads_its_native_cooldown_reset_gate() {
 #[test]
 fn source_skia_natural_gnaw_expiry_uses_the_actual_grant_deadline() {
     let result = run("options stop=victory crit=random;
-        skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        skia char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active skia;
         skia skill;
         wait_until(6.048983);
@@ -659,8 +659,8 @@ fn source_owner_defeat_clears_shinku_and_skia_timed_states_immediately() {
     ] {
         let result = run(&format!(
             "options stop=victory crit=random;
-            {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {start_param};
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            {owner} char lvl=80/80 awakening=0 talent=1 {start_param};
+            mint char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=0 resist%=0; active {owner};
             incoming {owner} at=4 damage=100000000;
             {action}
@@ -681,8 +681,8 @@ fn source_owner_defeat_clears_shinku_and_skia_timed_states_immediately() {
 #[test]
 fn source_zankou_scorch_kill_exposes_the_native_r6_interval_and_kindling() {
     let result = run("options stop=victory crit=random;
-        zankou char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
-        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        zankou char lvl=80/80 awakening=6 talent=1;
+        lacrimosa char lvl=80/80 awakening=0 talent=1;
         target hp=2000 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0; active zankou;
         lacrimosa swap;
@@ -707,7 +707,7 @@ fn source_zankou_scorch_kill_exposes_the_native_r6_interval_and_kindling() {
 #[test]
 fn source_zankou_missed_free_inferno_discards_uncaptured_kindling_at_expiry() {
     let result = run("options stop=victory crit=fixed;
-        zankou char lvl=80/80 awakening=[2] talent=1,1,1 qte=1 start_energy=120 start_kindling=1;
+        zankou char lvl=80/80 awakening=[2] talent=1 start_energy=120 start_kindling=1;
         target hp=100000000 def=0 resist%=0; active zankou;
         zankou skill; wait(4); zankou skill; zankou burst;
         if !.zankou.free_inferno.active || .zankou.res.kindling!=1 {let assertion_failure=1/0;}
@@ -726,8 +726,8 @@ fn source_zankou_missed_free_inferno_discards_uncaptured_kindling_at_expiry() {
 #[test]
 fn source_zankou_r6_refreshes_on_a_second_scorched_target_defeat_without_extra_kindling() {
     let result=run("options stop=victory crit=fixed;
-        zankou char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
-        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        zankou char lvl=80/80 awakening=6 talent=1;
+        lacrimosa char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0;target hp=5000 def=0 resist%=0;target hp=20000 def=0 resist%=0;
         active zankou;lacrimosa swap;zankou skill;zankou attack;wait_until(6);
         let end=.time+.zankou.mods.scorch_enhancement;
@@ -765,7 +765,7 @@ fn source_zankou_r6_refreshes_on_a_second_scorched_target_defeat_without_extra_k
 #[test]
 fn shinku_tidal_assault_checks_stance_at_each_contact() {
     let source = "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60;
+        shinku char lvl=80/80 awakening=[] talent=1 start_energy=60;
         target hp=100000000 def=0 resist%=0; active shinku;
         shinku burst; wait(.shinku.mods.surging_crimson-REMAINING); shinku attack;";
     let damages = |remaining: &str| {

@@ -14,8 +14,8 @@ fn playback_time(report: &GameScenarioReport) -> u64 {
 fn nanally_finishes_during_hotori_setup_and_replays_without_off_field_authority() {
     let result = run_completed_source(
         "options stop=victory crit=fixed swap_delay=200ms;
-        hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-        nanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        hotori char lvl=80/80 awakening=0 talent=8;
+        nanally char lvl=80/80 awakening=0 talent=8;
         target hp=1000000000 def=1080 resist%=0.2;
         active hotori;
         hotori skill; nanally swap; nanally skill;
@@ -52,8 +52,8 @@ fn jiuyuan_replay_keeps_contact_pauses_after_the_owner_starts_another_action() {
     for followup in ["delay(900ms);", "jiuyuan attack;"] {
         let result = run_completed_source(&format!(
             "options stop=victory crit=fixed;
-            hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            jiuyuan char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            hotori char lvl=80/80 awakening=0 talent=8;
+            jiuyuan char lvl=80/80 awakening=0 talent=8;
             target hp=1000000000 def=0 resist%=0; active hotori;
             hotori skill; wait_until(2); jiuyuan skill; {followup}
             hotori swap; wait(27); hotori burst; wait(20);"
@@ -89,8 +89,8 @@ fn jiuyuan_replay_keeps_contact_pauses_after_the_owner_starts_another_action() {
 fn iroi_replay_keeps_its_finite_contacts_during_active_stop() {
     let result = run_completed_source(
         "options stop=victory crit=fixed;
-        hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        hotori char lvl=80/80 awakening=0 talent=8;
+        iroi char lvl=80/80 awakening=0 talent=8;
         target hp=1000000000 def=0 resist%=0; active hotori;
         hotori skill; wait_until(2); iroi skill; delay(900ms); hotori swap;
         wait(27); hotori burst; wait(20);",
@@ -121,8 +121,8 @@ fn elyms_replays_the_recorded_redirect_with_live_optical_illusion() {
     ] {
         let result = run_completed_source(&format!(
             "options duration=84 crit=fixed;
-            hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            elyms char lvl=80/80 awakening={awakening} talent=8,8,8 qte=8;
+            hotori char lvl=80/80 awakening=0 talent=8;
+            elyms char lvl=80/80 awakening={awakening} talent=8;
             target hp=1000000000 def=0 resist%=0; active elyms;
             elyms skill; {setup}
             hotori swap; hotori skill; delay(900ms); elyms swap; elyms skill;
@@ -173,8 +173,8 @@ fn akane_replays_the_synced_variant_and_target_without_a_second_payment() {
     ] {
         let result = run_completed_source(&format!(
             "options duration=85 crit=fixed;
-            hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            akane char lvl=80/80 awakening=6 talent=8,8,8 qte=8 start_string_energy=30;
+            hotori char lvl=80/80 awakening=0 talent=8;
+            akane char lvl=80/80 awakening=6 talent=8 start_string_energy=30;
             target hp=1000000000 def=0 resist%=0; target hp=1000000000 def=0 resist%=0;
             active akane; akane skill[{input}]; wait_until(2.5);
             hotori swap; hotori skill; delay(900ms); akane swap; akane skill[target=t0]; akane attack;
@@ -228,9 +228,9 @@ fn blackbird_replays_evolved_actions_after_the_original_permission_or_form_ends(
     ] {
         let result = run_completed_source(&format!(
             "options duration=105 crit=fixed;
-            hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
-            lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
+            hotori char lvl=80/80 awakening=0 talent=8;
+            blackbird char lvl=80/80 awakening=0 talent=8 start_energy=100;
+            lacrimosa char lvl=80/80 awakening=0 talent=8 start_cycle=100;
             target hp=1000000000 def=0 resist%=0; active blackbird;
             blackbird burst; {setup} hotori swap; hotori skill; {recorded}
             hotori swap; wait(18); hotori burst; wait(16); {follow_up} wait(110);"

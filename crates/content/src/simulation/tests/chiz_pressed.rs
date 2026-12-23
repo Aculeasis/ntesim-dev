@@ -32,8 +32,8 @@ fn chiz_early_return_keeps_contact_pauses_and_input_gates_but_restarts_at_no_gra
     ] {
         let run = super::support::run_completed_source(&format!(
             "options stop=victory crit=fixed;
-            chiz char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            elyms char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            chiz char lvl=80/80 awakening=0 talent=8;
+            elyms char lvl=80/80 awakening=0 talent=8;
             target hp=100000000 def=0 resist%=0; active chiz;
             chiz skill; elyms swap; delay(900ms); chiz {input}; wait(2s);"
         ));

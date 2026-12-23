@@ -18,7 +18,7 @@ fn butterfly_native_refinements_replace_attachment_bonus_across_two_continuing_b
         for empowered in [false, true] {
             let mut source = SOURCE.replace("refine=1", &format!("refine={tier}"));
             if empowered {
-                source = source.replace("awakening=0 talent=1,1,1", "awakening=[2] talent=8,1,1");
+                source = source.replace("awakening=0 talent=1", "awakening=[2] talent=8,1,1,1");
             }
             let mut req = super::support::live_source_request(&source);
             let actor = &mut req.actors[0];
@@ -157,8 +157,8 @@ fn butterfly_rejected_and_foreign_ultimates_cannot_open_the_attachment_window() 
 
     let foreign = SOURCE
         .replace(
-            "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;",
-            "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;",
+            "mint char lvl=80/80 awakening=0 talent=1;",
+            "mint char lvl=80/80 awakening=0 talent=1 start_energy=100;",
         )
         .replacen(
             "wait_until(2); jiuyuan burst;",

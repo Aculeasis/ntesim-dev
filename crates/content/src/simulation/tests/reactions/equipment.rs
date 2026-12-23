@@ -35,9 +35,9 @@ fn cycle_stacks_follow_the_living_damage_owner_and_count_each_recipient() {
             };
             let result = run_source(&format!(
                 "options duration={tick}us crit=fixed;
-                {outgoing} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-                {incoming} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-                skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+                {outgoing} char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+                {incoming} char lvl=80/80 awakening=0 talent=1;
+                skia char lvl=80/80 awakening=0 talent=1;
                 {winner} add stats ci=600; skia add cartridge={set} count=4;
                 target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
                 {damage} active {outgoing}; {incoming} swap; wait(4);"
@@ -72,8 +72,8 @@ fn cycle_stacks_follow_the_living_damage_owner_and_count_each_recipient() {
 fn hexed_copy_grants_a_stack_for_its_inherited_element() {
     let result = run_source(
         "options duration=2 crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        sakiri char lvl=80/80 awakening=0 talent=1;
         mint add cartridge=crimsontwinbutterflies count=4;
         target hp=100000000 def=1080 resist%=0.2; active mint; sakiri swap; wait(3);",
     );
@@ -95,9 +95,9 @@ fn hexed_copy_grants_a_stack_for_its_inherited_element() {
 fn scorch_loses_team_crit_damage_between_ticks_without_reapplication() {
     let result = run_completed_source(
         "options duration=3.3 crit=fixed;
-        exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        elyms char lvl=80/80 awakening=[4] talent=1,1,1 qte=1;
+        exe char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        sakiri char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        elyms char lvl=80/80 awakening=[4] talent=1;
         exe add weapon=fork_exe lvl=80/80 refine=1; exe add stats ci=600;
         target hp=100000000 def=0 resist%=0; incoming elyms at=2.7 damage=10000000;
         active exe; sakiri swap; wait(4);",
@@ -128,10 +128,10 @@ fn scorch_loses_team_crit_damage_between_ticks_without_reapplication() {
 fn replacement_scorch_uses_the_new_owners_team_bonus() {
     let result = run_completed_source(
         "options duration=3 crit=fixed;
-        adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        blackbird char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
+        adler char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        lacrimosa char lvl=80/80 awakening=0 talent=1;
+        zankou char lvl=80/80 awakening=0 talent=1;
+        blackbird char lvl=80/80 awakening=6 talent=1;
         target hp=100000000 def=1080 resist%=0;
         active adler; adler skill; lacrimosa swap; wait(4);",
     );
@@ -200,8 +200,8 @@ fn off_field_reactions_use_the_damage_owners_weapon_and_shared_world_cooldown() 
         // With seed 42 the third Scorch tick is Adler's first critical hit.
         let result = run_completed_source(&format!(
             "options duration={tick}us crit=random seed=42;
-            {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-            {partner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            {owner} char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+            {partner} char lvl=80/80 awakening=0 talent=1;
             {owner} add stats ci=600; {owner} add weapon=fork_{arc} refine=1;
             target hp=100000000 def=0 resist%=0 original_atk=1000;
             active {owner}; {partner} swap; wait(6);"
@@ -249,8 +249,8 @@ fn off_field_reactions_extend_only_a_live_broken_generation_once() {
     ] {
         let result = run_completed_source(&format!(
             "options duration=11 crit=fixed;
-            lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-            {partner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            lacrimosa char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+            {partner} char lvl=80/80 awakening=0 talent=1;
             lacrimosa add weapon=fork_rose refine=1; lacrimosa add stats ci=600;
             target hp=100000000 def={defense} resist%=0 break_gauge=30 max_break_gauge=30 broken_duration={duration};
             active lacrimosa; set target.t0.break_gauge=0; {partner} swap; {repeat} wait(12);"

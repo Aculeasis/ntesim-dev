@@ -4,8 +4,8 @@ use crate::simulation::PreparedSourceScenario;
 fn source(actions: &str) -> String {
     format!(
         "# 🧪\noptions duration=4 crit=random seed=42;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
+        zero char lvl=80/80 awakening=0 talent=1 start_energy=0;
         target hp=100000000 def=1080 resist%=0.2;
         target hp=100000000 def=1080 resist%=0.2
             break_gauge=30 max_break_gauge=30 broken_duration=1;
@@ -154,7 +154,7 @@ fn source_break_validates_unvisited_targets_profiles_and_exact_scalars_with_utf1
 fn source_break_external_input_uses_ordinary_recovery_and_preserves_native_rng() {
     let text = source("blackbird attack; set target.t1.break_gauge = 29.5; wait(4);").replace(
         "active mint;",
-        "blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1; active blackbird;",
+        "blackbird char lvl=80/80 awakening=0 talent=1; active blackbird;",
     );
     let result = run(&text);
     assert!(result.report.success, "{:?}", result.diagnostic);

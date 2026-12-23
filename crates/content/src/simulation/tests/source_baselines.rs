@@ -350,7 +350,7 @@ fn source_build_access_reaches_every_weapon_refinement_and_set_threshold() {
         for refinement in 1..=5 {
             let source = format!(
                 "options stop=victory crit=random;
-                {} char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+                {} char lvl=80/80 awakening=0 talent=8;
                 {} add weapon={} refine={refinement}{fons};
                 target hp=100000000 def=1080 resist%=0.2; active {}; {} attack;",
                 owner.slug,
@@ -387,7 +387,7 @@ fn source_build_access_reaches_every_weapon_refinement_and_set_threshold() {
         for count in [2, 4] {
             let source = format!(
                 "options stop=victory crit=random;
-                mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+                mint char lvl=80/80 awakening=0 talent=8;
                 mint add weapon=fork_appliance refine=1;
                 mint add cartridge={} count={count};
                 target hp=100000000 def=1080 resist%=0.2; active mint; mint skill, attack;",

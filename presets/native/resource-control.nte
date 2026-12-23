@@ -1,9 +1,9 @@
 # Initial owner accounts remain independent of energy and Cycle.
 options duration=33 iteration=1 seed=42 stamina_capacity=40 initial_stamina=30 stamina_use_efficiency%=1 stamina_recovery_rate=5;
-jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_bullets=4 start_energy=0;
-daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_resonance=2;
-lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+jiuyuan char lvl=80/80 awakening=0 talent=1 start_bullets=4 start_energy=0;
+daffodil char lvl=80/80 awakening=0 talent=1 start_resonance=2;
+lacrimosa char lvl=80/80 awakening=0 talent=1;
+nanally char lvl=80/80 awakening=0 talent=1;
 target hp=100000000 def=0 resist%=0;
 active jiuyuan;
 if .nanally.authority.active || .nanally.underboss.active

@@ -1,15 +1,15 @@
 use super::*;
 
 fn run(rotation: &str) -> SourceScenarioReport {
-    run_with_build("awakening=0 talent=1,1,1", rotation)
+    run_with_build("awakening=0 talent=1", rotation)
 }
 
 fn run_with_build(build: &str, rotation: &str) -> SourceScenarioReport {
     PreparedSourceScenario::new(
         &format!(
             "options stop=victory iteration=1 crit=fixed;
-            hotori char lvl=80/80 {build} qte=1 start_energy=120;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            hotori char lvl=80/80 {build} start_energy=120;
+            mint char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=0 resist%=0; active hotori; {rotation}"
         ),
         Default::default(),
@@ -132,12 +132,21 @@ fn source_hotori_adjacent_plunge_uses_ordinary_recovery_in_both_modes() {
 fn source_hotori_katana_uses_effective_burst_talent_until_the_finisher() {
     // Rates in thousandths for held N1, both N2 contacts, B4 finisher and ordinary N1.
     for (build, expected) in [
-        ("awakening=[6] talent=8,8,10", [762, 468, 1273, 11994, 343]),
-        ("awakening=[6] talent=9,8,10", [762, 468, 1273, 11994, 370]),
-        ("awakening=[6] talent=8,9,10", [762, 468, 1273, 11994, 343]),
-        ("awakening=[6] talent=8,8,9", [705, 433, 1179, 11106, 343]),
         (
-            "awakening=[1,2,6] talent=8,8,9",
+            "awakening=[6] talent=8,8,10,1",
+            [762, 468, 1273, 11994, 343],
+        ),
+        (
+            "awakening=[6] talent=9,8,10,1",
+            [762, 468, 1273, 11994, 370],
+        ),
+        (
+            "awakening=[6] talent=8,9,10,1",
+            [762, 468, 1273, 11994, 343],
+        ),
+        ("awakening=[6] talent=8,8,9,1", [705, 433, 1179, 11106, 343]),
+        (
+            "awakening=[1,2,6] talent=8,8,9,1",
             [762, 468, 1273, 11994, 370],
         ),
     ] {
@@ -370,8 +379,8 @@ fn source_hotori_buds_preserve_their_owner_pause_policy_and_restored_lifetimes()
     for level in [30, 80] {
         let source = format!(
             "options duration=30 iteration=1 crit=fixed;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-            hotori char lvl={level}/{level} awakening=0 talent=1,1,1 qte=1 start_energy=120;
+            mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+            hotori char lvl={level}/{level} awakening=0 talent=1 start_energy=120;
             target hp=100000000 def=0 resist%=0; active mint;
             hotori swap; hotori burst; wait(45);"
         );
@@ -413,8 +422,8 @@ fn source_hotori_buds_preserve_their_owner_pause_policy_and_restored_lifetimes()
 fn source_hotori_b2_allows_mirror_image_to_start_during_time_stop() {
     let result = super::support::run_source(
         "options duration=30 seed=42;
-         hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
-         iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+         hotori char lvl=80/80 awakening=0 talent=8 start_cycle=100;
+         iroi char lvl=80/80 awakening=0 talent=8;
          target lvl=80 hp=100000000 resist%=0.2; active hotori;
          iroi swap; hotori burst; wait(40);",
     );
@@ -439,8 +448,8 @@ fn source_hotori_b2_allows_mirror_image_to_start_during_time_stop() {
 #[test]
 fn source_hotori_object_lifetime_pauses_in_setup_and_progresses_in_active_stop() {
     let source = "options stop=victory iteration=1 crit=fixed;
-        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        haniel char lvl=80/80 awakening=0 talent=1;
+        hotori char lvl=80/80 awakening=0 talent=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; active haniel;
         haniel skill; let speaker_remaining=.haniel.mods.hootie;
         hotori burst;
@@ -465,8 +474,8 @@ fn source_hotori_time_stop_preserves_hootie_while_ace_suspends_its_lifetime() {
         "haniel burst; haniel skill; let remaining=8;",
     ] {
         let source = "options stop=victory iteration=1 crit=fixed;
-        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        haniel char lvl=80/80 awakening=0 talent=1 start_energy=120;
+        hotori char lvl=80/80 awakening=0 talent=1 start_energy=120;
         target hp=1000000000 def=0 resist%=0; active haniel;
         SETUP hotori burst; wait(10);
         if !.haniel.paranormal_ace.active || .haniel.mods.hootie!=.haniel.mods.paranormal_ace+remaining

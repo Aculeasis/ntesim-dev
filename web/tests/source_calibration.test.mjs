@@ -57,22 +57,22 @@ const sources = baselines.map((fixture) => [
 sources.push([
   'early victory',
   `options duration=10 stop=victory crit=fixed;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+mint char lvl=80/80 awakening=0 talent=1;
 target hp=1 def=0 resist%=0; active mint; mint attack;`,
 ]);
 sources.push([
   'local, ordinary and swap delays retain resolved press times',
   `options stop=victory crit=fixed input_delay=5ms swap_delay=30ms;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+mint char lvl=80/80 awakening=0 talent=1;
+zero char lvl=80/80 awakening=0 talent=1;
 target hp=100000000 def=0 resist%=0; active mint;
 mint attack; delay(20000us); zero attack:2;`,
 ]);
 sources.push([
   'victory ends at the final swap with periodic damage pending',
   `options stop=victory crit=fixed;
-jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+jiuyuan char lvl=80/80 awakening=0 talent=1;
+mint char lvl=80/80 awakening=0 talent=1;
 target hp=100000000 def=0 resist%=0; active jiuyuan; jiuyuan skill; wait(0); mint swap;`,
 ]);
 for (const [fixture, original] of sources) {
@@ -161,7 +161,7 @@ for (const [fixture, original] of sources) {
 
 test('Native exact exports, CSV, replay, comparisons and rejected source trials cross the Worker', async () => {
   const source = `options stop=victory iteration=2 seed=42 crit=random;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
 target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);`;
   const bare = engine.compileSource(source).compiled;
   const equipped = engine.compileSource(

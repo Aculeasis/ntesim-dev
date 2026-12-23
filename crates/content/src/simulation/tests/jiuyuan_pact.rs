@@ -109,8 +109,8 @@ fn jiuyuan_pistil_owner_selects_only_the_new_pacts_periodic_level() {
     ] {
         let source = format!(
             "options stop=victory crit=fixed;
-             zero char lvl=80/80 start_cycle=100 awakening=0 talent=1,1,1 qte=1;
-             jiuyuan char lvl=80/80 start_cycle=100 talent=9,1,1 qte=1 awakening={awakening};
+             zero char lvl=80/80 start_cycle=100 awakening=0 talent=1;
+             jiuyuan char lvl=80/80 start_cycle=100 talent=9,1,1,1 awakening={awakening};
              {owner} add stats ci=120;
              target hp=100000000 def=0 resist%=0 boss=false;
              active {owner}; {rotation} wait_until(36);"
@@ -154,8 +154,8 @@ fn jiuyuan_pistil_owner_selects_only_the_new_pacts_periodic_level() {
 #[test]
 fn jiuyuan_pact_keeps_its_tick_phase_and_maturity_during_an_ally_cinematic() {
     let source = "options stop=victory crit=fixed;
-        jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        jiuyuan char lvl=80/80 awakening=0 talent=1;
+        haniel char lvl=80/80 awakening=0 talent=1 start_energy=120;
         target hp=100000000 def=0 resist%=0 boss=false;
         active jiuyuan; jiuyuan skill; wait_until(4); haniel swap; haniel burst; wait_until(39);";
     let result = crate::simulation::PreparedSourceScenario::new(
@@ -205,7 +205,7 @@ fn jiuyuan_only_the_skill_opener_can_plant_a_new_pact() {
     let run = |recast| {
         let result = super::support::run_completed_source(&format!(
             "options duration=35 crit=fixed;
-             jiuyuan char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
+             jiuyuan char lvl=80/80 awakening=6 talent=1;
              target hp=1000000000 def=0 resist%=0.2;
              active jiuyuan; jiuyuan skill; wait_until({recast}us); jiuyuan skill;
              wait_until(33); jiuyuan attack; wait_until(35);"
@@ -245,7 +245,7 @@ fn jiuyuan_defeat_drops_only_the_dead_targets_pact_even_on_the_opener() {
     for hp in [1, 1500, 3000] {
         let result = super::support::run_completed_source(&format!(
             "options duration=4 crit=fixed;
-             jiuyuan char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
+             jiuyuan char lvl=80/80 awakening=6 talent=1;
              target hp={hp} def=0 resist%=0; target hp=1000000000 def=0 resist%=0;
              active jiuyuan; jiuyuan skill; wait_until(4);"
         ));
@@ -316,7 +316,7 @@ fn jiuyuan_burst_settlements_share_final_timing_and_apply_a3_a4_per_recipient() 
         .next()
         .unwrap()
         .replace("awakening=0", "awakening=[2,3,4]")
-        .replace("qte=1;", "qte=1 start_energy=100;")
+        .replace("talent=1;", "talent=1 start_energy=100;")
         .replace(
             "resist%=0;",
             "resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=3;",
@@ -409,8 +409,8 @@ fn jiuyuan_burst_settlements_share_final_timing_and_apply_a3_a4_per_recipient() 
 fn jiuyuan_qualified_support_grants_native_charge_break_and_ammunition() {
     let source = "
         options stop=victory crit=fixed;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100 start_energy=0;
-        jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_bullets=5 start_energy=0;
+        zero char lvl=80/80 awakening=0 talent=1 start_cycle=100 start_energy=0;
+        jiuyuan char lvl=80/80 awakening=0 talent=1 start_bullets=5 start_energy=0;
         target hp=100000000 def=0 resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=3;
         active zero; jiuyuan swap; wait_until(2);
         if .jiuyuan.res.bullets!=6 {let assertion_failure=1/0;}";

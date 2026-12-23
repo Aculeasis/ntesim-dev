@@ -284,8 +284,8 @@ fn adler_defeat_ends_the_train_even_when_iroi_revives_him_before_the_next_tick()
     for (death, expected) in [(2_663_511, 1), (2_663_512, 1), (2_663_513, 2)] {
         let result = super::support::run_completed_source(&format!(
             "options stop=victory crit=fixed;
-             adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-             iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100 start_moon=100;
+             adler char lvl=80/80 awakening=0 talent=8;
+             iroi char lvl=80/80 awakening=0 talent=8 start_energy=100 start_moon=100;
              target hp=1000000000 def=0 resist%=0;
              active adler; incoming adler at={death}us damage=1000000;
              adler skill; wait_until(2); iroi swap; iroi burst; wait(1);

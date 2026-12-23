@@ -9,7 +9,7 @@ fn compile(
     )
 }
 
-const MINIMAL: &str = "options duration=20; mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8; target hp=100000 def=0 resist%=0; active mint;";
+const MINIMAL: &str = "options duration=20; mint char lvl=80/80 awakening=0 talent=8; target hp=100000 def=0 resist%=0; active mint;";
 
 #[test]
 fn configuration_compiles_builds_through_the_shared_native_projector() {
@@ -26,8 +26,8 @@ fn configuration_compiles_builds_through_the_shared_native_projector() {
 #[test]
 fn exact_starting_hp_and_repeated_stats_use_final_projected_max_hp() {
     let source = MINIMAL.replace(
-        "talent=8,8,8",
-        "talent=8,8,8 +params=[start_hp%=0.3-0.2,start_energy=0]",
+        "talent=8",
+        "talent=8 +params=[start_hp%=0.3-0.2,start_energy=0]",
     );
     let source = source.replace(
         "target hp=",
@@ -51,10 +51,11 @@ fn exact_starting_hp_and_repeated_stats_use_final_projected_max_hp() {
 fn configuration_constants_are_evaluated_before_their_consuming_declarations() {
     let source = MINIMAL
         .replace("mint char", "const n=4; mint char")
-        .replace("talent=8,8,8", "talent=n*2,n*2,n*2")
+        .replace("talent=8", "talent=n*2")
         .replace("target hp=100000", "target hp=n*25000");
     let config = compile(&source).unwrap();
     assert_eq!(config.actors[0].actor.talent_levels, Some([8, 8, 8]));
+    assert_eq!(config.actors[0].actor.purchased_qte_level, Some(8));
     assert_eq!(config.targets[0].hp_current, 100_000);
     assert!(config.constants.0.contains_key("n"));
 }
@@ -95,11 +96,8 @@ fn illegal_build_inputs_fail_at_their_owning_declaration() {
         "start_hp=10,start_hp%=0.5",
     ] {
         assert!(
-            compile(&MINIMAL.replace(
-                "talent=8,8,8",
-                &format!("talent=8,8,8 +params=[{parameters}]")
-            ))
-            .is_err(),
+            compile(&MINIMAL.replace("talent=8", &format!("talent=8 +params=[{parameters}]")))
+                .is_err(),
             "{parameters}"
         );
     }

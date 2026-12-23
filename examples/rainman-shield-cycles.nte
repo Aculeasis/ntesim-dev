@@ -1,7 +1,7 @@
 options iteration=1 duration=72 crit=fixed;
-adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=0.51;
+adler char lvl=80/80 awakening=0 talent=1 start_hp%=0.51;
 adler add weapon=fork_yuren refine=1;
-iroi char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+iroi char lvl=80/80 awakening=0 talent=1;
 iroi add stats atk=1000;
 target hp=100000000 def=0 resist%=0;
 

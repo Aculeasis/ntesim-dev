@@ -9,7 +9,7 @@ use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 
 const BASE_SCENARIO: &str = "\
 options duration=1 seed=42;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+mint char lvl=80/80 awakening=0 talent=1;
 mint add weapon=fork_lingganzhongjiezhe refine=1;
 target hp=10000000 def=0 resist%=0;
 active mint;
@@ -155,7 +155,7 @@ fn source_descriptor_cache_is_independent_of_sampled_incoming_count() {
 #[test]
 fn reseeded_hurt_respects_preloaded_scenario_events() {
     let source = "options duration=1 seed=44;
-        chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        chaos char lvl=80/80 awakening=0 talent=1;
         chaos add weapon=fork_bittercake refine=1;
         target hp=10000000 def=0 resist%=0; active chaos;
         interrupt chaos at=500ms;
@@ -198,9 +198,9 @@ fn periodic_hurt_with_fixed_interval_and_amount_delivers_to_active_actor() {
 fn periodic_hurt_delivery_time_active_actor_resolves_across_switches() {
     let source = "\
 options duration=2 seed=42;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+mint char lvl=80/80 awakening=0 talent=1;
 mint add weapon=fork_lingganzhongjiezhe refine=1;
-sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+sakiri char lvl=80/80 awakening=0 talent=1;
 sakiri add weapon=fork_mofeikesi refine=1;
 target hp=10000000 def=0 resist%=0;
 active mint;
@@ -239,7 +239,7 @@ wait_until(2);
 fn periodic_hurt_with_ranges_draws_seeded_uniform_and_replays_consistently() {
     let source = "\
 options duration=2 seed=42;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+mint char lvl=80/80 awakening=0 talent=1;
 mint add weapon=fork_lingganzhongjiezhe refine=1;
 target hp=10000000 def=0 resist%=0;
 active mint;
@@ -276,7 +276,7 @@ wait(2);
 fn dummy_attack_start_and_proximity_trigger_hathor_gaze() {
     let source = "\
 options duration=2 seed=42;
-hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+hathor char lvl=80/80 awakening=0 talent=1;
 hathor add weapon=fork_tigertally refine=1;
 target hp=10000000 def=0 resist%=0;
 active hathor;
@@ -309,7 +309,7 @@ wait(1);
 fn incoming_with_dummy_source_and_before_defense_basis() {
     let source = "\
 options duration=2 seed=42;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+mint char lvl=80/80 awakening=0 talent=1;
 mint add weapon=fork_lingganzhongjiezhe refine=1;
 mint add stats def=1000;
 target lvl=80 hp=10000000 def=0 resist%=0;
@@ -346,7 +346,7 @@ wait(1);
 fn explicit_actor_interrupt_is_lowered_and_settled() {
     let source = "\
 options duration=2 seed=42;
-chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+chaos char lvl=80/80 awakening=0 talent=1;
 chaos add weapon=fork_bittercake refine=1;
 target hp=10000000 def=0 resist%=0;
 active chaos;
@@ -372,7 +372,7 @@ wait(1);
 fn explicit_combat_transitions_lower_and_drive_state() {
     let source = "\
 options duration=5 seed=42;
-blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+blackbird char lvl=80/80 awakening=0 talent=1;
 blackbird add weapon=fork_twinbirds refine=1;
 target hp=10000000 def=0 resist%=0;
 active blackbird;

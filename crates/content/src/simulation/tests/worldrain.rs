@@ -94,9 +94,9 @@ fn worldrain_uses_packet_source_and_element_in_the_additive_damage_zone() {
 fn worldrain_delayed_hit_retains_wearer_eligibility_after_switching() {
     let source = "
         options stop=victory crit=fixed;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=0;
+        zero char lvl=80/80 awakening=0 talent=1 start_cycle=0;
         zero add weapon=fork_worldrain refine=1;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        hotori char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=1080 resist%=0; active zero;
         zero skill; hotori swap; hotori attack; wait(2s);";
     let mut req = super::support::live_source_request(source);

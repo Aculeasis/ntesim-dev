@@ -24,7 +24,7 @@ fn aurelia_continuing_request() -> GameScenarioRequest {
     }
     let rotation = crate::simulation::tests::support::live_source_request(
         "options duration=55 crit=fixed;
-        aurelia char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        aurelia char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=1080 resist%=0; active aurelia;
         aurelia attack:36; aurelia skill; aurelia burst; aurelia attack:4; wait(.duration);",
     );

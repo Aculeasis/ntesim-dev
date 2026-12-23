@@ -5,7 +5,7 @@ import { installControlledTrialWorker } from './fixtures/controlled_trial_worker
 import { engine } from './native-compiler.ts';
 
 const source = `options stop=victory iteration=7 seed=42 crit=random;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+mint char lvl=80/80 awakening=0 talent=1;
 target hp=100000000 def=0 resist%=0; active mint;
 mint attack; wait(1);`;
 

@@ -38,8 +38,8 @@ fn baicang_off_field_interrupt_respects_the_skill_emission_boundary() {
     for (time, hits, cooldown) in [(18_069, 0, 3_018_069), (18_070, 1, 14_000_000)] {
         let run = run_exported_source(&format!(
             "options stop=victory crit=fixed;
-            baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            baicang char lvl=80/80 awakening=0 talent=1;
+            mint char lvl=80/80 awakening=0 talent=1;
             target hp=1000000000 def=0 resist%=0;
             interrupt baicang at={time}us;
             active baicang; baicang skill; mint swap; wait(2s);"

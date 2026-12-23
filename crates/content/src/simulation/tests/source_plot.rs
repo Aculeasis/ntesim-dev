@@ -4,7 +4,7 @@ use serde_json::json;
 fn source(initial: &str, awakening: u8, actions: &str) -> String {
     format!(
         "options stop=victory crit=random;
-        haniel char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1 {initial};
+        haniel char lvl=80/80 awakening={awakening} talent=1 {initial};
         target hp=100000000 def=0 resist%=0; active haniel; {actions}"
     )
 }
@@ -224,7 +224,7 @@ fn source_plot_owner_death_clears_preload_harmony_and_timed_states() {
         if .haniel.hp!=0 || .haniel.res.plot!=0 || .haniel.res.harmony!=0
             || .haniel.hootie.active || .haniel.paranormal_ace.active || .haniel.symphony_token.active
             || .haniel.mods.hootie!=0 || .haniel.mods.paranormal_ace!=0 || .haniel.mods.symphony_token!=0 {let assertion_failure=1/0;}")
-        .replace("active haniel;", "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; incoming haniel at=2 damage=1000000; active haniel;");
+        .replace("active haniel;", "mint char lvl=80/80 awakening=0 talent=1; incoming haniel at=2 damage=1000000; active haniel;");
     let result = run(&text);
     replay(&result);
 }

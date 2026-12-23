@@ -21,7 +21,7 @@ builds its help from the [DSL reference](../../docs/NTE_DSL.md). Native request 
 `examples/*game-scenario.json` do not generate these scripts or define the menu.
 
 The curated scripts use 1,000 iterations, 120 relative seconds, `swap_delay=200ms`,
-level-80 characters and Arcs, purchased talents 8/8/8 and fifteen useful console
+level-80 characters and Arcs, all four talents at level 8 and fifteen useful console
 substat lines per character. Each `.nte` file contains the complete build and
 continuing rotation. Loading it never starts a simulation.
 Follow the [rotation guidelines](teams.md#writing-team-list-rotations)

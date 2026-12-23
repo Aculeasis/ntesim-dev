@@ -4,7 +4,7 @@ use serde_json::json;
 fn source(initial: &str, awakening: u8, actions: &str, targets: usize) -> String {
     format!(
         "options stop=victory crit=random;
-        iroi char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1 {initial};
+        iroi char lvl=80/80 awakening={awakening} talent=1 {initial};
         {} active iroi; {actions}",
         "target hp=100000000 def=0 resist%=0;".repeat(targets)
     )
@@ -191,7 +191,7 @@ fn moon_projection_preserves_setup_and_exact_microsecond_rounding() {
 fn source_moon_owner_death_ends_dream_and_invalidates_later_pulses() {
     let text = source("start_moon=100", 0, "iroi burst; wait_until(10.004747);
         if .iroi.hp!=0 || .iroi.dream.active || .iroi.res.moon!=0 || .iroi.mods.dream!=0 {let assertion_failure=1/0;}", 1)
-        .replace("active iroi;", "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; incoming iroi at=6 damage=1000000; active iroi;");
+        .replace("active iroi;", "mint char lvl=80/80 awakening=0 talent=1; incoming iroi at=6 damage=1000000; active iroi;");
     let result = run(&text);
     let value = serde_json::to_value(&result.report).unwrap();
     assert_eq!(
@@ -247,7 +247,7 @@ fn source_moon_second_burst_uses_world_cooldown_and_never_restores_expired_budge
 fn with_mint(initial: &str, awakening: u8, actions: &str) -> SourceScenarioReport {
     let text = source(initial, awakening, actions, 1).replace(
         "active iroi;",
-        "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; active iroi;",
+        "mint char lvl=80/80 awakening=0 talent=1; active iroi;",
     );
     let result = run(&text);
     replay(&result);

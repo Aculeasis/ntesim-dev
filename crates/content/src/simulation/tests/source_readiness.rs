@@ -1,8 +1,8 @@
 use crate::simulation::GameActionCommand;
 
 const PREFIX: &str = "options stop=victory crit=random;
-    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-    zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+    mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
+    zero char lvl=80/80 awakening=0 talent=1 start_energy=100;
     target hp=100000000 def=0 resist%=0; active mint;";
 
 use crate::simulation::tests::support::run_source as run;
@@ -39,8 +39,8 @@ fn source_blackbird_skill_permission_expires_at_its_world_deadline() {
     // Field exit suspends the form, while Mint's cinematic pauses the
     // permission timer. This lets the permission expire inside the form.
     let prefix = "options duration=74 crit=fixed;
-        blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
-        mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+        blackbird char lvl=80/80 awakening=0 talent=8 start_energy=100;
+        mint char lvl=80/80 awakening=0 talent=8 start_energy=100;
         target hp=1000000000 def=0 resist%=0; active blackbird;
         blackbird burst; blackbird attack:5;
         mint swap; mint burst; wait(19); blackbird swap;
@@ -77,8 +77,8 @@ fn source_blackbird_skill_permission_expires_at_its_world_deadline() {
 #[test]
 fn source_hotori_readiness_uses_exact_owner_resource_prerequisites_off_field() {
     let result = run("options stop=victory crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        mint char lvl=80/80 awakening=0 talent=1;
+        hotori char lvl=80/80 awakening=0 talent=1 start_energy=0;
         target hp=100000000 def=0 resist%=0; active mint;
         if .hotori.skill.ready || .hotori.burst.ready {let assertion_failure=1/0;}
         wait_until(10);
@@ -179,7 +179,7 @@ fn source_initial_readiness_agrees_with_native_admission_for_all_released_owners
             let name = owner.slug;
             let source = format!(
                 "options stop=victory crit=fixed;
-                {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+                {name} char lvl=80/80 awakening=0 talent=1;
                 target hp=100000000 def=0 resist%=0; active {name};
                 if 0 {{{name} {action};}}
                 wait(.{name}.{action}.ready/1000000);"
@@ -241,7 +241,7 @@ fn source_recast_queries_match_the_next_input_for_every_owner() {
                 // wait an immediate follow-up may use an earlier cancel window.
                 let prefix = format!(
                     "options stop=victory crit=fixed;
-                    {name} char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1;
+                    {name} char lvl=80/80 awakening={awakening} talent=1;
                     target hp=100000000 def=0 resist%=0 original_atk=1000; active {name};
                     {name} {action}; wait(0);"
                 );
@@ -294,8 +294,8 @@ fn source_support_readiness_matches_the_actual_entry_for_all_released_owners() {
         };
         let source = format!(
             "options stop=victory crit=fixed;
-            {old} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-            {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=8;
+            {old} char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+            {name} char lvl=80/80 awakening=0 talent=1,1,1,8;
             target hp=100000000 def=0 resist%=0 original_atk=1000;
             target hp=100000000 def=0 resist%=0 original_atk=1000; active {old};
             wait(.{name}.support.ready/1000000);
@@ -349,7 +349,7 @@ fn source_support_readiness_matches_the_actual_entry_for_all_released_owners() {
 #[test]
 fn readiness_keeps_native_packet_mode_guards_without_recovery_or_field_mutation() {
     let source = "options duration=1 crit=fixed;
-        fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        fadia char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active fadia;
         if 0 {fadia skill;}";
     let initial = run(source);
@@ -385,7 +385,7 @@ fn source_fadia_skill_and_chiz_burst_initialize_their_existing_owner_dependencie
     for (name, action) in [("fadia", "skill"), ("chiz", "burst")] {
         let result = run(&format!(
             "options stop=victory crit=fixed;
-            {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            {name} char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=0 resist%=0; active {name};
             if .{name}.{action}.ready {{{name} {action};}} else {{let assertion_failure=1/0;}}"
         ));
@@ -437,7 +437,7 @@ fn relaxed_owner_energy_and_stance_use_the_visible_gauge() {
         ("blackbird", 100, "burst, skill, attack", SkillUnavailable),
     ] {
         let result = run(&format!(
-            "options strict=false stop=victory; {actor} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy={energy}; target hp=1000000000 def=0 resist%=0; active {actor}; {actor} {actions};"
+            "options strict=false stop=victory; {actor} char lvl=80/80 awakening=0 talent=8 start_energy={energy}; target hp=1000000000 def=0 resist%=0; active {actor}; {actor} {actions};"
         ));
         assert!(result.report.success, "{actor} {:?}", result.diagnostic);
         let blocks = &result.report.rotation_blocks;
@@ -462,9 +462,9 @@ fn relaxed_owner_energy_and_stance_use_the_visible_gauge() {
 #[test]
 fn relaxed_custom_energy_wait_includes_pending_charge() {
     let prefix = "options stop=victory iteration=1 crit=fixed strict=false;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100 start_energy=60;
-        hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        hotori char lvl=80/80 awakening=0 talent=1 start_cycle=100 start_energy=60;
+        hathor char lvl=80/80 awakening=0 talent=1 start_cycle=100;
         target hp=100000000 def=0 resist%=0; active mint;
         hotori swap; wait(1); hathor swap; wait(1);";
     let result = run(&format!("{prefix} hotori burst;"));

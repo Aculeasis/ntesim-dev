@@ -467,9 +467,9 @@ fn dustbin_uses_the_discord_gauge_owner_before_capturing_break_intensity() {
     ] {
         let run = super::support::run_completed_source(&format!(
             "options duration=2685984us crit=fixed;
-            sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-            lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-            fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            sakiri char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+            lacrimosa char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+            fadia char lvl=80/80 awakening=0 talent=1;
             {winner} add stats ci=600; fadia add weapon=fork_dustbin refine=1;
             target hp=100000000 def=1080 resist%=0.2 original_atk=1000
                 break_gauge=100 max_break_gauge=100 broken_duration=5 discord_fraction%={fraction};

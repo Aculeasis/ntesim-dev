@@ -6,7 +6,7 @@ fn duplicate_fields_are_rejected_in_every_configuration_and_action_scope() {
         "options duration=1 duration=2;",
         "mint char lvl=80/80 lvl=1/20;",
         "mint char awakening=0 awakening=[1];",
-        "mint char talent=1,1,1 qte=1 talent=2,2,2;",
+        "mint char talent=1 talent=2;",
         "mint char start_energy=1 +params=[start_energy=2];",
         "mint add weapon=example refine=1 refine=2;",
         "mint add weapon=example lvl=80/80 lvl=1/20;",
@@ -140,10 +140,10 @@ fn lexical_scopes_reject_forward_references_and_constant_assignment() {
 #[test]
 fn configuration_constants_follow_authored_order_not_ast_storage_order() {
     assert!(
-        validate_frontend("const n=2; mint char talent=n,n+1,n+2 qte=n+1; active mint; wait(n);")
+        validate_frontend("const n=2; mint char talent=n,n+1,n+2,n+1; active mint; wait(n);")
             .is_empty()
     );
-    let diagnostics = validate_frontend("mint char talent=n,1,1 qte=1; const n=2; active mint;");
+    let diagnostics = validate_frontend("mint char talent=1,1,1,n; const n=2; active mint;");
     assert_eq!(diagnostics.len(), 1);
     assert!(diagnostics[0].message.contains("Unknown variable 'n'"));
 }

@@ -128,17 +128,13 @@ impl Symbols<'_> {
         match &declaration.kind {
             DeclarationKind::Character {
                 talents,
-                qte,
                 extra_fields,
                 ..
             } => {
                 if let Some(talents) = talents {
-                    for expression in [&talents.normal, &talents.skill, &talents.burst] {
+                    for expression in talents.expressions() {
                         self.expression(expression, 0);
                     }
-                }
-                if let Some(qte) = qte {
-                    self.expression(qte, 0);
                 }
                 self.pairs(extra_fields);
             }

@@ -16,10 +16,10 @@ export async function clockWorkloads({
   receipt,
   save,
 }) {
-  const party = `mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    edgar char lvl=80/80 awakening=0 talent=1,1,1 qte=1;`;
+  const party = `mint char lvl=80/80 awakening=0 talent=1;
+    zero char lvl=80/80 awakening=0 talent=1;
+    sakiri char lvl=80/80 awakening=0 talent=1;
+    edgar char lvl=80/80 awakening=0 talent=1;`;
   const workloads = [
     [
       "Clock no-Ultimate control",
@@ -36,10 +36,10 @@ export async function clockWorkloads({
     [
       "Clock continuing Hotori",
       `options duration=120 iteration=8 crit=fixed;
-      mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-      hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100 start_energy=0;
-      hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-      zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+      mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+      hotori char lvl=80/80 awakening=0 talent=1 start_cycle=100 start_energy=0;
+      hathor char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+      zero char lvl=80/80 awakening=0 talent=1;
       target hp=1000000000 def=0 resist%=0; active mint;
       wait(20); hotori swap; wait(1); hathor swap; wait(1); hotori burst;
       while .hotori.time_stop.active { hotori attack; }

@@ -1,8 +1,8 @@
 const SOURCE: &str =
     "options stop=victory crit=random seed=42 stamina_capacity=100 initial_stamina=100
     stamina_use_efficiency%=1 stamina_recovery_rate=0;
-    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp=1000;
+    mint char lvl=80/80 awakening=0 talent=1;
+    baicang char lvl=80/80 awakening=0 talent=1 start_hp=1000;
     target hp=100000000 def=0 resist%=0;
     target hp=100000000 def=0 resist%=0; active mint;
     let moving=1;
@@ -35,7 +35,7 @@ fn source_baicang_heavy_sections_continue_into_the_bound_ground_normal() {
         let result = run(&format!(
             "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
             stamina_use_efficiency%=1 stamina_recovery_rate=0;
-            baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            baicang char lvl=80/80 awakening=0 talent=1;
             target hp=1000000 def=0 resist%=0; active baicang;
             {actions} baicang attack;"
         ));
@@ -122,7 +122,7 @@ fn source_moving_heavy_inputs_select_native_branches_and_keep_two_paid_cycles() 
 #[test]
 fn source_moving_flags_require_hold_and_native_dodge_permission() {
     let prefix = "options duration=5 crit=random;
-        baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        baicang char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active baicang;";
     for (params, message) in [
         ("moving=true", "moving requires an explicit hold duration"),
@@ -178,8 +178,8 @@ fn source_remaining_neutral_holds_use_owner_packets_and_continuing_native_state(
         };
         let source = format!(
             "options stop=victory crit=random;
-            mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            {owner} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+            mint char lvl=80/80 awakening=0 talent=8;
+            {owner} char lvl=80/80 awakening=0 talent=8 start_energy=0;
             target hp=100000000 def=0 resist%=0; active mint;
             {entry} repeat 2 {{{owner} attack[hold={duration}]; wait(3);}}"
         );

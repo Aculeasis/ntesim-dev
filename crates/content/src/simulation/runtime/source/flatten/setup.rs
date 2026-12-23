@@ -94,7 +94,6 @@ pub(super) fn render(
                 level,
                 awakening,
                 talents,
-                qte,
                 extra_fields,
             } => {
                 let level = level.as_ref().ok_or("Missing character level.")?;
@@ -111,13 +110,15 @@ pub(super) fn render(
                 };
                 let talents = talents.as_ref().ok_or("Missing talents.")?;
                 format!(
-                    "{actor} char lvl={}/{} awakening={awakening} talent={},{},{} qte={} {}",
+                    "{actor} char lvl={}/{} awakening={awakening} talent={} {}",
                     level.current,
                     level.cap,
-                    expression(&talents.normal, constants)?,
-                    expression(&talents.skill, constants)?,
-                    expression(&talents.burst, constants)?,
-                    expression(qte.as_ref().ok_or("Missing QTE.")?, constants)?,
+                    talents
+                        .expressions()
+                        .iter()
+                        .map(|level| expression(level, constants))
+                        .collect::<Result<Vec<_>, _>>()?
+                        .join(","),
                     pairs(extra_fields, constants)?,
                 )
             }

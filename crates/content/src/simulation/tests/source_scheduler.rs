@@ -74,7 +74,7 @@ fn source_victory_settles_delayed_contact_during_wait_and_energy_wait() {
     for wait in ["wait(10)", "wait_for_energy(120)"] {
         let source = format!(
             "options duration=5 stop=victory crit=fixed;
-            sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+            sakiri char lvl=80/80 awakening=0 talent=1 start_energy=0;
             target hp=1 def=0 resist%=0; active sakiri;
             sakiri attack; {wait}; sakiri attack;"
         );
@@ -95,7 +95,7 @@ fn source_victory_settles_delayed_contact_during_wait_and_energy_wait() {
 #[test]
 fn source_resonance_phantom_queries_follow_native_handle_and_self_eyes_expiry() {
     let source = "options stop=victory crit=fixed;
-        daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_resonance=2;
+        daffodil char lvl=80/80 awakening=0 talent=1 start_resonance=2;
         target hp=100000000 def=0 resist%=0; active daffodil;
         daffodil burst;
         if .daffodil.res.resonance!=2 || .daffodil.res.phantom_steps!=2
@@ -122,7 +122,7 @@ fn source_resonance_phantom_queries_follow_native_handle_and_self_eyes_expiry() 
 #[test]
 fn source_next_normal_follows_the_native_evolved_blackbird_chain() {
     let source = "options stop=victory crit=fixed;
-        blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        blackbird char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active blackbird;
         blackbird burst;
         if !.blackbird.transformed.active {let assertion_failure=1/0;}
@@ -181,7 +181,7 @@ fn source_next_normal_follows_the_native_evolved_blackbird_chain() {
 #[test]
 fn source_crime_flag_settles_native_dread_echo_final_tick_before_cleanup() {
     let source = "options stop=victory crit=fixed;
-        chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_crime=100;
+        chaos char lvl=80/80 awakening=0 talent=1 start_crime=100;
         target hp=100000000 def=0 resist%=0; active chaos;
         if .chaos.dread_echo.active {let assertion_failure=1/0;}
         chaos burst;
@@ -206,7 +206,7 @@ fn source_crime_flag_settles_native_dread_echo_final_tick_before_cleanup() {
 #[test]
 fn source_energy_gate_suspends_until_delayed_grants_then_rechecks_the_branch() {
     let source = "options stop=victory crit=fixed;
-        sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        sakiri char lvl=80/80 awakening=0 talent=1 start_energy=0;
         target hp=100000000 def=0 resist%=0; active sakiri;
         sakiri attack; wait_for_energy(1); if .time==2 && .actor.energy>=1 {wait(0.3);} else {wait(9);}";
     let program = delayed_attack(source);
@@ -243,7 +243,7 @@ fn source_energy_gate_suspends_until_delayed_grants_then_rechecks_the_branch() {
 #[test]
 fn long_native_recovery_is_not_a_player_idle_warning() {
     let source = "options duration=6 crit=fixed;
-        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        lacrimosa char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active lacrimosa; lacrimosa attack;";
     let mut program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
@@ -508,7 +508,7 @@ fn source_clock_object_expires_during_active_stop_without_a_healing_backlog() {
 #[test]
 fn source_clock_hotori_defeat_clips_setup_and_retires_stale_entry_and_deadline() {
     let request = crate::dsl::compiler::compile_scenario(
-        "options duration=40 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; target hp=1000000000 def=0 resist%=0; active hotori; hotori burst;",
+        "options duration=40 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1 start_energy=120; target hp=1000000000 def=0 resist%=0; active hotori; hotori burst;",
         Default::default()).unwrap().request;
     let packets =
         crate::simulation::validation::validate_and_resolve(&request, &Default::default()).unwrap();
@@ -572,7 +572,7 @@ fn source_clock_hotori_defeat_clips_setup_and_retires_stale_entry_and_deadline()
 fn source_clock_ordinary_defeat_clips_notify_and_completion_cinematics() {
     for owner in ["mint", "zero", "blackbird"] {
         let request = crate::dsl::compiler::compile_scenario(&format!(
-            "options duration=20 crit=fixed; {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000000000 def=0 resist%=0; active {owner}; {owner} burst;"),
+            "options duration=20 crit=fixed; {owner} char lvl=80/80 awakening=0 talent=1; target hp=1000000000 def=0 resist%=0; active {owner}; {owner} burst;"),
             Default::default()).unwrap().request;
         let packets =
             crate::simulation::validation::validate_and_resolve(&request, &Default::default())
@@ -660,8 +660,7 @@ fn compact_groups_preserve_independent_rolls_and_live_settlement() {
 
 #[test]
 fn compact_groups_keep_empty_timelines_and_merge_long_timelines_per_seed() {
-    let setup =
-        "options stop=victory crit=random; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    let setup = "options stop=victory crit=random; mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active mint;";
     for (actions, bucket_us) in [
         ("wait(1);", 1_000_000),
@@ -749,12 +748,12 @@ fn compact_groups_fall_back_for_damage_dependent_control_and_independent_random_
     );
     for source in [
         injured.as_str(),
-        "options stop=victory crit=random; fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; incoming fadia at=2 damage=300; active fadia; fadia skill; wait(3);",
+        "options stop=victory crit=random; fadia char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; incoming fadia at=2 damage=300; active fadia; fadia skill; wait(3);",
         include_str!("../../../../../presets/studio/zankou-break.nte"),
         include_str!("../../../../../presets/studio/chiz-charge.nte"),
-        "options stop=victory crit=random; exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0; active exe; exe attack; wait(1);",
-        "options stop=victory crit=random; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1); if .target.hp > 100 { mint attack; }",
-        "options duration=4 crit=random stop=victory; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1 def=0 resist%=0; active mint; mint attack; wait(1);",
+        "options stop=victory crit=random; exe char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0; active exe; exe attack; wait(1);",
+        "options stop=victory crit=random; mint char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1); if .target.hp > 100 { mint attack; }",
+        "options duration=4 crit=random stop=victory; mint char lvl=80/80 awakening=0 talent=1; target hp=1 def=0 resist%=0; active mint; mint attack; wait(1);",
     ] {
         let program =
             PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
@@ -784,7 +783,7 @@ fn compact_groups_keep_seed_order_across_groups_and_abandon_an_unsafe_companion(
     // When all seeds are grouped, seed 51 is the first crit that crosses
     // half HP. The first seed alone stays above the threshold.
     let script = "options stop=victory seed=42 crit=random;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
         target hp=640 max_hp=640 def=0 resist%=0;
         active mint; while .time < 3 { mint attack; wait(1); }";
     let program =
@@ -848,7 +847,7 @@ fn relaxed_energy_wait_requires_an_actual_scheduled_gain() {
     for (initial, funded) in [(119, true), (0, false)] {
         let program = delayed_attack(&format!(
             "options stop=victory strict=false crit=fixed;
-            sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy={initial};
+            sakiri char lvl=80/80 awakening=0 talent=1 start_energy={initial};
             target hp=100000000 def=0 resist%=0; active sakiri;
             sakiri attack; wait(0); sakiri burst; wait(1);"
         ));

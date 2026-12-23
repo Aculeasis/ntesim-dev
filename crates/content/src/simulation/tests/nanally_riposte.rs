@@ -60,8 +60,8 @@ fn nanally_paid_riposte_cycles_keep_normal_talent_aoe_charge_and_one_use_authori
     {
         let source = SOURCE
             .replace(
-                "talent=1,1,1 qte=1 start_energy=0",
-                &format!("talent={normal},1,1 qte=1 start_energy=0"),
+                "talent=1 start_energy=0",
+                &format!("talent={normal},1,1,1 start_energy=0"),
             )
             .replacen("awakening=0", &format!("awakening={awakening}"), 1);
         let report = run_game_scenario(&request(&source), &ExecutionLimits::default()).unwrap();

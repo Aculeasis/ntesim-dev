@@ -95,19 +95,19 @@ try {
   });
   assert.deepEqual(inspection, direct.invoke('inspect_script', { source }));
   const supportSource = `options stop=victory iteration=1 crit=fixed;
-    daffodil char lvl=80/80 awakening=0 talent=1,2,3 qte=8 start_energy=120;
-    fadia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+    daffodil char lvl=80/80 awakening=0 talent=1,2,3,8 start_energy=120;
+    fadia char lvl=80/80 awakening=0 talent=1 start_cycle=100;
     target hp=100000000 def=0 resist%=0; active daffodil;
     daffodil burst; fadia swap; wait(1); daffodil swap;`;
-  const missingSupportLevel = await request({
+  const invalidTalents = await request({
     id: 110,
     type: 'INVOKE',
     payload: {
       action: 'inspect_script',
-      payload: { source: supportSource.replace(' qte=8', '') },
+      payload: { source: supportSource.replace('1,2,3,8', '1,2,3') },
     },
   });
-  assert.match(JSON.stringify(missingSupportLevel), /char requires qte=<level>/);
+  assert.match(JSON.stringify(invalidTalents), /talent requires one level or four/);
   const supportExecution = await request({
     id: 111,
     type: 'INVOKE',
@@ -145,8 +145,8 @@ try {
   assert.equal(exeWorker.data.execution.report.execution_completed, true);
   assert.deepEqual(exeWorker.data, nativeJson(['run-script', fileURLToPath(exePath)]));
   const lambSource = `options duration=12 crit=fixed;
-    iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
-    zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    iroi char lvl=80/80 awakening=0 talent=8 start_cycle=100;
+    zero char lvl=80/80 awakening=0 talent=8;
     target hp=100000000 def=0 resist%=0; active iroi;
     iroi skill[hold=400ms]; wait_until(12);`;
   const lambWorker = await request({
@@ -202,7 +202,7 @@ try {
   }
   const compiled = direct.compileScript(source);
   const reportSource =
-    'options stop=victory iteration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);';
+    'options stop=victory iteration=1; mint char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);';
   const artifact = direct.compileSource(reportSource).compiled;
   const execution = direct.runSourceSample({ compiled: artifact, seed: 42 });
   const exported = await request({

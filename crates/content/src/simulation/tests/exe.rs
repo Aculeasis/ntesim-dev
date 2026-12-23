@@ -103,7 +103,7 @@ fn exe_continuing_nova_rotation_spends_twice_and_keeps_each_summon_source() {
 #[test]
 fn exe_can_cut_a_normal_tail_and_resolve_a_held_finish_against_one_dummy() {
     let result = run("options stop=victory crit=fixed;
-         exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+         exe char lvl=80/80 awakening=0 talent=1 start_energy=120;
          target hp=1400000 max_hp=10000000 def=0 resist%=0 boss=false;
          target hp=1500000 max_hp=10000000 def=0 resist%=0 boss=false;
          target hp=400000 max_hp=10000000 def=0 resist%=0 boss=true;
@@ -177,7 +177,7 @@ fn exe_can_cut_a_normal_tail_and_resolve_a_held_finish_against_one_dummy() {
 #[test]
 fn exe_a0_earns_frames_and_rating_without_nova_or_a_second_actor() {
     run("options duration=8 crit=fixed;
-         exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+         exe char lvl=80/80 awakening=0 talent=1;
          target hp=10000000 def=0 resist%=0; active exe;
          repeat 3 { repeat 5 { exe attack; } }
          if .exe.res.frames <= 0 || .exe.res.rating < 100 { let failure=1/0; }");
@@ -187,7 +187,7 @@ fn exe_a0_earns_frames_and_rating_without_nova_or_a_second_actor() {
 fn exe_authored_plunge_height_doubles_the_landing_hit_and_dodge_arms_one_riposte() {
     let setup = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
                  stamina_use_efficiency%=1 stamina_recovery_rate=0;
-                 exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+                 exe char lvl=80/80 awakening=0 talent=1;
                  target hp=10000000 def=0 resist%=0;";
     let plunge = |height| {
         run(&format!(
@@ -248,7 +248,7 @@ fn exe_authored_plunge_height_doubles_the_landing_hit_and_dodge_arms_one_riposte
 fn exe_riposte_cancel_checks_the_spawn_before_the_first_contact() {
     let setup = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
-        exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        exe char lvl=80/80 awakening=0 talent=1;
         target hp=10000000 def=0 resist%=0;
         active exe; exe dash[critical=true]; exe attack;";
     for next in ["jump", "skill[after=0ms]"] {
@@ -299,7 +299,7 @@ fn exe_riposte_cancel_checks_the_spawn_before_the_first_contact() {
 #[test]
 fn exe_hold_only_applies_to_a_grounded_basic_attack() {
     let setup = "options stop=victory crit=fixed;
-        exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        exe char lvl=80/80 awakening=0 talent=1 start_energy=120;
         target hp=10000000 def=0 resist%=0; active exe; exe attack;";
     let error = "Exe hold requires a grounded Basic Attack input";
     for (plain, held) in [
@@ -334,7 +334,7 @@ fn exe_hold_only_applies_to_a_grounded_basic_attack() {
 #[test]
 fn exe_replay_rejects_direct_branch_and_riposte_packets() {
     let mut request = run("options stop=victory crit=fixed;
-        exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        exe char lvl=80/80 awakening=0 talent=1;
         target hp=10000000 def=0 resist%=0; active exe; exe attack;")
     .request;
     for (effect, requirement) in [
@@ -357,8 +357,8 @@ fn exe_replay_rejects_direct_branch_and_riposte_packets() {
 fn exe_nova_sets_ss_before_remote_control_grants_resources_once_across_targets() {
     // Three awakenings prevent decay between Nova and the QTE hit. SS gives 11 × 1.8 Frames.
     let result = run("options stop=victory crit=fixed;
-        blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        exe char lvl=80/80 awakening=3 talent=1,1,1 qte=1;
+        blackbird char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        exe char lvl=80/80 awakening=3 talent=1;
         target hp=100000000 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0;
         active blackbird;
@@ -385,9 +385,9 @@ fn exe_gets_one_rating_grant_for_each_blossom_path() {
     ] {
         let result = run(&format!(
             "options stop=victory crit=fixed;
-            {owner} char lvl=80/80 awakening={awakening} talent=8,8,8 qte=8 start_cycle=100;
-            zero char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            exe char lvl=80/80 awakening=3 talent=1,1,1 qte=1;
+            {owner} char lvl=80/80 awakening={awakening} talent=8 start_cycle=100;
+            zero char lvl=80/80 awakening=0 talent=8;
+            exe char lvl=80/80 awakening=3 talent=1;
             target hp=100000000 def=0 resist%=0; active {owner};
             {rotation} wait(0.8);
             if .exe.res.rating != 200 {{ let failure=1/0; }}"
@@ -399,7 +399,7 @@ fn exe_gets_one_rating_grant_for_each_blossom_path() {
 #[test]
 fn exe_branch_locks_lowest_hp_before_checking_the_execute_threshold() {
     let result = run("options stop=victory crit=fixed;
-        exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        exe char lvl=80/80 awakening=0 talent=1 start_energy=120;
         target hp=100000 max_hp=1000000 def=0 resist%=0 boss=false;
         target hp=50000 max_hp=100000 def=0 resist%=0 boss=false;
         active exe; exe burst; exe attack; exe attack[hold=50ms];
@@ -432,7 +432,7 @@ fn exe_branch_locks_lowest_hp_before_checking_the_execute_threshold() {
 #[test]
 fn exe_redirect_cooldown_is_committed_by_the_montage_marker() {
     let mut request = run("options stop=victory crit=fixed;
-        exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        exe char lvl=80/80 awakening=0 talent=1;
         target hp=10000000 def=0 resist%=0; active exe; exe skill;")
     .request;
     for (timestamp_us, expected) in [(50_194, None), (50_196, Some(15_050_195))] {
@@ -453,8 +453,8 @@ fn exe_redirect_cooldown_is_committed_by_the_montage_marker() {
 #[test]
 fn exe_timestamped_parry_requires_an_active_owner() {
     let mut request = run("options stop=victory crit=fixed;
-        exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        exe char lvl=80/80 awakening=0 talent=1;
+        haniel char lvl=80/80 awakening=0 talent=1;
         target hp=10000000 def=0 resist%=0;
         active haniel; exe swap;")
     .request;
@@ -475,7 +475,7 @@ fn exe_uses_the_two_shader_markers_on_normals_three_and_four() {
     let result = run(
         "options stop=victory crit=fixed stamina_capacity=400 initial_stamina=400
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
-        exe char lvl=80/80 awakening=6 talent=1,1,1 qte=1 start_energy=120;
+        exe char lvl=80/80 awakening=6 talent=1 start_energy=120;
         target hp=10000000 def=0 resist%=0; active exe;
         repeat 17 { exe dash[parry=true]; wait(1); }
         repeat 5 { exe attack; }
@@ -520,9 +520,9 @@ fn exe_uses_the_two_shader_markers_on_normals_three_and_four() {
 #[test]
 fn exe_gets_a_fresh_stack_allowance_for_a_replayed_hootie_after_expiry() {
     let result = run("options duration=48 crit=fixed;
-        hotori char lvl=80/80 awakening=[] talent=8,8,8 qte=8 start_energy=120;
-        haniel char lvl=80/80 awakening=[2] talent=8,8,8 qte=8;
-        exe char lvl=80/80 awakening=[] talent=8,8,8 qte=8;
+        hotori char lvl=80/80 awakening=[] talent=8 start_energy=120;
+        haniel char lvl=80/80 awakening=[2] talent=8;
+        exe char lvl=80/80 awakening=[] talent=8;
         target hp=1000000000 def=0 resist%=0;
         target hp=1000000000 def=0 resist%=0;
         active hotori; hotori skill; wait_until(2);
@@ -564,8 +564,8 @@ fn exe_gets_a_fresh_stack_allowance_for_a_replayed_hootie_after_expiry() {
 #[test]
 fn exe_echoes_do_not_feed_hootie_and_a_refresh_does_not_restore_its_stack_allowance() {
     let result = run("options stop=victory crit=fixed;
-        haniel char lvl=80/80 awakening=[2,6] talent=1,1,1 qte=1 start_energy=120;
-        exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        haniel char lvl=80/80 awakening=[2,6] talent=1 start_energy=120;
+        exe char lvl=80/80 awakening=0 talent=1;
         target hp=1000000000 def=0 resist%=0 original_atk=1000;
         active haniel; haniel skill, burst; exe swap;
         repeat 4 { repeat 5 { exe attack; } }
@@ -652,7 +652,7 @@ fn exe_echoes_do_not_feed_hootie_and_a_refresh_does_not_restore_its_stack_allowa
 #[test]
 fn exe_interruption_cancels_the_ultimate_before_trigger_spawn_and_keeps_spawned_trains() {
     let source = "options duration=12 crit=fixed;
-        exe char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        exe char lvl=80/80 awakening=0 talent=1 start_energy=120;
         target hp=10000000 def=0 resist%=0; active exe; exe burst; wait(.duration);";
     let mut request = run(source).request;
     for (time, expected) in [(3_000_401, 0), (3_000_403, 19)] {
@@ -689,7 +689,7 @@ fn exe_interruption_cancels_the_ultimate_before_trigger_spawn_and_keeps_spawned_
 #[test]
 fn exe_six_awakenings_extend_shader_only_for_the_boss_below_five_percent() {
     let result = run("options stop=victory crit=fixed;
-        exe char lvl=80/80 awakening=6 talent=10,10,10 qte=1 start_energy=120;
+        exe char lvl=80/80 awakening=6 talent=10,10,10,1 start_energy=120;
         target hp=400000 max_hp=10000000 def=0 resist%=0 boss=true;
         target hp=500000 max_hp=10000000 def=0 resist%=0 boss=true;
         target hp=1400000 max_hp=10000000 def=0 resist%=0 boss=false;
@@ -719,7 +719,7 @@ fn exe_awakenings_use_live_atk_resistance_and_credited_frame_healing() {
     let compare = |awakening, action| {
         run(&format!(
             "options stop=victory crit=fixed;
-             exe char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1 start_hp%=0.9;
+             exe char lvl=80/80 awakening={awakening} talent=1 start_hp%=0.9;
              target hp=10000000 def=0 resist%=0.2;
              target hp=10000000 def=0 resist%=0.2 control_immune=true;
              active exe; {action};"
@@ -766,7 +766,7 @@ fn exe_awakenings_use_live_atk_resistance_and_credited_frame_healing() {
 #[test]
 fn exe_nonprefix_three_awakenings_keep_rating_through_time_and_incoming_damage() {
     run("options stop=victory crit=fixed;
-        exe char lvl=80/80 awakening=[1,4,6] talent=1,1,1 qte=1;
+        exe char lvl=80/80 awakening=[1,4,6] talent=1;
         target hp=10000000 def=0 resist%=0;
         incoming exe at=2 damage=50;
         active exe; exe attack; wait_until(3);
@@ -778,7 +778,7 @@ fn exe_uses_the_strict_hp_threshold_at_the_mark_and_extends_shader_once() {
     let rotation = |awakening, boss, hp| {
         run(&format!(
             "options stop=victory crit=fixed;
-             exe char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1 start_energy=120;
+             exe char lvl=80/80 awakening={awakening} talent=1 start_energy=120;
              target hp={hp} max_hp=10000000 def=0 resist%=0 boss={boss};
              active exe; exe burst; exe attack; exe attack[hold=50ms];"
         ))
@@ -842,7 +842,7 @@ fn exe_six_awakenings_unlock_omega_and_triple_the_first_normal_frame_gain() {
     let result = run(
         "options stop=victory crit=fixed stamina_capacity=400 initial_stamina=400
          stamina_use_efficiency%=1 stamina_recovery_rate=0;
-         exe char lvl=80/80 awakening=6 talent=1,1,1 qte=1;
+         exe char lvl=80/80 awakening=6 talent=1;
          target hp=10000000 def=0 resist%=0; active exe;
          repeat 17 { exe dash[parry=true]; wait(1); }
          if .exe.res.rating != 5000 { let failure=1/0; }
@@ -867,7 +867,7 @@ fn exe_awakened_chaos_damage_follows_rating_above_and_below_ss() {
         run(&format!(
             "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
              stamina_use_efficiency%=1 stamina_recovery_rate=0;
-             exe char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1;
+             exe char lvl=80/80 awakening={awakening} talent=1;
              target hp=10000000 def=0 resist%=0; active exe;
              repeat 4 {{ exe dash[parry=true]; wait(0.9); }}
              exe attack; wait(4); exe attack;"

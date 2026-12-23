@@ -4,8 +4,8 @@ fn run(options: &str, hp: u64, rotation: &str) -> SourceScenarioReport {
     PreparedSourceScenario::new(
         &format!(
             "options iteration=1 crit=fixed {options};
-            hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            hotori char lvl=80/80 awakening=0 talent=1 start_energy=120;
+            mint char lvl=80/80 awakening=0 talent=1;
             target hp={hp} def=0 resist%=0; active hotori; {rotation}"
         ),
         Default::default(),
@@ -167,8 +167,8 @@ fn source_clock_victory_exhaustion_retains_final_recovery_and_wait() {
 #[test]
 fn source_clock_victory_exhaustion_cuts_off_periodic_damage_after_final_swap() {
     let source = "options stop=victory crit=fixed;
-        jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        jiuyuan char lvl=80/80 awakening=0 talent=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active jiuyuan; jiuyuan skill; wait(0); mint swap;";
     for (suffix, elapsed_us, last_hit_us) in [
         ("", 1_654_087, 1_416_646),
@@ -216,7 +216,7 @@ fn source_clock_victory_horizon_leaves_unfinished_inputs_and_effects_incomplete(
     }
     // The safety horizon can cut off an input before its cast finishes.
     let result = PreparedSourceScenario::new(
-        "options stop=victory; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; target hp=100000000 def=0 resist%=0; active hotori; hotori burst;",
+        "options stop=victory; hotori char lvl=80/80 awakening=0 talent=1 start_energy=120; target hp=100000000 def=0 resist%=0; active hotori; hotori burst;",
         Default::default(),
         &ExecutionLimits { max_horizon_us: 1_000_001, ..Default::default() },
     ).unwrap().run(42).unwrap();
@@ -261,8 +261,8 @@ fn source_clock_time_stop_clips_action_wait_and_implicit_switch_without_evaluati
     }
     let result = PreparedSourceScenario::new(
         "options duration=0.1 crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        zero char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active mint;
         zero attack; let invalid = 1 / 0;",
         Default::default(),
@@ -389,7 +389,7 @@ fn supported_ultimate_routes_consume_a_positive_owned_cinematic_binding() {
             _ => "",
         };
         let source = format!(
-            "options duration=1 crit=fixed; {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {resource}; target hp=1000000000 def=0 resist%=0; active {owner}; {owner} burst; wait(30);"
+            "options duration=1 crit=fixed; {owner} char lvl=80/80 awakening=0 talent=1 {resource}; target hp=1000000000 def=0 resist%=0; active {owner}; {owner} burst; wait(30);"
         );
         let program = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
             .unwrap_or_else(|error| panic!("{owner}: {error:?}"));
@@ -459,8 +459,8 @@ fn incoming_and_ultimate_proc_guards_use_world_deadlines_through_a_burst() {
     for duration in [200_001, 20_099_999, 20_100_000, 30_199_999, 30_200_000] {
         let result = super::support::run_completed_source(&format!(
             "options duration={duration}us crit=fixed seed=2;
-            haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            haniel char lvl=80/80 awakening=0 talent=1;
+            adler char lvl=80/80 awakening=0 talent=1;
             haniel add weapon=fork_nakupeda refine=1;
             adler add weapon=fork_bittercake refine=1;
             target hp=100000000 def=0 resist%=0; incoming adler at=0.1 damage=1;
@@ -498,9 +498,9 @@ fn incoming_and_ultimate_proc_guards_use_world_deadlines_through_a_burst() {
 #[test]
 fn source_clock_live_cooldown_and_modifier_queries_freeze_through_an_absolute_wait() {
     let source = "options duration=40 iteration=1 crit=fixed;
-        sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        sakiri char lvl=80/80 awakening=0 talent=1;
+        mint char lvl=80/80 awakening=0 talent=1;
+        hotori char lvl=80/80 awakening=0 talent=1 start_energy=120;
         target hp=1000000000 def=0 resist%=0; active sakiri;
         sakiri burst; let before=.time; let cooldown=.sakiri.burst.cd;
         let buff=.sakiri.mods.team_atk; hotori burst;
@@ -560,7 +560,7 @@ fn source_clock_absolute_limit_preempts_the_next_expression_and_energy_wait() {
     ] {
         let source = format!(
             "options duration=20;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+            mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
             target hp=100000000 def=0 resist%=0; active mint;
             {rotation} let invalid=1/0;"
         );
@@ -590,7 +590,7 @@ fn source_clock_absolute_limit_preempts_the_next_expression_and_energy_wait() {
 #[test]
 fn source_clock_paused_execution_keeps_absolute_event_and_operation_limits_independent() {
     let source = "options duration=20 iteration=1 crit=fixed;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        hotori char lvl=80/80 awakening=0 talent=1 start_energy=120;
         target hp=1000000000 def=0 resist%=0; active hotori; hotori burst;";
     for (limits, expected_absolute, message) in [
         (
@@ -673,7 +673,7 @@ fn source_clock_paused_execution_keeps_absolute_event_and_operation_limits_indep
     let declarations = format!("{source} wait(40);")
         .replace(
             "target hp=",
-            "hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=",
+            "hathor char lvl=80/80 awakening=0 talent=1; target hp=",
         )
         .replace(
             "active hotori;",
@@ -802,9 +802,9 @@ fn source_clock_queue_retains_periodic_phase_and_new_timer_inside_overlap() {
 #[test]
 fn source_clock_finite_switch_gates_finish_through_their_own_cinematic() {
     let source = "options duration=20 iteration=1 crit=fixed;
-        daffodil char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        chaos char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        daffodil char lvl=80/80 awakening=0 talent=1;
+        mint char lvl=80/80 awakening=0 talent=1;
+        chaos char lvl=80/80 awakening=0 talent=1;
         target hp=1000000000 def=0 resist%=0; active daffodil;
         daffodil burst; mint swap; chaos burst; wait(0.029547); mint swap; wait(30);";
     let result = super::support::run_source(source);

@@ -106,7 +106,7 @@ fn controls_utilities_and_cancelled_contacts_count_only_admitted_actions() {
     let cancelled =
         "options stop=victory crit=fixed seed=42 stamina_capacity=200 initial_stamina=200
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
-        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        iroi char lvl=80/80 awakening=0 talent=8 start_energy=0;
         target hp=100000000 def=1080 resist%=0;
         target hp=100000000 def=1080 resist%=0;
         active iroi; iroi dash[critical=true]; wait(0.4); iroi attack, jump; wait(2);";

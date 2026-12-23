@@ -42,7 +42,7 @@ fn derived_bloodfeast_and_free_inferno_preserve_canonical_identity_and_real_paid
         .collect();
     assert_eq!(bursts, [(120, 20_000_000), (0, 0)]);
     let source = format!(
-        "options stop=victory crit=fixed; zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; target hp=100000000 def=0 resist%=0; active zankou; {rotation} zankou burst;"
+        "options stop=victory crit=fixed; zankou char lvl=80/80 awakening=0 talent=1 start_energy=120; target hp=100000000 def=0 resist%=0; active zankou; {rotation} zankou burst;"
     );
     let result = crate::simulation::PreparedSourceScenario::new(
         &source,
@@ -75,7 +75,7 @@ fn resonance_three_adds_a_talent_level_and_multiplies_ultimate_coefficient() {
     let run = |nodes: &str| {
         let source = format!(
             "options stop=victory crit=fixed;
-            zankou char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1 start_energy=120;
+            zankou char lvl=80/80 awakening={nodes} talent=1 start_energy=120;
             target hp=100000000 def=0 resist%=0;
             active zankou; zankou burst;"
         );
@@ -176,7 +176,7 @@ fn free_inferno_half_open_expiry_interrupt_and_field_exit_keep_the_paid_deadline
 #[test]
 fn a4_uses_paid_readiness_and_bloodfeast_discards_the_current_illusion() {
     let source = "options stop=victory crit=fixed;
-        zankou char lvl=80/80 awakening=[4] talent=1,1,1 qte=1 start_energy=120;
+        zankou char lvl=80/80 awakening=[4] talent=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; active zankou; zankou skill;
         if !.zankou.illusion.active {let assertion_failure=1/0;} zankou burst;
         if .zankou.illusion.active || !.zankou.reality.active {let assertion_failure=1/0;} zankou burst;";

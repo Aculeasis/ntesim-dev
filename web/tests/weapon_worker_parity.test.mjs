@@ -21,7 +21,7 @@ try {
   await verifySwitchReactionParity({ engine, simulate });
   for (const tier of [1, 2, 3, 4, 5]) {
     const { request } = engine.compileScript(`options iteration=1 duration=12 crit=fixed;
-      baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+      baicang char lvl=80/80 awakening=0 talent=1;
       baicang add weapon=fork_jingmotingyuan refine=${tier};
       target hp=100000000 def=0 resist%=0;
       active baicang; baicang attack; wait(6); baicang attack;`);
@@ -48,7 +48,7 @@ try {
   }
   for (const tier of [1, 2, 3, 4, 5]) {
     const { request } = engine.compileScript(`options iteration=1 duration=30 crit=random;
-      baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+      baicang char lvl=80/80 awakening=0 talent=1;
       baicang add weapon=fork_jingmotingyuan refine=${tier};
       target hp=100000000 def=0 resist%=0;
       active baicang; baicang arc; wait(25); baicang arc;`);
@@ -69,7 +69,7 @@ try {
   for (const tier of [1, 2, 3, 4, 5])
     for (const boss of [false, true]) {
       const source = `options iteration=1 stop=victory crit=fixed;
-      hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+      hathor char lvl=80/80 awakening=0 talent=1 start_energy=100;
       hathor add weapon=fork_tigertally refine=${tier};
       hathor add stats dmg%=0.25;
       target hp=100000000 def=0 resist%=0 boss=${boss};
@@ -90,7 +90,7 @@ try {
       const action = owner === 'mint' ? 'skill' : 'arc';
       const dismiss = owner === 'haniel' && !dead;
       const { request } = engine.compileScript(`options iteration=1 duration=3 crit=fixed;
-        ${owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=${owner === 'mint' ? 100 : 120};
+        ${owner} char lvl=80/80 awakening=0 talent=1 start_energy=${owner === 'mint' ? 100 : 120};
         ${owner} add weapon=${weapon} refine=1;
         target hp=100000000 def=0 resist%=0;
         active ${owner}; ${owner} ${action}; ${dismiss ? 'wait(2); haniel arc;' : ''}`);

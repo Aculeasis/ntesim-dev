@@ -293,16 +293,17 @@ pub fn edit(source: &str, build: &Build) -> Result<String, Vec<Diagnostic>> {
             Some(serde_json::json!(build.awakening).to_string()),
         );
     }
-    if before.talent_levels != build.talent_levels {
-        let [a, b, c] = build.talent_levels;
-        changes.field(character, "talent", Some(format!("{a},{b},{c}")));
-    }
-    if before.purchased_qte_level != build.purchased_qte_level {
-        changes.field(
-            character,
-            "qte",
-            Some(build.purchased_qte_level.to_string()),
-        );
+    if before.talent_levels != build.talent_levels
+        || before.purchased_qte_level != build.purchased_qte_level
+    {
+        let [normal, skill, ultimate] = build.talent_levels;
+        let support = build.purchased_qte_level;
+        let value = if build.talent_levels == [support; 3] {
+            support.to_string()
+        } else {
+            format!("{normal},{skill},{ultimate},{support}")
+        };
+        changes.field(character, "talent", Some(value));
     }
     let mut weapon = None;
     let mut cartridge = None;

@@ -4,7 +4,7 @@ fn source(actions: &str) -> String {
     format!(
         "# 🐦\noptions stop=victory crit=random seed=42 stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
-        blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+        blackbird char lvl=80/80 awakening=0 talent=1 start_energy=100;
         target hp=100000000 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0; active blackbird; {actions}"
     )
@@ -151,8 +151,8 @@ fn redirect_swap_source_uses_action_time_until_the_cooldown_marker_then_world_ti
     ] {
         let result = run(&format!(
             "options stop=victory crit=fixed;
-            {owner} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 {extra};
-            elyms char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+            {owner} char lvl=80/80 awakening=0 talent=8 {extra};
+            elyms char lvl=80/80 awakening=0 talent=8 start_energy=100;
             target hp=1000000000 def=0 resist%=0;
             active {owner}; {owner} {skill}; delay({delay}us); elyms burst;
             wait(.{owner}.skill.cd); {owner} skill; wait(4s);"
@@ -174,8 +174,8 @@ fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
     let source = |options, actions| {
         format!(
             "options stop=victory crit=fixed {options};
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        zero char lvl=80/80 awakening=0 talent=1;
+        hotori char lvl=80/80 awakening=0 talent=1;
         target lvl=80 hp=100000000 def=0 resist%=0; active zero; {actions} wait(2s);"
         )
     };
@@ -237,9 +237,9 @@ fn redirect_swap_source_uses_the_same_gate_for_explicit_and_implicit_entry() {
 #[test]
 fn swap_delay_counts_toward_the_incoming_characters_return_cooldown() {
     let prefix = "options stop=victory swap_delay=200ms;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        akane char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1;
+        akane char lvl=80/80 awakening=0 talent=1;
+        zero char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active mint;
         akane swap; zero swap;";
     let immediate = run(&prefix.replace("swap_delay=200ms", "swap_delay=0ms"));
@@ -268,8 +268,8 @@ fn swap_delay_counts_toward_the_incoming_characters_return_cooldown() {
 #[test]
 fn source_swap_rejects_the_first_redundant_press_at_admission() {
     let source = "options stop=victory swap_delay=200ms;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        akane char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1;
+        akane char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active mint;
         repeat 3 { akane swap; }";
     let result = run(source);
@@ -353,8 +353,8 @@ fn redirect_swap_source_distinguishes_skill_sections_and_later_locks() {
         let ally = if owner == "hotori" { "mint" } else { "hotori" };
         let result = run(&format!(
             "options stop=victory crit=fixed;
-            {owner} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {extra};
-            {ally} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            {owner} char lvl=80/80 awakening=0 talent=1 {extra};
+            {ally} char lvl=80/80 awakening=0 talent=1;
             target hp=1000000000 def=0 resist%=0 original_atk=1000;
             active {owner}; {owner} {actions}; {ally} swap; wait(2s);"
         ));
@@ -410,7 +410,7 @@ fn redirect_swap_source_distinguishes_skill_sections_and_later_locks() {
 fn source_blackbird_swap_uses_the_burst_switch_lock() {
     let source = source("blackbird burst; mint swap;").replacen(
         "target hp=",
-        "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=",
+        "mint char lvl=80/80 awakening=0 talent=1; target hp=",
         1,
     );
     let result = run(&source);
@@ -423,8 +423,8 @@ fn lacrimosa_swap_window_reaches_baicang_entry_with_qualified_support() {
     let result = run(
         "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
-        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        lacrimosa char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        baicang char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active lacrimosa;
         lacrimosa dash; baicang swap[after=100ms];",
     );
@@ -484,7 +484,7 @@ fn source_hold_window_preserves_contact_hitlag_and_two_paid_time_roostcalls() {
     let implicit = source("repeat 2 {blackbird attack, attack[hold=200ms];}")
         .replacen(
             "target hp=",
-            "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=",
+            "mint char lvl=80/80 awakening=0 talent=1; target hp=",
             1,
         )
         .replace("active blackbird;", "active mint;");
@@ -601,7 +601,7 @@ fn source_jump_controls_roundtrip_for_all_ten_implemented_owner_profiles() {
         let source = format!(
             "options stop=victory crit=random stamina_capacity=100 initial_stamina=100
             stamina_use_efficiency%=1 stamina_recovery_rate=0;
-            {name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+            {name} char lvl=80/80 awakening=0 talent=1 start_energy=0;
             target hp=100000000 def=0 resist%=0; active {name};
             {actions}"
         );
@@ -732,7 +732,7 @@ fn timed(owner: &str, rotation: &str) -> crate::simulation::SourceScenarioReport
     let energy = if owner == "zankou" { 0 } else { 100 };
     run(&format!(
         "options stop=victory crit=fixed;
-        {owner} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy={energy};
+        {owner} char lvl=80/80 awakening=0 talent=8 start_energy={energy};
         target hp=1000000000 def=0 resist%=0; active {owner}; {owner} {rotation}; wait(10);"
     ))
 }
@@ -849,7 +849,7 @@ fn exact_press_can_interrupt_either_stage_of_one_held_input() {
     ] {
         let result = run(&format!(
             "options stop=victory crit=fixed;
-            zankou char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=120;
+            zankou char lvl=80/80 awakening=0 talent=8 start_energy=120;
             target hp=1000000000 def=0 resist%=0; active zankou;
             zankou attack[hold=200ms];
             if .time==0 {{zankou burst[after={offset}us-.time];}} else {{zankou skill;}}
@@ -870,7 +870,7 @@ fn zankou_held_skill_uses_the_current_stage_and_protects_automatic_contacts() {
     let cast = |timing: &str| {
         run(&format!(
             "options stop=victory crit=fixed;
-            zankou char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            zankou char lvl=80/80 awakening=0 talent=8;
             target hp=1000000000 def=0 resist%=0; active zankou;
             zankou attack[hold=200ms]; zankou skill{timing}; wait(3);"
         ))
@@ -960,8 +960,8 @@ fn released_chiz_pulses_do_not_block_or_disappear_on_a_followup() {
 #[test]
 fn shinku_contacts_settle_before_the_exact_press_and_once_per_target_group() {
     let source = "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=60;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        shinku char lvl=80/80 awakening=0 talent=1 start_energy=60;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;";
     for (cut, hits) in [(150_016, 0), (200_000, 2), (349_985, 4), (741_938, 6)] {
         let result = run(&format!(
@@ -1007,7 +1007,7 @@ fn lacrimosa_ultimate_preserves_only_launched_ranged_actors() {
     for (cut, expected) in [(399_999, 0), (400_000, 4), (475_000, 4)] {
         let result = run(&format!(
             "options stop=victory crit=fixed;
-            lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+            lacrimosa char lvl=80/80 awakening=0 talent=1 start_energy=120;
             target hp=100000000 def=0 resist%=0; active lacrimosa;
             lacrimosa attack:4, burst[after={cut}us]; wait(1);"
         ));

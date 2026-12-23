@@ -43,7 +43,7 @@ const chunk = { compiled: native.compiled, start_offset: 0, count: 1 };
 assert.deepEqual(universal.runSourceChunkBin(chunk, true), typed.runSourceChunkBin(chunk));
 for (const item of buildSearchItems('cartridges')) {
   const inspection =
-    typed.inspectScript(`options duration=4; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    typed.inspectScript(`options duration=4; mint char lvl=80/80 awakening=0 talent=1;
     ${item.code.replace('count=4', 'count=1')}
     target hp=100000000 def=0 resist%=0; active mint; mint attack;`);
   assert.deepEqual(inspection.diagnostics, [], item.name);
@@ -58,7 +58,7 @@ try {
   ]) {
     for (const reference of ['0', 't0', '4294967296', '4294967295+1', 't4294967296']) {
       const input = `options duration=5;
-${actor} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+${actor} char lvl=80/80 awakening=0 talent=1;
 target hp=100000000 def=0 resist%=0; active ${actor};
 ${declaration}${reference};
 ${actor} attack;
@@ -84,7 +84,7 @@ ${actor} attack;
   rmSync(work, { recursive: true, force: true });
 }
 const timedSource = `options stop=victory input_delay=60ms;
-  nanally char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+  nanally char lvl=80/80 awakening=0 talent=8 start_energy=100;
   target hp=100000000 def=0 resist%=0; active nanally;
   nanally skill, burst[after=500ms];`;
 assert.deepEqual(universal.invoke('validate_source', { source: timedSource }).data, []);
@@ -109,8 +109,8 @@ for (const fixture of nativeSourceFixtures) {
   assert.deepEqual(executed.execution.report, typed.simulateGame(executed.execution.request));
 }
 const resourceSource = `options stop=victory;
-  shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
-  mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+  shinku char lvl=80/80 awakening=[] talent=1;
+  mint char lvl=80/80 awakening=[] talent=1;
   target hp=100000000 def=0 resist%=0; active shinku;
   set mint.res.cycle = 100; set shinku.res.menacing_gaze = 8;`;
 const resourceExecution = universal.invoke('run_script', { source: resourceSource }).data.execution;

@@ -287,7 +287,7 @@ export async function checkBufferedCancellation(controller, delivery, source, se
 
 export async function checkInstantReport(controller, engine) {
   const source = `options stop=victory iteration=51 seed=42 crit=fixed;
-    lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    lacrimosa char lvl=80/80 awakening=0 talent=8;
     target hp=1 def=0 resist%=0; active lacrimosa; lacrimosa skill;`;
   const result = await controller.execute('SIMULATE_NTE', { source });
   assert.equal(result.report.absolute_elapsed_us, 0);

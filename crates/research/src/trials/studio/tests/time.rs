@@ -5,7 +5,7 @@ fn instantaneous_completions_keep_receipts_without_rates() {
     for action in ["wait(0);", "lacrimosa skill;"] {
         let source = format!(
             "options stop=victory iteration=2 seed=42 crit=fixed;
-             lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+             lacrimosa char lvl=80/80 awakening=0 talent=8;
              target hp=1 def=0 resist%=0; active lacrimosa; {action}"
         );
         let program =
@@ -56,9 +56,9 @@ fn instantaneous_completions_keep_receipts_without_rates() {
 #[test]
 fn mixed_durations_include_instant_damage_in_the_first_bucket() {
     let source = "options stop=victory iteration=2 seed=44 crit=random;
-        lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        lacrimosa char lvl=80/80 awakening=0 talent=8;
         lacrimosa add stats cr%=0.45;
-        mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        mint char lvl=80/80 awakening=0 talent=8;
         target hp=4000 def=0 resist%=0; active lacrimosa;
         lacrimosa skill; mint swap; wait(0.1);";
     let program =
@@ -90,8 +90,8 @@ fn timeline_closes_only_the_longest_trial_endpoint() {
     for (duration, width) in [(10_u64, 1_u64), (240, 2)] {
         let source = format!(
             "options duration={duration} iteration=2 seed=43;
-             zero char lvl=80/80 start_cycle=100 awakening=0 talent=8,8,8 qte=8;
-             jiuyuan char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+             zero char lvl=80/80 start_cycle=100 awakening=0 talent=8;
+             jiuyuan char lvl=80/80 awakening=0 talent=8;
              jiuyuan add stats cr%=0.4 cd%=1;
              target hp=10000000 def=1080 resist%=0.2; active zero;
              wait_until(.duration-9.183165); jiuyuan swap; jiuyuan skill;
@@ -141,7 +141,7 @@ fn timeline_closes_only_the_longest_trial_endpoint() {
 
 #[test]
 fn relative_damage_rates_keep_absolute_support_and_undefined_seeds_unavailable() {
-    let source = "options duration=120 iteration=2 seed=42 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120; target hp=1000000000 def=0 resist%=0; active hotori; hotori burst; wait(140);";
+    let source = "options duration=120 iteration=2 seed=42 crit=fixed; hotori char lvl=80/80 awakening=0 talent=1 start_energy=120; target hp=1000000000 def=0 resist%=0; active hotori; hotori burst; wait(140);";
     let program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
     let first = program.run_sample(42).unwrap();
@@ -362,7 +362,7 @@ fn timeline_intervals_cover_fractional_and_long_horizons_without_zero_width_bins
 
 #[test]
 fn victory_timeline_bounds_to_elapsed_duration_without_full_horizon_padding() {
-    let source = "options stop=victory crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=1000 def=0 resist%=0; active mint; while .time < .duration { mint attack; }";
+    let source = "options stop=victory crit=fixed; mint char lvl=80/80 awakening=0 talent=1; target hp=1000 def=0 resist%=0; active mint; while .time < .duration { mint attack; }";
     let program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
     let execution = program.run(42).unwrap();
@@ -379,8 +379,8 @@ fn victory_timeline_bounds_to_elapsed_duration_without_full_horizon_padding() {
 #[test]
 fn field_time_accounting_records_exact_durations_for_two_characters_pauses_and_switches() {
     let source = "options duration=10 iteration=2 seed=42 crit=fixed;
-         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
-         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+         sakiri char lvl=80/80 awakening=0 talent=1 start_energy=120;
+         mint char lvl=80/80 awakening=0 talent=1;
          target hp=100000000 def=0 resist%=0; active sakiri; wait(2); sakiri burst; mint swap; wait(3); wait(.duration);";
     let program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
@@ -446,8 +446,8 @@ fn field_time_accounting_records_exact_durations_for_two_characters_pauses_and_s
 #[test]
 fn compact_observations_carry_field_times_and_validate_boundary_and_zero_relative_aggregates() {
     let source = "options duration=10 iteration=2 seed=42 crit=fixed;
-         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+         mint char lvl=80/80 awakening=0 talent=1;
+         sakiri char lvl=80/80 awakening=0 talent=1;
          target hp=100000000 def=0 resist%=0; active mint; wait(4); sakiri swap; wait(6);";
     let program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();

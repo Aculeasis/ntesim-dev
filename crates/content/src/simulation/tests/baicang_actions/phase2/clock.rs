@@ -11,8 +11,8 @@ fn baicang_continuing_skill_emits_during_a_cinematic_but_flight_uses_world_time(
         let run = crate::simulation::tests::support::run_completed_source(&format!(
             "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
             stamina_use_efficiency%=1 stamina_recovery_rate=0;
-            baicang char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-            elyms char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+            baicang char lvl=80/80 awakening=0 talent=8;
+            elyms char lvl=80/80 awakening=0 talent=8 start_energy=100;
             target hp=1000000000 def=0 resist%=0; active baicang;
             {setup} baicang skill; delay({delay}us); elyms burst; wait(2s);"
         ));

@@ -1,6 +1,6 @@
 # A0 solo baseline. Repeat a charge-and-burst rotation on one combat timeline.
 options duration=100 seed=42;
-exe char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+exe char lvl=80/80 awakening=0 talent=8;
 exe add weapon=fork_exe lvl=80/80 refine=1;
 exe add cartridge=diabolos count=2;
 target hp=100000000 def=1080 resist%=0.2;

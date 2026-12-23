@@ -230,8 +230,8 @@ fn quiet_manor_multi_hit_normal_input_grants_single_stack() {
 fn quiet_manor_requires_a_normal_input_even_when_a_passive_uses_normal_metadata() {
     let result = super::support::run_source(
         "options duration=12 seed=42;
-         mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-         linko char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+         mint char lvl=80/80 awakening=0 talent=8;
+         linko char lvl=80/80 awakening=0 talent=8;
          linko add cartridge=quietmanor count=4;
          target lvl=80 hp=100000000 resist%=0.2;
          active mint;

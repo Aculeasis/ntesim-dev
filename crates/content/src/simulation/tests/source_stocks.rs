@@ -1,7 +1,7 @@
 use crate::simulation::{PreparedSourceScenario, SourceScenarioReport};
 
 const SOURCE: &str = "options stop=victory crit=random seed=42;
-    chiz char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_grains=0 start_loans=0 start_energy=0;
+    chiz char lvl=80/80 awakening=0 talent=8 start_grains=0 start_loans=0 start_energy=0;
     target hp=100000000 def=0 resist%=0;
     target hp=100000000 def=0 resist%=0; active chiz;
     let stocks=2;
@@ -133,7 +133,7 @@ fn source_chiz_separate_third_input_buffers_held_full_without_terminal_grain_spe
 #[test]
 fn source_chiz_pressed_continuation_cancels_half_tail_and_keeps_actual_hitlag_between_inputs() {
     let result = run("options stop=victory crit=random seed=42;
-        chiz char lvl=80/80 awakening=0 talent=8,8,8 qte=8
+        chiz char lvl=80/80 awakening=0 talent=8
             start_grains=0 start_loans=0 start_energy=0;
         target hp=100000000 def=1080 resist%=0;
         target hp=100000000 def=1080 resist%=0; active chiz;
@@ -235,7 +235,7 @@ fn source_chiz_reserves_native_stocks_and_continues_refills_and_debt_between_cyc
 #[test]
 fn source_stock_types_missing_duration_and_native_capacity_errors_remain_distinct() {
     let prefix = "options duration=15 crit=random;
-        chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_grains=0;
+        chiz char lvl=80/80 awakening=0 talent=1 start_grains=0;
         target hp=100000000 def=0 resist%=0; active chiz;";
     for (params, message) in [
         ("stocks=3", "stocks require an explicit hold duration"),
@@ -270,7 +270,7 @@ fn source_stock_types_missing_duration_and_native_capacity_errors_remain_distinc
 #[test]
 fn source_chiz_skill_declares_the_native_default_stock_model_before_initial_observation() {
     let result=run("options stop=victory crit=random;
-        chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        chiz char lvl=80/80 awakening=0 talent=1 start_energy=0;
         target hp=100000000 def=0 resist%=0; active chiz;
         if .chiz.res.skill_stocks!=3 || .chiz.res.grains || .chiz.res.loans {let assertion_failure=1/0;}
         chiz skill[hold=0];

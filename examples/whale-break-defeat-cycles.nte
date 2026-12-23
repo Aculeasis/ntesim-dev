@@ -1,6 +1,6 @@
 options iteration=1 duration=38 crit=fixed seed=42;
 
-hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_hp%=0.1;
+hathor char lvl=80/80 awakening=0 talent=1 start_hp%=0.1;
 hathor add weapon=fork_whale refine=1;
 
 # Small authored gauges create real Broken windows after connected Skill hits.

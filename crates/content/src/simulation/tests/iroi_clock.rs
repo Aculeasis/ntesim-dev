@@ -7,7 +7,7 @@ mod skill;
 
 fn request(dummies: usize) -> GameScenarioRequest {
     let mut req = crate::dsl::compiler::compile_scenario(
-        "options duration=12 crit=fixed; iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        "options duration=12 crit=fixed; iroi char lvl=80/80 awakening=0 talent=8 start_energy=0;
         target hp=100000000 def=1080 resist%=0; active iroi;",
         Default::default(),
     )
@@ -79,7 +79,7 @@ fn iroi_clock_two_queued_chains_preserve_sixteen_causal_packets_and_moon_across_
         // adding a report field or declaring the pending public source binding.
         let script = format!(
             "options stop=victory crit=fixed;
-            iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+            iroi char lvl=80/80 awakening=0 talent=8 start_energy=0;
             {} active iroi;
             iroi attack:5; if .iroi.res.moon!=20.01 {{let assertion_failure=1/0;}}
             iroi attack:5; if .iroi.res.moon!=40.02 {{let assertion_failure=1/0;}}",
@@ -168,7 +168,7 @@ fn iroi_clock_normal_two_retargets_each_projectile_without_becoming_aoe() {
     assert_eq!(shots, [1, 0, 0]);
     assert_eq!(report["hits_settled"], 4);
     let source = "options stop=victory crit=fixed;
-        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0;
+        iroi char lvl=80/80 awakening=0 talent=8 start_energy=0;
         target hp=100000000 def=1080 resist%=0;
         target hp=100 def=1080 resist%=0; active iroi;
         iroi attack; iroi attack[target=t1];

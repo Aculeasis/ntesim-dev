@@ -33,10 +33,10 @@ fn followups(report: &Value) -> Vec<&Value> {
 #[test]
 fn mint_can_press_black_tome_with_native_controls_enabled() {
     let source = "options iteration=1 stop=victory crit=fixed;
-        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
-        sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
-        haniel char lvl=20/20 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        lacrimosa char lvl=80/80 awakening=0 talent=1 start_energy=0 start_cycle=100;
+        sakiri char lvl=80/80 awakening=0 talent=1 start_energy=0 start_cycle=100;
+        haniel char lvl=20/20 awakening=0 talent=1 start_cycle=100;
+        mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
         mint add weapon=fork_blackbook refine=1;
         target hp=1000000000 def=0 resist%=0 break_gauge=0.01 max_break_gauge=0.01 broken_duration=1;
         active lacrimosa; sakiri swap; wait(0.6); lacrimosa swap; wait_until(16.1); mint swap;

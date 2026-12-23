@@ -1,5 +1,5 @@
 options duration=95 seed=42;
-baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+baicang char lvl=80/80 awakening=0 talent=1 start_energy=120;
 baicang add stats ce%=3;
 target hp=100000000 def=0 resist%=0;
 active baicang;

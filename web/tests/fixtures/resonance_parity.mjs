@@ -11,7 +11,7 @@ export async function verifyResonanceParity({ engine, simulate }) {
   for (const { slug } of characters) {
     for (const awakening of [0, 3]) {
       const { request } = engine.compileScript(`options iteration=1 duration=4 crit=fixed;
-        ${slug} char lvl=80/80 awakening=${awakening} talent=1,1,1 qte=1;
+        ${slug} char lvl=80/80 awakening=${awakening} talent=1;
         target hp=100000000 def=0 resist%=0;
         active ${slug}; ${slug} attack;`);
       const native = runNativeSuite([request]);

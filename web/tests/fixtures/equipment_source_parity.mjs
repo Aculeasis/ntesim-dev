@@ -49,13 +49,13 @@ export async function verifyEquipmentSourceParity(tiers) {
       equipmentSources.push(
         ...[2, 4].map(
           (count) => `options iteration=1 stop=victory crit=fixed;
-      mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+      mint char lvl=80/80 awakening=0 talent=1;
       mint add cartridge=devilsbloodcurse count=${count}; mint add stats dmg%=0.25;
       target hp=100000000 def=0 resist%=0; active mint; mint attack;`,
         ),
       );
       equipmentSources.push(`options iteration=1 stop=victory crit=fixed;
-    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    mint char lvl=80/80 awakening=0 talent=1;
     target hp=100000000 def=1080 resist%=0.2 boss=true break_gauge=1/1000 max_break_gauge=1/1000 broken_duration=0.1;
     active mint; mint attack; wait(2); mint attack; wait(2); mint attack;`);
       equipmentSources.push(...reactionSetSources());
@@ -67,7 +67,7 @@ export async function verifyEquipmentSourceParity(tiers) {
         ['baicang', 'fork_dustbin'],
       ]) {
         equipmentSources.push(`options iteration=1 stop=victory crit=fixed;
-        ${actor} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        ${actor} char lvl=80/80 awakening=0 talent=1;
         ${actor} add weapon=${weapon} refine=${tier};
         target hp=100000000 def=1080 resist%=0.2 break_gauge=1/1000 max_break_gauge=30 broken_duration=0.1;
         active ${actor}; ${actor} attack; wait(2); ${actor} attack;`);
@@ -75,18 +75,18 @@ export async function verifyEquipmentSourceParity(tiers) {
       equipmentSources.push(...equippedDotSources(tier));
       equipmentSources.push(...equippedCycleSources(tier), ...arcCycleSources(tier));
       equipmentSources.push(`options iteration=1 duration=50 crit=fixed;
-      baicang char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+      baicang char lvl=80/80 awakening=0 talent=1;
       baicang add weapon=fork_dustbin refine=${tier};
       target hp=100000000 def=1080 resist%=0.2 break_gauge=1/1000 max_break_gauge=1/1000 broken_duration=0.1;
       active baicang; baicang attack; wait(10); baicang attack; wait(10);
       baicang attack; wait(10); baicang attack; wait(10); baicang attack; wait_until(50);`);
       equipmentSources.push(`options iteration=1 stop=victory crit=fixed;
-      haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+      haniel char lvl=80/80 awakening=0 talent=1 start_energy=0;
       haniel add weapon=fork_rishi refine=${tier};
       target hp=100000000 def=0 resist%=0;
       active haniel; haniel arc; wait(300); haniel arc;`);
       equipmentSources.push(`options iteration=1 duration=10 crit=fixed;
-      haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+      haniel char lvl=80/80 awakening=0 talent=1 start_energy=120;
       haniel add weapon=fork_rishi refine=${tier};
       target hp=1 def=0 resist%=0; active haniel; haniel arc, burst;`);
     }

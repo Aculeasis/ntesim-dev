@@ -127,7 +127,7 @@ export async function verifyTrialLifecycle({
   server,
 }) {
   const small =
-    "options stop=victory iteration=1000 seed=42 crit=random;\nmint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;\ntarget hp=100000000 def=0 resist%=0; active mint;\nwhile .time < 3 { mint attack; wait(1); }";
+    "options stop=victory iteration=1000 seed=42 crit=random;\nmint char lvl=80/80 awakening=0 talent=1 start_energy=0;\ntarget hp=100000000 def=0 resist%=0; active mint;\nwhile .time < 3 { mint attack; wait(1); }";
   await inlineRecoveryAcceptance(page, root);
   receipt.checks.push(
     "Inline diagnosis, stale draft protection and single-seed repair",

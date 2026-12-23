@@ -19,8 +19,8 @@ fn run_live_sakiri(source: &str) -> crate::simulation::SourceScenarioReport {
 fn sakiri_live_followups_distinguish_skill_normals_and_burst_swap() {
     let result = run_live_sakiri(
         "options stop=victory crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+        mint char lvl=80/80 awakening=0 talent=1;
+        sakiri char lvl=80/80 awakening=0 talent=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; active sakiri;
         sakiri skill; sakiri attack:5; sakiri attack:2; sakiri burst; mint swap;",
     );
@@ -48,8 +48,8 @@ fn sakiri_return_uses_the_continuing_skill_or_admitted_support_gate() {
     for (delay_ms, burst_at) in [(700, 1_666_573), (1700, 2_100_000 + 1_776_119)] {
         let result = run_live_sakiri(&format!(
             "options stop=victory crit=fixed swap_delay=200ms;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-            sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=120;
+            mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+            sakiri char lvl=80/80 awakening=0 talent=1 start_energy=120;
             target hp=100000000 def=0 resist%=0; active sakiri;
             sakiri skill; mint swap; delay({delay_ms}ms); sakiri swap; sakiri burst;"
         ));
@@ -66,8 +66,8 @@ fn sakiri_return_uses_the_continuing_skill_or_admitted_support_gate() {
 fn sakiri_live_qte_contact_settles_before_its_independent_switch_gate() {
     let result = run_live_sakiri(
         "options stop=victory crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        sakiri char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active mint;
         sakiri swap; mint swap;",
     );
@@ -101,7 +101,7 @@ fn sakiri_live_qte_contact_settles_before_its_independent_switch_gate() {
 fn sakiri_live_riposte_reaches_melee_four_or_cancels_pending_contact_with_skill() {
     let opening = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=10;
-        sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        sakiri char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active sakiri;
         sakiri dash[critical=true]; sakiri attack;";
     let continued = run_live_sakiri(&format!("{opening} sakiri attack;"));

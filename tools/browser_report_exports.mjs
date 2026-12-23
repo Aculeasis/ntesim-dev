@@ -48,7 +48,7 @@ export async function reportRunIsolation(page) {
   await source(
     page,
     `options duration=12 iteration=3 seed=103 workers=1;
-    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    mint char lvl=80/80 awakening=0 talent=1;
     target hp=1000000000 def=0 resist%=0; active mint; mint attack:3; wait(20);`,
   );
   // Hold a selected file and the next Worker request independently of CPU speed.
@@ -121,10 +121,10 @@ export async function reportRunIsolation(page) {
 
 export async function portableReportAcceptance(page, root, output) {
   const text = `options duration=120 iteration=2 crit=fixed;
-    hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
-    mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-    haniel char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+    hotori char lvl=80/80 awakening=0 talent=1 start_energy=0;
+    mint char lvl=80/80 awakening=0 talent=1;
+    sakiri char lvl=80/80 awakening=0 talent=1;
+    haniel char lvl=80/80 awakening=0 talent=1;
     target hp=1000000000 def=0 resist%=0; active hotori;
     repeat 2 { wait(20); hotori burst;
       while .hotori.time_stop.active { hotori attack; } }

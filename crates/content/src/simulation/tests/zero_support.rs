@@ -121,8 +121,8 @@ fn zero_support_energy_uses_the_first_positive_recipient_and_owner_death_cancels
 #[test]
 fn zero_support_implicit_entry_preserves_recovery_failure() {
     let req = crate::dsl::compiler::compile_scenario(
-        "options duration=2; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-         zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        "options duration=2; mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+         zero char lvl=80/80 awakening=0 talent=1;
          target hp=100000000 def=0 resist%=0; active mint; zero attack;",
         Default::default(),
     )
@@ -144,8 +144,8 @@ fn zero_support_implicit_entry_preserves_recovery_failure() {
 #[test]
 fn zero_source_support_separates_swap_release_from_attack() {
     let prefix = "options stop=victory crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        zero char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active mint; zero swap;";
     for (followup, expected) in [("mint swap;", 950_000), ("zero attack;", 1_033_333)] {
         let result = PreparedSourceScenario::new(

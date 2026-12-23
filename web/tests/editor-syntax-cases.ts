@@ -137,7 +137,7 @@ assert.ok(
 const [breakable] = buildSearchItems('targets', 'Breakable dummy');
 const [forceBreak] = buildSearchItems('targets', 'Force Break on t0');
 const source = `options stop=victory iteration=1;
-mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+mint char lvl=80/80 awakening=0 talent=1;
 ${weapon.code}
 ${cartridge.code}
 ${breakable.code}

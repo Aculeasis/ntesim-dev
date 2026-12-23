@@ -14,8 +14,8 @@ import { importReportFile, serializeReportBundle } from '../src/infrastructure/s
 
 async function workerReports() {
   const source = `options duration=12 iteration=3 seed=42 crit=random;
-    mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-    zero char lvl=80/80 gender=female awakening=0 talent=8,8,8 qte=8;
+    mint char lvl=80/80 awakening=0 talent=8;
+    zero char lvl=80/80 gender=female awakening=0 talent=8;
     target hp=100000000 def=1080 resist%=0.2 break_gauge=30 broken_duration=3;
     active mint; mint attack; wait_until(2);
     set target.t0.break_gauge=0; mint skill; wait(15);`;
@@ -59,7 +59,7 @@ async function workerReports() {
     }
     const retrySource = `options strict=false stop=victory iteration=2 stamina_capacity=100
       initial_stamina=0 stamina_use_efficiency%=1 stamina_recovery_rate=10;
-      mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+      mint char lvl=80/80 awakening=0 talent=8;
       target hp=100000000 def=0 resist%=0; active mint; mint dash, dash;`;
     const retry = {
       ...completed,
@@ -112,9 +112,9 @@ export async function checkTrialIdentity(engine) {
   // Discord is triggered by the second switch. Adler contributes to Break
   // even though he is no longer one of the two switch participants.
   const discord = engine.compileSource(`options duration=12 seed=42 crit=fixed;
-    adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
-    lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
-    blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+    adler char lvl=80/80 awakening=0 talent=8 start_cycle=100;
+    lacrimosa char lvl=80/80 awakening=0 talent=8 start_cycle=100;
+    blackbird char lvl=80/80 awakening=0 talent=8;
     target hp=100000000 def=1080 resist%=0.2 break_gauge=15 max_break_gauge=30
       broken_duration=5 discord_fraction%=0.5;
     active adler; lacrimosa swap; wait_until(2); blackbird swap; wait(15);`);
@@ -131,9 +131,9 @@ export async function checkTrialIdentity(engine) {
     ],
   );
   const offField = engine.compileSource(`options duration=12 seed=42 crit=fixed;
-    blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-    daffodil char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-    haniel char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
+    blackbird char lvl=80/80 awakening=0 talent=8;
+    daffodil char lvl=80/80 awakening=0 talent=8;
+    haniel char lvl=80/80 awakening=0 talent=8 start_cycle=100;
     target lvl=80 hp=100000000 def=1080 resist%=0.2 original_atk=1000;
     active haniel; daffodil swap; wait_until(1.5); daffodil attack; wait(15);`);
   const nova = engine.runSourceSample({ compiled: offField.compiled, seed: 42 });

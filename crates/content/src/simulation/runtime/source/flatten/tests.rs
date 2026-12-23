@@ -6,9 +6,9 @@ fn source(rotation: &str) -> String {
         "# 🐦\noptions stop=victory crit=random seed=42 stamina_capacity=100 initial_stamina=100
         stamina_use_efficiency%=1 stamina_recovery_rate=0;
         const rate=1/3;
-        blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+        blackbird char lvl=80/80 awakening=0 talent=1 start_energy=100;
         blackbird add stats atk%=rate cr%=rate;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0; active blackbird; {rotation}"
     )
@@ -329,7 +329,7 @@ fn flatten_keeps_seeded_scenario_events_and_symbolic_configuration() {
     let text = source("wait(50ms); wait(50ms); repeat 3 {blackbird attack; wait(1);}")
         .replace(
             "mint char",
-            "hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1;\n mint char",
+            "hathor char lvl=80/80 awakening=0 talent=1;\n mint char",
         )
         .replace(
             "active blackbird;",
@@ -362,7 +362,7 @@ fn single(owner: &str, rotation: &str) -> String {
     format!(
         "options stop=victory crit=random stamina_capacity=100 initial_stamina=100
          stamina_use_efficiency%=1 stamina_recovery_rate=10;
-         {owner} char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+         {owner} char lvl=80/80 awakening=0 talent=8;
          target hp=1000000000 def=1080 resist%=0.2; active {owner}; {rotation}"
     )
 }
@@ -463,7 +463,7 @@ fn flatten_keeps_elapsed_energy_gate_and_linko_selections() {
     )
     .replace(
         "target hp=",
-        "haniel char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=0; target hp=",
+        "haniel char lvl=80/80 awakening=0 talent=8 start_energy=0; target hp=",
     );
     let flattened = program(&energy).flatten(42, true).unwrap();
     assert!(flattened.verification.success);
@@ -486,7 +486,7 @@ fn flatten_keeps_elapsed_energy_gate_and_linko_selections() {
     )
     .replace(
         "target hp=",
-        "mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8; target hp=",
+        "mint char lvl=80/80 awakening=0 talent=8; target hp=",
     );
     let flattened = program(&linko).flatten(42, true).unwrap();
     assert!(flattened.verification.success);

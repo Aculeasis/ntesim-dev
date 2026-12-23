@@ -1,6 +1,6 @@
 options iteration=1 duration=45 crit=fixed seed=42;
 
-skia char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100 start_hp%=0.25;
+skia char lvl=80/80 awakening=0 talent=1 start_energy=100 start_hp%=0.25;
 skia add weapon=fork_vine refine=1;
 
 # Anonymous dummies: a surviving primary, two simultaneous first defeats,

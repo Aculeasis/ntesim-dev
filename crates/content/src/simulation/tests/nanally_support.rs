@@ -214,8 +214,8 @@ fn nanally_support_talent_is_independent_of_r3_and_failed_primary_energy_falls_b
         for resonance in [0, 3] {
             let source = include_str!("../../../../../examples/gold-record-support-cycles.nte")
                 .replace(
-                    "awakening=0 talent=1,1,1 qte=1 start_energy=100",
-                    &format!("awakening={resonance} talent=1,1,1 qte={talent} start_energy=100"),
+                    "awakening=0 talent=1 start_energy=100",
+                    &format!("awakening={resonance} talent=1,1,1,{talent} start_energy=100"),
                 );
             let mut req = source_request(&source, 1);
             req.actions.truncate(1);

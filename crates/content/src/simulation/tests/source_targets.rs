@@ -21,7 +21,7 @@ fn run(source: &str) -> SourceScenarioReport {
 #[test]
 fn source_aim_follows_living_dummies_between_presses_until_victory() {
     let result = run("options stop=victory crit=fixed;
-        akane char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        akane char lvl=80/80 awakening=0 talent=8;
         target hp=1 def=0 resist%=0;
         target hp=1 def=0 resist%=0;
         target hp=1 def=0 resist%=0; active akane;
@@ -59,7 +59,7 @@ fn source_aim_keeps_single_target_timing_after_the_target_dies() {
     ] {
         let result = run(&format!(
             "options stop=victory crit=fixed;
-             {actor} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_energy=100;
+             {actor} char lvl=80/80 awakening=0 talent=8 start_energy=100;
              target hp=1 def=0 resist%=0;
              target hp=100000000 def=0 resist%=0; active {actor};
              {rotation}"
@@ -90,8 +90,8 @@ fn source_aim_keeps_single_target_timing_after_the_target_dies() {
 #[test]
 fn source_aim_keeps_edgar_held_skill_single_target_and_native_pulse_times() {
     let source = "options stop=victory crit=random;
-        mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-        edgar char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        mint char lvl=80/80 awakening=0 talent=8;
+        edgar char lvl=80/80 awakening=0 talent=8;
         target hp=100000000 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0; active mint;
         repeat 2 {edgar skill[target=t1,hold=4.9]; wait(25);}";
@@ -148,7 +148,7 @@ fn source_aim_preserves_ordinary_owner_packet_trains_and_area_counts() {
     ] {
         let source = format!(
             "options stop=victory crit=random;
-            {owner} char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            {owner} char lvl=80/80 awakening=0 talent=8;
             target hp=100000000 def=0 resist%=0;
             target hp=100000000 def=0 resist%=0; active {owner};
             repeat 2 {{{owner} attack[target=t1]:5; wait(2);}}"
@@ -201,8 +201,8 @@ fn source_aim_preserves_ordinary_owner_packet_trains_and_area_counts() {
 #[test]
 fn source_aim_is_retained_by_skia_delayed_gnaw_and_its_command_identity() {
     let result = run("options stop=victory crit=random;
-        mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
-        skia char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        mint char lvl=80/80 awakening=0 talent=8;
+        skia char lvl=80/80 awakening=0 talent=8;
         target hp=100000000 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0; active mint;
         repeat 2 {skia skill[target=t1]; wait(15);}");
@@ -237,7 +237,7 @@ fn source_target_identifiers_are_static_typed_and_have_exact_utf16_diagnostics()
     use crate::dsl::{compiler::SourceRequest, source::compile_response};
     for target in ["t2", "t01", "t", "mint", "1", "\"t1\"", "t0+1"] {
         let source = format!(
-            "# 🐦\noptions duration=10 crit=random; mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            "# 🐦\noptions duration=10 crit=random; mint char lvl=80/80 awakening=0 talent=8;
             target hp=100000000 def=0 resist%=0;
             target hp=100000000 def=0 resist%=0; active mint;
             if 0 {{mint attack[target={target}];}}"
@@ -270,7 +270,7 @@ fn source_target_identifiers_are_static_typed_and_have_exact_utf16_diagnostics()
 fn source_aim_preserves_iroi_twenty_target_cap_and_autonomous_pulse_selection() {
     let source = format!(
         "options duration=20 crit=random;
-        iroi char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_moon=32;
+        iroi char lvl=80/80 awakening=0 talent=8 start_moon=32;
         {} active iroi; iroi burst[target=t20]; wait(.duration);",
         "target hp=100000000 def=0 resist%=0;".repeat(21)
     );
@@ -342,8 +342,8 @@ fn source_switch_aim_retains_two_paid_cycle_generations_and_reaction_recipient_p
     ] {
         let source = format!(
             "options stop=victory crit=random;
-            {old} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
-            {new} char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
+            {old} char lvl=80/80 awakening=0 talent=8 start_cycle=100;
+            {new} char lvl=80/80 awakening=0 talent=8 start_cycle=100;
             target hp=100000000 def=0 resist%=0;
             target hp=100000000 def=0 resist%=0; active {old};
             {new} swap[target=t1]; {new} attack[target=t1]; wait(16);
@@ -437,8 +437,8 @@ fn source_switch_aim_retains_two_paid_cycle_generations_and_reaction_recipient_p
 #[test]
 fn source_default_switch_and_support_readiness_follow_the_surviving_dummy() {
     let result = run("options stop=victory crit=random;
-        lacrimosa char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
-        blackbird char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+        lacrimosa char lvl=80/80 awakening=0 talent=8 start_cycle=100;
+        blackbird char lvl=80/80 awakening=0 talent=8;
         target hp=1 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0; active lacrimosa;
         lacrimosa attack;
@@ -478,9 +478,9 @@ fn source_default_switch_and_support_readiness_follow_the_surviving_dummy() {
 #[test]
 fn source_switch_aim_keeps_overlapping_remora_removal_callbacks_per_target() {
     let result = run("options stop=victory crit=random;
-        hotori char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
-        hathor char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_cycle=100;
-        chaos char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_crime=0;
+        hotori char lvl=80/80 awakening=0 talent=8 start_cycle=100;
+        hathor char lvl=80/80 awakening=0 talent=8 start_cycle=100;
+        chaos char lvl=80/80 awakening=0 talent=8 start_crime=0;
         target hp=100000000 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0; active hotori;
         hathor swap[target=t0]; wait(5);
@@ -518,7 +518,7 @@ fn source_switch_aim_keeps_overlapping_remora_removal_callbacks_per_target() {
 #[test]
 fn stop_time_halts_with_success_on_target_defeat() {
     let result = run("options duration=120 stop=time crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=10 def=0 resist%=0; active mint;
         while .time + 5 < .duration {
             mint attack;
@@ -532,7 +532,7 @@ fn stop_time_halts_with_success_on_target_defeat() {
 #[test]
 fn stop_victory_ignores_duration_and_runs_until_all_targets_defeated() {
     let result = run("options duration=1 stop=victory crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=1000 def=0 resist%=0; active mint;
         while 1 {
             mint attack;
@@ -544,7 +544,7 @@ fn stop_victory_ignores_duration_and_runs_until_all_targets_defeated() {
 #[test]
 fn stop_victory_without_duration_allows_evaluating_duration_field() {
     let result = run("options stop=victory crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=1000 def=0 resist%=0; active mint;
         while .time < .duration {
             mint attack;

@@ -22,7 +22,7 @@ fn after_normal2(followup: &str) -> SourceScenarioReport {
     let result = PreparedSourceScenario::new(
         &format!(
             "options stop=victory;
-        nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        nanally char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=1080 resist%=0; active nanally;
         nanally attack; nanally attack; nanally {followup};"
         ),

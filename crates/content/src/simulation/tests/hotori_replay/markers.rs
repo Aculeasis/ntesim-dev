@@ -8,8 +8,8 @@ use crate::simulation::tests::support::{
 fn adler_replay_runs_blessing_during_time_stop_and_preserves_the_real_cooldown() {
     let result = run_source(
         "options duration=44 crit=fixed;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        hotori char lvl=80/80 awakening=0 talent=1;
+        adler char lvl=80/80 awakening=0 talent=1;
         target hp=1000000000 def=0 resist%=0; active hotori;
         hotori skill; wait_until(2); adler swap; adler skill;
         wait_until(7); hotori swap; wait_until(26); hotori burst; wait(16);
@@ -33,9 +33,9 @@ fn adler_replay_captures_fresh_karma_and_preserves_the_old_spread() {
     let targets = "target hp=1000000000 def=0 resist%=0;".repeat(21);
     let result = run_completed_source(&format!(
         "options duration=24 crit=fixed;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_karma=20;
-        zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        hotori char lvl=80/80 awakening=0 talent=1;
+        adler char lvl=80/80 awakening=0 talent=1 start_karma=20;
+        zankou char lvl=80/80 awakening=0 talent=1;
         {targets} active hotori; hotori skill; wait_until(2); adler swap; adler skill;
         wait_until(9); zankou swap; zankou skill; zankou attack;
         wait_until(14); hotori swap; wait_until(16); hotori burst; wait(40);"
@@ -96,8 +96,8 @@ fn replay_keeps_pact_ticks_with_the_cast_that_planted_the_seed() {
     for (burst, expected) in [(12, [37, 6]), (38, [37, 37])] {
         let run = run_completed_source(&format!(
             "options duration=88 seed=42 crit=fixed;
-            hotori char lvl=80/80 awakening=[3] talent=8,8,8 qte=8;
-            jiuyuan char lvl=80/80 awakening=0 talent=8,8,8 qte=8;
+            hotori char lvl=80/80 awakening=[3] talent=8;
+            jiuyuan char lvl=80/80 awakening=0 talent=8;
             target lvl=80 hp=1000000000 def=1080 resist%=0.2 boss=true;
             active hotori; hotori skill; wait_until(2); jiuyuan swap; jiuyuan skill;
             wait_until(7); hotori swap; wait_until({burst}); hotori burst; wait(100);"
@@ -129,9 +129,9 @@ fn linko_replay_strikes_share_the_barrage_clock_without_a_second_selection_pause
     ] {
         let result = run_completed_source(&format!(
             "options duration=42 crit=fixed;
-            hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-            linko char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1;
-            nanally char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            hotori char lvl=80/80 awakening=0 talent=1;
+            linko char lvl=80/80 awakening={awakening} talent=1;
+            nanally char lvl=80/80 awakening=0 talent=1;
             target hp=1000000000 def=0 resist%=0; active hotori;
             hotori skill; wait_until(2); linko swap; linko skill[sync=\"{partner}\"];
             wait_until(7); hotori swap; wait_until(18); hotori burst; wait(16);

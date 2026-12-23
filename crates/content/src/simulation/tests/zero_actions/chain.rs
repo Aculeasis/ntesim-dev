@@ -405,7 +405,7 @@ fn zero_normal_chain_strict_and_pending_final_stage() {
 
 fn run_avatar(gender: &str, actions: &str) -> SourceScenarioReport {
     let source = format!("options stop=victory crit=fixed;
-        zero char lvl=80/80 {gender} awakening=0 talent=10,10,10 qte=8 start_energy=0;
+        zero char lvl=80/80 {gender} awakening=0 talent=10,10,10,8 start_energy=0;
         target lvl=80 hp=100000000 def=0 resist%=0 break_gauge=10 max_break_gauge=10 broken_duration=3;
         active zero; {actions}");
     let result = super::support::run_exported_source(&source);

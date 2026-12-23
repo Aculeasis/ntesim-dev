@@ -279,7 +279,7 @@ fn linko_a6_uses_the_selected_zero_support_opener_for_charge() {
 #[test]
 fn linko_plunge_rejection_keeps_the_settled_prefix_on_replay() {
     let source = "options stop=victory crit=fixed;
-        linko char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        linko char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active linko;";
     let plunge = "linko plunge[airtime=500ms,height_bonus%=1/2];";
     for prior in ["linko attack;".to_owned(), format!("linko jump; {plunge}")] {
@@ -302,7 +302,7 @@ fn linko_plunge_rejection_keeps_the_settled_prefix_on_replay() {
 fn linko_source_branch_plunge_and_riposte_use_native_normal_packets() {
     let source = r#"
 options stop=victory stamina_capacity=100 initial_stamina=100 stamina_use_efficiency%=1 stamina_recovery_rate=10;
-linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=0;
+linko char lvl=80/80 awakening=[] talent=1 start_energy=0;
 target hp=100000000 def=0 resist%=0;
 active linko;
 linko attack;
@@ -393,7 +393,7 @@ fn run_source(source: &str) -> crate::simulation::SourceScenarioReport {
 #[test]
 fn linko_source_normal_four_separates_combo_recovery_and_jump() {
     let opening = "options stop=victory crit=fixed;
-        linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        linko char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0; active linko;
         linko attack:4;";
     let combo = run_source(&format!("{opening} linko attack;"));
@@ -415,7 +415,7 @@ fn linko_source_normal_four_separates_combo_recovery_and_jump() {
 fn linko_a3_oversync_resets_the_running_barrage_cooldown() {
     let result = run_source(
         "options stop=victory crit=fixed;
-        linko char lvl=80/80 awakening=[3] talent=1,1,1 qte=1;
+        linko char lvl=80/80 awakening=[3] talent=1;
         target hp=100000000 def=0 resist%=0; active linko;
         linko skill;
         if .linko.skill.ready || !.linko.skill.cd {let fail=1/0;}
@@ -431,7 +431,7 @@ fn linko_a3_oversync_resets_the_running_barrage_cooldown() {
 fn linko_source_barrage_jump_keeps_only_the_released_rocket() {
     let result = run_source(
         "options stop=victory crit=fixed;
-        linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        linko char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0; active linko;
         linko skill[sync=\"xiaozhen\"]; linko jump;
         if .linko.skill.ready {let fail=1/0;}",
@@ -452,7 +452,7 @@ fn linko_source_barrage_jump_keeps_only_the_released_rocket() {
 
     let completed = run_source(
         "options stop=victory crit=fixed;
-        linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        linko char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0; active linko;
         linko skill[sync=\"xiaozhen\"]; wait(0); linko jump;",
     );
@@ -468,8 +468,8 @@ fn linko_source_barrage_jump_keeps_only_the_released_rocket() {
 fn linko_skill_blocks_switching_through_selection_and_xiaozhen_recovery() {
     let result = run_source(
         "options stop=victory crit=fixed;
-        linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
-        sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        linko char lvl=80/80 awakening=[] talent=1;
+        sakiri char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0; active linko;
         linko skill[sync=\"xiaozhen\"]; sakiri swap; wait(4s);",
@@ -498,8 +498,8 @@ fn linko_skill_blocks_switching_through_selection_and_xiaozhen_recovery() {
 #[test]
 fn linko_source_switch_uses_qte_and_burst_release_gates() {
     let qte = "options stop=victory crit=fixed;
-        sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
-        linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        sakiri char lvl=80/80 awakening=[] talent=1 start_cycle=100;
+        linko char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0; active sakiri; linko swap;";
     for (input, gate) in [("sakiri swap", 1_015_911), ("linko attack", 1_044_023)] {
         let result = run_source(&format!("{qte} {input};"));
@@ -519,8 +519,8 @@ fn linko_source_switch_uses_qte_and_burst_release_gates() {
 
     let burst = run_source(
         "options stop=victory crit=fixed;
-        linko char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=100;
-        sakiri char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        linko char lvl=80/80 awakening=[] talent=1 start_energy=100;
+        sakiri char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0;
         target hp=100000000 def=0 resist%=0; active linko;
         linko burst[sync=\"sakiri\"]; sakiri swap;",

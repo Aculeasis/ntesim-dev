@@ -1,7 +1,7 @@
 use super::{compiler::*, inspection::*, validation::DiagnosticCode};
 
 const CONFIG: &str = "options duration=20;\n\
-mint char lvl=80/80 awakening=0 talent=1,2,3 qte=6 start_energy=0 start_cycle=20;\n\
+mint char lvl=80/80 awakening=0 talent=1,2,3,6 start_energy=0 start_cycle=20;\n\
 mint add stats atk%=0.1+0.2 atk=10.1 hp=150;\n\
 target hp=10000000 def=0 resist%=0;\n\
 active mint;\n";
@@ -12,9 +12,9 @@ fn puka_projects_one_cumulative_row_per_member_without_changing_authored_stats()
         let response = compile_response(&SourceRequest {
             source: format!(
                 "options duration=20 {option};
-                 mint char lvl=80/80 awakening=0 talent=1,2,3 qte=6;
+                 mint char lvl=80/80 awakening=0 talent=1,2,3,6;
                  mint add stats atk%=0.3 atk=10.1 hp=150;
-                 adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+                 adler char lvl=80/80 awakening=0 talent=1;
                  {additions}
                  target hp=10000000 def=0 resist%=0;
                  active mint; mint attack;"
@@ -77,7 +77,7 @@ fn contemplative_cat_fons_is_exact_and_retained_on_the_weapon() {
     let source = |equipment: &str| {
         format!(
             "options duration=5;\n\
-             chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1;\n\
+             chiz char lvl=80/80 awakening=0 talent=1;\n\
              chiz add weapon={equipment};\n\
              target hp=100000000 def=0 resist%=0; active chiz; chiz attack;"
         )
@@ -148,7 +148,7 @@ fn inspection_compiles_street_boxer_permanent_crit_at_four_pieces_without_execut
         };
         let response = inspect_response(&InspectionRequest {
             source: format!(
-                "options duration=1; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; {set} mint add stats cr%=0.30; target hp=1000000 def=0 resist%=0; active mint; while 1 {{}}"
+                "options duration=1; mint char lvl=80/80 awakening=0 talent=1; {set} mint add stats cr%=0.30; target hp=1000000 def=0 resist%=0; active mint; while 1 {{}}"
             ),
         });
         assert!(
@@ -282,14 +282,18 @@ fn inspected_equipped_party_matches_every_native_execution_actor_in_authored_ord
 }
 
 #[test]
-fn invalid_qte_reports_the_owning_declaration_without_a_partial_party() {
-    for (qte, message) in [
-        ("", "requires qte"),
-        (" qte=0", "invalid purchased QTE level"),
-        (" qte=1/2", "integer"),
-        (" qte=6 qte=8", "duplicate"),
+fn invalid_talents_report_the_owning_declaration_without_a_partial_party() {
+    for (fields, message) in [
+        ("", "requires talent"),
+        ("talent=1,2", "one level or four"),
+        ("talent=1,2,3", "one level or four"),
+        ("talent=1,2,3,4,5", "one level or four"),
+        ("talent=1,2,3,0", "invalid purchased QTE level"),
+        ("talent=1,2,3,1/2", "integer"),
+        ("talent=6 talent=8", "duplicate"),
+        ("talent=6 qte=6", "Unknown character parameter"),
     ] {
-        let declaration = format!("zero char lvl=80/80 awakening=[] talent=1,2,3{qte};");
+        let declaration = format!("zero char lvl=80/80 awakening=[] {fields};");
         let source = CONFIG.replace("active mint;", &format!("{declaration}\nactive mint;"));
         let response = inspect_response(&InspectionRequest { source });
         assert!(response.party.is_none());
@@ -308,10 +312,10 @@ fn invalid_qte_reports_the_owning_declaration_without_a_partial_party() {
 #[test]
 fn inspection_checks_each_purchase_at_its_value_before_rotation() {
     for (fields, name) in [
-        ("talent=8,8,8 qte=4", "Normal"),
-        ("talent=4,8,4 qte=4", "Skill"),
-        ("talent=4,4,8 qte=4", "Ultimate"),
-        ("talent=4,4,4 qte=8", "QTE"),
+        ("talent=8,8,8,4", "Normal"),
+        ("talent=4,8,4,4", "Skill"),
+        ("talent=4,4,8,4", "Ultimate"),
+        ("talent=4,4,4,8", "QTE"),
     ] {
         let declaration = format!("akane char lvl=50/50 awakening=[] {fields};");
         let source = CONFIG.replace(
@@ -398,7 +402,7 @@ fn public_diagnostics_keep_codes_lines_columns_and_utf16_ranges() {
 fn inspection_rejects_oversized_party_and_accepts_more_than_four_dummies() {
     let actors = ["mint", "sakiri", "zero", "iroi", "adler"]
         .into_iter()
-        .map(|name| format!("{name} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;\n"))
+        .map(|name| format!("{name} char lvl=80/80 awakening=0 talent=1;\n"))
         .collect::<String>();
     let source = format!("options duration=20;\n{actors}target hp=1 def=0 resist%=0; active mint;");
     let response = inspect_response(&InspectionRequest { source });

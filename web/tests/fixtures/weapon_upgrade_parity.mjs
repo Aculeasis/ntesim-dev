@@ -42,7 +42,7 @@ export async function verifyWeaponUpgradeParity({ engine, simulate, input }) {
     assert.ok(character, weaponId);
     const fons = weaponId === 'weapon:fork_mamen' ? ' fons=0' : '';
     const source = `options iteration=1 duration=4 crit=fixed;
-      ${character.slug} char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+      ${character.slug} char lvl=80/80 awakening=0 talent=1;
       ${character.slug} add weapon=${aliases.get(weaponId)} lvl=${progression} refine=1${fons};
       target hp=100000000 def=0 resist%=0 boss=false;
       active ${character.slug}; ${character.slug} attack;`;

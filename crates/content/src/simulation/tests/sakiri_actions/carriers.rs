@@ -235,7 +235,7 @@ fn sakiri_ordinary_and_a4_carriers_use_only_source_base_and_leave_break_damage_u
 fn sakiri_burst_source_weapon_base_projection_and_rejected_refresh_preserve_both_carriers() {
     let run = |weapon: &str, console: &str, nodes: &str| {
         let source = format!(
-            "options stop=victory crit=fixed;sakiri char lvl=80/80 awakening={nodes} talent=1,1,1 qte=1 start_energy=120;{weapon}{console}mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;target hp=100000000 def=0 resist%=0;active sakiri;sakiri burst;mint swap;mint attack;while .time<20 {{wait(20-.time);}}mint attack;"
+            "options stop=victory crit=fixed;sakiri char lvl=80/80 awakening={nodes} talent=1 start_energy=120;{weapon}{console}mint char lvl=80/80 awakening=0 talent=1;target hp=100000000 def=0 resist%=0;active sakiri;sakiri burst;mint swap;mint attack;while .time<20 {{wait(20-.time);}}mint attack;"
         );
         let result = crate::simulation::PreparedSourceScenario::new(
             &source,

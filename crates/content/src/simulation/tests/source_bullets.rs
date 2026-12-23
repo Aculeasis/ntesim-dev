@@ -4,7 +4,7 @@ use serde_json::json;
 fn source(initial: &str, actions: &str) -> String {
     format!(
         "options stop=victory crit=random;
-        jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 {initial};
+        jiuyuan char lvl=80/80 awakening=0 talent=1 start_energy=0 {initial};
         target hp=100000000 def=0 resist%=0; active jiuyuan; {actions}"
     )
 }
@@ -191,7 +191,7 @@ fn jiuyuan_source_burst_swap_uses_its_own_endpoint_after_cinematic_release() {
         .replace("start_energy=0", "start_energy=100")
         .replace(
             "active jiuyuan;",
-            "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; active jiuyuan;",
+            "mint char lvl=80/80 awakening=0 talent=1; active jiuyuan;",
         );
     let result = run(&rotation);
     assert_eq!(result.occurrences[0].completed_us, Some(5_599_719));
@@ -231,7 +231,7 @@ fn source_bullets_field_exit_preserves_stock_and_off_field_death_clears_it() {
         if .jiuyuan.onfield || .jiuyuan.res.bullets!=2 {let assertion_failure=1/0;}
         wait_until(10);
         if .jiuyuan.hp!=0 || .jiuyuan.res.bullets!=0 {let assertion_failure=1/0;}")
-        .replace("active jiuyuan;", "mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; incoming jiuyuan at=10 damage=1000000; active jiuyuan;");
+        .replace("active jiuyuan;", "mint char lvl=80/80 awakening=0 talent=1; incoming jiuyuan at=10 damage=1000000; active jiuyuan;");
     let result = run(&text);
     replay(&result);
 }

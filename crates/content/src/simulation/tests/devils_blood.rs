@@ -202,7 +202,7 @@ fn devils_blood_projection_binds_both_curves_and_validates_native_equipment() {
 fn devils_blood_source_build_enables_four_piece_without_multiplying_or_reapplying_static_stats() {
     let run = |count| {
         let compiled = crate::dsl::compiler::compile_scenario(&format!(
-            "options iteration=1 duration=2 crit=fixed; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1; \
+            "options iteration=1 duration=2 crit=fixed; mint char lvl=80/80 awakening=0 talent=1; \
              mint add cartridge=devilsbloodcurse count={count}; mint add stats dmg%=0.25; \
              target hp=100000000 def=0 resist%=0; active mint; mint attack;"
         ), Default::default()).unwrap();

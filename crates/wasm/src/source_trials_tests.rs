@@ -11,7 +11,7 @@ fn compiled(rotation: &str) -> Value {
 
 fn compiled_with_options(options: &str, rotation: &str) -> Value {
     let source = format!(
-        "options {options} iteration=3 crit=random; mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; {rotation}"
+        "options {options} iteration=3 crit=random; mint char lvl=80/80 awakening=0 talent=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; {rotation}"
     );
     let response = ntesim_content::dsl::source::compile_response(
         &ntesim_content::dsl::compiler::SourceRequest {

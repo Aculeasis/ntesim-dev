@@ -55,9 +55,9 @@ fn shinku_defiant_spirit_ignores_charge_efficiency_and_ordinary_ally_hits() {
     // Skill = 5, Watch = 3.75, QTE = 5.3) are unscaled by ce%=1 (CE = 2.0).
     let result = dsl_run(
         "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        shinku char lvl=80/80 awakening=0 talent=1 start_energy=0;
         shinku add stats ce%=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0 start_cycle=0;
+        mint char lvl=80/80 awakening=0 talent=1 start_energy=0 start_cycle=0;
         target hp=100000000 def=0 resist%=0;
         active mint;
         mint attack:5;
@@ -114,7 +114,7 @@ fn shinku_defiant_spirit_ignores_charge_efficiency_and_ordinary_ally_hits() {
     // Burst must reject when Defiant Spirit < 60.
     let reject = dsl_run(
         "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=59;
+        shinku char lvl=80/80 awakening=0 talent=1 start_energy=59;
         target hp=100000000 def=0 resist%=0;
         active shinku;
         shinku burst;",
@@ -131,8 +131,8 @@ fn shinku_defiant_spirit_ignores_charge_efficiency_and_ordinary_ally_hits() {
 fn shinku_two_gaze_skills_fund_support_while_spirit_remains_below_burst_cost() {
     let result = dsl_run(
         "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=0 start_cycle=0;
-        mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=0;
+        shinku char lvl=80/80 awakening=[] talent=1 start_energy=0 start_cycle=0;
+        mint char lvl=80/80 awakening=[] talent=1 start_cycle=0;
         target hp=100000000 def=0 resist%=0; active shinku;
         set shinku.res.menacing_gaze = 8;
         shinku skill;
@@ -154,10 +154,10 @@ fn shinku_two_gaze_skills_fund_support_while_spirit_remains_below_burst_cost() {
 fn shinku_charge_team_can_cast_five_scarlet_descents_during_one_stance() {
     let result = dsl_run(
         "options stop=victory crit=fixed;
-        hathor char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
-        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60 start_cycle=100;
-        iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=0;
-        elyms char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        hathor char lvl=80/80 awakening=[] talent=1 start_cycle=100;
+        shinku char lvl=80/80 awakening=[] talent=1 start_energy=60 start_cycle=100;
+        iroi char lvl=80/80 awakening=[] talent=1 start_cycle=0;
+        elyms char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0; active hathor;
         shinku swap;
         iroi swap;
@@ -202,7 +202,7 @@ fn shinku_charge_team_can_cast_five_scarlet_descents_during_one_stance() {
 #[test]
 fn shinku_descent_can_repeat_before_three_seconds_but_never_a_sixth_time() {
     let script = "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60;
+        shinku char lvl=80/80 awakening=[] talent=1 start_energy=60;
         target hp=100000000 def=0 resist%=0; active shinku;
         shinku skill;
         if .shinku.skill.ready || .shinku.skill.cd+.time!=3 {let fail=1/0;}
@@ -231,7 +231,7 @@ fn shinku_descent_can_repeat_before_three_seconds_but_never_a_sixth_time() {
 fn shinku_source_replay_rejects_scarlet_descent_outside_the_stance() {
     let result = dsl_run(
         "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        shinku char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active shinku;
         shinku skill;
         set shinku.res.menacing_gaze = 8;
@@ -253,7 +253,7 @@ fn shinku_source_replay_rejects_scarlet_descent_outside_the_stance() {
 fn shinku_fourth_descent_cannot_refill_a_spent_judgment() {
     let result = dsl_run(
         "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60;
+        shinku char lvl=80/80 awakening=[] talent=1 start_energy=60;
         target hp=100000000 def=0 resist%=0; active shinku;
         set shinku.res.menacing_gaze = 8;
         shinku burst;
@@ -282,7 +282,7 @@ fn shinku_fourth_descent_cannot_refill_a_spent_judgment() {
 fn shinku_tidal_assault_scarlet_descent_cost_and_verdict_end_of_stance() {
     let result = dsl_run(
         "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=5 talent=8,8,8 qte=8 start_energy=60;
+        shinku char lvl=80/80 awakening=5 talent=8 start_energy=60;
         target hp=100000000 def=0 resist%=0;
         active shinku;
         shinku burst;
@@ -347,7 +347,7 @@ fn shinku_tidal_assault_scarlet_descent_cost_and_verdict_end_of_stance() {
     // The second input lacks Fading Reason even though no timer is running.
     let resource_reject = dsl_run(
         "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=60;
+        shinku char lvl=80/80 awakening=0 talent=1 start_energy=60;
         target hp=100000000 def=0 resist%=0;
         active shinku;
         shinku burst;
@@ -372,9 +372,9 @@ fn lone_stride_survives_switch_but_is_canceled_on_defeat() {
     ] {
         let result = dsl_run(&format!(
             "options duration=6 crit=fixed;
-            hathor char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
-            shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=0 start_cycle=100;
-            iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+            hathor char lvl=80/80 awakening=[] talent=1 start_cycle=100;
+            shinku char lvl=80/80 awakening=[] talent=1 start_energy=0 start_cycle=100;
+            iroi char lvl=80/80 awakening=[] talent=1;
             target hp=100000000 def=0 resist%=0; active hathor;
             {incoming}
             shinku swap; iroi swap; shinku swap;
@@ -401,9 +401,9 @@ fn lone_stride_survives_switch_but_is_canceled_on_defeat() {
 fn lone_stride_waits_through_burst_and_credits_the_stance_at_impact() {
     let result = dsl_run(
         "options duration=7 crit=fixed;
-        hathor char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
-        shinku char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=60 start_cycle=100;
-        iroi char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+        hathor char lvl=80/80 awakening=[] talent=1 start_cycle=100;
+        shinku char lvl=80/80 awakening=[] talent=1 start_energy=60 start_cycle=100;
+        iroi char lvl=80/80 awakening=[] talent=1;
         target hp=100000000 def=0 resist%=0; active hathor;
         shinku swap; iroi swap; shinku swap;
         wait_until(4.8); shinku burst;
@@ -578,7 +578,7 @@ fn shinku_instant_strike_adds_stacks_to_damage_and_cycle_but_has_fixed_break() {
     for (stacks, expected_milli, whole, hundredths) in cases {
         let result = dsl_run(&format!(
             "options stop=victory crit=fixed;
-            shinku char lvl=80/80 awakening=[] talent=10,1,1 qte=1;
+            shinku char lvl=80/80 awakening=[] talent=10,1,1,1;
             target hp=100000000 def=0 resist%=0 break_gauge=50 broken_duration=1; active shinku;
             set shinku.res.menacing_gaze = {stacks};
             shinku skill;"
@@ -670,8 +670,8 @@ fn shinku_gaze_preserves_world_phase_across_switches() {
     ] {
         let result = dsl_run(&format!(
             "options stop=victory crit=fixed;
-            shinku char lvl=80/80 awakening={awakening} talent=1,1,1 qte=1;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=100;
+            shinku char lvl=80/80 awakening={awakening} talent=1;
+            mint char lvl=80/80 awakening=0 talent=1 start_energy=100;
             target hp=100000000 def=0 resist%=0;
             {rotation}"
         ));
@@ -812,8 +812,8 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
     // 3. DSL A0 switch clears Menacing Gaze whereas A3 preserves it.
     let swap_check = dsl_run(
         "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        shinku char lvl=80/80 awakening=0 talent=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0;
         active shinku;
         wait(4.5);
@@ -830,7 +830,7 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
     // 4. Rage bonus class split: Watch inside Surging Crimson gets +0% without R3 and +30% with R3.
     let watch_rage_a0 = dsl_run(
         "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=60;
+        shinku char lvl=80/80 awakening=0 talent=1 start_energy=60;
         target hp=100000000 def=0 resist%=0;
         active shinku;
         shinku burst;
@@ -839,7 +839,7 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
     );
     let watch_rage_r3 = dsl_run(
         "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=3 talent=1,1,1 qte=1 start_energy=60;
+        shinku char lvl=80/80 awakening=3 talent=1 start_energy=60;
         target hp=100000000 def=0 resist%=0;
         active shinku;
         shinku burst;
@@ -868,7 +868,7 @@ fn shinku_passive3_menacing_gaze_critical_dodge_a3_and_a4_watch_ex() {
 fn shinku_a5_def_percent_in_surging_crimson_and_scarlet_descent_heal() {
     let mid_surge = dsl_run(
         "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=5 talent=1,1,1 qte=1 start_energy=60 start_hp=1000;
+        shinku char lvl=80/80 awakening=5 talent=1 start_energy=60 start_hp=1000;
         target hp=100000000 def=0 resist%=0;
         active shinku;
         shinku burst;",
@@ -886,8 +886,8 @@ fn shinku_a5_def_percent_in_surging_crimson_and_scarlet_descent_heal() {
     assert_eq!(a5_buff["stat_modifiers"]["def_percent"], json!("1/2"));
 
     let source = "options stop=victory crit=fixed;
-        shinku char lvl=80/80 awakening=5 talent=1,1,1 qte=1 start_energy=60 start_hp=1000;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        shinku char lvl=80/80 awakening=5 talent=1 start_energy=60 start_hp=1000;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0;
         active shinku;
         shinku burst;

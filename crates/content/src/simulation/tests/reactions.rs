@@ -73,8 +73,8 @@ fn temperance_draw_consumes_one_outcome_and_applies_its_exact_target_stat() {
     ] {
         let source = format!(
             "options duration=3 iteration=1 crit=fixed seed={seed};
-            adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-            lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            adler char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+            lacrimosa char lvl=80/80 awakening=0 talent=1;
             target hp=10000000 def=1080 resist%=0.2 original_atk=1000
                 break_gauge=100 max_break_gauge=100 broken_duration=3;
             active adler; lacrimosa swap; lacrimosa attack; wait(1);"
@@ -180,10 +180,10 @@ fn blossom_next_birth_obeys_the_live_cap_after_jiuyuan_falls() {
     ] {
         let result = super::support::run_completed_source(&format!(
             "options duration=17 crit=fixed;
-             jiuyuan char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-             hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-             mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-             zero char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+             jiuyuan char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+             hotori char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+             mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+             zero char lvl=80/80 awakening=0 talent=1;
              target hp=1000000000 def=0 resist%=0;
              incoming jiuyuan at={death}us damage=1000000;
              active jiuyuan; hotori swap; wait_until(2.5); mint swap;
@@ -756,8 +756,8 @@ fn hexed_switch_spends_cycle_and_applies_status() {
 fn hexed_support_followup_preserves_the_parent_switch_and_owner() {
     let mut compiled = crate::dsl::compiler::compile_scenario(
         "options duration=2 crit=fixed;
-         mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-         sakiri char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+         mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+         sakiri char lvl=80/80 awakening=0 talent=1 start_cycle=100;
          target hp=100000000 def=1080 resist%=0.2; active mint; wait(1);",
         Default::default(),
     )

@@ -1,5 +1,5 @@
 options iteration=1000 duration=20 seed=42;
-mint char lvl=80/80 awakening=[1,2,3] talent=8,8,8 qte=8;
+mint char lvl=80/80 awakening=[1,2,3] talent=8;
 mint add weapon=fork_lingganzhongjiezhe refine=5;
 mint add cartridge=firefliesandtheforest count=4;
 mint add stats atk=500 cr%=0.3;

@@ -5,9 +5,9 @@ use serde_json::json;
 fn gift_source(technique: &str, rotation: &str) -> String {
     format!(
         "options stop=victory crit=fixed;
-        lacrimosa char lvl=80/80 awakening=0 talent=1,8,1 qte=1
+        lacrimosa char lvl=80/80 awakening=0 talent=1,8,1,1
             +params=[start_energy=0, technique={technique}];
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_energy=0;
+        mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
         target hp=100000000 def=0 resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=5s;
         target hp=100000000 def=0 resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=5s;
         {rotation}"
@@ -404,11 +404,11 @@ fn lacrimosa_rider_requires_normal_input_and_sleep_in_returns_to_morning_tomato(
 fn lacrimosa_rider_slam_does_not_count_as_another_skill_for_allies() {
     let result = super::support::run_completed_source(
         "options duration=24 crit=fixed;
-        zero char lvl=80/80 awakening=[] talent=8,8,8 qte=8 start_energy=100;
+        zero char lvl=80/80 awakening=[] talent=8 start_energy=100;
         zero add weapon=fork_time refine=1;
-        lacrimosa char lvl=80/80 awakening=[] talent=8,8,8 qte=8
+        lacrimosa char lvl=80/80 awakening=[] talent=8
             +params=[start_energy=0, technique=rider];
-        iroi char lvl=80/80 awakening=[2] talent=8,8,8 qte=8;
+        iroi char lvl=80/80 awakening=[2] talent=8;
         target hp=1000000000 def=0 resist%=0;
         active zero; zero skill; wait_until(4.501079); lacrimosa swap;
         lacrimosa skill, attack; wait_until(10); zero swap;
@@ -592,8 +592,8 @@ fn source_lacrimosa_sleep_in_counts_sections_once_and_expires_unused_permission(
     ] {
         let source = format!(
             "options duration=50 crit=random;
-            lacrimosa char lvl={level} awakening=0 talent=1,1,1 qte=1;
-            mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+            lacrimosa char lvl={level} awakening=0 talent=1;
+            mint char lvl=80/80 awakening=0 talent=1;
             target hp=100000000 def=1080 resist%=0;
             target hp=100000000 def=1080 resist%=0;
             active lacrimosa; {actions}"
@@ -747,7 +747,7 @@ fn lacrimosa_passive_triggers_only_on_discord_against_an_already_broken_target()
 #[test]
 fn public_lacrimosa_skill_activates_all_target_nightmare_without_equipped_or_test_injection() {
     let source = "options duration=20 crit=fixed;
-        lacrimosa char lvl=80/80 awakening=0 talent=8,1,1 qte=1;
+        lacrimosa char lvl=80/80 awakening=0 talent=8,1,1,1;
         target hp=10000000 def=0 resist%=0; target hp=10000000 def=0 resist%=0;
         active lacrimosa; lacrimosa skill;";
     let mut req = crate::dsl::compiler::compile_scenario(source, Default::default())
@@ -788,7 +788,7 @@ fn public_lacrimosa_skill_activates_all_target_nightmare_without_equipped_or_tes
 
 #[test]
 fn public_lacrimosa_projectiles_apply_one_nightmare_stack_each() {
-    let source = "options duration=20 crit=fixed; lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=10000000 def=0 resist%=0; target hp=10000000 def=0 resist%=0; active lacrimosa; lacrimosa attack; wait_until(1.2); lacrimosa attack;";
+    let source = "options duration=20 crit=fixed; lacrimosa char lvl=80/80 awakening=0 talent=1; target hp=10000000 def=0 resist%=0; target hp=10000000 def=0 resist%=0; active lacrimosa; lacrimosa attack; wait_until(1.2); lacrimosa attack;";
     let mut request = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
@@ -835,8 +835,8 @@ fn lacrimosa_morning_tomato_followup_uses_the_fifth_section_before_expiry() {
     ] {
         let source = format!(
             "options stop=victory crit=fixed;
-            lacrimosa char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
-            elyms char lvl=80/80 awakening=[] talent=8,8,8 qte=8 start_energy=100;
+            lacrimosa char lvl=80/80 awakening=[] talent=1;
+            elyms char lvl=80/80 awakening=[] talent=8 start_energy=100;
             target hp=100000000 def=0 resist%=0; active lacrimosa;
             lacrimosa skill; {wait} lacrimosa attack;"
         );
@@ -925,8 +925,8 @@ fn lacrimosa_source_burst_separates_cinematic_release_from_direct_swap() {
     ] {
         let source = format!(
             "options stop=victory crit=fixed;
-            lacrimosa char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_energy=120;
-            mint char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+            lacrimosa char lvl=80/80 awakening=[] talent=1 start_energy=120;
+            mint char lvl=80/80 awakening=[] talent=1;
             target hp=100000000 def=0 resist%=0; active lacrimosa;
             {setup} lacrimosa burst; mint swap;"
         );
@@ -985,8 +985,8 @@ fn lacrimosa_support_delays_each_followup_once_across_connected_targets() {
     ] {
         let source = format!(
             "options stop=victory crit=fixed;
-            adler char lvl=80/80 awakening=[] talent=1,1,1 qte=1 start_cycle=100;
-            lacrimosa char lvl=80/80 awakening=[] talent=1,1,1 qte=1;
+            adler char lvl=80/80 awakening=[] talent=1 start_cycle=100;
+            lacrimosa char lvl=80/80 awakening=[] talent=1;
             target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
             active adler; lacrimosa swap; {followup}"
         );
@@ -1028,7 +1028,7 @@ fn lacrimosa_reached_unmodeled_awakenings_make_the_run_incomplete() {
     ] {
         let source = format!(
             "options duration=25 crit=fixed;
-            lacrimosa char lvl=80/80 awakening=[{awakening}] talent=1,1,1 qte=1;
+            lacrimosa char lvl=80/80 awakening=[{awakening}] talent=1;
             target hp=100000000 def=0 resist%=0; active lacrimosa; {actions}"
         );
         let result = PreparedSourceScenario::new(&source, Default::default(), &Default::default())

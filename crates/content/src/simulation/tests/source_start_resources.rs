@@ -15,7 +15,7 @@ fn assert_replay(result: &SourceScenarioReport) {
 #[test]
 fn source_adler_start_karma_and_query_consumption() {
     let script = "options stop=victory crit=fixed;
-        adler char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_karma=15;
+        adler char lvl=80/80 awakening=0 talent=8 start_karma=15;
         target hp=100000000 def=0 resist%=0; active adler;
         if .adler.res.karma!=15 {let assertion_failure=1/0;}
         adler skill;
@@ -35,7 +35,7 @@ fn source_adler_start_karma_validation() {
     for valid in ["start_karma=0", "start_karma=20", "start_karma=10"] {
         let script = format!(
             "options duration=1 crit=fixed;
-            adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {valid};
+            adler char lvl=80/80 awakening=0 talent=1 {valid};
             target hp=1000 def=0 resist%=0; active adler;"
         );
         assert!(
@@ -46,7 +46,7 @@ fn source_adler_start_karma_validation() {
     for invalid in ["start_karma=21", "start_karma=0.5", "start_karma=-1"] {
         let script = format!(
             "options duration=1 crit=fixed;
-            adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {invalid};
+            adler char lvl=80/80 awakening=0 talent=1 {invalid};
             target hp=1000 def=0 resist%=0; active adler;"
         );
         assert!(
@@ -55,7 +55,7 @@ fn source_adler_start_karma_validation() {
     }
 
     let script = "options duration=1 crit=fixed;
-        adler char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_karma=21;
+        adler char lvl=80/80 awakening=0 talent=1 start_karma=21;
         target hp=1000 def=0 resist%=0; active adler;";
     let errors = PreparedSourceScenario::new(script, Default::default(), &Default::default())
         .err()
@@ -69,7 +69,7 @@ fn source_adler_start_karma_validation() {
     );
 
     let non_adler = "options duration=1 crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_karma=0;
+        mint char lvl=80/80 awakening=0 talent=1 start_karma=0;
         target hp=1000 def=0 resist%=0; active mint;";
     let errors = PreparedSourceScenario::new(non_adler, Default::default(), &Default::default())
         .err()
@@ -86,7 +86,7 @@ fn source_adler_start_karma_validation() {
 #[test]
 fn source_edgar_start_keys_and_burst_clearing() {
     let script = "options stop=victory crit=fixed;
-        edgar char lvl=80/80 awakening=0 talent=8,8,8 qte=8 start_keys=2 start_energy=100;
+        edgar char lvl=80/80 awakening=0 talent=8 start_keys=2 start_energy=100;
         target hp=100000000 def=0 resist%=0; active edgar;
         if .edgar.res.keys!=2 {let assertion_failure=1/0;}
         edgar burst;
@@ -107,7 +107,7 @@ fn source_edgar_start_keys_validation() {
     for valid in ["start_keys=0", "start_keys=3", "start_keys=1"] {
         let script = format!(
             "options duration=1 crit=fixed;
-            edgar char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {valid};
+            edgar char lvl=80/80 awakening=0 talent=1 {valid};
             target hp=1000 def=0 resist%=0; active edgar;"
         );
         assert!(
@@ -118,7 +118,7 @@ fn source_edgar_start_keys_validation() {
     for invalid in ["start_keys=4", "start_keys=1.5", "start_keys=-1"] {
         let script = format!(
             "options duration=1 crit=fixed;
-            edgar char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {invalid};
+            edgar char lvl=80/80 awakening=0 talent=1 {invalid};
             target hp=1000 def=0 resist%=0; active edgar;"
         );
         assert!(
@@ -127,7 +127,7 @@ fn source_edgar_start_keys_validation() {
     }
 
     let script = "options duration=1 crit=fixed;
-        edgar char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_keys=4;
+        edgar char lvl=80/80 awakening=0 talent=1 start_keys=4;
         target hp=1000 def=0 resist%=0; active edgar;";
     let errors = PreparedSourceScenario::new(script, Default::default(), &Default::default())
         .err()
@@ -141,7 +141,7 @@ fn source_edgar_start_keys_validation() {
     );
 
     let non_edgar = "options duration=1 crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_keys=0;
+        mint char lvl=80/80 awakening=0 talent=1 start_keys=0;
         target hp=1000 def=0 resist%=0; active mint;";
     let errors = PreparedSourceScenario::new(non_edgar, Default::default(), &Default::default())
         .err()
@@ -158,7 +158,7 @@ fn source_edgar_start_keys_validation() {
 #[test]
 fn source_chiz_start_stocks_and_time_refill() {
     let script = "options stop=victory crit=fixed;
-        chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_skill_stocks=1;
+        chiz char lvl=80/80 awakening=0 talent=1 start_skill_stocks=1;
         target hp=100000000 def=0 resist%=0; active chiz;
         if .chiz.res.skill_stocks!=1 {let assertion_failure=1/0;}
         wait_until(3);
@@ -178,7 +178,7 @@ fn source_chiz_start_stocks_and_time_refill() {
 #[test]
 fn source_chiz_empty_skill_waits_only_for_the_next_stock() {
     let result = run("options stop=victory crit=fixed;
-        chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_skill_stocks=1;
+        chiz char lvl=80/80 awakening=0 talent=1 start_skill_stocks=1;
         target hp=100000000 def=0 resist%=0; active chiz;
         wait(0.5);
         if !.chiz.skill.ready || .chiz.skill.cd {let fail=1/0;}
@@ -203,7 +203,7 @@ fn source_chiz_start_stocks_validation() {
     ] {
         let script = format!(
             "options duration=1 crit=fixed;
-            chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {valid};
+            chiz char lvl=80/80 awakening=0 talent=1 {valid};
             target hp=1000 def=0 resist%=0; active chiz;"
         );
         assert!(
@@ -219,7 +219,7 @@ fn source_chiz_start_stocks_validation() {
     ] {
         let script = format!(
             "options duration=1 crit=fixed;
-            chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {invalid};
+            chiz char lvl=80/80 awakening=0 talent=1 {invalid};
             target hp=1000 def=0 resist%=0; active chiz;"
         );
         assert!(
@@ -228,7 +228,7 @@ fn source_chiz_start_stocks_validation() {
     }
 
     let script = "options duration=1 crit=fixed;
-        chiz char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_skill_stocks=4;
+        chiz char lvl=80/80 awakening=0 talent=1 start_skill_stocks=4;
         target hp=1000 def=0 resist%=0; active chiz;";
     let errors = PreparedSourceScenario::new(script, Default::default(), &Default::default())
         .err()
@@ -242,7 +242,7 @@ fn source_chiz_start_stocks_validation() {
     );
 
     let non_chiz = "options duration=1 crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_skill_stocks=0;
+        mint char lvl=80/80 awakening=0 talent=1 start_skill_stocks=0;
         target hp=1000 def=0 resist%=0; active mint;";
     let errors = PreparedSourceScenario::new(non_chiz, Default::default(), &Default::default())
         .err()
@@ -259,7 +259,7 @@ fn source_chiz_start_stocks_validation() {
 #[test]
 fn source_zankou_start_kindling_and_burst_consumption() {
     let script = "options stop=victory crit=fixed;
-        zankou char lvl=80/80 awakening=2 talent=8,8,8 qte=8 start_kindling=1 start_energy=120;
+        zankou char lvl=80/80 awakening=2 talent=8 start_kindling=1 start_energy=120;
         target hp=100000000 def=0 resist%=0; active zankou;
         if .zankou.res.kindling!=1 {let assertion_failure=1/0;}
         zankou burst;
@@ -280,7 +280,7 @@ fn source_zankou_start_kindling_validation() {
     for valid in ["start_kindling=0", "start_kindling=1"] {
         let script = format!(
             "options duration=1 crit=fixed;
-            zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {valid};
+            zankou char lvl=80/80 awakening=0 talent=1 {valid};
             target hp=1000 def=0 resist%=0; active zankou;"
         );
         assert!(
@@ -295,7 +295,7 @@ fn source_zankou_start_kindling_validation() {
     ] {
         let script = format!(
             "options duration=1 crit=fixed;
-            zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1 {invalid};
+            zankou char lvl=80/80 awakening=0 talent=1 {invalid};
             target hp=1000 def=0 resist%=0; active zankou;"
         );
         assert!(
@@ -304,7 +304,7 @@ fn source_zankou_start_kindling_validation() {
     }
 
     let script = "options duration=1 crit=fixed;
-        zankou char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_kindling=0.5;
+        zankou char lvl=80/80 awakening=0 talent=1 start_kindling=0.5;
         target hp=1000 def=0 resist%=0; active zankou;";
     let errors = PreparedSourceScenario::new(script, Default::default(), &Default::default())
         .err()
@@ -318,7 +318,7 @@ fn source_zankou_start_kindling_validation() {
     );
 
     let non_zankou = "options duration=1 crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_kindling=0;
+        mint char lvl=80/80 awakening=0 talent=1 start_kindling=0;
         target hp=1000 def=0 resist%=0; active mint;";
     let errors = PreparedSourceScenario::new(non_zankou, Default::default(), &Default::default())
         .err()
@@ -335,7 +335,7 @@ fn source_zankou_start_kindling_validation() {
 #[test]
 fn source_rejects_retired_team_fons_query() {
     let source = "options duration=1 crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        mint char lvl=80/80 awakening=0 talent=1;
         target hp=1000 def=0 resist%=0; active mint;
         if .team.fons!=0 {let assertion_failure=1/0;}";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())

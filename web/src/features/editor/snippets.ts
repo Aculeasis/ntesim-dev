@@ -41,10 +41,7 @@ export const CODE_SNIPPETS: Record<string, [string, string][]> = {
     ['Shield bonus', 'adler add stats shield%=0.1;'],
     ['Cycle and Break Intensity', 'zero add stats ci=168; daffodil add stats bi=168;'],
     ['Element bonus', 'mint add stats anima%=0.1;'],
-    [
-      'Starting energy',
-      'mint char lvl=80/80 awakening=0 talent=8,8,8 qte=8 +params=[start_energy=50];',
-    ],
+    ['Starting energy', 'mint char lvl=80/80 awakening=0 talent=8 +params=[start_energy=50];'],
     ['Simulation options', 'options iteration=1000 duration=20 seed=42;'],
     ['Contemplative Cat Fons', CONTEMPLATIVE_CAT_EQUIPMENT],
   ],
@@ -99,7 +96,7 @@ export function buildSearchItems(
         description: `${tr(c.element)} · ${c.slug}`,
         id: c.slug,
         category,
-        code: `${c.slug} char lvl=80/80 awakening=0 talent=8,8,8 qte=8;`,
+        code: `${c.slug} char lvl=80/80 awakening=0 talent=8;`,
       }));
   } else if (category === 'weapons' || category === 'cartridges') {
     const source = category === 'weapons' ? CATALOG.weapons : CATALOG.sets;

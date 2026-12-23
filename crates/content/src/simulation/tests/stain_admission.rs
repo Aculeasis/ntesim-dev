@@ -3,8 +3,8 @@ use super::*;
 #[test]
 fn blackbird_nova_extension_preflights_model_and_both_generation_deadlines() {
     let source = "options duration=1;
-        blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        lacrimosa char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        blackbird char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        lacrimosa char lvl=80/80 awakening=0 talent=1;
         target hp=10000000 def=0 resist%=0; active blackbird; wait(1);";
     let request = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
@@ -30,7 +30,7 @@ fn blackbird_nova_extension_preflights_model_and_both_generation_deadlines() {
 
 #[test]
 fn stain_switch_model_or_deadline_failure_preserves_field_and_resources() {
-    let source = "options duration=1; blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100; hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1; target hp=10000000 def=0 resist%=0; active blackbird; wait(1);";
+    let source = "options duration=1; blackbird char lvl=80/80 awakening=0 talent=1 start_cycle=100; hathor char lvl=80/80 awakening=0 talent=1; target hp=10000000 def=0 resist%=0; active blackbird; wait(1);";
     let mut request = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()
         .request;
@@ -56,8 +56,8 @@ fn stain_switch_model_or_deadline_failure_preserves_field_and_resources() {
 #[test]
 fn blackbird_b2_stain_preflight_rejects_missing_model_and_extended_deadline_without_mutation() {
     let source = "options duration=1;
-        blackbird char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1;
+        blackbird char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        hathor char lvl=80/80 awakening=0 talent=1;
         target hp=10000000 def=0 resist%=0; active blackbird; wait(1);";
     let request = crate::dsl::compiler::compile_scenario(source, Default::default())
         .unwrap()

@@ -205,9 +205,9 @@ fn hotori_time_stop_pauses_vita_buds_only_without_b2() {
 #[test]
 fn hotori_pause_b2_buds_cannot_farm_charge_or_defer_energy() {
     let source = "options stop=victory iteration=1 crit=fixed;
-        mint char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
-        hotori char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100 start_energy=120;
-        hathor char lvl=80/80 awakening=0 talent=1,1,1 qte=1 start_cycle=100;
+        mint char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        hotori char lvl=80/80 awakening=0 talent=1 start_cycle=100 start_energy=120;
+        hathor char lvl=80/80 awakening=0 talent=1 start_cycle=100;
         target hp=100000000 def=0 resist%=0; active mint;
         hotori swap; wait(1); hathor swap; wait(1); hotori burst;";
     let result = PreparedSourceScenario::new(source, Default::default(), &Default::default())
