@@ -46,6 +46,15 @@ for (const category of ['characters', 'weapons', 'cartridges']) {
 }
 
 assert.equal(buildSearchItems('weapons', 'fork_appliance')[0]?.name, 'Real Music');
+const [lonePawn] = buildSearchItems('weapons', 'E8=Q#');
+assert.equal(lonePawn.code, 'haniel add weapon=fork_nitsa refine=5;');
+assert.deepEqual(
+  engine.compileSource(`options duration=4 crit=fixed;
+    haniel char lvl=80/80 awakening=0 talent=1;
+    ${lonePawn.code}
+    target hp=100000000 def=0 resist%=0; active haniel; haniel attack;`).diagnostics,
+  [],
+);
 
 for (const category of ['characters', 'weapons'] as const) {
   const dialog = renderToStaticMarkup(createElement(SearchDialog, { category, onClose: () => {} }));

@@ -228,6 +228,13 @@ pub enum GearProcConfig {
         duration_us: u64,
         icd_us: u64,
     },
+    LonePawn {
+        crit_rate_bonus: Ratio,
+        mental_bonus: Ratio,
+        psyche_bonus: Ratio,
+        crit_damage_bonus: Ratio,
+        duration_us: u64,
+    },
     DottedHorizon {
         crit_damage_bonus: Ratio,
         atk_bonus: Ratio,
@@ -378,6 +385,7 @@ impl GearProcConfig {
             | Self::LunarPhase { .. }
             | Self::DemonBlade { .. }
             | Self::Moon { .. }
+            | Self::LonePawn { .. }
             | Self::DottedHorizon { .. }
             | Self::EchoesOnHold { .. }
             | Self::FarSideMoon { .. }

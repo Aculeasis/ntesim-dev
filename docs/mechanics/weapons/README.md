@@ -20,6 +20,7 @@ Look up exact values by the Arc's native ID: [weapon stats](../shared/weapon-pro
 | [Day Off](rishi/passive.md) | Eclipse field and defeat energy | `weapon:fork_rishi` |
 | [Dotted Horizon](dotted-horizon/passive.md) | Summon stacks and CRIT DMG | `weapon:fork_exe` |
 | [Drawn Blade](yaodao/passive.md) | Parry damage | `weapon:fork_yaodao` |
+| [e8=Q#](e8-q/passive.md) | Mental and Psyche bonuses, CRIT DMG after Mental damage | `weapon:fork_nitsa` |
 | [Echoes on Hold](echoes-on-hold/passive.md) | Team DEF Ignore and Cosmos penetration | `weapon:fork_elyms` |
 | [Eternal Waltz](fork_arachne/passive.md) | Max HP and Mental damage | `weapon:fork_Arachne` |
 | [Failing You, Heavy in My Heart](spider/passive.md) | Normal hits and team ATK on Ultimate | `weapon:fork_spider` |

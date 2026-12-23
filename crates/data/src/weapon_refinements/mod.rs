@@ -7,6 +7,13 @@ use std::{collections::BTreeMap, sync::OnceLock};
 
 mod definitions;
 
+pub const LONE_PAWN_PARAMETERS: [(&str, bool); 4] = [
+    ("buff_Nitsa_CritBase", true),
+    ("buff_Nitsa_Psychically", true),
+    ("buff_Nitsa_Psyche", true),
+    ("buff_Nitsa_StackCritDmgMax", true),
+];
+
 pub const DOTTED_HORIZON_PARAMETERS: [(&str, bool); 4] = [
     ("buff_Exe_CritDamageUp", true),
     ("buff_Exe_SummonDmgUp", true),
@@ -116,7 +123,7 @@ mod tests {
             rows.values()
                 .map(|row| row["DataList"].as_array().unwrap().len())
                 .sum::<usize>(),
-            820
+            840
         );
         for row in rows.values() {
             assert_eq!(row.as_object().unwrap().len(), 2);

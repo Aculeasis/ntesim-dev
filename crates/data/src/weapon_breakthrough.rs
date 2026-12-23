@@ -17,6 +17,10 @@ pub struct Group {
 
 pub const GROUPS: &[Group] = &[
     Group {
+        pack: "Breakthrough_pack_fork_nitsa",
+        modifier_prefix: "fork_nitsa_rank5",
+    },
+    Group {
         pack: "Breakthrough_pack_fork_exe",
         modifier_prefix: "fork_exe_rank5",
     },

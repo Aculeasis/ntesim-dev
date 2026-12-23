@@ -134,6 +134,14 @@ export type GearProc =
       duration_us: number;
     }
   | {
+      kind: 'lone_pawn';
+      crit_rate_bonus: Ratio;
+      mental_bonus: Ratio;
+      psyche_bonus: Ratio;
+      crit_damage_bonus: Ratio;
+      duration_us: number;
+    }
+  | {
       kind: 'dotted_horizon';
       crit_damage_bonus: Ratio;
       atk_bonus: Ratio;

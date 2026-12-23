@@ -109,8 +109,9 @@ export function buildSearchItems(
             : originalCatalog.sets[id].toLowerCase().replace(/[^a-z0-9]/g, '');
         const equipment =
           category === 'weapons' ? `weapon=${scriptId} refine=5` : `cartridge=${scriptId} count=4`;
+        const wearer = id === 'weapon:fork_nitsa' ? 'haniel' : 'mint';
         const code =
-          id === 'weapon:fork_mamen' ? CONTEMPLATIVE_CAT_EQUIPMENT : `mint add ${equipment};`;
+          id === 'weapon:fork_mamen' ? CONTEMPLATIVE_CAT_EQUIPMENT : `${wearer} add ${equipment};`;
         return {
           name,
           original: originalCatalog.weapons[id] ?? originalCatalog.sets[id],

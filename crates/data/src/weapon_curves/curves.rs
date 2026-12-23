@@ -1,8 +1,50 @@
 use super::{Curve, key};
-use crate::weapon_refinements::{DOTTED_HORIZON_PARAMETERS, ECHOES_ON_HOLD_PARAMETERS};
+use crate::weapon_refinements::{
+    DOTTED_HORIZON_PARAMETERS, ECHOES_ON_HOLD_PARAMETERS, LONE_PAWN_PARAMETERS,
+};
 
 pub(super) const CURVES: &[Curve] = &[
     // CT_ForkBuff uses linear interpolation. Store exact values at the legal refinements.
+    Curve {
+        native_id: LONE_PAWN_PARAMETERS[0].0,
+        keys: &[
+            key(1, 1000),
+            key(2, 1250),
+            key(3, 1500),
+            key(4, 1750),
+            key(5, 2000),
+        ],
+    },
+    Curve {
+        native_id: LONE_PAWN_PARAMETERS[1].0,
+        keys: &[
+            key(1, 1600),
+            key(2, 2000),
+            key(3, 2400),
+            key(4, 2800),
+            key(5, 3200),
+        ],
+    },
+    Curve {
+        native_id: LONE_PAWN_PARAMETERS[2].0,
+        keys: &[
+            key(1, 1600),
+            key(2, 2000),
+            key(3, 2400),
+            key(4, 2800),
+            key(5, 3200),
+        ],
+    },
+    Curve {
+        native_id: LONE_PAWN_PARAMETERS[3].0,
+        keys: &[
+            key(1, 4800),
+            key(2, 6000),
+            key(3, 7200),
+            key(4, 8400),
+            key(5, 9600),
+        ],
+    },
     Curve {
         native_id: DOTTED_HORIZON_PARAMETERS[0].0,
         keys: &[

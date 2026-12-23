@@ -39,6 +39,14 @@ pub(super) struct WeaponAdapter {
 
 pub(super) const WEAPON_ADAPTERS: &[WeaponAdapter] = &[
     WeaponAdapter {
+        weapon_id: crate::weapons::lone_pawn::WEAPON_ID,
+        preview_character_id: "character:1020",
+        label: "e8=Q#",
+        case_sensitive: false,
+        matches_proc: |proc| matches!(proc, GearProcConfig::LonePawn { .. }),
+        projector: WeaponProjector::Plain(standard::lone_pawn),
+    },
+    WeaponAdapter {
         weapon_id: crate::weapons::dotted_horizon::WEAPON_ID,
         preview_character_id: "character:1010",
         label: "Dotted Horizon",

@@ -111,6 +111,12 @@ Equipment effects SHALL distinguish cast admission from delivered hits, the wear
 - **THEN** that effect retains its cap and receives its configured new deadline
 - **AND** the other effect ends at its original deadline
 
+#### Scenario: Mental damage activates a wearer bonus
+- **GIVEN** a Solid wearer with [e8=Q#](../../../docs/mechanics/weapons/e8-q/passive.md) at refinement 1
+- **WHEN** the wearer deals ordinary Psyche damage followed by Mental damage
+- **THEN** each hit gains its matching 16% damage bonus once and only the Mental hit activates 48% CRIT DMG after settlement
+- **AND** subsequent Mental damage by that wearer refreshes the single 25 World second effect while an ally's damage leaves it unchanged
+
 ### Requirement: Zero avatar selection
 The [character declaration](../../../docs/NTE_DSL.md) SHALL accept one optional `gender=male` or `gender=female` for Zero only. Both variants SHALL use the same party identity, commands, progression and passives. Each run SHALL retain the selected [Zero action profile](../../../docs/mechanics/characters/zero/action-damage.md) through swaps and replay.
 

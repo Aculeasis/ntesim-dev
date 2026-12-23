@@ -109,13 +109,13 @@ mod tests {
 
     #[test]
     fn only_consumed_fields_and_explicit_exclusive_owner_lists_remain() {
-        assert_eq!(definitions().len(), 53);
+        assert_eq!(definitions().len(), 54);
         assert_eq!(
             definitions()
                 .iter()
                 .filter(|value| !value.exclusive_character_ids.is_empty())
                 .count(),
-            13
+            14
         );
         let rows = transport()["rows"].as_object().unwrap();
         assert_eq!(rows.len(), definitions().len());

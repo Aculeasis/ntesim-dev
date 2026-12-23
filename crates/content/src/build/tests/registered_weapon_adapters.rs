@@ -91,3 +91,62 @@ fn dotted_horizon_weapon_projects_global_progression_and_all_five_refinements() 
     weapon.breakthrough = 5;
     assert!(ntesim_data::weapon::compile(&tables, &weapon).is_err());
 }
+
+#[test]
+fn lone_pawn_projects_solid_progression_and_all_refinements() {
+    let (tables, _, request) = fireflies_fixture();
+    let projection = GearProjection {
+        policy: GearProjectionPolicy::NativeWeaponCurveV1,
+    };
+    let mut scenario = request.scenario;
+    let actor = &mut scenario.actors[0];
+    actor.weapon_id = "weapon:fork_nitsa".into();
+    actor.character_id = "character:1010".into();
+    actor.gear_procs.clear();
+    assert!(
+        gear::project_gear(&tables, &mut scenario, &projection)
+            .unwrap_err()
+            .contains("group is incompatible")
+    );
+    scenario.actors[0].character_id = "character:1020".into();
+    for (index, (rate, damage, crit)) in [
+        ("1/10", "4/25", "12/25"),
+        ("1/8", "1/5", "3/5"),
+        ("3/20", "6/25", "18/25"),
+        ("7/40", "7/25", "21/25"),
+        ("1/5", "8/25", "24/25"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        scenario.actors[0].weapon_tier = index as u32 + 1;
+        scenario.actors[0].gear_procs.clear();
+        let receipts = gear::project_gear(&tables, &mut scenario, &projection).unwrap();
+        assert_eq!(
+            receipts[0]["compiled_proc"],
+            json!({
+                "kind": "lone_pawn", "crit_rate_bonus": rate,
+                "mental_bonus": damage, "psyche_bonus": damage,
+                "crit_damage_bonus": crit, "duration_us": 25_000_000
+            })
+        );
+    }
+    for (level, breakthrough, atk, crit) in
+        [(1, 0, "37", ("12", "125")), (80, 6, "570", ("6", "25"))]
+    {
+        let weapon = ntesim_data::weapon::Request {
+            schema_version: 1,
+            content_id: "ntesim-current".into(),
+            weapon_id: "weapon:fork_nitsa".into(),
+            level,
+            breakthrough,
+            refinement: 1,
+        };
+        let report = ntesim_data::weapon::compile(&tables, &weapon).unwrap();
+        assert_eq!(report["attributes"]["AtkBase"], make_receipt(atk, "1"));
+        assert_eq!(
+            report["attributes"]["CritBase"],
+            make_receipt(crit.0, crit.1)
+        );
+    }
+}

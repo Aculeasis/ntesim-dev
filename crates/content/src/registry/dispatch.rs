@@ -197,6 +197,11 @@ pub(crate) fn on_actor_defeated(
 ) -> Result<(), String> {
     crate::simulation::pause::cancel_cinematic(ctx.state, ctx.queue, actor, None)?;
     crate::weapons::dotted_horizon::on_defeat(ctx.state, actor);
+    ctx.state.buffs.remove_owned_buff(
+        crate::weapons::lone_pawn::BUFF_ID,
+        crate::weapons::lone_pawn::WEAPON_ID,
+        actor,
+    );
     ctx.state.actors[actor].equipment.police_rat.on_defeat();
     if let Some(kit) = ctx.state.actors[actor].character.kit() {
         kit.on_defeat(&mut ctx.state.actors[actor]);

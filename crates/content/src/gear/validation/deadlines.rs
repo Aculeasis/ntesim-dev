@@ -35,6 +35,7 @@ pub(crate) fn validate_action_deadlines(
                 }
             }
             GearProcConfig::FirefliesCritDamage { duration_us, .. }
+            | GearProcConfig::LonePawn { duration_us, .. }
             | GearProcConfig::Moon { duration_us, .. }
             | GearProcConfig::DemonBlade { duration_us, .. }
             | GearProcConfig::OraoraBasicAttackDamage { duration_us, .. } => {

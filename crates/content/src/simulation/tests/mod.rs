@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod live_break;
 mod live_break_buffs;
+mod lone_pawn;
 mod mixed_scaling;
 pub(crate) mod support;
 pub(crate) use support::{

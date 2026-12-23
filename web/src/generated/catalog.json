@@ -275,6 +275,7 @@
     "weapon:fork_mamen": "Contemplative Cat",
     "weapon:fork_mofeikesi": "Good Boy's Grand Adventure",
     "weapon:fork_moon": "Stellar Veil",
+    "weapon:fork_nitsa": "e8=Q#",
     "weapon:fork_nonos": "First Step to Success",
     "weapon:fork_oulaquantao": "Oraora!",
     "weapon:fork_prism": "Far Side of the Moon",
@@ -460,6 +461,10 @@
     "weapon:fork_moon": {
       "rarity": "S",
       "group": "CHARACTER_GROUP_TYPE_THREE"
+    },
+    "weapon:fork_nitsa": {
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_ONE"
     },
     "weapon:fork_nonos": {
       "rarity": "B",

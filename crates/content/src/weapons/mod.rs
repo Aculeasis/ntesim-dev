@@ -26,6 +26,7 @@ pub(crate) mod jingmotingyuan;
 pub(crate) mod kite;
 pub(crate) mod knight_candy;
 pub(crate) mod koinobori;
+pub(crate) mod lone_pawn;
 pub(crate) mod lunarphase;
 pub(crate) mod mamen;
 pub(crate) mod marching_beyond_time;

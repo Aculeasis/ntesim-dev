@@ -2,6 +2,12 @@ use super::{BreakthroughGroup, SecondaryStat};
 
 pub(super) const GROUPS: &[BreakthroughGroup] = &[
     BreakthroughGroup {
+        prefix: "fork_nitsa_rank5",
+        attack: [0, 26, 51, 77, 102, 128, 154],
+        secondary: SecondaryStat::CritRate,
+        ten_thousandths: [960, 1200, 1440, 1680, 1920, 2160, 2400],
+    },
+    BreakthroughGroup {
         prefix: "fork_exe_rank5",
         attack: [0, 26, 51, 77, 102, 128, 154],
         secondary: SecondaryStat::CritDamage,

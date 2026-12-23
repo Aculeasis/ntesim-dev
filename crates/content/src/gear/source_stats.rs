@@ -97,7 +97,9 @@ pub(crate) fn inspection_element_bonus(
             }
             (
                 Element::Psyche,
-                Proc::Moon { psyche_bonus, .. } | Proc::Twinbirds { psyche_bonus, .. },
+                Proc::LonePawn { psyche_bonus, .. }
+                | Proc::Moon { psyche_bonus, .. }
+                | Proc::Twinbirds { psyche_bonus, .. },
             ) => ExactFraction::from_ratio(*psyche_bonus)?,
             (
                 Element::Psyche,

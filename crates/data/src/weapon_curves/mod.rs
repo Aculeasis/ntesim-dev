@@ -81,10 +81,10 @@ mod tests {
             .flat_map(|row| row["DataList"].as_array().unwrap())
             .map(|entry| entry["NameID"].as_str().unwrap().to_ascii_lowercase())
             .collect::<BTreeSet<_>>();
-        assert_eq!(required.len(), 164);
+        assert_eq!(required.len(), 168);
         required.extend(["buff_nestbird_down".into(), "buff_nestbird_cd1".into()]);
         let rows = transport()["rows"].as_object().unwrap();
-        assert_eq!(rows.len(), 166);
+        assert_eq!(rows.len(), 170);
         assert_eq!(
             required,
             rows.keys().map(|name| name.to_ascii_lowercase()).collect()
@@ -93,7 +93,7 @@ mod tests {
             rows.values()
                 .map(|row| row["Keys"].as_array().unwrap().len())
                 .sum::<usize>(),
-            659
+            679
         );
         for row in rows.values() {
             assert_eq!(row.as_object().unwrap().len(), 2);

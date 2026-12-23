@@ -244,6 +244,7 @@ pub(super) fn damage_effects(config: &crate::simulation::GameActorConfig) -> Box
     equipped!(RagingFlames, weapons::raging_flames::damage_bonus);
     equipped!(FarSideMoon, weapons::far_side_moon::damage_bonus);
     equipped!(OraoraBasicAttackDamage, weapons::oraora::damage_bonus);
+    equipped!(LonePawn, config, weapons::lone_pawn::damage_bonus);
     equipped!(Moon, config, weapons::moon::damage_bonus);
     equipped!(
         BoxingCandyDamage,
@@ -324,9 +325,23 @@ pub(crate) fn crit_rate_bonus(
     config: &crate::simulation::GameActorConfig,
     buffs: &impl crate::runtime_api::BuffStatsView,
 ) -> Result<crate::simulation::ExactFraction, String> {
-    crate::weapons::demon_blade::crit_rate_bonus(config)?
-        .add(crate::weapons::far_side_moon::crit_rate_bonus(config)?)?
-        .add(crate::sets::street_boxer::crit_rate_bonus(config, buffs)?)
+    use crate::simulation::ExactFraction;
+    let mut total = ExactFraction::new(0, 1)?;
+    for proc in &config.gear_procs {
+        if let GearProcConfig::DemonBlade {
+            crit_rate_bonus, ..
+        }
+        | GearProcConfig::FarSideMoon {
+            crit_rate_bonus, ..
+        }
+        | GearProcConfig::LonePawn {
+            crit_rate_bonus, ..
+        } = proc
+        {
+            total = total.add(ExactFraction::from_ratio(*crit_rate_bonus)?)?;
+        }
+    }
+    total.add(crate::sets::street_boxer::crit_rate_bonus(config, buffs)?)
 }
 
 pub(crate) fn on_hit(
@@ -338,6 +353,7 @@ pub(crate) fn on_hit(
     crate::weapons::knight_candy::on_hit(ctx, critical)?;
     crate::weapons::oraora::on_hit(ctx)?;
     crate::weapons::demon_blade::on_hit(ctx)?;
+    crate::weapons::lone_pawn::on_hit(ctx)?;
     crate::weapons::moon::on_hit(ctx)?;
     crate::weapons::spider::on_hit(ctx)?;
     crate::weapons::bit_game::on_hit(ctx)?;
@@ -350,6 +366,7 @@ pub(crate) fn on_reaction_hit(ctx: &mut CastContext<'_>, critical: bool) -> Resu
     crate::weapons::rose::on_hit(ctx)?;
     crate::weapons::knight_candy::on_hit(ctx, critical)?;
     crate::weapons::demon_blade::on_hit(ctx)?;
+    crate::weapons::lone_pawn::on_hit(ctx)?;
     crate::weapons::bit_game::on_hit(ctx)
 }
 

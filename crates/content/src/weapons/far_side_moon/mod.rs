@@ -2,7 +2,7 @@ use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext, DamageContext, HitModifiers};
 use crate::simulation::metadata::{DamageElement, InputActionRole, PacketMetadata};
 use crate::simulation::state::TimedBuffDeclaration;
-use crate::simulation::{ExactFraction, GameActorConfig, GameEventReceipt, GearProcConfig};
+use crate::simulation::{ExactFraction, GameEventReceipt, GearProcConfig};
 use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};
 use ntesim_core::formula::Ratio;
 
@@ -32,19 +32,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-pub(crate) fn crit_rate_bonus(config: &GameActorConfig) -> Result<ExactFraction, String> {
-    let mut total = ExactFraction::new(0, 1)?;
-    for proc in &config.gear_procs {
-        if let GearProcConfig::FarSideMoon {
-            crit_rate_bonus, ..
-        } = proc
-        {
-            total = total.add(ExactFraction::from_ratio(*crit_rate_bonus)?)?;
-        }
-    }
-    Ok(total)
 }
 
 pub(crate) fn damage_bonus(

@@ -54,6 +54,7 @@ export const ARTWORK: Record<string, Record<string, string>> = {
     'weapon:fork_motorcandy': 'weapons_weaponforkmotorcandy.webp',
     'weapon:fork_nakupeda': 'weapons_weaponforknakupeda.webp',
     'weapon:fork_nestbird': 'weapons_weaponforknestbird.webp',
+    'weapon:fork_nitsa': 'weapons_weaponforknitsa.webp',
     'weapon:fork_nonos': 'weapons_weaponforknonos.webp',
     'weapon:fork_paperplane': 'weapons_weaponforkpaperplane.webp',
     'weapon:fork_policerat': 'weapons_weaponforkpolicerat.webp',

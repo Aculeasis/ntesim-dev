@@ -1,8 +1,8 @@
 use crate::callbacks::ContentEvent;
 use crate::runtime_api::{CallbackContext, CastContext};
+use crate::simulation::GearProcConfig;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::metadata::DamageElement;
-use crate::simulation::{ExactFraction, GameActorConfig, GearProcConfig};
 use ntesim_core::execution::CausalPriority;
 use ntesim_core::formula::Ratio;
 
@@ -12,19 +12,6 @@ pub(crate) const SOURCE: &str = "weapon:fork_DemonBlade";
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
     pub(crate) ready_at_us: u64,
-}
-
-pub(crate) fn crit_rate_bonus(config: &GameActorConfig) -> Result<ExactFraction, String> {
-    let mut total = ExactFraction::new(0, 1)?;
-    for proc in &config.gear_procs {
-        if let GearProcConfig::DemonBlade {
-            crit_rate_bonus, ..
-        } = proc
-        {
-            total = total.add(ExactFraction::from_ratio(*crit_rate_bonus)?)?;
-        }
-    }
-    Ok(total)
 }
 
 pub(crate) fn on_hit(ctx: &mut CastContext<'_>) -> Result<(), String> {

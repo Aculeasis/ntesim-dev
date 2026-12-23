@@ -129,6 +129,11 @@ macro_rules! with_weapon_validators {
             *def_ignore_duration_us;
             *def_ignore_duration_us == 0 => "Marching Beyond Time requires a positive DEF ignore duration";
         }
+        LonePawn { crit_rate_bonus, mental_bonus, psyche_bonus, crit_damage_bonus, duration_us } => {
+            "weapon:fork_nitsa", "e8=Q#", "lone_pawn";
+            [crit_rate_bonus, mental_bonus, psyche_bonus, crit_damage_bonus]; *duration_us;
+            *duration_us == 0 => "e8=Q# requires a positive duration";
+        }
         Moon { psyche_bonus, crit_damage_per_stack, duration_us, icd_us } => {
             "weapon:fork_moon", "Stellar Veil", "moon";
             [psyche_bonus, crit_damage_per_stack]; *duration_us;

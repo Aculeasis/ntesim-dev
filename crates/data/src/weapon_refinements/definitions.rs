@@ -1,5 +1,6 @@
 use super::{
-    DOTTED_HORIZON_PARAMETERS, Definition, Description, ECHOES_ON_HOLD_PARAMETERS, Parameter,
+    DOTTED_HORIZON_PARAMETERS, Definition, Description, ECHOES_ON_HOLD_PARAMETERS,
+    LONE_PAWN_PARAMETERS, Parameter,
 };
 
 const fn parameter((native_id, percent_hint): (&'static str, bool)) -> Parameter {
@@ -10,6 +11,19 @@ const fn parameter((native_id, percent_hint): (&'static str, bool)) -> Parameter
 }
 
 pub(super) const DEFINITIONS: &[Definition] = &[
+    Definition {
+        pack: "upgradestar_pack_fork_nitsa",
+        parameters: &[
+            parameter(LONE_PAWN_PARAMETERS[0]),
+            parameter(LONE_PAWN_PARAMETERS[1]),
+            parameter(LONE_PAWN_PARAMETERS[2]),
+            parameter(LONE_PAWN_PARAMETERS[3]),
+        ],
+        description: Description::Shared {
+            key: "buff_fork_nitsa_effect",
+            text: "Lone Pawn. Grants <lv>{0}</> CRIT Rate, <lv>{1}</> Mental DMG and <lv>{2}</> Psyche DMG. Dealing Mental damage grants the wearer <lv>{3}</> CRIT DMG for 25s. Further triggers reset the duration.",
+        },
+    },
     Definition {
         pack: "upgradestar_pack_fork_exe",
         parameters: &[

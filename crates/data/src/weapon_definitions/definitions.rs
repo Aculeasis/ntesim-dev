@@ -3,6 +3,17 @@ use crate::character::WeaponGroup;
 
 pub(super) const DEFINITIONS: &[Definition] = &[
     Definition {
+        native_id: "fork_nitsa",
+        title: "e8=Q#",
+        rarity: Rarity::Orange,
+        group: WeaponGroup::One,
+        upgrade_pack: "upgrade_pack_Fork_rank5_1",
+        breakthrough_pack: "Breakthrough_pack_fork_nitsa",
+        refinement_pack: "upgradestar_pack_fork_nitsa",
+        exclusive_character_ids: &["1078"],
+        exclusive_description: None,
+    },
+    Definition {
         native_id: "fork_exe",
         title: "Dotted Horizon",
         rarity: Rarity::Orange,

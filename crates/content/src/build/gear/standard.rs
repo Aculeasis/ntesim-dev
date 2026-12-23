@@ -29,6 +29,18 @@ macro_rules! ordered_projections {
 }
 
 ordered_projections! {
+    lone_pawn("e8=Q#", selected) {
+        wearer: "fork_nitsa";
+        parameters: ntesim_data::weapon_refinements::LONE_PAWN_PARAMETERS;
+        proc: GearProcConfig::LonePawn {
+            crit_rate_bonus: ratio(selected(0)?)?,
+            mental_bonus: ratio(selected(1)?)?,
+            psyche_bonus: ratio(selected(2)?)?,
+            crit_damage_bonus: ratio(selected(3)?)?,
+            duration_us: 25_000_000,
+        };
+        metadata: json!({"runtime_execution_validated": true});
+    }
     dotted_horizon("Dotted Horizon", selected) {
         wearer: "fork_exe";
         parameters: ntesim_data::weapon_refinements::DOTTED_HORIZON_PARAMETERS;
