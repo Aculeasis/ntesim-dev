@@ -126,6 +126,23 @@ impl Collector {
                 };
                 Actor {
                     slot: actor.slot,
+                    crit_overcap: self
+                        .crit_overcap
+                        .get(i)
+                        .filter(|slot| slot.stats.over_hits > 0)
+                        .map(|slot| {
+                            let s = &slot.stats;
+                            let over = s.over_damage as f64;
+                            let damage = slot.actor_damage as f64;
+                            CritOvercapSummary {
+                                eligible_hits: s.eligible_hits,
+                                over_hits: s.over_hits,
+                                damage_share: if damage > 0. { over / damage } else { 0. },
+                                min_excess: s.min_excess.to_f64(),
+                                mean_excess: s.total_excess.to_f64() / s.over_hits as f64,
+                                max_excess: s.max_excess.to_f64(),
+                            }
+                        }),
                     character_id: actor.character_id.clone(),
                     dps: rates(buf, &columns.metrics["damage"]),
                     mental_dps: rates(buf, &columns.metrics["mental_damage"]),

@@ -4,7 +4,7 @@ For ordinary action packets, [scripts](../../NTE_DSL.md#options) default to rand
 
 ## Admission and eligibility
 
-`independent_per_target_hit_v1` pairs each actor's nonempty `eligible_effects` (`*` for all eligible owner packets) with its own `actor_sequences` selector. Reject unknown policies or fields, missing actors, reused or invalid selectors and static rates outside [0,1] or with denominators outside `1..=2^32`. Combat bonuses can push the live rate above one.
+`independent_per_target_hit_v1` pairs each actor's nonempty `eligible_effects` (`*` for all eligible owner packets) with its own `actor_sequences` selector. Reject unknown policies or fields, missing actors, reused or invalid selectors and static rate denominators outside `1..=2^32`. Static rates must be in [0,1] except in [relaxed random scripts](../../NTE_DSL.md#crit-rate-above-100) and their replays (`relaxed_crit`). Combat bonuses can push the live rate above one.
 
 ## Draw order and endpoints
 

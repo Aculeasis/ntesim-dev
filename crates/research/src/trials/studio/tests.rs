@@ -693,6 +693,144 @@ fn rejected_chunks_leave_sparse_columns_and_repeated_snapshots_intact() {
     );
 }
 
+fn crit_overcap_program() -> PreparedSourceScenario {
+    PreparedSourceScenario::new(
+        "options duration=4 iteration=3 strict=false seed=42;
+        mint char lvl=80/80 awakening=[4] talent=1;
+        mint add stats cr%=0.9;
+        target hp=100000000 def=0 resist%=0; active mint; mint skill; wait(4);",
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn crit_overcap_rejects_impossible_chunks_without_committing_the_prefix() {
+    use ntesim_content::simulation::ExactFraction;
+    let program = crit_overcap_program();
+    let mut collector = Collector::new(program.export().request, 3).unwrap();
+    let first = observe_batch(completed_batch(&program, 42));
+    let second = observe_batch(completed_batch(&program, 43));
+    let stats = second.crit_overcap[0].stats;
+    assert_eq!(stats.over_hits, 2);
+    assert_eq!(second.actors[0]["hits"], 2.);
+    assert!(stats.over_damage > 0);
+    for (hits, min, max, total) in [(1, 1, 3, 2), (2, 1, 3, 2), (2, 1, 3, 5), (2, 3, 1, 4)] {
+        let mut bad = second.clone();
+        let row = &mut bad.crit_overcap[0].stats;
+        row.over_hits = hits;
+        row.min_excess = ExactFraction::new(min, 20).unwrap();
+        row.max_excess = ExactFraction::new(max, 20).unwrap();
+        row.total_excess = ExactFraction::new(total, 20).unwrap();
+        assert!(
+            collector
+                .add_observations(vec![first.clone(), bad])
+                .is_err()
+        );
+        assert_eq!(collector.completed(), 0);
+    }
+    let mut bad = second.clone();
+    bad.crit_overcap[0].stats.over_damage = 0;
+    assert!(
+        collector
+            .add_observations(vec![first.clone(), bad])
+            .is_err()
+    );
+    assert_eq!(collector.completed(), 0);
+    collector.add_observations(vec![first, second]).unwrap();
+    let result = collector.snapshot(0.).unwrap();
+    assert_eq!(result.actors[0].crit_overcap.as_ref().unwrap().over_hits, 4);
+}
+
+#[test]
+fn crit_overcap_reconciles_wide_damage_per_actor_and_against_bins() {
+    let program = PreparedSourceScenario::new(
+        "options duration=5 iteration=1 strict=false seed=42;
+        mint char lvl=80/80 awakening=0 talent=1; mint add stats cr%=1.05 atk=4000000000000001;
+        zero char lvl=80/80 awakening=0 talent=1;
+        target hp=9007199254740991 def=0 resist%=0;
+        active zero; zero skill; wait(2); mint skill; wait(5);",
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap();
+    let mut collector = Collector::new(program.export().request, 1).unwrap();
+    let row = observe_batch(completed_batch(&program, 42));
+    let mint = row.crit_overcap[0];
+    assert_eq!(mint.actor_damage, mint.stats.over_damage);
+    assert!(row.crit_overcap[1].actor_damage > 1);
+    let forged = mint.actor_damage + 1;
+    assert_eq!(mint.actor_damage as f64, forged as f64);
+    assert!(forged < row.bins.iter().sum::<u128>());
+    let mut bad = row.clone();
+    bad.crit_overcap[0].stats.over_damage = forged;
+    assert!(collector.add_observation(bad.clone()).is_err());
+    // Changing the matching actor total as well still contradicts the exact bins.
+    bad.crit_overcap[0].actor_damage = forged;
+    assert!(collector.add_observation(bad).is_err());
+    collector.add_observation(row).unwrap();
+    assert_eq!(
+        collector.snapshot(0.).unwrap().actors[0]
+            .crit_overcap
+            .as_ref()
+            .unwrap()
+            .damage_share,
+        1.
+    );
+}
+
+#[test]
+fn crit_overcap_reconciles_detailed_receipts() {
+    let program = crit_overcap_program();
+    let mut collector = Collector::new(program.export().request, 3).unwrap();
+    let mut report = program.run(42).unwrap().report;
+    let stats = report.crit_overcap[0];
+    report.crit_overcap[0] = Default::default();
+    assert!(collector.add(&report).is_err());
+    report.crit_overcap[0] = stats;
+    report.crit_overcap[0].over_damage -= 1;
+    assert!(collector.add(&report).is_err());
+    report.crit_overcap[0] = stats;
+    report.crit_overcap[0].min_excess = stats.total_excess;
+    report.crit_overcap[0].max_excess = stats.total_excess;
+    report.crit_overcap[0].total_excess = stats.total_excess.add(stats.total_excess).unwrap();
+    assert!(collector.add(&report).is_err());
+    report.crit_overcap[0] = stats;
+    collector.add(&report).unwrap();
+}
+
+#[test]
+fn crit_overcap_pools_detailed_and_compact_hits() {
+    let program = crit_overcap_program();
+    let mut collector = Collector::new(program.export().request, 3).unwrap();
+    let first = program.run(42).unwrap();
+    let stats = first.report.crit_overcap[0];
+    assert!(stats.over_hits > 0);
+    collector.add(&first.report).unwrap();
+    let mut row = observe_batch(completed_batch(&program, 43));
+    assert_eq!(row.crit_overcap[0].stats, stats);
+    collector.add_observation(row.clone()).unwrap();
+    let summary = collector.snapshot(10.).unwrap();
+    let excess = summary.actors[0].crit_overcap.as_ref().unwrap();
+    assert_eq!(excess.over_hits, 2 * stats.over_hits);
+    assert_eq!(excess.mean_excess, stats.min_excess.to_f64());
+    assert_eq!(excess.damage_share, 1.);
+    // Include a trial with no excess in both denominators.
+    row.sample.seed = 44;
+    row.crit_overcap[0].stats = ntesim_content::simulation::CritOvercap {
+        eligible_hits: stats.eligible_hits,
+        ..Default::default()
+    };
+    collector.add_observation(row).unwrap();
+    let summary = collector.snapshot(10.).unwrap();
+    let excess = summary.actors[0].crit_overcap.as_ref().unwrap();
+    assert_eq!(excess.over_hits, 2 * stats.over_hits);
+    assert_eq!(excess.eligible_hits, 3 * stats.eligible_hits);
+    assert_eq!(excess.damage_share, 2. / 3.);
+    assert_eq!(excess.min_excess, stats.min_excess.to_f64());
+}
+
 #[test]
 fn relaxed_aggregate_counts_trials_once_and_caps_lines() {
     let program = program("strict=false", &"mint burst;\n".repeat(7));

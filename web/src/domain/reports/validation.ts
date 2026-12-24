@@ -26,6 +26,7 @@ import {
   validateInitiatingOccurrences,
 } from './autonomous';
 import { validateStateTimeline } from './timeline';
+import { createCritValidator } from './crit-overcap';
 import { ClockIndex } from './clocks';
 
 export function validateObservations(
@@ -78,6 +79,7 @@ export function validateObservations(
   if (report.hits_settled !== report.hit_receipts.length)
     throw new Error('Report hit count differs from receipts.');
   let receiptDamage = 0n;
+  const crit = createCritValidator(request, report);
   const targetVitals = createTargetVitalsValidator(request, report);
   for (const [hitIndex, hit] of report.hit_receipts.entries()) {
     if (
@@ -105,6 +107,7 @@ export function validateObservations(
     finite(hit.applied_hp_loss);
     const rounded = targetVitals.settle(hit, exactFraction(hit.damage));
     receiptDamage += rounded;
+    crit?.record(hit, metadata.packet, rounded);
     if (mentalDamage && metadata.packet.damage_kind === 'mental')
       mentalDamage[hit.actor_index] += rounded;
   }
@@ -164,5 +167,5 @@ export function validateObservations(
   const admissions = validateEnergy(request, report);
   validateRejectedAction(request, report);
   const segments = validateStateTimeline(request.active_actor_index, report, clocks);
-  return { admissions, clocks, segments };
+  return { admissions, clocks, segments, crit: crit?.finish() };
 }

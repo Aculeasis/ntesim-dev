@@ -24,6 +24,7 @@ pub enum SourceTrialOutcome {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct CompletedSourceTrial {
+    pub crit_overcap: Vec<crate::simulation::CritOvercap>,
     pub rotation_warnings: Vec<crate::simulation::RotationWarning>,
     pub seed: u64,
     pub quality: Quality,
@@ -371,6 +372,8 @@ impl BatchReceipts {
             return Err("hit count differs from settlement ledger".into());
         }
         let common = CompletedSourceTrial {
+            // Over-cap hits are guaranteed, so their damage is shared by all lanes.
+            crit_overcap: std::mem::take(&mut execution.hit_receipts.crit_overcap),
             rotation_warnings: std::mem::take(&mut execution.rotation_warnings),
             seed,
             quality,

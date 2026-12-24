@@ -2,7 +2,7 @@ import { msg } from '../../domain/locale';
 import { normalizeSource } from './config';
 import { loadEngine } from '../wasm/load';
 import type { NtesimWasm } from '../wasm/client';
-import { parseLosslessJson } from './lossless-json';
+import { parseLosslessJson, stringifyLosslessJson } from './lossless-json';
 import { trialSetup, type TrialResult } from '../../domain/contracts/trials';
 import type { FailedSourceTrial } from '../../domain/contracts/source';
 import { english } from '../../domain/localization';
@@ -166,7 +166,7 @@ export type StoredReport = TrialResult &
 
 export function serializeReportBundle(state: ExportableSimulationState, compact = false) {
   if (!state.result) throw new Error(msg('No delivered simulation results are available.'));
-  const text = JSON.stringify(
+  const text = stringifyLosslessJson(
     {
       schema_version: 1,
       quality: state.result.aggregate.quality,
@@ -177,7 +177,6 @@ export function serializeReportBundle(state: ExportableSimulationState, compact 
       failure: state.failure,
       failed_trial: state.failedTrial,
     } satisfies StoredReport,
-    null,
     compact ? undefined : 2,
   );
   const size = new TextEncoder().encode(text).length;

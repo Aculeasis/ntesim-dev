@@ -173,6 +173,20 @@ progress {
   line-height: 1.4;
 }
 
+.run-warnings.info-only {
+  background: #20372e;
+  border-color: #3e765e;
+}
+
+.run-warnings.info-only,
+#rotation-warnings .run-info {
+  color: #8be1b9;
+}
+
+#rotation-warnings .run-info {
+  border-top-color: #8be1b930;
+}
+
 .warning-bar,
 .warning-bar button,
 .warning-lines,
@@ -231,7 +245,7 @@ progress {
 
 .warning-lines button:hover,
 .warning-bar button:hover {
-  background: #ffda801a;
+  background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
 #rotation-warnings {

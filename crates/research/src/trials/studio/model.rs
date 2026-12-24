@@ -31,7 +31,19 @@ impl Sample {
 }
 
 #[derive(Debug, Serialize)]
+pub struct CritOvercapSummary {
+    pub eligible_hits: u64,
+    pub over_hits: u64,
+    pub damage_share: f64,
+    pub min_excess: f64,
+    pub mean_excess: f64,
+    pub max_excess: f64,
+}
+
+#[derive(Debug, Serialize)]
 pub struct Actor {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crit_overcap: Option<CritOvercapSummary>,
     pub slot: usize,
     pub character_id: String,
     pub dps: TimeBasisPair<Statistics>,
@@ -177,8 +189,20 @@ mod map_as_vec {
     }
 }
 
+/// One compact slot. Actor damage is specific to the lane even when CRIT
+/// statistics are shared across a group of trials.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct CritObservation {
+    #[serde(deserialize_with = "ntesim_contracts::deserialize_wire_u128")]
+    pub actor_damage: u128,
+    #[serde(flatten)]
+    pub stats: ntesim_content::simulation::CritOvercap,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Observation {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub crit_overcap: Vec<CritObservation>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rotation_warnings: Vec<RotationWarning>,
     pub quality: Quality,
@@ -200,29 +224,12 @@ pub struct Observation {
     pub field_times: Vec<TimeBasisPair<u64>>,
 }
 
-// The current wire protocol transports unsafe integers as decimal strings.
-// Keep small JSON integers numeric and accept that lossless wire representation.
 fn deserialize_bins<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<u128>, D::Error> {
     #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Integer {
-        Number(serde_json::Number),
-        Decimal(String),
-    }
-    Vec::<Integer>::deserialize(d)?
+    #[serde(transparent)]
+    struct Bin(#[serde(deserialize_with = "ntesim_contracts::deserialize_wire_u128")] u128);
+    Ok(Vec::<Bin>::deserialize(d)?
         .into_iter()
-        .map(|value| {
-            let text = match value {
-                Integer::Number(n) => n.to_string(),
-                Integer::Decimal(s) => s,
-            };
-            if text.is_empty()
-                || !text.bytes().all(|b| b.is_ascii_digit())
-                || (text.len() > 1 && text.starts_with('0'))
-            {
-                return Err(serde::de::Error::custom("invalid rounded bin integer"));
-            }
-            text.parse().map_err(serde::de::Error::custom)
-        })
-        .collect()
+        .map(|bin| bin.0)
+        .collect())
 }

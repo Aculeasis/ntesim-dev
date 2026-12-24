@@ -63,6 +63,11 @@ pub(super) fn apply_damage(
         .checked_add(1)
         .ok_or("settled hit count overflow")?;
     state.add_rounded_damage(dmg_u64)?;
+    if rolled.uses_actor_rate
+        && let Some(stats) = ctx.hits.crit_overcap.get_mut(actor_index)
+    {
+        stats.record(rate, dmg_u64)?;
+    }
     let hit_index = ctx.hits.len();
     let switch_origin = if let Some(parent) = delivery.identity.parent_hit_index {
         ctx.hits

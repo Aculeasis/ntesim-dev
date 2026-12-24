@@ -47,3 +47,21 @@ fn baicang_multi_target_all_in_range_skill_and_burst() {
     let report_strict = run_game_scenario(&req_burst, &ExecutionLimits::default()).unwrap();
     assert_eq!(report_strict["hits_settled"], 2);
 }
+
+#[test]
+fn crit_overcap_counts_both_targets_but_excludes_fixed_domain_ticks() {
+    let run = support::run_source(
+        "options duration=20 strict=false crit=random;
+        baicang char lvl=80/80 awakening=0 talent=1 start_energy=120;
+        baicang add stats cr%=1.05;
+        target hp=100000000 def=0 resist%=0;
+        target hp=100000000 def=0 resist%=0;
+        active baicang; baicang burst; wait(20);",
+    );
+    let report = run.report;
+    assert!(report.execution_completed);
+    let stats = report.crit_overcap[0];
+    assert_eq!((stats.eligible_hits, stats.over_hits), (2, 2));
+    assert!(report.hits_settled > 2);
+    assert!((stats.over_damage as f64) < report.total_damage_dealt);
+}

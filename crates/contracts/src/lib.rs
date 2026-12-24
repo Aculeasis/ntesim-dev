@@ -12,6 +12,29 @@ pub use models::*;
 /// Largest integer that can cross a JavaScript number boundary exactly.
 pub const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
+/// The WASM bridge returns large JSON integers as lossless decimal strings.
+pub fn deserialize_wire_u128<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u128, D::Error> {
+    use serde::Deserialize;
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Integer {
+        Number(serde_json::Number),
+        Decimal(String),
+    }
+    let text = match Integer::deserialize(d)? {
+        Integer::Number(n) => n.to_string(),
+        Integer::Decimal(s) => s,
+    };
+    if text.is_empty()
+        || text.len() > 39
+        || !text.bytes().all(|b| b.is_ascii_digit())
+        || (text.len() > 1 && text.starts_with('0'))
+    {
+        return Err(serde::de::Error::custom("invalid unsigned integer"));
+    }
+    text.parse().map_err(serde::de::Error::custom)
+}
+
 pub const SCHEMA_VERSION: u32 = 1;
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const ENGINE_SOURCE_SHA256: &str = match option_env!("NTESIM_ENGINE_SOURCE_SHA256") {

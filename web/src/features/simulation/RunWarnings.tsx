@@ -6,9 +6,13 @@ import { format } from '../../components/ui/format';
 import type { RotationWarning, RotationWarningKind } from '../../domain/contracts/report';
 import type { SourceExecution } from '../../domain/contracts/source';
 import type { SourceLocation } from '../../domain/contracts/script';
-import { firstExecution, type TrialResult } from '../../domain/contracts/trials';
+import {
+  firstExecution,
+  type ActorAggregate,
+  type TrialResult,
+} from '../../domain/contracts/trials';
 import { display } from '../../domain/localization';
-import { msg, plural, tr } from '../../domain/locale';
+import { msg, tr } from '../../domain/locale';
 
 const titles: Record<RotationWarningKind, string> = {
   skill_cooldown: msg('Skill cooldown'),
@@ -28,6 +32,36 @@ function seconds(us: number) {
   return us > 0 && us < 1000 ? tr('<0.001s') : tr('{0}s', format(us / 1e6, 3));
 }
 
+function informationGroups(actors: ActorAggregate[]) {
+  return [
+    {
+      category: 'crit_overcap',
+      title: tr('CRIT Rate above 100%'),
+      rows: actors.flatMap(({ slot, crit_overcap: stats }) => {
+        if (!stats) return [];
+        return [
+          {
+            slot,
+            summary: tr(
+              '{0} / {1} hits ({2}%) · {3}% of damage',
+              format(stats.over_hits),
+              format(stats.eligible_hits),
+              format((100 * stats.over_hits) / stats.eligible_hits, 2),
+              format(100 * stats.damage_share, 2),
+            ),
+            detail: tr(
+              'Excess · Min +{0} · Avg +{1} · Max +{2} percentage points',
+              format(100 * stats.min_excess, 3),
+              format(100 * stats.mean_excess, 3),
+              format(100 * stats.max_excess, 3),
+            ),
+          },
+        ];
+      }),
+    },
+  ].filter((group) => group.rows.length > 0);
+}
+
 export function RunWarnings({
   result,
   failed,
@@ -45,7 +79,24 @@ export function RunWarnings({
   const summaries = result?.aggregate.rotation_warnings ?? [];
   const failures = failed?.report.rotation_warnings ?? [];
   const warnings = [...new Set([...summaries, ...failures].map((row) => row.category))];
-  if (!draft && !warnings.length) return null;
+  const info = informationGroups(result?.aggregate.actors ?? []);
+  const count = warnings.length + info.length;
+  if (!draft && !count) return null;
+  const infoOnly = count > 0 && !warnings.length;
+  function heading() {
+    if (count > 1) return tr('{0} notifications', format(count));
+    const title = infoOnly ? info[0].title : tr(titles[warnings[0]]);
+    const slots = infoOnly
+      ? info[0].rows.map((row) => row.slot)
+      : [
+          ...new Set(
+            [...summaries, ...failures].flatMap((w) => w.actors.map((a) => a.actor_index)),
+          ),
+        ];
+    return slots.length === 1 && execution
+      ? title + ' · ' + display.actor(slots[0], execution.report.final_actor_states)
+      : title;
+  }
   const completed = result?.aggregate.completed ?? 1;
   const actors = summaries.flatMap((w) => w.actors);
   const wait = actors.reduce((sum, a) => sum + Number(a.wait_us), 0);
@@ -104,10 +155,10 @@ export function RunWarnings({
     ));
   }
   return (
-    <div className="run-warnings">
+    <div className={infoOnly ? 'run-warnings info-only' : 'run-warnings'}>
       <div className="warning-bar">
-        <Icon name="warning" />
-        {warnings.length > 0 ? (
+        <Icon name={infoOnly ? 'info' : 'warning'} />
+        {count > 0 ? (
           <button
             type="button"
             aria-expanded={expanded}
@@ -115,10 +166,7 @@ export function RunWarnings({
             onClick={() => setExpanded(!expanded)}
           >
             <span className="warning-text">
-              <strong>
-                {format(warnings.length)}{' '}
-                {plural(warnings.length, 'rotation warning', 'rotation warnings')}
-              </strong>
+              <strong>{heading()}</strong>
               {draft && <span role="status">{draft}</span>}
             </span>
             <Icon name="chevrons" />
@@ -127,7 +175,7 @@ export function RunWarnings({
           <span role="status">{draft}</span>
         )}
       </div>
-      {execution && warnings.length > 0 && (
+      {execution && count > 0 && (
         <div id="rotation-warnings" hidden={!expanded}>
           {expanded && (
             <>
@@ -168,6 +216,22 @@ export function RunWarnings({
               })}
             </>
           )}
+          {info.map(({ category, title, rows }) => (
+            <section className="run-info" key={category}>
+              <header>
+                <strong>{title}</strong>
+              </header>
+              {rows.map(({ slot, summary, detail }) => (
+                <div className="warning-actor" key={slot}>
+                  <span>{display.actor(slot, execution.report.final_actor_states)}</span>
+                  <div>
+                    {summary}
+                    <small>{detail}</small>
+                  </div>
+                </div>
+              ))}
+            </section>
+          ))}
         </div>
       )}
       {selection && execution && (

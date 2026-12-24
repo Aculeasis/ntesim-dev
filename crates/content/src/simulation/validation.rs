@@ -127,6 +127,11 @@ fn validate_request_options(request: &GameScenarioRequest) -> Result<(), String>
 }
 
 fn validate_stochastic_crit(request: &GameScenarioRequest) -> Result<(), String> {
+    if request.relaxed_crit
+        && (!request.uses_source_admission() || request.stochastic_crit.is_none())
+    {
+        return Err("Relaxed CRIT Rate requires random critical hits and source admission.".into());
+    }
     if let Some(policy) = &request.stochastic_crit {
         if policy.eligible_effects.is_empty() {
             return Err("stochastic_crit requires explicit effect eligibility".into());
@@ -160,7 +165,7 @@ fn validate_stochastic_crit(request: &GameScenarioRequest) -> Result<(), String>
             let rate = matches[0].static_stats.crit_rate;
             if rate.denominator == 0
                 || rate.denominator > crate::rng::WORD_RANGE
-                || rate.numerator > rate.denominator
+                || (!request.relaxed_crit && rate.numerator > rate.denominator)
             {
                 return Err(
                     "stochastic crit rate must be in [0,1] with denominator in 1..=2^32".into(),

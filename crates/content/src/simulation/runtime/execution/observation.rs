@@ -213,6 +213,7 @@ impl PreparedExecution {
             max_proc_depth_reached: self.state.max_proc_depth_reached,
             total_damage_dealt: self.state.rounded_damage_total as f64,
             total_damage_exact: ExactFraction::new(self.state.rounded_damage_total, 1)?,
+            crit_overcap: std::mem::take(&mut self.hit_receipts.crit_overcap),
             hit_receipts: self.hit_receipts.into_receipts(),
             live_branch_receipts: self.live_branch_receipts,
             live_energy_wait_receipts: self.live_energy_wait_receipts,

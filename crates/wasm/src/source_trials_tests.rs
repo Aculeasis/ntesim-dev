@@ -13,6 +13,10 @@ fn compiled_with_options(options: &str, rotation: &str) -> Value {
     let source = format!(
         "options {options} iteration=3 crit=random; mint char lvl=80/80 awakening=0 talent=1 start_energy=0; target hp=100000000 def=0 resist%=0; active mint; {rotation}"
     );
+    compile_source(source)
+}
+
+fn compile_source(source: String) -> Value {
     let response = ntesim_content::dsl::source::compile_response(
         &ntesim_content::dsl::compiler::SourceRequest {
             source,
@@ -292,6 +296,62 @@ fn source_report_transport_preserves_native_exports_replay_and_rejected_comparis
         )
         .is_err()
     );
+}
+
+#[test]
+fn crit_overcap_rejects_invalid_chunks_atomically_in_json_and_binary() {
+    use ntesim_content::simulation::ExactFraction;
+    use ntesim_research::trials::studio::Observation;
+
+    let artifact = compile_source(
+        "options duration=3 iteration=2 strict=false seed=42;
+        mint char lvl=80/80 awakening=0 talent=1; mint add stats cr%=1.05 atk=4000000000000001;
+        target hp=9007199254740991 def=0 resist%=0; active mint; mint skill; wait(3);"
+            .into(),
+    );
+    let chunk = call(
+        "run_source_chunk",
+        json!({"compiled": artifact, "start_offset": 0, "count": 2}),
+    )
+    .unwrap();
+    let rows: Vec<Observation> = serde_json::from_value(chunk["observations"].clone()).unwrap();
+    assert_eq!(rows[1].crit_overcap[0].stats.over_hits, 2);
+    let add_json = |rows: &[Observation]| {
+        call(
+            "add_source_observations",
+            json!({"observations": rows, "elapsed_ms": 0, "snapshot": true}),
+        )
+    };
+    call("start_source_trials", artifact).unwrap();
+    let reject = |bad: &[Observation]| {
+        let mut frame = vec![0; 9]; // zero elapsed time, no snapshot
+        frame.extend(super::obs_bin::encode(bad).unwrap());
+        let binary = super::source_trials::add_source_observations_bin(&frame, true);
+        assert_eq!(binary.err().as_deref(), Some("Invalid CRIT statistics"));
+        assert_eq!(add_json(bad).unwrap_err(), "Invalid CRIT statistics");
+    };
+    let damage = rows[1].crit_overcap[0].stats.over_damage;
+    assert_eq!(damage, 10_800_000_000_001_612);
+    for forged in [damage + 1, damage - 1] {
+        assert_eq!(forged as f64, damage as f64);
+        let mut bad = rows.clone();
+        bad[1].crit_overcap[0].stats.over_damage = forged;
+        reject(&bad);
+    }
+    for (n, d) in [(1, u128::from(u64::MAX)), (1, 1 << 100), (1 << 100, 1)] {
+        let mut bad = rows.clone();
+        let stats = &mut bad[1].crit_overcap[0].stats;
+        let excess = ExactFraction::new(n, d).unwrap();
+        if n == 1 {
+            stats.min_excess = excess;
+        } else {
+            stats.max_excess = excess;
+        }
+        stats.total_excess = stats.min_excess.add(stats.max_excess).unwrap();
+        reject(&bad);
+    }
+    // Both seeds must still be available after every rejected chunk.
+    assert_eq!(add_json(&rows).unwrap()["completed"], 2);
 }
 
 #[test]

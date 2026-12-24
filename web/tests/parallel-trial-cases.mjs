@@ -60,9 +60,9 @@ export function checkObservationTransport(engine, compiled, first, summary) {
       decodeObservationSamples(chunk.observations_bin),
       summary.samples.slice(start_offset, start_offset + count),
     );
-    // Older chunks lack the required per-actor Mental damage metric.
+    // The previous format lacks exact actor totals in CRIT slots.
     const previous = chunk.observations_bin.slice();
-    previous.set(new TextEncoder().encode('NTEOBS4\0'));
+    previous.set(new TextEncoder().encode('NTEOBS6\0'));
     assert.throws(() => decodeObservationSamples(previous), /header/);
     assert.throws(() => engine.addSourceObservationsBin(previous, 0, snapshot), /header/);
     // Both readers must reject reserved bits before the valid chunk is committed.
@@ -76,6 +76,58 @@ export function checkObservationTransport(engine, compiled, first, summary) {
       snapshot ? summary.aggregate : null,
     );
   }
+}
+
+export function checkCritTransport(engine) {
+  function compare(source) {
+    const { compiled } = engine.compileSource(source);
+    const input = { compiled, start_offset: 0, count: compiled.trials };
+    const reports = Array.from(
+      { length: compiled.trials },
+      (_, i) => engine.runSourceSample({ compiled, seed: 42 + i }).report,
+    );
+    const chunk = engine.invoke('run_source_chunk', input).data;
+    engine.startSourceTrials(compiled);
+    const json = engine.invoke('add_source_observations', {
+      observations: chunk.observations,
+      elapsed_ms: 0,
+      snapshot: true,
+    }).data;
+    const direct = engine.invoke('aggregate_trials', {
+      request: compiled.request,
+      total: compiled.trials,
+      reports,
+      elapsed_ms: 0,
+    }).data.aggregate;
+    engine.startSourceTrials(compiled);
+    const binary = engine.runSourceChunkBin(input);
+    assert.deepEqual(engine.addSourceObservationsBin(binary.observations_bin, 0, true), direct);
+    assert.deepEqual(json, direct);
+    return { first: reports[0], stats: direct.actors[0].crit_overcap };
+  }
+
+  const wide = compare(`options duration=3 strict=false iteration=3 seed=42;
+    mint char lvl=80/80 awakening=0 talent=1;
+    mint add stats cr%=1.05 atk=4000000000000000;
+    target hp=9007199254740991 def=0 resist%=0; active mint; mint skill; wait(3);`);
+  assert.equal(wide.first.crit_overcap[0].over_damage, '10800000000001610');
+  assert.equal(wide.stats.damage_share, 1);
+
+  const fixedTicks = compare(`options duration=20 strict=false iteration=3 seed=42;
+    baicang char lvl=80/80 awakening=0 talent=1 start_energy=120;
+    baicang add stats cr%=1.05;
+    target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
+    active baicang; baicang burst; wait(20);`);
+  assert.equal(fixedTicks.stats.eligible_hits, 6);
+  assert.equal(fixedTicks.stats.over_hits, 6);
+  assert.ok(fixedTicks.stats.damage_share > 0 && fixedTicks.stats.damage_share < 1);
+
+  const mixed = compare(`options duration=20 strict=false iteration=20 seed=42;
+    zero char lvl=80/80 awakening=[3] talent=1 start_energy=100; zero add stats cr%=0.8;
+    target hp=100000000 def=0 resist%=0; active zero; zero burst; wait(4); zero attack; wait(20);`);
+  assert.equal(mixed.stats.eligible_hits, 160);
+  assert.equal(mixed.stats.over_hits, 140);
+  assert.ok(mixed.stats.damage_share > 0 && mixed.stats.damage_share < 1);
 }
 
 export async function stopWithGap(controller, delivery, source) {

@@ -30,6 +30,27 @@ fn exact_integer_json_survives_typed_value_and_envelope_boundaries() {
 }
 
 #[test]
+fn wire_unsigned_integer_accepts_lossless_decimal_strings() {
+    #[derive(serde::Deserialize)]
+    struct Amount(#[serde(deserialize_with = "deserialize_wire_u128")] u128);
+    for value in [0, u128::from(MAX_SAFE_INTEGER) + 1, u128::MAX] {
+        for token in [value.to_string(), format!(r#""{value}""#)] {
+            assert_eq!(serde_json::from_str::<Amount>(&token).unwrap().0, value);
+        }
+    }
+    for token in [
+        r#""01""#,
+        r#""+1""#,
+        r#""-1""#,
+        "1.5",
+        "null",
+        r#""340282366920938463463374607431768211456""#,
+    ] {
+        assert!(serde_json::from_str::<Amount>(token).is_err());
+    }
+}
+
+#[test]
 fn hash_matches_independent_known_vector() {
     assert_eq!(
         sha256(b"abc"),

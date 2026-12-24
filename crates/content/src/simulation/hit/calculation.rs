@@ -522,6 +522,7 @@ pub(super) fn evaluate(
 }
 
 pub(super) struct RolledHit {
+    pub uses_actor_rate: bool,
     pub critical: bool,
     pub sampled: bool,
     pub crit_sample: Option<crate::rng::Sample>,
@@ -539,12 +540,10 @@ pub(super) fn roll(
     let rng = &mut *ctx.rng;
     let rate = calculated.crit_rate;
     let eligible = calculated.crit_eligible
-        && request.stochastic_crit.as_ref().is_some_and(|policy| {
-            policy
-                .eligible_effects
-                .get(&actor_config.character_id)
-                .is_some_and(|effects| effects.contains("*") || effects.contains(damage_effect_id))
-        });
+        && request
+            .stochastic_crit
+            .as_ref()
+            .is_some_and(|policy| policy.allows(&actor_config.character_id, damage_effect_id));
     let mut crit_sample = None;
     let mut sampled = false;
     let critical = if !eligible || rate.numerator == 0 {
@@ -571,6 +570,7 @@ pub(super) fn roll(
         calculated.non_crit
     };
     Ok(RolledHit {
+        uses_actor_rate: eligible && delivery.metadata.packet.fixed_crit_rate.is_none(),
         critical,
         sampled,
         crit_sample,

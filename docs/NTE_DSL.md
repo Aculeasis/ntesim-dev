@@ -66,7 +66,7 @@ options duration=120 iteration=1000 seed=42 input_delay=20ms swap_delay=60ms;
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `strict` | `true` | Set `false` to [wait or skip with warnings](#when-an-input-fails) on supported blocks. |
+| `strict` | `true` | Set `false` to [wait or skip with warnings](#when-an-input-fails) on supported blocks and allow [excess CRIT Rate](#crit-rate-above-100). |
 | `stop` | `time` | In `time` mode, [ending the rotation early](#ending-a-run) fails if targets survive. Use `victory` to finish at target defeat or rotation end. |
 | `duration` | Required for `time` | Positive relative combat time. Defeating all targets can end a run earlier. |
 | `iteration` | `1000` | Positive whole number of trials in Studio. The CLI command `run-script` runs one trial with the script's seed. |
@@ -175,6 +175,16 @@ Repeated `add stats` lines add together. All values are nonnegative. Omitted key
 | `ce%` | Charge Efficiency added to the multiplier for eligible energy gains. |
 | `heal%` | Outgoing healing bonus, sampled from the healer at each heal. |
 | `shield%` | Outgoing shield bonus, sampled when the shield is granted. Existing shields keep their capacity. |
+
+### CRIT Rate above 100%
+
+With `crit=random`, strict scripts require combined static CRIT Rate at or below 100%. Set `strict=false` to allow a higher value. Combat bonuses can push either mode above 100%. A hit at 100% or higher always crits with the usual critical damage and consumes no random draw.
+
+In relaxed random runs, expand the notification strip below progress to see which characters exceeded 100%. It turns green for information alone and yellow when rotation warnings are present. For each character, Studio pools completed iterations and shows
+
+- Hits above 100% as a count and share of hits that use the character's CRIT Rate. Each target counts separately. Fixed chances and hits that cannot crit are excluded.
+- Damage from those hits as a share of the character's total damage.
+- Minimum, average and maximum excess over those hits only. A 112% chance contributes 12 percentage points.
 
 ## Targets
 

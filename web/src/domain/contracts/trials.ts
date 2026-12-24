@@ -18,6 +18,14 @@ export interface TrialSample extends Rates<number> {
   events: number;
 }
 export interface ActorAggregate {
+  crit_overcap?: {
+    eligible_hits: number;
+    over_hits: number;
+    damage_share: number;
+    min_excess: number;
+    mean_excess: number;
+    max_excess: number;
+  };
   mental_damage: Statistics;
   mental_dps: TimeBasisPair<Statistics>;
   dps: TimeBasisPair<Statistics>;

@@ -222,6 +222,7 @@ pub(crate) fn scenario_request(config: &CompiledConfiguration) -> GameScenarioRe
         action_admission_order: Default::default(),
         action_timing: Default::default(),
         source_exhausted: false,
+        relaxed_crit: !config.options.strict && config.options.crit == CriticalPolicy::Random,
         rotation_blocks: Default::default(),
         source_halt: None,
         input_time_contexts: Vec::new(),

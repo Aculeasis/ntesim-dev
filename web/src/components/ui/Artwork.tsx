@@ -1,5 +1,6 @@
 import { ARTWORK } from '../../domain/artwork';
 const symbols: Record<string, string> = {
+  info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 11v6m0-10h.01',
   warning: 'M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3ZM12 9v4m0 4h.01',
   chevrons: 'm6 5 6 6 6-6M6 13l6 6 6-6',
   error: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9l6 6m0-6-6 6',

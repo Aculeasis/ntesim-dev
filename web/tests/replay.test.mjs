@@ -50,6 +50,14 @@ for (const preset of ['s1', 's2', 's3'])
       const report = wasm.simulateGame(request),
         before = JSON.stringify(report);
       assert.ok(report.invariants_passed && report.execution_completed, report.halt_diagnostic);
+      if (preset === 's1' && crit === 'random' && seed === 42) {
+        assert.equal(request.relaxed_crit, undefined);
+        const explicit = { ...request, relaxed_crit: false };
+        const strict = wasm.simulateGame(explicit);
+        assert.equal(strict.crit_overcap, undefined);
+        assert.doesNotThrow(() => createReplay(explicit, strict));
+        assert.throws(() => createReplay(explicit, { ...strict, crit_overcap: [] }), /CRIT Rate/);
+      }
       if (reports === 0) {
         const hitWithPrimary = report.hit_receipts.find(
           (hit) => report.metadata_catalog?.[hit.metadata_id]?.action.primary_slot,

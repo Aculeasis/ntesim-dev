@@ -267,6 +267,14 @@ export interface ScenarioReport<Seed extends WireInteger = number> {
   incoming_damage_receipts?: ActorDamageReceipt[];
   structural_hp_changes?: StructuralHpChange[];
   player_input_receipts?: PlayerInputReceipt[];
+  crit_overcap?: {
+    eligible_hits: number;
+    over_hits: number;
+    over_damage: WireInteger;
+    min_excess: ExactFraction;
+    max_excess: ExactFraction;
+    total_excess: ExactFraction;
+  }[];
   rotation_blocks?: RotationBlock[];
   rotation_warnings?: RotationWarning[];
   rejected_action?: RejectedAction;

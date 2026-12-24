@@ -531,3 +531,45 @@ fn relaxed_waits_respect_the_clock_horizon_and_explicit_presses() {
     assert!(!short.report.success);
     assert_eq!(short.report.rotation_blocks.len(), 1);
 }
+
+#[test]
+fn crit_overcap_relaxed_random_only_and_replay() {
+    let source = format!("{PREFIX} mint add stats cr%=1.05; mint skill; wait(2);");
+    assert!(
+        crate::simulation::PreparedSourceScenario::new(
+            &source,
+            Default::default(),
+            &Default::default()
+        )
+        .is_err()
+    );
+    let relaxed = source.replace("options ", "options strict=false ");
+    let result = run(&relaxed);
+    let report = &result.report;
+    assert!(report.success, "{:?}", result.diagnostic);
+    let stats = report.crit_overcap[0];
+    assert!(stats.eligible_hits > 0);
+    assert_eq!(stats.over_hits, stats.eligible_hits);
+    assert_eq!(stats.over_damage as f64, report.total_damage_dealt);
+    assert!(
+        report
+            .hit_receipts
+            .iter()
+            .all(|h| h.critical && h.crit_sample.is_none())
+    );
+    let replay =
+        crate::simulation::run_game_scenario_report(&result.request, &Default::default()).unwrap();
+    assert_eq!(replay.crit_overcap, report.crit_overcap);
+    assert!(
+        run(&relaxed.replace("crit=random", "crit=fixed"))
+            .report
+            .crit_overcap
+            .is_empty()
+    );
+    assert!(
+        run(&source.replace("1.05", "0.5"))
+            .report
+            .crit_overcap
+            .is_empty()
+    );
+}

@@ -9,7 +9,7 @@ function endOfJsonString(text, start) {
   throw new SyntaxError('Unterminated JSON string');
 }
 
-function parseLosslessJson(text) {
+function mapWideIntegers(text, replace) {
   // Match opening quotes separately so a missing closing quote cannot restart the scan.
   const tokens = /"|(-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
   const keyEnd = /[ \t\n\r]*:/y;
@@ -24,16 +24,27 @@ function parseLosslessJson(text) {
     // Leave unquoted object keys invalid for JSON.parse.
     keyEnd.lastIndex = tokens.lastIndex;
     if (keyEnd.test(text)) continue;
-    (parts ??= []).push(text.slice(previous, match.index), JSON.stringify(token));
+    (parts ??= []).push(text.slice(previous, match.index), replace(token));
     previous = tokens.lastIndex;
   }
   if (parts) {
     parts.push(text.slice(previous));
     text = parts.join('');
   }
-  return JSON.parse(text);
+  return text;
 }
 
-const api = { parseLosslessJson };
+function parseLosslessJson(text) {
+  return JSON.parse(mapWideIntegers(text, (token) => JSON.stringify(token)));
+}
+
+// Exact wide integers are already strings in decoded reports. Preserve wide
+// floating-point metrics as numbers even when JSON.stringify omits the decimal.
+function stringifyLosslessJson(value, space) {
+  const text = JSON.stringify(value, null, space);
+  return mapWideIntegers(text, (token) => token + '.0');
+}
+
+const api = { parseLosslessJson, stringifyLosslessJson };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 if (typeof globalThis !== 'undefined') globalThis.NtesimLosslessJson = api;

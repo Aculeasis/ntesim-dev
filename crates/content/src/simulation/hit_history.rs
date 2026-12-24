@@ -90,6 +90,7 @@ impl DamageRoll {
 
 #[derive(Default)]
 pub(crate) struct HitHistory {
+    pub(super) crit_overcap: Vec<super::CritOvercap>,
     pub(super) calculations: Option<Vec<Option<Box<super::DamageCalculation>>>>,
     settled: Vec<SettledHit>,
     receipts: Option<Vec<GameHitReceipt>>,
@@ -106,6 +107,7 @@ impl HitHistory {
 
     pub(super) fn new(record_detail: bool) -> Self {
         Self {
+            crit_overcap: Vec::new(),
             settled: Vec::new(),
             receipts: record_detail.then(Vec::new),
             calculations: None,

@@ -1,4 +1,5 @@
-import { RATE_METRICS } from '../../domain/contracts/trials';
+import { relaxedCritEnabled, validateCritSummary } from '../../domain/reports/crit-overcap';
+import { RATE_METRICS, type ActorAggregate } from '../../domain/contracts/trials';
 import type { StoredReport } from './files';
 // Validate the current bundle contract before any UI state is replaced. This
 // boundary does not infer successful observations or rebuild missing run data.
@@ -50,6 +51,7 @@ function validateExecution(
     binding.replay_seed !== request.seed ||
     report.seed !== request.seed ||
     !sameObservation(report.stochastic_crit, request.stochastic_crit) ||
+    relaxedCritEnabled(base.relaxed_crit) !== relaxedCritEnabled(request.relaxed_crit) ||
     (report.rng != null && record(report.rng).seed !== request.seed) ||
     typeof report.success !== 'boolean' ||
     report.status !== (report.success ? 'ok' : 'failed')
@@ -74,13 +76,13 @@ function validateExecution(
     'action_timing',
   ])
     if (!sameObservation(base[key], request[key])) throw invalid();
-  validateObservations(
+  return validateObservations(
     request as unknown as ScenarioRequest,
     report as unknown as ScenarioReport,
     undefined,
     undefined,
     mentalDamage,
-  );
+  ).crit;
 }
 
 export function validateReportBundle(
@@ -230,8 +232,19 @@ export function validateReportBundle(
   )
     throw invalid();
   const firstMental = Array<bigint>(actors.length).fill(0n);
-  validateExecution(compiled, request, report, firstMental);
+  const firstCrit = validateExecution(compiled, request, report, firstMental);
   validateStatistics(aggregate, metrics, durations, firstMental);
+  let actorHits = 0;
+  for (const [slot, summary] of summaries.entries()) {
+    const actor = summary as ActorAggregate;
+    validateCritSummary(actor, completed, firstCrit?.[slot]);
+    actorHits += Math.round(actor.hits.mean * completed);
+  }
+  if (
+    firstCrit &&
+    actorHits !== samples.reduce<number>((sum, row) => sum + count(record(row).hits), 0)
+  )
+    throw invalid();
 
   if (bundle.failed_trial !== null) {
     const failed = record(bundle.failed_trial),

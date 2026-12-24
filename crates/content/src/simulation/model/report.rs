@@ -679,6 +679,8 @@ pub struct GameBreakContribution {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct GameScenarioReport {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub crit_overcap: Vec<crate::simulation::CritOvercap>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rotation_warnings: Vec<RotationWarning>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub rotation_blocks: Vec<RotationBlock>,

@@ -1,9 +1,10 @@
-use super::model::{ACTOR_METRICS, Observation, SUPPORT_METRICS, Sample, Values};
+use super::model::{ACTOR_METRICS, CritObservation, Observation, SUPPORT_METRICS, Sample, Values};
 use ntesim_content::simulation::analysis::{
     accumulate_shield_absorption, damage_bin_count, damage_bucket_us,
 };
 use ntesim_content::simulation::{
-    CompletedSourceTrial, GameEnergySource, GameScenarioReport, GameScenarioRequest, PlayerInput,
+    CompletedSourceTrial, CritOvercap, GameEnergySource, GameScenarioReport, GameScenarioRequest,
+    PlayerInput,
     report_actions::{ActorDamage, admitted_action_kind, damage_action_kind, player_action_kind},
 };
 use ntesim_content::simulation::{
@@ -112,7 +113,19 @@ fn action_damage_metrics(rows: Vec<BTreeMap<&'static str, u128>>) -> Vec<Values>
         .collect()
 }
 
+fn crit_observations(stats: &[CritOvercap], damage: &[ActorDamage]) -> Vec<CritObservation> {
+    stats
+        .iter()
+        .zip(damage)
+        .map(|(&stats, actor)| CritObservation {
+            actor_damage: actor.total,
+            stats,
+        })
+        .collect()
+}
+
 pub fn observe_batch(trial: CompletedSourceTrial) -> Observation {
+    let crit_overcap = crit_observations(&trial.crit_overcap, &trial.damage_by_actor);
     let mut actors = Vec::with_capacity(trial.final_energy.len());
     let mut granted = 0.;
     let mut retained = 0.;
@@ -134,6 +147,7 @@ pub fn observe_batch(trial: CompletedSourceTrial) -> Observation {
         actors.push(actor_metrics(damage, energy, gross, effective));
     }
     Observation {
+        crit_overcap,
         rotation_warnings: trial.rotation_warnings,
         quality: trial.quality,
         bucket_us: trial.bucket_us,
@@ -276,7 +290,7 @@ pub fn observe(
         return Err("missing or inconsistent actor/target states".into());
     }
     let bucket_us = damage_bucket_us(report.absolute_elapsed_us)?;
-    let damage = accumulate_hits(report, bucket_us)?;
+    let damage = accumulate_hits(request, report, bucket_us)?;
     let mut energy_acc: ntesim_core::FastHashMap<
         (usize, ntesim_content::simulation::GameEnergySource, &str),
         (f64, f64, f64),
@@ -300,6 +314,7 @@ pub fn observe(
         .collect();
     let mut actions = vec![Values::new(); request.actors.len()];
     count_actions(report, &mut actions)?;
+    let crit_overcap = crit_observations(&report.crit_overcap, &damage.actors);
     let (actors, granted, retained) = settle_energy(&mut energy, request, report, damage.actors)?;
     // Autonomous healing has a second causal receipt, but settles through this canonical ledger.
     let (gross, applied, excess) =
@@ -357,6 +372,7 @@ pub fn observe(
         sample.dps.absolute = None;
     }
     Ok(Observation {
+        crit_overcap,
         rotation_warnings: report.rotation_warnings.clone(),
         quality: report.quality.clone(),
         bucket_us,
@@ -382,7 +398,24 @@ struct HitTotals {
     bins: Vec<u128>,
 }
 
-fn accumulate_hits(report: &GameScenarioReport, bucket_us: u64) -> Result<HitTotals, String> {
+fn accumulate_hits(
+    request: &GameScenarioRequest,
+    report: &GameScenarioReport,
+    bucket_us: u64,
+) -> Result<HitTotals, String> {
+    let (policy, slots) = if request.relaxed_crit {
+        let policy = request
+            .stochastic_crit
+            .as_ref()
+            .ok_or("missing CRIT policy")?;
+        (Some(policy), request.actors.len())
+    } else {
+        (None, 0)
+    };
+    if report.crit_overcap.len() != slots {
+        return Err("CRIT statistics slot count mismatch".into());
+    }
+    let mut crit = vec![(CritOvercap::default(), 0_u64); slots];
     let mut sources: ntesim_core::FastHashMap<(usize, &str, &str), (u128, u128)> =
         ntesim_core::FastHashMap::default();
     let mut actors = vec![ActorDamage::default(); report.final_actor_states.len()];
@@ -403,6 +436,26 @@ fn accumulate_hits(report: &GameScenarioReport, bucket_us: u64) -> Result<HitTot
         let metadata = report
             .hit_metadata(hit)
             .ok_or("invalid damage source metadata")?;
+        let packet = &metadata.packet;
+        if let Some(policy) = policy
+            && packet.fixed_crit_rate.is_none()
+            && packet.damage_kind.uses_standard_modifiers()
+            && policy.allows(
+                &request.actors[hit.actor_index].character_id,
+                &packet.damage_effect_id,
+            )
+        {
+            let (stats, zero_rates) = &mut crit[hit.actor_index];
+            if hit.crit_rate.numerator == 0 {
+                // Owner-resolved noncritical packets also report a zero rate.
+                *zero_rates += 1;
+            } else {
+                if hit.crit_rate.numerator >= hit.crit_rate.denominator && !hit.critical {
+                    return Err("missing guaranteed critical hit".into());
+                }
+                stats.record(hit.crit_rate, hit.rounded_damage)?;
+            }
+        }
         actor.record(
             amount,
             1,
@@ -433,6 +486,13 @@ fn accumulate_hits(report: &GameScenarioReport, bucket_us: u64) -> Result<HitTot
             bins.get_mut(bin).ok_or("hit outside the damage timeline")?,
             amount,
         )?;
+    }
+    for ((mut observed, zero_rates), declared) in crit.into_iter().zip(&report.crit_overcap) {
+        let eligible = observed.eligible_hits..=observed.eligible_hits + zero_rates;
+        observed.eligible_hits = declared.eligible_hits;
+        if !eligible.contains(&declared.eligible_hits) || observed != *declared {
+            return Err("CRIT statistics disagree with hit receipts".into());
+        }
     }
     Ok(HitTotals {
         actors,

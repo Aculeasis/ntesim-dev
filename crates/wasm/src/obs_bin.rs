@@ -1,12 +1,13 @@
 use ntesim_content::simulation::{
-    ActorWarning, GameEnergySource, RotationWarning, RotationWarningKind,
+    ActorWarning, CritOvercap, ExactFraction, GameEnergySource, RotationWarning,
+    RotationWarningKind,
 };
 use ntesim_contracts::{Quality, TimeBasisPair};
-use ntesim_research::trials::studio::{Observation, Sample, Values};
+use ntesim_research::trials::studio::{CritObservation, Observation, Sample, Values};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-const MAGIC: &[u8; 8] = b"NTEOBS5\0";
+const MAGIC: &[u8; 8] = b"NTEOBS7\0";
 const WARNING_KINDS: &[RotationWarningKind] = {
     use RotationWarningKind::*;
     &[
@@ -171,6 +172,20 @@ fn encode_observation<'a>(
         write_u32(out, count);
     }
 
+    write_usize(out, obs.crit_overcap.len())?;
+    for slot in &obs.crit_overcap {
+        write_u128(out, slot.actor_damage);
+        let stats = &slot.stats;
+        write_u64(out, stats.eligible_hits);
+        write_u64(out, stats.over_hits);
+        if stats.over_hits > 0 {
+            write_u128(out, stats.over_damage);
+            for excess in [stats.min_excess, stats.max_excess, stats.total_excess] {
+                write_u128(out, excess.numerator);
+                write_u128(out, excess.denominator);
+            }
+        }
+    }
     write_usize(out, obs.rotation_warnings.len())?;
     for warning in &obs.rotation_warnings {
         let kind = WARNING_KINDS
@@ -274,6 +289,33 @@ fn decode_observation(
         reactions.insert(name, count);
     }
 
+    let mut crit_overcap = Vec::new();
+    let slots = reader.read_usize()?;
+    if slots != 0 && slots != actors.len() {
+        return Err("Invalid CRIT slot count".into());
+    }
+    for _ in 0..slots {
+        let actor_damage = reader.read_u128()?;
+        let mut stats = CritOvercap {
+            eligible_hits: reader.read_u64()?,
+            over_hits: reader.read_u64()?,
+            ..Default::default()
+        };
+        if stats.over_hits > 0 {
+            stats.over_damage = reader.read_u128()?;
+            for excess in [
+                &mut stats.min_excess,
+                &mut stats.max_excess,
+                &mut stats.total_excess,
+            ] {
+                *excess = ExactFraction::new(reader.read_u128()?, reader.read_u128()?)?;
+            }
+        }
+        crit_overcap.push(CritObservation {
+            actor_damage,
+            stats,
+        });
+    }
     let mut rotation_warnings = Vec::new();
     for _ in 0..reader.read_usize()? {
         let category = *WARNING_KINDS
@@ -325,6 +367,7 @@ fn decode_observation(
         targets,
         bins,
         reactions,
+        crit_overcap,
         rotation_warnings,
         field_times,
     })
@@ -627,6 +670,17 @@ mod tests {
                     u128::from(u64::MAX) + 12345,
                     u128::MAX,
                 ],
+                crit_overcap: vec![CritObservation {
+                    actor_damage: u128::from(u64::MAX) + 1,
+                    stats: CritOvercap {
+                        eligible_hits: 3,
+                        over_hits: 2,
+                        over_damage: 321,
+                        min_excess: ExactFraction::new(1, 20).unwrap(),
+                        max_excess: ExactFraction::new(1, 10).unwrap(),
+                        total_excess: ExactFraction::new(3, 20).unwrap(),
+                    },
+                }],
                 rotation_warnings: vec![ntesim_content::simulation::RotationWarning {
                     category: ntesim_content::simulation::RotationWarningKind::InsufficientEnergy,
                     affected_trials: 1,
@@ -670,6 +724,7 @@ mod tests {
                 energy: BTreeMap::new(),
                 targets: vec![],
                 bins: vec![],
+                crit_overcap: vec![],
                 rotation_warnings: Vec::new(),
                 reactions: BTreeMap::new(),
                 field_times: vec![],
@@ -679,6 +734,7 @@ mod tests {
         let encoded = encode(&observations).expect("encode");
         let decoded = decode(&encoded).expect("decode");
         assert_eq!(decoded.len(), observations.len());
+        assert_eq!(decoded[0].crit_overcap, observations[0].crit_overcap);
         assert_eq!(
             decoded[0].rotation_warnings,
             observations[0].rotation_warnings

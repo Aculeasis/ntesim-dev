@@ -13,11 +13,14 @@ mod snapshot;
 mod statistics;
 use columns::{Columns, Row};
 use model::*;
-pub use model::{Aggregate, AggregateMetrics, Observation, ReactionAggregate, Sample, Values};
+pub use model::{
+    Aggregate, AggregateMetrics, CritObservation, Observation, ReactionAggregate, Sample, Values,
+};
 pub use observe::{ObservedTrial, execute_trials, observe, observe_batch};
 use statistics::{CompensatedSum, Statistics, summarize};
 
 pub struct Collector {
+    crit_overcap: Vec<CritObservation>,
     request: GameScenarioRequest,
     combat_setup_sha256: String,
     requested: u64,
@@ -37,6 +40,11 @@ impl Collector {
         Ok(Self {
             combat_setup_sha256: request.aggregation_setup_sha256()?,
             columns: Columns::new(request.actors.len()),
+            crit_overcap: if request.relaxed_crit {
+                vec![Default::default(); request.actors.len()]
+            } else {
+                Vec::new()
+            },
             request,
             requested,
             rows: Vec::new(),
@@ -102,6 +110,7 @@ impl Collector {
         };
         let mut chunk_seeds = HashSet::new();
         let mut target_us = self.bucket_us;
+        let mut crit_overcap = self.crit_overcap.clone();
         for row in rows {
             let seed = row.sample.seed;
             if !self.accepts_seed(seed) || (rows.len() > 1 && !chunk_seeds.insert(seed)) {
@@ -111,6 +120,32 @@ impl Collector {
                 return Err("trial quality differs from the first execution".into());
             }
             self.validate_observation(row)?;
+            if row.crit_overcap.len() != crit_overcap.len() {
+                return Err("CRIT statistics slot count mismatch".into());
+            }
+            for ((total, slot), actor) in crit_overcap
+                .iter_mut()
+                .zip(&row.crit_overcap)
+                .zip(&row.actors)
+            {
+                let hits = actor["hits"];
+                let stats = &slot.stats;
+                if hits.fract() != 0.
+                    || hits > ntesim_contracts::MAX_SAFE_INTEGER as f64
+                    || stats.eligible_hits > hits as u64
+                    || slot.actor_damage as f64 != actor["damage"]
+                    || stats.over_damage > slot.actor_damage
+                    || (stats.over_hits == hits as u64 && stats.over_damage != slot.actor_damage)
+                    || !stats.is_consistent()
+                {
+                    return Err("Invalid CRIT statistics".into());
+                }
+                total.actor_damage = total
+                    .actor_damage
+                    .checked_add(slot.actor_damage)
+                    .ok_or("actor damage overflow")?;
+                total.stats.merge(stats)?;
+            }
             target_us = target_us.max(row.bucket_us);
         }
 
@@ -126,6 +161,7 @@ impl Collector {
             self.seen.insert(row.sample.seed);
             self.rows.push(self.columns.append(self.rows.len(), row));
         }
+        self.crit_overcap = crit_overcap;
         self.bucket_us = target_us;
         self.quality = expected_quality;
         Ok(())
@@ -175,6 +211,15 @@ impl Collector {
             .iter()
             .try_fold(0_u128, |sum, value| sum.checked_add(*value))
             .ok_or("rounded observation total overflow")?;
+        if !row.crit_overcap.is_empty()
+            && row
+                .crit_overcap
+                .iter()
+                .try_fold(0_u128, |sum, slot| sum.checked_add(slot.actor_damage))
+                != Some(total)
+        {
+            return Err("Actor damage differs from damage bins".into());
+        }
         let field_totals =
             row.field_times
                 .iter()

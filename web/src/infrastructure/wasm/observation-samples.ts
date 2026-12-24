@@ -6,7 +6,7 @@ export const MAX_CHUNK_SIZE = 50;
 
 // The leading sample table is shared with the Rust aggregator.
 export function decodeObservationSamples(bytes: Uint8Array): TrialSample[] {
-  if (bytes.length < 12 || String.fromCharCode(...bytes.subarray(0, 8)) !== 'NTEOBS5\0')
+  if (bytes.length < 12 || String.fromCharCode(...bytes.subarray(0, 8)) !== 'NTEOBS7\0')
     throw new Error('Invalid binary observation header.');
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const count = view.getUint32(8, true);

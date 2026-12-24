@@ -19,7 +19,36 @@ function branch(request, timestamp_us, condition) {
   };
 }
 
+function checkPartialCritPolicy(engine) {
+  const { request } = sample(
+    engine,
+    `options duration=5 strict=false iteration=1 seed=42;
+    mint char lvl=80/80 awakening=0 talent=1; mint add stats cr%=1.05;
+    zero char lvl=80/80 awakening=0 talent=1;
+    target hp=100000000 def=0 resist%=0;
+    active mint; mint skill; wait(2); zero skill; wait(5);`,
+  );
+  const { eligible_effects, actor_sequences } = request.stochastic_crit;
+  const excluded = request.actors[1].character_id;
+  delete eligible_effects[excluded];
+  const sequence = actor_sequences[excluded];
+  delete actor_sequences[excluded];
+  const report = engine.simulateGame(request);
+  assert.ok(report.success && report.hit_receipts.some((hit) => hit.actor_index === 1));
+  assert.equal(report.crit_overcap[0].over_hits, 2);
+  assert.equal(report.crit_overcap[1].eligible_hits, 0);
+  createReplay(request, report);
+
+  actor_sequences[excluded] = sequence;
+  assert.throws(() => createReplay(request, report), /CRIT Rate/);
+  for (const effects of [null, '*', [], [''], [42]]) {
+    eligible_effects[excluded] = effects;
+    assert.throws(() => createReplay(request, report), /CRIT Rate/);
+  }
+}
+
 export function checkReplayPrograms(engine) {
+  checkPartialCritPolicy(engine);
   checkShiftedSchedule(engine);
   const rotation = `options stop=victory crit=fixed;
     iroi char lvl=80/80 awakening=0 talent=8 start_energy=100 start_moon=100;

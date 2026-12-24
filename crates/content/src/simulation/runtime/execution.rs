@@ -119,6 +119,12 @@ impl PreparedExecution {
                 trace.len(),
             )?;
         }
+        let mut hit_receipts = crate::simulation::hit_history::HitHistory::new(record_timeline);
+        if request.relaxed_crit {
+            hit_receipts
+                .crit_overcap
+                .resize(request.actors.len(), Default::default());
+        }
         let execution = Self {
             live_source: request.source_exhausted
                 && request.action_admission_order
@@ -134,7 +140,7 @@ impl PreparedExecution {
             seq,
             gates: gates::EnergyGates::new(parked_energy_actions, energy_waits.len()),
             rng,
-            hit_receipts: crate::simulation::hit_history::HitHistory::new(record_timeline),
+            hit_receipts,
             incoming_damage_receipts: Vec::new(),
             hp_cost_receipts: Vec::new(),
             interrupt_receipts: Vec::new(),

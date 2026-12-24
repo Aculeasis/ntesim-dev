@@ -33,10 +33,9 @@ modules. Her two III modules add 20% ATK. Copy `add_cartridge` and
 `stats.add_stats` into the build in place of its previous console lines.
 Decimal strings use [DSL units](NTE_DSL.md#additional-stats). The simulator
 applies set effects separately. Run `validate-script` on the complete build
-after replacing the lines. The planner only sees the console. With
-[`crit=random`](mechanics/shared/research-critical-hits.md#admission-and-eligibility),
-the combined static CRIT Rate must stay at or below 100%. If it exceeds that
-limit, reallocate CRIT Rate lines or change the cartridge main.
+after replacing the lines. The planner only sees the console. With `crit=random` and `strict=true`,
+combined static CRIT Rate must stay at or below 100%. Reallocate CRIT Rate
+lines, change the cartridge main or [run in relaxed mode](NTE_DSL.md#crit-rate-above-100).
 
 - With no flags the report includes level-20 orange module mains and
   specialization only. See [planning assumptions](mechanics/shared/equipment-builds.md#planning-a-console).

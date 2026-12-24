@@ -1,3 +1,4 @@
+import { stringifyLosslessJson } from '../src/infrastructure/storage/lossless-json.ts';
 import { wasmBytes } from './fixtures/wasm.ts';
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
@@ -60,13 +61,39 @@ async function workerReports() {
     const retrySource = `options strict=false stop=victory iteration=2 stamina_capacity=100
       initial_stamina=0 stamina_use_efficiency%=1 stamina_recovery_rate=10;
       mint char lvl=80/80 awakening=0 talent=8;
-      target hp=100000000 def=0 resist%=0; active mint; mint dash, dash;`;
+      mint add stats cr%=1.05;
+      target hp=100000000 def=0 resist%=0; active mint; mint dash, dash; wait(1); mint skill; wait(2);`;
     const retry = {
       ...completed,
       source: retrySource,
       result: await controller.execute('SIMULATE_NTE', { source: retrySource }),
     };
-    return { completed, foreign, failed, pending, retry };
+    const largeSource = `options duration=3 strict=false iteration=51 seed=42;
+      mint char lvl=80/80 awakening=0 talent=1;
+      mint add stats cr%=1.05 atk=2000000000000001;
+      target hp=9007199254740991 def=0 resist%=0; active mint; mint skill; wait(3);`;
+    const large = {
+      ...completed,
+      source: largeSource,
+      result: await controller.execute('SIMULATE_NTE', { source: largeSource }),
+    };
+    const singleSource = largeSource
+      .replace('iteration=51', 'iteration=1')
+      .replace('2000000000000001', '4000000000000000');
+    const single = {
+      ...completed,
+      source: singleSource,
+      result: await controller.execute('SIMULATE_NTE', { source: singleSource }),
+    };
+    const capSource = `options duration=3 strict=false iteration=2 seed=42;
+      mint char lvl=80/80 awakening=0 talent=1; mint add stats cr%=0.95;
+      target hp=100000000 def=0 resist%=0; active mint; mint skill; wait(3);`;
+    const cap = {
+      ...completed,
+      source: capSource,
+      result: await controller.execute('SIMULATE_NTE', { source: capSource }),
+    };
+    return { completed, foreign, failed, pending, retry, large, single, cap };
   } finally {
     controller.terminateWorker();
     if (previous === undefined) delete globalThis.Worker;
@@ -75,9 +102,9 @@ async function workerReports() {
 }
 
 export async function checkTrialIdentity(engine) {
-  const { completed, foreign, failed, pending, retry } = await workerReports();
-  const read = (bundle) =>
-    importReportFile(new File([JSON.stringify(bundle)], 'trials.json'), engine);
+  const { completed, foreign, failed, pending, retry, large, single, cap } = await workerReports();
+  const load = (text) => importReportFile(new File([text], 'trials.json'), engine);
+  const read = (bundle) => load(stringifyLosslessJson(bundle));
   async function rejectEdits(bundle, edits) {
     for (const edit of edits) {
       const bad = structuredClone(bundle);
@@ -85,20 +112,72 @@ export async function checkTrialIdentity(engine) {
       await assert.rejects(read(bad), /simulation report data/i, String(edit));
     }
   }
+  const capped = JSON.parse(serializeReportBundle(cap));
+  await read(capped);
+  assert.equal(capped.report.hit_receipts[0].crit_rate, '1/1');
+  assert.equal(capped.aggregate.actors[0].crit_overcap, undefined);
+  const corrupt = structuredClone(capped.report);
+  corrupt.hit_receipts[0].critical = false;
+  assert.throws(() => createReplay(capped.request, corrupt), /CRIT Rate/);
+
+  const addSummary = (min, mean, max) => (v) => {
+    v.aggregate.actors[0].crit_overcap = {
+      eligible_hits: 4,
+      over_hits: 2,
+      damage_share: 0.5,
+      min_excess: min,
+      mean_excess: mean,
+      max_excess: max,
+    };
+  };
+  await rejectEdits(capped, [
+    addSummary(1e308, 1.7e308, 1.1e308),
+    addSummary(1e308, 1e308, 1e308),
+    addSummary(1e20, 1e20, 1e20),
+    addSummary(1e-21, 1e-21, 1e-21),
+    addSummary(0.1, 0.1 + 1e-14, 0.1),
+    (v) => (v.report.hit_receipts[0].critical = false),
+  ]);
   const retried = JSON.parse(serializeReportBundle(retry));
   const restored = (await read(retried)).result;
   assert.deepEqual(restored.aggregate.rotation_warnings, retry.result.aggregate.rotation_warnings);
+  assert.equal(restored.aggregate.actors[0].crit_overcap.damage_share, 1);
   const events = createReplay(restored.request, restored.report).events;
   assert.equal(events.filter((event) => event.blockedCommand !== undefined).length, 3);
   assert.equal(restored.report.player_input_receipts.length, 2);
   await rejectEdits(retried, [
+    (v) => (v.aggregate.actors[0].crit_overcap.over_hits = 0),
+    (v) => Object.assign(v.aggregate.actors[0].crit_overcap, { eligible_hits: 90, over_hits: 90 }),
+    (v) => delete v.aggregate.actors[0].crit_overcap,
+    (v) => (v.aggregate.actors[0].crit_overcap.damage_share = 0),
+    (v) => (v.report.crit_overcap = 'invalid'),
+    (v) => (v.report.crit_overcap = []),
+    (v) => (v.report.crit_overcap[0].over_hits = 0),
+    (v) => (v.report.crit_overcap[0].over_damage = '001'),
+    (v) => (v.report.crit_overcap[0].over_damage = 1),
+    (v) => (v.report.crit_overcap[0].total_excess = '1/1'),
+    (v) => (v.aggregate.actors[0].crit_overcap.damage_share = 1.1),
+    (v) => (v.request.relaxed_crit = false),
     (v) => (v.aggregate.rotation_warnings = {}),
     (v) => (v.aggregate.rotation_warnings[0].actors[0].lines = [0]),
     (v) => (v.report.rotation_blocks[0].actor_index = 99),
     (v) => (v.request.rotation_blocks = {}),
   ]);
+  const pooled = (await load(serializeReportBundle(large))).result;
+  assert.equal(pooled.aggregate.actors[0].crit_overcap.damage_share, 1);
+  const singleText = serializeReportBundle(single);
+  await load(singleText);
+  const one = JSON.parse(singleText);
+  await rejectEdits(one, [
+    (v) => (v.aggregate.actors[0].crit_overcap.damage_share = 0.9),
+    (v) => (v.aggregate.actors[0].crit_overcap.min_excess = 0.01),
+    (v) => (v.aggregate.actors[0].crit_overcap.mean_excess = 0.09),
+    (v) => (v.aggregate.actors[0].crit_overcap.max_excess = 0.2),
+    (v) => (v.report.crit_overcap[0].over_damage = Number(v.report.crit_overcap[0].over_damage)),
+  ]);
   const success = JSON.parse(serializeReportBundle(completed));
   const { request, report, party } = (await read(success)).result;
+  await read({ ...success, request: { ...request, relaxed_crit: false } });
   assert.equal(party.actors[1].gender, 'female');
   assert.equal(request.actors[1].gender, 'female');
   const replayEvents = createReplay(request, report).events;
@@ -146,6 +225,7 @@ export async function checkTrialIdentity(engine) {
     [[745_033 + 5_100_000, 15]],
   );
   await rejectEdits(success, [
+    (v) => (v.report.crit_overcap = []),
     (v) => (v.party.actors[1].gender = 'male'),
     (v) => {
       for (const data of [v.party, v.compiled.request, v.request])

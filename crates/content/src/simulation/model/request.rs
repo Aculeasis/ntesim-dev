@@ -434,6 +434,14 @@ pub struct ResearchCritPolicy {
     pub actor_sequences: BTreeMap<String, u64>,
 }
 
+impl ResearchCritPolicy {
+    pub fn allows(&self, character_id: &str, damage_effect_id: &str) -> bool {
+        self.eligible_effects
+            .get(character_id)
+            .is_some_and(|effects| effects.contains("*") || effects.contains(damage_effect_id))
+    }
+}
+
 pub type StochasticCritPolicy = ResearchCritPolicy;
 pub type ActionMetadata = ResearchActionMetadata;
 
@@ -466,6 +474,9 @@ pub struct GameScenarioRequest {
     /// Executed source reached its end; autonomous effects may outlive a time boundary.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub source_exhausted: bool,
+    /// Relaxed random-crit scripts and their replays retain uncapped rates.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub relaxed_crit: bool,
     /// Failed input attempts retained for reproducible source replay.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub rotation_blocks: BTreeMap<usize, super::RotationBlock>,

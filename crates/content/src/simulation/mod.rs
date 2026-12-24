@@ -5,6 +5,8 @@ mod break_damage;
 pub(crate) mod break_state;
 mod combat;
 mod context;
+mod crit_overcap;
+pub use crit_overcap::CritOvercap;
 mod cycle;
 mod damage_inspection;
 pub use damage_inspection::{DamageBonus, DamageCalculation, DamageInspection, InspectedHit};

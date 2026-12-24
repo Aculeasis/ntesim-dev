@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { SimulationController } from '../src/infrastructure/worker/controller.ts';
 import {
   checkChunkRanges,
+  checkCritTransport,
   checkObservationTransport,
   checkSharedSwitchReport,
   checkInstantReport,
@@ -38,6 +39,7 @@ function summarize(count, elapsed_ms) {
 const summary = summarize(compiled.trials, 0);
 
 checkChunkRanges(summary.samples);
+checkCritTransport(engine);
 
 {
   const blocked = engine.compileSource(`options duration=3 strict=false iteration=3;
@@ -65,7 +67,7 @@ checkChunkRanges(summary.samples);
     }),
   );
   assert.match(strip, /aria-expanded="false"/);
-  assert.match(strip, /1 rotation warning/);
+  assert.match(strip, /Insufficient energy · Mint/);
   assert.match(strip, /Draft changed/);
   const mixed = renderToStaticMarkup(
     createElement(RunWarnings, {
@@ -79,7 +81,41 @@ checkChunkRanges(summary.samples);
       },
     }),
   );
-  assert.match(mixed, /2 rotation warnings/);
+  assert.match(mixed, /2 notifications/);
+}
+
+{
+  const high = engine.compileSource(`options duration=3 strict=false iteration=3;
+    mint char lvl=80/80 awakening=0 talent=1 start_energy=0;
+    mint add stats cr%=1.05;
+    zero char lvl=80/80 awakening=0 talent=1;
+    zero add stats cr%=1.15;
+    target hp=100000000 def=0 resist%=0; active mint;
+    mint burst, attack; wait(1); zero attack; wait(3);`).compiled;
+  engine.startSourceTrials(high);
+  const chunk = engine.runSourceChunkBin({ compiled: high, start_offset: 0, count: 3 });
+  const aggregate = engine.addSourceObservationsBin(chunk.observations_bin, 0, true);
+  const { report } = chunk.first_execution;
+  assert.equal(aggregate.actors[0].crit_overcap.over_hits, report.crit_overcap[0].over_hits * 3);
+  const render = (rotation_warnings, actors = aggregate.actors) =>
+    renderToStaticMarkup(
+      createElement(RunWarnings, {
+        result: { aggregate: { ...aggregate, rotation_warnings, actors }, compiled: high, report },
+      }),
+    );
+  const mixed = render(aggregate.rotation_warnings);
+  assert.match(mixed, /2 notifications/);
+  assert.doesNotMatch(mixed, /info-only/);
+  assert.equal(mixed.match(/aria-expanded/g).length, 1);
+  const info = render([]);
+  assert.match(info, /info-only/);
+  assert.match(info, /class="warning-text"><strong>CRIT Rate above 100%<\/strong>/);
+  assert.equal(info.match(/class="run-info"/g).length, 1);
+  assert.equal(info.match(/class="warning-actor"/g).length, 2);
+  assert.match(info, /<span>Mint<\/span>.*<span>Zero<\/span>/);
+  assert.match(render([], [aggregate.actors[0]]), /CRIT Rate above 100% · Mint/);
+  assert.match(info, /hits \(100%\) · 100% of damage/);
+  assert.match(info, /Excess · Min .*Avg .*Max /);
 }
 
 checkObservationTransport(engine, compiled, direct[0], summary);

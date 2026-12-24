@@ -75,7 +75,7 @@ export function SettingsDialog({
       </>
     ),
     strict: tr(
-      'Strict stops at a blocked input. Relaxed waits for recovery or skips unavailable actions and records warnings.',
+      'Strict stops at a blocked input. Relaxed waits for recovery or skips unavailable actions and records warnings. With random crit, Relaxed also allows and reports CRIT Rate above 100%.',
     ),
     stop: tr('Victory mode uses the actual fight length.'),
     puka: tr('Team level from 0 to 20. Zero grants no bonuses. Leave blank to remove the option.'),

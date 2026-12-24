@@ -101,9 +101,9 @@ delta because the caller already has the verified samples. Invalid samples leave
 
 ### Parallel chunk frames
 
-[Parallel trials](../../../crates/wasm/src/source_trials.rs) return one sample per completed seed. `run_source_chunk_bin` prefixes the metadata envelope with byte 1 and its little-endian u32 byte length. The envelope contains the optional first execution and failure. The following [observation buffer](../../../crates/wasm/src/obs_bin.rs) contains the eight-byte `NTEOBS5\0` signature, little-endian u32 completed count, ordered samples, interned strings and aggregate inputs.
+[Parallel trials](../../../crates/wasm/src/source_trials.rs) return one sample per completed seed. `run_source_chunk_bin` prefixes the metadata envelope with byte 1 and its little-endian u32 byte length. The envelope contains the optional first execution and failure. The following [observation buffer](../../../crates/wasm/src/obs_bin.rs) contains the eight-byte `NTEOBS7\0` signature, little-endian u32 completed count, ordered samples, interned strings and aggregate inputs. Before rotation warnings, each observation carries a u32 slot count (zero outside relaxed random mode). Each slot carries the actor’s u128 total rounded damage followed by u64 eligible and over-cap hit counts. A positive over-cap count adds u128 rounded over-cap damage and three u128 numerator/denominator pairs for minimum, maximum and total excess as ratios.
 
-The coordinator reads samples from the same buffer it forwards to `add_source_observations_bin`, prefixed by little-endian f64 elapsed milliseconds and one snapshot flag byte. The JSON chunk response carries samples in its observation rows.
+The coordinator reads samples from the same buffer it forwards to `add_source_observations_bin`, prefixed by little-endian f64 elapsed milliseconds and one snapshot flag byte. The JSON chunk response carries samples in its observation rows. Each compact `crit_overcap` entry includes `actor_damage` for all hits by that actor, even when `over_hits` is zero. Both transports preserve this integer and `over_damage` exactly. Collection checks actor totals against the damage bins and requires equal totals for an actor whose every hit was over cap.
 
 Each binary time-basis pair uses bit 0 for the relative value and bit 1 for
 the absolute value. Both readers reject any set reserved bit in the sample

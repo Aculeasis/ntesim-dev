@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-const { parseLosslessJson } = createRequire(import.meta.url)(
+const { parseLosslessJson, stringifyLosslessJson } = createRequire(import.meta.url)(
   '../../crates/wasm/js/lossless-json.js',
 );
 const max = BigInt(Number.MAX_SAFE_INTEGER);
@@ -25,6 +25,8 @@ const strings = [
   'ordinary text '.repeat(10000) + '9007199254740993',
 ];
 assert.deepEqual(parseLosslessJson(JSON.stringify(strings)), strings);
+const report = { strings, exact: '10800000000001611', metric: 10800000000001610 };
+assert.deepEqual(parseLosslessJson(stringifyLosslessJson(report)), report);
 for (const malformed of [
   '01',
   '1.',
