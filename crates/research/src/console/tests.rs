@@ -105,7 +105,8 @@ fn selectable_presets_apply_their_planned_console_stats() {
             if let DeclarationKind::Stats { actor, pairs } = &declaration.kind
                 && actor == name
             {
-                for (key, expr) in pairs {
+                for field in pairs {
+                    let (key, expr) = (&field.key, &field.value);
                     let value = evaluator.evaluate(expr, &Bindings::default()).unwrap();
                     let total = totals
                         .entry(key.clone())

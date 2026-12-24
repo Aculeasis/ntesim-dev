@@ -91,6 +91,13 @@ assert.equal(textarea.slice(...textareaRange(crlf, imported.party!.actors[0].loc
 const broken = crlf + '\r\nwait(1 2);';
 const located = engine.compileSource(broken).diagnostics[0];
 assert.equal(broken.replace(/\r\n?/g, '\n').slice(...textareaRange(broken, located.loc)), '2');
+const mixed = '# 🦀\r// comment\r\noptions duration=(1\r - 2);';
+const invalidDuration = engine.compileSource(mixed).diagnostics[0];
+assert.deepEqual([invalidDuration.loc.line, invalidDuration.loc.column], [3, 18]);
+assert.equal(
+  mixed.replace(/\r\n?/g, '\n').slice(...textareaRange(mixed, invalidDuration.loc)),
+  '(1\n - 2)',
+);
 // Use native locations, command identity and the exact submitted text for editor repairs.
 const rotation =
   '# 🦀\r\noptions stop=victory seed=78;\r\nmint char lvl=80/80 awakening=0 talent=1;\r\nakane char lvl=80/80 awakening=0 talent=1;\r\ntarget hp=100000000 def=0 resist%=0; active mint;\r\n';

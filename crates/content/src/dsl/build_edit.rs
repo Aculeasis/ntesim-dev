@@ -1,6 +1,6 @@
 //! Apply card edits to parsed DSL declarations without evaluating a rotation.
 use super::{
-    DeclarationKind, Expression, Lexer, Token, TokenKind,
+    DeclarationKind, Field, Lexer, Token, TokenKind,
     catalog::Catalog,
     configuration::failure,
     inspection::{self, ActorInspection, PartyInspection, SetInspection, WeaponInspection},
@@ -125,7 +125,7 @@ fn token_ranges<'a>(source: &'a str, tokens: &'a [Token]) -> impl Iterator<Item 
 // A standalone '=' always starts a field value. '==' in an expression is a separate token.
 fn stat_values<'a>(
     line: &'a [Token],
-    pairs: &'a [(String, Expression)],
+    pairs: &'a [Field],
 ) -> impl Iterator<Item = (&'static str, &'a [Token])> {
     let values = line[..line.len() - 1]
         .split(|t| t.kind == TokenKind::Eq)
@@ -134,13 +134,13 @@ fn stat_values<'a>(
         .iter()
         .zip(values)
         .enumerate()
-        .map(move |(i, ((label, _), part))| {
+        .map(move |(i, (field, part))| {
             // Exclude the next label (an identifier and optional percent sign).
             let tail = pairs
                 .get(i + 1)
-                .map_or(0, |(next, _)| 1 + usize::from(next.ends_with('%')));
+                .map_or(0, |next| 1 + usize::from(next.key.ends_with('%')));
             (
-                stat_key(label).expect("validated stat"),
+                stat_key(&field.key).expect("validated stat"),
                 &part[..part.len() - tail],
             )
         })

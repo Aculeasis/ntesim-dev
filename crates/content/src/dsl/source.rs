@@ -66,12 +66,12 @@ pub fn prepare_response(
             },
             Some(program),
         ),
-        Err(diagnostic) => (
+        Err(diagnostics) => (
             SourceCompileResponse {
                 compiled: None,
                 party,
                 options,
-                diagnostics: vec![diagnostic],
+                diagnostics,
             },
             None,
         ),

@@ -132,7 +132,11 @@ impl Trial<'_> {
                     Continuation::Authored(rotation) => {
                         let host = self.observation();
                         let exact = |action: &FollowupAction<'_>| {
-                            action.action.params.iter().any(|(key, _)| key == "after")
+                            action
+                                .action
+                                .params
+                                .iter()
+                                .any(|field| field.key == "after")
                         };
                         if following.as_ref().is_some_and(exact)
                             || guarded.as_ref().is_some_and(|guard| {
@@ -323,8 +327,8 @@ impl Trial<'_> {
         mut consider: impl FnMut(u64),
     ) {
         let name = &action.action.action;
-        for (parameter, _) in &action.action.params {
-            let alternative = match parameter.as_str() {
+        for field in &action.action.params {
+            let alternative = match field.key.as_str() {
                 "hold" => crate::registry::held_input_window(
                     &self.request,
                     &self.execution.state.actors[actor],

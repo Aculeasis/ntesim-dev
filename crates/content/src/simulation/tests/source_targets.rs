@@ -257,10 +257,7 @@ fn source_target_identifiers_are_static_typed_and_have_exact_utf16_diagnostics()
             .skip(diagnostic.loc.offset)
             .take(diagnostic.loc.length)
             .collect::<Vec<_>>();
-        assert_eq!(
-            String::from_utf16(&span).unwrap(),
-            if target == "t0+1" { "+" } else { target }
-        );
+        assert_eq!(String::from_utf16(&span).unwrap(), target);
         assert_eq!(diagnostic.loc.line, 5);
         assert!(diagnostic.loc.column > 1);
     }

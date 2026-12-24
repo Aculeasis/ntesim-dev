@@ -15,7 +15,7 @@ pub(super) fn compile(
     constants: &Bindings,
     evaluator: &mut Evaluator,
 ) -> Result<GameActorInterruptEvent, Diagnostic> {
-    let DeclarationKind::Interrupt { actor, pairs } = &declaration.kind else {
+    let DeclarationKind::Interrupt { actor, pairs, .. } = &declaration.kind else {
         return Err(failure(
             "Expected interrupt declaration.".into(),
             &declaration.loc,
@@ -24,21 +24,22 @@ pub(super) fn compile(
     let actor_index = super::configuration::declared_actor(actors, actor, &declaration.loc)?;
 
     let mut at = None;
-    for (key, expression) in pairs {
+    for field in pairs {
+        let (key, expression) = (&field.key, &field.value);
         match key.as_str() {
             "at" => {
                 let ts = super::configuration::event_time(expression, constants, evaluator)?;
                 if at.replace(ts).is_some() {
                     return Err(failure(
                         "Duplicate interrupt field 'at'.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
             }
             _ => {
                 return Err(failure(
                     format!("Unsupported interrupt field '{key}'."),
-                    &expression.loc,
+                    &field.loc,
                 ));
             }
         }

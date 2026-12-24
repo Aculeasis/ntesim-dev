@@ -162,8 +162,10 @@ impl<'a> Lexer<'a> {
             let ch = self.chars[self.pos];
             self.pos += 1;
             self.offset += ch.len_utf16();
-            if ch == '\n' {
-                self.line += 1;
+            if ch == '\r' || ch == '\n' {
+                if ch != '\n' || self.pos < 2 || self.chars[self.pos - 2] != '\r' {
+                    self.line += 1;
+                }
                 self.column = 1;
             } else {
                 self.column += ch.len_utf16();
@@ -178,23 +180,9 @@ impl<'a> Lexer<'a> {
         while let Some(ch) = self.peek() {
             if ch.is_whitespace() {
                 self.advance();
-            } else if ch == '#' {
-                // Line comment
-                while let Some(c) = self.peek() {
+            } else if ch == '#' || ch == '/' && self.peek_next() == Some('/') {
+                while self.peek().is_some_and(|c| !matches!(c, '\r' | '\n')) {
                     self.advance();
-                    if c == '\n' {
-                        break;
-                    }
-                }
-            } else if ch == '/' && self.peek_next() == Some('/') {
-                // Line comment
-                self.advance();
-                self.advance();
-                while let Some(c) = self.peek() {
-                    self.advance();
-                    if c == '\n' {
-                        break;
-                    }
                 }
             } else {
                 break;
@@ -263,8 +251,22 @@ impl<'a> Lexer<'a> {
         if self.peek().is_some_and(|c| {
             c.is_ascii_alphanumeric() || c == '_' || c == '.' && self.peek_next() != Some('.')
         }) {
+            while self
+                .peek()
+                .is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.'))
+            {
+                let c = self.advance().unwrap();
+                if raw.len() < 80 {
+                    raw.push(c);
+                }
+            }
+            let suffix = if self.offset - loc.offset > raw.len() {
+                "…"
+            } else {
+                ""
+            };
             return Err(LexerError {
-                message: format!("invalid numeric literal starting with '{raw}'"),
+                message: format!("invalid numeric literal '{raw}{suffix}'"),
                 loc,
             });
         }
@@ -467,13 +469,18 @@ impl<'a> Lexer<'a> {
     }
 
     pub fn tokenize_all(&mut self) -> Result<Vec<Token>, LexerError> {
+        let mut tokens = Vec::new();
+        self.tokenize_into(&mut tokens)?;
+        Ok(tokens)
+    }
+
+    pub(super) fn tokenize_into(&mut self, tokens: &mut Vec<Token>) -> Result<(), LexerError> {
         if self.chars.iter().map(|c| c.len_utf16()).sum::<usize>() > 200_000 {
             return Err(LexerError {
                 message: "script exceeds 200000 UTF-16 code units".to_string(),
                 loc: self.current_loc(),
             });
         }
-        let mut tokens = Vec::new();
         loop {
             let tok = self.next_token()?;
             let is_eof = tok.kind == TokenKind::Eof;
@@ -482,6 +489,6 @@ impl<'a> Lexer<'a> {
                 break;
             }
         }
-        Ok(tokens)
+        Ok(())
     }
 }

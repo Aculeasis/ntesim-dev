@@ -105,7 +105,7 @@ pub use runtime::{
     run_game_scenario, run_game_scenario_report, run_source,
 };
 pub use validation::validate_game_request;
-pub(crate) use validation::validate_target_break_profile;
+pub(crate) use validation::{validate_crit_rate, validate_target_break_profile};
 pub(crate) use validation::{validate_party_size, validate_target_count};
 
 #[cfg(test)]

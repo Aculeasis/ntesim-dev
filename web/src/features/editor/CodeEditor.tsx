@@ -109,32 +109,32 @@ export const CodeEditor = forwardRef<
     const gap = inlineLine ? (newline < 0 ? text.length : newline) + 1 : -1;
     let cursor = 0;
     return tokens.map(({ type, text }, i) => {
-      const insertAt = gap - cursor;
-      const from = Math.max(0, start - cursor),
-        to = Math.min(text.length, Math.max(end, start + 1) - cursor);
+      const offset = cursor;
       cursor += text.length;
-      const beforeGap = insertAt > 0 && insertAt <= text.length ? text.slice(0, insertAt) : text;
-      const marked =
-        from < to ? (
+      const mark = (part: string, base: number) => {
+        const from = Math.max(0, start - base);
+        const to = Math.min(part.length, end - base);
+        const point = start === end && start >= base && start < base + part.length;
+        if (!point && from >= to) return part;
+        return (
           <>
-            {beforeGap.slice(0, from)}
-            <span className="source-error">{beforeGap.slice(from, to)}</span>
-            {beforeGap.slice(to)}
+            {part.slice(0, from)}
+            <span className="source-error">{part.slice(from, to)}</span>
+            {part.slice(to)}
           </>
-        ) : (
-          beforeGap
         );
+      };
       const content =
-        insertAt > 0 && insertAt <= text.length ? (
+        gap > offset && gap <= cursor ? (
           <>
-            {marked}
+            {mark(text.slice(0, gap - offset), offset)}
             <span className="trial-gap" ref={marker} />
-            {text.slice(insertAt)}
+            {mark(text.slice(gap - offset), gap)}
           </>
         ) : (
-          marked
+          mark(text, offset)
         );
-      return type || from < to || typeof content !== 'string' ? (
+      return type || typeof content !== 'string' ? (
         <span className={type ? 'tok-' + type : undefined} key={i}>
           {content}
         </span>
@@ -238,7 +238,7 @@ export const CodeEditor = forwardRef<
               if (!box || !inline) return;
               const shift = event.currentTarget.style.paddingTop ? box.offsetHeight : 0;
               requestAnimationFrame(() => {
-                if (!box.isConnected) return;
+                if (!box.isConnected || document.activeElement !== input.current) return;
                 inline.dismiss();
                 if (shift) window.scrollBy({ top: -shift, behavior: 'instant' });
               });

@@ -11,46 +11,32 @@ impl RotationCompiler<'_> {
         }
         let mut landing_delay_us = None;
         let mut height_bonus = None;
-        for (key, expression) in &action.params {
+        for field in &action.params {
+            let (key, expression) = (&field.key, &field.value);
             match key.as_str() {
                 "target" => {}
                 "hold" => {
                     return Err(failure(
                         "Plunge hold requires native live source execution.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
                 "airtime" if landing_delay_us.is_none() => {
-                    let duration = self.duration(expression)?;
-                    if duration == 0 {
-                        return Err(failure(
-                            "plunge airtime must be positive.".into(),
-                            &expression.loc,
-                        ));
-                    }
-                    landing_delay_us = Some(duration);
+                    landing_delay_us = Some(
+                        crate::dsl::action_parameters::plunge_airtime(&self.eval(expression)?)
+                            .map_err(|message| failure(message, &expression.range))?,
+                    );
                 }
                 "height_bonus%" if height_bonus.is_none() => {
-                    let (numerator, denominator) = self
-                        .eval(expression)?
-                        .number()
-                        .and_then(ExactNumber::to_safe_ratio)
-                        .map_err(|message| failure(message, &expression.loc))?;
-                    if numerator > denominator {
-                        return Err(failure(
-                            "plunge height_bonus% must be within0..1.".into(),
-                            &expression.loc,
-                        ));
-                    }
-                    height_bonus = Some(crate::formula::Ratio {
-                        numerator,
-                        denominator,
-                    });
+                    height_bonus = Some(
+                        crate::dsl::action_parameters::plunge_height(&self.eval(expression)?)
+                            .map_err(|message| failure(message, &expression.range))?,
+                    );
                 }
                 _ => {
                     return Err(failure(
                         format!("Unsupported or repeated plunge parameter '{key}'."),
-                        &expression.loc,
+                        &field.loc,
                     ));
                 }
             }

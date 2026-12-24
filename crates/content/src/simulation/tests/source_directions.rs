@@ -261,8 +261,8 @@ fn source_invalid_direction_values_and_unsupported_owners_do_not_leave_orphaned_
 }
 
 #[test]
-fn source_closed_direction_flags_diagnose_exact_utf16_literal_and_operator_ranges() {
-    for (value, highlighted) in [("2", "2"), ("1/2", "/"), ("\"back\"", "\"back\"")] {
+fn source_closed_direction_flags_diagnose_exact_utf16_value_ranges() {
+    for value in ["2", "1/2", "\"back\""] {
         let source = format!(
             "options duration=1 crit=random; // 😀
             mint char lvl=80/80 awakening=0 talent=1;
@@ -291,6 +291,6 @@ fn source_closed_direction_flags_diagnose_exact_utf16_literal_and_operator_range
             .skip(diagnostic.loc.offset)
             .take(diagnostic.loc.length)
             .collect::<Vec<_>>();
-        assert_eq!(String::from_utf16(&span).unwrap(), highlighted);
+        assert_eq!(String::from_utf16(&span).unwrap(), value);
     }
 }

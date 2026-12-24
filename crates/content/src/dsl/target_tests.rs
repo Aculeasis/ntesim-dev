@@ -117,7 +117,7 @@ fn target_original_atk_is_explicit_nonnegative_and_distinguishes_zero_from_missi
         None
     );
     let prefix = "target hp=100 def=0 resist%=0 original_atk=";
-    for (value, displacement, length) in [("-1", 0, 1), ("1/3", 1, 1), ("true", 0, 4)] {
+    for (value, displacement, length) in [("-1", 0, 2), ("1/3", 0, 3), ("true", 0, 4)] {
         let offset = prefix.len() + displacement;
         let diagnostic = compile(&format!("{prefix}{value};")).unwrap_err();
         assert_eq!(diagnostic.code, validation::DiagnosticCode::Configuration);
@@ -227,18 +227,16 @@ fn explicit_break_profiles_preserve_exact_authored_values() {
 
 #[test]
 fn discord_fraction_requires_a_bar_and_reports_its_own_source_span() {
-    for (fraction, expression_offset) in [("0", 0), ("1001/1000", 4)] {
+    for fraction in ["0", "1001/1000"] {
         let source = format!(
             "target hp=100 def=0 resist%=0 break_gauge=1 max_break_gauge=1 broken_duration=1 discord_fraction%={fraction};"
         );
         let error = compile(&source).unwrap_err();
         assert!(error.message.contains("discord_fraction"));
+        assert_eq!(error.loc.length, fraction.len());
         assert_eq!(
             error.loc.column,
-            source.find("discord_fraction%=").unwrap()
-                + "discord_fraction%=".len()
-                + expression_offset
-                + 1
+            source.find("discord_fraction%=").unwrap() + "discord_fraction%=".len() + 1
         );
     }
     let source = "target hp=100 def=0 resist%=0 discord_fraction%=1;";

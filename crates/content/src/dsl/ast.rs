@@ -19,7 +19,7 @@ impl fmt::Display for SourceLocation {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Script {
-    pub options: Vec<OptionPair>,
+    pub options: Vec<Field>,
     pub declarations: Vec<Declaration>,
     pub statements: Vec<Statement>,
 }
@@ -53,11 +53,10 @@ impl Script {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct OptionPair {
+pub struct Field {
     pub key: String,
     pub value: Expression,
     pub loc: SourceLocation,
-    pub value_range: SourceLocation,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -68,6 +67,7 @@ pub enum AwakeningSelection {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LevelPair {
+    pub loc: SourceLocation,
     pub current: u32,
     pub cap: u32,
 }
@@ -92,53 +92,62 @@ pub enum DeclarationKind {
     Character {
         actor: String,
         level: Option<LevelPair>,
+        awakening_loc: SourceLocation,
         awakening: Option<AwakeningSelection>,
         talents: Option<TalentLevels>,
-        extra_fields: Vec<(String, Expression)>,
+        extra_fields: Vec<Field>,
     },
     Weapon {
         actor: String,
         weapon_id: String,
         id_loc: SourceLocation,
+        refinement_loc: SourceLocation,
         refinement: Option<u32>,
         level: Option<LevelPair>,
-        extra_fields: Vec<(String, Expression)>,
+        extra_fields: Vec<Field>,
     },
     Cartridge {
         actor: String,
         cartridge_id: String,
         id_loc: SourceLocation,
+        count_loc: SourceLocation,
         count: u32,
     },
     Stats {
         actor: String,
-        pairs: Vec<(String, Expression)>,
+        pairs: Vec<Field>,
     },
     Target {
-        pairs: Vec<(String, Expression)>,
+        pairs: Vec<Field>,
     },
     Active {
         actor: String,
+        actor_loc: SourceLocation,
     },
     Hurt {
-        pairs: Vec<(String, Expression)>,
+        pairs: Vec<Field>,
     },
     Incoming {
         actor: String,
-        pairs: Vec<(String, Expression)>,
+        actor_loc: SourceLocation,
+        pairs: Vec<Field>,
     },
     Dummy {
+        kind_loc: SourceLocation,
+        target_loc: SourceLocation,
         kind: String,
         target: Option<String>,
-        pairs: Vec<(String, Expression)>,
+        pairs: Vec<Field>,
     },
     Interrupt {
         actor: String,
-        pairs: Vec<(String, Expression)>,
+        actor_loc: SourceLocation,
+        pairs: Vec<Field>,
     },
     Combat {
         actor: String,
-        pairs: Vec<(String, Expression)>,
+        actor_loc: SourceLocation,
+        pairs: Vec<Field>,
     },
 }
 
@@ -151,16 +160,18 @@ pub struct Declaration {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ActionInvocation {
     pub action: String,
-    pub params: Vec<(String, Expression)>,
+    pub params: Vec<Field>,
     pub count: Option<Expression>,
     pub loc: SourceLocation,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ForStatement {
+    pub var_loc: SourceLocation,
     pub var_name: String,
     pub init: Expression,
     pub condition: Expression,
+    pub update_loc: SourceLocation,
     pub update_var: String,
     pub update_expr: Expression,
     pub body: Vec<Statement>,
@@ -168,6 +179,7 @@ pub struct ForStatement {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct RangeForStatement {
+    pub var_loc: SourceLocation,
     pub var_name: String,
     pub start: Expression,
     pub end: Expression,
@@ -194,6 +206,7 @@ pub enum StatementKind {
         actions: Vec<ActionInvocation>,
     },
     Variable {
+        name_loc: SourceLocation,
         name: String,
         is_const: bool,
         value: Expression,
@@ -267,6 +280,8 @@ pub enum ExpressionKind {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Expression {
+    /// Entire authored operand for type and domain checks. loc identifies the operator or name.
+    pub range: SourceLocation,
     pub kind: ExpressionKind,
     pub loc: SourceLocation,
 }

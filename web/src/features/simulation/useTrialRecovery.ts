@@ -64,7 +64,7 @@ export function useTrialRecovery(
   editing: boolean,
 ) {
   const [check, setCheck] = useState<Check>();
-  const [closed, setClosed] = useState<SourceExecution>();
+  const [closed, setClosed] = useState<SourceExecution | ScriptDiagnostic>();
   const [jump, setJump] = useState(0);
   const [inspected, inspect] = useState<ScriptDiagnostic>();
   const compilerIssue = inspected && draft.diagnostics.includes(inspected) ? inspected : undefined;
@@ -119,10 +119,9 @@ export function useTrialRecovery(
     passed,
     retry,
     check: current,
-    open: !!compilerIssue || (!!diagnostic && execution !== closed),
+    open: compilerIssue ? compilerIssue !== closed : !!diagnostic && execution !== closed,
     dismiss: () => {
-      inspect(undefined);
-      setClosed(execution);
+      setClosed(compilerIssue ?? execution);
     },
     jump,
     show: (issue?: ScriptDiagnostic) => {

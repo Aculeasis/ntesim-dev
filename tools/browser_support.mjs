@@ -190,6 +190,12 @@ export async function exported(page, raw = false) {
   return raw ? text : JSON.parse(text);
 }
 
+export async function assertSelectSize(select, neighbor) {
+  const size = (field) =>
+    field.evaluate((el) => [el.offsetHeight, getComputedStyle(el).fontSize]);
+  assert.deepEqual(await size(select), await size(neighbor));
+}
+
 export async function source(page, text) {
   await page.locator("#tab-config").click();
   await page.locator("#script-input").fill(text);

@@ -19,6 +19,16 @@ dialog::backdrop {
   backdrop-filter: blur(3px);
 }
 
+:is(.settings-field, .build-fields) :is(input[type='number'], select, .gear-select) {
+  min-height: 36px;
+}
+
+@media (max-width: 620px) {
+  :is(.settings-field, .build-fields) :is(input[type='number'], select, .gear-select) {
+    min-height: 40px;
+  }
+}
+
 .dialog-heading {
   display: flex;
   gap: 15px;

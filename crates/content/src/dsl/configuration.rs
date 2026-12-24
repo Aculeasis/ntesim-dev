@@ -98,7 +98,7 @@ pub(super) fn event_time(
         .map_err(Diagnostic::from)?
         .number()
         .and_then(|number| number.to_microseconds())
-        .map_err(|error| failure(error, &expression.loc))
+        .map_err(|error| failure(error, &expression.range))
 }
 
 pub(crate) fn failure(message: String, loc: &SourceLocation) -> Diagnostic {
@@ -198,15 +198,16 @@ fn compile(
                         name,
                         is_const: true,
                         value,
+                        ..
                     } = &statement.kind
                 {
-                    let value = evaluator
+                    let evaluated = evaluator
                         .evaluate(value, &constants)
                         .map_err(Diagnostic::from)?;
-                    value
+                    evaluated
                         .number()
-                        .map_err(|message| failure(message, &statement.loc))?;
-                    constants.0.insert(name.clone(), value);
+                        .map_err(|message| failure(message, &value.range))?;
+                    constants.0.insert(name.clone(), evaluated);
                 } else {
                     rotation_started = true;
                     rotation.push(statement.clone());
@@ -413,7 +414,7 @@ fn apply_declaration(
         DeclarationKind::Weapon { actor, .. }
         | DeclarationKind::Cartridge { actor, .. }
         | DeclarationKind::Stats { actor, .. }
-        | DeclarationKind::Active { actor } => actor,
+        | DeclarationKind::Active { actor, .. } => actor,
         DeclarationKind::Hurt { .. }
         | DeclarationKind::Incoming { .. }
         | DeclarationKind::Dummy { .. }

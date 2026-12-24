@@ -8,6 +8,7 @@ import {
 } from "./browser_report_exports.mjs";
 import { teamListBusyAcceptance } from "./browser_team_list.mjs";
 import {
+  assertSelectSize,
   completed,
   source,
   exported,
@@ -17,12 +18,106 @@ import {
   workerHeap,
 } from "./browser_support.mjs";
 
+export async function editorDiagnosticsAcceptance(page) {
+  const editor = page.locator("#script-input");
+  const errors = page.locator("#diagnostics button");
+  const card = page.locator("#trial-diagnostic");
+  const marks = page.locator("#code-highlight .source-error");
+  const selection = () =>
+    editor.evaluate((e) => e.value.slice(e.selectionStart, e.selectionEnd));
+  await editor.fill("# 😀\nfoo attack;\nbar skill;");
+  await errors.filter({ hasText: "foo" }).click();
+  await card.filter({ hasText: "foo" }).waitFor();
+  await errors.filter({ hasText: "bar" }).click();
+  await card.filter({ hasText: "bar" }).waitFor();
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+  assert.equal(await card.isVisible(), true);
+  assert.equal(await marks.textContent(), "bar");
+  await card.getByText("Edit line").click();
+  await card.waitFor({ state: "hidden" });
+  assert.equal(await selection(), "bar");
+  assert.equal(await marks.textContent(), "bar");
+  assert.equal(await errors.count(), 2);
+
+  const strict = fs
+    .readFileSync(
+      new URL("../presets/studio/akane-stain.nte", import.meta.url),
+      "utf8",
+    )
+    .replace(
+      /^options .*;$/m,
+      "options iteration=1000 duration=120 seed=42 swap_delay=200ms puka=20 strict=true;",
+    )
+    .replace("cr%=0.3 ", "cr%=0.8 ");
+  await editor.fill(strict);
+  await errors.filter({ hasText: "akane" }).waitFor();
+  assert.equal(await marks.textContent(), "0.8");
+  for (const [actor, total, value] of [
+    ["akane", "101.5%", "0.8"],
+    ["elyms", "100.5%", "0.69"],
+  ]) {
+    const issue = errors.filter({ hasText: actor });
+    assert.ok((await issue.innerText()).includes(total));
+    await issue.click();
+    await card.filter({ hasText: actor }).waitFor();
+    assert.equal(await marks.textContent(), value);
+    await card.getByText("Edit line").click();
+    assert.equal(await selection(), value);
+  }
+  await editor.fill(strict.replace("cr%=0.8 ", "cr%=0.785 "));
+  assert.equal(await errors.count(), 1);
+  assert.equal(await marks.textContent(), "0.69");
+
+  const multiline = '"unterminated\nsecond line';
+  await editor.fill(multiline);
+  await errors.click();
+  await card.waitFor();
+  assert.equal((await marks.allTextContents()).join(""), multiline);
+  assert.equal(await selection(), multiline);
+  await card.getByText("Edit line").click();
+
+  for (const draft of ["wait(1", "wait(1\n", "wait(1)\nfoo attack;"]) {
+    await editor.fill(draft);
+    await errors.click();
+    await card.waitFor();
+    assert.equal(await marks.textContent(), "");
+    const marker = await marks.evaluate((e) => {
+      const style = getComputedStyle(e, "::after");
+      return [parseFloat(style.height), parseFloat(style.borderLeftWidth)];
+    });
+    assert.ok(marker.every((size) => size > 0));
+    assert.deepEqual(
+      await editor.evaluate((e) => [e.selectionStart, e.selectionEnd]),
+      Array(2).fill(
+        draft.includes("foo") ? draft.indexOf(")") + 1 : draft.length,
+      ),
+    );
+    await card.getByText("Edit line").click();
+  }
+}
+
 export async function inlineRecoveryAcceptance(page, root) {
   const viewport = page.viewportSize();
   await page.setViewportSize({ width: 1440, height: 940 });
+  await editorDiagnosticsAcceptance(page);
+  // The gallery rotation uses relaxed admission, which waits out cooldowns
+  // and skips duplicate switches. Exercise the failure UI in strict mode.
   const valid = fs
     .readFileSync(path.join(root, "presets/studio/shinku-elyms.nte"), "utf8")
-    .replace(/\r\n/g, "\n");
+    .replace(/\r\n/g, "\n")
+    .replace(
+      /^options .*;$/m,
+      "options strict=true stop=victory iteration=1 seed=42;",
+    )
+    .replace(
+      /active shinku;[\s\S]*/,
+      "active akane;\nakane skill;\nelyms swap;\nwait(1);\n",
+    );
   const repeatedSwap = "elyms swap;\nelyms swap;";
   const broken = valid.replace("elyms swap;", repeatedSwap);
   const editor = page.locator("#script-input");
@@ -101,6 +196,8 @@ export async function inlineRecoveryAcceptance(page, root) {
   assert.equal(report.execution.source, broken);
   await page.locator("#settings-btn").click();
   const delay = page.locator("#setting-input_delay");
+  await assertSelectSize(page.locator("#setting-strict"), delay);
+  await assertSelectSize(page.locator("#setting-stop"), delay);
   await delay.fill("0.0001");
   await page.locator("#apply-settings").click();
   await page

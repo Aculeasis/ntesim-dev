@@ -13,7 +13,7 @@ pub(super) fn validate_symbols(script: &Script, diagnostics: &mut Vec<Diagnostic
         diagnostics,
     };
     for option in &script.options {
-        if !super::options::is_named_policy(&option.key) {
+        if super::options::numeric_option(&option.key) {
             validator.expression(&option.value, 0);
         }
     }
@@ -136,37 +136,37 @@ impl Symbols<'_> {
                         self.expression(expression, 0);
                     }
                 }
-                self.pairs(extra_fields);
+                self.pairs(extra_fields, super::actor::numeric_parameter);
             }
-            DeclarationKind::Weapon { extra_fields, .. } => self.pairs(extra_fields),
-            DeclarationKind::Stats { pairs, .. }
-            | DeclarationKind::Target { pairs }
-            | DeclarationKind::Hurt { pairs }
-            | DeclarationKind::Incoming { pairs, .. }
-            | DeclarationKind::Dummy { pairs, .. }
-            | DeclarationKind::Interrupt { pairs, .. }
-            | DeclarationKind::Combat { pairs, .. } => self.pairs(pairs),
+            DeclarationKind::Weapon { extra_fields, .. } => {
+                self.pairs(extra_fields, |key| key == "fons")
+            }
+            DeclarationKind::Stats { pairs, .. } => self.pairs(pairs, |key| {
+                crate::build::studio_projection::stat_key(key).is_some()
+            }),
+            DeclarationKind::Target { pairs } => self.pairs(pairs, super::target::supported_field),
+            DeclarationKind::Hurt { pairs } => {
+                self.pairs(pairs, |key| matches!(key, "interval" | "amount"))
+            }
+            DeclarationKind::Incoming { pairs, .. } => {
+                self.pairs(pairs, |key| matches!(key, "at" | "damage"))
+            }
+            DeclarationKind::Dummy { pairs, .. } => self.pairs(pairs, |key| {
+                matches!(key, "at" | "in_proximity" | "proximity")
+            }),
+            DeclarationKind::Interrupt { pairs, .. } => self.pairs(pairs, |key| key == "at"),
+            DeclarationKind::Combat { pairs, .. } => {
+                self.pairs(pairs, |key| matches!(key, "at" | "leaving"))
+            }
             _ => {}
         }
     }
 
-    fn pairs(&mut self, pairs: &[(String, Expression)]) {
-        for (key, expression) in pairs {
-            // Catalog recipients and template names are resolved by their owning pass.
-            if ![
-                "target",
-                "window",
-                "type",
-                "recipient",
-                "actor",
-                "source",
-                "basis",
-                "technique",
-                "gender",
-            ]
-            .contains(&key.as_str())
-            {
-                self.expression(expression, 0);
+    // Unknown keys and named selections are diagnosed by their owning pass.
+    fn pairs(&mut self, pairs: &[Field], binds: impl Fn(&str) -> bool) {
+        for field in pairs {
+            if binds(&field.key) {
+                self.expression(&field.value, 0);
             }
         }
     }
@@ -197,9 +197,10 @@ impl Symbols<'_> {
                 name,
                 is_const,
                 value,
+                name_loc,
             } => {
                 self.expression(value, 0);
-                self.declare(name, *is_const, &statement.loc);
+                self.declare(name, *is_const, name_loc);
             }
             StatementKind::Assignment { target, value } => {
                 self.assignment(target, &statement.loc);
@@ -227,9 +228,9 @@ impl Symbols<'_> {
             StatementKind::For(loop_) => {
                 self.expression(&loop_.init, 0);
                 self.scopes.push(BTreeMap::new());
-                self.declare(&loop_.var_name, false, &statement.loc);
+                self.declare(&loop_.var_name, false, &loop_.var_loc);
                 self.expression(&loop_.condition, 0);
-                self.assignment(&loop_.update_var, &statement.loc);
+                self.assignment(&loop_.update_var, &loop_.update_loc);
                 self.expression(&loop_.update_expr, 0);
                 self.block(&loop_.body, loops + 1, depth);
                 self.scopes.pop();
@@ -238,7 +239,7 @@ impl Symbols<'_> {
                 self.expression(&loop_.start, 0);
                 self.expression(&loop_.end, 0);
                 self.scopes.push(BTreeMap::new());
-                self.declare(&loop_.var_name, true, &statement.loc);
+                self.declare(&loop_.var_name, true, &loop_.var_loc);
                 self.block(&loop_.body, loops + 1, depth);
                 self.scopes.pop();
             }
@@ -251,7 +252,9 @@ impl Symbols<'_> {
             StatementKind::Expression(expression) => self.expression(expression, 0),
             StatementKind::ActionList { actions, .. } => {
                 for action in actions {
-                    self.pairs(&action.params);
+                    self.pairs(&action.params, |key| {
+                        super::action_parameters::scalar_key(&action.action, key)
+                    });
                     if let Some(count) = &action.count {
                         self.expression(count, 0);
                     }

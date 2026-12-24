@@ -6,6 +6,51 @@ use super::{
     validation::Diagnostic,
 };
 
+pub(super) fn scalar_key(action: &str, key: &str) -> bool {
+    if matches!(key, "hold" | "after" | "height_bonus%") {
+        return true;
+    }
+    if action == "plunge" {
+        return key == "airtime";
+    }
+    matches!(
+        key,
+        "moving" | "stocks" | "approach" | "parry" | "landing" | "launchable"
+    ) || action == "dash" && matches!(key, "critical" | "back")
+}
+
+pub(super) fn check_scalar(action: &str, key: &str, value: &Value) -> Result<(), String> {
+    match key {
+        "after" | "hold" => value.number()?.to_microseconds().map(|_| ()),
+        "stocks" => stocks(value).map(|_| ()),
+        "landing" => branch_landing(value).map(|_| ()),
+        "airtime" => plunge_airtime(value).map(|_| ()),
+        "height_bonus%" if action == "plunge" => plunge_height(value).map(|_| ()),
+        "height_bonus%" => branch_height(value).map(|_| ()),
+        "launchable" => boolean(value, key).map(|_| ()),
+        _ => boolean(value, &format!("{action} {key}")).map(|_| ()),
+    }
+}
+
+pub(crate) fn plunge_airtime(value: &Value) -> Result<u64, String> {
+    let duration = value.number()?.to_microseconds()?;
+    if duration == 0 {
+        return Err("plunge airtime must be positive.".into());
+    }
+    Ok(duration)
+}
+
+pub(crate) fn plunge_height(value: &Value) -> Result<crate::formula::Ratio, String> {
+    let (numerator, denominator) = value.number()?.to_safe_ratio()?;
+    if numerator > denominator {
+        return Err("plunge height_bonus% must be within 0..1.".into());
+    }
+    Ok(crate::formula::Ratio {
+        numerator,
+        denominator,
+    })
+}
+
 fn target_index(index: u64, target_count: usize) -> Result<usize, String> {
     if index < target_count as u64
         && let Ok(target) = usize::try_from(index)
@@ -39,7 +84,7 @@ pub(super) fn declaration_target(
             .and_then(|number| number.to_safe_integer())
             .and_then(|index| target_index(index, target_count)),
     }
-    .map_err(|error| failure(error, &expression.loc))
+    .map_err(|error| failure(error, &expression.range))
 }
 
 pub(crate) fn target(expression: &super::Expression, count: usize) -> Result<usize, String> {

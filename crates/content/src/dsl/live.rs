@@ -37,6 +37,53 @@ pub struct Occurrence<'a> {
     pub index: usize,
     pub loc: &'a SourceLocation,
     pub input: Input<'a>,
+    origin: InputSource<'a>,
+}
+
+#[derive(Debug, PartialEq)]
+enum InputSource<'a> {
+    Statement(&'a Statement),
+    Action(&'a ActionInvocation),
+}
+
+impl Occurrence<'_> {
+    /// Keep the recorded input location intact. Only refine conversion failures,
+    /// using the values already sampled by this occurrence.
+    pub(crate) fn error_loc(&self) -> &SourceLocation {
+        match (&self.input, &self.origin) {
+            (Input::Action { action, params, .. }, InputSource::Action(site)) => {
+                for (field, (key, value)) in site.params.iter().zip(params) {
+                    if super::action_parameters::scalar_key(action, key)
+                        && super::action_parameters::check_scalar(action, key, value).is_err()
+                    {
+                        return &field.value.range;
+                    }
+                }
+            }
+            (
+                Input::Wait(value) | Input::WaitUntil(value) | Input::WaitForEnergy(value),
+                InputSource::Statement(site),
+            ) => {
+                let converted = value.number().and_then(|n| {
+                    if matches!(self.input, Input::WaitForEnergy(_)) {
+                        n.to_safe_integer()
+                    } else {
+                        n.to_microseconds()
+                    }
+                });
+                if converted.is_err()
+                    && let StatementKind::Expression(Expression {
+                        kind: ExpressionKind::Call { args, .. },
+                        ..
+                    }) = &site.kind
+                {
+                    return &args[0].range;
+                }
+            }
+            _ => {}
+        }
+        self.loc
+    }
 }
 
 struct Variable {
@@ -292,7 +339,7 @@ impl<'a> Rotation<'a> {
     ) -> Result<bool, EvaluationError> {
         self.eval(expr, host)?
             .truthy()
-            .map_err(|message| Self::error(message, &expr.loc))
+            .map_err(|message| Self::error(message, &expr.range))
     }
 
     fn boundary_value(
@@ -331,7 +378,7 @@ impl<'a> Rotation<'a> {
         value
             .number()
             .and_then(number::ExactNumber::to_safe_integer)
-            .map_err(|message| Self::error(message, &expr.loc))
+            .map_err(|message| Self::error(message, &expr.range))
     }
 
     fn control(&mut self, continuing: bool, loc: &SourceLocation) -> Result<(), EvaluationError> {
@@ -376,7 +423,7 @@ impl<'a> Rotation<'a> {
                 if !first {
                     self.require_delay_input()?;
                     let value = self.eval(&loop_.update_expr, host)?;
-                    self.assign(&loop_.update_var, value, loc)?;
+                    self.assign(&loop_.update_var, value, &loop_.update_expr.range)?;
                 }
                 (
                     self.condition(&loop_.condition, host)?
@@ -441,13 +488,14 @@ impl<'a> Rotation<'a> {
                 name,
                 is_const,
                 value,
+                ..
             } => {
-                let value = self.eval(value, host)?;
-                self.declare(name, value, *is_const, loc)?;
+                let evaluated = self.eval(value, host)?;
+                self.declare(name, evaluated, *is_const, &value.range)?;
             }
             StatementKind::Assignment { target, value } => {
-                let value = self.eval(value, host)?;
-                self.assign(target, value, loc)?;
+                let evaluated = self.eval(value, host)?;
+                self.assign(target, evaluated, &value.range)?;
             }
             StatementKind::ActionList { actor, actions } => {
                 self.frames.push(Frame::Actions(actor, actions))
@@ -459,7 +507,7 @@ impl<'a> Rotation<'a> {
                     if args.len() != 1 {
                         return Err(Self::error(
                             format!("{callee} requires one argument."),
-                            &expr.loc,
+                            &expr.range,
                         ));
                     }
                     let value = self.eval(&args[0], host)?;
@@ -470,7 +518,7 @@ impl<'a> Rotation<'a> {
                             let duration_us = value
                                 .number()
                                 .and_then(ExactNumber::to_microseconds)
-                                .map_err(|message| Self::error(message, &args[0].loc))?;
+                                .map_err(|message| Self::error(message, &args[0].range))?;
                             self.pending_delay.get_or_insert(loc);
                             Input::Delay(duration_us)
                         }
@@ -509,7 +557,7 @@ impl<'a> Rotation<'a> {
                 let value = self.eval(&loop_.init, host)?;
                 let exit_depth = self.scopes.len();
                 self.scopes.push(BTreeMap::new());
-                self.declare(&loop_.var_name, value, false, loc)?;
+                self.declare(&loop_.var_name, value, false, &loop_.init.range)?;
                 self.frames.push(Frame::Loop {
                     kind: Loop::For(loop_, true),
                     loc,
@@ -521,7 +569,7 @@ impl<'a> Rotation<'a> {
                     self.boundary_value(expr, host)?
                         .number()
                         .and_then(ExactNumber::to_signed_safe_integer)
-                        .map_err(|message| Self::error(message, &expr.loc))
+                        .map_err(|message| Self::error(message, &expr.range))
                 };
                 let start = bound(&loop_.start)?;
                 let end = bound(&loop_.end)? + i64::from(loop_.inclusive);
@@ -551,7 +599,7 @@ impl<'a> Rotation<'a> {
     /// player press is pending. Its guard and arguments see the opener.
     pub(crate) fn buffer_exact_offset(&mut self, host: &impl ExpressionContext) -> Option<u64> {
         let next = self.selected_followup(host)?;
-        if !next.action.params.iter().any(|(key, _)| key == "after") {
+        if !next.action.params.iter().any(|field| field.key == "after") {
             return None;
         }
         let input = self.next(host).transpose()?;
@@ -584,7 +632,7 @@ impl<'a> Rotation<'a> {
             return input.map(Some);
         }
         while let Some(frame) = self.frames.pop() {
-            let (input, loc) = match frame {
+            let (input, loc, origin) = match frame {
                 Frame::LeaveScope => {
                     self.scopes.pop();
                     continue;
@@ -597,7 +645,7 @@ impl<'a> Rotation<'a> {
                     let Some(input) = self.statement(statement, host)? else {
                         continue;
                     };
-                    (input, &statement.loc)
+                    (input, &statement.loc, InputSource::Statement(statement))
                 }
                 Frame::Loop {
                     kind,
@@ -628,7 +676,7 @@ impl<'a> Rotation<'a> {
                 Frame::Action(actor, action, count) => {
                     self.evaluator.tick(&action.loc)?;
                     if self.pending_delay.is_some()
-                        && action.params.iter().any(|(key, _)| key == "after")
+                        && action.params.iter().any(|field| field.key == "after")
                     {
                         return Err(Self::error(
                             "Cannot combine delay() and after on the same input.",
@@ -642,12 +690,13 @@ impl<'a> Rotation<'a> {
                     let params = action
                         .params
                         .iter()
-                        .map(|(name, expr)| {
+                        .map(|field| {
+                            let (name, expr) = (&field.key, &field.value);
                             let value = if name == "target" {
                                 let ExpressionKind::Identifier(target) = &expr.kind else {
                                     return Err(Self::error(
                                         format!("{name} requires a static identifier."),
-                                        &expr.loc,
+                                        &expr.range,
                                     ));
                                 };
                                 Value::Text(target.clone())
@@ -664,6 +713,7 @@ impl<'a> Rotation<'a> {
                             params,
                         },
                         &action.loc,
+                        InputSource::Action(action),
                     )
                 }
             };
@@ -679,7 +729,12 @@ impl<'a> Rotation<'a> {
             }
             let index = self.inputs;
             self.inputs += 1;
-            return Ok(Some(Occurrence { index, loc, input }));
+            return Ok(Some(Occurrence {
+                index,
+                loc,
+                input,
+                origin,
+            }));
         }
         self.require_delay_input()?;
         Ok(None)

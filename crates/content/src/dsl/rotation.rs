@@ -158,20 +158,20 @@ impl<'a> RotationCompiler<'a> {
         self.eval(expression)?
             .number()
             .and_then(ExactNumber::to_safe_integer)
-            .map_err(|message| failure(message, &expression.loc))
+            .map_err(|message| failure(message, &expression.range))
     }
 
     fn duration(&mut self, expression: &Expression) -> Result<u64, Diagnostic> {
         self.eval(expression)?
             .number()
             .and_then(ExactNumber::to_microseconds)
-            .map_err(|message| failure(message, &expression.loc))
+            .map_err(|message| failure(message, &expression.range))
     }
 
     fn condition(&mut self, expression: &Expression) -> Result<bool, Diagnostic> {
         self.eval(expression)?
             .truthy()
-            .map_err(|message| failure(message, &expression.loc))
+            .map_err(|message| failure(message, &expression.range))
     }
 
     fn push(&mut self, command: GameActionCommand, loc: &SourceLocation) -> Result<(), Diagnostic> {
@@ -212,7 +212,9 @@ impl<'a> RotationCompiler<'a> {
         loc: &SourceLocation,
     ) -> Result<(), Diagnostic> {
         let value = self.eval(expression)?;
-        value.number().map_err(|message| failure(message, loc))?;
+        value
+            .number()
+            .map_err(|message| failure(message, &expression.range))?;
         let variable = self
             .scopes
             .iter_mut()
@@ -264,9 +266,10 @@ impl<'a> RotationCompiler<'a> {
                     name,
                     is_const,
                     value,
+                    ..
                 } => {
-                    let value = self.eval(value)?;
-                    self.declare(name, value, *is_const, &statement.loc)?;
+                    let evaluated = self.eval(value)?;
+                    self.declare(name, evaluated, *is_const, &value.range)?;
                 }
                 StatementKind::Assignment { target, value } => {
                     self.assign(target, value, &statement.loc)?
@@ -327,7 +330,7 @@ impl<'a> RotationCompiler<'a> {
                 StatementKind::For(loop_) => {
                     let value = self.eval(&loop_.init)?;
                     self.scopes.push(BTreeMap::new());
-                    self.declare(&loop_.var_name, value, false, &statement.loc)?;
+                    self.declare(&loop_.var_name, value, false, &loop_.init.range)?;
                     while self.condition(&loop_.condition)? {
                         if self.block(&loop_.body, depth)? == Control::Break {
                             break;
@@ -439,30 +442,37 @@ impl<'a> RotationCompiler<'a> {
             let values = action
                 .params
                 .iter()
-                .filter(|(key, _)| {
-                    matches!(key.as_str(), "launchable" | "landing" | "height_bonus%")
+                .filter(|field| {
+                    matches!(
+                        field.key.as_str(),
+                        "launchable" | "landing" | "height_bonus%"
+                    )
                 })
-                .map(|(key, expression)| self.eval(expression).map(|value| (key.as_str(), value)))
+                .map(|field| {
+                    self.eval(&field.value)
+                        .map(|value| (field.key.as_str(), value))
+                })
                 .collect::<Result<Vec<_>, _>>()?;
             super::action_parameters::branch(
                 &values,
-                action.params.iter().any(|(key, _)| key == "hold"),
+                action.params.iter().any(|field| field.key == "hold"),
             )
             .map_err(|message| failure(message, &action.loc))?
         } else {
             None
         };
-        for (key, expression) in &action.params {
+        for field in &action.params {
+            let (key, expression) = (&field.key, &field.value);
             if key == "approach" {
                 return Err(failure(
                     "Approach selection requires native live source execution.".into(),
-                    &expression.loc,
+                    &expression.range,
                 ));
             }
             if key == "after" {
                 return Err(failure(
                     "Exact press offsets require native live source execution.".into(),
-                    &expression.loc,
+                    &expression.range,
                 ));
             }
             if key == "sync" {
@@ -473,14 +483,14 @@ impl<'a> RotationCompiler<'a> {
                         &action.action,
                         &self.eval(expression)?,
                     )
-                    .map_err(|message| failure(message, &expression.loc))?,
+                    .map_err(|message| failure(message, &expression.range))?,
                 );
                 continue;
             }
             if key == "target" {
                 target = Some(
                     super::action_parameters::target(expression, self.config.targets.len())
-                        .map_err(|message| failure(message, &expression.loc))?,
+                        .map_err(|message| failure(message, &expression.range))?,
                 );
                 continue;
             }
@@ -493,7 +503,7 @@ impl<'a> RotationCompiler<'a> {
             if key == "stocks" {
                 stocks = Some(
                     super::action_parameters::stocks(&self.eval(expression)?)
-                        .map_err(|message| failure(message, &expression.loc))?,
+                        .map_err(|message| failure(message, &expression.range))?,
                 );
                 continue;
             }
@@ -503,7 +513,7 @@ impl<'a> RotationCompiler<'a> {
                         &self.eval(expression)?,
                         &format!("{} moving", action.action),
                     )
-                    .map_err(|message| failure(message, &expression.loc))?,
+                    .map_err(|message| failure(message, &expression.range))?,
                 );
                 continue;
             }
@@ -514,7 +524,7 @@ impl<'a> RotationCompiler<'a> {
                 {
                     return Err(failure(
                         "hold requires an ability input.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
                 hold = Some(crate::simulation::GameHoldInput {
@@ -527,12 +537,12 @@ impl<'a> RotationCompiler<'a> {
             if action.action != "dash" || !matches!(key.as_str(), "critical" | "back") {
                 return Err(failure(
                     format!("Unsupported {} action parameter '{key}'.", action.action),
-                    &expression.loc,
+                    &field.loc,
                 ));
             }
             let flag =
                 super::action_parameters::boolean(&self.eval(expression)?, &format!("dash {key}"))
-                    .map_err(|message| failure(message, &expression.loc))?;
+                    .map_err(|message| failure(message, &expression.range))?;
             if key == "critical" {
                 critical = flag;
             } else {

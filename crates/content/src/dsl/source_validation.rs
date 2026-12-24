@@ -38,7 +38,7 @@ fn scalar<T>(
         value
             .number()
             .and_then(convert)
-            .map_err(|message| super::configuration::failure(message, &expression.loc))?;
+            .map_err(|message| super::configuration::failure(message, &expression.range))?;
     }
     Ok(())
 }
@@ -50,96 +50,51 @@ fn action_scalar_inputs(
     shadowed: &BTreeSet<&str>,
     evaluator: &mut Evaluator,
 ) -> Result<(), Diagnostic> {
-    branch_inputs(action, constants, shadowed, evaluator)?;
-    let has_hold = action.params.iter().any(|(name, _)| name == "hold");
-    for (name, expression) in &action.params {
-        if name == "window" {
-            return Err(super::configuration::failure(
+    use super::{action_parameters, configuration::failure};
+    let has = |key| action.params.iter().any(|field| field.key == key);
+    if action.action != "plunge" && (has("launchable") || has("landing") || has("height_bonus%")) {
+        for required in ["hold", "launchable", "landing"] {
+            if !has(required) {
+                return Err(failure(format!("Branch requires {required}."), &action.loc));
+            }
+        }
+    }
+    for field in &action.params {
+        let key = field.key.as_str();
+        let expression = &field.value;
+        let invalid = |message| failure(message, &expression.range);
+        match key {
+            "window" => return Err(invalid(
                 "window was removed. Write the next action directly or give it an after duration."
                     .into(),
-                &expression.loc,
-            ));
-        }
-        if matches!(name.as_str(), "hold" | "after") {
-            scalar(
-                expression,
-                ExactNumber::to_microseconds,
-                constants,
-                shadowed,
-                evaluator,
-            )?;
-        }
-        if name == "target" {
-            super::action_parameters::target(expression, target_count)
-                .map_err(|message| super::configuration::failure(message, &expression.loc))?;
-        }
-        let flag = name == "approach"
-            || name == "parry"
-            || name == "moving"
-            || action.action == "dash" && matches!(name.as_str(), "critical" | "back");
-        if matches!(name.as_str(), "moving" | "stocks") && !has_hold {
-            return Err(super::configuration::failure(
-                if name == "moving" {
+            )),
+            "target" => {
+                action_parameters::target(expression, target_count).map_err(invalid)?;
+            }
+            "sync" if action.action != "plunge" => {} // Checked with the actor's build.
+            "moving" | "stocks" if !has("hold") && action.action != "plunge" => {
+                let message = if key == "moving" {
                     "moving requires an explicit hold duration."
                 } else {
                     "stocks require an explicit hold duration."
+                };
+                return Err(invalid(message.into()));
+            }
+            _ if action_parameters::scalar_key(&action.action, key) => {
+                if closed(expression, constants, shadowed) {
+                    let value = evaluator
+                        .evaluate(expression, constants)
+                        .map_err(Diagnostic::from)?;
+                    action_parameters::check_scalar(&action.action, key, &value)
+                        .map_err(invalid)?;
                 }
-                .into(),
-                &expression.loc,
-            ));
-        }
-        if (flag || name == "stocks") && closed(expression, constants, shadowed) {
-            let value = evaluator
-                .evaluate(expression, constants)
-                .map_err(Diagnostic::from)?;
-            let valid = if name == "stocks" {
-                super::action_parameters::stocks(&value).map(|_| ())
-            } else {
-                super::action_parameters::boolean(&value, &format!("{} {name}", action.action))
-                    .map(|_| ())
-            };
-            valid.map_err(|message| super::configuration::failure(message, &expression.loc))?;
-        }
-    }
-    Ok(())
-}
-
-fn branch_inputs(
-    action: &ActionInvocation,
-    constants: &Bindings,
-    shadowed: &BTreeSet<&str>,
-    evaluator: &mut Evaluator,
-) -> Result<(), Diagnostic> {
-    if action.action == "plunge" {
-        return Ok(());
-    }
-    let choices = action
-        .params
-        .iter()
-        .filter(|(name, _)| matches!(name.as_str(), "launchable" | "landing" | "height_bonus%"))
-        .collect::<Vec<_>>();
-    if choices.is_empty() {
-        return Ok(());
-    }
-    for required in ["hold", "launchable", "landing"] {
-        if !action.params.iter().any(|(name, _)| name == required) {
-            return Err(super::configuration::failure(
-                format!("Branch requires {required}."),
-                &action.loc,
-            ));
-        }
-    }
-    for (name, expression) in choices {
-        if closed(expression, constants, shadowed) {
-            let value = evaluator
-                .evaluate(expression, constants)
-                .map_err(Diagnostic::from)?;
-            let valid = match name.as_str() {
-                "launchable" => super::action_parameters::boolean(&value, "launchable").map(|_| ()),
-                "landing" => super::action_parameters::branch_landing(&value).map(|_| ()),
-                _ => super::action_parameters::branch_height(&value).map(|_| ()),
-            };
-            valid.map_err(|message| super::configuration::failure(message, &expression.loc))?;
+            }
+            _ => {
+                return Err(failure(
+                    format!("Unsupported {} action parameter '{key}'.", action.action),
+                    &field.loc,
+                ));
+            }
         }
     }
     Ok(())
@@ -209,7 +164,7 @@ fn validate_set(
                 result
                     .number()
                     .and_then(|number| number.to_safe_ratio())
-                    .map_err(|message| super::configuration::failure(message, &value.loc))?;
+                    .map_err(|message| super::configuration::failure(message, &value.range))?;
             }
         }
     }
@@ -255,7 +210,7 @@ fn validate_block<'a>(
                     if args.len() != 1 {
                         return Err(super::configuration::failure(
                             format!("{callee} requires one argument."),
-                            &expression.loc,
+                            &expression.range,
                         ));
                     }
                     scalar(

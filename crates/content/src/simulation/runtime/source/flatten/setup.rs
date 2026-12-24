@@ -29,10 +29,11 @@ fn expression(expr: &Expression, constants: &Bindings) -> Result<String, String>
     value(&evaluated)
 }
 
-fn pairs(pairs: &[(String, Expression)], constants: &Bindings) -> Result<String, String> {
+fn pairs(pairs: &[crate::dsl::Field], constants: &Bindings) -> Result<String, String> {
     pairs
         .iter()
-        .map(|(key, expr)| {
+        .map(|field| {
+            let (key, expr) = (&field.key, &field.value);
             let empty = Bindings::default();
             let bindings = if matches!(&expr.kind, ExpressionKind::Identifier(_))
                 && matches!(
@@ -95,6 +96,7 @@ pub(super) fn render(
                 awakening,
                 talents,
                 extra_fields,
+                ..
             } => {
                 let level = level.as_ref().ok_or("Missing character level.")?;
                 let awakening = match awakening.as_ref().ok_or("Missing awakening.")? {
@@ -150,22 +152,25 @@ pub(super) fn render(
             DeclarationKind::Stats {
                 actor,
                 pairs: fields,
+                ..
             } => format!("{actor} add stats {}", pairs(fields, constants)?),
             DeclarationKind::Target { pairs: fields } => {
                 format!("target {}", pairs(fields, constants)?)
             }
-            DeclarationKind::Active { actor } => format!("active {actor}"),
+            DeclarationKind::Active { actor, .. } => format!("active {actor}"),
             DeclarationKind::Hurt { pairs: fields } => {
                 format!("hurt every {}", pairs(fields, constants)?)
             }
             DeclarationKind::Incoming {
                 actor,
                 pairs: fields,
+                ..
             } => format!("incoming {actor} {}", pairs(fields, constants)?),
             DeclarationKind::Dummy {
                 kind,
                 target,
                 pairs: fields,
+                ..
             } => format!(
                 "dummy {} {kind} {}",
                 target.as_deref().unwrap_or(""),
@@ -174,10 +179,12 @@ pub(super) fn render(
             DeclarationKind::Interrupt {
                 actor,
                 pairs: fields,
+                ..
             } => format!("interrupt {actor} {}", pairs(fields, constants)?),
             DeclarationKind::Combat {
                 actor,
                 pairs: fields,
+                ..
             } => format!("combat {actor} {}", pairs(fields, constants)?),
         };
         writeln!(text, "{};", line.trim_end()).unwrap();

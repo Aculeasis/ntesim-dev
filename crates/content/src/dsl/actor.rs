@@ -20,6 +20,7 @@ use crate::{
 pub struct CompiledActor {
     pub name: String,
     pub loc: SourceLocation,
+    pub(super) crit_rate_loc: Option<SourceLocation>,
     pub weapon: Option<inspection::WeaponInspection>,
     pub actor: GameActorConfig,
     pub projection: studio_projection::Response,
@@ -34,6 +35,11 @@ pub(super) struct ActorDraft {
     talents: [u32; 3],
     qte_level: u32,
     gender: Option<crate::simulation::ZeroGender>,
+    weapon_loc: Option<SourceLocation>,
+    weapon_level_loc: Option<SourceLocation>,
+    crit_rate_loc: Option<SourceLocation>,
+    hp_loc: Option<SourceLocation>,
+    energy_loc: Option<SourceLocation>,
     start_hp: Option<u64>,
     start_hp_ratio: Option<ExactNumber>,
     start_energy: Option<u64>,
@@ -41,6 +47,33 @@ pub(super) struct ActorDraft {
     technique: crate::characters::lacrimosa::gift::Technique,
     initial_resources: crate::simulation::GameInitialResources,
     totals: BTreeMap<String, ExactNumber>,
+}
+
+fn initial_resource(key: &str) -> bool {
+    matches!(
+        key,
+        "start_grains"
+            | "start_loans"
+            | "start_malice"
+            | "start_crime"
+            | "start_power"
+            | "start_moon"
+            | "start_plot"
+            | "start_bullets"
+            | "start_resonance"
+            | "start_karma"
+            | "start_keys"
+            | "start_skill_stocks"
+            | "start_kindling"
+            | "start_string_energy"
+    )
+}
+
+pub(super) fn numeric_parameter(key: &str) -> bool {
+    matches!(
+        key,
+        "start_hp" | "start_hp%" | "start_energy" | "start_cycle"
+    ) || initial_resource(key)
 }
 
 fn integer(value: &Value) -> Result<u64, String> {
@@ -70,6 +103,7 @@ impl ActorDraft {
             awakening,
             talents,
             extra_fields,
+            ..
         } = &declaration.kind
         else {
             return Err(fail("Expected a character declaration.".into()));
@@ -100,7 +134,7 @@ impl ActorDraft {
         let character_id = catalog.resolve("character", actor).map_err(fail)?;
         let breakthrough =
             ntesim_data::skill_levels::breakthrough(&character_id, level.current, Some(level.cap))
-                .map_err(fail)?;
+                .map_err(|message| failure(message, &level.loc))?;
         let abilities = crate::simulation::configured_abilities(&character_id).map_err(fail)?;
         // Validate even unused purchases while their source expressions are available.
         let mut purchased = [0; 4];
@@ -112,7 +146,7 @@ impl ActorDraft {
                 TalentLevels::Shared(level) => level.as_ref(),
                 TalentLevels::Individual(levels) => &levels[index],
             };
-            let at_value = |message| failure(message, &expression.loc);
+            let at_value = |message| failure(message, &expression.range);
             let level_value = if index > 0 && matches!(talents, TalentLevels::Shared(_)) {
                 purchased[0]
             } else {
@@ -160,6 +194,11 @@ impl ActorDraft {
                 base_overrides: Default::default(),
                 additive_stats: BTreeMap::new(),
             },
+            weapon_loc: None,
+            weapon_level_loc: None,
+            crit_rate_loc: None,
+            hp_loc: None,
+            energy_loc: None,
             start_hp: None,
             start_hp_ratio: None,
             start_energy: None,
@@ -168,13 +207,14 @@ impl ActorDraft {
             initial_resources: Default::default(),
             totals: BTreeMap::new(),
         };
-        for (key, expression) in extra_fields {
+        for field in extra_fields {
+            let (key, expression) = (&field.key, &field.value);
             if key == "gender" {
                 use crate::simulation::ZeroGender;
                 if draft.request.character_id != "character:1046" {
                     return Err(failure(
                         "The gender parameter requires Zero.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
                 let gender = match &expression.kind {
@@ -189,7 +229,7 @@ impl ActorDraft {
                     _ => {
                         return Err(failure(
                             "Zero gender must be male or female.".into(),
-                            &expression.loc,
+                            &expression.range,
                         ));
                     }
                 });
@@ -198,6 +238,22 @@ impl ActorDraft {
             if key == "technique" {
                 draft.set_technique(expression)?;
                 continue;
+            }
+            if !numeric_parameter(key) {
+                return Err(failure(
+                    format!("Unknown character parameter '{key}'."),
+                    &field.loc,
+                ));
+            }
+            if matches!(key.as_str(), "start_hp" | "start_hp%") {
+                if draft.hp_loc.replace(expression.range.clone()).is_some() {
+                    return Err(failure(
+                        "start_hp and start_hp% are mutually exclusive.".into(),
+                        &field.loc,
+                    ));
+                }
+            } else if key == "start_energy" {
+                draft.energy_loc = Some(expression.range.clone());
             }
             let value = evaluate(expression, scope, evaluator)?;
             let result = match key.as_str() {
@@ -218,26 +274,13 @@ impl ActorDraft {
                     })
                 }
                 "start_energy" => integer(&value).map(|v| draft.start_energy = Some(v)),
-                "start_grains"
-                | "start_loans"
-                | "start_malice"
-                | "start_crime"
-                | "start_power"
-                | "start_moon"
-                | "start_plot"
-                | "start_bullets"
-                | "start_resonance"
-                | "start_karma"
-                | "start_keys"
-                | "start_skill_stocks"
-                | "start_kindling"
-                | "start_string_energy" => value.number().and_then(|v| {
+                key if initial_resource(key) => value.number().and_then(|v| {
                     let (numerator, denominator) = v.to_safe_ratio()?;
                     let initial = Some(Ratio {
                         numerator,
                         denominator,
                     });
-                    match key.as_str() {
+                    match key {
                         "start_grains" => draft.initial_resources.grains = initial,
                         "start_loans" => draft.initial_resources.loans = initial,
                         "start_malice" => draft.initial_resources.malice = initial,
@@ -278,20 +321,15 @@ impl ActorDraft {
                     draft.start_hp_ratio = Some(v.clone());
                     Ok(())
                 }),
-                _ => Err(format!("Unknown character parameter '{key}'.")),
+                _ => unreachable!("checked numeric character parameter"),
             };
-            result.map_err(|message| failure(message, &expression.loc))?;
-        }
-        if draft.start_hp.is_some() && draft.start_hp_ratio.is_some() {
-            return Err(fail(
-                "start_hp and start_hp% are mutually exclusive.".into(),
-            ));
+            result.map_err(|message| failure(message, &expression.range))?;
         }
         Ok(draft)
     }
 
     pub(super) fn set_technique(&mut self, expression: &Expression) -> Result<(), Diagnostic> {
-        let fail = |message| failure(message, &expression.loc);
+        let fail = |message| failure(message, &expression.range);
         if self.request.character_id != "character:1004" {
             return Err(fail("The technique parameter requires Lacrimosa.".into()));
         }
@@ -321,6 +359,7 @@ impl ActorDraft {
                 weapon_id,
                 id_loc,
                 refinement,
+                refinement_loc,
                 level,
                 extra_fields,
                 ..
@@ -331,20 +370,26 @@ impl ActorDraft {
                 let weapon = catalog
                     .resolve("weapon", weapon_id)
                     .map_err(|message| failure(message, id_loc))?;
-                for (key, expression) in extra_fields {
+                for field in extra_fields {
+                    let (key, expression) = (&field.key, &field.value);
                     if key != "fons" || weapon != crate::weapons::mamen::WEAPON_ID {
-                        return Err(fail(format!(
-                            "Unknown parameter '{key}' for weapon '{weapon}'."
-                        )));
+                        return Err(failure(
+                            format!("Unknown parameter '{key}' for weapon '{weapon}'."),
+                            &field.loc,
+                        ));
                     }
-                    self.request.weapon_fons =
-                        Some(integer(&evaluate(expression, scope, evaluator)?).map_err(fail)?);
+                    self.request.weapon_fons = Some(
+                        integer(&evaluate(expression, scope, evaluator)?)
+                            .map_err(|message| failure(message, &expression.range))?,
+                    );
                 }
                 let refinement =
                     refinement.ok_or_else(|| fail("weapon requires refine.".into()))?;
                 if !(1..=5).contains(&refinement) {
-                    return Err(fail("refine must be in 1..5.".into()));
+                    return Err(failure("refine must be in 1..5.".into(), refinement_loc));
                 }
+                self.weapon_loc = Some(id_loc.clone());
+                self.weapon_level_loc = level.as_ref().map(|l| l.loc.clone());
                 self.request.weapon_id = Some(weapon);
                 self.request.refinement = refinement;
                 let default = ntesim_data::stat_projection::DEFAULT_WEAPON_LEVEL;
@@ -358,13 +403,17 @@ impl ActorDraft {
                 cartridge_id,
                 id_loc,
                 count,
+                count_loc,
                 ..
             } => {
                 if self.request.set_id.is_some() {
                     return Err(fail("Multiple cartridge sets are not supported.".into()));
                 }
                 if !(1..=4).contains(count) {
-                    return Err(fail("cartridge count must be in 1..4.".into()));
+                    return Err(failure(
+                        "cartridge count must be in 1..4.".into(),
+                        count_loc,
+                    ));
                 }
                 self.request.set_id = Some(
                     catalog
@@ -380,18 +429,23 @@ impl ActorDraft {
 
     pub fn stats(
         &mut self,
-        pairs: &[(String, Expression)],
+        pairs: &[Field],
         scope: &Bindings,
         evaluator: &mut Evaluator,
     ) -> Result<(), Diagnostic> {
-        for (key, expression) in pairs {
-            let fail = |message| failure(message, &expression.loc);
+        for field in pairs {
+            let (key, expression) = (&field.key, &field.value);
+            let fail = |message| failure(message, &expression.range);
             let native = studio_projection::stat_key(key)
-                .ok_or_else(|| fail(format!("Unsupported combat stat '{key}'.")))?;
+                .ok_or_else(|| failure(format!("Unsupported combat stat '{key}'."), &field.loc))?;
             let value = evaluate(expression, scope, evaluator)?;
             let value = value.number().map_err(fail)?;
             if value < &ExactNumber::from(0) {
                 return Err(fail("Stat contributions must be nonnegative.".into()));
+            }
+            // Repeated stat rows add up. A trailing zero does not change the rate.
+            if native == "crit_rate" && !value.is_zero() {
+                self.crit_rate_loc = Some(expression.range.clone());
             }
             let total = self
                 .totals
@@ -432,7 +486,32 @@ impl ActorDraft {
                 puka,
                 team_has_three_elements,
             )
-            .map_err(fail)?
+            .map_err(|message| {
+                // Classify projection errors only on failure; keep non-equipment errors on the actor.
+                if let (Some(id), Some(loc)) = (&self.request.weapon_id, &self.weapon_loc) {
+                    if ntesim_data::equipment::weapon_group_binding(
+                        tables,
+                        &self.request.character_id,
+                        id,
+                    )
+                    .is_err()
+                    {
+                        return failure(message, loc);
+                    }
+                    if let (Some(level), Some(cap), Some(loc)) = (
+                        self.request.weapon_level,
+                        self.request.weapon_max_level,
+                        &self.weapon_level_loc,
+                    ) && (level == 0
+                        || level > cap
+                        || ntesim_data::stat_projection::weapon_stage(tables, id, level, Some(cap))
+                            .is_err())
+                    {
+                        return failure(message, loc);
+                    }
+                }
+                fail(message)
+            })?
         };
         if self.gender == Some(crate::simulation::ZeroGender::Female) {
             for action in projection.public_actions.values_mut() {
@@ -455,13 +534,17 @@ impl ActorDraft {
             self.start_hp.unwrap_or(max_hp)
         };
         if hp == 0 || hp > max_hp {
-            return Err(fail(
+            return Err(failure(
                 "start_hp must be positive and at most maximum HP.".into(),
+                self.hp_loc.as_ref().unwrap_or(&self.loc),
             ));
         }
         let energy = self.start_energy.unwrap_or(projection.energy_capacity);
         if energy > projection.energy_capacity {
-            return Err(fail("start_energy exceeds energy capacity.".into()));
+            return Err(failure(
+                "start_energy exceeds energy capacity.".into(),
+                self.energy_loc.as_ref().unwrap_or(&self.loc),
+            ));
         }
         let weapon = self
             .request
@@ -500,6 +583,7 @@ impl ActorDraft {
         Ok(CompiledActor {
             name: self.name,
             loc: self.loc,
+            crit_rate_loc: self.crit_rate_loc,
             weapon,
             actor,
             projection,

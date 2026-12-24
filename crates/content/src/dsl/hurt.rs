@@ -47,36 +47,41 @@ pub(super) fn compile(
     let mut amount = None;
     let mut actor_index = None;
 
-    for (key, expression) in pairs {
+    for field in pairs {
+        let (key, expression) = (&field.key, &field.value);
+        let (min_loc, max_loc) = match &expression.kind {
+            super::ExpressionKind::Range { min, max } => (&min.range, &max.range),
+            _ => (&expression.range, &expression.range),
+        };
         match key.as_str() {
             "interval" => {
                 let val = evaluator
                     .evaluate(expression, constants)
                     .map_err(Diagnostic::from)?;
                 let (min_num, max_num) =
-                    val.range().map_err(|err| failure(err, &expression.loc))?;
+                    val.range().map_err(|err| failure(err, &expression.range))?;
                 let min_us = min_num
                     .to_microseconds()
-                    .map_err(|err| failure(err, &expression.loc))?;
+                    .map_err(|err| failure(err, min_loc))?;
                 let max_us = max_num
                     .to_microseconds()
-                    .map_err(|err| failure(err, &expression.loc))?;
+                    .map_err(|err| failure(err, max_loc))?;
                 if min_us == 0 {
                     return Err(failure(
                         "hurt every interval must be positive.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
                 if min_us > max_us {
                     return Err(failure(
                         "hurt every interval minimum exceeds maximum.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
                 if interval.replace((min_us, max_us)).is_some() {
                     return Err(failure(
                         "Duplicate hurt field 'interval'.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
             }
@@ -85,23 +90,23 @@ pub(super) fn compile(
                     .evaluate(expression, constants)
                     .map_err(Diagnostic::from)?;
                 let (min_num, max_num) =
-                    val.range().map_err(|err| failure(err, &expression.loc))?;
+                    val.range().map_err(|err| failure(err, &expression.range))?;
                 let min_amt = min_num
                     .to_safe_integer()
-                    .map_err(|err| failure(err, &expression.loc))?;
+                    .map_err(|err| failure(err, min_loc))?;
                 let max_amt = max_num
                     .to_safe_integer()
-                    .map_err(|err| failure(err, &expression.loc))?;
+                    .map_err(|err| failure(err, max_loc))?;
                 if min_amt > max_amt {
                     return Err(failure(
                         "hurt every amount minimum exceeds maximum.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
                 if amount.replace((min_amt, max_amt)).is_some() {
                     return Err(failure(
                         "Duplicate hurt field 'amount'.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
             }
@@ -111,27 +116,27 @@ pub(super) fn compile(
                         if name == "active" {
                             usize::MAX
                         } else {
-                            super::configuration::declared_actor(actors, name, &expression.loc)?
+                            super::configuration::declared_actor(actors, name, &expression.range)?
                         }
                     }
                     _ => {
                         return Err(failure(
                             "Expected actor name or 'active' for hurt actor.".into(),
-                            &expression.loc,
+                            &expression.range,
                         ));
                     }
                 };
                 if actor_index.replace(parsed_actor).is_some() {
                     return Err(failure(
                         "Duplicate hurt field 'actor'.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
             }
             _ => {
                 return Err(failure(
                     format!("Unsupported hurt field '{key}'."),
-                    &expression.loc,
+                    &field.loc,
                 ));
             }
         }

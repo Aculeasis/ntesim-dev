@@ -126,6 +126,32 @@ fn validate_request_options(request: &GameScenarioRequest) -> Result<(), String>
     Ok(())
 }
 
+pub(crate) fn validate_crit_rate(rate: crate::formula::Ratio, relaxed: bool) -> Result<(), String> {
+    if rate.denominator == 0 || rate.denominator > crate::rng::WORD_RANGE {
+        return Err(format!(
+            "Random CRIT Rate requires a denominator from 1 to {}. The combined rate has denominator {}.",
+            crate::rng::WORD_RANGE,
+            rate.denominator
+        ));
+    }
+    if !relaxed && rate.numerator > rate.denominator {
+        // Keep the comparison exact. Show the fraction if a short percentage would round it.
+        let percent = u128::from(rate.numerator) * 100;
+        let divisor = u128::from(rate.denominator);
+        let total = if (percent * 1000).is_multiple_of(divisor) {
+            let scaled = percent * 1000 / divisor;
+            let decimal = format!("{}.{:03}", scaled / 1000, scaled % 1000);
+            format!("{}%", decimal.trim_end_matches('0').trim_end_matches('.'))
+        } else {
+            format!("{}/{}", rate.numerator, rate.denominator)
+        };
+        return Err(format!(
+            "Combined CRIT Rate is {total}. Strict mode limits random CRIT Rate to 100%."
+        ));
+    }
+    Ok(())
+}
+
 fn validate_stochastic_crit(request: &GameScenarioRequest) -> Result<(), String> {
     if request.relaxed_crit
         && (!request.uses_source_admission() || request.stochastic_crit.is_none())
@@ -162,15 +188,8 @@ fn validate_stochastic_crit(request: &GameScenarioRequest) -> Result<(), String>
                         .into(),
                 );
             }
-            let rate = matches[0].static_stats.crit_rate;
-            if rate.denominator == 0
-                || rate.denominator > crate::rng::WORD_RANGE
-                || (!request.relaxed_crit && rate.numerator > rate.denominator)
-            {
-                return Err(
-                    "stochastic crit rate must be in [0,1] with denominator in 1..=2^32".into(),
-                );
-            }
+            validate_crit_rate(matches[0].static_stats.crit_rate, request.relaxed_crit)
+                .map_err(|message| format!("{owner}: {message}"))?;
         }
     }
     Ok(())

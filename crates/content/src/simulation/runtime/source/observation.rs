@@ -48,6 +48,9 @@ impl ExpressionContext for Observation<'_> {
                     };
                     ExactNumber::from_fraction(value).map(Value::Number)
                 }
+                ("target" | "actor" | "team", _) => {
+                    Err(format!("Unsupported live field .{}.", parts.join(".")))
+                }
                 (_, field) => self.actor_field(self.actor_index(parts)?, field),
             },
             [_, group, field] => match (group.as_str(), field.as_str()) {

@@ -40,8 +40,13 @@ impl<'a> FollowupAction<'a> {
         self.action
             .params
             .iter()
-            .filter(|(name, _)| include(name))
-            .map(|(name, expr)| Some((name.as_str(), evaluator.evaluate(expr, &context).ok()?)))
+            .filter(|field| include(&field.key))
+            .map(|field| {
+                Some((
+                    field.key.as_str(),
+                    evaluator.evaluate(&field.value, &context).ok()?,
+                ))
+            })
             .collect()
     }
 }

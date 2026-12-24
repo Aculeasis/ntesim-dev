@@ -129,3 +129,182 @@ fn native_scalar_preflight_respects_lexical_shadowing_and_for_scope() {
         assert!(response.compiled.is_none() && response.party.is_some());
     }
 }
+
+#[test]
+fn editor_distinguishes_invalid_keys_values_and_operators() {
+    for (from, to, token) in [
+        ("duration=20", "duration=20 typo=bad", "typo"),
+        (
+            "duration=20",
+            "duration=20\n stamina_capacity=1",
+            "stamina_capacity",
+        ),
+        ("duration=20", "duration=(1\n - 2)", "(1\n - 2)"),
+        ("lvl=80/80", "lvl=100/80", "100/80"),
+        ("talent=1", "talent=1 typo=\nunknown", "typo"),
+        ("talent=1", "talent=1\nstart_energy=99999", "99999"),
+        ("talent=1", "talent=1\nstart_hp=999999999", "999999999"),
+        (
+            "talent=1",
+            "talent=1 start_hp=1\nstart_hp%=0.1",
+            "start_hp%",
+        ),
+        ("target", "mint add stats typo%=\n1; target", "typo%"),
+        ("target", "mint add stats atk=-100; target", "-100"),
+        (
+            "target",
+            "mint add weapon=fork_mofeikesi refine=1; target",
+            "fork_mofeikesi",
+        ),
+        (
+            "target",
+            "mint add weapon=fork_lingganzhongjiezhe refine=7; target",
+            "7",
+        ),
+        (
+            "target",
+            "mint add weapon=fork_lingganzhongjiezhe refine=1 lvl=90/80; target",
+            "90/80",
+        ),
+        (
+            "target",
+            "mint add weapon=fork_lingganzhongjiezhe refine=1 bogus=2; target",
+            "bogus",
+        ),
+        (
+            "target",
+            "mint add cartridge=firefliesandtheforest count=6; target",
+            "6",
+        ),
+        ("resist%=0", "resit%=\nbad", "resit%"),
+        ("resist%=0", "resist%=0\nmax_hp=9", "9"),
+        (
+            "resist%=0",
+            "resist%=0 break_gauge=2 broken_duration=0ms",
+            "0ms",
+        ),
+        (
+            "active mint;",
+            "active mint; hurt every interval=1,\n-2 amount=1;",
+            "-2",
+        ),
+        (
+            "active mint;",
+            "active mint; hurt every interval=1 amount=1,\n-3;",
+            "-3",
+        ),
+        (
+            "active mint;",
+            "active mint; dummy t2 attack_start at=1 actor=mint;",
+            "t2",
+        ),
+        ("active mint;", "active mint; dummy typo at=1;", "typo"),
+        ("active mint;", "active mint; const n=true;", "true"),
+        ("active mint;", "active mint; wait(min(1,-2));", "min(1,-2)"),
+        ("active mint;", "active mint; wait(1/0);", "/"),
+        ("active mint;", "active mint; mint attack[foo=bar];", "foo"),
+        (
+            "active mint;",
+            "active mint; mint plunge[airtime=0ms,height_bonus%=0];",
+            "0ms",
+        ),
+        (
+            "active mint;",
+            "active mint; mint plunge[airtime=1s,height_bonus%=3/2];",
+            "3/2",
+        ),
+    ] {
+        let source = format!("# 🦀\r\n{}", PREFIX.replace(from, to));
+        let response = compile_response(&SourceRequest {
+            source: source.clone(),
+            limits: Default::default(),
+        });
+        let Some(error) = response.diagnostics.first() else {
+            panic!("expected diagnostic for {source}")
+        };
+        let start = &source[..source.rfind(token).unwrap()];
+        assert_eq!(
+            error.loc.offset,
+            start.encode_utf16().count(),
+            "{source}: {error:?}"
+        );
+        assert_eq!(error.loc.length, token.len(), "{source}: {error:?}");
+        assert_eq!(
+            error.loc.line,
+            start.split('\n').count(),
+            "{source}: {error:?}"
+        );
+    }
+}
+
+#[test]
+fn projected_crit_errors_point_to_each_owners_stat_and_keep_the_party_editable() {
+    let source = "# 😀\r\n# Team\r\noptions iteration=1000 duration=120 seed=42 swap_delay=200ms puka=20 strict=true;
+akane char lvl=80/80 awakening=[] talent=8;
+akane add weapon=fork_prism refine=1 lvl=80/80;
+akane add cartridge=streetboxer count=4;
+elyms char lvl=80/80 awakening=[] talent=8;
+elyms add weapon=fork_elyms refine=1 lvl=80/80;
+akane add stats hp=5600 atk=420 cr%=0.8 cd%=1.2 dmg%=0.1 atk%=0.4;
+elyms add cartridge=speedyhedgehog count=4;
+elyms add stats cr%=0.69;
+target hp=1000000000 def=0 resist%=0; active akane; wait(120);";
+    let compile = |source: &str| {
+        compile_response(&SourceRequest {
+            source: source.into(),
+            limits: Default::default(),
+        })
+    };
+    let result = compile(source);
+    assert!(result.compiled.is_none() && result.party.is_some() && result.options.is_some());
+    assert_eq!(result.diagnostics.len(), 2, "{:?}", result.diagnostics);
+    for (error, (actor, total, line, token)) in result.diagnostics.iter().zip([
+        ("akane", "101.5%", 9, "0.8"),
+        ("elyms", "100.5%", 11, "0.69"),
+    ]) {
+        assert!(
+            error.message.contains(actor) && error.message.contains(total),
+            "{error:?}"
+        );
+        assert!(!error.message.contains("denominator"));
+        let prefix = &source[..source.find(token).unwrap()];
+        assert_eq!(error.loc.line, line);
+        assert_eq!(
+            error.loc.column,
+            prefix.rsplit('\n').next().unwrap().len() + 1
+        );
+        assert_eq!(error.loc.offset, prefix.encode_utf16().count());
+        assert_eq!(error.loc.length, token.len());
+    }
+    let one = source.replace("cr%=0.8", "cr%=0.785");
+    let remaining = compile(&one);
+    assert_eq!(remaining.diagnostics.len(), 1);
+    assert_eq!(remaining.diagnostics[0].loc.line, 11);
+    for valid in [
+        one.replace("cr%=0.69", "cr%=0.685"),
+        source.replace("strict=true", "strict=false"),
+        source.replace("strict=true", "strict=true crit=fixed"),
+    ] {
+        let response = compile(&valid);
+        assert!(response.compiled.is_some(), "{:?}", response.diagnostics);
+    }
+}
+
+#[test]
+fn summed_crit_uses_the_last_contributing_expression_in_both_compilers() {
+    for (value, message) in [("1/2+0.01", "100%"), ("1/4294967297", "denominator")] {
+        let source = format!(
+            "{PREFIX}\nmint add stats cr%=0.5;\nmint add stats cr%={value};\nmint add stats cr%=0; mint attack;"
+        );
+        let live = compile_response(&SourceRequest {
+            source: source.clone(),
+            limits: Default::default(),
+        });
+        let scheduled = super::compiler::validate_script(&source);
+        assert_eq!(live.diagnostics, scheduled);
+        let error = &live.diagnostics[0];
+        assert!(error.message.contains(message), "{error:?}");
+        assert_eq!(error.loc.offset, source.find(value).unwrap());
+        assert_eq!(error.loc.length, value.len());
+    }
+}

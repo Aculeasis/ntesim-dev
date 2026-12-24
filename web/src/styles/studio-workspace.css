@@ -301,6 +301,20 @@
   text-decoration: underline wavy #ff6868;
   text-underline-offset: 3px;
 }
+/* Missing tokens have an insertion point, including on an empty final line. */
+.source-error:empty {
+  position: relative;
+}
+.source-error:empty::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: -1px;
+  width: 0.65ch;
+  height: 1em;
+  border-left: 2px solid #ff6868;
+  border-bottom: 2px solid #ff6868;
+}
 .editor-toolbar {
   flex-wrap: wrap;
 }

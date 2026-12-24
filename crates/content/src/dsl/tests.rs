@@ -88,7 +88,7 @@ fn syntax_errors_have_utf16_editor_ranges_after_unicode_comments_and_crlf() {
             line: 3,
             column: 6,
             offset: 33,
-            length: 4
+            length: 5
         }
     );
     let error = parse_nte("# 😀\r\noptions duration=10;\r\nwait(1 2);").unwrap_err();
@@ -133,8 +133,8 @@ fn declaration_expressions_and_params_preserve_arithmetic_structure() {
     assert!(
         matches!(&talents.expressions()[2].kind, ExpressionKind::Binary { op, .. } if op == "+")
     );
-    assert_eq!(extra_fields[0].0, "start_hp%");
-    assert!(matches!(&extra_fields[0].1.kind, ExpressionKind::Binary { op, .. } if op == "-"));
+    assert_eq!(extra_fields[0].key, "start_hp%");
+    assert!(matches!(&extra_fields[0].value.kind, ExpressionKind::Binary { op, .. } if op == "-"));
 }
 
 #[test]
@@ -209,13 +209,7 @@ fn parse_preset_studio_s1() {
             ..
         } => {
             assert_eq!(actor, "mint");
-            assert_eq!(
-                level,
-                &Some(LevelPair {
-                    current: 80,
-                    cap: 80
-                })
-            );
+            assert_eq!(level.as_ref().map(|l| (l.current, l.cap)), Some((80, 80)));
             assert_eq!(awakening, &Some(AwakeningSelection::Rank(0)));
             assert!(talents.is_some());
         }
@@ -257,7 +251,7 @@ fn parse_preset_studio_s1() {
         DeclarationKind::Stats { actor, pairs } => {
             assert_eq!(actor, "mint");
             assert_eq!(pairs.len(), 6);
-            assert_eq!(pairs[5].0, "dmg%");
+            assert_eq!(pairs[5].key, "dmg%");
         }
         other => panic!("expected stats declaration, got {:?}", other),
     }
@@ -265,15 +259,15 @@ fn parse_preset_studio_s1() {
     // target
     match &script.declarations[4].kind {
         DeclarationKind::Target { pairs } => {
-            assert!(pairs.iter().any(|(k, _)| k == "hp"));
-            assert!(pairs.iter().any(|(k, _)| k == "lvl"));
+            assert!(pairs.iter().any(|field| field.key == "hp"));
+            assert!(pairs.iter().any(|field| field.key == "lvl"));
         }
         other => panic!("expected target declaration, got {:?}", other),
     }
 
     // active mint
     match &script.declarations[5].kind {
-        DeclarationKind::Active { actor } => {
+        DeclarationKind::Active { actor, .. } => {
             assert_eq!(actor, "mint");
         }
         other => panic!("expected active declaration, got {:?}", other),

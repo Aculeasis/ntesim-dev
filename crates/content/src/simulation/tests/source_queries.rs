@@ -1246,3 +1246,33 @@ fn source_linko_defeat_clears_live_permission_and_cancels_pending_companion_puls
     }));
     super::assert_native_replay(&result);
 }
+
+#[test]
+fn live_conversion_errors_point_at_the_argument_and_global_fields_keep_their_namespace() {
+    for (stmt, token) in [
+        ("let x=true;", "true"),
+        ("let x=1; x=false;", "false"),
+        ("let x=-1; wait(\nx);", "x"),
+        ("let x=-1; wait_until(x);", "x"),
+        ("let x=1/2; wait_for_energy(x);", "x"),
+        ("let x=2; mint dash[critical=x];", "x"),
+        ("let x=0; mint plunge[airtime=x,height_bonus%=0];", "x"),
+        ("wait(.target.hps);", ".target.hps"),
+        ("wait(.team.staminaa);", ".team.staminaa"),
+        ("wait(.actor.energ);", ".actor.energ"),
+    ] {
+        let source = format!("{PREFIX}\r\n# 😀\r{stmt}");
+        let error = run(&source).diagnostic.unwrap();
+        assert_eq!(
+            error.loc.offset,
+            source[..source.rfind(token).unwrap()]
+                .encode_utf16()
+                .count(),
+            "{stmt}: {error:?}"
+        );
+        assert_eq!(error.loc.length, token.len(), "{stmt}: {error:?}");
+        if token.starts_with('.') {
+            assert_eq!(error.message, format!("Unsupported live field {token}."));
+        }
+    }
+}

@@ -1,5 +1,5 @@
 use super::error::ParserError;
-use crate::dsl::ast::SourceLocation;
+use crate::dsl::ast::{Field, SourceLocation};
 use crate::dsl::lexer::{Token, TokenKind};
 use std::collections::BTreeSet;
 
@@ -86,10 +86,33 @@ impl Parser {
         }
     }
 
+    pub(super) fn consumed_range(&self, mut start: SourceLocation) -> SourceLocation {
+        let last = &self.tokens[self.pos - 1].loc;
+        start.length = last.offset + last.length - start.offset;
+        start
+    }
+
+    fn missing_semicolon(&self) -> ParserError {
+        let mut loc = self.tokens[self.pos - 1].loc.clone();
+        loc.offset += loc.length;
+        loc.column += loc.length;
+        loc.length = 0;
+        ParserError {
+            message: "Expected ';' after this statement.".into(),
+            loc,
+        }
+    }
+
     pub(super) fn expect(&mut self, expected: &TokenKind) -> Result<Token, ParserError> {
         let current = self.current_token().clone();
         if &current.kind == expected {
             Ok(self.advance())
+        } else if *expected == TokenKind::Semicolon
+            && self.pos > 0
+            && self.tokens[self.pos - 1].loc.line < current.loc.line
+            && !matches!(self.tokens[self.pos - 1].kind, TokenKind::StringLit(_))
+        {
+            Err(self.missing_semicolon())
         } else {
             Err(ParserError {
                 message: format!("expected {expected}, found {}", current.kind),
@@ -141,15 +164,37 @@ impl Parser {
     pub(super) fn unique_key(
         &mut self,
         keys: &mut BTreeSet<String>,
-    ) -> Result<String, ParserError> {
+    ) -> Result<(String, SourceLocation), ParserError> {
         let loc = self.current_loc();
+        if self.pos > 0
+            && self.tokens[self.pos - 1].loc.line < loc.line
+            && !matches!(
+                self.tokens[self.pos - 1].kind,
+                TokenKind::LBracket | TokenKind::Comma | TokenKind::StringLit(_)
+            )
+            && matches!(self.peek(), TokenKind::Ident(_))
+            && matches!(
+                self.tokens.get(self.pos + 1).map(|t| &t.kind),
+                Some(TokenKind::Ident(_) | TokenKind::LParen)
+            )
+        {
+            return Err(self.missing_semicolon());
+        }
         let key = self.expect_key()?;
+        let loc = self.consumed_range(loc);
         if !keys.insert(key.clone()) {
             return Err(ParserError {
                 message: format!("duplicate field '{key}'"),
                 loc,
             });
         }
-        Ok(key)
+        Ok((key, loc))
+    }
+
+    pub(super) fn field(&mut self, keys: &mut BTreeSet<String>) -> Result<Field, ParserError> {
+        let (key, loc) = self.unique_key(keys)?;
+        self.expect(&TokenKind::Eq)?;
+        let value = self.parse_expression()?;
+        Ok(Field { key, loc, value })
     }
 }

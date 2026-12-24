@@ -46,7 +46,7 @@ fn merge(
     Ok(())
 }
 
-fn weapon_stage(
+pub fn weapon_stage(
     tables: &BTreeMap<String, Value>,
     id: &str,
     level: u32,

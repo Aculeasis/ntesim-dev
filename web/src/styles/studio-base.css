@@ -86,13 +86,6 @@ select {
   max-width: 100%;
 }
 
-select {
-  height: 24px;
-  padding: 0 6px;
-  font-size: 12px;
-  line-height: 16px;
-}
-
 label {
   display: flex;
   align-items: center;

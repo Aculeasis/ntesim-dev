@@ -83,7 +83,10 @@ pub fn validate_bindings(script: &Script) -> Vec<Diagnostic> {
         let loc = &declaration.loc;
         let owner = match &declaration.kind {
             DeclarationKind::Character {
-                actor, awakening, ..
+                actor,
+                awakening,
+                awakening_loc,
+                ..
             } => {
                 if !actors.insert(actor.clone()) {
                     diagnostics.push(binding(
@@ -101,7 +104,7 @@ pub fn validate_bindings(script: &Script) -> Vec<Diagnostic> {
                         }
                     };
                     if !valid {
-                        diagnostics.push(binding("Awakening requires a rank from 0 to 6 or distinct effect indices from 1 to 6.".into(), loc));
+                        diagnostics.push(binding("Awakening requires a rank from 0 to 6 or distinct effect indices from 1 to 6.".into(), awakening_loc));
                     }
                 }
                 None
@@ -113,7 +116,7 @@ pub fn validate_bindings(script: &Script) -> Vec<Diagnostic> {
                         loc,
                     ));
                 }
-                Some(actor)
+                Some((actor, loc))
             }
             DeclarationKind::Cartridge { actor, .. } => {
                 if !cartridges.insert(actor.clone()) {
@@ -122,24 +125,30 @@ pub fn validate_bindings(script: &Script) -> Vec<Diagnostic> {
                         loc,
                     ));
                 }
-                Some(actor)
+                Some((actor, loc))
             }
-            DeclarationKind::Active { actor } => {
+            DeclarationKind::Active { actor, actor_loc } => {
                 if active {
                     diagnostics.push(binding("Declare active exactly once.".into(), loc));
                 }
                 active = true;
-                Some(actor)
+                Some((actor, actor_loc))
             }
-            DeclarationKind::Stats { actor, .. }
-            | DeclarationKind::Incoming { actor, .. }
-            | DeclarationKind::Interrupt { actor, .. }
-            | DeclarationKind::Combat { actor, .. } => Some(actor),
+            DeclarationKind::Stats { actor, .. } => Some((actor, loc)),
+            DeclarationKind::Incoming {
+                actor, actor_loc, ..
+            }
+            | DeclarationKind::Interrupt {
+                actor, actor_loc, ..
+            }
+            | DeclarationKind::Combat {
+                actor, actor_loc, ..
+            } => Some((actor, actor_loc)),
             DeclarationKind::Target { .. }
             | DeclarationKind::Hurt { .. }
             | DeclarationKind::Dummy { .. } => None,
         };
-        if let Some(owner) = owner
+        if let Some((owner, loc)) = owner
             && !actors.contains(owner)
         {
             diagnostics.push(binding(

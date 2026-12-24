@@ -15,7 +15,7 @@ pub(super) fn compile(
     constants: &Bindings,
     evaluator: &mut Evaluator,
 ) -> Result<GameActorCombatTransitionEvent, Diagnostic> {
-    let DeclarationKind::Combat { actor, pairs } = &declaration.kind else {
+    let DeclarationKind::Combat { actor, pairs, .. } = &declaration.kind else {
         return Err(failure(
             "Expected combat declaration.".into(),
             &declaration.loc,
@@ -25,14 +25,15 @@ pub(super) fn compile(
 
     let mut at = None;
     let mut leaving = None;
-    for (key, expression) in pairs {
+    for field in pairs {
+        let (key, expression) = (&field.key, &field.value);
         match key.as_str() {
             "at" => {
                 let ts = super::configuration::event_time(expression, constants, evaluator)?;
                 if at.replace(ts).is_some() {
                     return Err(failure(
                         "Duplicate combat field 'at'.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
             }
@@ -41,18 +42,18 @@ pub(super) fn compile(
                     .evaluate(expression, constants)
                     .map_err(Diagnostic::from)?;
                 let flag = super::action_parameters::boolean(&val, "leaving")
-                    .map_err(|err| failure(err, &expression.loc))?;
+                    .map_err(|err| failure(err, &expression.range))?;
                 if leaving.replace(flag).is_some() {
                     return Err(failure(
                         "Duplicate combat field 'leaving'.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
             }
             _ => {
                 return Err(failure(
                     format!("Unsupported combat field '{key}'."),
-                    &expression.loc,
+                    &field.loc,
                 ));
             }
         }

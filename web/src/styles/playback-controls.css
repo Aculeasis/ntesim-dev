@@ -58,7 +58,8 @@
   gap: 1px 4px;
 }
 .replay-controls select {
-  font-family: var(--mono);
+  padding: 6px 3px;
+  font: 12px var(--mono);
 }
 .replay-sample button {
   display: inline-flex;

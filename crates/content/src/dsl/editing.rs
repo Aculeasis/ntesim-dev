@@ -81,7 +81,7 @@ pub(crate) fn report_source_sha256(source: &str, script: &super::Script) -> Resu
     let mut past = 0;
     for pair in &script.options {
         if matches!(pair.key.as_str(), "seed" | "iteration" | "workers") {
-            let range = &pair.value_range;
+            let range = &pair.value.range;
             let start = byte_offset(source, range.offset)?;
             authored.push_str(&source[past..start]);
             past = byte_offset(source, range.offset + range.length)?;
@@ -150,7 +150,7 @@ pub fn edit_options(
         };
         if let Some(option) = authored {
             let start = if replacement.is_some() {
-                option.value_range.offset
+                option.value.range.offset
             } else {
                 option.loc.offset
             };
@@ -158,7 +158,7 @@ pub fn edit_options(
                 byte_offset(source, start).map_err(fail)?,
                 byte_offset(
                     source,
-                    option.value_range.offset + option.value_range.length,
+                    option.value.range.offset + option.value.range.length,
                 )
                 .map_err(fail)?,
                 replacement.unwrap_or_default(),
@@ -171,7 +171,7 @@ pub fn edit_options(
         let end = script
             .options
             .iter()
-            .map(|option| option.value_range.offset + option.value_range.length)
+            .map(|option| option.value.range.offset + option.value.range.length)
             .max()
             .ok_or_else(|| fail("Missing options declaration.".into()))?;
         let byte = byte_offset(source, end).map_err(fail)?;

@@ -7,7 +7,12 @@ use std::collections::BTreeSet;
 impl Parser {
     pub fn parse_script(&mut self) -> Result<Script, ParserError> {
         let options = if let TokenKind::Ident(name) = self.peek() {
-            if name == "options" {
+            if name == "options"
+                && !self
+                    .tokens
+                    .get(self.pos + 1)
+                    .is_some_and(|t| t.kind == TokenKind::Eq)
+            {
                 self.parse_options()?
             } else {
                 Vec::new()
@@ -55,6 +60,17 @@ impl Parser {
     fn is_declaration_start(&self) -> bool {
         match self.peek() {
             TokenKind::Ident(name) => {
+                if self
+                    .tokens
+                    .get(self.pos + 1)
+                    .is_some_and(|t| t.kind == TokenKind::Eq)
+                    || matches!(
+                        name.as_str(),
+                        "let" | "const" | "if" | "while" | "repeat" | "for" | "set"
+                    )
+                {
+                    return false;
+                }
                 if name == "active"
                     || name == "hurt"
                     || name == "incoming"
@@ -70,11 +86,6 @@ impl Parser {
                     ..
                 }) = self.tokens.get(self.pos + 1)
                 {
-                    if name == "for"
-                        && matches!(self.tokens.get(self.pos + 2).map(|token| &token.kind), Some(TokenKind::Ident(word)) if word == "in")
-                    {
-                        return false;
-                    }
                     return name == "target" || next == "char" || next == "add";
                 }
                 false
@@ -83,33 +94,19 @@ impl Parser {
         }
     }
 
-    fn parse_options(&mut self) -> Result<Vec<OptionPair>, ParserError> {
-        self.advance(); // consume 'options'
-        let mut pairs = Vec::new();
-        let mut keys = BTreeSet::new();
-        while self.peek() != &TokenKind::Semicolon && self.peek() != &TokenKind::Eof {
-            let loc = self.current_loc();
-            let key = self.unique_key(&mut keys)?;
-            self.expect(&TokenKind::Eq)?;
-            let mut value_range = self.current_loc();
-            let value = self.parse_expression()?;
-            let last = &self.tokens[self.pos - 1].loc;
-            value_range.length = last.offset + last.length - value_range.offset;
-            pairs.push(OptionPair {
-                key,
-                value,
-                loc,
-                value_range,
-            });
-        }
-        self.expect(&TokenKind::Semicolon)?;
-        Ok(pairs)
+    fn parse_options(&mut self) -> Result<Vec<Field>, ParserError> {
+        self.advance();
+        self.parse_declaration_pairs()
     }
 
     fn parse_declaration(&mut self) -> Result<Declaration, ParserError> {
         let loc = self.current_loc();
         let name = self.expect_ident()?;
         match name.as_str() {
+            "options" => Err(ParserError {
+                message: "Declare options only once, at the beginning of the script.".into(),
+                loc,
+            }),
             "target" => self.parse_target_decl(loc),
             "active" => self.parse_active_decl(loc),
             "hurt" => self.parse_hurt_decl(loc),
@@ -118,6 +115,7 @@ impl Parser {
             "interrupt" => self.parse_interrupt_decl(loc),
             "combat" => self.parse_combat_decl(loc),
             actor => {
+                let keyword_loc = self.current_loc();
                 let second = self.expect_ident()?;
                 if second == "char" {
                     self.parse_character_decl(actor.to_string(), loc)
@@ -128,7 +126,7 @@ impl Parser {
                         message: format!(
                             "unexpected declaration keyword '{second}' after '{actor}'"
                         ),
-                        loc,
+                        loc: keyword_loc,
                     })
                 }
             }
@@ -142,6 +140,7 @@ impl Parser {
     ) -> Result<Declaration, ParserError> {
         let mut level = None;
         let mut awakening = None;
+        let mut awakening_loc = loc.clone();
         let mut talents = None;
         let mut extra_fields = Vec::new();
         let mut keys = BTreeSet::new();
@@ -149,20 +148,18 @@ impl Parser {
         while self.peek() != &TokenKind::Semicolon && self.peek() != &TokenKind::Eof {
             if self.match_token(&TokenKind::Plus) {
                 // +params=[...]
+                let p_loc = self.current_loc();
                 let p = self.expect_ident()?;
                 if p != "params" {
                     return Err(ParserError {
                         message: format!("expected 'params' after '+', got '{p}'"),
-                        loc: self.current_loc(),
+                        loc: p_loc,
                     });
                 }
                 self.expect(&TokenKind::Eq)?;
                 self.expect(&TokenKind::LBracket)?;
                 while self.peek() != &TokenKind::RBracket && self.peek() != &TokenKind::Eof {
-                    let k = self.unique_key(&mut keys)?;
-                    self.expect(&TokenKind::Eq)?;
-                    let v = self.parse_expression()?;
-                    extra_fields.push((k, v));
+                    extra_fields.push(self.field(&mut keys)?);
                     if !self.match_token(&TokenKind::Comma) {
                         break;
                     }
@@ -171,21 +168,27 @@ impl Parser {
                 continue;
             }
 
-            let key = self.unique_key(&mut keys)?;
+            let (key, key_loc) = self.unique_key(&mut keys)?;
             self.expect(&TokenKind::Eq)?;
             match key.as_str() {
                 "lvl" => {
                     level = Some(self.parse_level()?);
                 }
                 "awakening" => {
+                    let start = self.current_loc();
                     awakening = Some(self.parse_awakening()?);
+                    awakening_loc = self.consumed_range(start);
                 }
                 "talent" => {
                     talents = Some(self.parse_talents()?);
                 }
                 _ => {
                     let val = self.parse_expression()?;
-                    extra_fields.push((key, val));
+                    extra_fields.push(Field {
+                        key,
+                        loc: key_loc,
+                        value: val,
+                    });
                 }
             }
         }
@@ -195,6 +198,7 @@ impl Parser {
                 actor,
                 level,
                 awakening,
+                awakening_loc,
                 talents,
                 extra_fields,
             },
@@ -203,10 +207,15 @@ impl Parser {
     }
 
     fn parse_level(&mut self) -> Result<LevelPair, ParserError> {
+        let start = self.current_loc();
         let current = self.expect_integer()?;
         self.expect(&TokenKind::Slash)?;
         let cap = self.expect_integer()?;
-        Ok(LevelPair { current, cap })
+        Ok(LevelPair {
+            current,
+            cap,
+            loc: self.consumed_range(start),
+        })
     }
 
     fn parse_awakening(&mut self) -> Result<AwakeningSelection, ParserError> {
@@ -253,6 +262,7 @@ impl Parser {
         actor: String,
         loc: SourceLocation,
     ) -> Result<Declaration, ParserError> {
+        let add_type_loc = self.current_loc();
         let add_type = self.expect_ident()?;
         match add_type.as_str() {
             "weapon" => {
@@ -260,18 +270,24 @@ impl Parser {
                 let id_loc = self.current_loc();
                 let weapon_id = self.expect_ident()?;
                 let mut refinement = None;
+                let mut refinement_loc = loc.clone();
                 let mut level = None;
                 let mut extra_fields = Vec::new();
                 let mut keys = BTreeSet::from(["weapon".to_string()]);
                 while self.peek() != &TokenKind::Semicolon && self.peek() != &TokenKind::Eof {
-                    let k = self.unique_key(&mut keys)?;
+                    let (k, key_loc) = self.unique_key(&mut keys)?;
                     self.expect(&TokenKind::Eq)?;
                     if k == "refine" {
+                        refinement_loc = self.current_loc();
                         refinement = Some(self.expect_integer()?);
                     } else if k == "lvl" {
                         level = Some(self.parse_level()?);
                     } else {
-                        extra_fields.push((k, self.parse_expression()?));
+                        extra_fields.push(Field {
+                            key: k,
+                            loc: key_loc,
+                            value: self.parse_expression()?,
+                        });
                     }
                 }
                 self.expect(&TokenKind::Semicolon)?;
@@ -281,6 +297,7 @@ impl Parser {
                         weapon_id,
                         id_loc,
                         refinement,
+                        refinement_loc,
                         level,
                         extra_fields,
                     },
@@ -291,16 +308,18 @@ impl Parser {
                 self.expect(&TokenKind::Eq)?;
                 let id_loc = self.current_loc();
                 let cartridge_id = self.expect_ident()?;
+                let count_key_loc = self.current_loc();
                 let count_key = self.expect_ident()?;
                 if count_key != "count" {
                     return Err(ParserError {
                         message: format!(
                             "expected 'count' in cartridge declaration, got '{count_key}'"
                         ),
-                        loc: self.current_loc(),
+                        loc: count_key_loc,
                     });
                 }
                 self.expect(&TokenKind::Eq)?;
+                let count_loc = self.current_loc();
                 let count = self.expect_integer()?;
                 self.expect(&TokenKind::Semicolon)?;
                 Ok(Declaration {
@@ -309,6 +328,7 @@ impl Parser {
                         cartridge_id,
                         id_loc,
                         count,
+                        count_loc,
                     },
                     loc,
                 })
@@ -322,18 +342,16 @@ impl Parser {
             }
             other => Err(ParserError {
                 message: format!("unknown add type '{other}'"),
-                loc,
+                loc: add_type_loc,
             }),
         }
     }
 
-    fn parse_declaration_pairs(&mut self) -> Result<Vec<(String, Expression)>, ParserError> {
+    fn parse_declaration_pairs(&mut self) -> Result<Vec<Field>, ParserError> {
         let mut pairs = Vec::new();
         let mut keys = BTreeSet::new();
         while self.peek() != &TokenKind::Semicolon && self.peek() != &TokenKind::Eof {
-            let k = self.unique_key(&mut keys)?;
-            self.expect(&TokenKind::Eq)?;
-            pairs.push((k, self.parse_expression()?));
+            pairs.push(self.field(&mut keys)?);
         }
         self.expect(&TokenKind::Semicolon)?;
         Ok(pairs)
@@ -348,26 +366,28 @@ impl Parser {
     }
 
     fn parse_active_decl(&mut self, loc: SourceLocation) -> Result<Declaration, ParserError> {
+        let actor_loc = self.current_loc();
         let actor = self.expect_ident()?;
         self.expect(&TokenKind::Semicolon)?;
         Ok(Declaration {
-            kind: DeclarationKind::Active { actor },
+            kind: DeclarationKind::Active { actor, actor_loc },
             loc,
         })
     }
 
     fn parse_hurt_decl(&mut self, loc: SourceLocation) -> Result<Declaration, ParserError> {
+        let every_loc = self.current_loc();
         let every = self.expect_ident()?;
         if every != "every" {
             return Err(ParserError {
                 message: format!("expected 'every' after 'hurt', got '{every}'"),
-                loc: self.current_loc(),
+                loc: every_loc,
             });
         }
         let mut pairs = Vec::new();
         let mut keys = BTreeSet::new();
         while self.peek() != &TokenKind::Semicolon && self.peek() != &TokenKind::Eof {
-            let k = self.unique_key(&mut keys)?;
+            let (k, key_loc) = self.unique_key(&mut keys)?;
             self.expect(&TokenKind::Eq)?;
             let first = self.parse_expression()?;
             let expr = if self.peek() == &TokenKind::Comma {
@@ -375,6 +395,7 @@ impl Parser {
                 let second = self.parse_expression()?;
                 Expression {
                     loc: first.loc.clone(),
+                    range: self.consumed_range(first.range.clone()),
                     kind: ExpressionKind::Range {
                         min: Box::new(first),
                         max: Box::new(second),
@@ -383,7 +404,11 @@ impl Parser {
             } else {
                 first
             };
-            pairs.push((k, expr));
+            pairs.push(Field {
+                key: k,
+                loc: key_loc,
+                value: expr,
+            });
         }
         self.expect(&TokenKind::Semicolon)?;
         Ok(Declaration {
@@ -393,19 +418,22 @@ impl Parser {
     }
 
     fn parse_dummy_decl(&mut self, loc: SourceLocation) -> Result<Declaration, ParserError> {
+        let target_loc = self.current_loc();
         let first = self.expect_ident()?;
-        let (target, kind) = if first.starts_with('t')
+        let (target, kind_loc, kind) = if first.starts_with('t')
             && first.len() > 1
             && first[1..].chars().all(|c| c.is_ascii_digit())
         {
-            (Some(first), self.expect_ident()?)
+            (Some(first), self.current_loc(), self.expect_ident()?)
         } else {
-            (None, first)
+            (None, target_loc.clone(), first)
         };
         let pairs = self.parse_declaration_pairs()?;
         Ok(Declaration {
             kind: DeclarationKind::Dummy {
                 kind,
+                kind_loc,
+                target_loc,
                 target,
                 pairs,
             },
@@ -414,28 +442,43 @@ impl Parser {
     }
 
     fn parse_interrupt_decl(&mut self, loc: SourceLocation) -> Result<Declaration, ParserError> {
+        let actor_loc = self.current_loc();
         let actor = self.expect_ident()?;
         let pairs = self.parse_declaration_pairs()?;
         Ok(Declaration {
-            kind: DeclarationKind::Interrupt { actor, pairs },
+            kind: DeclarationKind::Interrupt {
+                actor,
+                actor_loc,
+                pairs,
+            },
             loc,
         })
     }
 
     fn parse_combat_decl(&mut self, loc: SourceLocation) -> Result<Declaration, ParserError> {
+        let actor_loc = self.current_loc();
         let actor = self.expect_ident()?;
         let pairs = self.parse_declaration_pairs()?;
         Ok(Declaration {
-            kind: DeclarationKind::Combat { actor, pairs },
+            kind: DeclarationKind::Combat {
+                actor,
+                actor_loc,
+                pairs,
+            },
             loc,
         })
     }
 
     fn parse_incoming_decl(&mut self, loc: SourceLocation) -> Result<Declaration, ParserError> {
+        let actor_loc = self.current_loc();
         let actor = self.expect_ident()?;
         let pairs = self.parse_declaration_pairs()?;
         Ok(Declaration {
-            kind: DeclarationKind::Incoming { actor, pairs },
+            kind: DeclarationKind::Incoming {
+                actor,
+                actor_loc,
+                pairs,
+            },
             loc,
         })
     }

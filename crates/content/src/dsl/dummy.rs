@@ -18,6 +18,8 @@ pub(super) fn compile(
 ) -> Result<GameDummyCombatEvent, Diagnostic> {
     let DeclarationKind::Dummy {
         kind,
+        kind_loc,
+        target_loc,
         target,
         pairs,
     } = &declaration.kind
@@ -35,18 +37,19 @@ pub(super) fn compile(
 
     if let Some(t_str) = target {
         let index = super::action_parameters::target_name(t_str, target_count)
-            .map_err(|err| failure(err, &declaration.loc))?;
+            .map_err(|err| failure(err, target_loc))?;
         explicit_target = Some(index);
     }
 
-    for (key, expression) in pairs {
+    for field in pairs {
+        let (key, expression) = (&field.key, &field.value);
         match key.as_str() {
             "at" => {
                 let ts = super::configuration::event_time(expression, constants, evaluator)?;
                 if at.replace(ts).is_some() {
                     return Err(failure(
                         "Duplicate dummy field 'at'.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
             }
@@ -60,26 +63,26 @@ pub(super) fn compile(
                 if explicit_target.replace(target_idx).is_some() {
                     return Err(failure(
                         "Duplicate dummy field 'target'.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
             }
             "actor" => {
                 let parsed_actor = match &expression.kind {
                     crate::dsl::ExpressionKind::Identifier(name) => {
-                        super::configuration::declared_actor(actors, name, &expression.loc)?
+                        super::configuration::declared_actor(actors, name, &expression.range)?
                     }
                     _ => {
                         return Err(failure(
                             "Expected actor identifier.".into(),
-                            &expression.loc,
+                            &expression.range,
                         ));
                     }
                 };
                 if actor_index.replace(parsed_actor).is_some() {
                     return Err(failure(
                         "Duplicate dummy field 'actor'.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
             }
@@ -88,18 +91,18 @@ pub(super) fn compile(
                     .evaluate(expression, constants)
                     .map_err(Diagnostic::from)?;
                 let flag = super::action_parameters::boolean(&val, "in_proximity")
-                    .map_err(|err| failure(err, &expression.loc))?;
+                    .map_err(|err| failure(err, &expression.range))?;
                 if in_proximity.replace(flag).is_some() {
                     return Err(failure(
                         "Duplicate dummy field 'in_proximity'.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
             }
             _ => {
                 return Err(failure(
                     format!("Unsupported dummy field '{key}'."),
-                    &expression.loc,
+                    &field.loc,
                 ));
             }
         }
@@ -143,7 +146,7 @@ pub(super) fn compile(
         }
         _ => Err(failure(
             format!("Unknown dummy combat kind '{kind}'."),
-            &declaration.loc,
+            kind_loc,
         )),
     }
 }

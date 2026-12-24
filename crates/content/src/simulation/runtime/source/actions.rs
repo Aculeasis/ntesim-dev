@@ -43,23 +43,29 @@ pub(super) fn validate_actions(
                             failure(format!("Unknown actor '{actor}'."), &statement.loc)
                         })?;
                     for action in actions {
-                        if let Some((_, expression)) =
-                            action.params.iter().find(|(key, _)| key == "approach")
+                        if let Some(expression) = action
+                            .params
+                            .iter()
+                            .find(|field| field.key == "approach")
+                            .map(|field| &field.value)
                         {
                             crate::characters::source_choices::approach(
                                 &owner.actor.character_id,
                                 &action.action,
                             )
-                            .map_err(|message| failure(message, &expression.loc))?;
+                            .map_err(|message| failure(message, &expression.range))?;
                         }
-                        if let Some((_, expression)) =
-                            action.params.iter().find(|(key, _)| key == "sync")
+                        if let Some(expression) = action
+                            .params
+                            .iter()
+                            .find(|field| field.key == "sync")
+                            .map(|field| &field.value)
                         {
                             let crate::dsl::ExpressionKind::StringLiteral(text) = &expression.kind
                             else {
                                 return Err(failure(
                                     "sync requires a string literal.".into(),
-                                    &expression.loc,
+                                    &expression.range,
                                 ));
                             };
                             crate::dsl::action_parameters::linko_sync(
@@ -68,7 +74,7 @@ pub(super) fn validate_actions(
                                 &action.action,
                                 &Value::Text(text.clone()),
                             )
-                            .map_err(|message| failure(message, &expression.loc))?;
+                            .map_err(|message| failure(message, &expression.range))?;
                         }
                         validate_parry(action, &owner.actor.character_id)?;
                         for name in [action.action.as_str(), "swap"] {
@@ -403,10 +409,15 @@ fn validate_parry(
     action: &crate::dsl::ActionInvocation,
     character: &str,
 ) -> Result<(), Diagnostic> {
-    if let Some((_, expression)) = action.params.iter().find(|(name, _)| name == "parry") {
+    if let Some(expression) = action
+        .params
+        .iter()
+        .find(|field| field.key == "parry")
+        .map(|field| &field.value)
+    {
         crate::characters::parry_inputs::Input::source(&action.action)
             .and_then(|input| crate::characters::parry_inputs::validate(character, input))
-            .map_err(|message| failure(message, &expression.loc))?;
+            .map_err(|message| failure(message, &expression.range))?;
     }
     Ok(())
 }
@@ -541,21 +552,10 @@ fn plunge(params: &[(&str, Value)]) -> Result<GamePlungeInput, String> {
         match *key {
             "target" | "after" | "hold" => {}
             "airtime" if landing.is_none() => {
-                let duration = value.number()?.to_microseconds()?;
-                if duration == 0 {
-                    return Err("plunge airtime must be positive.".into());
-                }
-                landing = Some(duration);
+                landing = Some(crate::dsl::action_parameters::plunge_airtime(value)?);
             }
             "height_bonus%" if height.is_none() => {
-                let (numerator, denominator) = value.number()?.to_safe_ratio()?;
-                if numerator > denominator {
-                    return Err("plunge height_bonus% must be within0..1.".into());
-                }
-                height = Some(crate::formula::Ratio {
-                    numerator,
-                    denominator,
-                });
+                height = Some(crate::dsl::action_parameters::plunge_height(value)?);
             }
             _ => return Err(format!("Unsupported or repeated plunge parameter '{key}'.")),
         }

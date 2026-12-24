@@ -23,7 +23,7 @@ pub(super) fn compile(
     constants: &Bindings,
     evaluator: &mut Evaluator,
 ) -> Result<CompiledIncomingEvent, Diagnostic> {
-    let DeclarationKind::Incoming { actor, pairs } = &declaration.kind else {
+    let DeclarationKind::Incoming { actor, pairs, .. } = &declaration.kind else {
         return Err(failure(
             "Expected incoming declaration.".into(),
             &declaration.loc,
@@ -34,14 +34,15 @@ pub(super) fn compile(
     let mut damage = None;
     let mut source_target = None;
     let mut basis = None;
-    for (key, expression) in pairs {
+    for field in pairs {
+        let (key, expression) = (&field.key, &field.value);
         match key.as_str() {
             "at" => {
                 let ts = super::configuration::event_time(expression, constants, evaluator)?;
                 if at.replace(ts).is_some() {
                     return Err(failure(
                         "Duplicate incoming field 'at'.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
             }
@@ -51,14 +52,14 @@ pub(super) fn compile(
                     .map_err(Diagnostic::from)?;
                 let number = value
                     .number()
-                    .map_err(|error| failure(error, &expression.loc))?;
+                    .map_err(|error| failure(error, &expression.range))?;
                 let val = number
                     .to_safe_integer()
-                    .map_err(|error| failure(error, &expression.loc))?;
+                    .map_err(|error| failure(error, &expression.range))?;
                 if damage.replace(val).is_some() {
                     return Err(failure(
                         "Duplicate incoming field 'damage'.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
             }
@@ -72,7 +73,7 @@ pub(super) fn compile(
                 if source_target.replace(target).is_some() {
                     return Err(failure(
                         "Duplicate incoming field 'source'.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
             }
@@ -88,28 +89,28 @@ pub(super) fn compile(
                         _ => {
                             return Err(failure(
                                 format!("Unsupported incoming basis '{name}'."),
-                                &expression.loc,
+                                &expression.range,
                             ));
                         }
                     },
                     _ => {
                         return Err(failure(
                             "Expected before_defense or externally_mitigated for basis.".into(),
-                            &expression.loc,
+                            &expression.range,
                         ));
                     }
                 };
                 if basis.replace(basis_val).is_some() {
                     return Err(failure(
                         "Duplicate incoming field 'basis'.".into(),
-                        &expression.loc,
+                        &expression.range,
                     ));
                 }
             }
             _ => {
                 return Err(failure(
                     format!("Unsupported incoming field '{key}'."),
-                    &expression.loc,
+                    &field.loc,
                 ));
             }
         }

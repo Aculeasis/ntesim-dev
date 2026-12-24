@@ -127,7 +127,7 @@ fn source_break_validates_unvisited_targets_profiles_and_exact_scalars_with_utf1
         ("if 0 {set target.t2.break_gauge = 0;}", "t2"),
         ("if 0 {set target.t01.break_gauge = 0;}", "t01"),
         ("if 0 {set target.t0.break_gauge = 0;}", "t0"),
-        ("if 0 {set target.t1.break_gauge = -1;}", "-"),
+        ("if 0 {set target.t1.break_gauge = -1;}", "-1"),
         ("if 0 {set target.t1.break_gauge = true;}", "true"),
     ] {
         let text = source(actions);

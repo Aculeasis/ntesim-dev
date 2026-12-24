@@ -10,6 +10,23 @@ impl Parser {
         match self.peek() {
             TokenKind::Ident(name) => {
                 let name = name.clone();
+                if self
+                    .tokens
+                    .get(self.pos + 1)
+                    .is_some_and(|t| t.kind == TokenKind::Eq)
+                {
+                    self.advance();
+                    self.advance(); // consume '='
+                    let value = self.parse_expression()?;
+                    self.expect(&TokenKind::Semicolon)?;
+                    return Ok(Statement {
+                        kind: StatementKind::Assignment {
+                            target: name,
+                            value,
+                        },
+                        loc,
+                    });
+                }
                 match name.as_str() {
                     "set"
                         if self
@@ -61,28 +78,13 @@ impl Parser {
                         })
                     }
                     _ => {
-                        // Could be action_list (e.g. mint attack:5, skill;), assignment, or expression
-                        if let Some(next_tok) = self.tokens.get(self.pos + 1) {
-                            match &next_tok.kind {
-                                TokenKind::Eq => {
-                                    self.advance();
-                                    self.advance(); // consume '='
-                                    let value = self.parse_expression()?;
-                                    self.expect(&TokenKind::Semicolon)?;
-                                    return Ok(Statement {
-                                        kind: StatementKind::Assignment {
-                                            target: name,
-                                            value,
-                                        },
-                                        loc,
-                                    });
-                                }
-                                TokenKind::Ident(_) => {
-                                    self.advance(); // consume actor name
-                                    return self.parse_action_list(name, loc);
-                                }
-                                _ => {}
-                            }
+                        if self
+                            .tokens
+                            .get(self.pos + 1)
+                            .is_some_and(|t| matches!(t.kind, TokenKind::Ident(_)))
+                        {
+                            self.advance();
+                            return self.parse_action_list(name, loc);
                         }
                         let expr = self.parse_expression()?;
                         self.expect(&TokenKind::Semicolon)?;
@@ -115,6 +117,7 @@ impl Parser {
         let destination = match (owner.as_str(), group.as_str(), field.as_str()) {
             ("target", _, "break_gauge") => SetDestination::TargetGauge(Expression {
                 kind: ExpressionKind::Identifier(group),
+                range: group_loc.clone(),
                 loc: group_loc,
             }),
             ("shinku", "res", "menacing_gaze") => SetDestination::MenacingGaze,
@@ -123,7 +126,7 @@ impl Parser {
             _ => {
                 return Err(ParserError {
                     message: format!("Field '{owner}.{group}.{field}' cannot be set."),
-                    loc: owner_loc,
+                    loc: self.consumed_range(owner_loc),
                 });
             }
         };
@@ -149,10 +152,7 @@ impl Parser {
             let mut keys = BTreeSet::new();
             if self.match_token(&TokenKind::LBracket) {
                 while self.peek() != &TokenKind::RBracket && self.peek() != &TokenKind::Eof {
-                    let k = self.unique_key(&mut keys)?;
-                    self.expect(&TokenKind::Eq)?;
-                    let v = self.parse_expression()?;
-                    params.push((k, v));
+                    params.push(self.field(&mut keys)?);
                     if !self.match_token(&TokenKind::Comma) {
                         break;
                     }
@@ -169,6 +169,7 @@ impl Parser {
                     });
                 }
                 Some(Expression {
+                    range: loc.clone(),
                     kind: ExpressionKind::Number {
                         decimal: count.to_string(),
                         unit: None,
@@ -200,12 +201,14 @@ impl Parser {
         is_const: bool,
         loc: SourceLocation,
     ) -> Result<Statement, ParserError> {
+        let name_loc = self.current_loc();
         let name = self.expect_ident()?;
         self.expect(&TokenKind::Eq)?;
         let value = self.parse_expression()?;
         self.expect(&TokenKind::Semicolon)?;
         Ok(Statement {
             kind: StatementKind::Variable {
+                name_loc,
                 name,
                 is_const,
                 value,
@@ -284,11 +287,13 @@ impl Parser {
     }
 
     fn parse_for(&mut self, loc: SourceLocation) -> Result<Statement, ParserError> {
+        let name_loc = self.current_loc();
         let name = self.expect_ident()?;
         if name == "let" {
+            let var_loc = self.current_loc();
             let var_name = self.expect_ident()?;
             if var_name != "in" || self.check(&TokenKind::Eq) {
-                return self.parse_classic_for(var_name, loc);
+                return self.parse_classic_for(var_name, var_loc, loc);
             }
         } else {
             self.expect(&TokenKind::Ident("in".into()))?;
@@ -303,6 +308,7 @@ impl Parser {
         Ok(Statement {
             kind: StatementKind::RangeFor(Box::new(RangeForStatement {
                 var_name: name,
+                var_loc: name_loc,
                 start,
                 end,
                 inclusive,
@@ -315,6 +321,7 @@ impl Parser {
     fn parse_classic_for(
         &mut self,
         var_name: String,
+        var_loc: SourceLocation,
         loc: SourceLocation,
     ) -> Result<Statement, ParserError> {
         self.expect(&TokenKind::Eq)?;
@@ -322,6 +329,7 @@ impl Parser {
         self.expect(&TokenKind::Semicolon)?;
         let condition = self.parse_expression()?;
         self.expect(&TokenKind::Semicolon)?;
+        let update_loc = self.current_loc();
         let update_var = self.expect_ident()?;
         self.expect(&TokenKind::Eq)?;
         let update_expr = self.parse_expression()?;
@@ -332,6 +340,8 @@ impl Parser {
                 init,
                 condition,
                 update_var,
+                update_loc,
+                var_loc,
                 update_expr,
                 body,
             })),

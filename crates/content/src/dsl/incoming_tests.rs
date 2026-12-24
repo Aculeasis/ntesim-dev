@@ -31,11 +31,11 @@ fn incoming_and_dummy_references_report_the_original_index_and_expression_locati
             ("1", "1", "Unknown target 't1'."),
             ("t1", "t1", "Unknown target 't1'."),
             ("4294967296", "4294967296", unknown),
-            ("4294967295+1", "+", unknown),
+            ("4294967295+1", "4294967295+1", unknown),
             ("t4294967296", "t4294967296", unknown),
             ("t00", "t00", "target requires a dummy identifier tN."),
-            ("1/2", "/", "Expected an integer."),
-            ("-1", "-", "Expected a nonnegative safe integer."),
+            ("1/2", "1/2", "Expected an integer."),
+            ("-1", "-1", "Expected a nonnegative safe integer."),
         ] {
             let source = format!("{setup}\n{field}{reference}; active hathor; wait(1);");
             let errors = compile_scenario(&source, CompileLimits::default()).unwrap_err();

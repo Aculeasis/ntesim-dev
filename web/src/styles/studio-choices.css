@@ -82,7 +82,6 @@
   min-width: 0;
   padding: 3px 8px;
   background: #2c2730;
-  min-height: 36px;
 }
 .gear-select span:not(:last-child) {
   white-space: nowrap;
@@ -123,7 +122,6 @@
   .level-stepper {
     grid-template-columns: 36px minmax(0, 1fr) 36px;
   }
-  .gear-select,
   .choice-popover button {
     min-height: 40px;
   }

@@ -22,6 +22,26 @@ const RESISTANCES: [(&str, &str); 7] = [
     ("mental%", "MENTAL"),
 ];
 
+pub(super) fn supported_field(key: &str) -> bool {
+    [
+        "hp",
+        "max_hp",
+        "def",
+        "base_def",
+        "original_atk",
+        "control_immune",
+        "resist%",
+        "boss",
+        "lvl",
+        "break_gauge",
+        "max_break_gauge",
+        "broken_duration",
+        "discord_fraction%",
+    ]
+    .contains(&key)
+        || RESISTANCES.iter().any(|(name, _)| *name == key)
+}
+
 pub fn compile_target(
     declaration: &Declaration,
     target_index: usize,
@@ -39,26 +59,13 @@ pub fn compile_target(
         loc: &declaration.loc,
     };
     let mut values = BTreeMap::new();
-    for (key, expression) in pairs {
-        if ![
-            "hp",
-            "max_hp",
-            "def",
-            "base_def",
-            "original_atk",
-            "control_immune",
-            "resist%",
-            "boss",
-            "lvl",
-            "break_gauge",
-            "max_break_gauge",
-            "broken_duration",
-            "discord_fraction%",
-        ]
-        .contains(&key.as_str())
-            && !RESISTANCES.iter().any(|(name, _)| name == key)
-        {
-            return Err(fields.error(key, format!("Unsupported target field '{key}'.")));
+    for field in pairs {
+        let (key, expression) = (&field.key, &field.value);
+        if !supported_field(key) {
+            return Err(configuration(
+                format!("Unsupported target field '{key}'."),
+                &field.loc,
+            ));
         }
         let value = evaluator
             .evaluate(expression, context)
@@ -74,7 +81,10 @@ pub fn compile_target(
         hp
     };
     if hp == 0 || max_hp < hp {
-        return Err(fields.error("hp", "target requires hp > 0 and max_hp >= hp.".into()));
+        return Err(fields.error(
+            if hp == 0 { "hp" } else { "max_hp" },
+            "target requires hp > 0 and max_hp >= hp.".into(),
+        ));
     }
     let level = if values.contains_key("lvl") {
         u32::try_from(fields.integer(&values, "lvl")?)
@@ -146,7 +156,7 @@ fn configuration(message: String, loc: &SourceLocation) -> Diagnostic {
 }
 
 struct Fields<'a> {
-    pairs: &'a [(String, Expression)],
+    pairs: &'a [Field],
     loc: &'a SourceLocation,
 }
 
@@ -195,8 +205,18 @@ impl Fields<'_> {
                 .map_err(|message| self.error("broken_duration", message))?,
             discord_fraction,
         };
-        crate::simulation::validate_target_break_profile(&profile, target_index)
-            .map_err(|message| self.error("break_gauge", message))?;
+        crate::simulation::validate_target_break_profile(&profile, target_index).map_err(
+            |message| {
+                let key = if profile.broken_duration_us == 0 {
+                    "broken_duration"
+                } else if capacity.numerator == 0 && values.contains_key("max_break_gauge") {
+                    "max_break_gauge"
+                } else {
+                    "break_gauge"
+                };
+                self.error(key, message)
+            },
+        )?;
         Ok(Some(profile))
     }
 
@@ -204,8 +224,8 @@ impl Fields<'_> {
         let loc = self
             .pairs
             .iter()
-            .find(|(name, _)| name == key)
-            .map(|(_, expression)| &expression.loc)
+            .find(|field| field.key == key)
+            .map(|field| &field.value.range)
             .unwrap_or(self.loc);
         configuration(message, loc)
     }

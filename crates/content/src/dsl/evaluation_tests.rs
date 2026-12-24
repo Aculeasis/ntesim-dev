@@ -228,6 +228,7 @@ fn literal_arithmetic_and_evaluation_budgets_are_bounded() {
     for _ in 0..128 {
         nested = Expression {
             loc: nested.loc.clone(),
+            range: nested.range.clone(),
             kind: ExpressionKind::Unary {
                 op: "+".into(),
                 expr: Box::new(nested),

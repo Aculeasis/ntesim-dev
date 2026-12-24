@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { instrument } from "./browser_support.mjs";
+import { assertSelectSize, instrument } from "./browser_support.mjs";
 
 const configKey = "ntesim_config_v3";
 
@@ -550,6 +550,7 @@ async function checkBuildControls(page) {
   const alert = dialog.getByRole("alert");
   const cap = dialog.locator("#build-cap");
   const qte = dialog.locator("#build-qte");
+  await assertSelectSize(dialog.locator("[name=count]"), qte);
   await qte.fill("4");
   await cap.fill("50");
   await stats.click();
@@ -569,7 +570,7 @@ async function checkBuildControls(page) {
     await dialog.locator("#build-level").press("ArrowUp");
   await qte.fill("8");
   const bonus = dialog.locator("[name=crit_damage_bonus]");
-  assert.equal(await bonus.inputValue(), "116");
+  assert.equal(await bonus.inputValue(), "120");
   await bonus.fill("126");
   await dialog.locator("[name=damage_bonus]").fill("");
   await dialog.locator("[name=chaos_bonus]").fill("12,5");
@@ -581,7 +582,7 @@ async function checkBuildControls(page) {
   assert.equal((await stats.boundingBox()).y, tabTop);
   const stat = (name) =>
     dialog.locator(".stat-row").filter({ hasText: name }).locator("td").last();
-  assert.match(await stat("CRIT DMG").textContent(), /↑ 176% \(\+3\.76%\)/);
+  assert.match(await stat("CRIT DMG").textContent(), /↑ 176% \(\+2\.22%\)/);
   assert.match(
     await stat("Universal DMG Bonus").textContent(),
     /↓ 0% \(−9\.09%\)/,
@@ -654,6 +655,7 @@ async function checkDraftWorkflow(page, root) {
   const apply = page.locator("#build-dialog .run-button");
   await zero.click();
   assert.equal(await gender.inputValue(), "male");
+  await assertSelectSize(gender, page.locator("#build-normal"));
   await apply.click();
   assert.equal(await input.inputValue(), script);
   await zero.click();

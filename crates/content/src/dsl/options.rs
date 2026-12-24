@@ -24,6 +24,13 @@ pub enum CriticalPolicy {
 
 use crate::simulation::GameStopPolicy as StopPolicy;
 
+pub(super) fn numeric_option(key: &str) -> bool {
+    matches!(
+        key,
+        "iteration" | "duration" | "input_delay" | "swap_delay" | "seed" | "workers" | "puka"
+    ) || STAMINA_KEYS.contains(&key)
+}
+
 pub(super) fn is_named_policy(key: &str) -> bool {
     matches!(key, "crit" | "stop")
 }
@@ -138,7 +145,7 @@ pub fn compile_options(script: &Script) -> Result<CompiledOptions, Vec<Diagnosti
 
 fn stamina_option<'a>(
     values: &mut std::collections::BTreeMap<&'a str, crate::formula::Ratio>,
-    option: &'a OptionPair,
+    option: &'a Field,
     evaluator: &mut Evaluator,
 ) -> Result<(), Diagnostic> {
     let value = evaluator
@@ -147,7 +154,7 @@ fn stamina_option<'a>(
     let (numerator, denominator) = value
         .number()
         .and_then(|number| number.to_safe_ratio())
-        .map_err(|message| error(message, &option.value.loc))?;
+        .map_err(|message| error(message, &option.value.range))?;
     values.insert(
         &option.key,
         crate::formula::Ratio {
@@ -165,7 +172,12 @@ fn stamina_profile(
     if values.is_empty() {
         return Ok(None);
     }
-    let loc = &script.options[0].loc;
+    let loc = &script
+        .options
+        .iter()
+        .find(|o| STAMINA_KEYS.contains(&o.key.as_str()))
+        .expect("stamina option")
+        .loc;
     if values.len() != STAMINA_KEYS.len() {
         return Err(error("combat stamina requires stamina_capacity, initial_stamina, stamina_use_efficiency% and stamina_recovery_rate".into(), loc));
     }
@@ -175,17 +187,31 @@ fn stamina_profile(
         use_efficiency: values["stamina_use_efficiency%"],
         recovery_rate: values["stamina_recovery_rate"],
     };
-    profile.validate().map_err(|message| error(message, loc))?;
+    profile.validate().map_err(|message| {
+        let key = if profile.capacity.numerator == 0 {
+            "stamina_capacity"
+        } else if profile.use_efficiency.numerator == 0 {
+            "stamina_use_efficiency%"
+        } else {
+            "initial_stamina"
+        };
+        let option = script
+            .options
+            .iter()
+            .find(|o| o.key == key)
+            .expect("complete stamina profile");
+        error(message, &option.value.range)
+    })?;
     Ok(Some(profile))
 }
 
 fn apply_option(
     compiled: &mut CompiledOptions,
-    option: &OptionPair,
+    option: &Field,
     evaluator: &mut Evaluator,
 ) -> Result<(), Diagnostic> {
     let key = option.key.as_str();
-    let fail = |message: String| error(message, &option.value.loc);
+    let fail = |message: String| error(message, &option.value.range);
     if key == "strict" {
         let ExpressionKind::Boolean(strict) = option.value.kind else {
             return Err(fail("strict must be true or false.".into()));
@@ -208,17 +234,7 @@ fn apply_option(
         }
         return Ok(());
     }
-    if ![
-        "iteration",
-        "duration",
-        "input_delay",
-        "swap_delay",
-        "seed",
-        "workers",
-        "puka",
-    ]
-    .contains(&key)
-    {
+    if !numeric_option(key) {
         return Err(error(format!("Unsupported option '{key}'."), &option.loc));
     }
     let value = evaluator

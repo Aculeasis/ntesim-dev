@@ -62,10 +62,10 @@ pub fn compile_response(request: &SourceRequest) -> SourceResponse {
             party,
             diagnostics: Vec::new(),
         },
-        Err(diagnostic) => SourceResponse {
+        Err(diagnostics) => SourceResponse {
             compiled: None,
             party,
-            diagnostics: vec![diagnostic],
+            diagnostics,
         },
     }
 }
@@ -111,7 +111,7 @@ pub fn compile_scenario(
     limits: CompileLimits,
 ) -> Result<CompiledScript, Vec<Diagnostic>> {
     let (script, config) = super::inspection::prepare(source)?;
-    compile(&script, config, limits).map_err(|error| vec![error])
+    compile(&script, config, limits)
 }
 
 pub fn validate_script(source: &str) -> Vec<Diagnostic> {
@@ -121,6 +121,15 @@ pub fn validate_script(source: &str) -> Vec<Diagnostic> {
 }
 
 fn compile(
+    script: &Script,
+    config: CompiledConfiguration,
+    limits: CompileLimits,
+) -> Result<CompiledScript, Vec<Diagnostic>> {
+    validate_crit_rates(&config)?;
+    compile_rotation(script, config, limits).map_err(|error| vec![error])
+}
+
+fn compile_rotation(
     script: &Script,
     config: CompiledConfiguration,
     limits: CompileLimits,
@@ -196,8 +205,8 @@ fn compile(
             .map(|option| OptionRange {
                 name: option.key.clone(),
                 start: option.loc.offset,
-                value_start: option.value_range.offset,
-                end: option.value_range.offset + option.value_range.length,
+                value_start: option.value.range.offset,
+                end: option.value.range.offset + option.value.range.length,
             })
             .collect(),
         options,
@@ -210,6 +219,28 @@ fn compile(
             .collect(),
         live_program,
     })
+}
+
+/// Check the projected party while authored stat expressions are still available.
+/// Keep inspection usable so the player can edit a build that fails this check.
+pub(crate) fn validate_crit_rates(config: &CompiledConfiguration) -> Result<(), Vec<Diagnostic>> {
+    if config.options.crit != CriticalPolicy::Random {
+        return Ok(());
+    }
+    let mut diagnostics = Vec::new();
+    for actor in &config.actors {
+        let rate = actor.actor.static_stats.crit_rate;
+        if let Err(message) = crate::simulation::validate_crit_rate(rate, !config.options.strict) {
+            let loc = actor.crit_rate_loc.as_ref().unwrap_or(&actor.loc);
+            diagnostics.push(failure(format!("{}: {message}", actor.name), loc));
+        }
+    }
+    if diagnostics.is_empty() {
+        Ok(())
+    } else {
+        diagnostics.sort_by_key(|diagnostic| diagnostic.loc.offset);
+        Err(diagnostics)
+    }
 }
 
 /// Configuration-only request shared by scheduled export and live execution.

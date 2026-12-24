@@ -2,7 +2,7 @@ use crate::native::text;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-pub(crate) fn weapon_group_binding(
+pub fn weapon_group_binding(
     tables: &BTreeMap<String, Value>,
     character_id: &str,
     weapon_id: &str,

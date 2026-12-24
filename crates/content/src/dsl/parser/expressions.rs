@@ -8,10 +8,14 @@ impl Parser {
         if self.expression_depth == 0 {
             self.expression_nodes = 0;
         }
+        let start = self.current_loc();
         self.expression_depth += 1;
         let result = self.nested(Self::parse_logical_or);
         self.expression_depth -= 1;
-        result
+        result.map(|mut expression| {
+            expression.range = self.consumed_range(start);
+            expression
+        })
     }
 
     fn parse_logical_or(&mut self) -> Result<Expression, ParserError> {
@@ -21,6 +25,7 @@ impl Parser {
             let loc = self.advance().loc;
             let right = self.parse_logical_and()?;
             left = Expression {
+                range: self.consumed_range(left.range.clone()),
                 kind: ExpressionKind::Binary {
                     op: "||".to_string(),
                     left: Box::new(left),
@@ -39,6 +44,7 @@ impl Parser {
             let loc = self.advance().loc;
             let right = self.parse_equality()?;
             left = Expression {
+                range: self.consumed_range(left.range.clone()),
                 kind: ExpressionKind::Binary {
                     op: "&&".to_string(),
                     left: Box::new(left),
@@ -62,6 +68,7 @@ impl Parser {
             };
             let right = self.parse_comparison()?;
             left = Expression {
+                range: self.consumed_range(left.range.clone()),
                 kind: ExpressionKind::Binary {
                     op: op.to_string(),
                     left: Box::new(left),
@@ -87,6 +94,7 @@ impl Parser {
             };
             let right = self.parse_sum()?;
             left = Expression {
+                range: self.consumed_range(left.range.clone()),
                 kind: ExpressionKind::Binary {
                     op: op.to_string(),
                     left: Box::new(left),
@@ -103,15 +111,14 @@ impl Parser {
         while let TokenKind::Plus | TokenKind::Minus = self.peek() {
             // +params starts a character declaration suffix, not arithmetic.
             if self.peek() == &TokenKind::Plus
-                && matches!(self.tokens.get(self.pos + 1).map(|t| &t.kind), Some(TokenKind::Ident(name)) if name == "params")
-                && self
-                    .tokens
-                    .get(self.pos + 2)
-                    .is_some_and(|t| t.kind == TokenKind::Eq)
-                && self
-                    .tokens
-                    .get(self.pos + 3)
-                    .is_some_and(|t| t.kind == TokenKind::LBracket)
+                && matches!(
+                    self.tokens.get(self.pos + 1).map(|t| &t.kind),
+                    Some(TokenKind::Ident(_))
+                )
+                && matches!(
+                    self.tokens.get(self.pos + 2).map(|t| &t.kind),
+                    Some(TokenKind::Eq | TokenKind::LBracket)
+                )
             {
                 break;
             }
@@ -124,6 +131,7 @@ impl Parser {
             };
             let right = self.parse_product()?;
             left = Expression {
+                range: self.consumed_range(left.range.clone()),
                 kind: ExpressionKind::Binary {
                     op: op.to_string(),
                     left: Box::new(left),
@@ -148,6 +156,7 @@ impl Parser {
             };
             let right = self.parse_unary()?;
             left = Expression {
+                range: self.consumed_range(left.range.clone()),
                 kind: ExpressionKind::Binary {
                     op: op.to_string(),
                     left: Box::new(left),
@@ -174,6 +183,7 @@ impl Parser {
             };
             let expr = self.parse_unary()?;
             return Ok(Expression {
+                range: self.consumed_range(op_tok.loc.clone()),
                 kind: ExpressionKind::Unary {
                     op: op.to_string(),
                     expr: Box::new(expr),
@@ -189,14 +199,17 @@ impl Parser {
         let tok = self.advance();
         match tok.kind {
             TokenKind::Number { decimal, unit, .. } => Ok(Expression {
+                range: tok.loc.clone(),
                 kind: ExpressionKind::Number { decimal, unit },
                 loc: tok.loc,
             }),
             TokenKind::StringLit(s) => Ok(Expression {
+                range: tok.loc.clone(),
                 kind: ExpressionKind::StringLiteral(s),
                 loc: tok.loc,
             }),
             TokenKind::BoolLit(b) => Ok(Expression {
+                range: tok.loc.clone(),
                 kind: ExpressionKind::Boolean(b),
                 loc: tok.loc,
             }),
@@ -211,6 +224,7 @@ impl Parser {
                 let end = &self.tokens[self.pos - 1].loc;
                 loc.length = end.offset + end.length - loc.offset;
                 Ok(Expression {
+                    range: loc.clone(),
                     kind: ExpressionKind::FieldAccess(parts),
                     loc,
                 })
@@ -227,11 +241,13 @@ impl Parser {
                     }
                     self.expect(&TokenKind::RParen)?;
                     Ok(Expression {
+                        range: self.consumed_range(tok.loc.clone()),
                         kind: ExpressionKind::Call { callee: name, args },
                         loc: tok.loc,
                     })
                 } else {
                     Ok(Expression {
+                        range: self.consumed_range(tok.loc.clone()),
                         kind: ExpressionKind::Identifier(name),
                         loc: tok.loc,
                     })

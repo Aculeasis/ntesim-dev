@@ -43,7 +43,7 @@ export function EditorPage({
   const party = c.party ?? lastValid;
   const editor = c.editor;
   const diagnostic = recovery.compilerIssue ?? c.diagnostics[0] ?? recovery.diagnostic;
-  const remaining = c.diagnostics.filter((d) => d !== recovery.compilerIssue);
+  const remaining = c.diagnostics.filter((d) => !recovery.open || d !== recovery.compilerIssue);
   const fold = useRef<HTMLDetailsElement>(null);
   useLayoutEffect(() => {
     if (

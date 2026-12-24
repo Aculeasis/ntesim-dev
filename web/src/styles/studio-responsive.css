@@ -68,6 +68,9 @@
   .editor-toolbar > span {
     display: none;
   }
+  .editor-toolbar select {
+    font-size: 11px;
+  }
   .editor-shell #line-numbers {
     min-width: 31px;
     padding: 12px 5px;

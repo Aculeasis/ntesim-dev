@@ -89,8 +89,21 @@ impl From<ParserError> for DslError {
 /// Parses full NTE script source code into an AST `Script`.
 pub fn parse_nte(source: &str) -> Result<Script, DslError> {
     let mut lexer = Lexer::new(source);
-    let tokens = lexer.tokenize_all()?;
-    let mut parser = Parser::new(tokens);
-    let script = parser.parse_script()?;
-    Ok(script)
+    let mut tokens = Vec::new();
+    if let Err(lexical) = lexer.tokenize_into(&mut tokens) {
+        // Only prefer a syntax error on an earlier real token. A truncated
+        // expression at the lexical error is not a missing delimiter.
+        tokens.push(Token {
+            kind: TokenKind::Eof,
+            loc: lexical.loc.clone(),
+        });
+        if let Err(syntax) = Parser::new(tokens).parse_script()
+            && syntax.loc.offset < lexical.loc.offset
+            && syntax.loc.length > 0
+        {
+            return Err(syntax.into());
+        }
+        return Err(lexical.into());
+    }
+    Ok(Parser::new(tokens).parse_script()?)
 }

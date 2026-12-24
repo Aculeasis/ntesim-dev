@@ -102,10 +102,21 @@ impl PreparedSourceScenario {
     ) -> Result<Self, Vec<Diagnostic>> {
         let (script, config) = crate::dsl::inspection::prepare_with_limits(source, limits)?;
         Self::from_configuration(source, config, source_limits, limits, &script)
-            .map_err(|diagnostic| vec![diagnostic])
     }
 
     pub(crate) fn from_configuration(
+        source: &str,
+        config: CompiledConfiguration,
+        source_limits: CompileLimits,
+        limits: &ExecutionLimits,
+        script: &crate::dsl::Script,
+    ) -> Result<Self, Vec<Diagnostic>> {
+        crate::dsl::compiler::validate_crit_rates(&config)?;
+        Self::prepare_rotation(source, config, source_limits, limits, script)
+            .map_err(|diagnostic| vec![diagnostic])
+    }
+
+    fn prepare_rotation(
         source: &str,
         config: CompiledConfiguration,
         source_limits: CompileLimits,
@@ -667,7 +678,7 @@ impl Trial<'_> {
                 self.fail(Diagnostic {
                     code: self.failure_code.clone(),
                     message,
-                    loc: occurrence.loc.clone(),
+                    loc: occurrence.error_loc().clone(),
                 });
             }
             let completed = self.execution.success && self.execution.execution_completed;
