@@ -2,20 +2,41 @@
 
 Start with [setup](../README.md#getting-started). Use [the runbook](RUNBOOK.md) for CLI commands, integration checks and checkpoint options. Ordinary checks require no game client or private configuration.
 
+## Choosing a workflow
+
+Resume a selected change first. Otherwise choose by the scope of the decision, even for a one-line fix. Use the full workflow whenever its conditions apply.
+
+| What changes? | Workflow | Example |
+| --- | --- | --- |
+| The accepted contract stays the same | [Direct](#direct-workflow) | Restore a known damage coefficient |
+| A settled local rule changes within an existing requirement | [Lightweight OpenSpec](#lightweight-openspec) | Count Studio notifications by category |
+| A new capability or mechanic, an open modeling choice, a contract shared across subsystems or a material change to behavior, architecture or tooling | [Full OpenSpec](#openspec-workflow) | Decide which actor owns a hit or change a report field shared by Rust and Studio |
+
+Use the [wrapper](../tools/openspec.py) for all OpenSpec commands. Run `python tools/openspec.py setup` once to install the pinned CLI in `cache/openspec-cli/` with Node ≥22.12 and npm.
+
 ## Direct workflow
 
-Use this path for audits, documentation, behavior-preserving refactors and local fixes. If existing evidence and the accepted contract settle the intended behavior, fix the implementation and check the affected case directly. Examples include merging duplicate chart labels and correcting a known coefficient. Update the [owner](../openspec/README.md) only if its claims change or need correction. Track material findings separately. Review the diff and run [affected checks](#choosing-checks).
+Use this path for audits, documentation, behavior-preserving refactors and local fixes within the accepted contract. Correct inaccurate guidance at its [source](../openspec/README.md). Track material findings separately. Review the diff and run [affected checks](#choosing-checks).
+
+## Lightweight OpenSpec
+
+Use this path for a settled local rule. Independent edits can touch different capabilities. If several capabilities must agree on a changed contract, or a modeling choice remains open, use [full OpenSpec](#openspec-workflow).
+
+Before editing the [owning requirement](../openspec/README.md), run `python tools/openspec.py view`. For each active change, check its `specs/` directory for a delta covering that requirement. If one exists, [refine the tracked change](#openspec-workflow) so its delta preserves the edit. Unrelated changes can proceed independently.
+
+Update the requirement and affected scenarios in place, preserving unrelated guarantees. Skip planning artifacts and archive. Update the implementation and consumers together, extend tests for uncovered cases and run [affected checks](#choosing-checks).
+
+For a quick check while editing, replace `CAPABILITY` with the owning capability's directory name.
+
+```sh
+python tools/openspec.py validate CAPABILITY --type spec --strict --no-interactive
+```
+
+Before delivery or commit, review the final diff and run `python tools/checkpoint.py run`. For spec edits, checkpoint includes strict validation of all current specs, active changes and archived changes.
 
 ## OpenSpec workflow
 
-Use a tracked change for new capabilities or mechanics, decisions between competing models and material changes to behavior, public contracts, architecture or tooling. The [wrapper](../tools/openspec.py) installs the pinned CLI in `cache/openspec-cli/` with Node ≥22.12 and npm. Use it for all OpenSpec commands.
-
-```sh
-python tools/openspec.py setup
-python tools/openspec.py view
-```
-
-Resume the selected change in `openspec/changes/`. Replace `CHANGE` below with its name.
+For full OpenSpec, use `python tools/openspec.py view` to find the selected change in `openspec/changes/`. Replace `CHANGE` below with its name. For refinements within the same scope, use `$openspec-update-change` to revise the active artifacts and recheck affected tasks before archive.
 
 1. Plan with `$openspec-propose` using the [artifact rules](../openspec/config.yaml). For work without behavioral changes, set `skip_specs: true` in `.openspec.yaml`. For a **plan-only request**, finish with `python tools/openspec.py validate CHANGE --type change --strict --no-interactive`.
 2. When authorized, implement with `$openspec-apply-change`. Update affected consumers and public guidance. Review new, changed and retained scenarios against the implementation and tests. Run [affected checks](#choosing-checks) and mark tasks in `tasks.md` as you verify them.

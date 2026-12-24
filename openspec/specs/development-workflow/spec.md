@@ -2,17 +2,25 @@
 
 ## Purpose
 
-Define when to use [direct maintenance or a tracked change](../../../docs/DEVELOPMENT.md) and how to verify delivery.
+Define how to [choose a workflow](../../../docs/DEVELOPMENT.md#choosing-a-workflow) and verify delivery.
 
 ## Requirements
 
 ### Requirement: Selected resumable change
 
-New capabilities or mechanics, unresolved modeling choices and material changes to behavior, contracts, architecture or tooling SHALL use one selected OpenSpec change with scope, design, applicable deltas and verifiable tasks in `tasks.md`.
+New capabilities or mechanics, unresolved modeling choices, changes to shared contracts across subsystems and material changes to behavior, architecture or tooling SHALL use a tracked OpenSpec change. Keep scope in the proposal, decisions in the design, observable rules in applicable deltas and verifiable tasks in `tasks.md`.
 
 #### Scenario: Resume work
 - **WHEN** an interrupted change resumes
 - **THEN** use `python tools/openspec.py view` for progress and resume unfinished tasks from the saved checklist
+
+#### Scenario: Refine a selected change
+- **WHEN** the expected outcome of a scenario changes within the selected scope before archive
+- **THEN** update that change's delta, affected tasks and tests together and verify the revised outcome
+
+#### Scenario: Small implementation with an open decision
+- **WHEN** a single coefficient depends on an unresolved choice of damage owner
+- **THEN** track the decision and its consequences in a full change
 
 #### Scenario: Audit finding
 - **WHEN** an audit reveals a material change
@@ -26,6 +34,14 @@ Audits, documentation, behavior-preserving refactors and local corrections withi
 - **WHEN** a local calculation disagrees with an unambiguous accepted rule
 - **THEN** correct the calculation and verify the regression directly, leaving accurate documentation intact
 
+### Requirement: Lightweight OpenSpec edits
+
+A settled local change to an existing requirement outside the scope of a tracked change MAY use [lightweight OpenSpec](../../../docs/DEVELOPMENT.md#lightweight-openspec) when no full change is required. Maintainers SHALL update the owning specification and affected scenarios in place, verify coverage against the implementation and run strict validation. This path requires no planning artifacts or archive.
+
+#### Scenario: Count notifications by category
+- **WHEN** Studio should count one warning and two characters above the CRIT cap as two categories under an agreed display rule
+- **THEN** update the existing scenario and check the displayed count in Studio tests
+
 ### Requirement: Single requirement ownership
 
 Each accepted requirement SHALL have one owner in `openspec/specs/`. Link to specialized formats, evidence and user guidance where needed.
@@ -36,7 +52,7 @@ Each accepted requirement SHALL have one owner in `openspec/specs/`. Link to spe
 
 ### Requirement: Verification before completion
 
-Delivery SHALL include affected checks and checkpoint, with strict validation for OpenSpec changes.
+Delivery SHALL include affected checks and checkpoint. Both lightweight spec edits and tracked OpenSpec changes SHALL pass strict validation.
 
 #### Scenario: Tooling and specs only
 - **WHEN** checkpoint selects checks for Python tooling and OpenSpec edits
@@ -44,7 +60,7 @@ Delivery SHALL include affected checks and checkpoint, with strict validation fo
 
 ### Requirement: Complete archive
 
-Completed changes SHALL synchronize deltas and retain completed tasks in the archive.
+Completed tracked changes SHALL synchronize deltas and retain completed tasks in the archive.
 
 #### Scenario: Finish a change
 - **WHEN** all tasks and applicable checks pass and the change is archived

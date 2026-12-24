@@ -17,7 +17,7 @@ rules:
     - Retain applicable assumptions, incomplete-result behavior and exact units.
     - Link to the owning format, user guide or mechanics evidence.
   design:
-    - Identify affected Rust, native, WASM, Worker and UI boundaries as applicable.
+    - Explain decisions and trade-offs at affected Rust, native, WASM, Worker and UI boundaries. Link to the proposal for scope and the deltas for scenarios.
     - Preserve useful rationale. Remove obsolete documents and repair their consumers.
   tasks:
     - Each task names a concrete completion check or delivered artifact.

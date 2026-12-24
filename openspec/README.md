@@ -1,6 +1,6 @@
 # OpenSpec capabilities
 
-Choose [Direct or OpenSpec](../docs/DEVELOPMENT.md#direct-workflow). Find the capability below and read the affected requirement with its scenarios.
+Find the capability below and read the affected requirement with its scenarios. [Choose a workflow](../docs/DEVELOPMENT.md#choosing-a-workflow) based on what changes.
 
 - `spec.md` owns observable guarantees and representative scenarios. Keep numbers that are part of the guarantee; link to the owners of formulas and kit timings.
 - Add a `reference.md` only for material with a separate use, such as a wire format, numerical method or API. Link to it from the requirement. User syntax belongs in the [DSL guide](../docs/NTE_DSL.md).
