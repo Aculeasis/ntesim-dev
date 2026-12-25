@@ -37,6 +37,34 @@ function codecDevSources(): Plugin {
     },
   };
 }
+function enginePreload(): Plugin {
+  const file = path.join(root, 'target/wasm-bindgen/ntesim_wasm_bg.wasm').replaceAll('\\', '/');
+  return {
+    name: 'ntesim-engine-preload',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(_html, context) {
+        return [
+          {
+            tag: 'link',
+            attrs: {
+              rel: 'preload',
+              // Dev imports use Vite's filesystem URL; build rewrites the relative asset.
+              href: context.server
+                ? '/@fs/' + file.replace(/^\//, '')
+                : path.relative(path.join(root, 'web'), file).replaceAll('\\', '/'),
+              as: 'fetch',
+              type: 'application/wasm',
+              crossorigin: '',
+            },
+            injectTo: 'head-prepend',
+          },
+        ];
+      },
+    },
+  };
+}
+
 function languageReference(): Plugin {
   const catalog = path.join(presetDirectory, 'index.json');
   let dev = false;
@@ -173,6 +201,7 @@ export default defineConfig({
   publicDir: 'public',
   plugins: [
     codecDevSources(),
+    enginePreload(),
     studioPresets(),
     languageReference(),
     react({

@@ -2,6 +2,23 @@ import type { EditCard } from './BuildDialog';
 import { useState } from 'react';
 import type { PartyInspection } from '../../domain/contracts/script';
 import { CharacterCard } from './CharacterCard';
+export function TeamCardsPlaceholder() {
+  return (
+    <>
+      {Array.from({ length: 4 }, (_, slot) => (
+        <div key={slot} className="character-card team-card-loading" aria-hidden="true">
+          <div className="character-header">
+            <span className="team-loading-line" />
+          </div>
+          <div className="weapon-card">
+            <span className="team-loading-line" />
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
 export function TeamCards({
   party,
   initialExpanded = false,

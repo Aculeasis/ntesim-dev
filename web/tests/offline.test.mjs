@@ -76,6 +76,16 @@ const wasmUrls = [...stores.get(current).keys()].filter((k) => k.endsWith('.wasm
 assert.equal(wasmUrls.length, 2);
 const engineWasmUrl = wasmUrls.find((url) => url.includes('ntesim_wasm_bg'));
 assert.deepEqual(stores.get(current).get(engineWasmUrl), wasmBytes);
+const html = readFileSync(path.join(root, 'index.html'), 'utf8');
+const enginePreloads = (html.match(/<link\b[^>]*>/g) ?? []).filter((link) =>
+  link.includes('type="application/wasm"'),
+);
+assert.equal(enginePreloads.length, 1);
+const [enginePreload] = enginePreloads;
+assert.match(enginePreload, /\brel="preload"/);
+assert.match(enginePreload, /\bas="fetch"/);
+assert.match(enginePreload, /\bcrossorigin(?:=""|="anonymous")?(?=\s|>)/);
+assert.equal(new URL(enginePreload.match(/\bhref="([^"]+)"/)[1], origin + '/').href, engineWasmUrl);
 assert.ok([...stores.get(current).keys()].some((k) => /worker-.*\.js$/.test(k)));
 // Execute the bundled Worker without Node's require/module globals. Source-only
 // Worker tests cannot detect a CommonJS loader leaking into the browser bundle.

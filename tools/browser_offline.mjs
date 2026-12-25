@@ -171,6 +171,11 @@ export async function verifyDegradedStartup({
     .filter({ hasText: /WebAssembly|wasm|magic word/ })
     .waitFor();
   assert.equal(await brokenPage.locator("#run-btn").isDisabled(), true);
+  assert.equal(await brokenPage.locator(".team-card-loading").count(), 0);
+  assert.equal(
+    await brokenPage.locator("#team-cards").getAttribute("aria-busy"),
+    "false",
+  );
   assert.equal(
     await brokenPage.locator(".build-identity time").getAttribute("datetime"),
     build.build_started_at,

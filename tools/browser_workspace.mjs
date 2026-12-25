@@ -8,6 +8,111 @@ import {
 import { shareLinksAcceptance } from "./browser_share_links.mjs";
 import { contrast, source } from "./browser_support.mjs";
 
+export async function verifyStartup(browser, url, output) {
+  const observations = [];
+  for (const width of [1440, 900, 700, 390]) {
+    const context = await browser.newContext({
+      viewport: { width, height: 1000 },
+      serviceWorkers: "block",
+      reducedMotion: "reduce",
+    });
+    const entry = Promise.withResolvers();
+    const engine = Promise.withResolvers();
+    try {
+      const page = await context.newPage();
+      const errors = [];
+      const requests = [];
+      page.on("pageerror", (error) => errors.push(String(error)));
+      page.on("request", (request) => {
+        if (request.url().includes("ntesim_wasm_bg"))
+          requests.push(request.url());
+      });
+      await page.route("**/assets/index-*.js", async (route) => {
+        await entry.promise;
+        await route.continue();
+      });
+      await page.route("**/*ntesim_wasm_bg*.wasm", async (route) => {
+        await engine.promise;
+        await route.continue();
+      });
+      const preloaded = page.waitForRequest((request) =>
+        request.url().includes("ntesim_wasm_bg"),
+      );
+      await page.goto(url, { waitUntil: "commit" });
+      // The engine must be requested even while the application JS is withheld.
+      await preloaded;
+      entry.resolve();
+      await page.locator("#team-cards[aria-busy='true']").waitFor();
+      assert.equal(await page.locator(".team-card-loading").count(), 4);
+      assert.equal(
+        await page.locator(".team-card-loading :is(button, a, input)").count(),
+        0,
+      );
+      const bounds = () =>
+        page.evaluate(() => {
+          const grid = document
+            .querySelector("#team-cards")
+            .getBoundingClientRect();
+          return {
+            gridTop: grid.top,
+            gridHeight: grid.height,
+            editorTop: document
+              .querySelector(".script-fold")
+              .getBoundingClientRect().top,
+            overflow: document.documentElement.scrollWidth > innerWidth,
+          };
+        });
+      const loading = await bounds();
+      if (width === 1440 || width === 390)
+        await page.screenshot({
+          path: path.join(output, `startup-loading-${width}.png`),
+        });
+      engine.resolve();
+      await page.waitForFunction(
+        () => document.querySelector("#run-btn")?.disabled === false,
+      );
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(resolve)),
+      );
+      const ready = await bounds();
+      assert.ok(loading.gridHeight > 100);
+      assert.ok(
+        Math.abs(ready.gridHeight - loading.gridHeight) <= 1,
+        `Team height changed at ${width}px: ${JSON.stringify({ loading, ready })}`,
+      );
+      assert.ok(
+        Math.abs(ready.editorTop - loading.editorTop) <= 1,
+        `Editor moved at ${width}px: ${JSON.stringify({ loading, ready })}`,
+      );
+      assert.equal(loading.overflow || ready.overflow, false);
+      assert.equal(await page.locator(".team-card-loading").count(), 0);
+      assert.equal(
+        await page.locator("#team-cards").getAttribute("aria-busy"),
+        "false",
+      );
+      const preload = page.locator('link[rel="preload"][as="fetch"]');
+      assert.equal(await preload.count(), 1);
+      assert.equal(await preload.getAttribute("type"), "application/wasm");
+      assert.equal(await preload.getAttribute("crossorigin"), "");
+      assert.deepEqual(requests, [
+        new URL(await preload.getAttribute("href"), url).href,
+      ]);
+      assert.deepEqual(errors, []);
+      observations.push({
+        width,
+        loading,
+        ready,
+        engineRequests: requests.length,
+      });
+    } finally {
+      entry.resolve();
+      engine.resolve();
+      await context.close();
+    }
+  }
+  return observations;
+}
+
 export async function verifyWorkspace({
   page,
   receipt,

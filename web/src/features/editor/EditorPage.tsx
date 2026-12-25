@@ -13,7 +13,7 @@ import type { RefObject } from 'react';
 import { useState, useLayoutEffect, useRef } from 'react';
 import type { ConfigState } from './useConfig';
 import { CodeEditor, type EditorHandle } from './CodeEditor';
-import { TeamCards } from '../team/TeamCards';
+import { TeamCards, TeamCardsPlaceholder } from '../team/TeamCards';
 import { Select } from '../../components/ui/Panel';
 
 import { BuildDialog, type EditCard } from '../team/BuildDialog';
@@ -41,6 +41,7 @@ export function EditorPage({
   }, [c.party]);
   const stale = !c.party && !!lastValid;
   const party = c.party ?? lastValid;
+  const loading = !c.wasmBuildTime && !c.error;
   const editor = c.editor;
   const diagnostic = recovery.compilerIssue ?? c.diagnostics[0] ?? recovery.diagnostic;
   const remaining = c.diagnostics.filter((d) => !recovery.open || d !== recovery.compilerIssue);
@@ -59,9 +60,17 @@ export function EditorPage({
           {tr('Last valid team · Read-only until the script is fixed')}
         </div>
       )}
-      <div data-stale={stale} className="team-grid" id="team-cards" aria-live="polite">
-        {party && (
+      <div
+        data-stale={stale}
+        className="team-grid"
+        id="team-cards"
+        aria-live="polite"
+        aria-busy={loading}
+      >
+        {party ? (
           <TeamCards party={party} onEdit={c.party ? (...args) => setEditing(args) : undefined} />
+        ) : (
+          loading && <TeamCardsPlaceholder />
         )}
       </div>
       {editing && c.party?.actors.includes(editing[0]) && (

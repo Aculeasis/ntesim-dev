@@ -15,6 +15,24 @@
   transition: box-shadow 0.2s;
 }
 
+.team-card-loading {
+  pointer-events: none;
+}
+
+.team-card-loading .character-header {
+  background: var(--surface);
+}
+
+.team-loading-line {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 65%;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--border);
+}
+
 .character-card:hover {
   box-shadow: 0 0 16px #c58ade25;
   border-color: #a082ae;

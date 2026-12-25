@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { clockWorkloads, throughputWorkloads } from "./browser_workloads.mjs";
 import {
+  verifyStartup,
   verifyWorkspace,
   verifyNavigationAndImport,
 } from "./browser_workspace.mjs";
@@ -395,6 +396,10 @@ try {
     });
   else await clockWorkloads({ page, clockBaseline, measure, receipt, save });
   if (!clockOnly) {
+    receipt.startup = await verifyStartup(browser, server.url, output);
+    receipt.checks.push(
+      "HTML engine preload precedes application JS, reuses one request and preserves loading team/editor bounds at 1440/900/700/390px",
+    );
     const { build, workerURL, wasmURL } = await verifyWorkspace({
       page,
       receipt,
