@@ -23,7 +23,7 @@ docs/              Architecture, development and user guides
 docs/mechanics/    Sources, assumptions and independent calculations
 openspec/specs/    Accepted requirements and scenarios
 openspec/changes/  Active changes and their archive
-.agents/skills/    OpenSpec and localization workflows
+.agents/skills/    Project workflows and specialist guidance
 tools/             Build, validation and development commands
 tests/             Repository and tooling tests
 cache/             Local inputs, scratch files and receipts
@@ -36,6 +36,7 @@ target/            Build artifacts
 - Use [Direct](docs/DEVELOPMENT.md#direct-workflow) for maintenance and fixes within an established contract. Track material findings separately and continue independent cleanup.
 - Use [lightweight OpenSpec](docs/DEVELOPMENT.md#lightweight-openspec) for a settled local change to an existing requirement outside any active change. Check pending deltas first. Update the spec and scenarios in place, verify test coverage and validate strictly. Skip planning and archive.
 - Use [full OpenSpec](docs/DEVELOPMENT.md#openspec-workflow) for selected changes, new capabilities or mechanics, unresolved modeling choices, shared contracts across subsystems and material changes to behavior, architecture or tooling. Refine the selected change in place. Use `python tools/openspec.py view` for progress and `tasks.md` as the only checklist. Archive after checks.
+- When adding or completing a playable character's full combat kit, use [ntesim-character-kit](.agents/skills/ntesim-character-kit/SKILL.md) alongside the requested OpenSpec stage.
 
 ## Documentation
 
@@ -59,4 +60,4 @@ Preserve real combat time and causality. Keep event order and RNG deterministic.
 - [Choose focused checks](docs/DEVELOPMENT.md#choosing-checks). Run one validator at a time via `tools/cargo.py`, `tools/web.mjs`, `tools/openspec.py` or `python tools/check.py -- COMMAND ARGS`. Share at most four logical CPUs across children via `tools/cpu_limit.py`. Preserve smaller limits. Only [Pages deployment](docs/BROWSER_DISTRIBUTION.md#github-pages-deployment) and the [WASM regression skill](.agents/skills/ntesim-wasm-regression/SKILL.md) measurement phase may use all available CPUs.
 - Inspect coverage first. Extend Rust mechanics tests. Add integration checks for distinct transport, package, replay or UI risks. Avoid copied suites, quotas and new `tools/verify_*.py` scripts.
 - Delete obsolete docs and fix inbound links. Reuse valid receipts and rerun affected checks after fixes. Review the stable diff and run `python tools/checkpoint.py run` before committing. Report behavior, checks and limits. Publication and deployment require explicit authorization.
-- For explicitly requested subagents use the latest available Luna model with `reasoning_effort="xhigh"`.
+- For [full character kits](.agents/skills/ntesim-character-kit/SKILL.md#independent-review), choose subagent models by task. Otherwise use the latest available Luna model with `reasoning_effort="xhigh"` for explicitly requested subagents.

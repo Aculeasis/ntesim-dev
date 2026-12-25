@@ -20,6 +20,10 @@ For data extracted directly from the client, omit citations and extraction histo
 
 Use current evidence for released characters and equipment. Recency alone cannot resolve conflicting observations. Keep existing input identities and integrity checks for reproducibility. Research requires neither a frozen release date nor archived client packages, per-source hashes or historical replay.
 
+Before implementing a new character, extract the character's data afresh from the current installed client containing the released kit. Older exports can contain prerelease values under the same character ID. Use them only for comparison. Guides and recordings can help interpret behavior but cannot replace the extraction.
+
+When interpreting mechanics, prefer the original Chinese descriptions and tutorials for the same release. Use other languages to cross-check wording or when the Chinese text is unavailable. Translations can lose conditions, timing or distinctions between recipients.
+
 ## Scope and priority
 
 - One shareable [script](../../../docs/NTE_DSL.md) defines builds, options, targets and sequential actions. Support exact expressions, live queries, conditions, loops and typed input flags. Exclude user functions, priority lists and game controls.

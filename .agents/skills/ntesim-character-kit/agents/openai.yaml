@@ -1,0 +1,4 @@
+interface:
+  display_name: "ntesim Character Kit"
+  short_description: "Implement and verify a full ntesim character kit"
+  default_prompt: "Use $ntesim-character-kit to add the full combat kit for the character I name through OpenSpec and verify it in a continuing team rotation."
