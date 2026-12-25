@@ -517,6 +517,119 @@ fn exe_uses_the_two_shader_markers_on_normals_three_and_four() {
     assert!(!spawns.contains(&(attacks[4] + 516_437)));
 }
 
+fn overclock_times(report: &crate::simulation::GameScenarioReport) -> Vec<u64> {
+    report
+        .trace
+        .iter()
+        .filter(|event| event.event_kind == "exe_burst_overclock")
+        .map(|event| event.time_us)
+        .collect()
+}
+
+#[test]
+fn exe_overclock_after_ivory_dream_is_independent_of_declaration_order() {
+    let exe = "exe char lvl=80/80 awakening=0 talent=8;";
+    let iroi = "iroi char lvl=80/80 awakening=0 talent=8 start_energy=100 start_moon=100;";
+    let rotation = |first, second| {
+        let result = run(&format!(
+            "options duration=80 seed=42 crit=fixed;
+            {first} {second}
+            target hp=100000000 def=1080 resist%=0;
+            active iroi;
+            iroi skill[hold=400ms]; wait_until(5); iroi burst; wait_until(9.5); exe swap;
+            wait_until(26);
+            while .iroi.burst.ready == 0 && .time < 64 {{ iroi attack:4; }}
+            iroi burst; wait(1); exe swap; exe attack:5; wait(80);"
+        ));
+        let report = &result.report;
+        assert_eq!(
+            overclock_times(report),
+            [1_500_000, 3_000_000, 23_004_747, 24_504_747]
+        );
+        let hits = report
+            .hit_receipts
+            .iter()
+            .map(|hit| {
+                let is_exe = result.request.actors[hit.actor_index].character_id == exe::ID;
+                (hit.time_us, is_exe, hit.scaling_rate, hit.rounded_damage)
+            })
+            .collect::<Vec<_>>();
+        let exe_damage: u64 = hits.iter().filter(|hit| hit.1).map(|hit| hit.3).sum();
+        assert_eq!(exe_damage, 3_232);
+        hits
+    };
+    assert_eq!(rotation(exe, iroi), rotation(iroi, exe));
+}
+
+#[test]
+fn exe_overclock_counts_distinct_lambs_and_preserves_a_live_lamb_on_reapplication() {
+    // Gun Support and its first AI hit spend the same allowance. Syringe has its own.
+    for (ally, expected) in [
+        ("", vec![1_000_000, 1_500_000]),
+        (
+            "mint char lvl=80/80 awakening=0 talent=8;",
+            vec![1_000_000, 1_500_000, 2_000_000, 4_000_000],
+        ),
+    ] {
+        let result = run(&format!(
+            "options duration=18 crit=fixed;
+            iroi char lvl=80/80 awakening=0 talent=8 start_cycle=100;
+            exe char lvl=80/80 awakening=0 talent=8;
+            {ally}
+            target hp=1000000000 def=0 resist%=0;
+            active iroi;
+            iroi skill[hold=400ms]; wait_until(1); exe swap;
+            wait_until(13); iroi skill[hold=400ms]; wait(18);"
+        ));
+        assert_eq!(overclock_times(&result.report), expected);
+        assert!(
+            result
+                .report
+                .hit_receipts
+                .iter()
+                .any(|hit| hit.time_us == 13_500_000)
+        );
+    }
+}
+
+#[test]
+fn exe_overclock_keeps_underboss_on_skill_playback_and_replaces_it_on_burst() {
+    // End Time Stop early so the replay's Cat hits land before Underboss expires.
+    let result = run("options duration=80 crit=fixed swap_delay=200ms;
+        hotori char lvl=80/80 awakening=0 talent=8;
+        nanally char lvl=80/80 awakening=[1,2] talent=8 start_energy=100;
+        exe char lvl=80/80 awakening=0 talent=8;
+        target hp=1000000000 def=1080 resist%=0.2;
+        interrupt hotori at=29s; active hotori;
+        hotori skill; nanally swap; nanally skill;
+        wait_until(18); nanally burst; nanally attack:3; hotori burst;
+        wait(10); nanally swap;
+        while .nanally.burst.ready == 0 && .time < 65 { nanally attack:5; }
+        nanally burst; nanally attack:5; wait(80);");
+    let report = &result.report;
+    let mut melee = Vec::new();
+    let mut replayed = Vec::new();
+    for hit in &report.hit_receipts {
+        match report
+            .hit_metadata(hit)
+            .unwrap()
+            .packet
+            .damage_effect_id
+            .as_str()
+        {
+            "GE_Player_Nanally_Cat_Melee1_Damage" | "GE_Player_Nanally_Cat_Melee2_Damage" => {
+                melee.push(hit.time_us);
+            }
+            "GE_Player_Nanally_Cat_Skill_Damage" => replayed.push(hit.time_us),
+            _ => {}
+        }
+    }
+    assert_eq!(melee.len(), 4);
+    assert_eq!(replayed.len(), 5);
+    assert!(melee[1] < replayed[0] && replayed[4] < melee[2]);
+    assert_eq!(overclock_times(report), melee);
+}
+
 #[test]
 fn exe_gets_a_fresh_stack_allowance_for_a_replayed_hootie_after_expiry() {
     let result = run("options duration=48 crit=fixed;
@@ -559,6 +672,21 @@ fn exe_gets_a_fresh_stack_allowance_for_a_replayed_hootie_after_expiry() {
     assert_eq!(ensembles[2].cast_instance, ensembles[3].cast_instance);
     assert_ne!(ensembles[0].cast_instance, ensembles[2].cast_instance);
     crate::simulation::tests::assert_native_replay(&result);
+
+    // Only Haniel leaves combat. Exe keeps the two stacks already earned.
+    let mut request = result.request;
+    request.combat_transition_events = [(10_000_000, true), (11_000_000, false)]
+        .map(
+            |(timestamp_us, leaving)| crate::simulation::GameActorCombatTransitionEvent {
+                timestamp_us,
+                actor_index: 1,
+                leaving,
+            },
+        )
+        .into();
+    let report = run_game_scenario_report(&request, &Default::default()).unwrap();
+    assert!(report.execution_completed, "{:?}", report.halt_diagnostic);
+    assert_eq!(overclock_times(&report), overclock_times(&result.report));
 }
 
 #[test]

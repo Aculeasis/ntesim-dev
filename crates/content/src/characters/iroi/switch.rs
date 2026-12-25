@@ -19,7 +19,7 @@ pub(super) fn plan(
     let Ok(iroi_state) = actor.character.iroi() else {
         return Ok(SwitchPlan::Ordinary);
     };
-    let Some(&lamb_type) = iroi_state.regressed_allies.get(&target_actor_index) else {
+    let Some(lamb) = iroi_state.regressed_allies.get(&target_actor_index) else {
         return Ok(SwitchPlan::Ordinary);
     };
     if owner != state.active_actor_index || actor.hp == 0 {
@@ -94,7 +94,7 @@ pub(super) fn plan(
     }
 
     Ok(SwitchPlan::Substitute(Box::new(SheepSupport {
-        lamb_type,
+        lamb_type: lamb.kind,
         is_cosmos,
     })))
 }

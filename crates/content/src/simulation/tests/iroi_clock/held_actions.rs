@@ -463,7 +463,7 @@ fn regressed_ally_parry_requires_both_ivory_revival_and_a_live_charge() {
             assert_eq!(iroi.revive_used_in_dream, before.revive_used_in_dream);
             assert_eq!(iroi.revived_ally, before.revived_ally);
             assert_eq!(iroi.regressed_allies, before.regressed_allies);
-            assert_eq!(iroi.regressed_triggers, before.regressed_triggers);
+            assert_eq!(iroi.lamb_generation, before.lamb_generation);
             assert_eq!(iroi.lamb_cooldowns, before.lamb_cooldowns);
             assert_eq!(execution.queue.into_sorted_vec(), lambs);
             assert_eq!(execution.seq, seq);
@@ -473,7 +473,6 @@ fn regressed_ally_parry_requires_both_ivory_revival_and_a_live_charge() {
             assert!(iroi.revive_used_in_dream);
             assert_eq!(iroi.revived_ally, Some(1));
             assert!(iroi.regressed_allies.is_empty());
-            assert!(iroi.regressed_triggers.is_empty());
             assert!(iroi.lamb_cooldowns.is_empty());
             assert!(
                 lambs

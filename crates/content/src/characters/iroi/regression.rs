@@ -12,6 +12,13 @@ pub(crate) enum LambType {
     Trumpet,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Lamb {
+    pub(super) kind: LambType,
+    generation: u64,
+    trigger: GameCausalTrigger,
+}
+
 fn lamb_packet_type(effect: &str) -> Option<LambType> {
     let row = effect.strip_prefix("GE_Player_Oneiroi_")?;
     let (name, action) = row.split_once('_')?;
@@ -33,19 +40,15 @@ pub(crate) fn summon_instance(
     actor: &crate::simulation::state::ActorRuntime,
     effect: &str,
 ) -> Option<u64> {
-    let lamb = lamb_packet_type(effect)?;
-    let state = actor.character.iroi().ok()?;
-    let (source, _) = state
+    let kind = lamb_packet_type(effect)?;
+    actor
+        .character
+        .iroi()
+        .ok()?
         .regressed_allies
-        .iter()
-        .find(|&(_, kind)| *kind == lamb)?;
-    let trigger = state.regressed_triggers.get(source)?;
-    let generation = match trigger {
-        GameCausalTrigger::Action { command_index } => *command_index,
-        GameCausalTrigger::IncomingDamage { event_index } => *event_index,
-        _ => *source,
-    };
-    Some((generation as u64) * 4 + (*source as u64))
+        .values()
+        .find(|lamb| lamb.kind == kind)
+        .map(|lamb| lamb.generation)
 }
 
 /// Only an installed lamb can continue issuing its autonomous skills on defeat.
@@ -136,8 +139,20 @@ fn install_lamb(
         .filter(|(index, actor)| *index != owner && actor.slot < request.actors[ally].slot)
         .count();
     let lamb = lamb_type_for_slot(order);
-    state.regressed_allies.insert(ally, lamb);
-    state.regressed_triggers.insert(ally, trigger);
+    // A revived ally can return under a different kind of causal trigger.
+    // Allocate once per installation across all of this Iroi's lambs.
+    state.lamb_generation = state
+        .lamb_generation
+        .checked_add(1)
+        .ok_or("Iroi lamb generation overflow")?;
+    state.regressed_allies.insert(
+        ally,
+        Lamb {
+            kind: lamb,
+            generation: state.lamb_generation,
+            trigger,
+        },
+    );
     if state.revived_ally == Some(ally) {
         state.revived_ally = None;
     }
@@ -226,9 +241,9 @@ pub(crate) fn on_lamb_ai_tick(
     skill_number: u8,
 ) -> Result<(), String> {
     let state = ctx.state.actors[owner].character.iroi()?;
-    if !state.regressed_allies.contains_key(&ally_index) {
+    let Some(lamb) = state.regressed_allies.get(&ally_index) else {
         return Ok(());
-    }
+    };
     if !ctx.state.targets.iter().any(|t| t.hp_current > 0) {
         return Ok(());
     }
@@ -255,11 +270,6 @@ pub(crate) fn on_lamb_ai_tick(
         effect,
         index,
     )?;
-    let trigger = state
-        .regressed_triggers
-        .get(&ally_index)
-        .copied()
-        .ok_or("Iroi Regression lamb has no causal trigger")?;
     let command_key = ctx.state.origins.register(
         ctx.request,
         crate::simulation::GameAutonomousEventReceipt {
@@ -267,7 +277,7 @@ pub(crate) fn on_lamb_ai_tick(
             active_actor_index: ctx.state.active_actor_index,
             ability_id: "GA_Oneiroi_Skill".into(),
             time_us: now,
-            trigger,
+            trigger: lamb.trigger,
             recipient_healing: None,
         },
     )?;
@@ -341,7 +351,6 @@ pub(crate) fn revive_regression(
     iroi.revive_used_in_dream = true;
     iroi.revived_ally = Some(target_ally_index);
     iroi.regressed_allies.remove(&target_ally_index);
-    iroi.regressed_triggers.remove(&target_ally_index);
     iroi.lamb_cooldowns.remove(&(target_ally_index, 1));
     iroi.lamb_cooldowns.remove(&(target_ally_index, 2));
     // Dead owners normally keep their unavailable-hit receipts at delivery.

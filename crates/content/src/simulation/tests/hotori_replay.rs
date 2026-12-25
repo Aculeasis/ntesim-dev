@@ -740,6 +740,7 @@ fn hotori_replayed_blackbird_skill_rearms_the_controller_and_grants_malice() {
         "options duration=80 crit=fixed;
         hotori char lvl=80/80 awakening=0 talent=8;
         blackbird char lvl=80/80 awakening=0 talent=8;
+        exe char lvl=80/80 awakening=0 talent=8;
         mint char lvl=80/80 awakening=0 talent=8;
         target hp=1000000000 def=0 resist%=0; active hotori; hotori skill; wait_until(2);
         blackbird swap; blackbird skill; wait_until(5); mint swap;
@@ -759,6 +760,13 @@ fn hotori_replayed_blackbird_skill_rearms_the_controller_and_grants_malice() {
         }
     }
     assert_eq!(birds, [5, 3]);
+    let mut stacks = [0; 2];
+    for event in &report.trace {
+        if event.event_kind == "exe_burst_overclock" {
+            stacks[usize::from(event.time_us > 26_000_000)] += 1;
+        }
+    }
+    assert_eq!(stacks, [2, 2]);
     let ntesim_core::kernel::state::ResourcePoolSummary::Exact(malice) =
         &report.final_actor_states[1].fractional_resources["blackbird.malice"]
     else {

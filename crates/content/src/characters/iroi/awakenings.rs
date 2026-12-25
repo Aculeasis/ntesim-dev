@@ -20,9 +20,8 @@ pub(crate) struct State {
     pub(crate) revive_used_in_dream: bool,
     pub(crate) revived_ally: Option<usize>,
     pub(crate) off_field_since_world_us: Option<u64>,
-    pub(crate) regressed_allies: std::collections::BTreeMap<usize, super::regression::LambType>,
-    pub(crate) regressed_triggers:
-        std::collections::BTreeMap<usize, crate::simulation::GameCausalTrigger>,
+    pub(crate) regressed_allies: std::collections::BTreeMap<usize, super::regression::Lamb>,
+    pub(crate) lamb_generation: u64,
     pub(crate) moon_packets: std::collections::BTreeSet<String>,
     pub(crate) lamb_cooldowns: std::collections::BTreeMap<(usize, u8), u64>,
     pub(crate) bud_copy_ids: std::collections::VecDeque<u64>,

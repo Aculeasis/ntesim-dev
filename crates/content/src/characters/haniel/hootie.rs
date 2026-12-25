@@ -302,15 +302,15 @@ pub(crate) fn on_defeat(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(
     )?;
     cancel_expiry(ctx, owner);
     let state = ctx.state.actors[owner].character.haniel_mut()?;
-    let plot_cap = state.plot_cap;
-    let membership = state.membership.take();
-    let clock = state.clock.take();
-    let out_of_combat = state.out_of_combat;
-    *state = Default::default();
-    state.plot_cap = plot_cap;
-    state.membership = membership;
-    state.clock = clock;
-    state.out_of_combat = out_of_combat;
+    *state = super::skill::State {
+        plot_cap: state.plot_cap,
+        membership: state.membership.take(),
+        clock: state.clock.take(),
+        out_of_combat: state.out_of_combat,
+        // Exe can retain stacks from this Hootie after Haniel loses it.
+        hootie_generation: state.hootie_generation,
+        ..Default::default()
+    };
     for id in [
         "haniel.hootie_team_atk",
         "haniel.paranormal_ace_team_atk",
