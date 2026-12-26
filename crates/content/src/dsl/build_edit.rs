@@ -60,6 +60,13 @@ pub struct Build {
     additive_stats: BTreeMap<String, Ratio>,
 }
 
+impl Build {
+    fn purchases(&self) -> [u32; 4] {
+        let [normal, skill, ultimate] = self.talent_levels;
+        [normal, skill, ultimate, self.purchased_qte_level]
+    }
+}
+
 impl From<&ActorInspection> for Build {
     fn from(a: &ActorInspection) -> Self {
         Self {
@@ -122,6 +129,13 @@ fn token_ranges<'a>(source: &'a str, tokens: &'a [Token]) -> impl Iterator<Item 
         })
 }
 
+fn expression_text(source: &str, tokens: &[Token]) -> String {
+    token_ranges(source, tokens)
+        .map(|r| &source[r])
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 // A standalone '=' always starts a field value. '==' in an expression is a separate token.
 fn stat_values<'a>(
     line: &'a [Token],
@@ -147,6 +161,46 @@ fn stat_values<'a>(
 }
 
 impl Changes<'_> {
+    fn talents(
+        &mut self,
+        character: &[Token],
+        expressions: &[&[Token]],
+        old: [u32; 4],
+        new: [u32; 4],
+    ) {
+        let value = if new == [new[0]; 4] {
+            // Restore a shared formula when the untouched purchases agree on one.
+            let mut retained = expressions
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| old[*i] == new[*i])
+                .map(|(_, tokens)| expression_text(self.source, tokens));
+            retained
+                .next()
+                .filter(|first| retained.all(|text| text == *first))
+                .unwrap_or_else(|| new[0].to_string())
+        } else if let [shared] = expressions {
+            let original = expression_text(self.source, shared);
+            [0, 1, 2, 3]
+                .map(|i| {
+                    if new[i] == old[i] {
+                        original.clone()
+                    } else {
+                        new[i].to_string()
+                    }
+                })
+                .join(",")
+        } else {
+            for (i, tokens) in expressions.iter().enumerate() {
+                if new[i] != old[i] {
+                    self.replace(tokens, new[i].to_string());
+                }
+            }
+            return;
+        };
+        self.field(character, "talent", Some(value));
+    }
+
     fn replace(&mut self, tokens: &[Token], mut value: String) {
         for range in token_ranges(self.source, tokens) {
             self.edits
@@ -293,18 +347,6 @@ pub fn edit(source: &str, build: &Build) -> Result<String, Vec<Diagnostic>> {
             Some(serde_json::json!(build.awakening).to_string()),
         );
     }
-    if before.talent_levels != build.talent_levels
-        || before.purchased_qte_level != build.purchased_qte_level
-    {
-        let [normal, skill, ultimate] = build.talent_levels;
-        let support = build.purchased_qte_level;
-        let value = if build.talent_levels == [support; 3] {
-            support.to_string()
-        } else {
-            format!("{normal},{skill},{ultimate},{support}")
-        };
-        changes.field(character, "talent", Some(value));
-    }
     let mut weapon = None;
     let mut cartridge = None;
     let mut stats = Vec::new();
@@ -312,6 +354,23 @@ pub fn edit(source: &str, build: &Build) -> Result<String, Vec<Diagnostic>> {
     let mut stats_anchor = 0;
     for d in &script.declarations {
         match &d.kind {
+            DeclarationKind::Character {
+                actor: owner,
+                talents: Some(talents),
+                ..
+            } if owner == &actor.name && before.purchases() != build.purchases() => {
+                let values: Vec<_> = talents
+                    .expressions()
+                    .iter()
+                    .map(|expr| {
+                        let start = expr.range.offset;
+                        let end = start + expr.range.length;
+                        &tokens[boundaries.partition_point(|&at| at < start)
+                            ..boundaries.partition_point(|&at| at < end)]
+                    })
+                    .collect();
+                changes.talents(character, &values, before.purchases(), build.purchases());
+            }
             DeclarationKind::Weapon { actor: owner, .. } if owner == &actor.name => {
                 weapon = Some(declaration(d.loc.offset))
             }
@@ -329,10 +388,7 @@ pub fn edit(source: &str, build: &Build) -> Result<String, Vec<Diagnostic>> {
                             // A referenced constant may be declared between stat rows.
                             stats_anchor = stats.len();
                         }
-                        let text = token_ranges(source, value)
-                            .map(|r| &source[r])
-                            .collect::<Vec<_>>()
-                            .join(" ");
+                        let text = expression_text(source, value);
                         expressions.entry(key).or_default().push(text);
                     }
                 }

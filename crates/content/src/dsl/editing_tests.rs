@@ -172,6 +172,42 @@ fn build_edit_keeps_unchanged_stat_expressions_when_merging_additions() {
 }
 
 #[test]
+fn build_edit_keeps_unedited_talent_expressions_live() {
+    let source = "# 😀\r\noptions duration=30; const base=8;
+        nanally char lvl=80/80 awakening=[] talent=base;
+        target hp=1000000000 lvl=80 resist%=0.2; active nanally; while 1 { nanally attack; }";
+    let edit = |s: &str, skill: u32| {
+        let build = serde_json::from_value(json!({
+            "slot":0, "level":80, "max_level":80, "awakening":[], "additive_stats":{},
+            "talent_levels":[8,skill,8], "purchased_qte_level":8
+        }))
+        .unwrap();
+        build_edit::edit(s, &build).unwrap()
+    };
+    let expanded = edit(source, 9);
+    assert_eq!(
+        expanded,
+        source.replace("talent=base", "talent=base,9,base,base")
+    );
+    assert_eq!(edit(&expanded, 8), source);
+
+    for (field, support) in [
+        ("base + # keep this comment\n 0", 7),
+        ("(base + 0),8,base # keep this comment\n,8", 8),
+    ] {
+        let edited = edit(
+            &source.replace("talent=base", &format!("talent={field}")),
+            9,
+        );
+        assert_eq!(edited.matches("# keep this comment").count(), 1);
+        let (_, config) = inspection::prepare(&edited.replace("base=8", "base=7")).unwrap();
+        let party = inspection::PartyInspection::from_configuration(&config);
+        assert_eq!(party.actors[0].talent_levels, [7, 9, 7]);
+        assert_eq!(party.actors[0].purchased_qte_level, support);
+    }
+}
+
+#[test]
 fn build_edit_preserves_unrelated_source_and_verifies_gear() {
     let source = "# 😀\r\noptions duration=5;\r\nnanally char lvl=80/80 awakening=0 talent=8 +params=[start_energy=0]; # character note\r\nnanally add stats atk=100;\r\ntarget hp=1000000 def=0 resist%=0; active nanally; while 1 { nanally attack; }";
     let mut build = json!({"slot":0,"additive_stats":{"atk":"100/1"},"level":80,"max_level":80,"awakening":[1,3],"talent_levels":[7,8,8],"purchased_qte_level":6,"weapon":{"id":"weapon:fork_tigertally","refinement":1,"level":80,"max_level":80},"set":{"id":"set:Suit5","count":2}});
