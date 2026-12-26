@@ -6,6 +6,7 @@ export function NumberInput({
   name,
   value,
   focus = false,
+  hidden = false,
   max = 10,
   cap = false,
   onChange,
@@ -15,10 +16,12 @@ export function NumberInput({
   value: number | string;
   onChange?: (text: string) => void;
   focus?: boolean;
+  hidden?: boolean;
   max?: number;
   cap?: boolean;
 }) {
   const [local, setLocal] = useState(String(value));
+  if (hidden) return null;
   const text = onChange ? String(value) : local;
   const update = onChange ?? setLocal;
   const min = cap ? 20 : 1;
@@ -78,15 +81,18 @@ export function LevelFields({
   onEdit,
   weapon = false,
   focus = false,
+  hidden = false,
 }: {
   level: number;
   cap: number;
   onEdit: () => void;
   weapon?: boolean;
   focus?: boolean;
+  hidden?: boolean;
 }) {
   const [current, setLevel] = useState(String(level));
   const [limit, setLimit] = useState(String(cap));
+  if (hidden) return null;
   const validCap = (value: string) => Number(value) >= 20 && Number(value) % 10 === 0;
   return (
     <>

@@ -481,6 +481,7 @@ export async function shareLinksAcceptance(browser, base, root) {
     await waitForSource("# experimental draft");
     await checkTeamPreviews(to);
     await checkDraftWorkflow(to, root);
+    await checkGearDraft(to, root);
   } finally {
     await recipient.close();
     await sender.close();
@@ -723,6 +724,44 @@ async function checkBuildControls(page) {
     0,
   );
   await menu.locator('[data-rank="B"] button img').first().click();
+}
+
+async function checkGearDraft(page, root) {
+  const script = fs
+    .readFileSync(path.join(root, "presets/studio/chiz-charge.nte"), "utf8")
+    .replace(/\r\n?/g, "\n");
+  const input = page.locator("#script-input");
+  await input.fill(script);
+  await page.getByRole("button", { name: "Edit Chiz weapon" }).click();
+  const dialog = page.locator("#build-dialog");
+  await dialog.locator("[name=fons]").fill("250000");
+  await dialog.locator("[name=refine]").fill("2");
+  await dialog.locator("#build-weaponCap").press("ArrowDown");
+  await dialog.locator("[name=count]").selectOption("2");
+  const menu = page.locator(".gear-options");
+  const pickers = dialog.locator(".gear-select");
+  const restore = [];
+  for (const picker of [pickers.first(), pickers.last()]) {
+    await picker.click();
+    restore.push(
+      await menu.locator("[aria-pressed=true]").getAttribute("data-id"),
+    );
+    await menu.locator('[data-id=""]').click();
+  }
+  await dialog.getByRole("button", { name: "Stats", exact: true }).click();
+  await dialog.getByRole("button", { name: "Edit build" }).click();
+  assert.equal(await input.inputValue(), script);
+  for (const [i, id] of restore.entries()) {
+    await pickers.nth(i).click();
+    await menu.locator(`[data-id="${id}"]`).click();
+  }
+  await dialog.locator(".run-button").click();
+  const updated = await input.inputValue();
+  assert.match(
+    updated,
+    /chiz add weapon=fork_mamen refine=2 fons=250000 lvl=70\/70;/,
+  );
+  assert.match(updated, /chiz add cartridge=lostradiance count=2;/);
 }
 
 async function checkDraftWorkflow(page, root) {

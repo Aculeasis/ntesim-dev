@@ -206,35 +206,32 @@ export function BuildDialog({
             }}
             focus={field === 'weapon'}
           />
-          {weapon && (
-            <>
-              <NumberInput
-                max={5}
-                name="refine"
-                label={tr('Refinement')}
-                value={a.weapon?.refinement ?? 1}
-              />
-              <LevelFields
-                weapon
-                onEdit={clearError}
-                level={a.weapon?.level ?? 80}
-                cap={a.weapon?.max_level ?? 80}
-              />
-              {cat && (
-                <label className="gear-field">
-                  {tr('Fons')}
-                  <input
-                    type="number"
-                    name="fons"
-                    min={0}
-                    step={1}
-                    defaultValue={a.weapon?.fons}
-                    placeholder={tr('Unspecified')}
-                  />
-                </label>
-              )}
-            </>
-          )}
+          <NumberInput
+            hidden={!weapon}
+            max={5}
+            name="refine"
+            label={tr('Refinement')}
+            value={a.weapon?.refinement ?? 1}
+          />
+          <LevelFields
+            weapon
+            hidden={!weapon}
+            onEdit={clearError}
+            level={a.weapon?.level ?? 80}
+            cap={a.weapon?.max_level ?? 80}
+          />
+          <label className="gear-field" hidden={!cat}>
+            {tr('Fons')}
+            <input
+              type="number"
+              name="fons"
+              disabled={!cat}
+              min={0}
+              step={1}
+              defaultValue={a.weapon?.fons}
+              placeholder={tr('Unspecified')}
+            />
+          </label>
         </div>
         <div className="build-fields build-gear">
           <GearPicker
@@ -246,24 +243,23 @@ export function BuildDialog({
             }}
             focus={field === 'set'}
           />
-          {set && (
-            <label>
-              {tr('Pieces')}
-              <select
-                name="count"
-                required
-                defaultValue={a.set && ![2, 4].includes(a.set.count) ? '' : (a.set?.count ?? 4)}
-              >
-                {a.set && ![2, 4].includes(a.set.count) && (
-                  <option value="" disabled>
-                    {tr('Choose')}
-                  </option>
-                )}
-                <option value="2">2</option>
-                <option value="4">4</option>
-              </select>
-            </label>
-          )}
+          <label hidden={!set}>
+            {tr('Pieces')}
+            <select
+              name="count"
+              disabled={!set}
+              required
+              defaultValue={a.set && ![2, 4].includes(a.set.count) ? '' : (a.set?.count ?? 4)}
+            >
+              {a.set && ![2, 4].includes(a.set.count) && (
+                <option value="" disabled>
+                  {tr('Choose')}
+                </option>
+              )}
+              <option value="2">2</option>
+              <option value="4">4</option>
+            </select>
+          </label>
         </div>
         <AddedStats values={a.additive_stats} />
       </form>
