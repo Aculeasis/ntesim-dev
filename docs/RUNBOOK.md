@@ -103,7 +103,9 @@ target/debug/ntesim flatten-script presets/studio/shinku-elyms.nte --compact --r
 
 Each row covers one character visit. `N3` means three Normal presses,
 `E` a Skill and `Q` an Ultimate. `(E N)×4` repeats the pair four times.
-Parameters and waits remain visible. A delay before `swap` applies to the
+Parameters and waits remain visible. A `.time` marker preserves ordinary
+action completion before the next input. Use `.time;` at that point when
+copying the rotation into a script. A delay before `swap` applies to the
 switch and can come from timing alignment during export.
 
 By default the first switch that recurs at the same source location starts

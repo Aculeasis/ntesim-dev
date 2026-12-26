@@ -94,6 +94,7 @@ fn flatten_keeps_an_observation_when_the_next_button_opens_after_completion() {
         assert!(flat.verification.success);
         assert!(flat.source.contains("hotori skill;"));
         assert!(!flat.source.contains("let ready"));
+        assert!(flat.compact(None).unwrap().contains("N2 .time E"));
     }
 }
 

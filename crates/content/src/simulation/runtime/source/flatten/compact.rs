@@ -55,6 +55,10 @@ fn visit(steps: &[Step]) -> String {
     let mut tokens = Vec::new();
     let mut buttons = Vec::new();
     for step in steps {
+        if step.observe_completion {
+            flush_buttons(&mut buttons, &mut tokens);
+            tokens.push(".time".to_owned());
+        }
         if step.delay_us != 0 {
             flush_buttons(&mut buttons, &mut tokens);
             tokens.push(format!("delay({})", readable_time(step.delay_us)));
@@ -70,7 +74,12 @@ fn visit(steps: &[Step]) -> String {
                 buttons.push(key);
                 continue;
             }
-            if key == "swap" && params.is_empty() && steps.len() > 1 && step.delay_us == 0 {
+            if key == "swap"
+                && params.is_empty()
+                && steps.len() > 1
+                && step.delay_us == 0
+                && !step.observe_completion
+            {
                 continue;
             }
             flush_buttons(&mut buttons, &mut tokens);
