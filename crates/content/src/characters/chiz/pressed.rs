@@ -57,10 +57,7 @@ impl State {
             crate::simulation::timer_state::future(ready, from, delta)?;
         }
         for action in self.actions.values_mut() {
-            action
-                .tracker
-                .add_freeze(owner, from, delta)
-                .map_err(|error| error.to_string())?;
+            action.freeze(owner, from, delta)?;
         }
         Ok(())
     }
@@ -81,6 +78,18 @@ struct Action {
     coin_group: String,
     hold: Option<held::Hold>,
     loop_coins: BTreeMap<String, ExactFraction>,
+}
+
+impl Action {
+    fn freeze(&mut self, owner: usize, from: u64, delta: u64) -> Result<(), String> {
+        self.tracker
+            .add_freeze(owner, from, delta)
+            .map_err(|error| error.to_string())?;
+        if let Some(hold) = &mut self.hold {
+            hold.freeze_pending_release(from, delta)?;
+        }
+        Ok(())
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -891,10 +900,7 @@ impl FiniteClock {
             crate::simulation::timer_state::future(ready, from, delta)?;
         }
         for action in self.actions.values_mut() {
-            action
-                .tracker
-                .add_freeze(owner, from, delta)
-                .map_err(|error| error.to_string())?;
+            action.freeze(owner, from, delta)?;
         }
         Ok(())
     }

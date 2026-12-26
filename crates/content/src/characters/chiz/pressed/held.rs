@@ -36,6 +36,16 @@ pub(super) struct Hold {
     switch_ready: Option<u64>,
 }
 
+impl Hold {
+    pub(super) fn freeze_pending_release(&mut self, from: u64, delta: u64) -> Result<(), String> {
+        // Once the loop starts, its queued ticks and end already own the release clock.
+        if !self.finished && self.cost.is_none() {
+            crate::simulation::timer_state::future(&mut self.release_at, from, delta)?;
+        }
+        Ok(())
+    }
+}
+
 /// The committed afterimage owns Half/Loop clocks after the initial avatar
 /// segment. Those clocks must not extend that segment's switch recovery.
 pub(crate) fn switch_recovery(
