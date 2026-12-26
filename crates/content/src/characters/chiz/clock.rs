@@ -392,6 +392,7 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
         data: GameEventData::Content(crate::callbacks::ContentEvent::Chiz(
             super::events::Event::HitPause {
                 owner: ctx.actor_index,
+                command: ctx.command_index,
                 duration_us,
                 rate,
             },

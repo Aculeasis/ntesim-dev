@@ -391,10 +391,11 @@ pub(super) fn admit_ability(
     // A timestamped Ultimate can cut the animation. All state, cost and
     // cooldown checks still run before committing the replacement cast.
     use crate::registry::traits::UltimateInterrupt;
-    let interrupt = if request.uses_source_timing()
+    let authored_ultimate = request.uses_source_timing()
         && !research_packet
         && origin == AdmissionOrigin::Authored
-        && metadata.action.primary_slot == Some(super::metadata::PrimaryActionSlot::Ultimate)
+        && metadata.action.primary_slot == Some(super::metadata::PrimaryActionSlot::Ultimate);
+    let interrupt = if authored_ultimate
         && actor.interruptible_cast
         && let Some(kit) = actor.character.kit()
     {
@@ -489,6 +490,9 @@ pub(super) fn admit_ability(
             || crate::registry::preserves_cooldown(config, &cmd.ability_id, &cmd.damage_effect_id),
     )?;
 
+    if authored_ultimate {
+        queue.inherit_hit_pauses(cmd.actor_idx, command_index, cancel_domain);
+    }
     if let Some(domain) = cancel_domain {
         let kit = actor.character.kit();
         queue.interrupt_cast(domain, |effect, remaining| {

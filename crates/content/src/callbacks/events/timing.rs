@@ -112,7 +112,19 @@ impl ContentEvent {
     pub(crate) fn requires_followup_wait(&self) -> bool {
         match self {
             Self::MintClock(marker) => marker.requires_followup_wait(),
+            Self::Chiz(crate::characters::chiz::events::Event::HitPause { .. }) => false,
             _ => true,
+        }
+    }
+
+    /// A landed Normal's pending slowdown follows the avatar, even across a
+    /// Jump. A Chiz Skill can instead belong to a separate, continuing image.
+    pub(crate) fn carries_hit_pause(&self, replacing_cast: bool) -> bool {
+        use crate::characters::chiz::events::Event as ChizEvent;
+        match self {
+            Self::BaicangHitstop { .. } | Self::Chiz(ChizEvent::HitPause { .. }) => true,
+            Self::Chiz(ChizEvent::PressPause { .. }) => replacing_cast,
+            _ => false,
         }
     }
 

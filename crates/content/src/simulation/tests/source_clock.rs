@@ -471,6 +471,64 @@ fn cinematic_release_inherits_the_same_local_delay_as_the_first_burst_contact() 
 }
 
 #[test]
+fn burst_keeps_the_pending_pause_of_a_hit_that_already_landed() {
+    // The input falls between a successful hit and the onset of its slowdown.
+    // A Jump can also release the Normal before the Burst starts.
+    for (owner, opener, event, onset, duration) in [
+        (
+            "baicang",
+            "attack:3, burst[after=200ms]",
+            "baicang_hitstop",
+            6_255,
+            2_854_959 + 60_300,
+        ),
+        (
+            "baicang",
+            "attack:3, jump, burst",
+            "baicang_hitstop",
+            17_857,
+            2_854_959 + 60_300,
+        ),
+        (
+            "chiz",
+            "attack, burst[after=210ms]",
+            "chiz_avatar_hit_pause",
+            7_411,
+            4_250_937 + 59_400,
+        ),
+        (
+            "chiz",
+            "skill, burst[after=790ms]",
+            "chiz_avatar_hit_pause",
+            6_258,
+            4_250_937 + 180_000,
+        ),
+    ] {
+        let result = super::support::run_source(&format!(
+            "options strict=false duration=15;
+             {owner} char lvl=80/80 awakening=[] talent=8;
+             target lvl=80 hp=1000000000 resist%=0.2 boss=true; active {owner};
+             {owner} {opener}, attack; wait(.duration);"
+        ));
+        assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+        assert_native_replay(&result);
+        let burst = &result.report.timer_pauses.as_ref().unwrap()[0];
+        let start = burst.start_absolute_us;
+        let pauses: Vec<_> = result
+            .report
+            .trace
+            .iter()
+            .filter(|e| {
+                e.event_kind == event && (start..burst.end_absolute_us).contains(&e.time_us)
+            })
+            .map(|e| e.time_us - start)
+            .collect();
+        assert_eq!(pauses, [onset], "{owner} {opener}");
+        assert_eq!(burst.end_absolute_us - start, duration, "{owner} {opener}");
+    }
+}
+
+#[test]
 fn live_time_freezes_across_absolute_wait_and_continuing_rotation_reaches_relative_target() {
     let result = run(
         "duration=120",

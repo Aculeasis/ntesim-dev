@@ -29,6 +29,7 @@ pub(crate) enum Event {
     },
     HitPause {
         owner: usize,
+        command: usize,
         duration_us: u64,
         rate: u32,
     },
@@ -64,6 +65,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
             owner,
             duration_us,
             rate,
+            ..
         } => {
             if ctx.state.active_actor_index != owner {
                 return Ok(());
@@ -84,6 +86,7 @@ impl Event {
             Self::HeldPhase { owner, command, .. }
             | Self::PressSettlement { owner, command }
             | Self::PressPause { owner, command, .. }
+            | Self::HitPause { owner, command, .. }
             | Self::Market(super::market::Event::Enter { owner, command }) => {
                 crate::simulation::timer_policy::action(*owner, *command, false)
             }

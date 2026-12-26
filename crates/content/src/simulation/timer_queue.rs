@@ -493,6 +493,43 @@ impl EventQueue {
     pub(crate) fn is_empty(&self) -> bool {
         self.len() == 0
     }
+    /// Transfer earned pauses before cancelling the old cast. Only the clock
+    /// changes. The callback still owns its original contact and onset time.
+    pub(crate) fn inherit_hit_pauses(
+        &mut self,
+        actor: usize,
+        command: usize,
+        cancelled: Option<ClockDomain>,
+    ) {
+        let mut pending = Vec::new();
+        for queue in &mut self.domains {
+            let Some(context) = queue.domain.live_action_context() else {
+                continue;
+            };
+            if context.owner != actor {
+                continue;
+            }
+            let replacing = Some(queue.domain) == cancelled;
+            queue.events.retain(|timed| {
+                if let GameEventData::Content(event) = &timed.event.data
+                    && event.carries_hit_pause(replacing)
+                {
+                    pending.push(Self::project_owned(
+                        self.now_us,
+                        queue.elapsed_us,
+                        timed.as_ref().clone(),
+                    ));
+                    return false;
+                }
+                true
+            });
+        }
+        let domain = super::timer_policy::action(actor, command, false);
+        for event in pending {
+            self.push_on(domain, event);
+        }
+    }
+
     /// Retain the pulses of actors that the interrupted cast already issued.
     pub(crate) fn interrupt_cast(
         &mut self,
