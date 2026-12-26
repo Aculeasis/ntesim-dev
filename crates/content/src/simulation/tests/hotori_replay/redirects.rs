@@ -247,6 +247,41 @@ fn blackbird_replays_evolved_actions_after_the_original_permission_or_form_ends(
 }
 
 #[test]
+fn playback_preserves_baicangs_banked_objurgate_cooldown_reduction() {
+    let result = run_completed_source(
+        "options stop=victory swap_delay=200ms;
+         hotori char lvl=80/80 awakening=[5] talent=8;
+         baicang char lvl=80/80 awakening=[1] talent=8 start_energy=120;
+         target hp=1000000000 lvl=80 resist%=0.2; active hotori;
+         hotori skill; baicang attack, attack[hold=200ms], skill; hotori swap;
+         while .baicang.skill.cd > 1 { hotori attack; }
+         baicang burst, attack:4;
+         hotori burst; while .hotori.time_stop.active { hotori attack; }
+         baicang skill; wait(.baicang.skill.cd); baicang skill;",
+    );
+    let dispatch = playback_time(&result.report);
+    let skills: Vec<_> = result
+        .request
+        .actions
+        .iter()
+        .filter_map(|action| match action {
+            GameActionCommand::InvokeAbility {
+                ability_id,
+                timestamp_us,
+                ..
+            } if ability_id == "GA_Cang_Skill" => Some(*timestamp_us),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(skills.len(), 3);
+    assert!(skills[0] < dispatch && dispatch < skills[1]);
+    // Objurgate landed after the original Skill was ready. The next paid
+    // cooldown receives the four seconds saved before the recording played.
+    assert_eq!(skills[2] - skills[1], 10_000_000);
+    super::super::assert_native_replay(&result);
+}
+
+#[test]
 fn lacrimosa_playback_uses_its_own_followup_timing_on_return() {
     let charge = "hotori swap; while !.hotori.burst.ready { hotori attack; }";
     let first = "GE_Player_Lacrimosa_Melee1_Damage";

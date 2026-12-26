@@ -218,31 +218,24 @@ fn handle_skill_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         )?;
     }
 
-    {
-        ctx.actor.ability_cooldowns.insert(
-            "GA_Cang_Skill".into(),
-            ctx.time_us.saturating_add(14_000_000),
-        );
-        let state = ctx.actor.character.baicang_mut()?;
-        state.derived_skill_stage = 0;
-        if ctx.config.awakening.has_effect(1) {
-            state
-                .skill_stacks_by_command
-                .insert(ctx.command_index, state.a1_silence_stacks);
-            state.a1_silence_stacks = 0;
-        }
+    let playback = ctx.is_playback();
+    let state = ctx.actor.character.baicang_mut()?;
+    state.derived_skill_stage = 0;
+    if ctx.config.awakening.has_effect(1) {
+        state
+            .skill_stacks_by_command
+            .insert(ctx.command_index, state.a1_silence_stacks);
+        state.a1_silence_stacks = 0;
+    }
 
-        let credits = state.a1_objurgate_credits;
-        state.a1_objurgate_credits = 0;
-        if credits > 0 {
-            let reduction_us = (credits as u64) * 4_000_000;
-            if let Some(cd) = ctx.actor.ability_cooldowns.get("GA_Cang_Skill").copied() {
-                ctx.actor.ability_cooldowns.insert(
-                    "GA_Cang_Skill".into(),
-                    cd.saturating_sub(reduction_us).max(ctx.time_us),
-                );
-            }
-        }
+    // Silence boosts the cast itself. Objurgate can only be spent on a
+    // real cooldown, which a Hotori recording never starts.
+    if !playback {
+        let credits = std::mem::take(&mut state.a1_objurgate_credits);
+        let cooldown = 14_000_000u64.saturating_sub(u64::from(credits) * 4_000_000);
+        ctx.actor
+            .ability_cooldowns
+            .insert("GA_Cang_Skill".into(), ctx.time_us.saturating_add(cooldown));
     }
 
     Ok(())
