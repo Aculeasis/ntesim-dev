@@ -125,13 +125,18 @@ impl Trial<'_> {
                     }
                     Continuation::HeldOpener(rotation) => {
                         // A contact pause can move the held stage past the next press.
-                        let gate = crate::registry::held_input_window(&self.request, runtime, now)?;
-                        // Opener hits can fund a previously unavailable exact input.
+                        let mut gate =
+                            crate::registry::held_input_window(&self.request, runtime, now)?;
+                        // Opener hits and timed prerequisites can enable an exact input.
                         // Once selected, keep its arguments through the held stage.
                         if now < gate && !rotation.has_buffered_input() {
+                            let choice = self.observation();
                             held_deadline = rotation
-                                .buffer_exact_offset(&self.observation())
+                                .buffer_exact_offset(&choice)
                                 .and_then(|offset| self.last_press_us?.checked_add(offset));
+                            if !rotation.has_buffered_input() {
+                                gate = gate.min(choice.recheck_at_us.get());
+                            }
                         }
                         if held_deadline.is_some_and(|at| at < gate) {
                             break;
@@ -242,7 +247,7 @@ impl Trial<'_> {
         actor: usize,
         guarded: &ConditionalFollowup<'a>,
         rotation: &Rotation<'a>,
-        host: &Observation<'_>,
+        choice: &Observation<'_>,
         full: u64,
         probe: &mut Vec<usize>,
     ) -> Result<u64, String> {
@@ -257,11 +262,13 @@ impl Trial<'_> {
         // Branches can reach the same button through different sites or scopes.
         // Re-evaluate the parameters, but share identical recovery queries only
         // within this observation. The next event may change any opening.
+        // Keep these speculative reads separate from the live choice.
+        let parameters = self.observation();
         let owner = self.program.config.actors[actor].name.as_str();
         let mut swap = None;
         let mut previous = None;
         let mut gate = |action: &FollowupAction<'a>| {
-            let Some(next) = NextAction::from_followup(owner, action, rotation, host) else {
+            let Some(next) = NextAction::from_followup(owner, action, rotation, &parameters) else {
                 return full;
             };
             let resolve = || {
@@ -292,14 +299,9 @@ impl Trial<'_> {
         // A selected path cut off during speculation gets a fresh pass.
         // Its actual scoped deadline can be absent from the precomputed set.
         if open {
-            // Cooldowns and passive resources can become ready between events.
-            // Observe only the guards actually read, excluding speculative gates
-            // and the parameters of other branches.
-            let choice = self.observation();
-            let selected = guarded.selected(rotation, &choice, |action| {
+            let selected = guarded.selected(rotation, choice, |action| {
                 (gate(action), action.action.loc.offset)
             });
-            pending = pending.min(choice.recheck_at_us.get());
             match selected {
                 Some((deadline, _)) if deadline > now => pending = pending.min(deadline),
                 Some((deadline, site))
@@ -311,6 +313,9 @@ impl Trial<'_> {
                 _ => {}
             }
         }
+        // Exact presses can be selected before any automatic window opens.
+        // Both paths must see readiness changes between queued events.
+        pending = pending.min(choice.recheck_at_us.get());
         probe.clear();
         let proven = pending;
         for (&site, action) in &guarded.probes {

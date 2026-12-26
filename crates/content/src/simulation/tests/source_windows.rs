@@ -1026,6 +1026,31 @@ fn held_opener_can_earn_an_exact_burst_before_its_second_stage() {
 }
 
 #[test]
+fn guarded_exact_burst_can_be_chosen_between_contacts_before_the_automatic_gate() {
+    // Hotori gains her last point at 166,667 us, between Zankou's two
+    // contacts. The exact press can interrupt before the second contact.
+    for hold in ["", "[hold=200ms]"] {
+        let result = run(&format!(
+            "options stop=victory;
+            zankou char lvl=80/80 awakening=0 talent=8 start_energy=120;
+            hotori char lvl=80/80 awakening=0 talent=8 start_energy=119;
+            target hp=1000000000 lvl=80 resist%=0.2; active zankou;
+            zankou attack{hold};
+            if .zankou.burst.ready && .hotori.burst.ready && .time < 0.3 {{
+                zankou burst[after=300ms];
+            }} else {{ zankou skill; }}"
+        ));
+        completed(&result);
+        assert_eq!(contacts(&result, 0), 1);
+        assert!(matches!(
+            &result.request.actions[1],
+            GameActionCommand::InvokeAbility { ability_id, timestamp_us: 300_000, .. }
+                if ability_id == "GA_Zankou_UltraSkill"
+        ));
+    }
+}
+
+#[test]
 fn zankou_held_skill_uses_the_current_stage_and_protects_automatic_contacts() {
     let cast = |timing: &str| {
         run(&format!(
