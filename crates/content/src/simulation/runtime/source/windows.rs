@@ -91,13 +91,7 @@ impl Trial<'_> {
         actor: usize,
         mut continuation: Continuation<'_, '_>,
     ) -> Result<(), String> {
-        let held_deadline = if let Continuation::HeldOpener(rotation) = &mut continuation {
-            rotation
-                .buffer_exact_offset(&self.observation())
-                .and_then(|offset| self.last_press_us?.checked_add(offset))
-        } else {
-            None
-        };
+        let mut held_deadline = None;
         let (following, guarded) = match &continuation {
             Continuation::Authored(rotation) if rotation.has_buffered_input() => return Ok(()),
             Continuation::Authored(rotation) => {
@@ -125,13 +119,20 @@ impl Trial<'_> {
                     now,
                     self.request.uses_source_timing(),
                 );
-                match &continuation {
+                match &mut continuation {
                     Continuation::Known(action) => {
                         self.next_input_deadline(actor, Some(*action), full)?
                     }
-                    Continuation::HeldOpener(_) => {
+                    Continuation::HeldOpener(rotation) => {
                         // A contact pause can move the held stage past the next press.
                         let gate = crate::registry::held_input_window(&self.request, runtime, now)?;
+                        // Opener hits can fund a previously unavailable exact input.
+                        // Once selected, keep its arguments through the held stage.
+                        if now < gate && !rotation.has_buffered_input() {
+                            held_deadline = rotation
+                                .buffer_exact_offset(&self.observation())
+                                .and_then(|offset| self.last_press_us?.checked_add(offset));
+                        }
                         if held_deadline.is_some_and(|at| at < gate) {
                             break;
                         }

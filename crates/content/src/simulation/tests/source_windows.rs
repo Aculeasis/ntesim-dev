@@ -896,6 +896,30 @@ fn exact_press_can_interrupt_either_stage_of_one_held_input() {
 }
 
 #[test]
+fn held_opener_can_earn_an_exact_burst_before_its_second_stage() {
+    // The second contact fills Zankou's energy at 342,267 us. A later
+    // second stage must not change the selected button or its arguments.
+    for (offset, stage, at) in [("450ms", 1, 450_000), (".time+250ms", 2, 592_267)] {
+        let result = run(&format!(
+            "options stop=victory;
+            zankou char lvl=80/80 awakening=0 talent=8 start_energy=119;
+            target hp=1000000000 lvl=80 resist%=0.2; active zankou;
+            zankou attack[hold=200ms];
+            if .zankou.burst.ready && .time<0.45 {{ zankou burst[after={offset}]; }}
+            else {{ zankou skill; }}"
+        ));
+        completed(&result);
+        assert_eq!(contacts(&result, 0), 2);
+        assert_eq!(result.request.actions[stage].timestamp_us(), at);
+        assert!(matches!(
+            &result.request.actions[stage],
+            crate::simulation::GameActionCommand::InvokeAbility { ability_id, .. }
+                if ability_id == "GA_Zankou_UltraSkill"
+        ));
+    }
+}
+
+#[test]
 fn zankou_held_skill_uses_the_current_stage_and_protects_automatic_contacts() {
     let cast = |timing: &str| {
         run(&format!(
