@@ -13,11 +13,16 @@ const loadCodec = async () => {
 self.onmessage = async ({ data }: MessageEvent<CodecRequest>) => {
   try {
     const bytes = new Uint8Array(data.buffer);
-    const transform =
-      data.format === 'script'
-        ? { encode: encodeScriptPayload, decode: decodeScriptPayload }
-        : { encode: encodeContainer, decode: decodeContainer };
-    const output = await transform[data.operation](bytes, loadCodec);
+    const output =
+      data.format === 'report'
+        ? await (data.operation === 'encode' ? encodeContainer : decodeContainer)(bytes, loadCodec)
+        : data.operation === 'encode'
+          ? await encodeScriptPayload(
+              bytes,
+              loadCodec,
+              data.format === 'short-script' ? 'short' : 'full',
+            )
+          : await decodeScriptPayload(bytes, loadCodec);
     self.postMessage({ id: data.id, buffer: output.buffer } satisfies CodecResponse, {
       transfer: [output.buffer],
     });

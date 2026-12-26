@@ -318,11 +318,41 @@
 .editor-toolbar {
   flex-wrap: wrap;
 }
+.editor-display,
+.editor-commands {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: inherit;
+}
 @media (max-width: 700px) {
   .editor-toolbar #save-status {
     display: block;
     max-width: 100%;
-    margin-right: auto;
+    margin-right: 0;
+  }
+  .editor-toolbar {
+    justify-content: space-between;
+  }
+  .editor-display {
+    justify-content: space-between;
+    flex-grow: 1;
+    font-size: 11px;
+  }
+  .editor-display label {
+    gap: 5px;
+  }
+  .editor-display select {
+    padding-inline: 2px;
+  }
+  .editor-commands {
+    flex-grow: 1;
+  }
+  .editor-commands #format-btn {
+    margin-left: auto;
+  }
+  .editor-commands button {
+    padding-inline: 8px;
   }
   .editor-actions:has(.run-issue) {
     flex-wrap: wrap;

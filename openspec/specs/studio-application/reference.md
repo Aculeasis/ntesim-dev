@@ -32,18 +32,34 @@ Check wide fields before codec initialization. Require a known size matching the
 
 Studio builds links from the current origin and page path and handles the
 fragment locally. `#t/<id>` loads the current selectable catalog entry for
-the stable ID in `presets/studio/index.json`. `#s/<payload>` carries a snapshot
-of the exact editor source. The unpadded Base64URL payload contains a one-byte
-format version (`1`), the 32-byte SHA-256 digest of the decoded source, and one
-ordinary Zstandard frame with a known decoded size. The digest checks content
-integrity. Source uses UTF-8 and retains whitespace, line endings and any
-leading BOM.
+the stable ID in `presets/studio/index.json`. Script snapshots use unpadded Base64URL.
 
-The full script URL is limited to 8,192 characters. Decoded source and the
-Zstandard window are each bounded at 262,144 bytes, including checks before
-codec allocation. Scripts above the sharing limits can use `Save script`.
+**Full** (`#s/`) stores byte `0x01`, a 32-byte SHA-256 digest of the original UTF-8 bytes and one known-size Zstandard frame. It preserves comments, line endings and any leading BOM.
 
-Either link opens the source as a temporary editor draft. `Save as local draft`
+**Short** omits layout and comments including `#@name`. [Formatting](../../../web/src/domain/script-format.ts) restores spacing, indentation and line breaks and checks that token boundaries survive. The shortest body wins.
+
+| Prefix | Checksum tag | Body |
+| --- | --- | --- |
+| `#b/` | `0x02` | Binary token stream |
+| `#c/` | `0x42` | Context-coded token stream |
+| `#z/` | `0x82` | Binary token stream in one known-size Zstandard frame |
+
+Append the first four bytes of SHA-256 over the tag followed by the body. The prefix supplies the tag, so the payload contains only the body and checksum. Older Short links under `#s/` include their tag in the payload.
+
+The [version 2 dictionary](../../../web/src/infrastructure/storage/script-dictionary.ts) is frozen independently of the catalog. In the [binary stream](../../../web/src/infrastructure/storage/script-binary.ts), bytes 0–239 index token sequences directly. Bytes 240–246 consume a low byte for index `240 + (tag - 240) * 256 + low`. Within sequences `@` repeats the last actor name. Other tags encode individual tokens.
+
+| Tag | Payload |
+| --- | --- |
+| 247 | Two symbols per byte, high nibble first, indexed in `0123456789.smu`. End with 15 and pad with 15 if needed. An initial byte `0xE0`–`0xEF` references the first 16 explicit decimals by low nibble. |
+| 248 | One-byte index into the first 256 literal entries, starting at zero. |
+| 249–251, 252–254 | One to three ordered partner IDs in double or single quotes respectively, joined by commas. IDs follow the actor list then `xiaozhen`. |
+| 255 | UTF-8 literal with an unsigned LEB128 byte length of up to three bytes. |
+
+[Byte-aligned rANS](../../../web/src/infrastructure/storage/script-rans.ts) codes a whole dictionary index as one symbol. Tags 247–255 follow the dictionary in order. The previous symbol selects a row of [frozen frequencies](../../../web/src/infrastructure/storage/script-frequencies.ts). The initial context follows the tags. Decimal bytes pass through directly. Other suffix bytes use distributions for references, partners and text. Start decoding with a three-byte big-endian state. Finish when the state returns to 65,536 and the input is exhausted.
+
+The full script URL is limited to 8,192 characters. Original and restored UTF-8, decoded binary stream and Zstandard window are each bounded at 262,144 bytes. Short also limits formatting to the [lexer](../../../crates/content/src/dsl/lexer.rs) budget of 200,000 UTF-16 code units. Check frame size and window before codec allocation and bound token and indentation expansion. Oversized scripts can use `Save script`.
+
+Each link opens the source as a temporary editor draft. `Save as local draft`
 adds a local copy and clears the share fragment. Opening the Studio entry without a
 share fragment restores the local draft. Running the loaded source requires a
 separate `Run` action.

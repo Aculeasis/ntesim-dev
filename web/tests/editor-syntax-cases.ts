@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { editedTextareaSource } from '../src/components/ui/textareaRange';
+import { editedTextareaSource, formattedRange } from '../src/components/ui/textareaRange';
 import { toggleLineComments } from '../src/features/editor/comments';
 import { highlightTokens, MAX_HIGHLIGHT_TOKENS } from '../src/features/editor/highlight';
 import { SearchDialog } from '../src/features/editor/SearchDialog';
@@ -199,6 +199,19 @@ const applyCommentEdit = (text: string, start: number, end: number) => {
     end: edit.selectionEnd,
   };
 };
+{
+  const before = '# 🦊\nwhile 1{mint  skill;mint attack;}';
+  const after = '# 🦊\nwhile 1 {\n  mint skill;\n  mint attack;\n}\n';
+  const at = before.indexOf('mint');
+  const next = after.indexOf('mint');
+  assert.deepEqual(formattedRange(before, after, at, at), [next, next]);
+  assert.deepEqual(formattedRange(before, after, at, at + 11), [next, next + 10]);
+  assert.deepEqual(formattedRange(before, after, 0, before.length), [0, after.length]);
+  assert.deepEqual(formattedRange(before, after, before.length, before.length), [
+    after.length,
+    after.length,
+  ]);
+}
 {
   const script = '# 🦊\r\nmint attack;\nmint skill;\r\n';
   const text = script.replaceAll('\r\n', '\n');

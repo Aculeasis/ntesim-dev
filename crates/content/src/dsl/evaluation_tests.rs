@@ -162,6 +162,22 @@ fn logical_short_circuit_does_not_sample_unreached_live_fields() {
 }
 
 #[test]
+fn equality_rejects_text_only_when_evaluated() {
+    for (source, op) in [
+        ("'' == ''", "=="),
+        ("1 != 'x'", "!="),
+        ("'x' == true", "=="),
+    ] {
+        let error = run(source).unwrap_err();
+        assert_eq!(error.message, format!("Cannot compare text with '{op}'."));
+        assert_eq!(error.loc.offset, source.find(op).unwrap());
+        assert_eq!(error.loc.length, 2);
+    }
+    assert_eq!(number("1 || 'x' != 'y'"), ExactNumber::from(1));
+    assert_eq!(number("true != false"), ExactNumber::from(1));
+}
+
+#[test]
 fn evaluation_errors_keep_operator_and_field_source_locations() {
     let error = run("1 / 0").unwrap_err();
     assert_eq!(error.message, "Division by zero.");

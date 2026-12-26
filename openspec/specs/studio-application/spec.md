@@ -249,7 +249,17 @@ Studio SHALL provide separately named focusable links to the repository and [bui
 
 ### Requirement: Share links
 
-Studio SHALL support [team and exact script links](reference.md#share-links) on the current deployment. Copying SHALL leave execution, draft, list and filters intact. Announce success accessibly, offer manual copying on clipboard failure and suggest Save script for oversized sources.
+Studio SHALL support [team, Full and Short script links](reference.md#share-links) on the current deployment. Offer Full and Short beside Copy script link and explain what each preserves. Copying SHALL leave execution, draft, list and filters intact. Announce success accessibly, offer manual copying on clipboard failure and suggest Save script for oversized sources.
+
+#### Scenario: Share a compact profile
+- **WHEN** a user copies a Short link to an edited profile and opens it elsewhere
+- **THEN** send the shortest supported binary encoding and identify it in the fragment prefix
+- **AND** restore the same ordered tokens, including quoted text and exact numeric literals, with consistent spacing, line breaks and block indentation
+- **AND** omit comments including the title and original layout, independently of any current preset
+
+#### Scenario: Share an exact draft
+- **WHEN** a user opens a Full link or an existing exact script link
+- **THEN** restore the source unchanged, including comments, line endings and unfinished text
 
 #### Scenario: Open a shared draft
 - **WHEN** the user opens a valid fragment
@@ -703,3 +713,16 @@ Results SHALL show a separate DPS by Field Time pie following the shared Relativ
 #### Scenario: Paused relative run
 - **WHEN** relative DPS is unavailable for the seed set
 - **THEN** retain the existing unavailable-relative-rates behavior and allow defined Absolute results
+
+### Requirement: Script formatting
+
+Studio SHALL use the same layout for Short link restoration and on-demand editor formatting. Preserve token order and spelling. Repeating the operation SHALL leave the formatted script unchanged.
+
+#### Scenario: Read a rotation
+- **WHEN** a rotation contains a short readiness check inside a longer loop
+- **THEN** keep the check and its action on one line and indent it inside the loop
+
+#### Scenario: Format a draft
+- **WHEN** a user formats a draft
+- **THEN** preserve comments and the title, keep the draft editable and allow undo
+- **AND** leave the source untouched if formatting cannot preserve its tokens

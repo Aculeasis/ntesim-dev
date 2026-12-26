@@ -1,3 +1,4 @@
+import { Icon } from '../../components/ui/Artwork';
 import { errorMessage } from '../../components/ui/format';
 import { locale, msg, tr } from '../../domain/locale';
 import { useEffect, useRef, useState } from 'react';
@@ -117,6 +118,7 @@ export function ReportExport({
           }
         }}
       >
+        <Icon name="download" />
         {tr('Save report')}{' '}
         <span className="dropdown-caret" aria-hidden="true">
           {open ? '▴' : '▾'}

@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { errorMessage } from '../components/ui/format';
 import type { ConfigState } from '../features/editor/useConfig';
 import { openScriptPayload } from '../features/import-export/script-share';
-import { readShareLink } from '../features/import-export/share-url';
+import { readShareLink, shareRoute } from '../features/import-export/share-url';
 
 const busyMessage = () =>
   tr('Finish or stop the current execution, then open the share link again.');
@@ -60,7 +60,7 @@ export function useSharedScenario(
           return;
         }
         const source =
-          share.kind === 'team' ? share.source : await openScriptPayload(share.payload, signal);
+          share.kind === 'team' ? share.source : await openScriptPayload(share, signal);
         if (!isCurrent()) return;
         if (latest.current.busy) {
           latest.current.onError(busyMessage);
@@ -98,7 +98,7 @@ export function useSharedScenario(
   const clear = () => {
     opened.current = null;
     const url = new URL(window.location.href);
-    if (url.hash.startsWith('#t/') || url.hash.startsWith('#s/')) {
+    if (shareRoute(url.hash)) {
       url.hash = '';
       window.history.replaceState(window.history.state, '', url);
     }

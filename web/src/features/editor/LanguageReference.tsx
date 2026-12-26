@@ -207,6 +207,10 @@ export function LanguageReference({
             {' ' + tr('Toggle line comments')}
           </li>
           <li>
+            <kbd>Shift + Alt + F</kbd>
+            {' ' + tr('Format script')}
+          </li>
+          <li>
             <kbd>Tab</kbd>
             {' ' + tr('Indent')}
           </li>

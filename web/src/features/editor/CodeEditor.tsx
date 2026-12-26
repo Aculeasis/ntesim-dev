@@ -12,11 +12,17 @@ import {
 } from 'react';
 import type { DisplayConfig } from '../../domain/contracts/display';
 import type { SourceLocation, ScriptDiagnostic } from '../../domain/contracts/script';
-import { editedTextareaSource, textareaRange } from '../../components/ui/textareaRange';
+import {
+  editedTextareaSource,
+  formattedRange,
+  textareaRange,
+} from '../../components/ui/textareaRange';
+import { formatScript } from '../../domain/script-format';
 import { toggleLineComments } from './comments';
 import { highlightTokens } from './highlight';
 export interface EditorHandle {
   reveal: (location: SourceLocation) => void;
+  format: () => void;
 }
 
 export const CodeEditor = forwardRef<
@@ -31,6 +37,7 @@ export const CodeEditor = forwardRef<
   }
 >(({ source, onChange, editor, diagnostic, inline, runtime }, handle) => {
   const pasteOverAll = useRef(false);
+  const [unformattable, setUnformattable] = useState<string>();
   const input = useRef<HTMLTextAreaElement>(null),
     paint = useRef<HTMLPreElement>(null),
     [cursor, setCursor] = useState({ line: 1, column: 1 });
@@ -38,6 +45,14 @@ export const CodeEditor = forwardRef<
   // Undo can restore text that no longer has a line ending to infer from,
   // for example after selecting the entire draft and deleting it.
   const priorEdit = useRef<{ before: string; after: string } | null>(null);
+  const lastFormat = useRef<{
+    before: string;
+    after: string;
+    original: [number, number];
+    formatted: readonly [number, number];
+    direction: HTMLTextAreaElement['selectionDirection'];
+    native: boolean;
+  } | null>(null);
   // Diagnostics and the last-valid-team notice can both change height above the code.
   const topBeforeEdit = useRef<number | null>(null);
   const changeSource = (area: HTMLTextAreaElement, inputType = '') => {
@@ -48,6 +63,13 @@ export const CodeEditor = forwardRef<
     let next = replaced ? value : editedTextareaSource(source, text, value);
     if (undo && previous?.after === source && previous.before.replace(/\r\n?/g, '\n') === value) {
       next = previous.before;
+    }
+    const edit = lastFormat.current;
+    if (undo && edit) {
+      if (text === edit.after && value === edit.before)
+        area.setSelectionRange(...edit.original, edit.direction);
+      if (text === edit.before && value === edit.after)
+        area.setSelectionRange(...edit.formatted, edit.direction);
     }
     if (source !== text || next !== value) priorEdit.current = { before: source, after: next };
     topBeforeEdit.current = replaced || value === text ? null : area.getBoundingClientRect().top;
@@ -165,7 +187,36 @@ export const CodeEditor = forwardRef<
     area.focus();
     updateCursor();
   };
+  const format = () => {
+    const area = input.current!;
+    area.focus({ preventScroll: true });
+    const before = area.value;
+    let after: string;
+    try {
+      after = formatScript(before);
+    } catch {
+      setUnformattable(source);
+      return;
+    }
+    if (before === after) return;
+    const direction = area.selectionDirection;
+    const original: [number, number] = [area.selectionStart, area.selectionEnd];
+    const formatted = formattedRange(before, after, ...original);
+    const edit = { before, after, original, formatted, direction, native: true };
+    lastFormat.current = edit;
+    area.setSelectionRange(0, before.length);
+    // Use a single native edit so the browser can undo the whole format.
+    document.execCommand?.('insertText', false, after);
+    if (area.value !== after) {
+      edit.native = false;
+      area.value = after;
+      changeSource(area);
+    }
+    area.setSelectionRange(...formatted, direction);
+    updateCursor();
+  };
   useImperativeHandle(handle, () => ({
+    format,
     reveal: (location) => {
       const area = input.current!;
       const [start, end] = textareaRange(source, location);
@@ -200,6 +251,11 @@ export const CodeEditor = forwardRef<
   }));
   return (
     <>
+      {unformattable === source && (
+        <p className="stale-note" role="alert">
+          {tr('Cannot format this script.')}
+        </p>
+      )}
       <div
         className="editor-shell"
         data-theme={editor.theme}
@@ -258,7 +314,29 @@ export const CodeEditor = forwardRef<
             }}
             onSelect={updateCursor}
             onKeyDown={(e) => {
-              if (e.key === 'Tab') {
+              const edit = lastFormat.current;
+              if (edit && !edit.native && (e.ctrlKey || e.metaKey) && !e.altKey) {
+                const undo = e.code === 'KeyZ' && !e.shiftKey;
+                const redo = e.code === 'KeyY' || (e.code === 'KeyZ' && e.shiftKey);
+                if ((undo && text === edit.after) || (redo && text === edit.before)) {
+                  e.preventDefault();
+                  e.currentTarget.value = undo ? edit.before : edit.after;
+                  changeSource(e.currentTarget, undo ? 'historyUndo' : 'historyRedo');
+                  updateCursor();
+                  return;
+                }
+              }
+              if (
+                e.altKey &&
+                e.shiftKey &&
+                !e.ctrlKey &&
+                !e.metaKey &&
+                e.code === 'KeyF' &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                format();
+              } else if (e.key === 'Tab') {
                 e.preventDefault();
                 insert('  ');
               } else if (

@@ -9,6 +9,27 @@ export function textareaRange(
   return [offset(location.offset), offset(location.offset + location.length)];
 }
 
+// Map selections across a whitespace-only edit. Keep a selected word clear of its new indentation.
+export function formattedRange(before: string, after: string, start: number, end: number) {
+  if (start === before.length) return [after.length, after.length] as const;
+  const space = /\p{White_Space}/u;
+  let from = 0,
+    to = 0;
+  const advance = (offset: number) => {
+    for (; from < offset; from++) {
+      if (before[from] !== after[to]) {
+        if (space.test(before[from])) continue;
+        while (space.test(after[to])) to++;
+      }
+      to++;
+    }
+    return to;
+  };
+  advance(start);
+  if (!space.test(before[start])) while (space.test(after[to])) to++;
+  return [to, end === before.length ? after.length : advance(end)] as const;
+}
+
 /** Reapply the draft's line endings after an edit in the LF-only textarea. */
 export function editedTextareaSource(source: string, before: string, after: string) {
   if (source === before) return after;

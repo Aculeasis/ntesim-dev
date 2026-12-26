@@ -27,6 +27,7 @@ import { UpdateNotice } from './UpdateNotice';
 import { emptyTeamFilters } from '../domain/team-list';
 import { StudioVersion } from './BuildIdentity';
 import { ShareLinkNotice, useShareCopy } from '../features/import-export/ShareLinkNotice';
+import type { ScriptLinkMode } from '../infrastructure/storage/script-payload';
 import { makeScriptLink } from '../features/import-export/script-share';
 import { useSiteComparison } from './siteComparison';
 import { useSiteTools } from './useSiteTools';
@@ -38,6 +39,7 @@ export function App() {
     editor = useRef<EditorHandle>(null);
   const [teamFilters, setTeamFilters] = useState(emptyTeamFilters);
   const share = useShareCopy();
+  const [linkMode, setLinkMode] = useState<ScriptLinkMode>('short');
   const history = useHistory(run);
   const available = !!run.result;
   const running = run.status === 'running';
@@ -248,8 +250,12 @@ export function App() {
                       }
                       setDialog(null);
                     }}
+                    linkMode={linkMode}
+                    onLinkMode={setLinkMode}
                     onCopyScript={() => {
-                      void share.copy(makeScriptLink(window.location.href, config.source));
+                      void share.copy(
+                        makeScriptLink(window.location.href, config.source, linkMode),
+                      );
                       setDialog(null);
                     }}
                     onError={share.showError}

@@ -1,3 +1,4 @@
+import { Icon } from '../../components/ui/Artwork';
 import { msg, tr } from '../../domain/locale';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
@@ -5,6 +6,7 @@ import {
   importReportFile,
   type ImportedReportBundle,
 } from '../../infrastructure/storage/files';
+import type { ScriptLinkMode } from '../../infrastructure/storage/script-payload';
 import { errorMessage } from '../../components/ui/format';
 import { ReportExport, type useReportExport } from './ReportExport';
 
@@ -14,6 +16,8 @@ export function ToolsDialog({
   onImportReport,
   report,
   onExport,
+  linkMode,
+  onLinkMode,
   onCopyScript,
   onError,
   onClose,
@@ -24,6 +28,8 @@ export function ToolsDialog({
   onImportReport?: (report: ImportedReportBundle) => void;
   report: ReturnType<typeof useReportExport>;
   onExport: () => void;
+  linkMode: ScriptLinkMode;
+  onLinkMode: (mode: ScriptLinkMode) => void;
   onCopyScript: () => void;
   onError?: (message: () => string) => void;
   onClose: () => void;
@@ -34,6 +40,10 @@ export function ToolsDialog({
     reportInput = useRef<HTMLInputElement>(null),
     [placement, setPlacement] = useState<'bottom' | 'top'>('bottom');
 
+  const hints = {
+    short: tr('Auto-format and omit comments and the title'),
+    full: tr('Keep the exact script, including comments'),
+  };
   const importScriptHandler = onImportScript ?? onImport;
   const selection = useRef(0);
 
@@ -128,6 +138,7 @@ export function ToolsDialog({
       role="menu"
     >
       <button id="import-btn" role="menuitem" onClick={() => scriptInput.current?.click()}>
+        <Icon name="folder" />
         {tr('Load script')}
       </button>
       <button
@@ -136,14 +147,38 @@ export function ToolsDialog({
         disabled={report.busy}
         onClick={() => reportInput.current?.click()}
       >
+        <Icon name="stats" />
         {tr('Load report')}
       </button>
+      <hr />
       <button id="export-script" role="menuitem" onClick={onExport}>
+        <Icon name="download" />
         {tr('Save script')}
       </button>
-      <button id="copy-script-link" role="menuitem" onClick={onCopyScript}>
-        {tr('Copy script link')}
-      </button>
+      <div className="script-link-row">
+        <button
+          id="copy-script-link"
+          role="menuitem"
+          title={hints[linkMode]}
+          onClick={onCopyScript}
+        >
+          <Icon name="link" />
+          {tr('Copy script link')}
+        </button>
+        <div className="link-mode" role="group" aria-label={tr('Script link format')}>
+          {(['short', 'full'] as const).map((mode) => (
+            <button
+              key={mode}
+              role="menuitemradio"
+              aria-checked={mode === linkMode}
+              title={hints[mode]}
+              onClick={() => onLinkMode(mode)}
+            >
+              {mode === 'short' ? tr('Short') : tr('Full')}
+            </button>
+          ))}
+        </div>
+      </div>
       <ReportExport report={report} onClose={onClose} />
       <input
         ref={scriptInput}

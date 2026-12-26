@@ -18,6 +18,8 @@ const symbols: Record<string, string> = {
   teams: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   folder: 'M3 19V5h6l2 3h10v11Z',
   document: 'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h4',
+  link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
   copy: 'M9 9h11v12H9zM15 5V3H4v12h2',
   trash: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15',
   plus: 'M4 12h16M12 4v16',

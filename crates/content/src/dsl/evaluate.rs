@@ -237,6 +237,9 @@ fn expression_failure_code(kind: &ExpressionKind) -> super::validation::Diagnost
 
 fn binary(op: &str, left: &Value, right: &Value) -> Result<Value, String> {
     if op == "==" || op == "!=" {
+        if matches!(left, Value::Text(_)) || matches!(right, Value::Text(_)) {
+            return Err(format!("Cannot compare text with '{op}'."));
+        }
         return Ok(Value::condition(if op == "==" {
             left == right
         } else {

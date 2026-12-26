@@ -86,6 +86,57 @@ async function checkLanguageReference(page, base, root) {
   await page.waitForFunction(() => window.scrollY === 0);
 }
 
+async function checkScriptFormatting(page) {
+  const input = page.locator("#script-input");
+  const format = page.getByRole("button", { name: "Format", exact: true });
+  const source =
+    '#@name="Akane"\nakane char lvl=80/80;target lvl=80;active akane;while 1{if .akane.skill.ready{akane   skill;}akane attack;} // end';
+  const selection = () =>
+    input.evaluate((area) => [
+      area.value.slice(area.selectionStart, area.selectionEnd),
+      area.selectionDirection,
+    ]);
+  await input.fill(source);
+  await input.evaluate((area) => {
+    const start = area.value.indexOf("akane   skill");
+    area.setSelectionRange(start, start + "akane   skill".length, "backward");
+  });
+  await format.click();
+  const formatted = await input.inputValue();
+  assert.ok(formatted.startsWith('#@name="Akane"\n'));
+  assert.ok(
+    formatted.endsWith(
+      "while 1 {\n  if .akane.skill.ready { akane skill; }\n  akane attack;\n}  // end\n",
+    ),
+  );
+  assert.deepEqual(await selection(), ["akane skill", "backward"]);
+  await input.press("Shift+Alt+f");
+  await input.press("Control+z");
+  assert.equal(await input.inputValue(), source);
+  assert.deepEqual(await selection(), ["akane   skill", "backward"]);
+  await input.press("Control+y");
+  assert.equal(await input.inputValue(), formatted);
+  await input.press("Control+z");
+  await page.evaluate(() => {
+    document.execCommand = undefined;
+  });
+  await input.press("Shift+Alt+f");
+  assert.equal(await input.inputValue(), formatted);
+  await input.press("Control+z");
+  assert.equal(await input.inputValue(), source);
+  await input.press("Control+Shift+z");
+  assert.equal(await input.inputValue(), formatted);
+  await page.evaluate(() => {
+    delete document.execCommand;
+  });
+  const unfinished = 'linko skill[sync="';
+  await input.fill(unfinished);
+  await format.click();
+  await page.getByText("Cannot format this script.", { exact: true }).waitFor();
+  assert.equal(await input.inputValue(), unfinished);
+  await page.getByRole("button", { name: "Save as local draft" }).waitFor();
+}
+
 async function checkScriptNames(page) {
   const title = page.locator("#view-title");
   const field = page.getByLabel("Script name", { exact: true });
@@ -192,6 +243,19 @@ export async function shareLinksAcceptance(browser, base, root) {
     assert.equal(teamLink, `${base}#t/mint-blossom`);
     await from.locator(".team-list-close").click();
     await checkScriptNames(from);
+    const copyScript = from.getByRole("menuitem", { name: "Copy script link" });
+    const mode = (name) => from.getByRole("menuitemradio", { name });
+    const draft = await from.locator("#script-input").inputValue();
+    await from.locator("#tools-btn").press("Enter");
+    assert.equal(await mode("Short").isChecked(), true);
+    const linkRow = await from.locator(".script-link-row").boundingBox();
+    assert.ok(linkRow.x >= 0 && linkRow.x + linkRow.width <= 390);
+    await copyScript.click();
+    await waitForCopyToast(from);
+    const shortLink = await from.evaluate(() => navigator.clipboard.readText());
+    assert.match(shortLink.slice(base.length), /^#c\/[A-Za-z0-9_-]+$/);
+    assert.equal(await from.locator("#script-input").inputValue(), draft);
+
     await from.setViewportSize({ width: 1440, height: 1000 });
 
     const shared = '#@name="Shared Ψ 漢字 😀"\nset_blalala(1);\n';
@@ -234,7 +298,11 @@ export async function shareLinksAcceptance(browser, base, root) {
     await from.locator("#diagnostics").getByText(expectedDiagnostic).waitFor();
     assert.equal(await scriptInput.inputValue(), shared);
     await from.locator("#tools-btn").click();
-    await from.getByRole("menuitem", { name: "Copy script link" }).click();
+    await mode("Full").click();
+    await from.keyboard.press("Escape");
+    await from.locator("#tools-btn").click();
+    assert.equal(await mode("Full").isChecked(), true);
+    await copyScript.click();
     await waitForCopyToast(from);
     const scriptLink = await from.evaluate(() =>
       navigator.clipboard.readText(),
@@ -271,6 +339,26 @@ export async function shareLinksAcceptance(browser, base, root) {
       exact: true,
     });
     const diagnostic = to.locator("#diagnostics").getByText(expectedDiagnostic);
+    await to.goto(shortLink);
+    await editable.waitFor();
+    await to.locator("#run-btn:enabled").waitFor();
+    const formatted = await to.locator("#script-input").inputValue();
+    assert.equal(
+      formatted.trim().replace(/\s+/g, " "),
+      draft.slice(draft.indexOf("\n") + 1),
+    );
+    assert.equal(await savedSource(), localDraft);
+    assert.equal(
+      await to.evaluate(() => window.__browserAudit.executionRequests),
+      0,
+    );
+    await to.goto(shortLink.replace("#c/", "#b/"));
+    await to
+      .getByRole("alert")
+      .getByText(/failed its checksum/)
+      .waitFor();
+    assert.equal(await to.locator("#script-input").inputValue(), formatted);
+    assert.equal(await savedSource(), localDraft);
     await to.goto(scriptLink);
     await waitForSource(shared);
     await diagnostic.waitFor();
@@ -302,6 +390,8 @@ export async function shareLinksAcceptance(browser, base, root) {
       .replace(/\r\n?/g, "\n");
     await to.goto(teamLink);
     await waitForSource(team);
+    await checkScriptFormatting(to);
+    assert.equal(await savedSource(), localDraft);
     const changedTeam = team + "\n# unfinished rotation\n";
     await to.locator("#script-input").fill(changedTeam);
     const decline = to.waitForEvent("dialog").then(async (dialog) => {

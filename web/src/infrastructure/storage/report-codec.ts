@@ -1,6 +1,6 @@
 export interface CodecRequest {
   id: number;
-  format: 'report' | 'script';
+  format: 'report' | 'script' | 'short-script';
   operation: 'encode' | 'decode';
   buffer: ArrayBuffer;
 }

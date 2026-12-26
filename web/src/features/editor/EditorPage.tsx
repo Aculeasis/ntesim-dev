@@ -119,32 +119,46 @@ export function EditorPage({
                   ? tr('Team preview · Edits autosave')
                   : tr('Saved locally')}
           </span>
-          {c.temporary && <button onClick={onSaveSharedDraft}>{tr('Save as local draft')}</button>}
-          <Select
-            id="font-size"
-            label={tr('Font Size')}
-            value={String(editor.font)}
-            onChange={(v) => c.setEditor({ ...editor, font: Number(v) })}
-            options={['13', '14', '16', '18'].map((v) => [v, v])}
-          />
-          <Select
-            id="editor-theme"
-            label={tr('Editor Theme')}
-            value={editor.theme}
-            onChange={(v) => c.setEditor({ ...editor, theme: v })}
-            options={[
-              ['tomorrow-night', 'tomorrow_night'],
-              ['monokai', 'monokai'],
-              ['light', 'github'],
-            ]}
-          />
-          <button
-            id="wrap-btn"
-            aria-pressed={editor.wrap}
-            onClick={() => c.setEditor({ ...editor, wrap: !editor.wrap })}
-          >
-            {tr('Wrap lines')}
-          </button>
+          <div className="editor-display">
+            <Select
+              id="font-size"
+              label={tr('Font Size')}
+              value={String(editor.font)}
+              onChange={(v) => c.setEditor({ ...editor, font: Number(v) })}
+              options={['13', '14', '16', '18'].map((v) => [v, v])}
+            />
+            <Select
+              id="editor-theme"
+              label={tr('Editor Theme')}
+              value={editor.theme}
+              onChange={(v) => c.setEditor({ ...editor, theme: v })}
+              options={[
+                ['tomorrow-night', 'tomorrow_night'],
+                ['monokai', 'monokai'],
+                ['light', 'github'],
+              ]}
+            />
+          </div>
+          <div className="editor-commands">
+            {c.temporary && (
+              <button onClick={onSaveSharedDraft}>{tr('Save as local draft')}</button>
+            )}
+            <button
+              id="format-btn"
+              title={tr('Format script') + ' (Shift+Alt+F)'}
+              aria-keyshortcuts="Alt+Shift+F"
+              onClick={() => editorRef.current?.format()}
+            >
+              {tr('Format')}
+            </button>
+            <button
+              id="wrap-btn"
+              aria-pressed={editor.wrap}
+              onClick={() => c.setEditor({ ...editor, wrap: !editor.wrap })}
+            >
+              {tr('Wrap lines')}
+            </button>
+          </div>
         </div>
         {(c.error || remaining.length > 0) && (
           <div id="diagnostics" role="alert">
