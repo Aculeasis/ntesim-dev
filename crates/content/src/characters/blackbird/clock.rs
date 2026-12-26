@@ -10,7 +10,7 @@ pub(crate) use profile::Kind;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
-    tracker: HitlagTracker,
+    pub(super) tracker: HitlagTracker,
     action: Option<Action>,
     contacts: BTreeSet<String>,
 }

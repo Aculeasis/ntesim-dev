@@ -40,7 +40,7 @@ enum Kind {
 }
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Clock {
-    lag: HitlagTracker,
+    pub(super) lag: HitlagTracker,
     timer_lag: HitlagTracker,
     tenacity_sources: BTreeMap<usize, HitlagWindow>,
     active: Option<Action>,

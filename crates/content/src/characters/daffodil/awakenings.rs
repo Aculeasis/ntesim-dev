@@ -84,6 +84,9 @@ pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFract
 }
 
 impl crate::characters::OwnerState for State {
+    fn cinematic_clock(&self) -> Option<&ntesim_core::kernel::timing::HitlagTracker> {
+        Some(&self.clock.as_ref()?.lag)
+    }
     fn normal_stage(&self, now: u64) -> Option<usize> {
         super::clock::riposte_normal(self.clock.as_deref()?)?
             .contains(&now)

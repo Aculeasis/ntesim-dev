@@ -177,6 +177,9 @@ impl State {
 }
 
 impl crate::characters::OwnerState for State {
+    fn cinematic_clock(&self) -> Option<&ntesim_core::kernel::timing::HitlagTracker> {
+        Some(&self.clock.as_ref()?.lag)
+    }
     fn reset_chain_effects(&mut self) {
         self.riposte_ready = false;
     }

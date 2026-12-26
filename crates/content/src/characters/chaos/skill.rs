@@ -215,6 +215,9 @@ fn awakening_buff(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 impl crate::characters::OwnerState for Box<State> {
+    fn cinematic_clock(&self) -> Option<&ntesim_core::kernel::timing::HitlagTracker> {
+        Some(&self.clock.as_ref()?.tracker)
+    }
     fn normal_stage(&self, _now: u64) -> Option<usize> {
         if self.entry_normal_ready {
             Some(0)

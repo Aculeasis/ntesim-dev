@@ -15,6 +15,9 @@ pub(crate) struct State {
 }
 
 impl crate::characters::OwnerState for State {
+    fn cinematic_clock(&self) -> Option<&ntesim_core::kernel::timing::HitlagTracker> {
+        Some(&self.clock.as_ref()?.tracker)
+    }
     fn resources(&self, out: &mut crate::characters::ResourceSummaries) {
         let Some(pressed) = &self.pressed else {
             out.clear();

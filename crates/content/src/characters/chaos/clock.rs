@@ -15,7 +15,7 @@ pub(super) mod verdict;
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Clock {
-    tracker: HitlagTracker,
+    pub(super) tracker: HitlagTracker,
     action: Option<Action>,
     connected: BTreeSet<String>,
 }

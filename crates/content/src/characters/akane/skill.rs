@@ -764,6 +764,9 @@ pub(crate) fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
 }
 
 impl crate::characters::OwnerState for Box<State> {
+    fn cinematic_clock(&self) -> Option<&ntesim_core::kernel::timing::HitlagTracker> {
+        Some(&self.clock.as_ref()?.tracker)
+    }
     fn reset_chain_effects(&mut self) {
         self.riposte_ready = false;
         self.melee_pre_ready = false;

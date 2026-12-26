@@ -66,6 +66,9 @@ pub(crate) fn damage_bonus(
 }
 
 impl crate::characters::OwnerState for super::state::State {
+    fn cinematic_clock(&self) -> Option<&ntesim_core::kernel::timing::HitlagTracker> {
+        Some(&self.clock.as_ref()?.lag)
+    }
     fn pause_owner_timers(
         &mut self,
         from: u64,

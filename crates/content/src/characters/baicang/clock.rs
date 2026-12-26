@@ -11,7 +11,7 @@ use projection::{Action, project};
 pub(crate) struct State {
     owner: usize,
     aim_target: usize,
-    tracker: HitlagTracker,
+    pub(super) tracker: HitlagTracker,
     current: Option<Action>,
     contact_time: Option<u64>,
     contacts: std::collections::BTreeSet<String>,

@@ -155,6 +155,9 @@ pub(crate) fn recipient_modifiers(
 }
 
 impl crate::characters::OwnerState for State {
+    fn cinematic_clock(&self) -> Option<&ntesim_core::kernel::timing::HitlagTracker> {
+        Some(&self.clock.tracker)
+    }
     fn reset_chain_effects(&mut self) {
         self.riposte_ready = false;
         self.heavy_dodge_until_us = 0;

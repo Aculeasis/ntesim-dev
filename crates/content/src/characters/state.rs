@@ -505,6 +505,10 @@ pub(crate) trait OwnerState {
     fn normal_recheck(&self, _now: u64, _advancing_world_us: Option<u64>) -> Option<u64> {
         None
     }
+    /// Montage clock carrying contact pauses into a newly committed cinematic.
+    fn cinematic_clock(&self) -> Option<&ntesim_core::kernel::timing::HitlagTracker> {
+        None
+    }
     fn reset_chain_effects(&mut self) {}
     fn advance_skill_marker(&mut self, _skill: super::redirect_swap::ContinuingSkill<'_>) {}
     fn pause_owner_timers(

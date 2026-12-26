@@ -31,7 +31,7 @@ pub(crate) enum Kind {
 }
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Clock {
-    lag: HitlagTracker,
+    pub(super) lag: HitlagTracker,
     active: Option<Action>,
     displaced: Option<(u64, u64)>,
 }

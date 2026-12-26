@@ -346,6 +346,9 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
 }
 
 impl crate::characters::OwnerState for Box<State> {
+    fn cinematic_clock(&self) -> Option<&ntesim_core::kernel::timing::HitlagTracker> {
+        Some(&self.clock.tracker)
+    }
     fn normal_stage(&self, now: u64) -> Option<usize> {
         let evolved = self.form.is_some();
         if super::clock::riposte_normal(&self.clock, evolved).is_some_and(|w| w.contains(&now)) {

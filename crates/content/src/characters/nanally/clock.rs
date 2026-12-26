@@ -30,7 +30,7 @@ pub(crate) fn burst_timing() -> (u64, u64, u64) {
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Clock {
-    lag: HitlagTracker,
+    pub(super) lag: HitlagTracker,
     action: Option<Box<Action>>,
     input_command: Option<usize>,
 }

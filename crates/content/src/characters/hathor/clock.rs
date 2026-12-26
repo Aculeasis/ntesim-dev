@@ -13,7 +13,7 @@ mod profile;
 pub(super) use profile::appear_melee;
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Clock {
-    lag: HitlagTracker,
+    pub(super) lag: HitlagTracker,
     active: Option<Action>,
 }
 #[derive(Clone, Debug)]

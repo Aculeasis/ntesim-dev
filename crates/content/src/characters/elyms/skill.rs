@@ -873,6 +873,9 @@ fn cast_burst(ctx: &mut CastContext<'_>, packet: &str) -> Result<(), String> {
 }
 
 impl crate::characters::OwnerState for Box<State> {
+    fn cinematic_clock(&self) -> Option<&ntesim_core::kernel::timing::HitlagTracker> {
+        Some(&self.clock.as_ref()?.tracker)
+    }
     fn pause_owner_action(
         &mut self,
         owner: usize,

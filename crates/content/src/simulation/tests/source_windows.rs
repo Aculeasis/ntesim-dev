@@ -938,8 +938,16 @@ fn chaos_early_burst_selects_the_cut_cooldown_until_doubtmark_commits() {
 
 #[test]
 fn fadia_early_burst_starts_the_short_cooldown_only_before_existence_commits() {
-    for (ms, ready) in [(150, 3_150_000), (250, 16_198_376)] {
-        assert_skill_reuse_after_burst("fadia", ms, ready + 4_417_366);
+    // Existence commits at 198,376. Its first hit at 215,663 slows the next
+    // 50 ms to 1%. Only the unelapsed tail extends the Burst's World pause.
+    for (ms, ready, inherited) in [
+        (150, 3_150_000, 0),
+        (200, 16_198_376, 0),
+        (220, 16_198_376, 45_207),
+        (250, 16_198_376, 15_507),
+        (300, 16_198_376, 0),
+    ] {
+        assert_skill_reuse_after_burst("fadia", ms, ready + 4_417_366 + inherited);
     }
 }
 

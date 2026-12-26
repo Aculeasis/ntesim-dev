@@ -27,7 +27,7 @@ pub(crate) const SUPPORT: crate::runtime_api::SupportEntry = crate::runtime_api:
 };
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Clock {
-    lag: HitlagTracker,
+    pub(super) lag: HitlagTracker,
     active: Option<Action>,
     moon_packets: BTreeSet<String>,
     pause_packets: BTreeSet<String>,

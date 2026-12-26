@@ -35,6 +35,9 @@ pub(crate) fn validate_admission(
 }
 
 impl crate::characters::OwnerState for State {
+    fn cinematic_clock(&self) -> Option<&ntesim_core::kernel::timing::HitlagTracker> {
+        Some(&self.clock.as_ref()?.lag)
+    }
     fn normal_stage(&self, now: u64) -> Option<usize> {
         if self.lilith_until_us.is_some_and(|end| now < end) {
             Some(self.lilith_stage)

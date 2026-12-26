@@ -75,6 +75,9 @@ pub(crate) fn crit_bonus(
 }
 
 impl crate::characters::OwnerState for State {
+    fn cinematic_clock(&self) -> Option<&ntesim_core::kernel::timing::HitlagTracker> {
+        Some(&self.clock.lag)
+    }
     fn normal_stage(&self, now: u64) -> Option<usize> {
         super::clock::riposte_normal(&self.clock)?
             .contains(&now)

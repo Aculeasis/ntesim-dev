@@ -417,6 +417,60 @@ fn supported_ultimate_routes_consume_a_positive_owned_cinematic_binding() {
 }
 
 #[test]
+fn cinematic_release_inherits_the_same_local_delay_as_the_first_burst_contact() {
+    // Clip recovery just after a connected hit. Compare with the same chain
+    // after the pause has elapsed, keeping any new pauses caused by the Burst.
+    for (owner, opener, press_ms, inherited_us) in [
+        ("akane", "attack:2", 390, 2_934),
+        ("baicang", "attack:3", 220, 47_930),
+        ("blackbird", "skill", 1010, 10_765),
+        ("chaos", "skill", 700, 35_395),
+        ("chiz", "attack", 220, 56_837),
+        ("daffodil", "skill", 1120, 33_089),
+        ("edgar", "attack:3", 510, 60_300),
+        ("elyms", "attack:5", 620, 14_966),
+        ("fadia", "attack:5", 1030, 198_000),
+        ("hathor", "skill", 1000, 61_369),
+        ("iroi", "attack:5", 760, 29_700),
+        ("mint", "skill", 580, 35_070),
+        ("nanally", "attack:3", 550, 87_258),
+        ("zankou", "attack:2", 250, 22_233),
+    ] {
+        let measure = |offset: &str| {
+            let result = super::support::run_source(&format!(
+                "options strict=false duration=15;
+                 {owner} char lvl=80/80 awakening=[] talent=8;
+                 target lvl=80 hp=1000000000 resist%=0.2 boss=true; active {owner};
+                 {owner} {opener}, burst{offset}, attack; wait(.duration);"
+            ));
+            assert!(
+                result.report.execution_completed,
+                "{owner}: {:?}",
+                result.diagnostic
+            );
+            assert_native_replay(&result);
+            let pause = &result.report.timer_pauses.as_ref().unwrap()[0];
+            let command = pause.owner.generation as usize;
+            let first = result
+                .report
+                .hit_receipts
+                .iter()
+                .find(|hit| hit.command_index == Some(command))
+                .unwrap();
+            assert!(result.request.actions[command + 1].timestamp_us() >= pause.end_absolute_us);
+            (
+                first.time_us - pause.start_absolute_us,
+                pause.end_absolute_us - pause.start_absolute_us,
+            )
+        };
+        let normal = measure("");
+        let clipped = measure(&format!("[after={press_ms}ms]"));
+        assert_eq!(clipped.0, normal.0 + inherited_us, "{owner} hit");
+        assert_eq!(clipped.1, normal.1 + inherited_us, "{owner} release");
+    }
+}
+
+#[test]
 fn live_time_freezes_across_absolute_wait_and_continuing_rotation_reaches_relative_target() {
     let result = run(
         "duration=120",

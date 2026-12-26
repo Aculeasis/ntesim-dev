@@ -128,10 +128,27 @@ pub(crate) fn committed(
         return queue.sync(&state.mode_clock);
     };
     let now = state.current_time_us;
+    // At commitment the owner has already projected its recovery through
+    // inherited hitlag. Project the montage marker through that same clock.
+    // Later contacts extend both from this baseline in release_cinematic.
+    let marker = |progress_us| {
+        if request.uses_source_timing()
+            && let Some(clock) = state.actors[actor]
+                .character
+                .owner_state()
+                .and_then(|owner| owner.cinematic_clock())
+        {
+            return clock
+                .resolve_real_deadline(actor, now, progress_us)
+                .map_err(|error| format!("cinematic release deadline: {error}"));
+        }
+        now.checked_add(progress_us)
+            .ok_or_else(|| "cinematic release deadline overflow".to_string())
+    };
     use crate::characters::cinematics::Release;
     let (release_us, provenance) = match binding {
         Release::PauseEnd { progress_us, montage } => (
-            now.checked_add(progress_us).ok_or("cinematic release deadline overflow")?,
+            marker(progress_us)?,
             format!("Retrieved {montage} GamePause_NS end at {progress_us} montage microseconds"),
         ),
         Release::TimeStop => {
@@ -140,7 +157,7 @@ pub(crate) fn committed(
             return queue.sync(&state.mode_clock);
         }
         Release::Notify { progress_us, montage } => (
-            now.checked_add(progress_us).ok_or("cinematic release deadline overflow")?,
+            marker(progress_us)?,
             format!("Retrieved {montage}: Common.EndAbilitySkill at {progress_us} montage microseconds; selected mode-timer release"),
         ),
         Release::BeforeRecoveryEnd { tail_us, montage } => (
