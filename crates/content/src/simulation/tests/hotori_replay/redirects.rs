@@ -276,6 +276,40 @@ fn hotori_replay_preserves_lacrimosa_sleep_in_and_ordinary_cooldown() {
 }
 
 #[test]
+fn replayed_scarlet_descent_cannot_restore_an_expired_stance_charge() {
+    let result = run_completed_source(
+        "options stop=victory swap_delay=200ms;
+         hotori char lvl=80/80 awakening=[5] talent=8;
+         shinku char lvl=80/80 awakening=[3,5] talent=8;
+         target hp=1000000000 lvl=80 resist%=0.2 boss=true; active hotori;
+         hotori skill; shinku burst;
+         while !.shinku.skill.ready { shinku attack; }
+         shinku skill; hotori swap;
+         while !.hotori.burst.ready { hotori attack; }
+         hotori burst; while .hotori.time_stop.active { hotori attack; }
+         if .shinku.res.crimson_judgment > 0 { shinku attack; }",
+    );
+    let report = &result.report;
+    let dispatch = playback_time(report);
+    for effect in [
+        "GE_Player_Shinku_Skill1_Rage_Damage",
+        "GE_Player_Shinku_Skill2_Rage_Damage",
+    ] {
+        assert!(report.hit_receipts.iter().any(|hit| {
+            hit.cast_instance.is_some()
+                && report.hit_metadata(hit).unwrap().packet.damage_effect_id == effect
+        }));
+    }
+    assert!(report.trace.iter().any(|event| {
+        event.time_us > dispatch && event.event_kind == "shinku_a5_scarlet_descent_heal"
+    }));
+    assert!(!result.request.actions.iter().any(|action| {
+        action.timestamp_us() > dispatch && matches!(action, GameActionCommand::SwitchActor { .. })
+    }));
+    super::super::assert_native_replay(&result);
+}
+
+#[test]
 fn hotori_replay_does_not_spend_chiz_skill_stocks() {
     for (record, spend, stocks) in [
         ("skill[hold=6s,stocks=2]", "", 3),

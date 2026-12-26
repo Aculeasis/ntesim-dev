@@ -189,15 +189,18 @@ fn cast_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
             ],
             super::parameters::BOX_TARGET_CAP,
         )?;
-        let fading_cost = ExactFraction::new(PARAMETERS.fading_reason_max.into(), 1)?;
-        let shinku = ctx.actor.character.shinku_mut()?;
-        if let Some(pool) = &mut shinku.fading_reason {
-            pool.spend_up_to(fading_cost)?;
-        }
-        shinku.scarlet_descent_casts += 1;
-        // The first three casts each unlock one Judgment for this stance.
-        if shinku.scarlet_descent_casts <= 3 {
-            shinku.crimson_judgment_stacks += 1;
+        // Playback repeats the strikes and A5 heal after the stance has ended.
+        // Only a real Scarlet Descent spends its gauge and earns a Judgment.
+        if !ctx.is_playback() {
+            let fading_cost = ExactFraction::new(PARAMETERS.fading_reason_max.into(), 1)?;
+            let shinku = ctx.actor.character.shinku_mut()?;
+            if let Some(pool) = &mut shinku.fading_reason {
+                pool.spend_up_to(fading_cost)?;
+            }
+            shinku.scarlet_descent_casts += 1;
+            if shinku.scarlet_descent_casts <= 3 {
+                shinku.crimson_judgment_stacks += 1;
+            }
         }
 
         if ctx.config.awakening.has_effect(5) {
