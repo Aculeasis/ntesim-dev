@@ -63,10 +63,24 @@ pub(crate) fn interrupt(
 }
 
 impl State {
+    fn notified_followup_until(&self, world_us: u64) -> Option<u64> {
+        self.skill_followup_until_world_us
+            .filter(|until| world_us >= until - SKILL_FOLLOWUP_DURATION_US)
+    }
+
     fn cancel_pending_followup(&mut self, world_us: u64) {
-        self.skill_followup_until_world_us = self
-            .skill_followup_until_world_us
-            .filter(|until| world_us >= until - SKILL_FOLLOWUP_DURATION_US);
+        self.skill_followup_until_world_us = self.notified_followup_until(world_us);
+    }
+
+    pub(in crate::characters) fn next_normal_stage(&self, now: u64, world_us: u64) -> usize {
+        if self
+            .notified_followup_until(world_us)
+            .is_some_and(|until| world_us < until)
+        {
+            4
+        } else {
+            crate::characters::normal::after_gap(self.normal_stage, self.normal_started_us, now)
+        }
     }
 }
 
@@ -137,22 +151,10 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
     super::sleep_in::on_normal(ctx)?;
     let state = ctx.actor.character.lacrimosa_mut()?;
-    state.normal_stage = crate::characters::normal::after_gap(
-        state.normal_stage,
-        state.normal_started_us,
-        ctx.time_us,
-    );
-    let stage = match state.skill_followup_until_world_us {
-        Some(until) if ctx.world_time_us >= until - SKILL_FOLLOWUP_DURATION_US => {
-            state.skill_followup_until_world_us = None;
-            if ctx.world_time_us < until {
-                4
-            } else {
-                state.normal_stage
-            }
-        }
-        _ => state.normal_stage,
-    };
+    let stage = state.next_normal_stage(ctx.time_us, ctx.world_time_us);
+    if state.notified_followup_until(ctx.world_time_us).is_some() {
+        state.skill_followup_until_world_us = None;
+    }
     state.normal_stage = (stage + 1) % 5;
     state.normal_started_us = Some(ctx.time_us);
     if ctx.request.uses_source_timing() && stage < 4 {

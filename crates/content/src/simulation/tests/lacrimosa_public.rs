@@ -813,6 +813,30 @@ fn public_lacrimosa_projectiles_apply_one_nightmare_stack_each() {
 }
 
 #[test]
+fn lacrimosa_normal_guard_sees_the_earned_morning_tomato_finisher() {
+    for (technique, wait, presses) in [
+        ("morning", "", 1),
+        ("morning", "wait(1200ms);", 5),
+        ("tomato", "", 5),
+    ] {
+        let result = support::run_completed_source(&format!(
+            "options strict=false duration=15;
+             lacrimosa char lvl=80/80 awakening=[] talent=8 +params=[technique={technique}];
+             target lvl=80 hp=1000000000 resist%=0.2 boss=true;
+             active lacrimosa; lacrimosa burst; lacrimosa skill; {wait}
+             if .lacrimosa.normal == 5 {{ lacrimosa attack; }} else {{ lacrimosa attack:5; }}
+             if .lacrimosa.normal != 1 {{ lacrimosa attack; }}
+             wait(.duration);"
+        ));
+        let normals = result.request.actions.iter().filter(|action| {
+            matches!(action, GameActionCommand::InvokeAbility { ability_id, .. } if ability_id == "GA_Lacrimosa_Melee")
+        });
+        assert_eq!(normals.count(), presses, "{technique} {wait}");
+        assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn lacrimosa_morning_tomato_followup_uses_the_fifth_section_before_expiry() {
     for (wait, world_time, attack) in [
         ("", 586_500, "Melee5"),

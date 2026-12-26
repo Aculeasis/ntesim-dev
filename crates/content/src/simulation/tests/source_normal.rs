@@ -7,7 +7,7 @@ fn source_next_normal_tracks_two_continuing_chains_for_every_released_owner() {
     assert!(crate::registry::lookup_kit(unknown).is_none());
     assert!(generic.kit().is_none());
     assert!(generic.normal_chain_fields().is_none());
-    assert!(generic.next_normal(0).is_err());
+    assert!(generic.next_normal(0, 0).is_err());
     for owner in crate::registry::character_descriptors().unwrap() {
         let name = owner.slug;
         let length = if matches!(name, "aurelia" | "akane") {
@@ -265,9 +265,17 @@ fn source_next_normal_reads_owner_boundaries_and_modes_without_advancing_them() 
         let (stage, deadline) = state.normal_chain_fields().unwrap();
         *stage = 3;
         *deadline = Some(1_000_000);
-        assert_eq!(state.next_normal(999_999).unwrap(), 1, "{name}");
-        assert_eq!(state.next_normal(1_000_000).unwrap(), 4, "{name}");
-        assert_eq!(state.next_normal(1_000_001).unwrap(), 1, "{name}");
+        assert_eq!(state.next_normal(999_999, 999_999).unwrap(), 1, "{name}");
+        assert_eq!(
+            state.next_normal(1_000_000, 1_000_000).unwrap(),
+            4,
+            "{name}"
+        );
+        assert_eq!(
+            state.next_normal(1_000_001, 1_000_001).unwrap(),
+            1,
+            "{name}"
+        );
         let (stage, deadline) = state.normal_chain_fields().unwrap();
         assert_eq!((*stage, *deadline), (3, Some(1_000_000)));
     }
@@ -276,8 +284,8 @@ fn source_next_normal_reads_owner_boundaries_and_modes_without_advancing_them() 
     state.normal_stage = 1;
     state.lilith_until_us = Some(2_000_000);
     state.lilith_stage = 4;
-    assert_eq!(fadia.next_normal(1_999_999).unwrap(), 5);
-    assert_eq!(fadia.next_normal(2_000_000).unwrap(), 2);
+    assert_eq!(fadia.next_normal(1_999_999, 1_999_999).unwrap(), 5);
+    assert_eq!(fadia.next_normal(2_000_000, 2_000_000).unwrap(), 2);
     assert_eq!(fadia.fadia_mut().unwrap().lilith_stage, 4);
 
     let mut hotori = RuntimeState::new("character:1052");
@@ -291,10 +299,10 @@ fn source_next_normal_reads_owner_boundaries_and_modes_without_advancing_them() 
         });
     for (count, expected) in [(0, 1), (4, 5), (5, 1), (9, 5), (10, 6), (11, 1)] {
         hotori.hotori_mut().unwrap().timepiece.katana_count = count;
-        assert_eq!(hotori.next_normal(1_000_000).unwrap(), expected);
+        assert_eq!(hotori.next_normal(1_000_000, 1_000_000).unwrap(), expected);
         assert_eq!(hotori.hotori_mut().unwrap().timepiece.katana_count, count);
     }
-    assert_eq!(hotori.next_normal(9_000_000).unwrap(), 1);
+    assert_eq!(hotori.next_normal(9_000_000, 9_000_000).unwrap(), 1);
 }
 
 #[test]

@@ -166,7 +166,10 @@ impl Observation<'_> {
             "energy" => return self.energy(index),
             "energymax" => actor.combat_energy_capacity(),
             "onfield" => u64::from(index == self.state.active_actor_index),
-            "normal" => actor.character.next_normal(self.state.current_time_us)?,
+            "normal" => actor.character.next_normal(
+                self.state.current_time_us,
+                self.state.mode_clock.relative_us(),
+            )?,
             _ => {
                 let name = &self.actors[index].name;
                 return Err(format!("Unsupported live field .{name}.{field}."));

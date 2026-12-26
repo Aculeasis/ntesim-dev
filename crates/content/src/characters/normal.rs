@@ -47,10 +47,13 @@ pub(super) fn source_stage(ctx: &crate::runtime_api::CastContext<'_>) -> Option<
 }
 
 impl RuntimeState {
-    pub(crate) fn next_normal(&self, now: u64) -> Result<u64, String> {
-        let stage = self
-            .ordinary_stage(now)
-            .ok_or("No native ordinary chain for this actor.")?;
+    pub(crate) fn next_normal(&self, now: u64, world_us: u64) -> Result<u64, String> {
+        let stage = match self {
+            Self::Lacrimosa(state) => state.next_normal_stage(now, world_us),
+            _ => self
+                .ordinary_stage(now)
+                .ok_or("No native ordinary chain for this actor.")?,
+        };
         Ok(stage as u64 + 1)
     }
 }
