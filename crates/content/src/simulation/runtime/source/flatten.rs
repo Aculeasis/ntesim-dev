@@ -50,6 +50,7 @@ struct Step {
 #[derive(Default)]
 struct CapturedInputs {
     energy_thresholds: BTreeMap<usize, u64>,
+    wait_deadlines_us: BTreeMap<usize, u64>,
     holds: BTreeMap<usize, GameHoldInput>,
     after_completion: BTreeSet<usize>,
 }
@@ -60,6 +61,11 @@ impl CapturedInputs {
         if let Input::WaitForEnergy(value) = &occurrence.input {
             self.energy_thresholds
                 .insert(index, value.number()?.to_safe_integer()?);
+        }
+        // A past deadline becomes a zero-duration wait at the current time.
+        if let Input::WaitUntil(value) = &occurrence.input {
+            self.wait_deadlines_us
+                .insert(index, value.number()?.to_microseconds()?);
         }
         let Input::Action {
             actor,
@@ -399,9 +405,10 @@ fn plan(
                 };
                 let input = if occurrence.kind == SourceOccurrenceKind::WaitUntil {
                     ConcreteInput::WaitUntil(
-                        timestamp_us
-                            .checked_add(duration_us)
-                            .ok_or("Wait overflow.")?,
+                        *captured
+                            .wait_deadlines_us
+                            .get(&occurrence.index)
+                            .ok_or("Missing concrete wait deadline.")?,
                     )
                 } else {
                     ConcreteInput::Wait(duration_us)

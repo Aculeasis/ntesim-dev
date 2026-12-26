@@ -123,6 +123,24 @@ fn flatten_keeps_the_hold_when_burst_preempts_its_second_stage() {
 }
 
 #[test]
+fn flatten_keeps_absolute_deadlines_even_when_the_opener_runs_late() {
+    let text = "options stop=victory input_delay=100ms;
+        hotori char lvl=80/80 awakening=[5] talent=8;
+        target hp=1000000000 lvl=80 resist%=0.2; active hotori;
+        hotori attack:2;
+        for i in 0..2 { wait_until(1 + i * 4); hotori attack; }";
+    let flat = program(text).flatten(42, false).unwrap();
+    assert!(flat.verification.success);
+    assert!(flat.source.contains("wait_until(1s);"));
+    assert!(flat.source.contains("wait_until(5s);"));
+    assert!(
+        flat.compact(None)
+            .unwrap()
+            .contains("N2 wait_until(1s) N wait_until(5s) N")
+    );
+}
+
+#[test]
 fn flatten_sums_waits_and_delays_in_exact_integral_units() {
     for (rotation, expected) in [
         ("repeat 71 {wait(100ms);}", "wait(7100ms);"),
