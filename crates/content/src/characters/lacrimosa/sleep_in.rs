@@ -52,6 +52,11 @@ impl State {
 }
 
 pub(super) fn on_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    // Hotori replays the recorded Skill without paying for another cast.
+    // Both the original deadline and its earned use belong to the real owner.
+    if ctx.is_playback() {
+        return Ok(());
+    }
     // Admission has committed the supplied ordinary timer. An earned extra
     // preserves the previously captured deadline instead of starting that timer.
     let admitted_ready = ctx

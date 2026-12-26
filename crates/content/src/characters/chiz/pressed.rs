@@ -397,6 +397,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         return Ok(());
     }
     let hold = held::capture(ctx)?;
+    let playback = ctx.is_playback();
     super::clock::stop(ctx.actor, ctx.queue, ctx.time_us)?;
     ctx.actor.character.chiz_mut()?.normal_stage = 0;
     ctx.actor.character.chiz_mut()?.normal_started_us = None;
@@ -416,18 +417,22 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if hold.is_some() {
         state.stage = 0;
     }
-    state
-        .stocks
-        .spend(hold.as_ref().map_or(1, held::reserved_stocks))
-        .map_err(|error| format!("Chiz Skill has insufficient stocks: {error:?}"))?;
-    arm_refill(
-        ctx.request,
-        state,
-        ctx.actor_index,
-        ctx.time_us,
-        ctx.queue,
-        ctx.sequence,
-    )?;
+    // Playback repeats the recorded attack, including its hold, without
+    // charging the real stock account or starting a new refill.
+    if !playback {
+        state
+            .stocks
+            .spend(hold.as_ref().map_or(1, held::reserved_stocks))
+            .map_err(|error| format!("Chiz Skill has insufficient stocks: {error:?}"))?;
+        arm_refill(
+            ctx.request,
+            state,
+            ctx.actor_index,
+            ctx.time_us,
+            ctx.queue,
+            ctx.sequence,
+        )?;
+    }
     let stage = state.stage;
     state.stage = (stage + 1) % 3;
     let inherited = super::cancel::inherited_windows(ctx.request, ctx.actor, ctx.time_us);

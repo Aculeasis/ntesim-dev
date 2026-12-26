@@ -245,3 +245,60 @@ fn blackbird_replays_evolved_actions_after_the_original_permission_or_form_ends(
         super::super::assert_native_replay(&result);
     }
 }
+
+#[test]
+fn hotori_replay_preserves_lacrimosa_sleep_in_and_ordinary_cooldown() {
+    let result = run_completed_source(
+        "options stop=victory swap_delay=200ms;
+         hotori char lvl=80/80 awakening=[3] talent=8;
+         lacrimosa char lvl=80/80 awakening=0 talent=8 +params=[technique=tomato];
+         target hp=1000000000 lvl=80 resist%=0.2; active hotori;
+         hotori skill; lacrimosa swap, skill, attack:5; hotori swap;
+         while !.hotori.burst.ready { hotori attack; }
+         hotori burst; while .hotori.time_stop.active { hotori attack; }
+         lacrimosa swap, skill;
+         if .lacrimosa.skill.cd + .time == 16.430524 { lacrimosa attack; }",
+    );
+    let report = &result.report;
+    let count = |effect| {
+        report
+            .hit_receipts
+            .iter()
+            .filter(|h| report.hit_metadata(h).unwrap().packet.damage_effect_id == effect)
+            .count()
+    };
+    // Two Tomato Devil casts (original and playback). The returning owner
+    // spends Sleep In on Morning Tomato and continues with the fifth Normal.
+    assert_eq!(count("GE_boss_018_act019_Steal_Dmg_BP"), 64);
+    assert_eq!(count("GE_Player_Lacrimosa_Skill1_Damage"), 1);
+    assert_eq!(count("GE_Player_Lacrimosa_Melee5_Damage"), 2);
+    super::super::assert_native_replay(&result);
+}
+
+#[test]
+fn hotori_replay_does_not_spend_chiz_skill_stocks() {
+    for (record, spend, stocks) in [
+        ("skill[hold=6s,stocks=2]", "", 3),
+        ("skill", "chiz skill:3;", 0),
+    ] {
+        let result = run_completed_source(&format!(
+            "options stop=victory swap_delay=200ms;
+             hotori char lvl=80/80 awakening=[3] talent=8;
+             chiz char lvl=80/80 awakening=6 talent=8;
+             target hp=1000000000 lvl=80 resist%=0.2; active hotori;
+             hotori skill; chiz swap, {record}; delay(700ms); hotori swap;
+             while !.hotori.burst.ready {{ hotori attack; }}
+             {spend} hotori burst; wait(6);"
+        ));
+        let report = &result.report;
+        let dispatch = playback_time(report);
+        assert_eq!(
+            report.final_actor_states[1].resources["chiz.skill_stocks"].current(),
+            stocks
+        );
+        assert!(report.hit_receipts.iter().any(|hit| {
+            hit.actor_index == 1 && hit.command_index == Some(2) && hit.time_us > dispatch
+        }));
+        super::super::assert_native_replay(&result);
+    }
+}
