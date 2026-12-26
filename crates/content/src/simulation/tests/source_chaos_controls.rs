@@ -30,7 +30,7 @@ fn source_chaos_held_combo_preserves_the_last_normal_and_caused_pause() {
     assert_eq!(
         hits,
         [
-            214_573, 558_630, 720_754, 1_136_728, 1_293_112, 1_459_803, 2_176_770
+            214_573, 558_630, 720_754, 1_136_728, 1_293_112, 1_479_603, 2_196_570
         ]
     );
     let value = serde_json::to_value(&result.report).unwrap();
@@ -45,6 +45,46 @@ fn source_chaos_held_combo_preserves_the_last_normal_and_caused_pause() {
     ));
     completed(&observed);
     super::assert_same_combat(&observed.report, &baseline.report);
+}
+
+#[test]
+fn source_chaos_verdict_inherits_remaining_pause_before_reading_crime() {
+    let text = source(
+        "chaos attack:5, skill, attack; chaos burst; delay(280ms);
+         chaos attack:3, attack[hold=500ms], attack;",
+    )
+    .replace("start_energy=0", "start_energy=100");
+    let result = run(&text);
+    completed(&result);
+    let (&command, _) = result.request.hold_inputs.iter().next().unwrap();
+    let press = result.request.actions[command].timestamp_us();
+    let read = result
+        .report
+        .trace
+        .iter()
+        .find(|event| event.event_kind == "chaos_verdict_read")
+        .unwrap();
+    // N3 landed 1,571 µs before Verdict. The remaining pause puts the
+    // 990 → 1,000 Crime tick 4,901 µs before the read, funding Settlement.
+    let remaining = 19_800 - 1_571;
+    assert_eq!(read.time_us - press, 899_451 + remaining);
+    let hits = result
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.command_index == Some(command) && hit.target_index == 0)
+        .map(|hit| hit.time_us - press)
+        .collect::<Vec<_>>();
+    let settle = read.time_us - press;
+    assert_eq!(
+        hits,
+        [
+            167_196 + remaining,
+            883_187 + remaining,
+            settle + 65_847,
+            settle + 431_182 + 185_253,
+        ]
+    );
 }
 
 #[test]

@@ -17,8 +17,7 @@ pub(crate) fn start(ctx: &mut CastContext<'_>, transformed: bool, hold: u64) -> 
     if let Some(previous) = clock.action.take() {
         ctx.queue.retain(|event| !belongs(event, &previous));
     }
-    clock.tracker = HitlagTracker::default();
-    clock.connected.clear();
+    clock.carry_pauses(ctx.time_us)?;
     clock.action = Some(Action {
         owner: ctx.actor_index,
         command: ctx.command_index,

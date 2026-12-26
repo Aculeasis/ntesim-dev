@@ -21,6 +21,16 @@ pub(crate) struct Clock {
 }
 
 impl Clock {
+    fn carry_pauses(&mut self, now: u64) -> Result<(), String> {
+        self.tracker = crate::characters::clock::carry_active_windows(
+            &self.tracker,
+            now,
+            "Chaos inherited hitlag",
+        )?;
+        self.connected.clear();
+        Ok(())
+    }
+
     pub(super) fn end_action(&mut self) {
         self.action = None;
     }
@@ -216,12 +226,7 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         }
         ctx.queue.retain(|event| !belongs(event, &previous));
     }
-    clock.tracker = crate::characters::clock::carry_active_windows(
-        &clock.tracker,
-        ctx.time_us,
-        "Chaos inherited hitlag",
-    )?;
-    clock.connected.clear();
+    clock.carry_pauses(ctx.time_us)?;
     clock.action = Some(Action {
         owner: ctx.actor_index,
         command: ctx.command_index,
