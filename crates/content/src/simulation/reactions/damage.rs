@@ -329,7 +329,7 @@ pub(super) enum ReactionRoll {
         critical: bool,
         sample: Option<crate::rng::Sample>,
     },
-    Pending(Vec<u64>),
+    Pending(Vec<ExactFraction>),
 }
 
 /// Exact reaction damage settled once against one living target, with

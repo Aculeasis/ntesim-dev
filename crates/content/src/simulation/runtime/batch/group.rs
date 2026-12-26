@@ -11,6 +11,7 @@ pub(super) struct Lane {
     pub(super) column: usize,
     pub(super) seed: u64,
     pub(super) healing: [f64; 3],
+    divergent: bool,
 }
 
 pub(in crate::simulation) struct TrialGroup {
@@ -81,6 +82,7 @@ impl TrialGroup {
                     column: index + 1,
                     seed,
                     healing: [0.; 3],
+                    divergent: false,
                 })
                 .collect(),
         })))
@@ -155,17 +157,25 @@ impl TrialGroup {
                 }
             }
             DamageRoll::Pending(amounts) => {
-                if amounts.len() != width
-                    || amounts
-                        .iter()
-                        .any(|&a| (a == 0) != (hit.rounded_damage == 0))
-                {
+                if amounts.len() != width {
                     return None;
                 }
-                self.event_damage.extend(amounts);
+                for amount in amounts {
+                    let rounded = amount.try_round_u64().ok()?;
+                    if (rounded == 0) != (hit.rounded_damage == 0) {
+                        return None;
+                    }
+                    self.event_damage.push(rounded);
+                }
             }
         }
         Some(())
+    }
+
+    // Keep column indices stable until finish. Unmatched seeds can then
+    // share a separate execution with their own control flow.
+    pub(in crate::simulation) fn mark_divergent(&mut self, index: usize) {
+        self.lanes[index].divergent = true;
     }
 
     pub(in crate::simulation) fn last_damage(&self) -> &[u64] {
@@ -221,11 +231,12 @@ impl TrialGroup {
         }
         let mut lanes = self.lanes;
         lanes.retain(|lane| {
-            state
-                .actors
-                .iter()
-                .enumerate()
-                .all(|(slot, actor)| actor.equipment.matches_group_selections(lane.seed, slot))
+            !lane.divergent
+                && state
+                    .actors
+                    .iter()
+                    .enumerate()
+                    .all(|(slot, actor)| actor.equipment.matches_group_selections(lane.seed, slot))
         });
         lanes
     }

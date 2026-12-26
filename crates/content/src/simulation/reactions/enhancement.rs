@@ -201,34 +201,44 @@ pub(crate) fn end(
         companion_damage: entry
             .companion_hp
             .into_iter()
-            .map(|amount| pending(amount)?.round_u64())
-            .collect::<Result<_, String>>()?,
+            .map(pending)
+            .collect::<Result<_, _>>()?,
         damage_effect_id: PACKET,
         ability_id: entry.ability,
         reapply: entry.reapply,
     }))
 }
 
-pub(super) fn strongest(effects: Vec<NovaEndEffect>) -> Result<Option<NovaEndEffect>, String> {
+pub(super) fn strongest(
+    effects: Vec<NovaEndEffect>,
+    mut group: Option<&mut crate::simulation::runtime::TrialGroup>,
+) -> Result<Option<NovaEndEffect>, String> {
     let mut effects = effects.into_iter();
     let Some(mut best) = effects.next() else {
         return Ok(None);
     };
     for mut candidate in effects {
-        // Keep equal settlements independent of roster order. The child uses
-        // the winning actor's level and Cycle Intensity, even at zero damage.
-        if super::fraction_greater(&candidate.pending_damage, &best.pending_damage)?
-            || (candidate.pending_damage == best.pending_damage
-                && candidate.ability_id < best.ability_id)
-        {
-            std::mem::swap(&mut best, &mut candidate);
+        // Compare before rounding. Even equal rounded hits can have different
+        // owners, changing the level and Cycle Intensity of the child Nova.
+        let wins = |damage: ExactFraction, other: ExactFraction| -> Result<bool, String> {
+            Ok(super::fraction_greater(&damage, &other)?
+                || (damage == other && candidate.ability_id < best.ability_id))
+        };
+        let replace = wins(candidate.pending_damage, best.pending_damage)?;
+        if let Some(group) = group.as_deref_mut() {
+            for (index, (&damage, &other)) in candidate
+                .companion_damage
+                .iter()
+                .zip(&best.companion_damage)
+                .enumerate()
+            {
+                if wins(damage, other)? != replace {
+                    group.mark_divergent(index);
+                }
+            }
         }
-        for (lane, alternative) in best
-            .companion_damage
-            .iter_mut()
-            .zip(candidate.companion_damage)
-        {
-            *lane = (*lane).max(alternative);
+        if replace {
+            std::mem::swap(&mut best, &mut candidate);
         }
     }
     Ok(Some(best))

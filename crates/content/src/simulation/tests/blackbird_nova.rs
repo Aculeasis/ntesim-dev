@@ -333,7 +333,7 @@ fn blackbird_nova_filters_trigger_cast_and_nova_packets_and_keeps_targets_indepe
         );
         assert_eq!(
             effect.companion_damage,
-            [expected as u64 * 2, expected as u64 / 2]
+            [expected * 2, expected / 2].map(|damage| ExactFraction::new(damage, 1).unwrap())
         );
         assert!(
             nova::end(&req, &mut state, 0, target, generation, true)

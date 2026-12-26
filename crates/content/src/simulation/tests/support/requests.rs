@@ -20,12 +20,21 @@ pub(crate) fn run_source_with(
     source: &str,
     configure: impl FnOnce(&mut crate::dsl::configuration::CompiledConfiguration),
 ) -> SourceScenarioReport {
+    let result = prepare_source_with(source, configure).run(42).unwrap();
+    assert_completed_source(&result);
+    result
+}
+
+pub(crate) fn prepare_source_with(
+    source: &str,
+    configure: impl FnOnce(&mut crate::dsl::configuration::CompiledConfiguration),
+) -> PreparedSourceScenario {
     let (script, mut config) = crate::dsl::inspection::prepare(source).unwrap();
     configure(&mut config);
     for compiled in &mut config.actors {
         compiled.projection.static_stats = compiled.actor.static_stats.clone();
     }
-    let result = PreparedSourceScenario::from_configuration(
+    PreparedSourceScenario::from_configuration(
         source,
         config,
         Default::default(),
@@ -33,10 +42,6 @@ pub(crate) fn run_source_with(
         &script,
     )
     .unwrap()
-    .run(42)
-    .unwrap();
-    assert_completed_source(&result);
-    result
 }
 
 /// Normalize the coefficient fixtures without changing their authored action

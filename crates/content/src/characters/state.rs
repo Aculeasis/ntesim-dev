@@ -152,7 +152,7 @@ impl RuntimeState {
         targets: usize,
     ) -> bool {
         match self {
-            Self::Generic | Self::Adler(_) | Self::Chiz(_) | Self::Nitsa(_) => false,
+            Self::Generic | Self::Adler(_) | Self::Chiz(_) => false,
             // The Exe branch targets minimum HP. With one target and the
             // half-HP guard both targeting and execution are invariant.
             Self::Exe(_) => targets == 1,
@@ -174,6 +174,7 @@ impl RuntimeState {
             | Self::Linko(_)
             | Self::Mint(_)
             | Self::Nanally(_)
+            | Self::Nitsa(_)
             | Self::Sakiri(_)
             | Self::Shinku(_)
             | Self::Skia(_)

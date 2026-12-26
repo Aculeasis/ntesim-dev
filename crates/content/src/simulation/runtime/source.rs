@@ -339,7 +339,7 @@ impl PreparedSourceScenario {
         })
     }
 
-    // Silent Garden may split the group by Arc selections. Retry unmatched
+    // Arc selections and Nova ownership can split a group. Retry unmatched
     // seeds together while sharing pays off, then leave any gaps to run_batch.
     fn grouped_rows(&self, mut pending: Vec<u64>) -> Vec<super::batch::TrialRows> {
         let mut groups = Vec::new();

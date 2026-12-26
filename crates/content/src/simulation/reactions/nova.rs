@@ -215,7 +215,7 @@ pub(in crate::simulation) fn end(
         event.snapshot.command_index,
         status_ended,
     )?;
-    let effect = enhancement::strongest(effects)?;
+    let effect = enhancement::strongest(effects, ctx.hits.group.as_deref_mut())?;
     let reapply = effect
         .as_ref()
         .filter(|effect| effect.reapply)

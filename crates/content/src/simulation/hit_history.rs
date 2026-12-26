@@ -74,7 +74,7 @@ pub(super) enum DamageRoll {
         factor: ExactFraction,
         parent_damage: u64,
     },
-    Pending(Vec<u64>),
+    Pending(Vec<ExactFraction>),
 }
 
 impl DamageRoll {

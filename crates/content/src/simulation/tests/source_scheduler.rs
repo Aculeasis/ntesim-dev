@@ -630,6 +630,8 @@ fn compact_groups_preserve_independent_rolls_and_live_settlement() {
         include_str!("../../../../../presets/studio/zankou-hexed.nte"),
         include_str!("../../../../../presets/studio/akane-stain.nte"),
         include_str!("../../../../../presets/studio/blackbird-nova.nte"),
+        include_str!("../../../../../presets/studio/nitsa-nova.nte"),
+        include_str!("../../../../../presets/studio/nitsa-hotori.nte"),
         include_str!("../../../../../presets/studio/exe-nova.nte"),
         without_arc.as_str(),
         include_str!("../../../../../presets/studio/hotori-blossom.nte"),
@@ -656,6 +658,68 @@ fn compact_groups_preserve_independent_rolls_and_live_settlement() {
             assert_eq!(row, &expected[0]);
         }
     }
+}
+
+#[test]
+fn compact_groups_split_nova_owners_before_rounding_and_reapply_for_each_seed() {
+    use crate::formula::Ratio;
+    use crate::simulation::reactions::enhancement::PACKET;
+    use crate::simulation::tests::support::{isolate_atk_damage, prepare_source_with};
+
+    let program = prepare_source_with(
+        "options stop=victory crit=random;
+        blackbird char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        exe char lvl=80/80 awakening=3 talent=1;
+        nitsa char lvl=80/80 awakening=0 talent=1;
+        target hp=100000000 def=0 resist%=0; active blackbird;
+        exe swap; wait(13);",
+        |config| {
+            for member in &mut config.actors {
+                let stats = &mut member.actor.static_stats;
+                isolate_atk_damage(stats);
+                stats.mental_damage_bonus = Ratio::zero();
+                stats.cycle_intensity = Ratio::zero();
+            }
+            // The four hits deal 29040 before crits. One Nitsa crit adds 4294,
+            // so 12% reaches 4000.08 and beats Blackbird's 4000 cap.
+            config.actors[0].actor.static_stats.base_atk = 4;
+            let nitsa = &mut config.actors[2].actor.static_stats;
+            nitsa.crit_rate = Ratio {
+                numerator: 1,
+                denominator: 2,
+            };
+            nitsa.crit_damage_bonus = Ratio {
+                numerator: 2147,
+                denominator: 3300,
+            };
+            nitsa.cycle_intensity = Ratio {
+                numerator: 60,
+                denominator: 1,
+            };
+        },
+    );
+    let seeds = (43..=58).collect::<Vec<_>>();
+    let shared = program.compact_trials(42, &seeds).unwrap().unwrap();
+    let mut winners = std::collections::BTreeSet::new();
+    for (offset, row) in program.run_batches(42, 17).enumerate() {
+        let seed = 42 + offset as u64;
+        let crate::simulation::SourceTrialOutcome::Completed(actual) = row.unwrap() else {
+            panic!("expected successful trial")
+        };
+        let expected = program.compact_trials(seed, &[]).unwrap().unwrap();
+        assert_eq!(actual, expected[0]);
+        let (&(owner, _, _), &(damage, _)) = actual
+            .damage_by_source
+            .iter()
+            .find(|((_, _, effect), _)| effect.as_ref() == PACKET)
+            .unwrap();
+        winners.insert((owner, damage));
+    }
+    assert!(
+        winners.contains(&(0, 4000)) && winners.contains(&(2, 4000)),
+        "{winners:?}"
+    );
+    assert!(shared.len() > 1 && shared.len() < 17);
 }
 
 #[test]
