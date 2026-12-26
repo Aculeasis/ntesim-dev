@@ -36,6 +36,10 @@ impl ContentEvent {
             JiuyuanPactApply(application) => {
                 action(application.actor_index, application.command_index, false)
             }
+            LacrimosaSkillFollowup {
+                actor_index,
+                command_index,
+            } => action(*actor_index, *command_index, false),
             LacrimosaNightmareApply { application, .. } => {
                 action(application.actor_index, application.command_index, false)
             }

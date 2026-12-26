@@ -57,24 +57,33 @@ pub(crate) fn interrupt(
         state.next_normal = None;
         state.producer_release = None;
         state.gift = Default::default();
-        state.cancel_pending_followup(ctx.state.mode_clock.relative_us());
     }
     Ok(receipt)
 }
 
+// Skill.2 runs on the original or recorded cast. Only the resulting carrier
+// uses World time, including when the marker fires during Time Stop.
+pub(crate) fn arm_followup(
+    ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    owner: usize,
+) -> Result<(), String> {
+    let until = ctx
+        .state
+        .mode_clock
+        .relative_us()
+        .checked_add(SKILL_FOLLOWUP_DURATION_US)
+        .ok_or("Lacrimosa Morning Tomato follow-up deadline overflow")?;
+    ctx.state.actors[owner]
+        .character
+        .lacrimosa_mut()?
+        .skill_followup_until_world_us = Some(until);
+    Ok(())
+}
+
 impl State {
-    fn notified_followup_until(&self, world_us: u64) -> Option<u64> {
-        self.skill_followup_until_world_us
-            .filter(|until| world_us >= until - SKILL_FOLLOWUP_DURATION_US)
-    }
-
-    fn cancel_pending_followup(&mut self, world_us: u64) {
-        self.skill_followup_until_world_us = self.notified_followup_until(world_us);
-    }
-
     pub(in crate::characters) fn next_normal_stage(&self, now: u64, world_us: u64) -> usize {
         if self
-            .notified_followup_until(world_us)
+            .skill_followup_until_world_us
             .is_some_and(|until| world_us < until)
         {
             4
@@ -152,9 +161,7 @@ fn handle_melee(ctx: &mut CastContext<'_>) -> Result<(), String> {
     super::sleep_in::on_normal(ctx)?;
     let state = ctx.actor.character.lacrimosa_mut()?;
     let stage = state.next_normal_stage(ctx.time_us, ctx.world_time_us);
-    if state.notified_followup_until(ctx.world_time_us).is_some() {
-        state.skill_followup_until_world_us = None;
-    }
+    state.skill_followup_until_world_us = None;
     state.normal_stage = (stage + 1) % 5;
     state.normal_started_us = Some(ctx.time_us);
     if ctx.request.uses_source_timing() && stage < 4 {
@@ -270,7 +277,6 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.actor.switch_action_locked_until_us = 0;
     }
     if ctx.request.uses_source_timing() && ability_id == "GA_Lacrimosa_UltraSkill" {
-        state.cancel_pending_followup(ctx.world_time_us);
         // BP_CantChangePlayerNS ends later than the cinematic in melee form.
         let switch_lock_us = if state.melee { 4_678_198 } else { 3_957_158 };
         ctx.actor.switch_action_locked_until_us = ctx
@@ -291,18 +297,24 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ability_id == "GA_Lacrimosa_Skill" {
         ctx.scope_primary_capped_aoe_group("GE_Player_Lacrimosa_Skill1_Damage", TARGET_CAP)?;
         super::sleep_in::on_skill(ctx)?;
-        let until = ctx
-            .world_time_us
-            .checked_add(SKILL_FOLLOWUP_NOTIFY_US + SKILL_FOLLOWUP_DURATION_US)
-            .ok_or("Lacrimosa Morning Tomato follow-up deadline overflow")?;
-        let state = ctx.actor.character.lacrimosa_mut()?;
-        state.skill_followup_until_world_us = Some(until);
-        if ctx.request.uses_source_timing() {
+        let notify = ctx
+            .time_us
+            .checked_add(SKILL_FOLLOWUP_NOTIFY_US)
+            .ok_or("Lacrimosa Morning Tomato notify overflow")?;
+        ctx.enqueue_content(
+            notify,
+            crate::execution::CausalPriority::ProcCallback,
+            crate::callbacks::ContentEvent::LacrimosaSkillFollowup {
+                actor_index: ctx.actor_index,
+                command_index: ctx.command_index,
+            },
+        )?;
+        if ctx.request.uses_source_timing() && !ctx.is_playback() {
             let deadline = ctx
                 .time_us
                 .checked_add(SKILL_NORMAL_CANCEL_US)
                 .ok_or("Lacrimosa Morning Tomato input gate overflow")?;
-            state.next_normal = Some(deadline);
+            ctx.actor.character.lacrimosa_mut()?.next_normal = Some(deadline);
         }
     }
     if ability_id == "GA_Lacrimosa_ExtremEvadeAtk" {
@@ -557,11 +569,6 @@ impl crate::characters::OwnerState for State {
         &mut self,
         skill: crate::characters::redirect_swap::ContinuingSkill<'_>,
     ) {
-        // Skill.2 progresses with the cast. Its Melee5 carrier lasts one World second.
-        if let Some(until) = &mut self.skill_followup_until_world_us {
-            let notify = *until - SKILL_FOLLOWUP_DURATION_US;
-            *until -= notify.saturating_sub(skill.world_us).min(skill.delta_us);
-        }
         self.sleep_in.advance_skill_marker(skill);
     }
 

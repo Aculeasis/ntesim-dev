@@ -247,6 +247,57 @@ fn blackbird_replays_evolved_actions_after_the_original_permission_or_form_ends(
 }
 
 #[test]
+fn lacrimosa_playback_uses_its_own_followup_timing_on_return() {
+    let charge = "hotori swap; while !.hotori.burst.ready { hotori attack; }";
+    let first = "GE_Player_Lacrimosa_Melee1_Damage";
+    let fifth = "GE_Player_Lacrimosa_Melee5_Damage";
+    for (technique, attacks, setup, delay, expected) in [
+        // Return 902,244 or 1,252,244 World us after the replayed Skill.2.
+        ("", 1, charge, 0, fifth),
+        ("", 1, charge, 350, first),
+        // The recorded spin cannot accept a new Normal on field entry.
+        ("+params=[technique=rider]", 2, charge, 0, first),
+        // Spend Sleep In just before Time Stop. The recorded Gift cannot
+        // erase the real Morning Tomato follow-up earned during the opening.
+        (
+            "+params=[technique=tomato]",
+            5,
+            "while !.hotori.burst.ready { lacrimosa attack; } lacrimosa skill;",
+            0,
+            fifth,
+        ),
+    ] {
+        let result = run_completed_source(&format!(
+            "options stop=victory swap_delay=200ms;
+             hotori char lvl=80/80 awakening=[3] talent=8;
+             lacrimosa char lvl=80/80 awakening=0 talent=8 {technique};
+             target hp=1000000000 lvl=80 resist%=0.2; active hotori;
+             hotori skill; lacrimosa swap, skill, attack:{attacks}; {setup}
+             hotori burst; while .hotori.time_stop.active {{ hotori attack; }}
+             lacrimosa swap; delay({delay}ms); lacrimosa attack;"
+        ));
+        let report = &result.report;
+        assert!(
+            report
+                .hit_receipts
+                .iter()
+                .any(|hit| hit.actor_index == 1 && hit.cast_instance.is_some())
+        );
+        let command = result.request.actions.len() - 1;
+        let hit = report
+            .hit_receipts
+            .iter()
+            .find(|hit| hit.command_index == Some(command))
+            .unwrap();
+        assert_eq!(
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id,
+            expected
+        );
+        super::super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn hotori_replay_preserves_lacrimosa_sleep_in_and_ordinary_cooldown() {
     let result = run_completed_source(
         "options stop=victory swap_delay=200ms;

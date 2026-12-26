@@ -80,7 +80,6 @@ impl PreparedExecution {
                 ) {
                     state.advance_skill_marker(crate::characters::redirect_swap::ContinuingSkill {
                         cooldowns: &mut actor.ability_cooldowns,
-                        world_us: actor.world_time_us,
                         delta_us: delta,
                     });
                 }

@@ -269,14 +269,22 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
     let packet = ctx
         .packet_metadata
         .map(|packet| packet.damage_effect_id.as_str());
-    let recovery_end = ctx.actor.locked_until_us;
-    let gift = &mut ctx.actor.character.lacrimosa_mut()?.gift;
-    *gift = State::default();
+    // A recorded transformation grants its effects without changing the
+    // real owner's return lock, spin input or earned Morning Tomato follow-up.
+    let live = if ctx.is_playback() {
+        None
+    } else {
+        let state = ctx.actor.character.lacrimosa_mut()?;
+        state.gift = State::default();
+        Some(state)
+    };
     if ctx.ability_id != SKILL {
         return Ok(false);
     }
     if packet == Some(RIDER_SLAM) {
-        gift.return_at = Some(recovery_end.saturating_sub(EXIT_US));
+        if let Some(state) = live {
+            state.gift.return_at = Some(ctx.actor.locked_until_us.saturating_sub(EXIT_US));
+        }
         ctx.scope_primary_capped_aoe_group(RIDER_SLAM, super::TARGET_CAP)?;
         return Ok(true);
     }
@@ -291,22 +299,23 @@ pub(super) fn on_cast(ctx: &mut CastContext<'_>) -> Result<bool, String> {
             .checked_add(offset)
             .ok_or("Devilish Gift deadline overflow")
     };
-    gift.return_at = Some(at(if profile.packet == TOMATO {
-        TOMATO_RETURN_US
-    } else {
-        ACTIVATE_US + profile.montage_us
-    })?);
-    if profile.packet == RIDER {
-        gift.rider = Some(RiderSpin {
-            input_at: at(RIDER_INPUT_US)?,
-            input_until: at(RIDER_INPUT_END_US)?,
-            end_at: at(RIDER_SPIN_END_US)?,
-        });
+    if let Some(state) = live {
+        state.gift.return_at = Some(at(if profile.packet == TOMATO {
+            TOMATO_RETURN_US
+        } else {
+            ACTIVATE_US + profile.montage_us
+        })?);
+        if profile.packet == RIDER {
+            state.gift.rider = Some(RiderSpin {
+                input_at: at(RIDER_INPUT_US)?,
+                input_until: at(RIDER_INPUT_END_US)?,
+                end_at: at(RIDER_SPIN_END_US)?,
+            });
+        }
+        state.normal_stage = 0;
+        state.normal_started_us = None;
+        state.skill_followup_until_world_us = None;
     }
-    let state = ctx.actor.character.lacrimosa_mut()?;
-    state.normal_stage = 0;
-    state.normal_started_us = None;
-    state.skill_followup_until_world_us = None;
     super::sleep_in::on_skill(ctx)?;
     super::support::arm(ctx)?;
     ctx.refresh_buff(

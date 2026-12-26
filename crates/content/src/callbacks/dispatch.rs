@@ -144,6 +144,9 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         ContentEvent::ZankouVileAshApply(application) => {
             crate::characters::zankou::vile_ash::apply(ctx, application)
         }
+        ContentEvent::LacrimosaSkillFollowup { actor_index, .. } => {
+            crate::characters::lacrimosa::skill::arm_followup(ctx, actor_index)
+        }
         ContentEvent::LacrimosaNightmareApply {
             application,
             target_index,

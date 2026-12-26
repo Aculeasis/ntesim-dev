@@ -4,7 +4,6 @@ use crate::simulation::{GameActionCommand, GameScenarioRequest, state::ActorRunt
 /// at admission. Only the remaining delay progresses during a World pause.
 pub(crate) struct ContinuingSkill<'a> {
     pub cooldowns: &'a mut ntesim_core::kernel::timing::ProjectedDeadlines<String>,
-    pub world_us: u64,
     pub delta_us: u64,
 }
 

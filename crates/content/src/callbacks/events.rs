@@ -137,6 +137,10 @@ pub(crate) enum ContentEvent {
     AdlerSkillTick(crate::characters::adler::skill::SkillTick),
     AdlerSkillMarker(crate::characters::adler::skill::SkillMarker),
     ZankouVileAshApply(crate::characters::zankou::vile_ash::VileAshApplication),
+    LacrimosaSkillFollowup {
+        actor_index: usize,
+        command_index: usize,
+    },
     LacrimosaNightmareApply {
         application: crate::characters::lacrimosa::dot::NightmareApplication,
         target_index: usize,
