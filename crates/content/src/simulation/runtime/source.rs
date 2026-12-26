@@ -610,6 +610,7 @@ impl Trial<'_> {
     fn observation(&self) -> observation::Observation<'_> {
         observation::Observation {
             read_target_hp: &self.read_target_hp,
+            recheck_at_us: std::cell::Cell::new(u64::MAX),
             state: &self.execution.state,
             request: &self.request,
             actors: &self.program.config.actors,

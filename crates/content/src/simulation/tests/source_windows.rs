@@ -1,4 +1,4 @@
-use crate::simulation::PreparedSourceScenario;
+use crate::simulation::{GameActionCommand, PreparedSourceScenario};
 
 fn source(actions: &str) -> String {
     format!(
@@ -44,6 +44,112 @@ fn source_guarded_inputs_recheck_the_selected_gate_and_keep_authored_waits() {
     completed(&wait);
     assert_eq!(wait.occurrences[1].started_us, 785_620);
     assert_eq!(wait.occurrences[2].started_us, 785_620);
+}
+
+#[test]
+fn guarded_readiness_uses_the_cooldown_end_even_without_a_queued_event() {
+    // The last Normal opens Skill just before its 14 s cooldown finishes.
+    // A previous Crimson stack expires at 14.012550 s.
+    for (count, guard) in [(2, ".baicang.skill.ready"), (4, ".baicang.skill.cd == 0")] {
+        let result = run(&format!(
+            "options stop=victory;
+            baicang char lvl=80/80 awakening=[1] talent=8;
+            baicang add cartridge=crimsontwinbutterflies count={count};
+            target lvl=80 hp=1000000000 resist%=0.2; active baicang;
+            baicang skill; baicang attack:16;
+            if {guard} {{ baicang skill; }} else {{ baicang attack; }}"
+        ));
+        completed(&result);
+        assert!(matches!(
+            &result.request.actions[17],
+            GameActionCommand::InvokeAbility { ability_id, .. } if ability_id == "GA_Cang_Skill"
+        ));
+        assert_eq!(result.request.actions[17].timestamp_us(), 14_000_000);
+    }
+}
+
+#[test]
+fn guarded_readiness_tracks_passive_energy_before_applying_switch_latency() {
+    for (energy, action, expected) in [(117, "burst", 700_000), (57, "skill", 700_001)] {
+        let result = run(&format!(
+            "options stop=victory swap_delay=200ms;
+            zero char lvl=80/80 awakening=6 talent=8;
+            hotori char lvl=80/80 awakening=0 talent=8 start_energy={energy};
+            target lvl=80 hp=1000000000 resist%=0.2; active zero;
+            zero skill;
+            if .hotori.{action}.ready {{ hotori swap; }} else {{ zero attack; }}"
+        ));
+        completed(&result);
+        assert!(matches!(
+            result.request.actions[1],
+            GameActionCommand::SwitchActor {
+                target_actor_index: 1,
+                ..
+            }
+        ));
+        assert_eq!(result.request.actions[1].timestamp_us(), expected);
+    }
+}
+
+#[test]
+fn guarded_readiness_rechecks_support_at_the_return_deadline() {
+    let result = run("options stop=victory swap_delay=200ms;
+        zero char lvl=80/80 awakening=6 talent=8;
+        jiuyuan char lvl=80/80 awakening=1 talent=8;
+        target lvl=80 hp=1000000000 resist%=0.2; active jiuyuan;
+        zero swap; zero skill;
+        if .jiuyuan.support.ready { jiuyuan swap; } else { zero attack; }");
+    completed(&result);
+    assert!(matches!(
+        result.request.actions[2],
+        GameActionCommand::SwitchActor {
+            target_actor_index: 1,
+            ..
+        }
+    ));
+    assert_eq!(result.request.actions[2].timestamp_us(), 1_100_000);
+}
+
+#[test]
+fn guarded_readiness_rechecks_the_equipped_arc_off_field() {
+    let result = run("options stop=victory swap_delay=200ms;
+        baicang char lvl=80/80 awakening=[1] talent=8;
+        baicang add weapon=fork_jingmotingyuan refine=1 lvl=80/80;
+        zero char lvl=80/80 awakening=6 talent=8;
+        target lvl=80 hp=1000000000 resist%=0.2; active baicang;
+        baicang arc; baicang skill; baicang attack:27;
+        zero swap; zero skill;
+        if .baicang.arc.ready { baicang swap; } else { zero attack; }");
+    completed(&result);
+    let press = result.request.actions.last().unwrap();
+    assert!(matches!(
+        press,
+        GameActionCommand::SwitchActor {
+            target_actor_index: 0,
+            ..
+        }
+    ));
+    assert_eq!(press.timestamp_us(), 25_200_000);
+}
+
+#[test]
+fn guarded_readiness_ignores_short_circuited_dependencies() {
+    let choose = |guard| {
+        run(&format!(
+            "options stop=victory;
+            zero char lvl=80/80 awakening=6 talent=8 start_energy=0;
+            hotori char lvl=80/80 awakening=0 talent=8 start_energy=117;
+            target lvl=80 hp=1000000000 resist%=0.2; active zero;
+            zero skill;
+            if {guard} {{ hotori swap; }} else {{ zero attack; }}"
+        ))
+    };
+    let ordinary = choose(".time >= 0.5");
+    let conditional = choose(".time >= 0.5 || (.zero.burst.ready && .hotori.burst.ready)");
+    completed(&ordinary);
+    completed(&conditional);
+    assert!(ordinary.request.actions[1].timestamp_us() > 500_000);
+    super::assert_same_combat(&ordinary.report, &conditional.report);
 }
 
 #[test]

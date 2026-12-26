@@ -1,33 +1,50 @@
 //! Read-only combat prerequisites. Field/recovery/switch admission remains
 //! mandatory when the caller later submits an actual input.
-use super::{GameScenarioRequest, state::GameSimulatorState};
+use super::{GameAdmissionReason, GameScenarioRequest, state::GameSimulatorState};
 
+#[derive(Default)]
 pub(super) struct AbilityAvailability {
     pub(super) ready: bool,
     pub(super) cooldown_us: u64,
+    /// A prerequisite can change without delivery of a queued event.
+    /// This also covers timed resource locks that are not cooldowns.
+    pub(super) recheck_at_us: Option<u64>,
+}
+
+impl AbilityAvailability {
+    pub(super) fn blocked_until(at_us: u64) -> Self {
+        Self {
+            recheck_at_us: Some(at_us),
+            ..Self::default()
+        }
+    }
 }
 
 pub(super) fn arc(
     request: &GameScenarioRequest,
     state: &GameSimulatorState,
     actor_index: usize,
-) -> Result<bool, String> {
+) -> Result<AbilityAvailability, String> {
     let config = &request.actors[actor_index];
     let actor = &state.actors[actor_index];
     if actor.hp == 0 || !crate::gear::arc::supports(&config.weapon_id) {
-        return Ok(false);
+        return Ok(AbilityAvailability::default());
     }
     let now = state.current_time_us;
     let arc = actor
         .equipment
         .projected_arc(config)?
         .for_admission(actor, now)?;
-    Ok(actor
-        .ability_cooldowns
-        .get(arc.ability_id())
-        .is_none_or(|&ready_at| ready_at <= now)
-        && arc.check_admission(actor_index, actor, now).is_none()
-        && crate::registry::validate_player_input_state(request, config, actor).is_ok())
+    if let Some(&until) = actor.ability_cooldowns.get(arc.ability_id())
+        && until > now
+    {
+        return Ok(AbilityAvailability::blocked_until(until));
+    }
+    Ok(AbilityAvailability {
+        ready: arc.check_admission(actor_index, actor, now).is_none()
+            && crate::registry::validate_player_input_state(request, config, actor).is_ok(),
+        ..Default::default()
+    })
 }
 
 pub(super) fn ability(
@@ -66,11 +83,19 @@ pub(super) fn ability(
         state.combat_stamina.as_ref(),
     );
     // Include timed locks that are reported only by resource admission.
-    let cooldown_us = match failure.as_ref().map(|failure| &failure.reason) {
-        Some(super::GameAdmissionReason::Cooldown { until_us }) => {
+    let reason = failure.as_ref().map(|failure| &failure.reason);
+    let cooldown_us = match reason {
+        Some(GameAdmissionReason::Cooldown { until_us }) => {
             cooldown_us.max(until_us.saturating_sub(state.current_time_us))
         }
         _ => cooldown_us,
+    };
+    let recheck_at_us = if cooldown_us > 0 {
+        Some(state.current_time_us + cooldown_us)
+    } else if let Some(GameAdmissionReason::RotationBlock { until_us, .. }) = reason {
+        *until_us
+    } else {
+        None
     };
     let ready = actor.hp > 0
         && cooldown_us == 0
@@ -92,5 +117,9 @@ pub(super) fn ability(
         )
         .is_ok()
         && failure.is_none();
-    AbilityAvailability { ready, cooldown_us }
+    AbilityAvailability {
+        ready,
+        cooldown_us,
+        recheck_at_us,
+    }
 }

@@ -1,9 +1,11 @@
 use super::*;
 use crate::dsl::evaluate::ExpressionContext;
+use crate::simulation::availability::AbilityAvailability;
 use crate::simulation::state::GameSimulatorState;
 
 pub(super) struct Observation<'a> {
     pub read_target_hp: &'a std::cell::Cell<bool>,
+    pub recheck_at_us: std::cell::Cell<u64>,
     pub state: &'a GameSimulatorState,
     pub request: &'a GameScenarioRequest,
     pub actors: &'a [crate::dsl::configuration::CompiledActor],
@@ -59,13 +61,13 @@ impl ExpressionContext for Observation<'_> {
                 }
                 ("support", "ready") => {
                     let index = self.actor_index(parts)?;
-                    crate::simulation::support::ready(self.request, self.state, index)
-                        .map(|ready| number(u64::from(ready)))
+                    crate::simulation::support::availability(self.request, self.state, index)
+                        .map(|status| self.readiness(status))
                 }
                 ("arc", "ready") => {
                     let index = self.actor_index(parts)?;
                     crate::simulation::availability::arc(self.request, self.state, index)
-                        .map(|ready| number(u64::from(ready)))
+                        .map(|status| self.readiness(status))
                 }
                 (kind @ ("res" | "mods"), field) => self.owner_field(parts, kind, field),
                 (state, "active") => self.owner_field(parts, "state", state),
@@ -117,9 +119,26 @@ impl Observation<'_> {
     fn ability_field(&self, index: usize, action: &str, property: &str) -> Result<Value, String> {
         let availability = self.ability_availability(index, action)?;
         if property == "cd" {
+            if availability.cooldown_us > 0 {
+                self.recheck(availability.recheck_at_us);
+            }
             seconds(availability.cooldown_us)
         } else {
-            Ok(number(u64::from(availability.ready)))
+            Ok(self.readiness(availability))
+        }
+    }
+
+    fn readiness(&self, status: AbilityAvailability) -> Value {
+        self.recheck(status.recheck_at_us);
+        number(u64::from(status.ready))
+    }
+
+    fn recheck(&self, deadline: Option<u64>) {
+        if let Some(at) = deadline
+            && at > self.state.current_time_us
+            && !self.state.mode_clock.is_paused()
+        {
+            self.recheck_at_us.set(self.recheck_at_us.get().min(at));
         }
     }
 
@@ -127,7 +146,7 @@ impl Observation<'_> {
         &self,
         index: usize,
         action: &str,
-    ) -> Result<crate::simulation::availability::AbilityAvailability, String> {
+    ) -> Result<AbilityAvailability, String> {
         let actor = &self.actors[index];
         let name = &actor.name;
         let descriptor = actor

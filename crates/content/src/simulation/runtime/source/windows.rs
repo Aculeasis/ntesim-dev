@@ -292,9 +292,14 @@ impl Trial<'_> {
         // A selected path cut off during speculation gets a fresh pass.
         // Its actual scoped deadline can be absent from the precomputed set.
         if open {
-            let selected = guarded.selected(rotation, host, |action| {
+            // Cooldowns and passive resources can become ready between events.
+            // Observe only the guards actually read, excluding speculative gates
+            // and the parameters of other branches.
+            let choice = self.observation();
+            let selected = guarded.selected(rotation, &choice, |action| {
                 (gate(action), action.action.loc.offset)
             });
+            pending = pending.min(choice.recheck_at_us.get());
             match selected {
                 Some((deadline, _)) if deadline > now => pending = pending.min(deadline),
                 Some((deadline, site))

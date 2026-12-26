@@ -2,29 +2,35 @@
 //! An ordinary admission rejection skips the incoming action. Unresolved
 //! dependencies propagate through the simulator's incomplete-run boundary.
 
+use super::availability::AbilityAvailability;
 use super::context::EventContext;
 use super::{GameActionCommand, GameEventPayload, GameEventReceipt};
 
 /// Inspect the same owner entry selection used by a switch, without applying
 /// its effects or admitting a Support. Entry attacks are not Support skills.
-pub(super) fn ready(
+pub(super) fn availability(
     request: &super::GameScenarioRequest,
     state: &super::state::GameSimulatorState,
     actor_index: usize,
-) -> Result<bool, String> {
+) -> Result<AbilityAvailability, String> {
     let old = state.active_actor_index;
     use crate::runtime_api::SwitchPlan;
 
     if actor_index == old {
-        return Ok(false);
+        return Ok(AbilityAvailability::default());
     }
     let Some(target) = state.first_living_target() else {
-        return Ok(false);
+        return Ok(AbilityAvailability::default());
     };
     let mut candidate;
     let state = match crate::registry::switch_plan(request, state, actor_index)? {
-        SwitchPlan::Rejected(_) => return Ok(false),
-        SwitchPlan::Substitute(_) => return Ok(true),
+        SwitchPlan::Rejected(_) => return Ok(AbilityAvailability::default()),
+        SwitchPlan::Substitute(_) => {
+            return Ok(AbilityAvailability {
+                ready: true,
+                ..Default::default()
+            });
+        }
         SwitchPlan::Ordinary => state,
         SwitchPlan::Restore(restore) => {
             // Restoration can change HP and Cycle before entry selection. Discard
@@ -41,16 +47,17 @@ pub(super) fn ready(
         }
     };
     let actor = &state.actors[actor_index];
-    if actor.hp == 0
-        || actor.locked_until_us > state.current_time_us
-        || actor.switch_cooldown_until_us > state.current_time_us
-    {
-        return Ok(false);
+    if actor.hp == 0 {
+        return Ok(AbilityAvailability::default());
+    }
+    let until = actor.locked_until_us.max(actor.switch_cooldown_until_us);
+    if until > state.current_time_us {
+        return Ok(AbilityAvailability::blocked_until(until));
     }
     let qualified =
         super::reactions::validate_on_switch(request, state, old, actor_index, target)?.is_some();
     if !qualified {
-        return Ok(false);
+        return Ok(AbilityAvailability::default());
     }
     let entry = match crate::registry::entry_action(request, state, old, actor_index, qualified)? {
         Some(crate::runtime_api::OwnerEntryAction::Support(entry)) => Some(entry),
@@ -58,7 +65,7 @@ pub(super) fn ready(
         Some(crate::runtime_api::OwnerEntryAction::Attack(_)) | None => None,
     };
     let Some(entry) = entry else {
-        return Ok(false);
+        return Ok(AbilityAvailability::default());
     };
     super::talents::qte_coordinate(&request.actors[actor_index])?;
     Ok(super::availability::ability(
@@ -68,8 +75,7 @@ pub(super) fn ready(
         entry.ability_id,
         entry.damage_effect_id,
         0,
-    )
-    .ready)
+    ))
 }
 
 fn prepare_packet(
