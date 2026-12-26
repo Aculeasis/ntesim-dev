@@ -32,6 +32,30 @@ pub(crate) fn queued_stage(
     }
 }
 
+/// A guard can read the queued section without selecting another Normal.
+/// Only wake it for a boundary that actually changes the visible stage.
+pub(crate) fn queued_recheck(
+    stage: usize,
+    recovery: Option<u64>,
+    window: std::ops::Range<u64>,
+    now: u64,
+) -> Option<u64> {
+    let end = recovery?;
+    let at = |time| {
+        queued_stage(
+            stage,
+            recovery,
+            (time < window.end).then_some(window.start),
+            time,
+        )
+    };
+    let current = at(now);
+    [window.start, window.end, end]
+        .into_iter()
+        .filter(|&time| time > now && time <= end && at(time) != current)
+        .min()
+}
+
 pub(crate) fn continues_at(started: Option<u64>, now: u64) -> bool {
     started == Some(now)
 }

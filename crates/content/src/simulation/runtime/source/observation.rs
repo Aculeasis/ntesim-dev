@@ -184,10 +184,17 @@ impl Observation<'_> {
             "energy" => return self.energy(index),
             "energymax" => actor.combat_energy_capacity(),
             "onfield" => u64::from(index == self.state.active_actor_index),
-            "normal" => actor.character.next_normal(
-                self.state.current_time_us,
-                self.state.mode_clock.relative_us(),
-            )?,
+            "normal" => {
+                let now = self.state.current_time_us;
+                let clock = &self.state.mode_clock;
+                let world_us = clock.relative_us();
+                if let Some(owner) = actor.character.owner_state() {
+                    self.recheck(
+                        owner.normal_recheck(now, (!clock.is_paused()).then_some(world_us)),
+                    );
+                }
+                actor.character.next_normal(now, world_us)?
+            }
             _ => {
                 let name = &self.actors[index].name;
                 return Err(format!("Unsupported live field .{name}.{field}."));

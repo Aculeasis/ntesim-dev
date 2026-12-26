@@ -565,6 +565,13 @@ pub(crate) fn on_discord(
 }
 
 impl crate::characters::OwnerState for State {
+    fn normal_recheck(&self, now: u64, advancing_world_us: Option<u64>) -> Option<u64> {
+        let remaining = self
+            .skill_followup_until_world_us?
+            .checked_sub(advancing_world_us?)?;
+        now.checked_add(remaining)
+    }
+
     fn advance_skill_marker(
         &mut self,
         skill: crate::characters::redirect_swap::ContinuingSkill<'_>,

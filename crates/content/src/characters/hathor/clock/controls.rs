@@ -2,7 +2,9 @@
 use super::*;
 
 // JumpSection coordinates use the same local hitlag clock as normal contacts.
-fn normal_gate(state: &super::super::awakenings::State, now: u64) -> Option<u64> {
+pub(crate) fn normal_window(
+    state: &super::super::awakenings::State,
+) -> Option<std::ops::Range<u64>> {
     let clock = state.clock.as_ref()?;
     let action = clock.active.as_ref()?;
     let (open, close) = match action.kind {
@@ -23,10 +25,12 @@ fn normal_gate(state: &super::super::awakenings::State, now: u64) -> Option<u64>
             .resolve_real_deadline(action.owner, action.start, progress)
             .ok()
     };
-    if now >= deadline(close)? {
-        return None;
-    }
-    deadline(open)
+    Some(deadline(open)?..deadline(close)?)
+}
+
+fn normal_gate(state: &super::super::awakenings::State, now: u64) -> Option<u64> {
+    let window = normal_window(state)?;
+    (now < window.end).then_some(window.start)
 }
 
 pub(super) fn wraps_normal_chain(state: &super::super::awakenings::State, now: u64) -> bool {

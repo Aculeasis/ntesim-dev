@@ -24,6 +24,20 @@ const ENTRY: SinglePacketSupport = SinglePacketSupport::new(
 .with_target_cap(Kind::Support.cap());
 
 impl crate::characters::OwnerState for Box<super::super::State> {
+    fn normal_recheck(&self, now: u64, _: Option<u64>) -> Option<u64> {
+        let action = self.timing.action.as_ref()?;
+        if !matches!(action.kind, Kind::Normal(_)) {
+            return None;
+        }
+        let window = action.kind.chain()?;
+        crate::characters::normal::queued_recheck(
+            self.normal_stage,
+            action.deadline(action.kind.gates().recovery).ok(),
+            action.deadline(window.start).ok()?..action.deadline(window.end).ok()?,
+            now,
+        )
+    }
+
     fn normal_stage(&self, now: u64) -> Option<usize> {
         let action = self.timing.action.as_ref()?;
         let window = action.kind.chain()?;

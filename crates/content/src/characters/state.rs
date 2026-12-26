@@ -500,6 +500,11 @@ pub(crate) trait OwnerState {
     fn normal_stage(&self, _now: u64) -> Option<usize> {
         None
     }
+    /// Next absolute transition visible to a Normal guard. World deadlines
+    /// can only be projected while that clock is advancing.
+    fn normal_recheck(&self, _now: u64, _advancing_world_us: Option<u64>) -> Option<u64> {
+        None
+    }
     fn reset_chain_effects(&mut self) {}
     fn advance_skill_marker(&mut self, _skill: super::redirect_swap::ContinuingSkill<'_>) {}
     fn pause_owner_timers(

@@ -137,6 +137,14 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
 }
 
 impl crate::characters::OwnerState for State {
+    fn normal_recheck(&self, now: u64, _: Option<u64>) -> Option<u64> {
+        crate::characters::normal::queued_recheck(
+            self.normal_stage,
+            self.normal_started_us,
+            super::clock::controls::normal_window(self)?,
+            now,
+        )
+    }
     fn normal_stage(&self, now: u64) -> Option<usize> {
         if self.clock.is_some() {
             Some(super::clock::controls::normal_stage(self, now, true))

@@ -84,6 +84,78 @@ fn guarded_and_delayed_normals_continue_the_same_open_section() {
 }
 
 #[test]
+fn guarded_burst_observes_the_normal_window_without_a_following_attack() {
+    // Haniel's N3 window closes before the exact press. The choice made
+    // when it opened must survive until the selected Burst is attempted.
+    for (owner, energy, chain, next, press_ms) in [
+        ("haniel", 120, "attack:2", 3, 650),
+        ("hathor", 100, "attack", 2, 400),
+        ("nitsa", 100, "attack", 2, 550),
+        ("baicang", 120, "attack, attack[hold=200ms]", 3, 1100),
+        ("baicang", 120, "attack:3, attack[hold=200ms]", 4, 1100),
+    ] {
+        let opening = format!(
+            "options stop=victory;
+            {owner} char lvl=80/80 awakening=0 talent=8 start_energy={energy};
+            target hp=1000000000 lvl=80 resist%=0.2; active {owner};
+            {owner} {chain};"
+        );
+        let burst = format!("{owner} burst[after={press_ms}ms];");
+        let direct = run(&format!("{opening} {burst}"));
+        let guarded = run(&format!(
+            "{opening} if .{owner}.normal == {next} && .{owner}.burst.ready {{
+                {burst}
+            }} else {{ {owner} skill; }}"
+        ));
+        assert!(
+            direct.report.execution_completed,
+            "{owner}: {:?}",
+            direct.diagnostic
+        );
+        assert!(
+            guarded.report.execution_completed,
+            "{owner}: {:?}",
+            guarded.diagnostic
+        );
+        assert_eq!(guarded.request.actions, direct.request.actions, "{owner}");
+        super::assert_native_replay(&guarded);
+    }
+}
+
+#[test]
+fn guarded_burst_can_select_when_haniels_third_normal_window_closes() {
+    // Hotori becomes ready at 1 s, inside N2's [986916, 1005575) window.
+    // At full recovery N3 would be selectable again.
+    let result = run("options stop=victory input_delay=80ms;
+        haniel char lvl=80/80 awakening=0 talent=8 start_energy=120;
+        hotori char lvl=80/80 awakening=0 talent=8 start_energy=114;
+        target hp=1000000000 lvl=80 resist%=0.2; active haniel;
+        haniel attack:2;
+        if .hotori.burst.ready && .haniel.normal == 1 {
+            haniel burst[after=670ms];
+        } else { haniel skill; }");
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert_eq!(result.request.actions[2].timestamp_us(), 1_055_512);
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn guarded_burst_sees_morning_tomato_expire_off_field() {
+    let result = run("options stop=victory swap_delay=200ms;
+        lacrimosa char lvl=80/80 awakening=0 talent=8 +params=[technique=morning];
+        sakiri char lvl=80/80 awakening=0 talent=8 start_energy=120;
+        target hp=1000000000 lvl=80 resist%=0.2; active lacrimosa;
+        lacrimosa skill; sakiri swap, attack:2;
+        if .lacrimosa.normal == 1 && .sakiri.burst.ready {
+            sakiri burst[after=850ms];
+        } else { lacrimosa attack; }");
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    // Morning Tomato ends at 1,471,370 us, after N2 contacts and before Burst.
+    assert_eq!(result.request.actions[4].timestamp_us(), 1_592_377);
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn haniel_second_section_closes_before_ordinary_recovery() {
     let opening = "options stop=victory crit=fixed;
         haniel char lvl=80/80 awakening=0 talent=1;

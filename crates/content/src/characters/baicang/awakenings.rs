@@ -162,6 +162,10 @@ impl crate::characters::OwnerState for State {
     fn normal_stage(&self, now: u64) -> Option<usize> {
         Some(super::skill::next_normal_stage(self, now))
     }
+    fn normal_recheck(&self, now: u64, _: Option<u64>) -> Option<u64> {
+        let (open, close, _) = super::clock::branch_continuation(self)?;
+        [open, close].into_iter().find(|&time| time > now)
+    }
     fn deployment(&self, now: u64) -> Option<(&'static str, u64)> {
         (self.domain_start_us <= now).then_some(("domain", self.domain_until_us))
     }
