@@ -19,6 +19,7 @@ import {
   checkCombatStats,
   checkFixedCritHits,
   checkPartialCharge,
+  checkTimepieceCharge,
   stackedBars,
 } from './render-helpers.tsx';
 import { eventLocation } from '../src/domain/replay/source.ts';
@@ -42,6 +43,21 @@ const wasm = await NtesimWasm.create(wasmBytes);
 assert.equal(readable('cooldown:GA_Oneiroi_UltraSkill'), '3.8-Billion-Year Mirage');
 assert.equal(readable('cooldown:GA_Edgar_UltraSkill'), "Finnegan's Wake");
 checkReplayMeters(wasm, compileNte, engine);
+
+{
+  const { compiled } = engine.compileSource(`
+    options strict=false duration=9 swap_delay=200ms;
+    shinku char lvl=80/80 awakening=[] talent=8;
+    iroi char lvl=80/80 start_cycle=100 awakening=[] talent=8;
+    hathor char lvl=80/80 awakening=[1] talent=8;
+    hotori char lvl=80/80 start_cycle=100 start_energy=100 awakening=[] talent=8;
+    target lvl=80 hp=1000000000 resist%=0.2 boss=true;
+    active iroi;
+    hotori swap; hathor swap; shinku swap; shinku attack:5; wait(.duration);
+  `);
+  const execution = engine.runSourceSample({ compiled, seed: 42 });
+  checkTimepieceCharge(createReplay(execution.request, execution.report), execution);
+}
 
 let reports = 0;
 for (const preset of ['s1', 's2', 's3'])

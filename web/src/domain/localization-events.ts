@@ -319,6 +319,25 @@ export function formatTraceEvent(
       actor: ctx.actor(fanout.source_actor_index, states),
       recipients,
     });
+  } else if (
+    energy?.source === 'reaction_charge' &&
+    data?.exact_before &&
+    data.exact_after &&
+    data.exact_delta &&
+    data.exact_overflow
+  ) {
+    const amount = (value: ExactFraction) => formatNumber(fraction(value), 6);
+    detail = [
+      ctx.actor(energy.source_actor_index, states) + ' → ' + actor,
+      tr('gross {0}', energy.gross),
+      amount(data.exact_before) +
+        ' → ' +
+        amount(data.exact_after) +
+        ' (+' +
+        amount(data.exact_delta) +
+        ')',
+      amount(data.exact_overflow) + ' ' + tr('overflow'),
+    ].join(' · ');
   } else if (energy && energy.source !== 'ability_cost') {
     detail = ctx.text('energyDetail', {
       source: tr(energySourceDetails(energy.source, ev.event_kind).label),

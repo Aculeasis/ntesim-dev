@@ -147,10 +147,15 @@ const sources: Record<EnergyGrant['source'], EnergySourceDetails> = {
   },
 };
 
-const directPacketSources: Record<
+const energySourcesByEvent: Record<
   string,
   { source: EnergyGrant['source']; kind: string; label: string }
 > = {
+  shinku_passive1_back_charge: {
+    source: 'reaction_charge',
+    kind: 'shinku_passive1_back_charge',
+    label: 'Shinku Back Charge',
+  },
   zankou_skill_direct_packet_energy_grant: {
     source: 'zankou_hit',
     kind: 'zankou_skill_direct_packet_energy',
@@ -320,8 +325,8 @@ const directPacketSources: Record<
 
 export function energySourceDetails(source: EnergyGrant['source'], eventKind?: string) {
   if (!Object.hasOwn(sources, source)) throw new Error('Unknown typed energy source.');
-  const directPacket = eventKind ? directPacketSources[eventKind] : undefined;
-  if (!directPacket) return sources[source];
-  if (directPacket.source !== source) throw new Error('Energy event kind and source do not match.');
-  return { ...sources[source], kind: directPacket.kind, label: directPacket.label };
+  const event = eventKind ? energySourcesByEvent[eventKind] : undefined;
+  if (!event) return sources[source];
+  if (event.source !== source) throw new Error('Energy event kind and source do not match.');
+  return { ...sources[source], kind: event.kind, label: event.label };
 }

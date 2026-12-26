@@ -16,6 +16,7 @@ function eventDescription(execution: SourceExecution, e: ReplayEvent) {
   const fields: [string, string][] = [];
   const hit = e.hit;
   const grants = e.fanout?.recipients ?? (e.grant ? [e.grant] : []);
+  const exactCharge = e.grant?.source === 'reaction_charge' && e.trace?.data?.exact_raw;
   let summary = e.detail;
   if (hit) {
     summary =
@@ -36,7 +37,7 @@ function eventDescription(execution: SourceExecution, e: ReplayEvent) {
       );
     }
     fields.push([tr('HP lost'), format(hit.applied_hp_loss)]);
-  } else if (grants.length) {
+  } else if (grants.length && !exactCharge) {
     summary = grants.some((g) => g.retained > 0) ? tr('Energy gained') : tr('Energy charge');
     for (const g of grants) {
       const partial =

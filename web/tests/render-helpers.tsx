@@ -43,6 +43,20 @@ export function checkPartialCharge(model: ReplayModel, execution: SourceExecutio
   assert.doesNotMatch(detail, /Energy gained|\(\+0\)|\d+\/\d+/);
 }
 
+export function checkTimepieceCharge(model: ReplayModel, execution: SourceExecution) {
+  const event = model.events.find((e) => e.kind === 'shinku_passive1_back_charge' && e.owner === 3);
+  assert.ok(event);
+  assert.equal(event.actor, 'Hotori');
+  assert.equal(event.action, 'Shinku Back Charge');
+  assert.equal(event.grant?.retained, 1);
+  const detail = renderToStaticMarkup(
+    <EventDetails execution={execution} event={event} timestamp="3.25s" />,
+  );
+  assert.match(detail, /Shinku → Hotori/);
+  assert.match(detail, /119\.5 → 120 \(\+0\.5\)/);
+  assert.match(detail, /9\.5 overflow/);
+}
+
 export function checkFixedCritHits(model: ReplayModel, execution: SourceExecution) {
   const firstCoin = 'GE_Player_Chiichan073_Skill1_CoinDamage';
   const packet = (event: ReplayModel['events'][number]) =>

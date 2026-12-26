@@ -1,4 +1,5 @@
-import type { EnergyGrant, ScenarioReport } from '../contracts/report';
+import type { EnergyGrant, ScenarioReport, TraceEvent } from '../contracts/report';
+import type { ExactFraction } from '../contracts/ratio';
 import { exactFraction, equalExact } from './validation-support';
 
 export const zeroCarry = { numerator: 0n, denominator: 1n };
@@ -23,6 +24,37 @@ export function chargeRemainder(value: EnergyGrant['charge_remainder_before'] | 
   } catch {
     throw new Error('Invalid exact energy charge remainder.');
   }
+}
+
+function whole(value: ExactFraction) {
+  const { numerator, denominator } = exactFraction(value);
+  return Number(numerator / denominator);
+}
+
+// Passive recovery between receipts is not an ordinary grant. Start the
+// transition at the exact pre-Charge balance recorded by the Timepiece.
+export function timepieceChargeBefore(event: TraceEvent, grant: EnergyGrant) {
+  const data = event.data;
+  if (
+    grant.source !== 'reaction_charge' ||
+    (event.event_kind !== 'hotori_timepiece_charge' &&
+      event.event_kind !== 'shinku_passive1_back_charge') ||
+    event.from_actor !== grant.source_actor_index ||
+    event.to_actor !== grant.recipient_actor_index ||
+    !data?.exact_before ||
+    !data.exact_after ||
+    !data.exact_delta ||
+    !data.exact_overflow ||
+    data.exact_raw !== `${grant.gross}/1` ||
+    whole(data.exact_after) !== grant.energy_after ||
+    whole(data.exact_overflow) !== grant.overflow ||
+    grant.charge_basis ||
+    grant.hit_basis ||
+    grant.charge_remainder_before ||
+    grant.charge_remainder_after
+  )
+    throw new Error('Invalid Timepiece Charge receipt.');
+  return whole(data.exact_before);
 }
 
 export function validateFinalEnergy(
@@ -51,10 +83,6 @@ export function validateFinalEnergy(
         | undefined;
       if (exact?.conserved !== true || !exact.current || !exact.initial || !exact.capacity)
         throw new Error('Missing conserved Hotori Energy balance.');
-      const whole = (value: NonNullable<EnergyGrant['charge_basis']>) => {
-        const { numerator, denominator } = exactFraction(value);
-        return Number(numerator / denominator);
-      };
       if (
         whole(exact.current) !== state.energy ||
         whole(exact.initial) !== state.initial_energy ||

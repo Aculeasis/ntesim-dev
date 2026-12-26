@@ -32,6 +32,49 @@ fn program(options: &str, rotation: &str) -> PreparedSourceScenario {
 }
 
 #[test]
+fn timepiece_charge_is_separate_from_recovery_in_detailed_and_batch_energy() {
+    use ntesim_content::simulation::GameEnergySource::{HotoriTimepiece, ReactionCharge};
+
+    let program = PreparedSourceScenario::new(
+        "options strict=false duration=9 swap_delay=200ms;
+         shinku char lvl=80/80 start_cycle=100 awakening=[] talent=8;
+         iroi char lvl=80/80 start_cycle=100 awakening=[] talent=8;
+         hathor char lvl=80/80 awakening=[1] talent=8;
+         hotori char lvl=80/80 start_energy=75 awakening=[] talent=8;
+         target lvl=80 hp=1000000000 resist%=0.2 boss=true;
+         active iroi;
+         shinku swap; hathor swap; hotori swap; hotori attack:5; wait(.duration);",
+        Default::default(),
+        &Default::default(),
+    )
+    .unwrap();
+    let run = program.run(42).unwrap();
+    let detailed = observe(&run.request, &run.report, true).unwrap();
+    let batch = observe_batch(completed_batch(&program, 42));
+    assert_eq!(detailed.energy, batch.energy);
+    // One off-field grant, then 114.699076 → 120 and three full overflows.
+    // Whole pool units include the sixth unit completed by that first direct grant.
+    for (source, kind, expected) in [
+        (
+            ReactionCharge,
+            "shinku_passive1_back_charge",
+            (10., 10., 0.),
+        ),
+        (ReactionCharge, "hotori_timepiece_charge", (40., 6., 34.)),
+        (
+            HotoriTimepiece,
+            "hotori_timepiece_recovery",
+            (54., 29., 25.),
+        ),
+    ] {
+        assert_eq!(
+            detailed.energy.get(&(3, source, kind.into())),
+            Some(&expected)
+        );
+    }
+}
+
+#[test]
 fn live_observations_reconcile_damage_energy_actions_time_and_transactional_failure() {
     let program = program("", "repeat 2 { mint attack; wait(1); }");
     let mut collector = Collector::new(program.export().request, 2).unwrap();

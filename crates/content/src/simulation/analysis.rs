@@ -9,6 +9,23 @@ use std::collections::{BTreeMap, VecDeque};
 pub const FIRST_BUCKET_US: u64 = 1_000_000;
 pub const MAX_DAMAGE_BINS: u64 = 240;
 
+/// Whole grants left for a clock-backed account after explicit grants such as
+/// Charge. Subtract from the reconciled ledger so fractional recovery and
+/// overflow are rounded only once across the trial.
+pub fn energy_source_remainder(
+    granted: u64,
+    overflow: u64,
+    observed: (f64, f64, f64),
+) -> Result<(f64, f64, f64), String> {
+    let gross = granted as f64 - observed.0;
+    let retained = granted as f64 - overflow as f64 - observed.1;
+    let excess = overflow as f64 - observed.2;
+    if gross < 0. || retained < 0. || excess < 0. || gross != retained + excess {
+        return Err("Energy source trace exceeds the account ledger.".into());
+    }
+    Ok((gross, retained, excess))
+}
+
 pub fn damage_bucket_us(elapsed_us: u64) -> Result<u64, String> {
     let mut width = FIRST_BUCKET_US;
     while elapsed_us.div_ceil(width) > MAX_DAMAGE_BINS {

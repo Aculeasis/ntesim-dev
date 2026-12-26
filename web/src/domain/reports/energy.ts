@@ -3,12 +3,14 @@ import type {
   EnergyGrant,
   EnergySpend,
   ScenarioReport,
+  TraceEvent,
 } from '../contracts/report';
 import type { ScenarioRequest } from '../contracts/scenario';
 import { exactFraction, equalExact, expectedActionTime } from './validation-support';
 import { energySourceDetails } from './energy-sources';
 import {
   chargeRemainder,
+  timepieceChargeBefore,
   validateFinalEnergy,
   zeroCarry,
   type EnergyPoolState,
@@ -29,9 +31,9 @@ function applyGrantReceipt(
   pools: Map<number, EnergyPoolState>,
   request: ScenarioRequest,
   grant: EnergyGrant,
-  eventKind: string,
+  event: TraceEvent,
 ) {
-  energySourceDetails(grant.source, eventKind);
+  energySourceDetails(grant.source, event.event_kind);
   const actor = pools.get(grant.recipient_actor_index);
   const sourceActor = request.actors.find((a) => a.slot === grant.source_actor_index);
   const recipientActor = request.actors.find((a) => a.slot === grant.recipient_actor_index);
@@ -52,18 +54,18 @@ function applyGrantReceipt(
     ].every((value) => Number.isSafeInteger(value) && value >= 0)
   )
     throw new Error('Invalid typed energy ownership or units.');
-  if (actor.timepiece) throw new Error('Ordinary energy grant targeted Hotori.');
+  const before = actor.timepiece ? timepieceChargeBefore(event, grant) : actor.energy;
   nonnegativeExact(grant.charge_basis, 'Invalid packet energy basis.');
   if (grant.hit_basis) {
     nonnegativeExact(grant.hit_basis.base, 'Invalid packet energy basis.');
     nonnegativeExact(grant.hit_basis.distribution, 'Invalid packet energy basis.');
   }
   if (
-    grant.energy_before !== actor.energy ||
+    grant.energy_before !== before ||
     !equalExact(carryBefore, actor.chargeRemainder) ||
     grant.retained + grant.overflow !== grant.gross ||
     grant.energy_after > actor.capacity ||
-    grant.energy_after !== actor.energy + grant.retained
+    grant.energy_after !== before + grant.retained
   )
     throw new Error('Typed energy transition does not reconcile with its pool.');
   actor.energy = grant.energy_after;
@@ -269,7 +271,7 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
     if (change) {
       if (change.source === 'ability_cost')
         throw new Error('Energy cost outside action admission.');
-      applyGrantReceipt(pools, request, change, event.event_kind);
+      applyGrantReceipt(pools, request, change, event);
     } else if (event.energy_fanout) {
       const fanout = event.energy_fanout;
       if (!Array.isArray(fanout.recipients) || fanout.recipients.length === 0)
@@ -297,7 +299,7 @@ export function validateEnergy(request: ScenarioRequest, report: ScenarioReport)
             charge_remainder_after: recipient.charge_remainder_after,
             charge_basis: recipient.charge_basis,
           },
-          event.event_kind,
+          event,
         );
       }
     }

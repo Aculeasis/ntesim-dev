@@ -298,6 +298,8 @@ pub(crate) fn grant_charge(
     raw: u64,
     bud_id: Option<u64>,
 ) -> Result<bool, String> {
+    use crate::simulation::{GameEnergyGrantReceipt, GameEnergyReceipt, GameEnergySource};
+
     let now = ctx.state.current_time_us;
     let timepiece = &mut ctx.state.actors[recipient]
         .character
@@ -305,22 +307,47 @@ pub(crate) fn grant_charge(
         .timepiece;
     timepiece.settle_to(now)?;
     let before = timepiece.pool.current();
+    let gross = raw;
     let raw = F::new(raw.into(), 1)?;
     let (applied, overflow) = timepiece.pool.grant(raw)?;
-    ctx.trace.detail(|| crate::simulation::GameEventReceipt {
+    let after = timepiece.pool.current();
+    // Attribute whole units when they enter the usable balance. A partial
+    // grant can complete a unit begun by passive recovery before reaching cap.
+    let energy_before = (before.numerator / before.denominator) as u64;
+    let energy_after = (after.numerator / after.denominator) as u64;
+    let retained = energy_after - energy_before;
+    ctx.trace.push(crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ReactionOrBreak".into(),
-        event_kind: "hotori_timepiece_charge".into(),
+        event_kind: if bud_id.is_some() {
+            "hotori_timepiece_charge"
+        } else {
+            "shinku_passive1_back_charge"
+        }
+        .into(),
         active_actor: ctx.state.active_actor_index,
         hit_index: None,
         from_actor: Some(source),
         to_actor: Some(recipient),
-        energy_change: None,
+        energy_change: Some(GameEnergyReceipt::Grant(GameEnergyGrantReceipt {
+            source: GameEnergySource::ReactionCharge,
+            source_actor_index: source,
+            recipient_actor_index: recipient,
+            energy_before,
+            gross,
+            retained,
+            overflow: gross - retained,
+            energy_after,
+            charge_remainder_before: None,
+            charge_remainder_after: None,
+            charge_basis: None,
+            hit_basis: None,
+        })),
         energy_fanout: None,
         data: Some(crate::simulation::GameEventPayload {
             bud_id,
             exact_before: Some(before),
-            exact_after: Some(timepiece.pool.current()),
+            exact_after: Some(after),
             exact_raw: Some(raw),
             exact_delta: Some(applied),
             exact_overflow: Some(overflow),

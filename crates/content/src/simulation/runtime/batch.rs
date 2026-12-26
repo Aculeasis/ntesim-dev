@@ -6,7 +6,9 @@ use super::execution::PreparedExecution;
 use crate::simulation::hit_history::{HitHistory, SettledHit};
 use crate::simulation::{
     GameActorDamageReceipt, GameEnergySource, GameScenarioRequest, SourceScenarioReport,
-    analysis::{FIRST_BUCKET_US, accumulate_shield_absorption, damage_bucket_us},
+    analysis::{
+        FIRST_BUCKET_US, accumulate_shield_absorption, damage_bucket_us, energy_source_remainder,
+    },
     report_actions::{ActorDamage, damage_kind, player_action_kind},
 };
 use damage::{DamageTotals, SourceIds};
@@ -320,22 +322,6 @@ impl BatchReceipts {
         }
         let mut final_energy = Vec::with_capacity(execution.state.actors.len());
         for (slot, actor) in execution.state.actors.iter().enumerate() {
-            if let Some(pool) = actor.owner_energy() {
-                let (source, kind) = pool.source();
-                let energy = pool.totals(execution.state.current_time_us)?;
-                if energy.granted > 0 {
-                    self.energy.entry((slot, source)).or_default().insert(
-                        kind.into(),
-                        (
-                            energy.granted as f64,
-                            (energy.granted - energy.overflow) as f64,
-                            energy.overflow as f64,
-                        ),
-                    );
-                }
-                final_energy.push(energy.current);
-                continue;
-            }
             let sums = self
                 .energy
                 .iter()
@@ -348,6 +334,19 @@ impl BatchReceipts {
                         totals.2 + energy.2,
                     )
                 });
+            if let Some(pool) = actor.owner_energy() {
+                let (source, kind) = pool.source();
+                let energy = pool.totals(execution.state.current_time_us)?;
+                let recovery = energy_source_remainder(energy.granted, energy.overflow, sums)?;
+                if recovery.0 > 0. {
+                    self.energy
+                        .entry((slot, source))
+                        .or_default()
+                        .insert(kind.into(), recovery);
+                }
+                final_energy.push(energy.current);
+                continue;
+            }
             let retained = actor
                 .granted_energy
                 .checked_sub(actor.overflow_energy)

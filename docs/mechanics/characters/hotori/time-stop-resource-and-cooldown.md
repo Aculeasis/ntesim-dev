@@ -6,6 +6,8 @@
 
 Hotori's Energy starts at its 120 cap and recovers 6 per world second, including off field. Rewind, Burst setup and Time Stop suspend recovery. Normal and allied damage, Charge Efficiency and ordinary skill or gear energy grants do not fill it. Use `start_energy` to set an exact starting balance and `.hotori.energy` to read it. Playback rounds down to the whole energy available. The native name is Non-Closed Timepiece.
 
+[Charge](../../shared/cycles-and-break.md#remora-and-charge) and [Shinku's Back Charge](../shinku/action-damage.md#combat-state-and-effects) restore the Timepiece directly. Energy by source credits the whole units completed by each grant. For example, a grant of 10 at 119.5 raises usable Energy from 119 to 120, so the chart counts 1 retained and 9 overflow. The event shows the fractional amounts of 0.5 retained and 9.5 overflow. Recovery accounts for the remaining whole units in the final ledger.
+
 | Action | Energy and timing |
 | --- | --- |
 | Present Replay | Requires >60 and spends 60 at input. Clears old records. Recording begins at +0.167475 s and closes at +5.167475 s. Passive recovery resumes at that deadline. A forced interruption before recording opens keeps the cost and rewind, cancels remaining hits, and prevents recording and A3. |

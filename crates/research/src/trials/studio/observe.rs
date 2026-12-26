@@ -1,6 +1,6 @@
 use super::model::{ACTOR_METRICS, CritObservation, Observation, SUPPORT_METRICS, Sample, Values};
 use ntesim_content::simulation::analysis::{
-    accumulate_shield_absorption, damage_bin_count, damage_bucket_us,
+    accumulate_shield_absorption, damage_bin_count, damage_bucket_us, energy_source_remainder,
 };
 use ntesim_content::simulation::{
     CompletedSourceTrial, CritOvercap, GameEnergySource, GameScenarioReport, GameScenarioRequest,
@@ -673,28 +673,26 @@ fn settle_energy(
             .iter()
             .filter(|((actor, _, _), _)| *actor == slot)
             .fold((0., 0., 0.), |s, (_, e)| (s.0 + e.0, s.1 + e.1, s.2 + e.2));
-        if !timepiece
-            && (sums.0 != state.granted_energy as f64
-                || sums.2 != state.overflow_energy as f64
-                || sums.1 != retained as f64)
+        if timepiece {
+            let recovery =
+                energy_source_remainder(state.granted_energy, state.overflow_energy, sums)?;
+            if recovery.0 > 0. {
+                energy.insert(
+                    (
+                        slot,
+                        GameEnergySource::HotoriTimepiece,
+                        "hotori_timepiece_recovery".into(),
+                    ),
+                    recovery,
+                );
+            }
+        } else if sums.0 != state.granted_energy as f64
+            || sums.2 != state.overflow_energy as f64
+            || sums.1 != retained as f64
         {
             return Err(
                 "Energy source trace does not reconcile with gross/retained/overflow ledger."
                     .into(),
-            );
-        }
-        if timepiece && state.granted_energy > 0 {
-            energy.insert(
-                (
-                    slot,
-                    GameEnergySource::HotoriTimepiece,
-                    "hotori_timepiece_recovery".into(),
-                ),
-                (
-                    state.granted_energy as f64,
-                    retained as f64,
-                    state.overflow_energy as f64,
-                ),
             );
         }
         actors.push(actor_metrics(
