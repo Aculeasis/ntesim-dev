@@ -15,7 +15,12 @@ import { createRequire } from 'node:module';
 import { createReplay } from '../src/domain/replay/model.ts';
 import { castHits, castDamage, verifyDamageInspection } from '../src/domain/replay/damage.ts';
 import { compileNte, getPresetSource, editOptions, engine } from './native-compiler.ts';
-import { checkCombatStats, checkPartialCharge, stackedBars } from './render-helpers.tsx';
+import {
+  checkBreakHit,
+  checkCombatStats,
+  checkPartialCharge,
+  stackedBars,
+} from './render-helpers.tsx';
 import { eventLocation } from '../src/domain/replay/source.ts';
 import { applyActorDelta, applyBuffDiff } from '../src/domain/reports/timeline-fold.ts';
 import { SCRIPT_PRESETS } from '../src/domain/presets';
@@ -260,6 +265,13 @@ for (const preset of SCRIPT_PRESETS) {
     assert.equal(stacked?.bonuses, 'Cosmos DMG Bonus 15%');
   }
   if (preset.id === 'chiz-charge') {
+    const hit = checkBreakHit(playback, execution);
+    const factors = damageFactors(hit, execution.report, null);
+    assert.ok(factors.some((f) => f.label === 'Base Break'));
+    assert.deepEqual(factors.slice(-2), [
+      { label: 'DEF', value: 'Unavailable' },
+      { label: 'RES', value: 'Unavailable' },
+    ]);
     const transitions = playback.events.filter(
       (e) => e.kind === 'target_broken' || e.kind === 'target_break_recovered',
     );

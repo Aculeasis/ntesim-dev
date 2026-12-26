@@ -23,13 +23,18 @@ function eventDescription(execution: SourceExecution, e: ReplayEvent) {
       ' ' +
       tr('damage') +
       (hit.critical ? ' ' + tr('· CRIT') : '');
-    fields.push(
-      [tr('Target'), String(hit.target_index + 1)],
-      [tr('CRIT Rate'), percent(hit.crit_rate)],
-      [tr('Non-critical damage'), format(fraction(hit.non_crit_damage))],
-      [tr('Critical damage'), format(fraction(hit.crit_damage))],
-      [tr('HP lost'), format(hit.applied_hp_loss)],
-    );
+    fields.push([tr('Target'), String(hit.target_index + 1)]);
+    if (hit.break_contribution) {
+      summary += ' · ' + tr('Cannot crit');
+      fields.push([tr('Before rounding'), format(fraction(hit.damage), 3)]);
+    } else {
+      fields.push(
+        [tr('CRIT Rate'), percent(hit.crit_rate)],
+        [tr('Non-critical damage'), format(fraction(hit.non_crit_damage))],
+        [tr('Critical damage'), format(fraction(hit.crit_damage))],
+      );
+    }
+    fields.push([tr('HP lost'), format(hit.applied_hp_loss)]);
   } else if (grants.length) {
     summary = grants.some((g) => g.retained > 0) ? tr('Energy gained') : tr('Energy charge');
     for (const g of grants) {

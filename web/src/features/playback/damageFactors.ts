@@ -71,6 +71,8 @@ export function damageFactors(
       { label: tr('Intensity'), value: amount(contribution.intensity) },
       { label: tr('Break bonus'), value: percent(contribution.bonus) },
       { label: tr('DEF ignore'), value: percent(contribution.defense_ignore) },
+      { label: tr('DEF'), value: tr('Unavailable') },
+      { label: tr('RES'), value: tr('Unavailable') },
     ];
   }
   const factors: Factor[] = [

@@ -43,6 +43,18 @@ export function checkPartialCharge(model: ReplayModel, execution: SourceExecutio
   assert.doesNotMatch(detail, /Energy gained|\(\+0\)|\d+\/\d+/);
 }
 
+export function checkBreakHit(model: ReplayModel, execution: SourceExecution) {
+  const event = model.events.find((e) => e.hit?.break_contribution);
+  assert.ok(event?.hit);
+  const detail = renderToStaticMarkup(
+    <EventDetails execution={execution} event={event} timestamp="1s" />,
+  );
+  assert.match(detail, /Cannot crit/);
+  assert.match(detail, /Before rounding/);
+  assert.doesNotMatch(detail, /CRIT Rate|Critical damage|Non-critical damage/);
+  return event.hit;
+}
+
 export function checkCombatStats(model: ReplayModel) {
   const proc = model.events.find((e) => e.kind === 'lunarphase_proc')!;
   const state = model.inspectedState(model.stateAt(proc.time));
