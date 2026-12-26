@@ -1,6 +1,28 @@
 use super::*;
 
 #[test]
+fn gold_wool_doubtmark_finishes_off_field_during_an_ally_burst() {
+    let result = support::run_source(
+        "options stop=victory swap_delay=200ms;
+        chaos char lvl=80/80 awakening=[] talent=8;
+        chaos add weapon=fork_goldwool refine=1 lvl=80/80;
+        haniel char lvl=80/80 awakening=[] talent=8;
+        target lvl=80 hp=1000000000 resist%=0.2; active chaos;
+        chaos skill; haniel swap; haniel burst; wait(2);",
+    );
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    let grants: Vec<_> = result
+        .report
+        .trace
+        .iter()
+        .filter(|event| event.event_kind == "gold_wool_crit_damage")
+        .map(|event| (event.time_us, event.from_actor, event.active_actor))
+        .collect();
+    assert_eq!(grants, [(1_054_994, Some(0), 1)]);
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn gold_wool_native_lakshana_packets_keep_one_refreshed_crit_window_through_switches() {
     for (tier, elemental, critical) in [
         (1, 20, 40),

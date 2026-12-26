@@ -15,9 +15,12 @@ preserves an existing window and exact expiry precedes an equal-time hit.
 With the [Chaos clock](../../characters/chaos/action-damage.md#linked-equipment),
 `weapons.gold_wool_chaos_realfinish_v1` grants at successful Doubtmark recovery
 or Retribution commit. Doubtmark completion includes reached positive-hit
-pauses and inherited pause. Interruption, field exit, replacement or defeat
-before completion cancels the pending grant. A fully completed Skill with
-zero damage still grants. Both bites of a first Skill precede its grant.
+pauses and inherited pause. After an
+[early switch](../../shared/action-timing.md#redirect-skill-swaps), Doubtmark
+can finish and grant the bonus during an ally's Ultimate. Interruption,
+replacement or defeat before completion cancels the pending grant.
+A fully completed Skill with zero damage still grants.
+Both bites of a first Skill precede its grant.
 Without an accepted owner completion clock, `weapons.gold_wool_v1` models
 the Redirect Skill grant at successful admission. Failed admissions grant
 nothing.
