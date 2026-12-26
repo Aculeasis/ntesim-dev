@@ -40,18 +40,17 @@ fn due(clock: &Clock, action: &Action, progress: u64) -> Result<u64, String> {
         .resolve_real_deadline(action.owner, action.start, progress)
         .map_err(|e| format!("Zankou montage deadline: {e:?}"))
 }
-pub(crate) fn entry_ready(clock: Option<&Clock>, now: u64) -> bool {
-    let Some(clock) = clock else {
-        return false;
-    };
-    let Some(action) = &clock.active else {
-        return false;
-    };
-    matches!(
+pub(super) fn entry_window(clock: &Clock) -> Option<std::ops::RangeInclusive<u64>> {
+    let action = clock.active.as_ref()?;
+    if !matches!(
         action.kind,
         Kind::Normal(false, 3 | 4) | Kind::Held(false) | Kind::Riposte
-    ) && due(clock, action, super::profile::skill(action.kind)).is_ok_and(|gate| now >= gate)
-        && due(clock, action, super::profile::recovery(action.kind)).is_ok_and(|end| now <= end)
+    ) {
+        return None;
+    }
+    let start = due(clock, action, super::profile::skill(action.kind)).ok()?;
+    let end = due(clock, action, super::profile::recovery(action.kind)).ok()?;
+    Some(start..=end)
 }
 pub(crate) fn held_ready(clock: Option<&Clock>, magic: bool, now: u64) -> bool {
     let Some(clock) = clock else {

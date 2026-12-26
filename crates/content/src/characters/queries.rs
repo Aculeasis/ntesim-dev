@@ -157,6 +157,19 @@ impl crate::simulation::state::GameSimulatorState {
             let (remaining, recheck) = self.live_owner_modifier(index, name)?;
             return Ok((remaining > 0, recheck));
         }
+        if let RuntimeState::Zankou(state) = &actor.character
+            && matches!(name, "enhanced_entry" | "enhanced_soulcross")
+        {
+            use super::zankou::forms::Variant;
+            let (variant, next) = state.skill_selection(self.current_time_us);
+            return Ok(match (variant, name) {
+                (Variant::Entry(active), "enhanced_entry") => (active, next),
+                (Variant::Return(active), "enhanced_soulcross") => {
+                    (active, next.filter(|_| !self.mode_clock.is_paused()))
+                }
+                _ => (false, None),
+            });
+        }
         let active = actor.live_state_active(name, self.current_time_us)?;
         if active
             && matches!(actor.character, RuntimeState::Iroi(_))
@@ -546,7 +559,7 @@ impl RuntimeState {
             (Self::Sakiri(_), "defeat_bonus")
                 | (Self::Mint(_), "riposte_guard")
                 | (Self::Skia(_), "gnaw")
-                | (Self::Zankou(_), "scorch_enhancement")
+                | (Self::Zankou(_), "hunt" | "delusion" | "scorch_enhancement")
                 | (Self::Shinku(_), "surging_crimson")
                 | (Self::Linko(_), "oversync")
                 | (Self::Fadia(_), "lilith")
@@ -574,21 +587,11 @@ impl RuntimeState {
             Self::Nitsa(state) if name == "hyperempathy" => {
                 Ok(state.dread_stage != 0 || state.emotion != 0)
             }
-            Self::Zankou(state) if name == "hunt" => Ok(state.is_in_hunt(now)),
-            Self::Zankou(state) if name == "delusion" => {
-                Ok(state.a1 || state.delusion_until_us > now)
-            }
             Self::Zankou(state) if name == "illusion" => {
                 Ok(state.form_at(now) == super::zankou::state::Form::Illusion)
             }
             Self::Zankou(state) if name == "reality" => {
                 Ok(state.form_at(now) == super::zankou::state::Form::Reality)
-            }
-            Self::Zankou(state) if name == "enhanced_entry" => {
-                Ok(state.skill_variant(now) == super::zankou::forms::Variant::Entry(true))
-            }
-            Self::Zankou(state) if name == "enhanced_soulcross" => {
-                Ok(state.skill_variant(now) == super::zankou::forms::Variant::Return(true))
             }
             Self::Zankou(state) if name == "bloodfeast" => Ok(state.bloodfeast_ready),
             Self::Zankou(state) if name == "free_inferno" => Ok(now < state.free_inferno_until_us),

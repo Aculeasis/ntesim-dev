@@ -55,10 +55,33 @@ impl State {
     }
 
     pub(crate) fn skill_variant(&self, now: u64) -> super::forms::Variant {
+        self.skill_selection(now).0
+    }
+
+    /// Enhancement can open between hits, independently of the Skill cooldown.
+    pub(crate) fn skill_selection(&self, now: u64) -> (super::forms::Variant, Option<u64>) {
         use super::forms::Variant;
         match self.form_at(now) {
-            Form::Reality => Variant::Entry(super::clock::entry_ready(self.clock.as_ref(), now)),
-            Form::Illusion => Variant::Return(self.form_until_us - now <= 3_500_000),
+            Form::Reality => {
+                let Some(window) = self.clock.as_ref().and_then(super::clock::entry_window) else {
+                    return (Variant::Entry(false), None);
+                };
+                if now < *window.start() {
+                    (Variant::Entry(false), Some(*window.start()))
+                } else if window.contains(&now) {
+                    (Variant::Entry(true), window.end().checked_add(1))
+                } else {
+                    (Variant::Entry(false), None)
+                }
+            }
+            Form::Illusion => {
+                let start = self.form_until_us.saturating_sub(3_500_000);
+                // The form already has a queued expiration event.
+                (
+                    Variant::Return(now >= start),
+                    (now < start).then_some(start),
+                )
+            }
         }
     }
 }

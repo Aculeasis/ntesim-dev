@@ -1134,6 +1134,67 @@ fn guarded_exact_burst_can_be_chosen_between_contacts_before_the_automatic_gate(
 }
 
 #[test]
+fn zankou_guarded_entry_can_use_the_exact_cancel_before_automatic_protection_ends() {
+    let result = run("options stop=victory;
+        zankou char lvl=80/80 awakening=[] talent=8;
+        target lvl=80 hp=1000000000 resist%=0.2; active zankou;
+        zankou attack:4;
+        if .zankou.enhanced_entry.active && .zankou.skill.ready {
+            zankou skill[after=700ms];
+        } else { zankou attack; }");
+    completed(&result);
+    // Permission starts after the third contact, before the final two.
+    assert_eq!(contacts(&result, 3), 3);
+    assert_eq!(
+        result.request.actions[4].timestamp_us(),
+        result.request.actions[3].timestamp_us() + 700_000
+    );
+}
+
+#[test]
+fn zankou_guarded_soulcross_opens_before_skill_cooldown_finishes() {
+    let choose = |guard: &str| {
+        run(&format!(
+            "options stop=victory input_delay=100ms;
+            zankou char lvl=80/80 awakening=[] talent=8;
+            target lvl=80 hp=1000000000 resist%=0.2; active zankou;
+            zankou attack[hold=200ms], skill, attack, attack[hold=200ms];
+            while !({guard}) {{ zankou attack; }}
+            zankou skill;"
+        ))
+    };
+    for (guard, gate) in [
+        (".zankou.enhanced_soulcross.active", 496_507 + 4_500_000),
+        (
+            ".zankou.enhanced_soulcross.active && .zankou.skill.ready",
+            5_000_000,
+        ),
+    ] {
+        let result = choose(guard);
+        completed(&result);
+        assert_eq!(
+            result.request.actions[7].timestamp_us(),
+            result.request.actions[2].timestamp_us() + gate + 100_000
+        );
+    }
+}
+
+#[test]
+fn zankou_delusion_guard_observes_the_retained_modifier_expiry() {
+    let result = run("options stop=victory input_delay=120ms;
+        zankou char lvl=80/80 awakening=[] talent=8;
+        target lvl=80 hp=1000000000 resist%=0.2; active zankou;
+        zankou skill, attack:6, skill, attack:9;
+        if !.zankou.delusion.active { zankou skill[after=750ms]; } else { zankou attack; }");
+    completed(&result);
+    // Delusion ends eight World seconds after the return transition.
+    assert_eq!(
+        result.request.actions[17].timestamp_us(),
+        result.request.actions[16].timestamp_us() + 750_000
+    );
+}
+
+#[test]
 fn zankou_held_skill_uses_the_current_stage_and_protects_automatic_contacts() {
     let cast = |timing: &str| {
         run(&format!(
