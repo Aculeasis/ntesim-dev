@@ -280,6 +280,56 @@ fn skia_a2_follows_the_continuing_skill_while_gnaw_ends_on_exit() {
 }
 
 #[test]
+fn skia_gnaw_requires_the_skill_control_marker_on_field() {
+    for (active, rotation, expected) in [
+        (
+            "skia",
+            "skia skill, burst[after=1s], attack; jiuyuan swap, skill;",
+            [6, 0],
+        ),
+        (
+            "hotori",
+            "hotori skill; skia skill; jiuyuan skill; haniel skill, attack:2;
+            hotori swap;
+            while .hotori.res.cycle < 100 || !.hotori.burst.ready { hotori attack; }
+            hotori burst; while .hotori.time_stop.active { hotori attack; }
+            skia swap;",
+            [6, 6],
+        ),
+    ] {
+        let run = super::support::run_completed_source(&format!(
+            "options stop=victory swap_delay=200ms;
+             skia char lvl=80/80 awakening=6 talent=8;
+             jiuyuan char lvl=80/80 awakening=[1] talent=8;
+             haniel char lvl=80/80 awakening=6 talent=8;
+             hotori char lvl=80/80 awakening=[] talent=8;
+             target hp=1000000000 lvl=80 resist%=0.2; active {active};
+             {rotation} wait(2);"
+        ));
+        let report = &run.report;
+        // The six contacts precede the marker, including on the recorded cast.
+        let mut contacts = [0; 2];
+        for hit in &report.hit_receipts {
+            let id = &report.hit_metadata(hit).unwrap().packet.damage_effect_id;
+            if id.starts_with("GE_Player_Skia_Skill")
+                && id != "GE_Player_Skia_SkillShadowAtk_Damage"
+            {
+                contacts[usize::from(hit.cast_instance.is_some())] += 1;
+            }
+        }
+        assert_eq!(contacts, expected);
+        assert!(
+            !report
+                .trace
+                .iter()
+                .any(|e| e.event_kind == "skia_gnaw_enter"),
+            "{active}"
+        );
+        super::assert_native_replay(&run);
+    }
+}
+
+#[test]
 fn skia_a2_crit_rate_buff_absent_below_effect2() {
     // AwakeningSelection::prefix(1) grants effects [1] only; Effect1 is a damage
     // bonus on GE_Player_Skia_SkillShadowAtk_Damage and never touches crit rate.

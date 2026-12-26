@@ -1,6 +1,7 @@
 use super::ContentEvent;
 impl ContentEvent {
     pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
+        use crate::characters::skia::entry_state::Boundary as SkiaBoundary;
         use crate::simulation::timer_policy::action;
         use ContentEvent::*;
         use ntesim_core::kernel::timing::ClockDomain;
@@ -43,7 +44,8 @@ impl ContentEvent {
             }
             SkiaEntryState {
                 actor_index,
-                boundary: crate::characters::skia::entry_state::Boundary::CritRate { command_index },
+                boundary:
+                    SkiaBoundary::CritRate { command_index } | SkiaBoundary::Begin { command_index },
                 ..
             }
             | LinkoSync {

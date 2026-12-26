@@ -16,7 +16,7 @@ pub(crate) fn public_skill_timing() -> (u64, u64, u64) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Boundary {
     CritRate { command_index: usize },
-    Begin,
+    Begin { command_index: usize },
     Attack,
     End,
 }
@@ -107,7 +107,11 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         ctx.time_us
             .checked_add(1_048_984)
             .ok_or("Skia Gnaw marker overflow")?,
-        Boundary::Begin,
+        // Gnaw starts at Skill.4 on the cast clock. Only the resulting
+        // attacks and expiry run on World time.
+        Boundary::Begin {
+            command_index: ctx.command_index,
+        },
     )
 }
 
@@ -151,7 +155,7 @@ pub(crate) fn event(
                 runtime.world_time_us,
             )
         }
-        Boundary::Begin => {
+        Boundary::Begin { .. } => {
             state.gnaw_until_us = now
                 .checked_add(5_000_000)
                 .ok_or("Skia Gnaw duration overflow")?;
