@@ -281,7 +281,9 @@ The last line aims both attacks at the second dummy. Each press evaluates its pa
 | `jump` | Jump or cancel an action when the character's current state permits it. |
 | `plunge` | Attack on landing using the specified flight time and height bonus. |
 
-In aim mode each `attack` fires one aimed shot. Another `special`, a successful `dash`, `skill`, `burst` or field exit ends aiming. Waiting preserves aim. Lacrimosa starts ranged and keeps her chosen form across switches.
+In aim mode each `attack` requests one aimed shot. Another `special`, a successful `dash`, `skill`, `burst` or field exit ends aiming. Waiting preserves aim. Lacrimosa starts ranged and keeps her chosen form across switches.
+
+Nanally can leave aim before her last shot fires. With zero input delay, `nanally special, attack:3, special;` lands only two shots. To land all three, use `nanally special, attack:3; wait(0); nanally special;` to let the last shot finish.
 
 ### Aim and switching
 
@@ -492,7 +494,7 @@ Append the field pattern to the character ID. For Akane Rin, for example, `.akan
 | Chiz | `grains`, `loans`, `skill_stocks` | `debt`, `surplus`, `market`, `hoarding`, `out_of_combat` | `market` |
 | Daffodil | `resonance`, `phantom_steps` | `eyes`, `phantom_handle` | `eyes`, `phantom_handle` |
 | Edgar | `keys` | `finnegans_wake`, `out_of_combat` | `finnegans_wake` |
-| Elyms | `connection`, `optical_illusion`, `consumed_stacks`, `on_the_line` | `power_e1`, `power_e2` | — |
+| Elyms | `connection`, `optical_illusion`, `consumed_stacks`, `on_the_line` | `aiming`, `power_e1`, `power_e2` | — |
 | Exe | `frames`, `rating`, `echoes` | `shader_compile` | `shader_compile` |
 | Fadia | — | `lilith`, `out_of_combat` | `lilith` |
 | Haniel | `plot`, `harmony` | `hootie`, `paranormal_ace`, `symphony_token`, `out_of_combat` | `hootie`, `paranormal_ace`, `symphony_token` |

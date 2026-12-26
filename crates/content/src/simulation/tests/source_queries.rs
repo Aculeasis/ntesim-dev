@@ -516,6 +516,28 @@ fn source_aiming_queries_follow_native_toggles_dash_skill_and_field_exit() {
 }
 
 #[test]
+fn source_aim_exit_can_cancel_nanallys_last_shot_before_it_fires() {
+    for (owner, finish, hits) in [
+        ("nanally", "", 2),
+        ("nanally", "wait(0);", 3),
+        ("elyms", "", 3),
+    ] {
+        let result = run(&format!(
+            "options stop=victory;
+            {owner} char lvl=80/80 awakening=[] talent=8;
+            target lvl=80 hp=100000000 resist%=0.2; active {owner};
+            {owner} special;
+            if .{owner}.aiming.active {{ {owner} attack:3; }}
+            {finish} {owner} special;"
+        ));
+        assert!(result.report.success, "{:?}", result.diagnostic);
+        assert_eq!(result.report.hits_settled, hits);
+        assert_eq!(result.report.final_actor_states[0].attack_mode, "normal");
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn source_lacrimosa_form_queries_preserve_native_mode_across_switches_and_two_cycles() {
     let result = run("options stop=victory crit=random;
         lacrimosa char lvl=80/80 awakening=0 talent=1;
