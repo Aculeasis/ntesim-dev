@@ -92,47 +92,18 @@ pub(super) fn cast_transform(ctx: &mut CastContext<'_>, command: usize) -> Resul
     Ok(true)
 }
 
-pub(super) fn fallback_to_normal1(
-    ctx: &mut CastContext<'_>,
-    command: usize,
-) -> Result<bool, String> {
-    ctx.cancel_primary_delivery()?;
-    let mut clock = ctx
-        .actor
-        .character
-        .iroi_mut()?
-        .clock
-        .take()
-        .unwrap_or_default();
-    clock.lag = HitlagTracker::default();
-    clock.active = Some(Action {
-        owner: ctx.actor_index,
-        command,
-        start: ctx.time_us,
-        kind: Kind::Normal(0),
-        source: OwnedAction::capture(ctx)?,
-        groups: Default::default(),
-        cooldown_started: false,
-    });
-    for &progress in profile::HITS[0] {
-        push(
-            ctx.queue,
-            ctx.sequence,
-            ctx.time_us,
-            Event::Montage {
-                owner: ctx.actor_index,
-                command,
-                progress,
-                notify: Notify::NormalHit,
-            },
-        )?;
+fn try_begin_dream_attack(ctx: &mut CastContext<'_>, moon_cost: u128) -> Result<bool, String> {
+    let state = ctx.actor.character.iroi()?;
+    let pay = !state.dream_active;
+    let cost = crate::simulation::ExactFraction::new(moon_cost, 1)?;
+    if pay && state.moon.try_cmp(cost).map_err(|e| e.to_string())?.is_lt() {
+        return Ok(false);
     }
-    let state = ctx.actor.character.iroi_mut()?;
-    state.normal_stage = 1;
-    state.normal_started_us = Some(ctx.time_us);
-    state.riposte_ready = false;
-    project(&clock, ctx.actor, ctx.queue, ctx.time_us, true)?;
-    ctx.actor.character.iroi_mut()?.clock = Some(clock);
+    ctx.cancel_primary_delivery()?;
+    if pay {
+        let state = ctx.actor.character.iroi_mut()?;
+        state.moon = state.moon.sub(cost)?;
+    }
     Ok(true)
 }
 
@@ -141,26 +112,8 @@ pub(super) fn cast_lucid_dream(
     command: usize,
     hold_duration: u64,
 ) -> Result<bool, String> {
-    let in_dream = ctx.actor.character.iroi()?.dream_active;
-    let cost = crate::simulation::ExactFraction::new(10, 1)?;
-    let has_moon = in_dream
-        || ctx
-            .actor
-            .character
-            .iroi()?
-            .moon
-            .try_cmp(cost)
-            .map_err(|e| e.to_string())?
-            .is_ge();
-
-    if !has_moon {
-        return fallback_to_normal1(ctx, command);
-    }
-
-    ctx.cancel_primary_delivery()?;
-    if !in_dream {
-        let state = ctx.actor.character.iroi_mut()?;
-        state.moon = state.moon.sub(cost)?;
+    if !try_begin_dream_attack(ctx, 10)? {
+        return cast_normal(ctx, command, 0);
     }
     let mut clock = ctx
         .actor
@@ -206,39 +159,7 @@ pub(super) fn cast_lucid_dream(
     Ok(true)
 }
 
-pub(super) fn cast_daydream(
-    ctx: &mut CastContext<'_>,
-    command: usize,
-    hold_duration: u64,
-    packet_id: Option<&str>,
-) -> Result<bool, String> {
-    let in_dream = ctx.actor.character.iroi()?.dream_active;
-    let cost = crate::simulation::ExactFraction::new(20, 1)?;
-    let has_moon = in_dream
-        || ctx
-            .actor
-            .character
-            .iroi()?
-            .moon
-            .try_cmp(cost)
-            .map_err(|e| e.to_string())?
-            .is_ge();
-
-    if !has_moon {
-        return fallback_to_normal1(ctx, command);
-    }
-
-    ctx.cancel_primary_delivery()?;
-    if !in_dream {
-        let state = ctx.actor.character.iroi_mut()?;
-        state.moon = state.moon.sub(cost)?;
-    }
-    let stage = match packet_id {
-        Some(super::super::branch::BRANCH1) => BranchStage::Stage1,
-        Some(super::super::branch::BRANCH2) => BranchStage::Stage2,
-        Some(super::super::branch::BRANCH3) => BranchStage::Stage3Full,
-        _ => BranchStage::from_hold_us(hold_duration),
-    };
+fn take_clock_with_pauses(ctx: &mut CastContext<'_>) -> Result<Box<Clock>, String> {
     let mut clock = ctx
         .actor
         .character
@@ -246,7 +167,30 @@ pub(super) fn cast_daydream(
         .clock
         .take()
         .unwrap_or_default();
-    clock.lag = HitlagTracker::default();
+    clock.lag = crate::characters::clock::carry_active_windows(
+        &clock.lag,
+        ctx.time_us,
+        "Iroi inherited pause",
+    )?;
+    Ok(clock)
+}
+
+pub(super) fn cast_daydream(
+    ctx: &mut CastContext<'_>,
+    command: usize,
+    hold_duration: u64,
+    packet_id: Option<&str>,
+) -> Result<bool, String> {
+    if !try_begin_dream_attack(ctx, 20)? {
+        return cast_normal(ctx, command, 0);
+    }
+    let stage = match packet_id {
+        Some(super::super::branch::BRANCH1) => BranchStage::Stage1,
+        Some(super::super::branch::BRANCH2) => BranchStage::Stage2,
+        Some(super::super::branch::BRANCH3) => BranchStage::Stage3Full,
+        _ => BranchStage::from_hold_us(hold_duration),
+    };
+    let mut clock = take_clock_with_pauses(ctx)?;
     clock.active = Some(Action {
         owner: ctx.actor_index,
         command,
@@ -285,18 +229,7 @@ pub(super) fn cast_normal(
     stage: usize,
 ) -> Result<bool, String> {
     ctx.cancel_primary_delivery()?;
-    let mut clock = ctx
-        .actor
-        .character
-        .iroi_mut()?
-        .clock
-        .take()
-        .unwrap_or_default();
-    clock.lag = crate::characters::clock::carry_active_windows(
-        &clock.lag,
-        ctx.time_us,
-        "Iroi inherited pause",
-    )?;
+    let mut clock = take_clock_with_pauses(ctx)?;
     clock.active = Some(Action {
         owner: ctx.actor_index,
         command,
@@ -341,18 +274,7 @@ pub(super) fn cast_normal(
 
 pub(super) fn cast_skill(ctx: &mut CastContext<'_>, command: usize) -> Result<bool, String> {
     ctx.cancel_primary_delivery()?;
-    let mut clock = ctx
-        .actor
-        .character
-        .iroi_mut()?
-        .clock
-        .take()
-        .unwrap_or_default();
-    clock.lag = crate::characters::clock::carry_active_windows(
-        &clock.lag,
-        ctx.time_us,
-        "Iroi inherited pause",
-    )?;
+    let mut clock = take_clock_with_pauses(ctx)?;
     clock.active = Some(Action {
         owner: ctx.actor_index,
         command,
@@ -375,18 +297,7 @@ pub(super) fn cast_skill(ctx: &mut CastContext<'_>, command: usize) -> Result<bo
 
 pub(super) fn cast_burst(ctx: &mut CastContext<'_>, command: usize) -> Result<bool, String> {
     ctx.cancel_primary_delivery()?;
-    let mut clock = ctx
-        .actor
-        .character
-        .iroi_mut()?
-        .clock
-        .take()
-        .unwrap_or_default();
-    clock.lag = crate::characters::clock::carry_active_windows(
-        &clock.lag,
-        ctx.time_us,
-        "Iroi inherited pause",
-    )?;
+    let mut clock = take_clock_with_pauses(ctx)?;
     clock.active = Some(Action {
         owner: ctx.actor_index,
         command,

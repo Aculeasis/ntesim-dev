@@ -134,6 +134,44 @@ fn source_iroi_daydream_falls_back_to_normal1_when_moon_insufficient() {
 }
 
 #[test]
+fn source_iroi_daydream_and_fallback_carry_the_late_skill_gun_pause() {
+    // At 1,749,905 the Gun slowdown has 48,922 µs left at 10% speed.
+    let lost = 44_030;
+    for (moon, input, first, recovery) in [
+        (0, "attack", 316_667, 476_652 + 29_700),
+        (0, "attack[hold=500ms]", 316_667, 476_652 + 29_700),
+        (
+            30,
+            "attack[hold=2.2s]",
+            2_376_751 + 250_000,
+            2_799_293 + 3 * 29_700,
+        ),
+    ] {
+        let script = source(&format!("iroi skill; delay(300ms); iroi {input}, attack;")).replace(
+            "start_energy=0;",
+            &format!("start_energy=0 start_moon={moon};"),
+        );
+        let result = run(&script);
+        completed(&result);
+        let actions = &result.request.actions;
+        let press = actions[1].timestamp_us();
+        assert_eq!(press, 1_749_905);
+        let hit = result
+            .report
+            .hit_receipts
+            .iter()
+            .find(|hit| hit.command_index == Some(1))
+            .unwrap();
+        assert_eq!(hit.time_us - press, first + lost, "{input}");
+        assert_eq!(
+            actions[2].timestamp_us() - press,
+            recovery + lost,
+            "{input}"
+        );
+    }
+}
+
+#[test]
 fn source_iroi_lucid_dream_stops_at_release_after_contact_pauses() {
     // Five hits delay the sixth launch from 1,498,395 to 1,646,895 µs.
     for (hold, count, last) in [
