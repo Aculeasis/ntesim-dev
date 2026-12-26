@@ -48,19 +48,6 @@ impl State {
     }
 }
 
-pub(crate) fn general_modifiers(
-    config: &crate::simulation::GameActorConfig,
-    is_surging_crimson: bool,
-    mut value: crate::runtime_api::HitModifiers,
-) -> Result<crate::runtime_api::HitModifiers, String> {
-    // per 1076AwakenEffect.json / DT_ShinkuEffectFigure.json Shinku_Rage_DmgUpEx_L3 = 0.30
-    if config.awakening.has_resonance_3() && is_surging_crimson {
-        value = value.add_damage(PARAMETERS.resonance_rage_damage_bonus)?;
-    }
-
-    Ok(value)
-}
-
 // A Watch proc keeps its initiating ability but lacks the State.Damage.UltraSkill tag.
 pub(super) fn is_ultra_packet(effect_id: &str) -> bool {
     matches!(
@@ -112,14 +99,14 @@ pub(crate) fn damage_bonus(
             ctx.damage_effect_id,
             "GE_Player_Shinku_Skill1_Rage_Damage" | "GE_Player_Shinku_Skill2_Rage_Damage"
         );
-    if is_surging_crimson && rage_tag {
-        dmg_bonus = dmg_bonus.add_damage(PARAMETERS.rage_damage_bonus)?;
+    if is_surging_crimson {
+        if rage_tag {
+            dmg_bonus = dmg_bonus.add_damage(PARAMETERS.rage_damage_bonus)?;
+        }
+        if (rage_tag || is_passive_proc) && actor_config.awakening.has_resonance_3() {
+            dmg_bonus = dmg_bonus.add_damage(PARAMETERS.resonance_rage_damage_bonus)?;
+        }
     }
-    dmg_bonus = general_modifiers(
-        ctx.config,
-        is_surging_crimson && (rage_tag || is_passive_proc),
-        dmg_bonus,
-    )?;
 
     // Passive 2 (Wrathscale, Breakthrough >= 4): +50% UltraSkill DMG against non-boss targets.
     if passive2_unlocked && is_ultra_packet && !ctx.target.is_boss {

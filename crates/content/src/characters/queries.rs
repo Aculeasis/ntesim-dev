@@ -42,11 +42,6 @@ impl crate::simulation::state::GameSimulatorState {
             RuntimeState::Nanally(_) => {
                 super::nanally::awakenings::general_modifiers(config, value)
             }
-            RuntimeState::Shinku(owner) => super::shinku::awakenings::general_modifiers(
-                config,
-                owner.surging_crimson_until_us > now,
-                value,
-            ),
             _ => Ok(value),
         }
     }

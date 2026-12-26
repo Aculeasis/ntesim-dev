@@ -209,6 +209,28 @@ fn shinku_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
 }
 
 #[test]
+fn shinku_rage_bonuses_stay_out_of_universal_replay_stats() {
+    let result = super::support::prepare_source(
+        "options stop=victory;
+        shinku char lvl=80/80 awakening=[1,2,3] talent=8;
+        shinku add weapon=fork_jingmotingyuan refine=1 lvl=80/80;
+        shinku add stats dmg%=0.1;
+        target lvl=80 hp=100000000 resist%=0.2; active shinku;
+        shinku burst; shinku arc;",
+    )
+    .run(42)
+    .unwrap();
+    assert!(result.report.success && result.report.execution_completed);
+    // Both actions occur in Surging Crimson. Only the Burst qualifies for R3.
+    let timeline = &result.report.state_timeline;
+    let base = timeline[0].inspection[0].damage_bonus;
+    assert_eq!(base, ExactFraction::new(1, 10).unwrap());
+    for stats in timeline.iter().flat_map(|frame| &frame.inspection) {
+        assert_eq!(stats.damage_bonus, base);
+    }
+}
+
+#[test]
 fn shinku_a6_applies_defense_ignore_and_rage_skill_ratio_bonus() {
     // At A6 with resonance_6:
     // DEF ignore: 12% (A1) + 15% (resonance 6) = 27% (27/100).
