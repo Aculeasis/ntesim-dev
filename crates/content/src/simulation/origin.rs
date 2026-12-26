@@ -34,6 +34,31 @@ impl Origins {
         self.register_checked(request, event, Some(hits))
     }
 
+    /// Another recipient of the same packet can settle before the coordinated
+    /// action fires. Keep the controller cast and the reserved event identity.
+    pub(crate) fn select_coordinated_hit(
+        &mut self,
+        key: usize,
+        index: usize,
+        hits: &[super::hit_history::SettledHit],
+    ) -> Result<(), String> {
+        let event = key
+            .checked_sub(AUTONOMOUS_START)
+            .and_then(|i| self.events.get_mut(i))
+            .ok_or("unknown coordinated event")?;
+        if let GameCausalTrigger::CoordinatedHit { hit_index, .. } = &mut event.trigger
+            && let Some(hit) = hits.get(index)
+            && hit.time_us == event.time_us
+            && hit.actor_index == event.active_actor_index
+            && hit.applied_hp_loss > 0
+        {
+            *hit_index = index;
+            Ok(())
+        } else {
+            Err("invalid coordinated hit parent".into())
+        }
+    }
+
     fn register_checked(
         &mut self,
         request: &GameScenarioRequest,

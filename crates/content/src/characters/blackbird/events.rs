@@ -26,8 +26,6 @@ pub(crate) enum Event {
     Bird {
         actor_index: usize,
         generation: u64,
-        key: usize,
-        target_index: usize,
     },
     SupportMalice {
         actor_index: usize,
@@ -153,9 +151,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
         Event::Bird {
             actor_index,
             generation,
-            key,
-            target_index,
-        } => super::bird::deliver(ctx, actor_index, generation, key, target_index),
+        } => super::bird::deliver(ctx, actor_index, generation),
         Event::SupportMalice {
             actor_index,
             command_index,

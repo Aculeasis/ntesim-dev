@@ -6,7 +6,7 @@ use crate::simulation::{
     GameCausalTrigger,
     events::{GameEventData, ScheduledGameEvent},
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 mod packet;
 pub(crate) const ABILITY: &str = "GA_BlackBird_Skill";
@@ -25,7 +25,14 @@ pub(crate) struct Controller {
     marks: BTreeMap<usize, u64>,
     accepted: u8,
     ready_us: u64,
-    packets: BTreeSet<String>,
+    packets: BTreeMap<String, usize>,
+    pending: Option<PendingBird>,
+}
+
+#[derive(Clone, Debug)]
+struct PendingBird {
+    key: usize,
+    target_index: usize,
 }
 
 pub(crate) fn on_skill(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -95,20 +102,28 @@ pub(crate) fn observe(
     let Some(cast) = bird.cast else {
         return Ok(());
     };
-    if bird.accepted >= 5
-        || bird.ready_us > now
-        || bird
-            .marks
-            .get(&hit.target_index)
-            .is_none_or(|&expiry| expiry <= now)
+    if bird
+        .marks
+        .get(&hit.target_index)
+        .is_none_or(|&expiry| expiry <= now)
     {
         return Ok(());
     }
-    let identity = match packet_group {
-        Some(group) => std::borrow::Cow::Borrowed(group),
-        None => std::borrow::Cow::Owned(format!("hit:{index}")),
-    };
-    if bird.packets.contains(identity.as_ref()) {
+    // Aimed packets settle the selected recipient first. Keep the queue slot and
+    // count from the first qualifying hit, but credit the lowest marked target.
+    if let Some(key) = packet_group.and_then(|group| bird.packets.get(group)) {
+        if let Some(pending) = &mut bird.pending
+            && pending.key == *key
+            && hit.target_index < pending.target_index
+        {
+            ctx.state
+                .origins
+                .select_coordinated_hit(*key, index, hits)?;
+            pending.target_index = hit.target_index;
+        }
+        return Ok(());
+    }
+    if bird.accepted >= 5 || bird.ready_us > now {
         return Ok(());
     }
     let deadline = now
@@ -134,7 +149,13 @@ pub(crate) fn observe(
     let bird = &mut ctx.state.actors[owner].character.blackbird_mut()?.bird;
     bird.accepted += 1;
     bird.ready_us = deadline;
-    bird.packets.insert(identity.into_owned());
+    if let Some(group) = packet_group {
+        bird.packets.insert(group.to_owned(), key);
+    }
+    bird.pending = Some(PendingBird {
+        key,
+        target_index: hit.target_index,
+    });
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue.push(ScheduledGameEvent {
         time_us: now,
@@ -144,8 +165,6 @@ pub(crate) fn observe(
             super::events::Event::Bird {
                 actor_index: owner,
                 generation,
-                key,
-                target_index: hit.target_index,
             },
         )),
     });
@@ -156,18 +175,23 @@ pub(crate) fn deliver(
     ctx: &mut CallbackContext<'_>,
     owner: usize,
     generation: u64,
-    key: usize,
-    target: usize,
 ) -> Result<(), String> {
-    if ctx.state.actors[owner].hp == 0 || ctx.state.targets[target].hp_current == 0 {
+    if ctx.state.actors[owner].hp == 0 {
         return Ok(());
     }
-    let bird = &ctx.state.actors[owner].character.blackbird_mut()?.bird;
+    let bird = &mut ctx.state.actors[owner].character.blackbird_mut()?.bird;
     if bird.generation != generation {
         return Ok(());
     }
+    let pending = bird
+        .pending
+        .take()
+        .ok_or("Blackbird bird has no pending hit")?;
+    if ctx.state.targets[pending.target_index].hp_current == 0 {
+        return Ok(());
+    }
     let coordinate = bird.coordinate;
-    packet::enqueue(ctx, owner, key, coordinate)
+    packet::enqueue(ctx, owner, pending.key, coordinate)
 }
 
 impl Controller {

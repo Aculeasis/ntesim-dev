@@ -256,6 +256,49 @@ fn blackbird_bird_uses_skill_investment_without_the_ordinary_a2_main_multiplier(
 }
 
 #[test]
+fn aimed_ally_aoe_credits_the_lowest_marked_target_without_reordering_hits() {
+    let result = super::support::run_completed_source(
+        "options stop=victory swap_delay=200ms;
+        blackbird char lvl=80/80 awakening=[] talent=8;
+        baicang char lvl=80/80 awakening=[] talent=8;
+        target hp=1000000000 lvl=80 resist%=0.2;
+        target hp=1000000000 lvl=80 resist%=0.2;
+        target hp=1000000000 lvl=80 resist%=0.2;
+        active blackbird;
+        blackbird skill; wait(0); baicang attack[target=t2];",
+    );
+    let report = &result.report;
+    let ally_hits = report
+        .hit_receipts
+        .iter()
+        .enumerate()
+        .filter(|(_, hit)| hit.actor_index == 1)
+        .map(|(index, hit)| (index, hit.target_index))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        ally_hits.iter().map(|(_, t)| *t).collect::<Vec<_>>(),
+        [2, 0, 1]
+    );
+    let parents = report
+        .autonomous_events
+        .iter()
+        .filter_map(|event| match event.trigger {
+            GameCausalTrigger::CoordinatedHit { hit_index, .. } => Some(hit_index),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(parents, [ally_hits[1].0]);
+    let recipients = report
+        .hit_receipts
+        .iter()
+        .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == PACKET)
+        .map(|hit| hit.target_index)
+        .collect::<Vec<_>>();
+    assert_eq!(recipients, [0, 1, 2]);
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn blackbird_bird_accepts_only_one_request_from_an_ally_aoe_packet() {
     let req = request(&[2_000_000]);
     let report = run(&req);
