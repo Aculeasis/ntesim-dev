@@ -8,6 +8,7 @@ pub(crate) enum ReplayClock {
     Exe(super::exe::FiniteAction),
     Mint(Option<Box<super::mint::clock::Clock>>),
     Nanally(super::nanally::clock::Clock),
+    Nitsa(super::nitsa::timing::State),
     Iroi(Option<Box<super::iroi::clock::Clock>>),
     Daffodil(Option<Box<super::daffodil::clock::Clock>>),
     Edgar(Option<Box<super::edgar::clock::Clock>>),
@@ -31,6 +32,7 @@ impl ReplayClock {
             RuntimeState::Exe(state) => Some(Self::Exe(state.take_finite())),
             RuntimeState::Mint(state) => Some(Self::Mint(std::mem::take(&mut state.clock))),
             RuntimeState::Nanally(state) => Some(Self::Nanally(std::mem::take(&mut state.clock))),
+            RuntimeState::Nitsa(state) => Some(Self::Nitsa(std::mem::take(&mut state.timing))),
             RuntimeState::Iroi(state) => Some(Self::Iroi(std::mem::take(&mut state.clock))),
             RuntimeState::Daffodil(state) => Some(Self::Daffodil(std::mem::take(&mut state.clock))),
             RuntimeState::Edgar(state) => Some(Self::Edgar(std::mem::take(&mut state.clock))),
@@ -57,6 +59,7 @@ impl ReplayClock {
             (Self::Exe(action), RuntimeState::Exe(state)) => state.restore_finite(action),
             (Self::Mint(clock), RuntimeState::Mint(state)) => state.clock = clock,
             (Self::Nanally(clock), RuntimeState::Nanally(state)) => state.clock = clock,
+            (Self::Nitsa(clock), RuntimeState::Nitsa(state)) => state.timing = clock,
             (Self::Iroi(clock), RuntimeState::Iroi(state)) => state.clock = clock,
             (Self::Daffodil(clock), RuntimeState::Daffodil(state)) => state.clock = clock,
             (Self::Edgar(clock), RuntimeState::Edgar(state)) => state.clock = clock,
@@ -99,6 +102,7 @@ impl ReplayClock {
                 }
             }
             Self::Nanally(clock) => clock.global_freeze(owner, start, duration)?,
+            Self::Nitsa(clock) => clock.freeze(owner, start, duration)?,
             Self::Iroi(clock) => {
                 if let Some(clock) = clock {
                     clock.global_freeze(owner, start, duration)?;

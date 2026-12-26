@@ -1,7 +1,5 @@
 use super::scorch::{Application, apply_scorch_with_application};
-use super::{
-    EventContext, GameSwitchOrigin, ReactionSnapshot, SCORCH_DURATION_US, cycle_intensity, trace,
-};
+use super::{EventContext, GameSwitchOrigin, SCORCH_DURATION_US, trace};
 use crate::simulation::GameEventPayload;
 use crate::simulation::metadata::PacketMetadata;
 
@@ -96,7 +94,7 @@ pub(in crate::simulation) fn on_dot_delivery(
             return Err("Scorch replacement cannot originate from a Support Skill".into());
         }
     };
-    let snapshot = capture_scorch(
+    let snapshot = super::owner_snapshot(
         ctx,
         owner_index,
         current.snapshot.command_index,
@@ -120,21 +118,4 @@ pub(in crate::simulation) fn on_dot_delivery(
         },
     );
     Ok(())
-}
-
-pub(super) fn capture_scorch(
-    ctx: &EventContext<'_>,
-    owner_index: usize,
-    command_index: usize,
-    switch_origin: Option<GameSwitchOrigin>,
-) -> Result<ReactionSnapshot, String> {
-    let config = &ctx.request.actors[owner_index];
-    Ok(ReactionSnapshot {
-        command_index,
-        switch_origin,
-        owner_index,
-        level: config.character_level,
-        cycle_intensity: cycle_intensity(ctx, owner_index)?,
-        element_key: crate::registry::get_character_descriptor_by_id(&config.character_id)?.element,
-    })
 }

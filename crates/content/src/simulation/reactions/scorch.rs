@@ -312,7 +312,7 @@ pub(crate) fn apply_zankou_resonance_scorch(
             ntesim_data::reaction_values::ReactionResult::Scorch,
             target_index,
         )?;
-        let snapshot = super::replacement::capture_scorch(ctx, owner_index, command_index, None)?;
+        let snapshot = super::owner_snapshot(ctx, owner_index, command_index, None)?;
         apply_scorch(ctx, now_us, target_index, snapshot)
     })
 }

@@ -119,6 +119,7 @@ roster! {
     "character:1072" => Linko(super::linko::awakenings::State), linko;
     "character:1019" => Mint(super::mint::skill::State), mint;
     "character:1010" => Nanally(super::nanally::awakenings::State), nanally;
+    super::nitsa::ID => Nitsa(Box<super::nitsa::State>), nitsa;
     "character:1003" => Sakiri(super::sakiri::awakenings::State), sakiri;
     "character:1076" => Shinku(super::shinku::awakenings::State), shinku;
     "character:1008" => Skia(super::skia::skill::State), skia;
@@ -151,7 +152,7 @@ impl RuntimeState {
         targets: usize,
     ) -> bool {
         match self {
-            Self::Generic | Self::Adler(_) | Self::Chiz(_) => false,
+            Self::Generic | Self::Adler(_) | Self::Chiz(_) | Self::Nitsa(_) => false,
             // The Exe branch targets minimum HP. With one target and the
             // half-HP guard both targeting and execution are invariant.
             Self::Exe(_) => targets == 1,
@@ -188,6 +189,19 @@ impl RuntimeState {
         }
         if let Some(owner) = self.owner_state_mut() {
             owner.reset_chain_effects();
+        }
+    }
+    pub(crate) fn nitsa(&self) -> Result<&super::nitsa::State, String> {
+        match self {
+            Self::Nitsa(state) => Ok(state),
+            _ => Err("expected Nitsa runtime state".into()),
+        }
+    }
+
+    pub(crate) fn nitsa_mut(&mut self) -> Result<&mut super::nitsa::State, String> {
+        match self {
+            Self::Nitsa(state) => Ok(state),
+            _ => Err("expected Nitsa runtime state".into()),
         }
     }
     pub(crate) fn exe(&self) -> Result<&super::exe::State, String> {

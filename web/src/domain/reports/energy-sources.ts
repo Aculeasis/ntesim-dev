@@ -105,6 +105,10 @@ const sources: Record<EnergyGrant['source'], EnergySourceDetails> = {
     kind: 'exe_hit_energy',
     label: 'Exe ordinary hit',
   },
+  nitsa_hit: {
+    kind: 'nitsa_hit_energy',
+    label: 'Nitsa ordinary hit',
+  },
   elyms_hit: {
     kind: 'elyms_hit_energy',
     label: 'Elyms ordinary hit',

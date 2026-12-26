@@ -1,0 +1,22 @@
+# Build Thoughts without awakenings. Leave three emotions for the team.
+options iteration=1 duration=60 seed=42 crit=random;
+nitsa char lvl=80/80 awakening=0 talent=8,10,9,7;
+nitsa add weapon=fork_nitsa lvl=80/80 refine=1;
+daffodil char lvl=80/80 awakening=0 talent=8;
+target hp=1000000000 def=1080 resist%=0.2;
+active nitsa;
+
+nitsa skill, attack:5;
+wait(.nitsa.skill.cd);
+nitsa skill;
+nitsa skill:4;
+daffodil swap;
+daffodil skill, attack:3;
+
+# Spend any remaining emotion on field before cashing in both enhancements.
+nitsa swap;
+if .nitsa.res.condensed_emotion > 0 { nitsa attack[hold=200ms]; }
+if .nitsa.burst.ready { nitsa burst; }
+wait(.nitsa.skill.cd);
+nitsa skill, attack:5;
+while .time < .duration { wait(.duration - .time); }

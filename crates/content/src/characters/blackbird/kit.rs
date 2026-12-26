@@ -300,6 +300,13 @@ impl CharacterKit for Kit {
         _command: usize,
         ended: bool,
     ) -> Result<Option<crate::runtime_api::NovaEndEffect>, String> {
-        super::nova::end(ctx.request, ctx.state, owner, target, generation, ended)
+        crate::simulation::reactions::enhancement::end(
+            ctx.request,
+            ctx.state,
+            owner,
+            target,
+            generation,
+            ended,
+        )
     }
 }

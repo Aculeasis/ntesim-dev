@@ -327,6 +327,7 @@ Omit `hold` for an ordinary press. A duration is a player choice in seconds. The
 | Haniel | `attack[hold=200ms]` selects Cannon. Shorter holds are taps. |
 | Exe | `attack[hold=50ms]` during a Normal's hold window can trigger Network Penetration. |
 | Hathor | `attack[hold=1.5s,launchable=false,landing=3s,height_bonus%=0.5]` selects the falling route. Use an explicit stamina profile. |
+| Nitsa | At 100 Scattered Thoughts, `skill:4` enters Hyperempathy and uses all three Dread Manifest attacks. Use `attack[hold=200ms]` for Checkmate with any remaining Emotion. |
 | Zankou | `zankou attack[hold=200ms], skill;` requests enhanced entry from Reality. Both Ultimate variants use `burst`. |
 
 Linko's Skill accepts one teammate or `"xiaozhen"`. It defaults to the first teammate, then Xiaozhen if alone. Her Ultimate defaults to team order. Select up to three distinct teammates in order or use `sync=""` to skip selections.
@@ -503,6 +504,7 @@ Append the field pattern to the character ID. For Akane Rin, for example, `.akan
 | Linko | `modulation` | `oversync`, `xiaozhen` | `oversync` |
 | Mint | — | `riposte_guard`, `attendance`, `crit_damage` | `riposte_guard`, `attendance`, `crit_damage` |
 | Nanally | — | `aiming`, `authority`, `underboss` | `authority`, `underboss` |
+| Nitsa | `scattered_thoughts`, `condensed_emotion`, `reforged_self`, `renewed_resolve` | `hyperempathy` | — |
 | Sakiri | — | `defeat_bonus`, `team_atk` | `defeat_bonus`, `team_atk` |
 | Shinku | `fading_reason`, `crimson_judgment`, `menacing_gaze` | `menacing_gaze`, `surging_crimson` | `surging_crimson` |
 | Skia | — | `gnaw` | `gnaw` |

@@ -81,6 +81,16 @@ pub(super) struct Compiled {
 mod tests {
     use super::*;
     #[test]
+    fn nitsa_growth_and_terminal_modifiers_match_the_release_packs() {
+        let base = &super::super::definition("character:1078").unwrap().base;
+        let endgame = base.compile(80, 6).unwrap();
+        assert_eq!(base.primary, Primary::new(1300, 82, 74));
+        assert_eq!(endgame.growth, Primary::new(8216, 324, 468));
+        assert_eq!(endgame.terminal, Primary::new(6240, 246, 355));
+        assert_eq!(endgame.total, Primary::new(15756, 652, 897));
+    }
+
+    #[test]
     fn all_released_level_eighty_endpoints_match_independent_published_values() {
         // Historical published CN endpoints, distinct from the Global growth exports.
         for (id, expected) in [

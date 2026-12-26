@@ -80,6 +80,7 @@ impl From<ntesim_data::reaction_values::ReactionResult> for ReactionKind {
 mod blossom;
 pub(crate) use blossom::expire_bud;
 mod damage;
+pub(crate) mod enhancement;
 pub(crate) mod hexed;
 mod nova;
 mod remora;
@@ -424,6 +425,23 @@ fn buff_stat(
             .copied()
             .unwrap_or(crate::formula::Ratio::zero()),
     )
+}
+
+fn owner_snapshot(
+    ctx: &EventContext<'_>,
+    owner_index: usize,
+    command_index: usize,
+    switch_origin: Option<GameSwitchOrigin>,
+) -> Result<ReactionSnapshot, String> {
+    let owner = &ctx.request.actors[owner_index];
+    Ok(ReactionSnapshot {
+        command_index,
+        switch_origin,
+        owner_index,
+        level: owner.character_level,
+        cycle_intensity: cycle_intensity(ctx, owner_index)?,
+        element_key: crate::registry::get_character_descriptor_by_id(&owner.character_id)?.element,
+    })
 }
 
 fn cycle_intensity(ctx: &EventContext<'_>, actor_index: usize) -> Result<ExactFraction, String> {
@@ -827,6 +845,19 @@ pub(super) fn on_support_contact(
     )?;
     let now_us = ctx.state.current_time_us;
     record_esper_cycle(ctx, result)?;
+    if matches!(result, ReactionResult::Stain | ReactionResult::Nova) {
+        crate::characters::nitsa::reactions::support(
+            &mut crate::runtime_api::CallbackContext {
+                state: ctx.state,
+                request,
+                queue: ctx.queue,
+                sequence: ctx.sequence,
+                trace: ctx.trace,
+            },
+            command_index,
+            target_index,
+        )?;
+    }
     match result {
         ReactionResult::Blossom => create_blossom(ctx, now_us, snapshot),
         ReactionResult::Scorch => apply_scorch(ctx, now_us, target_index, snapshot),
@@ -837,13 +868,19 @@ pub(super) fn on_support_contact(
     }
 }
 
-pub(in crate::simulation) fn execute_hit_anima_reaction(
+pub(in crate::simulation) fn execute_hit_reaction(
     ctx: &mut EventContext<'_>,
+    target_index: usize,
     command_index: usize,
     owner: usize,
     partner: usize,
     result: ntesim_data::reaction_values::ReactionResult,
 ) -> Result<(), String> {
+    // Hyperempathy applies Nova to each hit target. A Chaos teammate
+    // enables it without spending Cycle or participating in a switch.
+    if result == ReactionResult::Nova {
+        return nova::apply_from_owner(ctx, command_index, owner, target_index);
+    }
     crate::gear::on_reaction_participation(
         &mut crate::runtime_api::CallbackContext {
             state: ctx.state,

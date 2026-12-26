@@ -21,6 +21,7 @@ pub(super) fn console(slug: &str) -> Result<Console, String> {
     let (board, size, stat, basis_points) = match slug {
         "nanally" | "jiuyuan" => (RECTANGLE, 2, "cr%", 600),
         "fadia" => (OFFSET, 2, "hp%", 600),
+        "nitsa" => (STEPPED, 2, "atk%", 750),
         "mint" | "baicang" => (STEPPED, 3, "cr%", 750),
         "blackbird" | "elyms" => (OFFSET, 3, "cr%", 800),
         "exe" => (NOTCHED, 3, "cr%", 800),

@@ -1,7 +1,7 @@
 //! English labels consumed by the Studio action catalog and localization export.
-//! Global 2026-10-04 GameplayAbilityTipsData: only supported action IDs and
-//! trimmed localized titles are retained. Descriptions, UI assets, passive-only
-//! labels and unimplemented owners remain cache-only; titles confer no mechanics.
+//! Sources include Global 2026-10-04 GameplayAbilityTipsData and release skill
+//! descriptions. Only supported action IDs and trimmed localized titles are
+//! retained. Titles confer no mechanics.
 
 #[derive(Clone, Copy, Debug)]
 pub struct AbilityTitle {
@@ -343,6 +343,38 @@ pub const TITLES: &[AbilityTitle] = &[
         title: "Colucci Ultimate Technique",
     },
     AbilityTitle {
+        ability_id: "GA_Nitsa_Melee",
+        title: "Lockdown",
+    },
+    AbilityTitle {
+        ability_id: "GA_Nitsa_Passive_1",
+        title: "Discovered Check",
+    },
+    AbilityTitle {
+        ability_id: "GA_Nitsa_PerfectEvade",
+        title: "Gambit",
+    },
+    AbilityTitle {
+        ability_id: "GA_Nitsa_QTE",
+        title: "Final Piece",
+    },
+    AbilityTitle {
+        ability_id: "GA_Nitsa_Skill",
+        title: "Sow Fear",
+    },
+    AbilityTitle {
+        ability_id: "GA_Nitsa_Super_Skill",
+        title: "Dread Manifest",
+    },
+    AbilityTitle {
+        ability_id: "GA_Nitsa_Super_Skill_Into",
+        title: "Hyperempathy",
+    },
+    AbilityTitle {
+        ability_id: "GA_Nitsa_UltraSkill",
+        title: "Unraveled Alter Ego",
+    },
+    AbilityTitle {
         ability_id: "GA_Oneiroi_Melee",
         title: "Collaboration",
     },
@@ -456,7 +488,7 @@ mod tests {
             .map(|row| row.ability_id)
             .collect::<BTreeSet<_>>();
         assert_eq!(ids.len(), TITLES.len());
-        assert_eq!(ids.len(), 108);
+        assert_eq!(ids.len(), 116);
         assert!(
             TITLES
                 .iter()

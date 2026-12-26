@@ -330,8 +330,11 @@ pub(crate) fn target_resistance_reduction(
     };
     buffs
         .target_instances(target_index)
-        .filter_map(|buff| buff.stat_modifiers.get(key))
-        .try_fold(ExactFraction::new(0, 1)?, |sum, value| {
-            sum.add(ExactFraction::from_ratio(*value)?)
+        .filter_map(|buff| Some((*buff.stat_modifiers.get(key)?, buff.stacks)))
+        .try_fold(ExactFraction::new(0, 1)?, |sum, (value, stacks)| {
+            sum.add(ExactFraction::new(
+                u128::from(value.numerator) * u128::from(stacks),
+                value.denominator.into(),
+            )?)
         })
 }

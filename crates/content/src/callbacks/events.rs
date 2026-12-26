@@ -11,6 +11,10 @@ pub(crate) enum ContentEvent {
     IroiClock(crate::characters::iroi::clock::Event),
     MintClock(crate::characters::mint::clock::Event),
     NanallyClock(crate::characters::nanally::clock::Event),
+    NitsaReforged {
+        owner: usize,
+    },
+    NitsaClock(crate::characters::nitsa::timing::Event),
     HathorEmergency(crate::characters::hathor::burst::Expiry),
     HathorGaze(crate::characters::hathor::gaze::Event),
     HathorClock(crate::characters::hathor::clock::Event),

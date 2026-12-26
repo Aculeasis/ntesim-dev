@@ -183,7 +183,14 @@ fn dispatch(ctx: &mut CallbackContext<'_>, hotori: usize, record: &Record) -> Re
         })?;
     let result = dispatch_finite(ctx, hotori, record);
     ctx.queue.end_replay();
-    result
+    result?;
+    // Playback casts again without admitting a second player command.
+    crate::characters::team::observe_cast(
+        ctx,
+        record.owner,
+        record.command_index,
+        record.metadata.action.input_role,
+    )
 }
 
 fn dispatch_finite(

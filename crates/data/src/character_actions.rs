@@ -245,6 +245,15 @@ pub const CHARACTERS: &[CharacterActions] = &[
         ],
     },
     CharacterActions {
+        native_id: "1078",
+        abilities: [
+            "GA_Nitsa_Melee",
+            "GA_Nitsa_Skill",
+            "GA_Nitsa_UltraSkill",
+            "GA_Nitsa_QTE",
+        ],
+    },
+    CharacterActions {
         native_id: "1090",
         abilities: [
             "GA_Elyms_Melee",
@@ -295,6 +304,8 @@ pub fn resolve_configured_parent(native_character: &str, ability_id: &str) -> Op
         ("1042", "GA_BlackBird_Evolve_Skill") => Some("GA_BlackBird_Skill"),
         ("1042", "GA_BlackBird_Evolve_UltraSkill") => Some("GA_BlackBird_UltraSkill"),
         ("1042", "GA_BlackBird_Evolve_QTE") => Some("GA_BlackBird_QTE"),
+        ("1078", "GA_Nitsa_PerfectEvade") => Some("GA_Nitsa_Melee"),
+        ("1078", "GA_Nitsa_Super_Skill_Into" | "GA_Nitsa_Super_Skill") => Some("GA_Nitsa_Skill"),
         _ => None,
     }
 }
@@ -321,7 +332,7 @@ mod tests {
             .map(|owner| owner.native_id)
             .collect::<BTreeSet<_>>();
         assert_eq!(actual, expected);
-        assert_eq!(actual.len(), 26);
+        assert_eq!(actual.len(), 27);
         let rows = transport()["rows"].as_object().unwrap();
         for row in rows.values() {
             assert_eq!(row.as_object().unwrap().len(), 1);

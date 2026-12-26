@@ -153,38 +153,17 @@ pub(crate) fn validate_nova_extensions(
     target: usize,
 ) -> Result<bool, String> {
     crate::characters::haniel::stats::validate_nova(request, state, target)?;
-    crate::characters::blackbird::nova::validate(request, state)
-}
-
-pub(crate) fn on_nova_created(
-    ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    target: usize,
-    generation: u64,
-    command: usize,
-    until_us: u64,
-    reapply: bool,
-) -> Result<(), String> {
-    crate::characters::blackbird::nova::create(
-        ctx.request,
-        ctx.state,
-        target,
-        generation,
-        command,
-        until_us,
-        reapply,
-    )
+    crate::simulation::reactions::enhancement::validate(request, state)
 }
 
 pub(crate) fn observe_applied_hp(
-    request: &GameScenarioRequest,
     state: &mut crate::simulation::state::GameSimulatorState,
     original_support: Option<usize>,
     metadata: &crate::simulation::metadata::ActionPacketMetadata,
     hits: &crate::simulation::hit_history::HitHistory,
 ) -> Result<(), String> {
     let hit = hits.last().ok_or("missing applied hit")?;
-    crate::characters::blackbird::nova::observe(
-        request,
+    crate::simulation::reactions::enhancement::observe(
         state,
         hit.target_index,
         original_support,

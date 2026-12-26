@@ -9,7 +9,6 @@ pub(crate) mod events;
 pub(crate) mod form;
 pub(crate) mod kit;
 pub(crate) mod malice;
-pub(crate) mod nova;
 mod parameters;
 pub(crate) mod secondary;
 pub(crate) mod skill;

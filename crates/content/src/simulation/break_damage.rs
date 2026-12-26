@@ -266,13 +266,7 @@ pub(super) fn settle(
             crit_sample: None,
         },
     );
-    crate::registry::observe_applied_hp(
-        ctx.request,
-        ctx.state,
-        original_support,
-        &packet.metadata,
-        ctx.hits,
-    )?;
+    crate::registry::observe_applied_hp(ctx.state, original_support, &packet.metadata, ctx.hits)?;
     ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
         phase: "ReactionOrBreak".into(),

@@ -9,7 +9,7 @@ pub(crate) struct State {
     pub(crate) evolve_melee_started_us: Option<u64>,
     pub(crate) skill_permission_until_us: Option<u64>,
     pub(crate) finisher_extra_group: Option<String>,
-    pub(crate) nova: std::collections::BTreeMap<(usize, u64), super::nova::Accumulator>,
+    pub(crate) nova: crate::simulation::reactions::enhancement::Ledger,
     pub(crate) malice: Option<ntesim_core::kernel::state::ExactPool>,
     pub(crate) malice_packets: std::collections::BTreeSet<String>,
     pub(crate) malice_skill_casts: std::collections::BTreeSet<CastId>,
@@ -379,10 +379,6 @@ impl crate::characters::OwnerState for Box<State> {
                 form.pause_world(delta)?;
             }
             self.bird.pause_world(from, delta)?;
-            // Each B2 accumulator closes with its shared Nova generation.
-            for entry in self.nova.values_mut() {
-                future(&mut entry.until_us, from, delta)?;
-            }
             if let Some(deadline) = &mut self.skill_permission_until_us {
                 future(deadline, from, delta)?;
             }

@@ -7,7 +7,6 @@ export async function verifyResonanceParity({ engine, simulate }) {
   const characters = JSON.parse(
     readFileSync(new URL('../../src/generated/catalog.json', import.meta.url), 'utf8'),
   ).characters;
-  assert.equal(characters.length, 26);
   for (const { slug } of characters) {
     for (const awakening of [0, 3]) {
       const { request } = engine.compileScript(`options iteration=1 duration=4 crit=fixed;

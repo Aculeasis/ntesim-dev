@@ -1,0 +1,17 @@
+# A0 solo. Convert all three stacks on field and recharge on the same timeline.
+options duration=100 seed=42;
+nitsa char lvl=80/80 awakening=0 talent=8;
+nitsa add weapon=fork_nitsa lvl=80/80 refine=1;
+target hp=100000000 def=1080 resist%=0.2;
+active nitsa;
+
+repeat 2 {
+    while .nitsa.res.scattered_thoughts < 100 {
+        if .nitsa.skill.ready { nitsa skill; }
+        else { nitsa attack:5; }
+    }
+    nitsa skill:4, attack[hold=200ms];
+    while !.nitsa.burst.ready { nitsa attack:5; }
+    nitsa burst;
+}
+while .time < .duration { wait(.duration - .time); }

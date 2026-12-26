@@ -97,6 +97,19 @@ pub(crate) fn direct_attack(
     ability_id: &str,
     damage_effect_id: &str,
 ) -> Option<OwnerChildPacketBinding> {
+    if character_id == super::nitsa::ID && ability_id == "GA_Nitsa_Melee" {
+        let packet_ga_name = match damage_effect_id {
+            "GE_Player_Nitsa_PerfectEvadeAttack_Damage" => "GA_Nitsa_Evade",
+            "GE_Player_Nitsa_SuperSkill_End_1_Damage"
+            | "GE_Player_Nitsa_SuperSkill_End_2_Damage"
+            | "GE_Player_Nitsa_SuperSkill_End_3_Damage"
+            | "GE_Player_Nitsa_SuperSkill_End_4_Damage"
+            | "GE_Player_Nitsa_SuperSkill_End_4_Damage_Ex"
+            | "GE_Player_Nitsa_Level3_Qiantai_1_Damage" => "GA_Nitsa_Skill",
+            _ => return None,
+        };
+        return Some(OwnerChildPacketBinding { packet_ga_name });
+    }
     if character_id == "character:1046" {
         return super::zero::female_direct_binding(ability_id, damage_effect_id)
             .map(|packet_ga_name| OwnerChildPacketBinding { packet_ga_name });

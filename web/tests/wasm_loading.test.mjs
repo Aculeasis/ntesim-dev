@@ -9,6 +9,8 @@ import { nativeSourceFixtures } from './native_source_fixtures.mjs';
 import { NtesimWasm } from '../src/infrastructure/wasm/client.ts';
 import { installFetchFixture, wasmBytes as bytes } from './wasm_loading_fixture.mjs';
 import { validateObservations } from '../src/domain/reports/validation.ts';
+import { createReplay } from '../src/domain/replay/model.ts';
+import { eventLocation } from '../src/domain/replay/source.ts';
 import { runNativeSuite } from './native-suite.mjs';
 
 const expected = (await NtesimWasm.create(bytes)).version();
@@ -133,17 +135,41 @@ try {
     await request({ id: 112, type: 'SIMULATE_GAME', payload: supportRequest }),
     supportReport,
   );
-  const exePath = new URL('../../examples/exe-nova-continuing.nte', import.meta.url);
-  const exeSource = readFileSync(exePath, 'utf8');
-  const exeWorker = await request({
-    id: 113,
-    type: 'INVOKE',
-    payload: { action: 'run_script', payload: { source: exeSource } },
-  });
-  assert.equal(exeWorker.status, 'ok');
-  assert.deepEqual(exeWorker, direct.invoke('run_script', { source: exeSource }));
-  assert.equal(exeWorker.data.execution.report.execution_completed, true);
-  assert.deepEqual(exeWorker.data, nativeJson(['run-script', fileURLToPath(exePath)]));
+  for (const [id, name] of [
+    [113, 'exe-nova-continuing'],
+    [115, 'nitsa-continuing'],
+  ]) {
+    const path = new URL(`../../examples/${name}.nte`, import.meta.url);
+    const source = readFileSync(path, 'utf8');
+    const result = await request({
+      id,
+      type: 'INVOKE',
+      payload: { action: 'run_script', payload: { source } },
+    });
+    assert.equal(result.status, 'ok');
+    assert.deepEqual(result, direct.invoke('run_script', { source }));
+    assert.deepEqual(result.data, nativeJson(['run-script', fileURLToPath(path)]));
+    const { execution } = result.data;
+    assert.equal(execution.report.execution_completed, true);
+    if (name === 'nitsa-continuing') {
+      const replay = createReplay(execution.request, execution.report);
+      const followup = replay.events.find(
+        (event) => event.hit && event.action === 'Fractured Psyche',
+      );
+      assert.ok(followup);
+      assert.equal(followup.actor, 'Nitsa');
+      const state = replay.stateAt(followup.time);
+      assert.notEqual(state.active, followup.owner);
+      const { counters } = state.native.inspection[followup.owner];
+      assert.match(counters.reforged_self, /^[1-9]\d*\/1$/);
+      const { trigger } = execution.report.autonomous_events[followup.hit.autonomous_event_index];
+      assert.equal(trigger.kind, 'action');
+      assert.deepEqual(
+        eventLocation(execution, followup),
+        execution.action_locations[trigger.command_index],
+      );
+    }
+  }
   const lambSource = `options duration=12 crit=fixed;
     iroi char lvl=80/80 awakening=0 talent=8 start_cycle=100;
     zero char lvl=80/80 awakening=0 talent=8;

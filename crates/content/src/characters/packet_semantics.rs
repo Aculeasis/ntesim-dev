@@ -31,6 +31,64 @@ pub(crate) fn resolve(effect_id: &str) -> Option<PacketSemantics> {
         });
     }
     let tags = match effect_id {
+        "GE_Player_Nitsa_Melee1_1_Damage"
+        | "GE_Player_Nitsa_Melee1_2_Damage"
+        | "GE_Player_Nitsa_Melee2_1_Damage"
+        | "GE_Player_Nitsa_Melee2_2_Damage"
+        | "GE_Player_Nitsa_Melee3_1_Damage"
+        | "GE_Player_Nitsa_Melee3_2_Damage"
+        | "GE_Player_Nitsa_Melee3_3_Damage"
+        | "GE_Player_Nitsa_Melee4_1_Damage"
+        | "GE_Player_Nitsa_Melee4_2_Damage"
+        | "GE_Player_Nitsa_Melee4_3_Damage"
+        | "GE_Player_Nitsa_Melee4_4_Damage"
+        | "GE_Player_Nitsa_Melee5_1_Damage"
+        | "GE_Player_Nitsa_Melee5_2_Damage" => &["State.Damage", "State.Damage.Melee"][..],
+        "GE_Player_Nitsa_AirAttack_Damage" => &[
+            "State.Damage",
+            "State.Damage.Melee",
+            "State.Damage.Branch.AirAttack",
+        ][..],
+        "GE_Player_Nitsa_QTE_Damage" => &[
+            "State.Damage",
+            "State.Damage.QTE",
+            "State.Damage.TriggerParry",
+        ][..],
+        "GE_Player_Nitsa_Skill1_1_Damage"
+        | "GE_Player_Nitsa_Skill1_2_Damage"
+        | "GE_Player_Nitsa_Skill1_3_Damage"
+        | "GE_Player_Nitsa_Skill1_4_Damage"
+        | "GE_Player_Nitsa_Sup_Skill_2_Damage"
+        | "GE_Player_Nitsa_Sup_Skill_3_Damage"
+        | "GE_Player_Nitsa_Sup_Skill1_1_Damage"
+        | "GE_Player_Nitsa_Sup_Skill1_2_Damage"
+        | "GE_Player_Nitsa_Sup_Skill2_1_Damage"
+        | "GE_Player_Nitsa_Sup_Skill3_2_Damage"
+        | "GE_Player_Nitsa_SuperSkill_End_1_Damage"
+        | "GE_Player_Nitsa_SuperSkill_End_2_Damage"
+        | "GE_Player_Nitsa_SuperSkill_End_3_Damage"
+        | "GE_Player_Nitsa_SuperSkill_End_4_Damage"
+        | "GE_Player_Nitsa_SuperSkill_End_4_Damage_Ex" => &[
+            "State.Damage",
+            "State.Damage.TriggerParry",
+            "State.Damage.Skill",
+        ][..],
+        "GE_Player_Nitsa_PerfectEvadeAttack_Damage" => &[
+            "State.Damage",
+            "State.Damage.PerfectEvadeDamage",
+            "State.Damage.TriggerParry",
+        ][..],
+        "GE_Player_Nitsa_UltraSkill_Damage"
+        | "GE_Player_Nitsa_UltraSkill_Damage1"
+        | "GE_Player_Nitsa_UltraSkill_PsycheDamage"
+        | "GE_Player_Nitsa_UltraSkill_PsychicallyDamage" => {
+            &["State.Damage", "State.Damage.UltraSkill"][..]
+        }
+        "GE_Player_Nitsa_Blur_1_Damage"
+        | "GE_Player_Nitsa_Level3_Qiantai_1_Damage"
+        | "GE_Player_Nitsa_Level3_Houtai_1_Damage"
+        | "GE_Player_Nitsa_Passive1_Damage"
+        | "GE_Player_Nitsa_Passive1_1_Damage" => &["State.Damage", "State.Damage.Skill"][..],
         super::nanally::fair_duel::PACKET | super::nanally::authority::PACKET => &[
             "State.Damage",
             "State.Damage.Melee",

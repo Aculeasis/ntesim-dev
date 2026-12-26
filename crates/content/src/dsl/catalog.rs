@@ -76,6 +76,7 @@ mod tests {
             ("character", "elyms", "character:1090"),
             ("character", "exe", "character:1074"),
             ("character", "shinku", "character:1076"),
+            ("character", "nitsa", "character:1078"),
             ("weapon", "fork_door", "weapon:fork_door"),
             ("cartridge", "streetboxer", "set:Suit5"),
         ] {

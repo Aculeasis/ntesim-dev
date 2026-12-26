@@ -47,12 +47,16 @@ for (const category of ['characters', 'weapons', 'cartridges']) {
 
 assert.equal(buildSearchItems('weapons', 'fork_appliance')[0]?.name, 'Real Music');
 const [lonePawn] = buildSearchItems('weapons', 'E8=Q#');
-assert.equal(lonePawn.code, 'haniel add weapon=fork_nitsa refine=5;');
+const [nitsa] = buildSearchItems('characters', 'Nitsa', {
+  element: ['Psyche'],
+  group: ['CHARACTER_GROUP_TYPE_ONE'],
+});
+assert.equal(lonePawn.code, 'nitsa add weapon=fork_nitsa refine=5;');
 assert.deepEqual(
   engine.compileSource(`options duration=4 crit=fixed;
-    haniel char lvl=80/80 awakening=0 talent=1;
+    ${nitsa.code}
     ${lonePawn.code}
-    target hp=100000000 def=0 resist%=0; active haniel; haniel attack;`).diagnostics,
+    target hp=100000000 def=0 resist%=0; active nitsa; nitsa attack;`).diagnostics,
   [],
 );
 

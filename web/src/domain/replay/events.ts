@@ -11,7 +11,7 @@ import type {
   TraceEvent,
 } from '../contracts/report';
 import { resolveOwnerSlot } from '../reports/event-owner';
-import { resolveAbilityTitle } from '../reports/source-label';
+import { branchTitle, resolveAbilityTitle } from '../reports/source-label';
 import { display } from '../localization';
 
 function actionLabel(ability: string, role?: InputActionRole | null) {
@@ -145,7 +145,8 @@ export function replayEvents(
           ? tr('Break')
           : input
             ? tr(ACTION_LABELS[input.input])
-            : actionLabel(hitMetadata.action.ability_id, hitMetadata.action.input_role),
+            : (branchTitle(hitMetadata.packet.damage_effect_id) ??
+              actionLabel(hitMetadata.action.ability_id, hitMetadata.action.input_role)),
         primarySlot: hitMetadata?.action.primary_slot,
         inputRole: hitMetadata?.action.input_role,
         detail: tr('Target {0} · {1} damage', hit.target_index + 1, hit.rounded_damage),

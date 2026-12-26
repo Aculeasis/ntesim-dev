@@ -22,6 +22,11 @@ pub(crate) fn domain(event: &GameEventData) -> ClockDomain {
     use GameEventData::*;
     match event {
         CinematicRelease { context } => action(context.owner, context.generation as usize, false),
+        HitDelivery { ability_id, .. }
+            if ability_id == crate::characters::nitsa::reactions::PASSIVE =>
+        {
+            ClockDomain::World
+        }
         HitDelivery { metadata, .. }
             if metadata
                 .packet

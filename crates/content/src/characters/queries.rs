@@ -191,6 +191,12 @@ impl RuntimeState {
                 "consumed_stacks",
                 "on_the_line",
             ],
+            Self::Nitsa(_) => &[
+                "scattered_thoughts",
+                "condensed_emotion",
+                "reforged_self",
+                "renewed_resolve",
+            ],
             Self::Exe(_) => &["frames", "rating", "echoes"],
             Self::Iroi(_) => &["moon"],
             Self::Jiuyuan(_) => &["bullets"],
@@ -210,6 +216,10 @@ impl RuntimeState {
     ) -> Result<crate::simulation::ExactFraction, String> {
         use crate::simulation::ExactFraction;
         let count = match (self, name) {
+            (Self::Nitsa(state), "scattered_thoughts") => state.thoughts.into(),
+            (Self::Nitsa(state), "condensed_emotion") => state.emotion.into(),
+            (Self::Nitsa(state), "reforged_self") => state.reforged.at(world).into(),
+            (Self::Nitsa(state), "renewed_resolve") => state.resolve.at(world).into(),
             (Self::Exe(state), "rating") => return state.rating(world, config),
             (Self::Exe(state), "frames") => return state.frames(),
             (Self::Exe(state), "echoes") => state.echo_count() as u128,
@@ -518,6 +528,9 @@ impl RuntimeState {
             return Ok(self.live_modifier_us(name, now)? > 0);
         }
         match self {
+            Self::Nitsa(state) if name == "hyperempathy" => {
+                Ok(state.dread_stage != 0 || state.emotion != 0)
+            }
             Self::Zankou(state) if name == "hunt" => Ok(state.is_in_hunt(now)),
             Self::Zankou(state) if name == "delusion" => {
                 Ok(state.a1 || state.delusion_until_us > now)

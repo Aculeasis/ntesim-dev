@@ -514,6 +514,7 @@ observation_tags!(GameEnergySource, encode_energy_source, decode_energy_source, 
     ReactionCharge = 35,
     HotoriTimepiece = 36,
     ExeHit = 37,
+    NitsaHit = 38,
 });
 
 fn read_interned<'a>(
@@ -625,8 +626,9 @@ mod tests {
         assert_eq!(decode_energy_source(2).unwrap(), GameEnergySource::MintHit);
         assert_eq!(encode_energy_source(&GameEnergySource::HotoriTimepiece), 36);
         assert_eq!(encode_energy_source(&GameEnergySource::ExeHit), 37);
+        assert_eq!(encode_energy_source(&GameEnergySource::NitsaHit), 38);
         assert_eq!(decode_quality(3).unwrap(), Quality::Incomplete);
-        let all_sources = (0u8..=37)
+        let all_sources = (0u8..=38)
             .filter(|&tag| tag != 1)
             .map(|tag| {
                 let src = decode_energy_source(tag).expect("valid tag");

@@ -212,13 +212,7 @@ pub(in crate::simulation) fn on_hp_damage(
             crit_sample: None,
         },
     );
-    crate::registry::observe_applied_hp(
-        ctx.request,
-        ctx.state,
-        original_support,
-        &metadata,
-        ctx.hits,
-    )?;
+    crate::registry::observe_applied_hp(ctx.state, original_support, &metadata, ctx.hits)?;
     super::damage::trace_damage(
         ctx,
         ctx.hits.len() - 1,

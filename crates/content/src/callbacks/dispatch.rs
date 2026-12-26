@@ -96,6 +96,10 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         ContentEvent::IroiClock(event) => crate::characters::iroi::clock::event(ctx, event),
         ContentEvent::MintClock(event) => crate::characters::mint::clock::event(ctx, event),
         ContentEvent::NanallyClock(event) => crate::characters::nanally::clock::notify(ctx, event),
+        ContentEvent::NitsaReforged { owner } => {
+            crate::characters::nitsa::grant_reforged(ctx, owner)
+        }
+        ContentEvent::NitsaClock(event) => crate::characters::nitsa::timing::notify(ctx, event),
         ContentEvent::HathorEmergency(event) => {
             crate::characters::hathor::burst::expire(ctx, event)
         }

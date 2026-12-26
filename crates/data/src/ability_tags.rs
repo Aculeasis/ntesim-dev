@@ -258,6 +258,27 @@ pub const TAGS: &[AbilityTag] = &[
         tag: NativeTag::UltraSkill,
     },
     AbilityTag {
+        ability_id: "GA_Nitsa_Melee",
+        tag: NativeTag::Melee,
+    },
+    AbilityTag {
+        ability_id: "GA_Nitsa_Skill",
+        tag: NativeTag::Skill,
+    },
+    // Both replacements carry Ability.Skill on their own gameplay abilities.
+    AbilityTag {
+        ability_id: "GA_Nitsa_Super_Skill",
+        tag: NativeTag::Skill,
+    },
+    AbilityTag {
+        ability_id: "GA_Nitsa_Super_Skill_Into",
+        tag: NativeTag::Skill,
+    },
+    AbilityTag {
+        ability_id: "GA_Nitsa_UltraSkill",
+        tag: NativeTag::UltraSkill,
+    },
+    AbilityTag {
         ability_id: "GA_Oneiroi_Melee",
         tag: NativeTag::Melee,
     },
@@ -373,7 +394,7 @@ mod tests {
             .map(|row| row.ability_id)
             .collect::<BTreeSet<_>>();
         assert_eq!(ids.len(), TAGS.len());
-        assert_eq!(ids.len(), 78);
+        assert_eq!(ids.len(), 83);
         let rows = &transport()["rows"];
         for (ability, tag) in [
             ("GA_Chaos071_Skill", "Ability.Skill"),

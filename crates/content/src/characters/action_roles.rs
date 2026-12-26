@@ -118,6 +118,9 @@ pub(crate) fn resolve(character_id: &str, ability_id: &str) -> Option<OwnerActio
         ("character:1075", "GA_Oneiroi_QTE") => OwnerActionRole {
             category: ActionCategory::Qte,
         },
+        ("character:1078", "GA_Nitsa_QTE") => OwnerActionRole {
+            category: ActionCategory::Qte,
+        },
         ("character:1076", "GA_Shinku_QTE") => OwnerActionRole {
             category: ActionCategory::Qte,
         },

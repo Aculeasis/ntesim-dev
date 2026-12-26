@@ -1,6 +1,9 @@
 use crate::runtime_api::{HitModifiers, RecipientContext};
 use crate::simulation::{ExactFraction, GameScenarioRequest, state::GameSimulatorState};
 
+// Cast observers also run for playback, which bypasses input admission.
+pub(crate) use super::nitsa::allies::observe_cast;
+
 pub(crate) fn dot_final_bonus(
     request: &GameScenarioRequest,
     state: &GameSimulatorState,
@@ -37,6 +40,18 @@ pub(crate) fn observe_admission(
         actor_index,
         metadata,
         trace,
+    )?;
+    observe_cast(
+        &mut crate::runtime_api::CallbackContext {
+            request,
+            state,
+            queue,
+            sequence,
+            trace,
+        },
+        actor_index,
+        command_index,
+        metadata.input_role,
     )?;
     crate::characters::iroi::clock::a2::observe_team_admission(
         request,

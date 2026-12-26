@@ -3,6 +3,10 @@
 //! A missing notify uses that owner's consumed action completion, explicitly.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Release {
+    PauseEnd {
+        progress_us: u64,
+        montage: &'static str,
+    },
     Notify {
         progress_us: u64,
         montage: &'static str,
@@ -61,6 +65,10 @@ pub(crate) fn binding(character: &str, ability: &str) -> Result<Release, String>
         "character:1072" => Release::ActionCompletion,
         "character:1019" => super::mint::CINEMATIC_RELEASE,
         "character:1010" => super::nanally::CINEMATIC_RELEASE,
+        super::nitsa::ID => Release::Notify {
+            progress_us: 5_782_118,
+            montage: "Nitsa_UltraSkill",
+        },
         "character:1003" => super::sakiri::CINEMATIC_RELEASE,
         "character:1076" => super::shinku::CINEMATIC_RELEASE,
         "character:1008" => super::skia::CINEMATIC_RELEASE,
@@ -81,6 +89,14 @@ pub(crate) fn action_binding(
     damage_effect_id: &str,
     is_boss: bool,
 ) -> Result<Option<Release>, String> {
+    if character == super::nitsa::ID
+        && damage_effect_id == "GE_Player_Nitsa_SuperSkill_End_1_Damage"
+    {
+        return Ok(Some(Release::PauseEnd {
+            progress_us: 2_070_879,
+            montage: "Nitsa_GSkill_1",
+        }));
+    }
     if character == "character:1090" {
         return Ok(match damage_effect_id {
             "GE_Player_Elyms_Skill2_Damage" => Some(Release::Notify {

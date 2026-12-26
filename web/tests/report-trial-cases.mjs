@@ -209,21 +209,38 @@ export async function checkTrialIdentity(engine) {
       [2, 'esper_cycle'],
     ],
   );
-  const offField = engine.compileSource(`options duration=12 seed=42 crit=fixed;
-    blackbird char lvl=80/80 awakening=0 talent=8;
-    daffodil char lvl=80/80 awakening=0 talent=8;
-    haniel char lvl=80/80 awakening=0 talent=8 start_cycle=100;
-    target lvl=80 hp=100000000 def=1080 resist%=0.2 original_atk=1000;
-    active haniel; daffodil swap; wait_until(1.5); daffodil attack; wait(15);`);
-  const nova = engine.runSourceSample({ compiled: offField.compiled, seed: 42 });
-  assert.ok(nova.report.execution_completed);
-  assert.deepEqual(
-    createReplay(nova.request, nova.report)
-      .events.filter((e) => e.hit && e.owner === 0)
-      .map((e) => [e.time, e.hit.applied_hp_loss]),
-    // Nova starts on Daffodil's Support contact and settles when the status expires.
-    [[745_033 + 5_100_000, 15]],
-  );
+  // The enhancement owner is outside the switch. They settle the original
+  // Nova and supply the level and Cycle Intensity for the new one.
+  for (const [slug, title, fixedDamage] of [
+    ['blackbird', 'Thrushsong', 15],
+    ['nitsa', 'Discovered Check', 1651],
+  ]) {
+    const offField = engine.compileSource(`options duration=12 seed=42 crit=fixed;
+      ${slug} char lvl=80/80 awakening=0 talent=8;
+      daffodil char lvl=80/80 awakening=0 talent=8;
+      haniel char lvl=80/80 awakening=0 talent=8 start_cycle=100;
+      target lvl=80 hp=100000000 def=1080 resist%=0.2 original_atk=1000;
+      active haniel; daffodil swap; wait_until(1.5); daffodil attack; wait(15);`);
+    const { request, report } = engine.runSourceSample({ compiled: offField.compiled, seed: 42 });
+    assert.ok(report.execution_completed);
+    const owned = createReplay(request, report).events.filter((e) => e.hit && e.owner === 0);
+    const effect = (event) =>
+      report.metadata_catalog[event.hit.metadata_id].packet.damage_effect_id;
+    const settlement = owned.find((event) => effect(event) === 'GE_Reaction_4_new_1042_Damage');
+    assert.equal(settlement.action, title);
+    assert.deepEqual(
+      owned
+        .filter((event) => event === settlement || effect(event) === 'ntesim.reaction.nova')
+        .map((event) => [event.time, event.hit.applied_hp_loss]),
+      [
+        [745_033 + 5_100_000, fixedDamage],
+        [745_033 + 5_100_000 + 5_000_000, 36_000],
+      ],
+    );
+    const wrongOwner = structuredClone(report);
+    wrongOwner.hit_receipts[report.hit_receipts.indexOf(settlement.hit)].actor_index = 1;
+    assert.throws(() => createReplay(request, wrongOwner), /initiating participants/);
+  }
   await rejectEdits(success, [
     (v) => (v.report.crit_overcap = []),
     (v) => (v.party.actors[1].gender = 'male'),

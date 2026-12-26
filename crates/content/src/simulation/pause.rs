@@ -130,6 +130,10 @@ pub(crate) fn committed(
     let now = state.current_time_us;
     use crate::characters::cinematics::Release;
     let (release_us, provenance) = match binding {
+        Release::PauseEnd { progress_us, montage } => (
+            now.checked_add(progress_us).ok_or("cinematic release deadline overflow")?,
+            format!("Retrieved {montage} GamePause_NS end at {progress_us} montage microseconds"),
+        ),
         Release::TimeStop => {
             state.mode_clock.start_pause(context, ModePauseKind::Cinematic, now).map_err(|e| e.to_string())?;
             state.timer_bindings.insert(actor, "Modeled connected pause: World's Tide commitment -> sourced EnterTimeStop -> actual finisher, expiry or defeat".into());

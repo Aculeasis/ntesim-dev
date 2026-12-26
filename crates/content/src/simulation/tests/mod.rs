@@ -18,6 +18,9 @@ mod s4_integration;
 mod source_exports;
 mod source_lifecycle;
 
+mod nitsa;
+mod nitsa_allies;
+mod nitsa_reactions;
 mod nova_lifecycle;
 mod randomness;
 mod reactions;

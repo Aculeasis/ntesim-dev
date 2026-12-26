@@ -242,6 +242,7 @@ mod tests {
             ("character:1073", 100), // Chiz
             ("character:1075", 100), // Iroi
             ("character:1076", 60),  // Shinku (Defiant Spirit capacity 60)
+            ("character:1078", 100), // Nitsa
             ("character:1090", 100), // Elyms
             ("character:1074", 120), // Exe
         ] {

@@ -23,6 +23,7 @@ pub(crate) mod lacrimosa;
 pub(crate) mod linko;
 pub(crate) mod mint;
 pub(crate) mod nanally;
+pub(crate) mod nitsa;
 pub(crate) mod normal;
 pub(crate) mod packet_semantics;
 pub(crate) mod parry_inputs;

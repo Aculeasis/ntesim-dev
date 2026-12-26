@@ -76,6 +76,7 @@ pub fn validate_awakening_selection(
                 | "character:1074"
                 | "character:1075"
                 | "character:1076"
+                | "character:1078"
                 | "character:1090"
         )
     {

@@ -87,6 +87,7 @@ include the result once in [`add stats`](../../docs/NTE_DSL.md#additional-stats)
 | --- | --- | --- |
 | Jiuyuan, Nanally | II | 6% CR |
 | Fadia | II | 6% HP |
+| Nitsa | II | 7.5% ATK |
 | Baicang, Mint | III | 7.5% CR |
 | Blackbird, Elyms, Exe, Linko | III | 8% CR |
 | Chaos, Shinku, Zankou | III | 16% CD |

@@ -1,5 +1,5 @@
 use super::*;
-use crate::characters::blackbird::nova::{self, PACKET};
+use crate::simulation::reactions::enhancement::{self as nova, PACKET};
 use crate::simulation::state::GameSimulatorState;
 use serde_json::{Value, json};
 
@@ -263,7 +263,16 @@ fn blackbird_nova_filters_trigger_cast_and_nova_packets_and_keeps_targets_indepe
     req.targets.push(target);
     let mut state = GameSimulatorState::new(&req);
     for (target, generation) in [(0, 10), (1, 11)] {
-        nova::create(&req, &mut state, target, generation, 0, 5_100_000, true).unwrap();
+        nova::create(
+            &req,
+            &mut state,
+            target,
+            generation,
+            Some(0),
+            5_100_000,
+            true,
+        )
+        .unwrap();
     }
     let template = research_request();
     state.advance_unpaused_test_clock(1_000_000);
@@ -282,7 +291,6 @@ fn blackbird_nova_filters_trigger_cast_and_nova_packets_and_keeps_targets_indepe
                    metadata: &crate::simulation::metadata::ActionPacketMetadata,
                    hp| {
         nova::observe(
-            &req,
             state,
             target,
             Some(command),
@@ -295,11 +303,24 @@ fn blackbird_nova_filters_trigger_cast_and_nova_packets_and_keeps_targets_indepe
     observe(&mut state, 0, 0, &metadata, 3000); // Whole causal QTE cast.
     observe(&mut state, 0, 1, &metadata, 10000);
     observe(&mut state, 1, 1, &metadata, 2500);
-    for packet in ["ntesim.reaction.nova", PACKET] {
+    for packet in [
+        "ntesim.reaction.nova",
+        PACKET,
+        "GE_Player_Eri044_Spread_Damage",
+    ] {
         metadata.packet_mut().damage_effect_id = packet.into();
         observe(&mut state, 0, 2, &metadata, 4000);
     }
     metadata.packet_mut().damage_effect_id = "caller-effect".into();
+    metadata
+        .packet_mut()
+        .semantic_tags
+        .insert("State.Damage.SpecialSettlement".into());
+    observe(&mut state, 0, 3, &metadata, 4000);
+    metadata
+        .packet_mut()
+        .semantic_tags
+        .remove("State.Damage.SpecialSettlement");
     state.advance_unpaused_test_clock(5_100_000);
     observe(&mut state, 0, 3, &metadata, 5000); // Half-open expiry.
     for (target, generation, expected) in [(0, 10, 2000), (1, 11, 500)] {

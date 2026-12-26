@@ -35,6 +35,10 @@ const resources: Record<string, string> = {
   crimson_judgment: msg('Crimson Judgment'),
   menacing_gaze: msg('Menacing Gaze'),
   kindling: msg('Kindling'),
+  scattered_thoughts: msg('Scattered Thoughts'),
+  condensed_emotion: msg('Condensed Emotion'),
+  reforged_self: msg('Reforged Self'),
+  renewed_resolve: msg('Renewed Resolve'),
 };
 
 export function resourceLabel(id: string) {

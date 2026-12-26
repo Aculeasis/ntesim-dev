@@ -1,5 +1,23 @@
-import { tr } from '../locale';
+import { msg, tr } from '../locale';
 import { display } from '../localization';
+
+// These attacks share an ability ID with a different move.
+const branchTitles: Record<string, string> = {
+  GE_Player_Nitsa_AirAttack_Damage: msg('Pressure Play'),
+  GE_Player_Nitsa_PerfectEvadeAttack_Damage: msg('Gambit'),
+  GE_Player_Nitsa_SuperSkill_End_1_Damage: msg('Checkmate'),
+  GE_Player_Nitsa_SuperSkill_End_2_Damage: msg('Checkmate'),
+  GE_Player_Nitsa_SuperSkill_End_3_Damage: msg('Checkmate'),
+  GE_Player_Nitsa_SuperSkill_End_4_Damage: msg('Checkmate'),
+  GE_Player_Nitsa_SuperSkill_End_4_Damage_Ex: msg('Checkmate'),
+  GE_Player_Nitsa_Level3_Qiantai_1_Damage: msg('Checkmate'),
+  GE_Player_Nitsa_Blur_1_Damage: msg('Fractured Psyche'),
+  GE_Player_Nitsa_Level3_Houtai_1_Damage: msg('Fractured Psyche'),
+};
+
+export function branchTitle(effectId: string) {
+  return Object.hasOwn(branchTitles, effectId) ? tr(branchTitles[effectId]) : undefined;
+}
 
 const effects: Record<string, string> = {
   // Existing curated effects
@@ -39,6 +57,27 @@ const effects: Record<string, string> = {
   GE_Player_Nanally_Cat_PerfectEvadeAttack_Damage: 'Underboss Critical Riposte',
   GE_Player_Nanally_Cat_QTE_Damage: 'Underboss Support',
   GE_Player_Nanally_Cat_Skill_Damage: 'Underboss Skill',
+
+  // Nitsa's enhanced attacks
+  GE_Player_Nitsa_Sup_Skill_2_Damage: 'Psyche',
+  GE_Player_Nitsa_Sup_Skill_3_Damage: 'Mental',
+  GE_Player_Nitsa_Sup_Skill1_1_Damage: 'Stage 1, Hits 1–2',
+  GE_Player_Nitsa_Sup_Skill1_2_Damage: 'Stage 1, Hit 3',
+  GE_Player_Nitsa_Sup_Skill2_1_Damage: 'Stage 2',
+  GE_Player_Nitsa_Sup_Skill3_2_Damage: 'Stage 3',
+  GE_Player_Nitsa_SuperSkill_End_1_Damage: 'Psyche 1',
+  GE_Player_Nitsa_SuperSkill_End_2_Damage: 'Psyche 2',
+  GE_Player_Nitsa_SuperSkill_End_3_Damage: 'Mental flurry',
+  GE_Player_Nitsa_SuperSkill_End_4_Damage: 'Mental finisher',
+  GE_Player_Nitsa_SuperSkill_End_4_Damage_Ex: 'Condensed Emotion',
+  GE_Player_Nitsa_Level3_Qiantai_1_Damage: 'A3 additional hit',
+  GE_Player_Nitsa_Level3_Houtai_1_Damage: 'A3 additional hit',
+  GE_Player_Nitsa_UltraSkill_Damage: 'Flurry',
+  GE_Player_Nitsa_UltraSkill_Damage1: 'Finisher',
+  GE_Player_Nitsa_UltraSkill_PsycheDamage: 'Reforged Self',
+  GE_Player_Nitsa_UltraSkill_PsychicallyDamage: 'Renewed Resolve',
+  GE_Player_Nitsa_Passive1_Damage: 'Support',
+  GE_Player_Nitsa_Passive1_1_Damage: 'Support',
 
   // Elyms coordinated attacks
   GE_Player_Elyms_XieTongSkillA1_Damage: 'Remembrance (AoE)',
@@ -161,6 +200,10 @@ const singlePacketEffects = new Set([
   'GE_Player_Nanally_PerfectEvadeAttack_Damage',
   'GE_Player_Nanally_QTE1_Damage',
   'GE_Player_Nanally_Skill1_Damage',
+  'GE_Player_Nitsa_AirAttack_Damage',
+  'GE_Player_Nitsa_Blur_1_Damage',
+  'GE_Player_Nitsa_PerfectEvadeAttack_Damage',
+  'GE_Player_Nitsa_QTE_Damage',
   'GE_Player_Oneiroi_PerfectEvadeAttack_Damage',
   'GE_Player_Oneiroi_QTE_Damage',
   'GE_Player_Radio072_AirAttack_Damage',
@@ -249,7 +292,7 @@ export function sourceLabel(source: { ability_id: string; effect_id: string }) {
     return tr(cycles[source.effect_id]);
   if (source.ability_id === 'ntesim.break') return display.text('break_damage');
 
-  const name = resolveAbilityTitle(source.ability_id);
+  const name = branchTitle(source.effect_id) ?? resolveAbilityTitle(source.ability_id);
 
   if (Object.hasOwn(effects, source.effect_id)) {
     const eff = tr(effects[source.effect_id]);

@@ -241,7 +241,7 @@ mod tests {
             assert_eq!(projected["attributes"], native["attributes"]);
             count += 1;
         }
-        assert_eq!(count, 26);
+        assert_eq!(count, 27);
     }
 
     #[test]

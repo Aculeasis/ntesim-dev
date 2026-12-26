@@ -29,6 +29,7 @@ mod lacrimosa;
 mod mint019;
 mod mitsuki;
 mod nanally;
+pub mod nitsa;
 mod oneiroi;
 mod radio072;
 mod sagiri;
@@ -62,6 +63,7 @@ const PACKET_GROUPS: &[&[Packet]] = &[
     mint019::PACKETS,
     mitsuki::PACKETS,
     nanally::PACKETS,
+    nitsa::PACKETS,
     oneiroi::PACKETS,
     radio072::PACKETS,
     sagiri::PACKETS,
@@ -128,6 +130,7 @@ fn owner_cycle_milli(id: &str) -> Option<u64> {
         .or_else(|| mint019::cycle_milli(id))
         .or_else(|| mitsuki::cycle_milli(id))
         .or_else(|| nanally::cycle_milli(id))
+        .or_else(|| nitsa::cycle_milli(id))
         .or_else(|| oneiroi::cycle_milli(id))
         .or_else(|| radio072::cycle_milli(id))
         .or_else(|| sagiri::cycle_milli(id))
@@ -420,6 +423,7 @@ mod tests {
                 || mint019::cycle_milli(id).is_some()
                 || mitsuki::cycle_milli(id).is_some()
                 || nanally::cycle_milli(id).is_some()
+                || nitsa::cycle_milli(id).is_some()
                 || oneiroi::cycle_milli(id).is_some()
                 || radio072::cycle_milli(id).is_some()
                 || sagiri::cycle_milli(id).is_some()

@@ -1,6 +1,42 @@
 //! Each Nova owner has a damage deadline and a separate status expiry.
 use super::*;
 
+pub(super) fn apply_from_owner(
+    ctx: &mut EventContext<'_>,
+    command_index: usize,
+    owner_index: usize,
+    target_index: usize,
+) -> Result<(), String> {
+    crate::registry::validate_nova_extensions(ctx.request, ctx.state, target_index)?;
+    validate_discord_pair_admission(ctx.request, ctx.state, ReactionResult::Nova, target_index)?;
+    let snapshot = owner_snapshot(ctx, owner_index, command_index, None)?;
+    record_esper_cycle(ctx, ReactionResult::Nova)?;
+    apply(ctx, ctx.state.current_time_us, target_index, snapshot)
+}
+
+fn attribute_direct_hit(
+    ctx: &mut EventContext<'_>,
+    snapshot: &mut ReactionSnapshot,
+    ability: &str,
+) -> Result<(), String> {
+    if snapshot.switch_origin.is_none() {
+        snapshot.command_index = ctx.state.origins.register(
+            ctx.request,
+            crate::simulation::GameAutonomousEventReceipt {
+                actor_index: snapshot.owner_index,
+                active_actor_index: ctx.state.active_actor_index,
+                ability_id: ability.into(),
+                time_us: ctx.state.current_time_us,
+                trigger: crate::simulation::GameCausalTrigger::Action {
+                    command_index: snapshot.command_index,
+                },
+                recipient_healing: None,
+            },
+        )?;
+    }
+    Ok(())
+}
+
 pub(in crate::simulation) fn apply(
     ctx: &mut EventContext<'_>,
     now_us: u64,
@@ -75,17 +111,12 @@ fn apply_with_lineage(
         BTreeSet::from(["Ability.Player.Buff.Reaction.AnHun".to_owned()]),
         NOVA_STATUS_US,
     )?;
-    crate::registry::on_nova_created(
-        &mut crate::runtime_api::CallbackContext {
-            request: ctx.request,
-            state: ctx.state,
-            queue: ctx.queue,
-            sequence: ctx.sequence,
-            trace: ctx.trace,
-        },
+    enhancement::create(
+        ctx.request,
+        ctx.state,
         target_index,
         generation,
-        event.snapshot.command_index,
+        (reapply && event.snapshot.switch_origin.is_some()).then_some(event.snapshot.command_index),
         end_at,
         reapply,
     )?;
@@ -101,7 +132,8 @@ pub(in crate::simulation) fn settle(
     {
         return Ok(());
     }
-    let snapshot = event.snapshot;
+    let mut snapshot = event.snapshot;
+    attribute_direct_hit(ctx, &mut snapshot, REACTION_SOURCE)?;
     let base = base_with_intensity(
         ReactionDamage::Nova,
         snapshot.level,
@@ -183,8 +215,12 @@ pub(in crate::simulation) fn end(
         event.snapshot.command_index,
         status_ended,
     )?;
-    let reapply = effects.iter().any(|effect| effect.reapply);
-    for effect in effects {
+    let effect = enhancement::strongest(effects)?;
+    let reapply = effect
+        .as_ref()
+        .filter(|effect| effect.reapply)
+        .map(|effect| effect.owner_actor_index);
+    if let Some(effect) = effect {
         settle_extension(ctx, &event, effect)?;
     }
     if ctx.state.targets[event.target_index].hp_current == 0 {
@@ -200,15 +236,23 @@ pub(in crate::simulation) fn end(
             ..Default::default()
         },
     );
-    if reapply && !ctx.state.reactions.nova.contains_key(&event.target_index) {
+    if let Some(owner_index) = reapply
+        && !ctx.state.reactions.nova.contains_key(&event.target_index)
+    {
+        let snapshot = owner_snapshot(
+            ctx,
+            owner_index,
+            event.snapshot.command_index,
+            event.snapshot.switch_origin,
+        )?;
+        record_esper_cycle(ctx, ReactionResult::Nova)?;
         apply_with_lineage(
             ctx,
             ctx.state.current_time_us,
             event.target_index,
-            event.snapshot,
+            snapshot,
             false,
         )?;
-        ctx.state.reactions.record_reaction(ReactionKind::Nova);
         trace(ctx, "reaction_nova_reapplied", Some(owner_index), || {
             GameEventPayload {
                 target_index: Some(event.target_index),
@@ -244,6 +288,11 @@ fn settle_extension(
     metadata.binding.provenance = Some(provenance);
     let mut snapshot = event.snapshot.clone();
     snapshot.owner_index = effect.owner_actor_index;
+    attribute_direct_hit(ctx, &mut snapshot, effect.ability_id)?;
+    metadata
+        .packet_mut()
+        .semantic_tags
+        .insert("State.Damage.SpecialSettlement".into());
     // This pending value is already scaled and capped by the content owner.
     // Fixed settlement bypasses another crit/DEF/RES/bonus calculation.
     settle_damage(

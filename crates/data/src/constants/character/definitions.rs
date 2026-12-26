@@ -98,7 +98,7 @@ impl Definition {
             "weapon_group":self.weapon_group.native_key(), "availability":if self.released {"released"} else {"unreleased"}})
     }
 }
-static DEFINITIONS: [Definition; 26] = [
+static DEFINITIONS: [Definition; 27] = [
     Definition::new(
         "1003",
         "sakiri",
@@ -300,6 +300,14 @@ static DEFINITIONS: [Definition; 26] = [
         Base::new(1330, 80, 74, 60),
     ),
     Definition::new(
+        "1078",
+        "nitsa",
+        true,
+        Element::Psyche,
+        WeaponGroup::One,
+        Base::new(1300, 82, 74, 100),
+    ),
+    Definition::new(
         "1090",
         "elyms",
         true,
@@ -367,7 +375,12 @@ mod tests {
         assert_eq!(exe.weapon_group, WeaponGroup::Three);
         assert_eq!(exe.element, Element::Chaos);
         assert_eq!(exe.base_energy(), 120);
-        assert_eq!(definitions().len(), 26);
+        let nitsa = definition("character:1078").unwrap();
+        assert_eq!(nitsa.slug, "nitsa");
+        assert_eq!(nitsa.weapon_group, WeaponGroup::One);
+        assert_eq!(nitsa.element, Element::Psyche);
+        assert_eq!(nitsa.base_energy(), 100);
+        assert_eq!(definitions().len(), 27);
         assert!(definition("character:1051").is_err());
         assert!(definition("1003").is_err());
         assert!(WeaponGroup::from_native("ECharacterGroupType::CHARACTER_GROUP_TYPE_SIX").is_err());

@@ -17,6 +17,10 @@ pub(crate) fn native_weapon_group_binding_rejects_mismatch_without_inventing_exc
     assert_eq!(same_group["exclusive_character_ids"], json!(["1004"]));
     assert_eq!(same_group["exclusive_character_semantics_validated"], false);
     assert_eq!(same_group["full_compatibility_validated"], false);
+    let nitsa = weapon_group_binding(&tables, "character:1078", "weapon:fork_nitsa").unwrap();
+    assert_eq!(nitsa["groups_match"], true);
+    assert_eq!(nitsa["exclusive_character_ids"], json!(["1078"]));
+    assert!(weapon_group_binding(&tables, "character:1078", "weapon:fork_Rose").is_err());
 }
 
 #[test]

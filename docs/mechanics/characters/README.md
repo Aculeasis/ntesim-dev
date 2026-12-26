@@ -29,6 +29,7 @@ Use the character name for the combat reference and the timing links for input w
 | [Linko](linko/action-damage.md) | 1072 | Anima | [Synced Strikes and Oversync](linko/action-damage.md#resources-and-progression) | [Timing](linko/action-damage.md#inputs-and-timing) |
 | [Mint](mint/action-damage.md) | 1019 | Anima | [Wind, stamina and held attacks](mint/action-damage.md#damage-energy-and-break) | [Timing](mint/action-damage.md#action-timing) |
 | [Nanally](nanally/action-damage.md) | 1010 | Anima | [Underboss and follow-up hits](nanally/action-damage.md#skill-and-underboss) | [Timing](nanally/action-damage.md#timing-and-limits) |
+| [Nitsa](nitsa/action-damage.md) | 1078 | Psyche | [Hyperempathy and Condensed Emotion](nitsa/action-damage.md#build-and-spend) | [Timing](nitsa/action-damage.md#timing) |
 | [Sakiri](sakiri/action-damage.md) | 1003 | Incantation | [Impish Trick and automatic Support](sakiri/action-damage.md#ultimate-control-and-impish-trick-executable-model) | [Timing](sakiri/action-damage.md#action-timing) |
 | [Shinku](shinku/action-damage.md) | 1076 | Cosmos | [Rage and Surging Crimson](shinku/action-damage.md#combat-state-and-effects) | [Timing](shinku/action-damage.md#action-timing) |
 | [Skia](skia/action-damage.md) | 1008 | Lakshana | [Fang Thrust, Tailed and Gnaw](skia/action-damage.md#actions-and-clocks) | [Timing](skia/action-damage.md#actions-and-clocks) |

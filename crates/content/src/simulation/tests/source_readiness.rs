@@ -172,7 +172,7 @@ fn source_rechecks_admission_after_an_implicit_support_and_incoming_event() {
 #[test]
 fn source_initial_readiness_agrees_with_native_admission_for_all_released_owners() {
     let owners = crate::registry::character_descriptors().unwrap();
-    assert_eq!(owners.len(), 26);
+    assert_eq!(owners.len(), ntesim_data::character::released_ids().count());
     let mut mismatches = Vec::new();
     for owner in owners {
         for action in ["skill", "burst"] {

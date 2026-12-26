@@ -43,6 +43,12 @@ export function expectedActionTime(
   return time;
 }
 
+// The passive owner can differ from both participants in the originating switch.
+const novaPassives = new Map([
+  ['character:1042', 'GA_BlackBird_Passive_1'],
+  ['character:1078', 'GA_Nitsa_Passive_1'],
+]);
+
 export function validateHitCommand(
   request: ScenarioRequest,
   hit: Pick<
@@ -64,12 +70,17 @@ export function validateHitCommand(
       Number.isSafeInteger(incoming) &&
       !!request.actors[incoming] &&
       incoming === command.target_actor_index;
-    // The fixed Nova settlement belongs to Blackbird even when two
-    // teammates performed the switch recorded in its origin.
-    const novaSettlement =
-      abilityId === 'GA_BlackBird_Passive_1' &&
-      metadata.packet.damage_effect_id === 'GE_Reaction_4_new_1042_Damage' &&
-      request.actors[hit.actor_index]?.character_id === 'character:1042';
+    const effectId = metadata.packet.damage_effect_id;
+    const passive = novaPassives.get(request.actors[hit.actor_index]?.character_id);
+    const reappliedNova =
+      passive && abilityId === 'ntesim.reaction' && effectId === 'ntesim.reaction.nova';
+    const cycleOwner =
+      effectId === 'GE_Reaction_4_new_1042_Damage'
+        ? passive !== undefined && abilityId === passive
+        : hit.break_contribution ||
+          reappliedNova ||
+          hit.actor_index === incoming ||
+          (origin.kind === 'esper_cycle' && hit.actor_index === origin.outgoing_actor_index);
     const validOwner =
       origin.kind === 'support'
         ? hit.break_contribution || hit.actor_index === incoming
@@ -78,9 +89,7 @@ export function validateHitCommand(
           !!request.actors[origin.outgoing_actor_index] &&
           origin.outgoing_actor_index !== incoming &&
           (origin.kind === 'esper_cycle'
-            ? hit.break_contribution ||
-              novaSettlement ||
-              [origin.outgoing_actor_index, incoming].includes(hit.actor_index)
+            ? cycleOwner
             : Number.isSafeInteger(origin.owner_actor_index) &&
               !!request.actors[origin.owner_actor_index] &&
               (hit.break_contribution || origin.owner_actor_index === hit.actor_index));

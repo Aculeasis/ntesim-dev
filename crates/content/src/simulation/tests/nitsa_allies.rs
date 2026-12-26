@@ -1,0 +1,138 @@
+use super::nitsa::hits;
+use super::support::{assert_completed_source, fraction, prepare_source, run_completed_source};
+use crate::simulation::{GameActionCommand, GameCausalTrigger};
+
+const FRACTURED: &str = "GE_Player_Nitsa_Blur_1_Damage";
+const SINGLE_TARGET: &str = "GE_Player_Nitsa_Level3_Houtai_1_Damage";
+
+#[test]
+fn multi_hit_redirect_spends_once_and_the_next_normal_preserves_the_remaining_emotion() {
+    for (second_hp, living) in [(1, 1), (100_000_000, 2)] {
+        let source = prepare_source(&format!(
+            "options stop=victory crit=fixed;
+             nitsa char lvl=80/80 awakening=[1,3] talent=1,2,3,4;
+             elyms char lvl=80/80 awakening=0 talent=8;
+             target hp=100000000 def=0 resist%=0.2;
+             target hp={second_hp} def=0 resist%=0.2;
+             active nitsa; nitsa skill:3;
+             elyms skill; elyms attack; nitsa swap;
+             if .nitsa.res.condensed_emotion != 1 || .nitsa.res.reforged_self != 1 {{ let fail=1/0; }}"
+        ));
+        let result = source.run(42).unwrap();
+        assert_completed_source(&result);
+        let report = &result.report;
+        let primary = hits(report, FRACTURED);
+        assert_eq!(primary.len(), living);
+        let extra = hits(report, SINGLE_TARGET);
+        assert_eq!(extra.len(), usize::from(living == 1));
+        let event_index = primary[0].autonomous_event_index.unwrap();
+        let event = &report.autonomous_events[event_index];
+        let GameCausalTrigger::Action { command_index } = event.trigger else {
+            panic!("expected allied cast parent");
+        };
+        let cast = &result.request.actions[command_index];
+        assert!(matches!(
+            cast,
+            GameActionCommand::InvokeAbility { actor_index: 1, .. }
+        ));
+        assert_eq!((event.actor_index, event.active_actor_index), (0, 1));
+        assert_eq!(event.ability_id, "GA_Nitsa_Skill");
+        assert_eq!(event.time_us, cast.timestamp_us());
+        let inspected = source.inspect_damage(42).unwrap();
+        for (i, hit) in report.hit_receipts.iter().enumerate() {
+            let metadata = report.hit_metadata(hit).unwrap();
+            let expected = match metadata.packet.damage_effect_id.as_str() {
+                // Nitsa's level 2 Skill gives 339.3% + 169.68% and a separate 183.3%.
+                FRACTURED => fraction(33_930 + 16_968, 10_000),
+                SINGLE_TARGET => fraction(1_833, 1_000),
+                _ => continue,
+            };
+            assert_eq!(hit.actor_index, 0);
+            assert_eq!(hit.command_index, None);
+            assert_eq!(hit.autonomous_event_index, Some(event_index));
+            assert_eq!(hit.time_us, event.time_us);
+            assert!(metadata.packet.semantic_tags.contains("State.Damage.Skill"));
+            assert!(
+                !metadata
+                    .packet
+                    .semantic_tags
+                    .contains("State.Damage.Followup")
+            );
+            let calculation = inspected.hits[i].calculation.as_ref().unwrap();
+            assert_eq!(calculation.ratio, expected);
+            assert_eq!(calculation.resistance_reduction, fraction(1, 25));
+        }
+    }
+}
+
+#[test]
+fn support_on_departure_and_a_second_cast_stack_resistance_before_their_own_hits() {
+    let source = prepare_source(
+        "options stop=victory crit=fixed;
+         nitsa char lvl=80/80 awakening=6 talent=1 start_energy=100 start_cycle=100;
+         akane char lvl=80/80 awakening=0 talent=8 start_energy=100;
+         target hp=100000000 def=0 resist%=0.2;
+         active nitsa; nitsa burst; wait(2); nitsa skill:3;
+         akane swap;
+         if .nitsa.res.condensed_emotion != 1 || .nitsa.res.reforged_self != 2 { let fail=1/0; }
+         akane burst;
+         if .nitsa.res.condensed_emotion != 1 || .nitsa.res.reforged_self != 3 { let fail=1/0; }
+         akane skill;
+         if .nitsa.res.condensed_emotion != 0 || .nitsa.res.reforged_self != 4 { let fail=1/0; }",
+    );
+    let result = source.run(42).unwrap();
+    assert_completed_source(&result);
+    let report = &result.report;
+    let primary = hits(report, FRACTURED);
+    assert_eq!(primary.len(), 2);
+    let event = &report.autonomous_events[primary[0].autonomous_event_index.unwrap()];
+    let GameCausalTrigger::Action { command_index } = event.trigger else {
+        panic!("expected Support parent");
+    };
+    assert!(matches!(
+        result.request.actions[command_index],
+        GameActionCommand::SwitchActor { .. }
+    ));
+    let inspected = source.inspect_damage(42).unwrap();
+    let reductions = inspected
+        .hits
+        .iter()
+        .filter(|hit| hit.metadata_id == primary[0].metadata_id)
+        .map(|hit| hit.calculation.as_ref().unwrap().resistance_reduction)
+        .collect::<Vec<_>>();
+    assert_eq!(reductions, [fraction(1, 25), fraction(2, 25)]);
+}
+
+#[test]
+fn hotori_replayed_support_is_a_new_cast_under_the_original_switch() {
+    let result = run_completed_source(
+        "options stop=victory crit=fixed;
+         nitsa char lvl=80/80 awakening=1 talent=1;
+         hotori char lvl=80/80 awakening=0 talent=8 start_cycle=100;
+         akane char lvl=80/80 awakening=0 talent=8;
+         target hp=1000000000 def=0 resist%=0;
+         active nitsa; nitsa skill:4;
+         hotori swap; wait_until(10); hotori skill; wait_until(12); akane swap;
+         wait_until(15); hotori swap;
+         if .nitsa.res.condensed_emotion != 1 || .nitsa.res.reforged_self != 2 { let fail=1/0; }
+         wait_until(35); hotori burst; wait(16);
+         if .nitsa.res.condensed_emotion != 0 || .nitsa.res.reforged_self != 3 { let fail=1/0; }",
+    );
+    let report = &result.report;
+    let primary = hits(report, FRACTURED);
+    assert_eq!(primary.len(), 3);
+    let support = &report.autonomous_events[primary[1].autonomous_event_index.unwrap()];
+    let replay = &report.autonomous_events[primary[2].autonomous_event_index.unwrap()];
+    assert_eq!(support.trigger, replay.trigger);
+    assert_eq!(
+        (support.active_actor_index, replay.active_actor_index),
+        (2, 1)
+    );
+    assert!(replay.time_us > support.time_us);
+    assert!(
+        report
+            .trace
+            .iter()
+            .any(|e| { e.event_kind == "hotori_replay_dispatch" && e.time_us == replay.time_us })
+    );
+}

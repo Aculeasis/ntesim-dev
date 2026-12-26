@@ -53,6 +53,11 @@ fn shadow_creed_forces_two_fours_and_limits_haniels_specialization() {
 
 #[test]
 fn authored_stats_include_only_requested_components() {
+    let nitsa = plan("nitsa", "lostradiance", None, None).unwrap();
+    assert_eq!(
+        nitsa["stats"]["add_stats"],
+        "nitsa add stats atk=420 atk%=0.375 hp=5600;"
+    );
     let base = plan("nanally", "lostradiance", None, None).unwrap();
     assert_eq!(
         base["stats"]["add_stats"],

@@ -25,6 +25,26 @@ assert.equal(
 );
 assert.equal(sourceLabel({ ability_id: 'ntesim.break', effect_id: '' }), 'Break');
 
+// Shared action IDs must keep the actual attack or enhancement visible.
+for (const [ability_id, effect_id, title] of [
+  ['GA_Nitsa_Melee', 'GE_Player_Nitsa_PerfectEvadeAttack_Damage', 'Gambit'],
+  ['GA_Nitsa_Melee', 'GE_Player_Nitsa_SuperSkill_End_4_Damage', 'Checkmate · Mental finisher'],
+  ['GA_Nitsa_Skill', 'GE_Player_Nitsa_Blur_1_Damage', 'Fractured Psyche'],
+  ['GA_Nitsa_Passive_1', 'GE_Reaction_4_new_1042_Damage', 'Discovered Check'],
+  [
+    'GA_Nitsa_UltraSkill',
+    'GE_Player_Nitsa_UltraSkill_PsychicallyDamage',
+    'Unraveled Alter Ego · Renewed Resolve',
+  ],
+  [
+    'GA_Nitsa_UltraSkill',
+    'GE_Player_Nitsa_UltraSkill_PsycheDamage',
+    'Unraveled Alter Ego · Reforged Self',
+  ],
+]) {
+  assert.equal(sourceLabel({ ability_id, effect_id }), title);
+}
+
 // Elyms coordinated attacks
 assert.equal(
   sourceLabel({

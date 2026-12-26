@@ -106,6 +106,10 @@ Use the shared level-and-CI comparison and snapshot level, CI and eligible sourc
 
 A generation enters the damage ledger once. Its scheduled expiry cannot remove a replacement or another owner's status. The tag remains at 5.05 s. Same-owner replacement after damage preserves the settled hit. Final expiry runs callbacks and target death cancels pending damage.
 
+At final natural expiry, compare the capped extra damage from [Blackbird](../characters/blackbird/malice-and-coordinated-damage.md#stain-and-nova-enhancement) and [Nitsa](../characters/nitsa/action-damage.md#psyche-cycles). Only the largest value settles. For example, 10,000 eligible HP loss below both caps gives Blackbird 2,000 and Nitsa 1,200. A low Blackbird cap can reverse the result. The winner applies one new Nova with their own level and Cycle Intensity. Its expiry can settle damage but cannot renew the status again. Assume Blackbird wins exact ties, including zero, independently of party order.
+
+Use applied HP loss per target and generation, excluding the originating Support and its children, Nova damage, special settlements and Eri's spread. Other attacks sharing the switch command still count. Fixed Mental settlement bypasses further damage adjustments. These rules follow the Chinese Nitsa passive description and the 1042 and 1078 entries of `DT_ReactionExtendDataTable`. The specific attribution of indirect damage and the winner's new snapshot are modeling choices.
+
 ### Stain
 
 A qualified switch applies `HunXiang` for 12 s on one target. Refresh replaces the deadline and bonus without stacking. A living B2 Blackbird extends the duration to 20 s and raises the base multiplier from 1.2 to 1.3. Check deadline overflow before switching or spending Cycle. The captured status survives source exit or death until expiry, replacement or target death. Refresh checks the living source again.

@@ -77,13 +77,7 @@ pub(super) fn settle(
         preview.restore(&mut ctx.state.buffs);
     }
     let outcome = impact?;
-    crate::registry::observe_applied_hp(
-        ctx.request,
-        ctx.state,
-        original_support,
-        &delivery.metadata,
-        ctx.hits,
-    )?;
+    crate::registry::observe_applied_hp(ctx.state, original_support, &delivery.metadata, ctx.hits)?;
     super::cycle::on_packet(
         ctx,
         identity.command_index,
@@ -131,8 +125,9 @@ pub(super) fn settle(
                 &delivery.damage_effect_id,
             )?
         {
-            super::reactions::execute_hit_anima_reaction(
+            super::reactions::execute_hit_reaction(
                 ctx,
+                identity.target_index,
                 identity.command_index,
                 identity.actor_index,
                 partner,

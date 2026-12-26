@@ -233,6 +233,15 @@
       "rarity": "S",
       "group": "CHARACTER_GROUP_TYPE_THREE",
       "role": "Damage"
+    },
+    {
+      "slug": "nitsa",
+      "id": "character:1078",
+      "name": "Nitsa",
+      "element": "Psyche",
+      "rarity": "S",
+      "group": "CHARACTER_GROUP_TYPE_ONE",
+      "role": "Damage"
     }
   ],
   "weapons": {

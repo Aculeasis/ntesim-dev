@@ -17,6 +17,7 @@ export async function verifyWeaponUpgradeParity({ engine, simulate, input }) {
   );
   assert.deepEqual(Object.keys(catalog.weapons).sort(), Object.keys(weaponNames).sort());
   assert.deepEqual(Object.keys(weaponTraits).sort(), Object.keys(weaponNames).sort());
+  assert.deepEqual(characters.map(({ id }) => id).sort(), Object.keys(catalog.characters).sort());
   for (const { id, group } of characters) {
     assert.equal(catalog.characters[id].group, `ECharacterGroupType::${group}`, id);
   }
