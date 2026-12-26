@@ -2,7 +2,7 @@
 use crate::runtime_api::CastContext;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 
-pub(crate) fn on_word(ctx: &mut CastContext<'_>) -> Result<(), String> {
+pub(super) fn on_word(ctx: &mut CastContext<'_>, target: usize) -> Result<(), String> {
     let breakthrough = ntesim_data::skill_levels::breakthrough(
         &ctx.config.character_id,
         ctx.config.character_level,
@@ -11,9 +11,6 @@ pub(crate) fn on_word(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if breakthrough < 2 {
         return Ok(());
     }
-    // Refresh the authored aim target. The marked Word recipient may differ
-    // when a later area recipient first connects.
-    let target = ctx.request.aim_target(ctx.command_index);
     if crate::simulation::state::target_tagged_status_stacks(
         ctx.buffs,
         target,

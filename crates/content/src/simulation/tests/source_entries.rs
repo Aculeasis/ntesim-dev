@@ -115,6 +115,38 @@ fn source_off_field_baicang_assists_low_hp_fadia_before_any_cast() {
 }
 
 #[test]
+fn linko_baicang_word_refreshes_only_the_synced_strike_target() {
+    for (burning, aim, expected) in [(0, 1, None), (1, 1, Some(1)), (1, 0, None)] {
+        let result = super::support::run_completed_source(&format!(
+            r#"options strict=false duration=45 swap_delay=200ms;
+               baicang char lvl=80/80 awakening=[1] talent=8;
+               daffodil char lvl=80/80 awakening=[1] talent=8;
+               linko char lvl=80/80 awakening=[] talent=8;
+               target lvl=80 hp=1000000000 resist%=0.2 boss=true;
+               target lvl=80 hp=1000000000 resist%=0.2 boss=true;
+               active baicang;
+               while .baicang.res.cycle < 100 {{ baicang attack[target=t{burning}]; }}
+               daffodil swap[target=t{burning}]; daffodil attack:4;
+               linko skill[target=t{aim},sync="baicang"];
+               wait(.duration);"#
+        ));
+        let report = &result.report;
+        let refreshes: Vec<_> = report
+            .trace
+            .iter()
+            .filter(|event| event.event_kind == "baicang_scorch_refresh")
+            .map(|event| event.data.as_ref().unwrap().target_index.unwrap())
+            .collect();
+        assert_eq!(refreshes, expected.as_slice());
+        let ticks = report.hit_receipts.iter().filter(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id == "ntesim.reaction.scorch"
+        });
+        assert_eq!(ticks.count(), if burning == aim { 20 } else { 15 });
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn source_baicang_support_word_refreshes_existing_scorch() {
     let result = run("options stop=victory crit=fixed;
         lacrimosa char lvl=80/80 awakening=0 talent=1 start_cycle=100;

@@ -67,13 +67,16 @@ pub(crate) fn on_connected_hit(ctx: &mut CastContext<'_>) -> Result<(), String> 
     } else {
         ctx.target_index
     };
-    generate_word(ctx, kind, target)
+    // The first connected area recipient can differ from the authored aim.
+    let aim = ctx.request.aim_target(ctx.command_index);
+    generate_word(ctx, kind, target, aim)
 }
 
-pub(crate) fn generate_word(
+fn generate_word(
     ctx: &mut CastContext<'_>,
     word_type: super::awakenings::WordType,
     target_index: usize,
+    aim: usize,
 ) -> Result<(), String> {
     // Deduct nonlethal HP cost
     let hp_max = crate::simulation::state::effective_hp_max(
@@ -121,7 +124,7 @@ pub(crate) fn generate_word(
         baicang.domain_start_us <= ctx.time_us && baicang.domain_until_us > ctx.time_us
     };
 
-    super::scorch::on_word(ctx)?;
+    super::scorch::on_word(ctx, aim)?;
     if is_domain_active {
         activate_single_word_in_domain(ctx, word_type, target_index)?;
     } else {
@@ -506,9 +509,11 @@ pub(crate) fn on_linko_sync(
         queue: ctx.queue,
         sequence: ctx.sequence,
     };
+    // A borrowed Synced Strike has a hit origin and one aimed recipient.
     generate_word(
         &mut cast,
         super::awakenings::WordType::Silence,
+        target_index,
         target_index,
     )
 }
