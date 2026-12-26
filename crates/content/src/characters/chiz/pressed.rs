@@ -45,6 +45,11 @@ impl State {
         if let Some(next) = &mut self.next_refill {
             crate::simulation::timer_state::future(next, from, delta)?;
         }
+        // The committed afterimage also parks during Chiz's own later Burst.
+        // Its clock stays separate from the current avatar's cinematic exemption.
+        for action in self.actions.values_mut().filter(|a| a.kind.is_held()) {
+            action.freeze(action.owner, from, delta)?;
+        }
         Ok(())
     }
     pub(crate) fn pause_action(
@@ -56,7 +61,7 @@ impl State {
         if let Some(ready) = &mut self.combo_ready {
             crate::simulation::timer_state::future(ready, from, delta)?;
         }
-        for action in self.actions.values_mut() {
+        for action in self.actions.values_mut().filter(|a| !a.kind.is_held()) {
             action.freeze(owner, from, delta)?;
         }
         Ok(())
@@ -81,7 +86,19 @@ struct Action {
 }
 
 impl Action {
+    // Held Full starts with a fresh tracker. Its contact pauses run on the
+    // afterimage's clock, so a cinematic can park even a partly elapsed window.
+    fn hitlag_origin(&self) -> u64 {
+        match self.kind {
+            Kind::HeldFull => self.start,
+            _ => 0,
+        }
+    }
+
     fn freeze(&mut self, owner: usize, from: u64, delta: u64) -> Result<(), String> {
+        if matches!(self.kind, Kind::HeldFull) {
+            return crate::simulation::timer_state::anchor(&mut self.start, delta);
+        }
         self.tracker
             .add_freeze(owner, from, delta)
             .map_err(|error| error.to_string())?;
@@ -101,6 +118,15 @@ enum Kind {
     HeldHalf,
     HeldLoop,
     HeldFull,
+}
+
+impl Kind {
+    fn is_held(self) -> bool {
+        matches!(
+            self,
+            Self::HeldNo | Self::HeldHalf | Self::HeldLoop | Self::HeldFull
+        )
+    }
 }
 
 pub(crate) fn fixed_crit_encoding(effect: &str) -> Option<(ExactFraction, ExactFraction)> {
@@ -241,10 +267,14 @@ pub(crate) fn refill(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), 
 }
 
 fn deadline(action: &Action, owner: usize, progress: u64) -> Result<u64, String> {
-    action
+    let origin = action.hitlag_origin();
+    let offset = action
         .tracker
-        .resolve_real_deadline(owner, action.start, progress)
-        .map_err(|error| format!("Chiz pressed clock: {error:?}"))
+        .resolve_real_deadline(owner, action.start - origin, progress)
+        .map_err(|error| format!("Chiz pressed clock: {error:?}"))?;
+    origin
+        .checked_add(offset)
+        .ok_or_else(|| "Chiz pressed clock overflow".into())
 }
 
 fn project(
@@ -703,7 +733,7 @@ pub(crate) fn pause(
         .tracker
         .add_window(HitlagWindow {
             actor_index: owner,
-            start_real_us: now,
+            start_real_us: now - action.hitlag_origin(),
             duration_real_us: duration,
             dilated_rate_ppm: rate,
         })
@@ -795,12 +825,19 @@ pub(super) fn live_windows(actor: &ActorRuntime, now: u64) -> Vec<HitlagWindow> 
                 .and_then(|command| pressed.actions.get(&command))
         })
         .map_or_else(Vec::new, |action| {
+            let origin = action.hitlag_origin();
+            let elapsed = now.saturating_sub(origin);
             action
                 .tracker
                 .windows()
                 .iter()
-                .filter(|window| window.start_real_us.saturating_add(window.duration_real_us) > now)
-                .cloned()
+                .filter(|window| {
+                    window.start_real_us.saturating_add(window.duration_real_us) > elapsed
+                })
+                .map(|window| HitlagWindow {
+                    start_real_us: origin + window.start_real_us,
+                    ..window.clone()
+                })
                 .collect()
         })
 }

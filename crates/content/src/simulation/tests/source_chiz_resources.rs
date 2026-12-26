@@ -253,6 +253,40 @@ fn chiz_off_field_hold_keeps_its_remaining_duration_through_an_ally_burst() {
 }
 
 #[test]
+fn chiz_returning_burst_parks_the_previous_held_finisher() {
+    let burst = 4_250_937;
+    // The Burst starts before the first follow-up or during that contact's hit pause.
+    for (swap_ms, first) in [(200, 6_797_725 + burst), (250, 6_797_725)] {
+        let result = run(&format!(
+            "options stop=victory swap_delay={swap_ms}ms;
+             chiz char lvl=80/80 awakening=6 talent=8;
+             jiuyuan char lvl=80/80 awakening=1 talent=8;
+             target hp=1000000000 lvl=80 resist%=0.2; active chiz;
+             chiz skill[hold=7s,stocks=3]; jiuyuan swap; jiuyuan skill; jiuyuan attack:5;
+             chiz swap; chiz burst; wait(2);"
+        ));
+        let report = &result.report;
+        assert!(report.execution_completed, "{:?}", result.diagnostic);
+        let times: Vec<_> = report
+            .hit_receipts
+            .iter()
+            .filter(|hit| {
+                hit.command_index == Some(0)
+                    && report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                        == "GE_Player_Chiichan073_Skill4_Damage"
+            })
+            .map(|hit| hit.time_us)
+            .collect();
+        assert_eq!(
+            times,
+            [first, 6_991_706 + burst, 7_156_007 + burst],
+            "{swap_ms} ms"
+        );
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn chiz_reserved_full_still_reports_the_empty_stock_timer() {
     let source = "options stop=victory swap_delay=200ms;
         chiz char lvl=80/80 awakening=[1,2,3,4,5,6] talent=8;
