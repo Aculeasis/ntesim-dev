@@ -147,6 +147,42 @@ fn underboss_time_budget_does_not_impose_an_inferred_eight_group_counter() {
 }
 
 #[test]
+fn underboss_follows_the_first_skill_hit_through_an_ally_cinematic() {
+    for (ally, followup) in [
+        ("jiuyuan", "nanally attack;"),
+        ("jiuyuan", "jiuyuan attack:2;"),
+        (
+            "hotori",
+            "while .hotori.time_stop.active { hotori attack; }",
+        ),
+    ] {
+        let result = super::support::run_completed_source(&format!(
+            "options duration=30 swap_delay=200ms;
+            nanally char lvl=80/80 awakening=[] talent=8;
+            {ally} char lvl=80/80 awakening=[] talent=8;
+            target hp=1000000000 def=1080 resist%=0.2; active nanally;
+            nanally burst; nanally skill; {ally} burst; {followup}
+            while 1 {{ nanally attack:5; }}"
+        ));
+        let report = &result.report;
+        let hits = |effect: &str| {
+            report
+                .hit_receipts
+                .iter()
+                .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == effect)
+                .map(|hit| (hit.time_us, hit.command_index, hit.actor_index))
+                .collect::<Vec<_>>()
+        };
+        let skill = hits("GE_Player_Nanally_Skill1_Damage");
+        assert_eq!(skill.len(), 5);
+        let pause = &report.timer_pauses.as_ref().unwrap()[1];
+        assert!((pause.start_absolute_us..pause.end_absolute_us).contains(&skill[0].0));
+        assert_eq!(hits("GE_Player_Nanally_Cat_Skill_Damage"), [skill[0]; 5]);
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn underboss_full_normal_chain_and_skill_capture_burst_talent_without_team_charge() {
     let mut req = scenario(&[]);
     for stage in 0..5 {

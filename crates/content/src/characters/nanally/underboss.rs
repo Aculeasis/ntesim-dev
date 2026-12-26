@@ -158,7 +158,7 @@ fn schedule_packets(ctx: &mut CastContext<'_>, selected: &[&str]) -> Result<(), 
         });
     }
     crate::runtime_api::increment_sequence(ctx.sequence)?;
-    ctx.queue.push(ScheduledGameEvent {
+    let request = ScheduledGameEvent {
         time_us: ctx.hit_time_us,
         priority: CausalPriority::HitDelivery,
         seq: *ctx.sequence,
@@ -170,7 +170,16 @@ fn schedule_packets(ctx: &mut CastContext<'_>, selected: &[&str]) -> Result<(), 
                 packets,
             },
         ))),
-    });
+    };
+    // A player's Cat Skill group is committed at the first Skill impact,
+    // including after an early switch. A recording keeps the summon paused.
+    if ctx.ability_id == "GA_Nanally_Skill" && !ctx.is_playback() {
+        let clock =
+            crate::simulation::timer_policy::action(ctx.actor_index, ctx.command_index, false);
+        ctx.queue.push_on(clock, request);
+    } else {
+        ctx.queue.push(request);
+    }
     Ok(())
 }
 
