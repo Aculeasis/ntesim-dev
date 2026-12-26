@@ -427,3 +427,49 @@ fn activated_word_damage_and_heal_wait_for_cinematic_release_but_ignore_local_hi
     assert_eq!(heals, vec![first]);
     assert_eq!(report["final_actor_states"][0]["hp"], 10000);
 }
+
+#[test]
+fn baicang_burst_preserves_only_already_launched_projectiles() {
+    // At 370 ms Unrestrained has emitted two of its three missiles.
+    // The melee hit and the last emitter still belong to the interrupted cast.
+    for (opener, after_ms, effect, arrivals) in [
+        ("skill", 300, "Skill", vec![368_070]),
+        (
+            "attack, attack[hold=200ms], skill",
+            300,
+            "SkillB",
+            vec![366_652],
+        ),
+        (
+            "attack, attack[hold=200ms]",
+            750,
+            "Branch1_1",
+            vec![116_667; 3],
+        ),
+        (
+            "attack:3, attack[hold=200ms]",
+            370,
+            "Branch2_1",
+            vec![430_174, 447_079],
+        ),
+    ] {
+        let run = crate::simulation::tests::support::run_completed_source(&format!(
+            "options stop=victory;
+             baicang char lvl=80/80 awakening=[1] talent=8 start_energy=120;
+             target hp=1000000000 lvl=80 resist%=0.2; active baicang;
+             baicang {opener}, burst[after={after_ms}ms]; wait(2);"
+        ));
+        let report = &run.report;
+        let release = report.timer_pauses.as_ref().unwrap()[0].end_absolute_us;
+        let packet = format!("GE_Player_Cang_{effect}_Damage");
+        let hits: Vec<_> = report
+            .hit_receipts
+            .iter()
+            .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == packet)
+            .map(|hit| hit.time_us)
+            .collect();
+        let expected: Vec<_> = arrivals.iter().map(|delay| release + delay).collect();
+        assert_eq!(hits, expected, "{opener}");
+        crate::simulation::tests::assert_native_replay(&run);
+    }
+}

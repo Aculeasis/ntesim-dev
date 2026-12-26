@@ -8,6 +8,18 @@ use crate::simulation::{ExactFraction, GameActorConfig, GameScenarioRequest};
 pub(crate) struct Kit;
 
 impl ActionPolicy for Kit {
+    fn launched_contact(&self, effect: &str, remaining_us: u64) -> bool {
+        // A Burst can interrupt between successive launches. Each projectile
+        // is independent once only its travel time remains.
+        let travel_us = match effect {
+            "GE_Player_Cang_Skill_Damage" | "GE_Player_Cang_SkillB_Damage" => 650_000,
+            super::branches::BRANCH1_1_PACKET => 250_000,
+            super::branches::BRANCH2_1_PACKET => 450_000,
+            _ => return false,
+        };
+        remaining_us <= travel_us
+    }
+
     fn inputs(&self) -> crate::registry::traits::InputBindings {
         crate::registry::traits::InputBindings {
             jump: true,
