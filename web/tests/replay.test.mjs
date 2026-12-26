@@ -282,6 +282,29 @@ for (const preset of SCRIPT_PRESETS) {
   }
   if (preset.id === 'chiz-charge') {
     checkFixedCritHits(playback, execution);
+    const grain = (kind) => {
+      const event = playback.events.find((e) => e.kind === kind);
+      assert.ok(event, kind);
+      assert.equal(logCategory(event), 'resources', kind);
+      return event.detail;
+    };
+    assert.match(grain('chiz_market_entry'), /28 random draws/);
+    assert.match(grain('chiz_market_price'), /Price 1 · Return \+19%/);
+    const drop = playback.events.find(
+      (e) => e.kind === 'chiz_market_price' && e.trace.data.price_pct < 0,
+    );
+    assert.ok(drop);
+    assert.ok(drop.detail.includes(`Return ${drop.trace.data.price_pct}%`));
+    assert.match(
+      grain('chiz_market_settlement'),
+      /Captured return \+19% · Coin1 base 33000 · Guaranteed CRIT on hit/,
+    );
+    assert.match(grain('chiz_press_settlement'), /Coin1 base 33000/);
+    assert.match(
+      grain('chiz_surplus_interest'),
+      /Balance 16500 Grain · Gross interest 1650 · Overflow 1650/,
+    );
+    assert.match(grain('chiz_held_loop_spend'), /Spent 2062\.5 Grain · Coin2 base 6186/);
     const hit = playback.events.find((e) => e.hit?.break_contribution).hit;
     const factors = damageFactors(hit, execution.report, null);
     assert.ok(factors.some((f) => f.label === 'Base Break'));

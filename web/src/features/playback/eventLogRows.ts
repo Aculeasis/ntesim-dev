@@ -110,6 +110,9 @@ export function logCategory(event: ReplayEvent): keyof typeof logCategories {
   if (
     event.trace?.data?.resource_deposits ||
     /energy|cycle|stamina|charge|_(gain|spend|refill|granted|refund)$/.test(kind) ||
+    kind.startsWith('chiz_market_') ||
+    kind === 'chiz_press_settlement' ||
+    kind === 'chiz_surplus_interest' ||
     kind === 'shinku_fading_reason_grant' ||
     kind === 'adler_a1_karma_grant'
   )

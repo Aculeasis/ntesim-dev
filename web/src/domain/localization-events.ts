@@ -73,6 +73,32 @@ function resolveActionLabel(ctx: EventLocalizationContext, ev: TraceEvent) {
   return humanizeKind(ev.event_kind);
 }
 
+function grainSummary(kind: string, data: TraceEventPayload, parts: string[]) {
+  // The press captures a return. A later market quote can differ by settlement.
+  if (data.price_index !== undefined) parts.push(tr('Price {0}', data.price_index + 1));
+  if (data.price_pct !== undefined) {
+    const price = (data.price_pct > 0 ? '+' : '') + formatNumber(data.price_pct);
+    parts.push(
+      kind === 'chiz_market_settlement'
+        ? tr('Captured return {0}%', price)
+        : tr('Return {0}%', price),
+    );
+  }
+  if (kind === 'chiz_market_settlement') {
+    if (data.exact_amount) parts.push(tr('Coin1 base {0}', formatScalar(data.exact_amount)));
+    if (data.first_crit) parts.push(tr('Guaranteed CRIT on hit'));
+  } else if (kind === 'chiz_press_settlement' && data.exact_raw) {
+    parts.push(tr('Coin1 base {0}', formatScalar(data.exact_raw)));
+  } else if (kind === 'chiz_surplus_interest') {
+    if (data.wide_basis) parts.push(tr('Balance {0} Grain', formatScalar(data.wide_basis)));
+    if (data.wide_amount) parts.push(tr('Gross interest {0}', formatScalar(data.wide_amount)));
+    if (data.wide_overflow) parts.push(tr('Overflow {0}', formatScalar(data.wide_overflow)));
+  } else if (kind === 'chiz_held_loop_spend' || kind === 'chiz_held_terminal_spend') {
+    if (data.wide_amount) parts.push(tr('Spent {0} Grain', formatScalar(data.wide_amount)));
+    if (data.exact_raw) parts.push(tr('Coin2 base {0}', formatScalar(data.exact_raw)));
+  }
+}
+
 function pushPayloadSummary(
   ctx: EventLocalizationContext,
   kind: string,
@@ -113,7 +139,13 @@ function pushPayloadSummary(
     );
   }
   if (data.level !== undefined) parts.push(tr('level {0}', data.level));
-  if (data.count !== undefined) parts.push(tr('count {0}', data.count));
+  if (data.count !== undefined) {
+    parts.push(
+      kind === 'chiz_market_entry'
+        ? tr('{0} random draws', data.count)
+        : tr('count {0}', data.count),
+    );
+  }
   if (data.consumed !== undefined) parts.push(tr('consumed {0}', data.consumed));
   if (data.remaining !== undefined) parts.push(tr('remaining {0}', data.remaining));
   if (data.duration_us !== undefined)
@@ -140,7 +172,9 @@ function pushPayloadSummary(
   if (data.damage_bonus) parts.push(tr('DMG +{0}%', formatPercent(data.damage_bonus)));
   if (data.mental_damage_bonus)
     parts.push(tr('Mental DMG +{0}%', formatPercent(data.mental_damage_bonus)));
-  if (data.exact_amount) parts.push(tr('amount {0}', formatScalar(data.exact_amount)));
+  if (kind.startsWith('chiz_')) grainSummary(kind, data, parts);
+  if (data.exact_amount && kind !== 'chiz_market_settlement')
+    parts.push(tr('amount {0}', formatScalar(data.exact_amount)));
   if (data.exact_delta) parts.push(tr('delta {0}', formatScalar(data.exact_delta)));
   if (data.recipients?.length) {
     parts.push(tr('to {0}', data.recipients.map((slot) => ctx.actor(slot, states)).join(', ')));
