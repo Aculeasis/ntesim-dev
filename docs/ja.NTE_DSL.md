@@ -70,7 +70,7 @@ options duration=120 iteration=1000 seed=42 input_delay=20ms swap_delay=60ms;
 
 | フィールド | 既定値 | 意味 |
 | --- | --- | --- |
-| `strict` | `true` | `false`にすると、対応する理由で入力できない場合に[待機またはスキップして警告を記録](#when-an-input-fails)します。 |
+| `strict` | `true` | `false`にすると、対応する理由で入力できない場合に[待機またはスキップして警告を記録](#when-an-input-fails)します。また、[クリティカル率が100%を超える設定](#crit-rate-above-100)も許可します。 |
 | `stop` | `time` | `time`では、ターゲットが生き残ったまま[ローテーションが制限時間より早く終わる](#ending-a-run)と失敗します。`victory`を指定すると、ターゲットの全滅またはローテーション終了まで実行します。 |
 | `duration` | `time`では必須 | 正の相対戦闘時間。全ターゲットを倒すと早く終了することがあります。 |
 | `iteration` | `1000` | Studioでの試行回数を正の整数で指定します。CLIの`run-script`はスクリプトのシードで1回だけ実行します。 |
@@ -186,13 +186,24 @@ mint add stats hp=5600 atk=420 cr%=0.28 cd%=1.16;
 | `heal%` | 治療アップ。回復のたびに回復役の値を参照します。 |
 | `shield%` | シールド付与量ボーナス。付与時の値を参照し、既存のシールドの耐久値は変わりません。 |
 
+<a id="crit-rate-above-100"></a>
+### クリティカル率が100%を超える場合
+
+`crit=random`の厳格モードでは、戦闘前のクリティカル率の合計を100%以下にする必要があります。100%を超える場合は`strict=false`を指定してください。どちらのモードでも、戦闘中のボーナスで100%を超えることがあります。クリティカル率が100%以上のヒットは乱数を消費せず、必ず通常どおりのクリティカルダメージを与えます。
+
+緩和モードで`crit=random`を使う場合は、進捗バーの下の通知欄を開くと、クリティカル率が100%を超えたキャラを確認できます。お知らせのみの場合は緑色、ローテーションに関する警告がある場合は黄色で表示されます。Studioは完了した試行をキャラごとに集計し、次の値を表示します。
+
+- クリティカル率が100%を超えたヒット数と、キャラのクリティカル率を使う全ヒットに占める割合。ターゲットごとに1ヒットと数え、確率が固定のヒットとクリティカルが発生しないヒットは除きます。
+- 該当ヒットのダメージがキャラの総ダメージに占める割合。
+- 該当ヒットだけを対象とした超過分の最小値、平均値、最大値。クリティカル率が112%なら超過分は12ポイントです。
+
 <a id="targets"></a>
 ## ターゲット
 
 ターゲットは移動しないダミーです。宣言順に1体目が`t0`、2体目が`t1`となります。それぞれに`hp`、`resist%`と、`def`か`lvl`の少なくとも一方を指定します。両方を指定した場合、`def`で防御力、`lvl`でレベルが決まります。
 
 ```nte
-target hp=10000000 lvl=80 resist%=0.2 psyche%=0.1;
+target hp=10000000 lvl=80 resist%=0.2 psyche%=0.1 mental%=0.3;
 target hp=5000000 def=800 resist%=0 boss=true
     break_gauge=15 max_break_gauge=30 broken_duration=3s discord_fraction%=0.1;
 ```
@@ -205,6 +216,7 @@ target hp=5000000 def=800 resist%=0 boss=true
 | `base_def` | `def` | 基礎防御力に応じて変化する効果が参照する値。0以上の整数。 |
 | `resist%` | 必須 | 共通の耐性を割合で指定します。 |
 | `anima%`、`chaos%`、`cosmos%`、`incantation%`、`lakshana%`、`psyche%` | `resist%` | 指定した異能の耐性を共通値から変更します。 |
+| `mental%` | `resist%` | 直接与える精神ダメージと通常の暗星に対する耐性。`psyche%`とは独立しています。 |
 | `lvl` | `80` | ターゲットのレベルを整数で指定します。防御適用前のダメージから被ダメージを計算する場合は正の値が必要です。 |
 | `original_atk` | 省略 | 初期攻撃力。0以上の整数。ハニアが暗星による抽出でこの値を使う場合は必須です。 |
 | `boss` | `false` | ボス判定を行う効果でボスとして扱います。 |
@@ -336,6 +348,7 @@ sakiri attack[target=t1]:2;
 | ハニア | `attack[hold=200ms]`で「超異能課魔法砲」を選びます。これより短い入力は短押しです。 |
 | Exe | 通常攻撃の長押し受付中に`attack[hold=50ms]`を入力すると「深層ハック」を発動できます。 |
 | ハソール | `attack[hold=1.5s,launchable=false,landing=3s,height_bonus%=0.5]`で落下ルートを選びます。スタミナの設定が必要です。 |
+| ニーシャ | 「ぐるぐる思考」が100のとき、`skill:4`で「超共感」を発動し、「恐怖具現」を3段目まで使います。「感情凝縮」が残っていれば、`attack[hold=200ms]`で「チェックメイト」を発動できます。 |
 | 残虹 | `zankou attack[hold=200ms], skill;`で現実形態からの強化移行を指定します。どちらの終結にも`burst`を使います。 |
 
 リンコのスキルでは味方1人または`"xiaozhen"`を指定できます。省略すると先頭の味方を選び、単独ならさだちゃんを選びます。終結では編成順が既定です。異なる味方を順番に最大3人まで指定するか、`sync=""`で選択をスキップします。
@@ -525,6 +538,7 @@ wait_until(5s);
 | リンコ | `modulation` | `oversync`、`xiaozhen` | `oversync` |
 | ミント | — | `riposte_guard`、`attendance`、`crit_damage` | `riposte_guard`、`attendance`、`crit_damage` |
 | ナナリ | — | `aiming`、`authority`、`underboss` | `authority`、`underboss` |
+| ニーシャ | `scattered_thoughts`、`condensed_emotion`、`reforged_self`、`renewed_resolve` | `hyperempathy` | — |
 | 早霧 | — | `defeat_bonus`、`team_atk` | `defeat_bonus`、`team_atk` |
 | 真紅 | `fading_reason`、`crimson_judgment`、`menacing_gaze` | `menacing_gaze`、`surging_crimson` | `surging_crimson` |
 | 翳 | — | `gnaw` | `gnaw` |

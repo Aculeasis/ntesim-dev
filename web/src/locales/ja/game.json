@@ -25,7 +25,8 @@
     "character:1076": "真紅",
     "character:1057": "明音凛",
     "character:1090": "イェルム",
-    "character:1074": "Exe"
+    "character:1074": "Exe",
+    "character:1078": "ニーシャ"
   },
   "abilities": {
     "GA_Adler_Melee": "渡悪",
@@ -111,6 +112,14 @@
     "GA_Nanally_QTE": "正義の降臨",
     "GA_Nanally_Skill": "コリンス・アウー術",
     "GA_Nanally_UltraSkill": "コリンス・アルティメット",
+    "GA_Nitsa_Melee": "封鎖",
+    "GA_Nitsa_Passive_1": "ディスカバード・チェック",
+    "GA_Nitsa_PerfectEvade": "ギャンビット",
+    "GA_Nitsa_QTE": "ラストピース",
+    "GA_Nitsa_Skill": "恐怖誘発",
+    "GA_Nitsa_Super_Skill": "恐怖具現",
+    "GA_Nitsa_Super_Skill_Into": "超共感",
+    "GA_Nitsa_UltraSkill": "心の魔",
     "GA_Oneiroi_Melee": "共同さぎょう",
     "GA_Oneiroi_QTE": "バンッ！",
     "GA_Oneiroi_Skill": "自己連続性の仮説",
@@ -177,6 +186,7 @@
     "weapon:fork_mamen": "思考ニャン",
     "weapon:fork_mofeikesi": "お散歩ワンワン",
     "weapon:fork_moon": "「銀河の残像」",
+    "weapon:fork_nitsa": "e8=Q#",
     "weapon:fork_nonos": "成功への第一歩",
     "weapon:fork_oulaquantao": "オラオラ！",
     "weapon:fork_prism": "月のB面",

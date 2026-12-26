@@ -25,7 +25,8 @@
     "character:1076": "真红",
     "character:1057": "明音凛",
     "character:1090": "曳尔沐",
-    "character:1074": "Exe"
+    "character:1074": "Exe",
+    "character:1078": "妮夏"
   },
   "abilities": {
     "GA_Adler_Melee": "度恶",
@@ -111,6 +112,14 @@
     "GA_Nanally_QTE": "天降正义",
     "GA_Nanally_Skill": "柯林斯·嗷呜术",
     "GA_Nanally_UltraSkill": "柯林斯·终极术",
+    "GA_Nitsa_Melee": "封锁",
+    "GA_Nitsa_Passive_1": "闪将",
+    "GA_Nitsa_PerfectEvade": "弃兵",
+    "GA_Nitsa_QTE": "最后的拼图",
+    "GA_Nitsa_Skill": "诱发恐惧",
+    "GA_Nitsa_Super_Skill": "显现惧形",
+    "GA_Nitsa_Super_Skill_Into": "超共感",
+    "GA_Nitsa_UltraSkill": "心渊的囚兽",
     "GA_Oneiroi_Melee": "分工合作",
     "GA_Oneiroi_QTE": "砰！",
     "GA_Oneiroi_Skill": "未来自我连续性假设",
@@ -177,6 +186,7 @@
     "weapon:fork_mamen": "思考喵",
     "weapon:fork_mofeikesi": "好狗狗走四方",
     "weapon:fork_moon": "「银河暂留」",
+    "weapon:fork_nitsa": "e8=Q#",
     "weapon:fork_nonos": "成功的第一步",
     "weapon:fork_oulaquantao": "欧拉欧拉！",
     "weapon:fork_prism": "月的对跖点",

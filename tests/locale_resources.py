@@ -71,6 +71,43 @@ class ReplayResources(unittest.TestCase):
         self.assertEqual(set(found), {"first", "second", "hero.meter", "hero.charges", "hero.loan"})
         self.assertIn("ledger.rs", found["hero.loan"])
 
+    def test_in_place_and_exact_resources(self):
+        self.sources[self.owner] = '''
+            impl OwnerState for State {
+                fn resources(&self, out: &mut ResourceSummaries) {
+                    state::write_resources(out, [("hero.meter", self.meter), ("hero.keys", self.keys)]);
+                }
+                fn exact_resource(&self) -> Option<(&'static str, &ExactPool)> {
+                    self.power.as_ref().map(|p| &p.pool).map(|p| ("hero.power", p))
+                }
+                fn fractional_resources(&self, out: &mut FractionalSummaries) {
+                    super::ledger::write_summary(self, out)
+                }
+            }
+            impl OwnerState for Other {
+                fn exact_resource(&self) -> Option<(&'static str, &ExactPool)> {
+                    Some(("other.energy", &self.energy))
+                }
+            }
+        '''
+        self.sources[Path("hero/ledger.rs")] = '''
+            fn write_summary(state: &State, out: &mut FractionalSummaries) {
+                for (id, value) in [("ignored", 0)] { cache.insert(id.into(), value); }
+                for (name, pool) in [("hero.loan", state.loan()), ("hero.debt", state.debt())] {
+                    out.insert(name.into(), pool.summary());
+                }
+                state::write_exact_resource(out, "hero.stock", state.stock.summary());
+            }
+        '''
+        self.assertEqual(set(inventory(self.sources)), {
+            "first", "second", "hero.meter", "hero.keys", "hero.power", "other.energy",
+            "hero.loan", "hero.debt", "hero.stock",
+        })
+        for key in ["hero.meter", "hero.power", "other.energy"]:
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, self.owner.name):
+                source = self.sources[self.owner].replace(f'"{key}"', 'computed_id()')
+                inventory({**self.sources, self.owner: source})
+
     def test_unrelated_maps_and_hooks(self):
         baseline = inventory(self.sources)
         self.sources[self.owner] += '''

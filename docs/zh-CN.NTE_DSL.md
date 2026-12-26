@@ -70,7 +70,7 @@ options duration=120 iteration=1000 seed=42 input_delay=20ms swap_delay=60ms;
 
 | 字段 | 默认值 | 含义 |
 | --- | --- | --- |
-| `strict` | `true` | 设为 `false` 后，遇到支持处理的阻碍时，模拟器会[等待或跳过动作并记录警告](#when-an-input-fails)。 |
+| `strict` | `true` | 设为 `false` 后，遇到支持处理的阻碍时，模拟器会[等待或跳过动作并记录警告](#when-an-input-fails)，同时允许[暴击率超过 100%](#crit-rate-above-100)。 |
 | `stop` | `time` | 在 `time` 模式下，若[操作循环提前结束](#ending-a-run)时仍有目标存活，模拟会失败。设为 `victory` 则在击败所有目标或操作循环结束时停止。 |
 | `duration` | `time` 模式必填 | 相对战斗时长，必须为正。击败所有目标可使模拟提前结束。 |
 | `iteration` | `1000` | Studio 中的试验次数，必须为正整数。命令行的 `run-script` 命令使用脚本指定的种子运行一次试验。 |
@@ -186,13 +186,24 @@ mint add stats hp=5600 atk=420 cr%=0.28 cd%=1.16;
 | `heal%` | 治疗加成。每次治疗时读取治疗者的当前数值。 |
 | `shield%` | 护盾生成加成。生成护盾时读取，已有护盾的容量保持不变。 |
 
+<a id="crit-rate-above-100"></a>
+### 暴击率超过 100%
+
+使用 `crit=random` 时，严格模式要求战斗前的暴击率合计不超过 100%。如需超过此值，请设置 `strict=false`。两种模式下，战斗中的加成都可能使暴击率超过 100%。暴击率达到或超过 100% 时，命中必定暴击，照常计算暴击伤害，且不消耗随机数。
+
+在宽松模式下启用随机暴击时，展开进度条下方的通知栏，即可查看哪些角色的暴击率超过了 100%。仅有提示信息时，通知栏为绿色。有操作循环警告时则为黄色。Studio 按角色汇总已完成的试验，显示以下数据。
+
+- 暴击率超过 100% 的命中次数，以及这些命中在所有使用角色暴击率判定的命中中所占的比例。每个目标单独计数，暴击率固定或无法暴击的命中不计入统计。
+- 这些命中造成的伤害占角色总伤害的比例。
+- 仅统计这些命中的暴击率超出值，显示最小值、平均值和最大值。例如，暴击率为 112% 时，超出值为 12 个百分点。
+
 <a id="targets"></a>
 ## 目标
 
 目标均为静止木桩，按声明顺序依次编号为 `t0`、`t1` 等。每个目标都必须填写 `hp` 和 `resist%`，并至少填写 `def` 和 `lvl` 中的一项。两项都填时，`def` 决定防御力，`lvl` 仍决定等级。
 
 ```nte
-target hp=10000000 lvl=80 resist%=0.2 psyche%=0.1;
+target hp=10000000 lvl=80 resist%=0.2 psyche%=0.1 mental%=0.3;
 target hp=5000000 def=800 resist%=0 boss=true
     break_gauge=15 max_break_gauge=30 broken_duration=3s discord_fraction%=0.1;
 ```
@@ -205,6 +216,7 @@ target hp=5000000 def=800 resist%=0 boss=true
 | `base_def` | `def` | 基础防御力，必须为非负整数，用于按基础防御力计算的效果。 |
 | `resist%` | 必填 | 通用抗性，以比例表示。 |
 | `anima%`、`chaos%`、`cosmos%`、`incantation%`、`lakshana%`、`psyche%` | `resist%` | 覆盖对应属性的通用抗性。 |
+| `mental%` | `resist%` | 对直接心灵伤害和常规黯星的抗性，独立于 `psyche%`。 |
 | `lvl` | `80` | 目标等级，取整数。按防御减免前的伤害计算受击时，等级必须为正。 |
 | `original_atk` | 省略 | 初始攻击力，必须为非负整数。哈尼娅的黯星抽取效果用到该值时必填。 |
 | `boss` | `false` | 对检查首领身份的效果，假定该目标为首领。 |
@@ -336,6 +348,7 @@ sakiri attack[target=t1]:2;
 | 哈尼娅 | `attack[hold=200ms]` 会使用超异科魔法炮。更短的长按按点按处理。 |
 | Exe | 在普攻的长按窗口中执行 `attack[hold=50ms]` 可触发纵深侵入。 |
 | 哈索尔 | `attack[hold=1.5s,launchable=false,landing=3s,height_bonus%=0.5]` 选择下落路线。须显式配置体力。 |
+| 妮夏 | 「逸散思绪」达到 100 点时，`skill:4` 会进入「超共感」状态并打出「显现惧形」的全部三段攻击。若仍有「凝实情感」，可用 `attack[hold=200ms]` 发动「将军」。 |
 | 残虹 | `zankou attack[hold=200ms], skill;` 请求从现实形态强化入场。两种极轨终结均使用 `burst`。 |
 
 灵可的变轨技能可选择一名队友或 `"xiaozhen"`。默认选择第一名队友，单人时选择小贞。极轨终结默认按队伍顺序选择。可依次指定至多三名不同的队友，或使用 `sync=""` 跳过选择。
@@ -525,6 +538,7 @@ wait_until(5s);
 | 灵可 | `modulation` | `oversync`, `xiaozhen` | `oversync` |
 | 薄荷 | — | `riposte_guard`, `attendance`, `crit_damage` | `riposte_guard`, `attendance`, `crit_damage` |
 | 娜娜莉 | — | `aiming`, `authority`, `underboss` | `authority`, `underboss` |
+| 妮夏 | `scattered_thoughts`, `condensed_emotion`, `reforged_self`, `renewed_resolve` | `hyperempathy` | — |
 | 早雾 | — | `defeat_bonus`, `team_atk` | `defeat_bonus`, `team_atk` |
 | 真红 | `fading_reason`, `crimson_judgment`, `menacing_gaze` | `menacing_gaze`, `surging_crimson` | `surging_crimson` |
 | 翳 | — | `gnaw` | `gnaw` |

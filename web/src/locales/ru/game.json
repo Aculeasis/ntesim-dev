@@ -25,7 +25,8 @@
     "character:1076": "Шинку",
     "character:1057": "Аканэ Рин",
     "character:1090": "Элимс",
-    "character:1074": "Экзе"
+    "character:1074": "Экзе",
+    "character:1078": "Ница"
   },
   "abilities": {
     "GA_Adler_Melee": "Избавление",
@@ -87,7 +88,7 @@
     "GA_Hathor_QTE": "Выбор точки воздействия",
     "GA_Hathor_Skill": "Воздушное командование",
     "GA_Hathor_UltraSkill": "Быстрый скакун",
-    "GA_Jin_Melee": "Лунный стиль Мисти",
+    "GA_Jin_Melee": "Стиль туманной луны",
     "GA_Jin_QTE": "Авторитет лавочника",
     "GA_Jin_Skill": "Настоящее воспроизведение",
     "GA_Jin_UltraSkill": "Мировой прилив",
@@ -111,6 +112,14 @@
     "GA_Nanally_QTE": "Правосудие свыше",
     "GA_Nanally_Skill": "Техника воя Колуччи",
     "GA_Nanally_UltraSkill": "Ультимативная техника Колуччи",
+    "GA_Nitsa_Melee": "Блокировка",
+    "GA_Nitsa_Passive_1": "Вскрытый шах",
+    "GA_Nitsa_PerfectEvade": "Гамбит",
+    "GA_Nitsa_QTE": "Последний фрагмент",
+    "GA_Nitsa_Skill": "Сеять страх",
+    "GA_Nitsa_Super_Skill": "Воплощение ужаса",
+    "GA_Nitsa_Super_Skill_Into": "Гиперэмпатия",
+    "GA_Nitsa_UltraSkill": "Раскрытое альтер эго",
     "GA_Oneiroi_Melee": "Сотрудничество",
     "GA_Oneiroi_QTE": "Бах!",
     "GA_Oneiroi_Skill": "Непрерывность будущего «я»",
@@ -177,6 +186,7 @@
     "weapon:fork_mamen": "Созерцательная кошка",
     "weapon:fork_mofeikesi": "Большой квест хорошего мальчика",
     "weapon:fork_moon": "Звёздная вуаль",
+    "weapon:fork_nitsa": "e8=Q#",
     "weapon:fork_nonos": "Первый шаг к успеху",
     "weapon:fork_oulaquantao": "Ора-ора!",
     "weapon:fork_prism": "Обратная сторона Луны",
@@ -189,7 +199,7 @@
     "weapon:fork_worldrain": "Дождь, сотрясший мир",
     "weapon:fork_wuhuakuang": "Забытое",
     "weapon:fork_wushoutieyu": "Бушующее пламя",
-    "weapon:fork_yaodao": "Обнаженный клинок",
+    "weapon:fork_yaodao": "Обнажённый клинок",
     "weapon:fork_yuren": "Зонтик"
   },
   "sets": {

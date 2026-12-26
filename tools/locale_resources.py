@@ -9,7 +9,7 @@ from content_boundary import closing, production_tokens
 
 
 CHARACTERS = Path("crates/content/src/characters")
-HOOKS = {"resources", "fractional_resources"}
+HOOKS = {"resources", "fractional_resources", "exact_resource"}
 
 
 def literal(token):
@@ -31,14 +31,58 @@ def counter_ids(body):
                 yield literal(item)
 
 
+def pair_ids(body, start):
+    if body[start] != "[":
+        raise ValueError("expected an array of resource pairs")
+    j = start + 1
+    while body[j] != "]":
+        if body[j] != "(":
+            raise ValueError("expected a (resource ID, pool) pair")
+        yield literal(body[j + 1])
+        j = closing(body, j) + 1
+        if body[j] == ",":
+            j += 1
+
+
+def exact_id(body):
+    # Some(("id", pool)) or .map(|pool| ("id", pool))
+    for i, token in enumerate(body):
+        if token != "(" or body[i + 2:i + 3] != [","]:
+            continue
+        direct = body[i - 2:i] == ["Some", "("]
+        mapped = body[i - 5:i - 2] == ["map", "(", "|"] and body[i - 1] == "|"
+        if (direct or mapped) and closing(body, i) == len(body) - 2:
+            return literal(body[i + 1])
+    raise ValueError("expected an exact resource pair")
+
+
 def pool_ids(body):
     """Only take keys in summary map constructors and writes, never arbitrary IDs."""
     returned = {body[i + 2] for i in range(len(body) - 3)
                 if body[i:i + 2] == ["Ok", "("] and body[i + 3] == ")"}
     if body and body[-1].isidentifier():
         returned.add(body[-1])
+    if "out" in body:
+        returned.add("out")
+    loop_writes = set()
     for i, token in enumerate(body):
+        if token in ("write_resources", "write_exact_resource"):
+            if body[i + 1:i + 4] != ["(", "out", ","]:
+                continue
+            if token == "write_resources":
+                yield from pair_ids(body, i + 4)
+            else:
+                yield literal(body[i + 4])
+        # Chiz updates the output map in a loop over optional pools.
+        if token == "for" and body[i + 1] == "(" and body[i + 5:i + 8] == [")", "in", "["]:
+            block = closing(body, i + 7) + 1
+            for j in range(block, closing(body, block)):
+                if body[j:j + 5] == ["out", ".", "insert", "(", body[i + 2]]:
+                    yield from pair_ids(body, i + 7)
+                    loop_writes.add(j + 2)
         if token in ("insert", "entry") and body[i - 1] == "." and body[i + 1] == "(":
+            if i in loop_writes:
+                continue
             if returned and body[i - 2] not in returned:
                 continue
             yield literal(body[i + 2])
@@ -49,14 +93,7 @@ def pool_ids(body):
             start -= 2
         if returned and start >= 2 and body[start - 1] == "=" and body[start - 2] not in returned:
             continue
-        j = i + 3
-        while body[j] != "]":
-            if body[j] != "(":
-                raise ValueError("expected a (resource ID, pool) pair")
-            yield literal(body[j + 1])
-            j = closing(body, j) + 1
-            if body[j] == ",":
-                j += 1
+        yield from pair_ids(body, i + 2)
 
 
 def blocks(tokens):
@@ -122,6 +159,9 @@ def inventory(sources):
                     if not keys:
                         raise ValueError("no inspection counters found")
                     counters = True
+                elif name == "exact_resource":
+                    keys = {exact_id(body)}
+                    pools = True
                 else:
                     if "".join(body) in ("Default::default()", "Ok(Default::default())"):
                         continue
