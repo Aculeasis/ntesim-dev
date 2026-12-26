@@ -323,6 +323,44 @@ fn adler_skill_train_keeps_unexpired_ticks_pending_at_a_short_horizon() {
 }
 
 #[test]
+fn adler_burst_preserves_a_launched_skill_and_its_periodic_damage() {
+    // The trigger actor starts between Blessing and the initial Skill2 hit.
+    for (delay, launched) in [(580, false), (630, true), (720, true)] {
+        let result = super::support::run_completed_source(&format!(
+            "options duration=20;
+            adler char lvl=80/80 awakening=6 talent=8 start_energy=120;
+            target hp=1000000000 def=1080 resist%=0.2; active adler;
+            adler skill; adler burst[after={delay}ms]; while 1 {{ adler attack:5; }}"
+        ));
+        let report = &result.report;
+        let timing = json!({ "timer_pauses": report.timer_pauses });
+        let contacts = |effect: &str| {
+            report
+                .hit_receipts
+                .iter()
+                .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == effect)
+                .map(|hit| {
+                    assert_eq!(hit.command_index, Some(0));
+                    super::support::world_time_at(&timing, hit.time_us)
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(contacts("GE_Player_Adler_Skill3_Damage"), [84_078, 333_907]);
+        let arrival = launched.then_some(SKILL_ARRIVAL_US);
+        assert_eq!(
+            contacts("GE_Player_Adler_Skill2_Damage"),
+            arrival.as_slice()
+        );
+        let ticks = arrival
+            .into_iter()
+            .flat_map(|at| (1..=10).map(move |i| at + i * 990_000))
+            .collect::<Vec<_>>();
+        assert_eq!(contacts("GE_Player_Adler_Skill_Damage"), ticks);
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn adler_skill_train_matches_native_def_coordinates_and_horizon() {
     for (level, awakening, initial_milli, tick_rate) in [
         (

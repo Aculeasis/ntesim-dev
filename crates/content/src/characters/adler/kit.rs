@@ -37,6 +37,16 @@ impl ActionPolicy for Kit {
     ) -> Option<u64> {
         super::timing::continuation(request, actor, ability)
     }
+    fn producer_release(&self, actor: &ActorRuntime) -> Option<u64> {
+        use super::timing::{SKILL_LAUNCH, SKILL_RECOVERY};
+
+        // Skill.2 requests both the initial hit and its DoT before the spawn
+        // delay. Follow the projected Skill clock through any pauses.
+        actor.redirect_cast?;
+        actor
+            .locked_until_us
+            .checked_sub(SKILL_RECOVERY - SKILL_LAUNCH)
+    }
     fn primary_packet(&self, ability: &str) -> Option<&'static str> {
         super::primary_packet(ability)
     }
