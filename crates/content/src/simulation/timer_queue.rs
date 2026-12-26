@@ -528,8 +528,8 @@ impl EventQueue {
         )
     }
 
-    /// Outstanding montage work on this exact cast clock. Detached world,
-    /// object, continuing and playback domains never extend an input gate.
+    /// Outstanding montage work on this exact cast clock, including a Skill
+    /// that still owns recovery on return. Detached work cannot extend a gate.
     pub(crate) fn cast_deadline(&self, domain: ClockDomain, completion: u64) -> Option<u64> {
         let queue = self.domains.iter().find(|queue| queue.domain == domain)?;
         queue

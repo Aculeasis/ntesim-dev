@@ -63,6 +63,30 @@ fn sakiri_return_uses_the_continuing_skill_or_admitted_support_gate() {
 }
 
 #[test]
+fn sakiri_exact_burst_after_return_can_interrupt_the_remaining_skill() {
+    let result = run_live_sakiri(
+        "options stop=victory crit=fixed swap_delay=200ms;
+        sakiri char lvl=80/80 awakening=0 talent=8 start_energy=120;
+        elyms char lvl=80/80 awakening=0 talent=8;
+        target lvl=80 hp=100000000 resist%=0.2; active sakiri;
+        sakiri skill; elyms swap; elyms skill; delay(750ms); sakiri swap;
+        sakiri burst[after=60ms];",
+    );
+    assert_eq!(result.request.actions[4].timestamp_us(), 1_210_000);
+    assert_eq!(
+        result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|hit| hit.command_index == Some(0))
+            .map(|hit| hit.time_us)
+            .collect::<Vec<_>>(),
+        [464_215]
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn sakiri_live_qte_contact_settles_before_its_independent_switch_gate() {
     let result = run_live_sakiri(
         "options stop=victory crit=fixed;

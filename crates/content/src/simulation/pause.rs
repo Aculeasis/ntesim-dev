@@ -37,9 +37,8 @@ pub(crate) fn leave_field(
     continuing: bool,
 ) -> Result<(), String> {
     let runtime = &mut state.actors[actor];
-    runtime.interruptible_cast = false;
     if continuing {
-        // A second departure can still belong to the same cast.
+        // On return the owner can still interrupt this Skill or leave again.
         let context = runtime
             .action_clock
             .and_then(ClockDomain::live_action_context)
@@ -58,6 +57,7 @@ pub(crate) fn leave_field(
             queue.bind_action(continuing);
         }
     } else {
+        runtime.interruptible_cast = false;
         runtime.redirect_cast = None;
         runtime.last_action_start_us = state.current_time_us;
     }
