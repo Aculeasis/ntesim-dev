@@ -168,6 +168,14 @@ pub(crate) fn crit_rate_bonus(
     ExactFraction::new(0, 1)
 }
 
+impl State {
+    pub(super) fn preparing_dream(&self) -> bool {
+        self.native_dream
+            .as_ref()
+            .is_some_and(|dream| dream.pending)
+    }
+}
+
 impl crate::characters::OwnerState for State {
     fn reset_chain_effects(&mut self) {
         self.riposte_ready = false;
@@ -208,7 +216,7 @@ impl crate::characters::OwnerState for State {
         if object {
             future(&mut self.dream_end_us, from, delta)?;
         }
-        if object && self.dream_active && self.dream_release_us <= from {
+        if object && self.dream_active && !self.preparing_dream() {
             anchor(&mut self.dream_release_us, delta)?;
         }
         Ok(())
@@ -227,7 +235,9 @@ impl crate::characters::OwnerState for State {
     }
 
     fn before_action_pause(&mut self, start: u64, duration: u64) -> Result<(), String> {
-        if self.dream_active {
+        // After release the object clock has already shifted the anchor.
+        // A long cinematic can move that anchor past the start of this step.
+        if self.preparing_dream() {
             crate::simulation::timer_state::shift_runtime_deadline(
                 &mut self.dream_release_us,
                 start,

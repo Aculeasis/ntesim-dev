@@ -44,6 +44,49 @@ fn heals(report: &Value, kind: &str) -> Vec<u64> {
 }
 
 #[test]
+fn iroi_clock_projects_a_released_dream_once_across_another_burst() {
+    let result = crate::simulation::tests::support::run_completed_source(
+        "options stop=victory swap_delay=200ms;
+         iroi char lvl=80/80 awakening=1 talent=8;
+         zero char lvl=80/80 awakening=6 talent=8;
+         target hp=1000000000 lvl=80 resist%=0.2 boss=true; active iroi;
+         iroi burst; zero burst;
+         if .iroi.res.moon != 8*.iroi.mods.dream {let assertion_failure=1/0;}
+         wait(14);",
+    );
+    let report = serde_json::to_value(&result.report).unwrap();
+    // The 200 ms swap uses 0.2 s of Dream. Zero's cinematic uses none.
+    let release = result.report.timer_pauses.as_ref().unwrap()[1].end_absolute_us;
+    let expected: Vec<_> = (0..12).map(|i| release + 800_000 + i * 1_000_000).collect();
+    assert_eq!(hits(&report, PULSE), expected);
+    crate::simulation::tests::assert_native_replay(&result);
+}
+
+#[test]
+fn iroi_clock_dream_spends_lifetime_but_pauses_pulses_during_time_stop() {
+    // At full Moon, 12.5 s of Dream minus 9.65146 s of active stop leaves
+    // room for two pulses. The first can occur before or after World's Tide.
+    for (opener, first) in [("", 16_839_540), ("sakiri attack, skill;", 5_004_747)] {
+        let result = crate::simulation::tests::support::run_completed_source(&format!(
+            "options stop=victory swap_delay=200ms;
+             iroi char lvl=80/80 awakening=1 talent=8;
+             hotori char lvl=80/80 awakening=0 talent=8;
+             sakiri char lvl=80/80 awakening=[4] talent=8;
+             target hp=1000000000 lvl=80 resist%=0.2 boss=true; active iroi;
+             iroi burst; {opener} hotori burst;
+             while .hotori.time_stop.active {{ hotori attack; }} wait(4);"
+        ));
+        let report = serde_json::to_value(&result.report).unwrap();
+        assert_eq!(hits(&report, PULSE), [first, 17_839_540], "{opener}");
+        assert_eq!(
+            heals(&report, "iroi_dream_periodic_heal"),
+            [[first; 3], [17_839_540; 3]].concat()
+        );
+        crate::simulation::tests::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn iroi_clock_burst_hits_in_both_dreams_and_only_ivory_pulses_deal_damage() {
     for (moon, ivory, periodic, dummies) in [
         (Ratio::zero(), false, 0, 1),

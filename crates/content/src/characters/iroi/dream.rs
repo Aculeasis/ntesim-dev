@@ -154,7 +154,7 @@ pub(crate) fn on_tick(
     tick_index: u64,
     coordinate: u32,
 ) -> Result<(), String> {
-    let (is_ivory, release_us, end_us) = {
+    let (is_ivory, end_us) = {
         let source = &ctx.state.actors[actor_index];
         if source.hp == 0 {
             return Ok(());
@@ -166,11 +166,7 @@ pub(crate) fn on_tick(
         {
             return Ok(());
         }
-        (
-            state.dream_is_ivory,
-            state.dream_release_us,
-            state.dream_end_us,
-        )
+        (state.dream_is_ivory, state.dream_end_us)
     };
 
     let native = ctx.state.actors[actor_index]
@@ -205,8 +201,13 @@ pub(crate) fn on_tick(
         }
     }
 
-    // Schedule next tick if next_tick_us < end_us
-    let next_tick_us = release_us + (tick_index + 1) * 1_000_000;
+    // Dream ages during active Time Stop, but its pulses wait for World time.
+    // Anchor each interval to delivery so a pause never creates overdue pulses.
+    let next_tick_us = ctx
+        .state
+        .current_time_us
+        .checked_add(1_000_000)
+        .ok_or("Iroi tick deadline overflow")?;
     if next_tick_us < end_us {
         crate::runtime_api::increment_sequence(ctx.sequence)?;
         ctx.queue.push(ScheduledGameEvent {

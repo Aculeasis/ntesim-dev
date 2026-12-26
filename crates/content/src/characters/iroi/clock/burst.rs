@@ -9,7 +9,7 @@ pub(crate) struct Dream {
     pub(crate) source: OwnedAction,
     pub(crate) healing: bool,
     pub(crate) damage: bool,
-    pending: bool,
+    pub(in crate::characters::iroi) pending: bool,
 }
 pub(super) fn begin(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let coordinate = super::super::skill::heal_coordinate(ctx, "Burst")?;
@@ -55,7 +55,7 @@ pub(super) fn project(
     release: u64,
 ) -> Result<(), String> {
     let state = actor.character.iroi_mut()?;
-    if !state.native_dream.as_ref().is_some_and(|d| d.pending) {
+    if !state.preparing_dream() {
         return Ok(());
     }
     let end = release
