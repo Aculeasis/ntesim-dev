@@ -329,6 +329,23 @@ for (const preset of SCRIPT_PRESETS) {
   checkStudioReplayValidation(preset.id, execution);
   reports++;
 }
+
+// Zankou breaks both gauges with one input. Each target gets Daffodill's repeat.
+{
+  const source = getPresetSource('zankou-break')
+    .replace('duration=120', 'duration=20')
+    .replace(/^target .+$/m, '$&\n$&');
+  const { compiled } = engine.compileSource(source);
+  const { request, report } = engine.runSourceSample({ compiled, seed: 42 });
+  const { events } = createReplay(request, report);
+  const breaks = events.filter((e) => e.hit?.actor_index === 1 && e.hit.break_contribution);
+  for (const target of [0, 1]) {
+    const pair = breaks.filter((e) => e.hit.target_index === target);
+    assert.equal(pair.length, 2);
+    assert.deepEqual(castHits(events, report, pair[1]), pair);
+  }
+}
+
 const { request } = compileNte(getPresetSource('s2'));
 const report = wasm.simulateGame(request);
 const offField = structuredClone(report);

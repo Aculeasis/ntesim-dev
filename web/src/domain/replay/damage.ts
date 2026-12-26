@@ -53,6 +53,8 @@ export function castHits(events: ReplayEvent[], report: ScenarioReport, selected
       other.cast_instance === hit.cast_instance &&
       other.autonomous_event_index === hit.autonomous_event_index &&
       other.switch_origin?.kind === hit.switch_origin?.kind &&
+      // Break generations are local to each target's gauge.
+      (!hit.break_contribution || other.target_index === hit.target_index) &&
       other.break_contribution?.generation === hit.break_contribution?.generation &&
       catalog[other.metadata_id].action.ability_id === ability,
   );
