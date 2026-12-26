@@ -41,6 +41,14 @@ impl<'a> NextAction<'a> {
         let params = followup.parameter_values(rotation, host, |name| {
             matches!(name, "hold" | "moving" | "stocks" | "back" | "approach")
         })?;
+        Self::from_parameters(actor, &followup.action.action, &params)
+    }
+
+    pub(super) fn from_parameters(
+        actor: &'a str,
+        name: &'a str,
+        params: &[(&str, super::Value)],
+    ) -> Option<Self> {
         let value = |key| {
             params
                 .iter()
@@ -70,7 +78,7 @@ impl<'a> NextAction<'a> {
         Some(Self {
             actor,
             approach,
-            name: &followup.action.action,
+            name,
             hold,
             direction,
         })
@@ -183,7 +191,7 @@ impl Trial<'_> {
         Ok(())
     }
 
-    fn next_input_deadline(
+    pub(super) fn next_input_deadline(
         &self,
         actor: usize,
         action: Option<NextAction<'_>>,

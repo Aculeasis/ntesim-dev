@@ -79,6 +79,50 @@ fn flatten_preserves_observations_guarded_late_choices_and_delays() {
 }
 
 #[test]
+fn flatten_keeps_an_observation_when_the_next_button_opens_after_completion() {
+    // Hotori N2 completes 52,003 us before its automatic Skill transition.
+    // With no input delay the first Skill needs a retry. With 100 ms it is legal.
+    for delay in [0, 100] {
+        let text = format!(
+            "options stop=victory strict=false input_delay={delay}ms;
+             hotori char lvl=80/80 awakening=[5] talent=8;
+             target hp=1000000000 lvl=80 resist%=0.2; active hotori;
+             hotori attack:2; let ready=.hotori.skill.ready;
+             if ready {{ hotori skill; }} wait(2);"
+        );
+        let flat = program(&text).flatten(42, false).unwrap();
+        assert!(flat.verification.success);
+        assert!(flat.source.contains("hotori skill;"));
+        assert!(!flat.source.contains("let ready"));
+    }
+}
+
+#[test]
+fn flatten_keeps_the_hold_when_burst_preempts_its_second_stage() {
+    for after in [300, 600] {
+        let text = format!(
+            "options stop=victory; const charge=0.2;
+             zankou char lvl=80/80 awakening=[] talent=8 start_energy=120;
+             target hp=1000000000 lvl=80 resist%=0.2;
+             target hp=1000000000 lvl=80 resist%=0.1; active zankou;
+             zankou attack[target=t1,hold=charge], burst[after={after}ms]; wait(5);"
+        );
+        let flat = program(&text).flatten(42, true).unwrap();
+        assert!(flat.verification.success);
+        assert!(
+            flat.source
+                .contains("zankou attack[target=t1,hold=200000us];")
+        );
+        assert_eq!(flat.source.matches("zankou attack").count(), 1);
+        assert!(
+            flat.compact(None)
+                .unwrap()
+                .contains("N[target=t1,hold=200ms]")
+        );
+    }
+}
+
+#[test]
 fn flatten_sums_waits_and_delays_in_exact_integral_units() {
     for (rotation, expected) in [
         ("repeat 71 {wait(100ms);}", "wait(7100ms);"),

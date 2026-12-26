@@ -1,9 +1,12 @@
 //! Opt-in concrete DSL export. No exporter state is kept by ordinary trials.
 use super::*;
 use crate::dsl::{ActionInvocation, Statement, StatementKind};
-use crate::simulation::{GameActorParryEvent, GameDashDirection};
+use crate::simulation::{GameActorParryEvent, GameDashDirection, GameHoldInput};
 use serde::Serialize;
-use std::{collections::BTreeMap, fmt::Write};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt::Write,
+};
 
 mod compact;
 mod setup;
@@ -36,10 +39,64 @@ const MAX_SOURCE_BYTES: usize = 4 * 1024 * 1024;
 
 struct Step {
     input: ConcreteInput,
+    observe_completion: bool,
     at_us: u64,
     press_us: Option<u64>,
     delay_us: u64,
     loc: SourceLocation,
+}
+
+// Export-only information that cannot be recovered from admitted commands.
+#[derive(Default)]
+struct CapturedInputs {
+    energy_thresholds: BTreeMap<usize, u64>,
+    holds: BTreeMap<usize, GameHoldInput>,
+    after_completion: BTreeSet<usize>,
+}
+
+impl CapturedInputs {
+    fn record(&mut self, trial: &Trial<'_>, occurrence: &Occurrence<'_>) -> Result<(), String> {
+        let index = occurrence.index;
+        if let Input::WaitForEnergy(value) = &occurrence.input {
+            self.energy_thresholds
+                .insert(index, value.number()?.to_safe_integer()?);
+        }
+        let Input::Action {
+            actor,
+            action,
+            params,
+        } = &occurrence.input
+        else {
+            return Ok(());
+        };
+        let Some(next) = windows::NextAction::from_parameters(actor, action, params) else {
+            return Ok(());
+        };
+        // An early exact press can cancel the second stage of a held Normal.
+        // The first stage carries no hold, but the original button still does.
+        if *action == "attack"
+            && let Some(hold) = next.hold
+        {
+            self.holds.insert(index, hold);
+        }
+        if params.iter().any(|(key, _)| *key == "after") {
+            return Ok(());
+        }
+        // Removing a variable or observation can expose an automatic follow-up
+        // *later* than ordinary completion. A positive delay cannot undo that.
+        let state = &trial.execution.state;
+        let owner = state.active_actor_index;
+        let now = state.current_time_us;
+        let full = crate::characters::source_choices::completion_deadline(
+            &state.actors[owner],
+            now,
+            trial.request.uses_source_timing(),
+        );
+        if full <= now && trial.next_input_deadline(owner, Some(next), full)? > now {
+            self.after_completion.insert(index);
+        }
+        Ok(())
+    }
 }
 
 enum ConcreteInput {
@@ -145,6 +202,7 @@ fn concrete_action(
     action: &str,
     index: usize,
     after_us: Option<u64>,
+    held_opener: Option<&GameHoldInput>,
 ) -> Result<ConcreteInput, String> {
     use Parameter::{Text, Time};
     let request = &execution.request;
@@ -155,7 +213,7 @@ fn concrete_action(
     if let Some(offset) = after_us {
         params.push(Time("after", offset));
     }
-    if let Some(hold) = request.hold_inputs.get(&index) {
+    if let Some(hold) = request.hold_inputs.get(&index).or(held_opener) {
         params.push(Time("hold", hold.duration_us));
         if hold.moving {
             params.push(Text("moving=true".into()));
@@ -229,7 +287,7 @@ fn concrete_action(
 fn plan(
     program: &PreparedSourceScenario,
     execution: &SourceScenarioReport,
-    energy_thresholds: &BTreeMap<usize, u64>,
+    captured: &CapturedInputs,
 ) -> Result<Vec<Step>, String> {
     let mut authored = BTreeMap::new();
     actions(&program.config.rotation, &mut authored);
@@ -237,9 +295,18 @@ fn plan(
     let mut pending_tail = false;
     for occurrence in &execution.occurrences {
         let loc = occurrence.loc.clone();
+        let mut observe_completion = captured.after_completion.contains(&occurrence.index)
+            && matches!(
+                steps.last(),
+                Some(Step {
+                    input: ConcreteInput::Action { .. },
+                    ..
+                })
+            );
         let mut push = |input, at_us, press_us| {
             steps.push(Step {
                 input,
+                observe_completion: std::mem::take(&mut observe_completion),
                 at_us,
                 press_us,
                 delay_us: 0,
@@ -274,6 +341,7 @@ fn plan(
                             "swap",
                             first,
                             occurrence.after_us,
+                            None,
                         )?,
                         time,
                         Some(time),
@@ -298,8 +366,7 @@ fn plan(
                     first
                 };
                 let time = execution.request.actions[first_press].timestamp_us();
-                // Several native stages of a held opener still belong to one
-                // public press. The final stage carries its concrete parameters.
+                // Several native stages of a held opener belong to one public press.
                 push(
                     concrete_action(
                         program,
@@ -312,6 +379,7 @@ fn plan(
                         } else {
                             None
                         },
+                        captured.holds.get(&occurrence.index),
                     )?,
                     time,
                     Some(time),
@@ -341,7 +409,8 @@ fn plan(
                 push(input, timestamp_us, None);
             }
             SourceOccurrenceKind::WaitForEnergy => {
-                let threshold = energy_thresholds
+                let threshold = captured
+                    .energy_thresholds
                     .get(&occurrence.index)
                     .copied()
                     .ok_or("Missing concrete energy threshold.")?;
@@ -390,6 +459,7 @@ fn plan(
             .ok_or("Missing pending input.")?;
         steps.push(Step {
             input: ConcreteInput::WaitUntil(execution.report.absolute_elapsed_us),
+            observe_completion: false,
             at_us: execution.report.absolute_elapsed_us,
             press_us: None,
             delay_us: 0,
@@ -412,6 +482,10 @@ fn render(setup: &str, steps: &[Step], timing_comments: bool) -> Result<String, 
                 step.at_us, step.loc.line, step.loc.column
             )
             .unwrap();
+        }
+        if step.observe_completion {
+            // Observe ordinary completion without adding a wait command.
+            text.push_str(".time;\n");
         }
         if step.delay_us != 0 {
             writeln!(text, "delay({});", duration(step.delay_us)).unwrap();
@@ -452,21 +526,14 @@ impl PreparedSourceScenario {
         if seed > crate::MAX_SAFE_INTEGER {
             return Err("Seed must be a nonnegative safe integer.".into());
         }
-        // Zero-time energy gates have no ordinary time context. Capture their
-        // evaluated thresholds here, not by adding recording to normal trials.
-        let mut energy_thresholds = BTreeMap::new();
+        let mut captured = CapturedInputs::default();
         let (trial, checkpoint) = self.execute_trial_with_hook(
             seed,
             None,
             Recording::Sample,
             &[],
             |_| Ok(false),
-            |_, occurrence| {
-                if let Input::WaitForEnergy(value) = &occurrence.input {
-                    energy_thresholds.insert(occurrence.index, value.number()?.to_safe_integer()?);
-                }
-                Ok(())
-            },
+            |trial, occurrence| captured.record(trial, occurrence),
         )?;
         let original = self.finish_sample(seed, trial, checkpoint)?.execution;
         if !original.report.invariants_passed {
@@ -500,7 +567,7 @@ impl PreparedSourceScenario {
                     .map(|statement| statement.loc.offset),
                 seed,
             )?;
-        let mut steps = plan(self, &original, &energy_thresholds)?;
+        let mut steps = plan(self, &original, &captured)?;
         let candidate = prepared(&render(&setup, &steps, timing_comments)?, self)?;
         let mut cursor = 0;
         candidate.execute_trial_with_hook(seed, None, Recording::Sample, &[], |_| Ok(false),
