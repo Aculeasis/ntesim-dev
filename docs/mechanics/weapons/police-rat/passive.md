@@ -6,7 +6,9 @@
 
 `weapons.police_rat_v3` applies the live base-ATK-scaled ATK ratio and uses the dummy's authored `boss=true` flag for the additive damage bonus.
 
-Explicit `haniel arc` by the living, active wearer starts the modeled 30 s summon and wearer cooldown. The model emits one Physical ATK hit each second from +1 s through +30 s, reads live wearer and target stats, and continues off field until wearer defeat. Pending owner hits cancel on defeat. A second admission at exact cooldown readiness keeps continuing resources and records a new generation and its own Arc command parent. The input receipt retains the resolved Arc ability under [ADR-0012](../../../decisions/0012-admitted-arc-input-identity.md).
+Explicit `haniel arc` by the living, active wearer starts the modeled 30 s summon and wearer cooldown. Officer Whisker attacks once per World second, including the final tick at +30 s in an uninterrupted cycle. Under the [shared clock policy](../../shared/clocks-and-action-timing.md), active Time Stop consumes summon lifetime and pauses attacks without catch-up.
+
+Each Physical ATK hit reads live wearer and target stats. Attacks continue off field until wearer defeat. Pending owner hits cancel on defeat. A second admission at exact cooldown readiness keeps continuing resources and records a new generation and its own Arc command parent. The input receipt retains the resolved Arc ability under [ADR-0012](../../../decisions/0012-admitted-arc-input-identity.md).
 
 Each modeled tick keeps the previous living dummy or selects the lowest living index. Every living dummy is in range. The train ends when no living dummy remains. A same-time defeat after selection can cancel delivery, with no second selection on that tick.
 

@@ -4,6 +4,44 @@ use crate::simulation::state::GameSimulatorState;
 use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 
+#[test]
+fn black_book_link_ages_during_time_stop() {
+    let result = support::run_completed_source(
+        "options strict=false duration=60 swap_delay=200ms;
+         nitsa char lvl=80/80 awakening=[] talent=8;
+         lacrimosa char lvl=80/80 awakening=[] talent=8 +params=[technique=tomato];
+         lacrimosa add weapon=fork_blackbook refine=1 lvl=80/80;
+         hotori char lvl=80/80 awakening=[5] talent=8;
+         target lvl=80 hp=1000000000 resist%=0.2 boss=true;
+         target lvl=80 hp=1000000000 resist%=0.2 boss=true;
+         active nitsa;
+         repeat 2 {
+           nitsa swap;
+           while !.lacrimosa.support.ready { nitsa attack; }
+           lacrimosa swap;
+         }
+         lacrimosa arc;
+         hotori burst; while .hotori.time_stop.active { hotori attack; }
+         lacrimosa attack; wait(11); lacrimosa attack; wait(.duration);",
+    );
+    let report = &result.report;
+    let hits: Vec<_> = report
+        .hit_receipts
+        .iter()
+        .filter(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == "GE_Player_Lacrimosa_Melee1_Damage"
+        })
+        .map(|hit| hit.non_crit_damage)
+        .collect();
+    assert_eq!(hits.len(), 4);
+    // The first Normal benefits on the linked dummy only. The second is
+    // past 20 s of summon lifetime but still within 20 s of World time.
+    assert_ne!(hits[0], hits[1]);
+    assert_eq!(hits[2], hits[3]);
+    assert_native_replay(&result);
+}
+
 fn t1_proc() -> GearProcConfig {
     GearProcConfig::BlackBookBreak {
         break_intensity_bonus: Ratio {

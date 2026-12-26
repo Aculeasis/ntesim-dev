@@ -210,6 +210,13 @@ pub(crate) fn initialize(ctx: &mut crate::runtime_api::CallbackContext<'_>) -> R
 }
 
 impl RuntimeState {
+    pub(crate) fn pause_object_timers(&mut self, from: u64, delta: u64) -> Result<(), String> {
+        use crate::simulation::timer_state::future;
+
+        future(&mut self.black_book.arc_active_until_us, from, delta)?;
+        future(&mut self.police_rat.arc_active_until_us, from, delta)
+    }
+
     pub(crate) fn pause_world_timers(&mut self, from: u64, delta: u64) -> Result<(), String> {
         use crate::simulation::timer_state::future;
 
@@ -225,9 +232,7 @@ impl RuntimeState {
         future(&mut self.whale.ready_at_us, from, delta)?;
         future(&mut self.bit_game.off_field_ready_at_us, from, delta)?;
         future(&mut self.bit_game.on_field_ready_at_us, from, delta)?;
-        future(&mut self.black_book.arc_active_until_us, from, delta)?;
         future(&mut self.black_book.unsealed_at_us, from, delta)?;
-        future(&mut self.police_rat.arc_active_until_us, from, delta)?;
         future(&mut self.rishi.field_until_us, from, delta)?;
         if let Some(deadline) = &mut self.bittercake.next_trigger_us {
             future(deadline, from, delta)?;

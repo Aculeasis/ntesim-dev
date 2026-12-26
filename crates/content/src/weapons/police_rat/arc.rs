@@ -87,7 +87,6 @@ pub(crate) fn activate(
         .checked_add(1)
         .ok_or("Officer Whisker generation overflow")?;
     let generation = actor.equipment.police_rat.generation;
-    let end_time_us = actor.equipment.police_rat.arc_active_until_us;
 
     ctx.trace.detail(|| GameEventReceipt {
         time_us: ctx.state.current_time_us,
@@ -105,28 +104,7 @@ pub(crate) fn activate(
         }),
     });
 
-    let first_tick_us = ctx
-        .state
-        .current_time_us
-        .checked_add(TICK_INTERVAL_US)
-        .ok_or("Officer Whisker tick overflow")?;
-    if first_tick_us <= end_time_us {
-        increment_sequence(ctx.sequence)?;
-        ctx.queue.push(ScheduledGameEvent {
-            time_us: first_tick_us,
-            priority: CausalPriority::BuffTickOrExpiry,
-            seq: *ctx.sequence,
-            data: GameEventData::Content(crate::callbacks::ContentEvent::PoliceRatWhiskerTick {
-                actor_index,
-                target_index: 0,
-                generation,
-                end_time_us,
-                interval_us: TICK_INTERVAL_US,
-                damage_ratio: parameters.damage_ratio,
-            }),
-        });
-    }
-    Ok(())
+    schedule_tick(ctx, actor_index, 0, generation, parameters.damage_ratio)
 }
 
 pub(crate) fn whisker_tick(
@@ -134,8 +112,6 @@ pub(crate) fn whisker_tick(
     actor_index: usize,
     target_index: usize,
     generation: u64,
-    end_time_us: u64,
-    interval_us: u64,
     damage_ratio: Ratio,
 ) -> Result<(), String> {
     if ctx.state.actors[actor_index].hp == 0 {
@@ -145,6 +121,7 @@ pub(crate) fn whisker_tick(
     if summon.generation != generation || summon.arc_active_until_us == 0 {
         return Ok(());
     }
+    let end_time_us = summon.arc_active_until_us;
     if ctx.state.current_time_us > end_time_us {
         return Ok(());
     }
@@ -189,10 +166,24 @@ pub(crate) fn whisker_tick(
         },
     });
 
+    schedule_tick(ctx, actor_index, target_index, generation, damage_ratio)
+}
+
+fn schedule_tick(
+    ctx: &mut CallbackContext<'_>,
+    actor_index: usize,
+    target_index: usize,
+    generation: u64,
+    damage_ratio: Ratio,
+) -> Result<(), String> {
+    let end_time_us = ctx.state.actors[actor_index]
+        .equipment
+        .police_rat
+        .arc_active_until_us;
     let next_tick_us = ctx
         .state
         .current_time_us
-        .checked_add(interval_us)
+        .checked_add(TICK_INTERVAL_US)
         .ok_or("Officer Whisker next tick overflow")?;
     if next_tick_us <= end_time_us {
         increment_sequence(ctx.sequence)?;
@@ -204,8 +195,6 @@ pub(crate) fn whisker_tick(
                 actor_index,
                 target_index,
                 generation,
-                end_time_us,
-                interval_us,
                 damage_ratio,
             }),
         });

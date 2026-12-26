@@ -127,28 +127,26 @@ pub(super) fn apply_gear_callback(
             actor_index,
             target_index,
             generation,
-            end_time_us,
-            interval_us,
             damage_ratio,
         } => crate::weapons::police_rat::arc::whisker_tick(
             ctx,
             actor_index,
             target_index,
             generation,
-            end_time_us,
-            interval_us,
             damage_ratio,
         ),
         ContentEvent::BlackBookDesignateTick {
             actor_index,
             generation,
-            end_time_us,
             interval_us,
         } => crate::weapons::black_book::arc::designate_tick(
             ctx,
             actor_index,
             generation,
-            end_time_us,
+            ctx.state.actors[actor_index]
+                .equipment
+                .black_book
+                .arc_active_until_us,
             interval_us,
         ),
         ContentEvent::BlackBookArcStartupComplete {

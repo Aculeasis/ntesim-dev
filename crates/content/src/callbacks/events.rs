@@ -263,14 +263,11 @@ pub(crate) enum ContentEvent {
         actor_index: usize,
         target_index: usize,
         generation: u64,
-        end_time_us: u64,
-        interval_us: u64,
         damage_ratio: Ratio,
     },
     BlackBookDesignateTick {
         actor_index: usize,
         generation: u64,
-        end_time_us: u64,
         interval_us: u64,
     },
     BlackBookArcStartupComplete {

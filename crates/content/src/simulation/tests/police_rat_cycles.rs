@@ -1,6 +1,33 @@
 use super::*;
 use serde_json::{Value, json};
 
+#[test]
+fn officer_whisker_ages_during_time_stop_without_attacking_or_catching_up() {
+    for (rotation, attacks) in [
+        ("haniel burst;", 30),
+        (
+            "hotori burst; while .hotori.time_stop.active { hotori attack; }",
+            20,
+        ),
+    ] {
+        let result = support::run_completed_source(&format!(
+            "options strict=false duration=40 swap_delay=200ms;
+             haniel char lvl=80/80 awakening=[] talent=8;
+             haniel add weapon=fork_policerat refine=1 lvl=80/80;
+             hotori char lvl=80/80 awakening=[5] talent=8;
+             target lvl=80 hp=1000000000 resist%=0.2 boss=true;
+             active haniel; haniel arc; {rotation} wait(.duration);"
+        ));
+        let report = &result.report;
+        let hits = report.hit_receipts.iter().filter(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == crate::weapons::police_rat::arc::DAMAGE_EFFECT_ID
+        });
+        assert_eq!(hits.count(), attacks, "{rotation}");
+        assert_native_replay(&result);
+    }
+}
+
 fn request(tier: u32) -> GameScenarioRequest {
     let source = include_str!("../../../../../examples/officer-whisker-cycles.nte")
         .replace("refine=1", &format!("refine={tier}"));

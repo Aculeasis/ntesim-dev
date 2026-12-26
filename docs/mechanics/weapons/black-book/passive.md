@@ -8,13 +8,13 @@
 
 **Startup.** The model starts the half-open 20-second summon window after the 0.2-second startup and uses its end as the charging boundary. During Daffodil's charged Support or Phantom Step the model uses the owner's switch lock as a fallback for book activation. Observed activations overlap entry, but the exact opening is uncertain. Startup gates further player actions while an earned [Phantom Step](../../characters/daffodil/action-damage.md#executable-phantom-step-and-qualified-support-parry) can still begin. An explicit startup interruption releases the book lock, preserves any independent recovery and the unlock, and applies the cancel cooldown. Wearer defeat during startup prevents the summon.
 
-**Linked target.** The model treats dummies as in range, starts with the lowest living index, and checks designation on each five-second tick. A living designated target stays linked. A defeated target is replaced at the next tick. The wearer's Chaos hits against the linked dummy gain the refinement bonus.
+**Linked target.** The model treats dummies as in range, starts with the lowest living index, and checks designation every five World seconds. A living designated target stays linked. A defeated target is replaced at the next tick. The wearer's Chaos hits against the linked dummy gain the refinement bonus. Under the [shared clock policy](../../shared/clocks-and-action-timing.md), active Time Stop pauses the checks while the summon ages. The link ends and charging can resume when the summon expires.
 
 **Break follow-up.** Each delivered Break HP contribution on the linked dummy queues one Chaos packet from the wearer after 0.5 s. The packet keeps the original target and Arc command. It samples live ATK and ordinary Chaos damage zones at delivery, including the link bonus only while the link is active. The model permits off-field follow-ups and skips delivery if the wearer or target has died.
 
 ## Open questions
 
-Native activation-effect timing relative to avatar spawn remains unverified.
+Native activation-effect timing relative to avatar spawn remains unverified. The model uses a single summon deadline for the link and charging boundary. Whether the native 20-second Used buff and 20.5-second avatar age together in Time Stop is unknown.
 
 Native target priority, simultaneous link count and first designation time remain open. The simulator keeps the existing Arc packet clock and one pending hit per Break contribution. Native clock behavior, coalescing of overlapping latent calls, cancellation on link expiry and damage capture timing remain unverified.
 

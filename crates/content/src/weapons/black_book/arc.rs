@@ -265,24 +265,13 @@ pub(crate) fn startup_complete(
         }),
     });
 
-    let first_tick_us = start_us
-        .checked_add(parameters.designate_interval_us)
-        .ok_or("Black Tome designate tick overflow")?;
-    if first_tick_us < end_time_us && first_tick_us <= ctx.request.absolute_limit_us {
-        increment_sequence(ctx.sequence)?;
-        ctx.queue.push(ScheduledGameEvent {
-            time_us: first_tick_us,
-            priority: CausalPriority::BuffTickOrExpiry,
-            seq: *ctx.sequence,
-            data: GameEventData::Content(crate::callbacks::ContentEvent::BlackBookDesignateTick {
-                actor_index,
-                generation,
-                end_time_us,
-                interval_us: parameters.designate_interval_us,
-            }),
-        });
-    }
-    Ok(())
+    schedule_designation(
+        ctx,
+        actor_index,
+        generation,
+        end_time_us,
+        parameters.designate_interval_us,
+    )
 }
 
 pub(crate) fn interrupt_startup(
@@ -357,23 +346,12 @@ pub(crate) fn designate_tick(
     if ctx.state.actors[actor_index].hp == 0 {
         return Ok(());
     }
-    if ctx.state.actors[actor_index]
-        .equipment
-        .black_book
-        .generation
-        != generation
-    {
-        return Ok(());
-    }
-    if ctx.state.current_time_us >= end_time_us {
+    let summon = &ctx.state.actors[actor_index].equipment.black_book;
+    if summon.generation != generation || ctx.state.current_time_us >= end_time_us {
         return Ok(());
     }
 
-    let current_designated = ctx.state.actors[actor_index]
-        .equipment
-        .black_book
-        .designated_target;
-    let new_designated = match current_designated {
+    let new_designated = match summon.designated_target {
         Some(idx) if idx < ctx.state.targets.len() && ctx.state.targets[idx].hp_current > 0 => {
             Some(idx)
         }
@@ -384,6 +362,16 @@ pub(crate) fn designate_tick(
         .black_book
         .designated_target = new_designated;
 
+    schedule_designation(ctx, actor_index, generation, end_time_us, interval_us)
+}
+
+fn schedule_designation(
+    ctx: &mut CallbackContext<'_>,
+    actor_index: usize,
+    generation: u64,
+    end_time_us: u64,
+    interval_us: u64,
+) -> Result<(), String> {
     let next_tick_us = ctx
         .state
         .current_time_us
@@ -398,7 +386,6 @@ pub(crate) fn designate_tick(
             data: GameEventData::Content(crate::callbacks::ContentEvent::BlackBookDesignateTick {
                 actor_index,
                 generation,
-                end_time_us,
                 interval_us,
             }),
         });

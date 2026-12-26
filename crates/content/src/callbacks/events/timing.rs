@@ -159,8 +159,6 @@ impl ContentEvent {
         };
         match self {
             Self::JiuyuanPactTick { planted_us, .. } => shift(planted_us),
-            Self::PoliceRatWhiskerTick { end_time_us, .. }
-            | Self::BlackBookDesignateTick { end_time_us, .. } => shift(end_time_us),
             Self::Haniel(event) => event.project_pause(shift),
             Self::BlackBookArcStartupComplete {
                 cooldown_until_us, ..

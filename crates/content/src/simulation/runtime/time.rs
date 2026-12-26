@@ -90,6 +90,9 @@ impl PreparedExecution {
                 crate::simulation::timer_state::shift_runtime_deadline(deadline, from_us, delta)
             };
             actor.equipment.pause_world_timers(from_us, delta)?;
+            if object_paused {
+                actor.equipment.pause_object_timers(from_us, delta)?;
+            }
             for shield in &mut actor.shields {
                 shift(&mut shield.expires_at_us)?;
             }
