@@ -134,29 +134,42 @@ fn source_iroi_daydream_falls_back_to_normal1_when_moon_insufficient() {
 }
 
 #[test]
-fn source_iroi_lucid_dream_stage4_spends_10_moon_and_fires_lucid_shots() {
-    let script = source("iroi attack:4; iroi attack[hold=1.5s]; wait(4);");
-    let script = script.replace("start_energy=0;", "start_energy=0 start_moon=30;");
-    let result = run(&script);
-    completed(&result);
-
-    let receipts = &result.report.hit_receipts;
-    let lucid_hits = receipts
-        .iter()
-        .filter(|h| {
-            result
-                .report
-                .hit_metadata(h)
-                .unwrap()
-                .packet
-                .damage_effect_id
-                == "GE_Player_Oneiroi_Branch5_Damage"
-        })
-        .count();
-    assert!(
-        lucid_hits > 1,
-        "expected multiple lucid shots, got {lucid_hits}"
-    );
+fn source_iroi_lucid_dream_stops_at_release_after_contact_pauses() {
+    // Five hits delay the sixth launch from 1,498,395 to 1,646,895 µs.
+    for (hold, count, last) in [
+        ("1.5s", 5, 1_453_249),
+        ("1646895us", 6, 1_646_895),
+        ("8s", 35, 7_342_974),
+    ] {
+        let script = source(&format!(
+            "iroi attack:4; iroi attack[hold={hold}]; iroi skill;"
+        ))
+        .replace("start_energy=0;", "start_energy=0 start_moon=30;");
+        let result = run(&script);
+        completed(&result);
+        let actions = &result.request.actions;
+        let press = actions[4].timestamp_us();
+        let shots = result
+            .report
+            .hit_receipts
+            .iter()
+            .filter(|h| {
+                result
+                    .report
+                    .hit_metadata(h)
+                    .unwrap()
+                    .packet
+                    .damage_effect_id
+                    == "GE_Player_Oneiroi_Branch5_Damage"
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(shots.len(), count, "{hold}");
+        assert_eq!(shots[count - 1].time_us - press, last);
+        assert_eq!(
+            actions[5].timestamp_us() - press,
+            7_104_511 + count as u64 * 29_700
+        );
+    }
 }
 
 #[test]

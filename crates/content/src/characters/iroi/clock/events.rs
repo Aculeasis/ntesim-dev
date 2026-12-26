@@ -70,6 +70,13 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), S
                     Ok(())
                 }
                 Notify::LucidShot(_) => {
+                    // Contact pauses delay the launch, but the player still releases on time.
+                    if let Kind::LucidDream { hold_us } = action.kind
+                        && hold_us > 0
+                        && now.saturating_sub(action.start) > hold_us
+                    {
+                        return Ok(());
+                    }
                     let effect = super::super::branch::BRANCH5;
                     let target = ctx.request.aim_target(action.command);
                     let group = action.source.with_cast(ctx, action.owner, target, |cast| {
