@@ -136,6 +136,11 @@ pub(crate) fn stop(actor: &mut ActorRuntime, queue: &mut BinaryHeap) -> Result<(
     }
     Ok(())
 }
+fn interrupted_skill_deadline(now: u64) -> Result<u64, String> {
+    now.checked_add(3_000_000)
+        .ok_or_else(|| "Fadia interrupted Skill cooldown overflow".into())
+}
+
 pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     if ctx.packet_metadata.map(|p| p.damage_effect_id.as_str())
         != super::primary_packet(ctx.ability_id)
@@ -146,6 +151,21 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             ))
     {
         return Err("Fadia clock requires a canonical primary packet".into());
+    }
+    if ctx.ability_id == "GA_Fadia_UltraSkill"
+        && let Some(clock) = &ctx.actor.character.fadia_mut()?.clock
+        && let Some(action) = &clock.active
+        && action.skill
+        && ctx.time_us
+            < clock
+                .lag
+                .resolve_real_deadline(action.owner, action.start, Boundary::SkillCooldown.offset())
+                .map_err(|e| format!("Fadia cooldown marker: {e}"))?
+    {
+        ctx.actor.ability_cooldowns.insert(
+            "GA_Fadia_Skill".into(),
+            interrupted_skill_deadline(ctx.time_us)?,
+        );
     }
     stop(ctx.actor, ctx.queue)?;
     let profile::Plan {
@@ -398,11 +418,9 @@ pub(crate) fn interrupt(
     if command.is_some() {
         stop(actor, ctx.queue)?;
         if interrupted_skill && cooldown_before.is_none_or(|until| until <= now) {
-            actor.ability_cooldowns.insert(
-                "GA_Fadia_Skill".into(),
-                now.checked_add(3000000)
-                    .ok_or("Fadia interrupted Skill cooldown overflow")?,
-            );
+            actor
+                .ability_cooldowns
+                .insert("GA_Fadia_Skill".into(), interrupted_skill_deadline(now)?);
         }
         actor.locked_until_us = now;
         let state = actor.character.fadia_mut()?;

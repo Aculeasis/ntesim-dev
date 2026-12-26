@@ -770,6 +770,36 @@ fn exact_press_replaces_latency_and_clips_only_unreached_contacts() {
 }
 
 #[test]
+fn chaos_early_burst_selects_the_cut_cooldown_until_doubtmark_commits() {
+    for (ms, ready) in [(150, 3_150_000), (220, 15_220_000), (250, 15_243_640)] {
+        assert_skill_reuse_after_burst("chaos", ms, ready + 4_802_493);
+    }
+}
+
+#[test]
+fn fadia_early_burst_starts_the_short_cooldown_only_before_existence_commits() {
+    for (ms, ready) in [(150, 3_150_000), (250, 16_198_376)] {
+        assert_skill_reuse_after_burst("fadia", ms, ready + 4_417_366);
+    }
+}
+
+fn assert_skill_reuse_after_burst(owner: &str, ms: u64, expected_us: u64) {
+    let result = run(&format!(
+        "options stop=victory;
+        {owner} char lvl=80/80 awakening=[] talent=8;
+        target hp=1000000000 lvl=80 resist%=0.2; active {owner};
+        {owner} skill, burst[after={ms}ms];
+        wait(.{owner}.skill.cd); {owner} skill;"
+    ));
+    completed(&result);
+    assert_eq!(result.request.actions[1].timestamp_us(), ms * 1_000);
+    assert_eq!(
+        result.request.actions.last().unwrap().timestamp_us(),
+        expected_us
+    );
+}
+
+#[test]
 fn early_ultimate_interrupts_only_its_own_cast_and_keeps_cost_checks() {
     for (owner, action) in [
         ("zero", "attack"),

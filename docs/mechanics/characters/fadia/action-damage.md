@@ -23,7 +23,7 @@ Energy and Esper Cycle accrue once per connected packet with positive HP loss. B
 | Five Lilith follow-ups | 13 |
 | Destructive Experience | per transfer |
 
-Ultimate costs 120 Energy and starts a 20 s cooldown at commitment. Existence starts a 16 s cooldown at its montage notify (0.198376 s). An explicit interruption before that notify starts a 3 s cooldown. Support uses the shared qualifying switch at 100 Esper Cycle. Skill's `Cau_Fadia039SkillAddCharge` reads `FadiaESkillAddEnergy = 0` for its separate Cycle callback.
+Ultimate costs 120 Energy and starts a 20 s cooldown at commitment. Existence starts a 16 s cooldown at its montage notify (0.198376 s). An explicit interruption before that notify, including [an early Ultimate](../../shared/action-timing.md#protection-and-deliberate-interruption), starts a 3 s cooldown. Support uses the shared qualifying switch at 100 Esper Cycle. Skill's `Cau_Fadia039SkillAddCharge` reads `FadiaESkillAddEnergy = 0` for its separate Cycle callback.
 
 Existence scales from live MaxHP and deals Psyche damage. Ultimate and Lilith hits also use live MaxHP, but deal Mental damage, using Mental RES and bypassing DEF. They use ordinary critical hits and eligible damage bonuses. Plunge takes one explicit landing and a height bonus in [0, 1].
 

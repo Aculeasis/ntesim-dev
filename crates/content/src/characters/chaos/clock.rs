@@ -153,6 +153,16 @@ fn project(
     Ok(())
 }
 
+fn interrupted_skill_deadline(start: u64, now: u64) -> Result<u64, String> {
+    let cooldown = if now.saturating_sub(start) < 200_000 {
+        3_000_000
+    } else {
+        super::SKILL_COOLDOWN_US
+    };
+    now.checked_add(cooldown)
+        .ok_or_else(|| "Chaos interrupted Skill cooldown overflow".into())
+}
+
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let normal = ctx.ability_id == "GA_Chaos071_Melee";
     let burst = ctx.ability_id == "GA_Chaos071_UltraSkill";
@@ -189,6 +199,21 @@ pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         .take()
         .ok_or("Chaos ordinary clock not initialized")?;
     if let Some(previous) = clock.action.take() {
+        // The projected deadline includes the unplayed part of the Skill marker.
+        // Once the marker has fired, Burst must keep that cooldown start.
+        if burst
+            && matches!(previous.kind, Kind::Skill)
+            && ctx
+                .actor
+                .ability_cooldowns
+                .remaining_us("GA_Chaos071_Skill")
+                .is_some_and(|remaining| remaining > super::SKILL_COOLDOWN_US)
+        {
+            ctx.actor.ability_cooldowns.insert(
+                "GA_Chaos071_Skill".into(),
+                interrupted_skill_deadline(previous.start, ctx.time_us)?,
+            );
+        }
         ctx.queue.retain(|event| !belongs(event, &previous));
     }
     clock.tracker = crate::characters::clock::carry_active_windows(
@@ -338,14 +363,7 @@ pub(crate) fn interrupt(
         return Ok(receipt);
     }
     let cooldown = if matches!(action.kind, Kind::Skill) {
-        Some(
-            now.checked_add(if now.saturating_sub(action.start) < 200_000 {
-                3_000_000
-            } else {
-                15_000_000
-            })
-            .ok_or("Chaos interrupted Skill cooldown overflow")?,
-        )
+        Some(interrupted_skill_deadline(action.start, now)?)
     } else {
         None
     };
