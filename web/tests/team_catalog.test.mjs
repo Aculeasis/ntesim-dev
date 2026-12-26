@@ -173,7 +173,8 @@ for (const script of curated) {
           ? [3, 4, 5]
           : script.id === 'zankou-break' && character.slug === 'daffodil'
             ? [3, 5]
-            : script.id === 'zankou-break' && character.slug === 'zankou'
+            : (script.id === 'zankou-break' && character.slug === 'zankou') ||
+                (script.id === 'nitsa-hotori' && character.slug === 'hotori')
               ? [5]
               : null;
     if (special) assert.deepEqual(a.awakening, special);
@@ -189,6 +190,8 @@ assert.deepEqual(names('nanally-blossom'), ['hotori', 'jiuyuan', 'nanally', 'zer
 assert.deepEqual(names('zankou-insight'), ['daffodil', 'iroi', 'sakiri', 'zankou']);
 assert.deepEqual(names('shinku-elyms'), ['akane', 'elyms', 'iroi', 'shinku']);
 assert.deepEqual(names('exe-nova'), ['blackbird', 'exe', 'linko', 'sakiri']);
+assert.deepEqual(names('nitsa-nova'), ['blackbird', 'iroi', 'lacrimosa', 'nitsa']);
+assert.deepEqual(names('nitsa-hotori'), ['haniel', 'hotori', 'lacrimosa', 'nitsa']);
 assert.deepEqual(names('shinku-standard-charge'), ['hathor', 'jiuyuan', 'shinku', 'zero']);
 assert.deepEqual(names('akane-stain'), ['akane', 'blackbird', 'elyms', 'linko']);
 assert.deepEqual(names('akane-sakiri'), ['akane', 'blackbird', 'elyms', 'sakiri']);

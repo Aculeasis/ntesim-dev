@@ -128,6 +128,18 @@
       "selectable": true
     },
     {
+      "id": "nitsa-nova",
+      "label": "Nitsa · Nova / Blackbird / Lacrimosa / Iroi",
+      "file": "nitsa-nova.nte",
+      "selectable": true
+    },
+    {
+      "id": "nitsa-hotori",
+      "label": "Nitsa · Nova / Lacrimosa / Haniel / Hotori A1 [5]",
+      "file": "nitsa-hotori.nte",
+      "selectable": true
+    },
+    {
       "id": "exe-nova",
       "label": "Exe · Nova / Blackbird / Sakiri / Linko",
       "file": "exe-nova.nte",

@@ -183,6 +183,7 @@ Ultimate every other round. Keep extra branches only where the team needs them.
 
 The [manifest](index.json) selects the default and available teams. Read the corresponding script for the roster, selected nodes, equipment and inputs. Keep each script's allocation comments beside its build. For [saved scores and refresh](../../docs/DEVELOPMENT.md#studio-team-list-generation), use the recorded source and engine identities. Editing a script does not refresh its score.
 
+- [Nitsa with Hotori](nitsa-hotori.nte) spends one awakening on Hotori's node `[5]` for [All-Seeing](../../docs/mechanics/characters/hotori/time-stop-resource-and-cooldown.md#passives-awakenings-and-resonance) against the single boss.
 - [Zankou Insight](zankou-insight.nte) and [Zankou Blackbird](zankou-blackbird.nte) invest in Daffodill nodes `[3,4,5]` for Insight and Sakiri `[4]` for the extra ATK carrier. The three selected nodes cost three awakenings. [Break](zankou-break.nte) instead buys Zankou `[5]` and Daffodill `[3,5]` for their Break interactions.
 - In Insight, earn Phantom Step returns and Black Tome readiness through real entries. Preserve the uninterrupted Illusion window through enhanced Soulcross and use the earned free Inferno before its deadline. Refresh supports at lawful boundaries through the end, even when the last action will be clipped. In Blackbird, avoid empty Daffodill entries immediately before the handoff.
 

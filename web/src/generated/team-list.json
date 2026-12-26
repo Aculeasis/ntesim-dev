@@ -4,8 +4,8 @@
   "relative_duration_us": 120000000,
   "schema_version": 1,
   "engine_version": "0.1.0",
-  "engine_source_sha256": "525f8b2d6d147ec34d1b1a968625f4c3ce1df050e62b6e04680f1063aaca1ffb",
-  "wasm_sha256": "a1271313004115380b1cf614241a7cf8ac1db8627a1e20f9e93baeb422b8b76c",
+  "engine_source_sha256": "3e1d1bde2489379a4ef5229178ce417d5c27cba293110095621828c5aaff2654",
+  "wasm_sha256": "bdf7701120149ad23171a5f0f46fb6439e5854d1f7dbcada9b793c7f3301c5e6",
   "generator_sha256": "0bfb325cd91baad756083939cfd11daaf19a504d05a8a751e088f07f3d0021d0",
   "entries": [
     {
@@ -1203,6 +1203,149 @@
           "level": 80,
           "weapon": { "id": "weapon:fork_bitgame", "level": 80, "max_level": 80, "refinement": 1 },
           "set": { "count": 4, "id": "set:Suit8" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "nitsa-nova",
+      "label": "Nitsa · Nova / Blackbird / Lacrimosa / Iroi",
+      "dps": { "status": "ready", "mean": 84796 },
+      "quality": "modeled",
+      "source_sha256": "fe4f743d01ad1af4f089a5e9cccf60c7d5fe59ca2e8423b85a02074918e1d198",
+      "actors": [
+        {
+          "character_id": "character:1078",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_nitsa", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit3" }
+        },
+        {
+          "character_id": "character:1042",
+          "awakening": [],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_twinbirds",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit3" }
+        },
+        {
+          "character_id": "character:1004",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_rose", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit1" }
+        },
+        {
+          "character_id": "character:1075",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_door", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit11" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "nitsa-hotori",
+      "label": "Nitsa · Nova / Lacrimosa / Haniel / Hotori A1 [5]",
+      "dps": { "status": "ready", "mean": 79626 },
+      "quality": "modeled",
+      "source_sha256": "848556eda5d077baaccd6bae6a6b61e2248107b4e874652e968e7dbddb9b8788",
+      "actors": [
+        {
+          "character_id": "character:1078",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_nitsa", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit3" }
+        },
+        {
+          "character_id": "character:1004",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_rose", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit1" }
+        },
+        {
+          "character_id": "character:1020",
+          "awakening": [1, 2, 3, 4, 5, 6],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_bitgame", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit11" }
+        },
+        {
+          "character_id": "character:1052",
+          "awakening": [5],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_time", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit6" }
         }
       ],
       "options": {
