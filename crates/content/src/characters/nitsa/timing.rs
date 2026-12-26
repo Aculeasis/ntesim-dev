@@ -37,7 +37,6 @@ struct Action {
     connected: BTreeSet<String>,
     final_targets: Vec<usize>,
     finisher: Option<OwnedAction>,
-    cleanup: bool,
 }
 
 impl Action {
@@ -108,10 +107,9 @@ impl State {
 enum Marker {
     Cooldown,
     Debuff,
-    SingleTarget,
+    CheckmateCommit,
     CheckmateEnd,
     BurstEnd,
-    Replaced,
 }
 
 impl Marker {
@@ -119,10 +117,9 @@ impl Marker {
         match self {
             Self::Cooldown => 212_925,
             Self::Debuff => 395_613,
-            Self::SingleTarget => 2_018_164,
+            Self::CheckmateCommit => 2_018_164,
             Self::CheckmateEnd => 2_192_327,
             Self::BurstEnd => 5_736_050,
-            Self::Replaced => 0,
         }
     }
 }
@@ -136,10 +133,6 @@ pub(crate) struct Event {
 
 impl Event {
     pub(crate) fn timer_clock(&self) -> ntesim_core::kernel::timing::ClockDomain {
-        if self.marker == Marker::Replaced {
-            // EndAbility cleanup must not wait on the incoming cinematic.
-            return ntesim_core::kernel::timing::ClockDomain::Absolute;
-        }
         crate::simulation::timer_policy::action(self.owner, self.command, false)
     }
 }
@@ -170,9 +163,6 @@ pub(crate) fn notify(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), 
     if actor.hp == 0 {
         return Ok(());
     }
-    if marker == Marker::Replaced {
-        return super::finish(ctx, owner, command, true);
-    }
     let Some(action) = actor
         .character
         .nitsa_mut()?
@@ -184,7 +174,6 @@ pub(crate) fn notify(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), 
         return Ok(());
     };
     match marker {
-        Marker::Replaced => unreachable!(),
         Marker::Cooldown => {
             let until = ctx
                 .state
@@ -194,11 +183,21 @@ pub(crate) fn notify(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), 
             actor.ability_cooldowns.insert(SKILL.into(), until);
             Ok(())
         }
-        Marker::Debuff => super::checkmate_debuff(ctx, owner),
-        Marker::SingleTarget => {
-            let (Some(source), &[target]) =
-                (action.finisher.take(), action.final_targets.as_slice())
-            else {
+        Marker::Debuff => super::checkmate_debuff(ctx, owner, Kind::Checkmate.cap()),
+        Marker::CheckmateCommit => {
+            // Skill.5 applies A5 whether or not A3 finds a single surviving target.
+            let finisher = action.finisher.take();
+            let target = match action.final_targets.as_slice() {
+                &[target] => Some(target),
+                _ => None,
+            };
+            let Some(cast) = actor.character.nitsa_mut()?.checkmate.as_mut() else {
+                return Ok(());
+            };
+            cast.committed = true;
+            let stacks = cast.stacks;
+            super::on_consumed(ctx, owner, stacks)?;
+            let (Some(source), Some(target)) = (finisher, target) else {
                 return Ok(());
             };
             if ctx.state.targets[target].hp_current == 0 {
@@ -212,9 +211,14 @@ pub(crate) fn notify(ctx: &mut CallbackContext<'_>, event: Event) -> Result<(), 
                 Ok(())
             })
         }
-        Marker::CheckmateEnd | Marker::BurstEnd => {
-            action.cleanup = false;
-            super::finish(ctx, owner, command, marker == Marker::CheckmateEnd)
+        Marker::CheckmateEnd => super::finish_checkmate(ctx, owner, command),
+        Marker::BurstEnd => {
+            // Only UltraSkill.3 applies Clear_SuiPian to the live stores.
+            let state = actor.character.nitsa_mut()?;
+            state.reforged = Default::default();
+            state.resolve = Default::default();
+            state.clear_burst_snapshot();
+            Ok(())
         }
     }
 }
@@ -313,17 +317,6 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     }
     if let Some(previous) = previous {
         previous.cancel(ctx.queue, ctx.time_us);
-        if previous.cleanup && previous.kind == Kind::Checkmate {
-            ctx.enqueue_content(
-                ctx.time_us,
-                crate::execution::CausalPriority::BuffTickOrExpiry,
-                ContentEvent::NitsaClock(Event {
-                    owner: ctx.actor_index,
-                    command: previous.command,
-                    marker: Marker::Replaced,
-                }),
-            )?;
-        }
     }
     let mut action = Action {
         owner: ctx.actor_index,
@@ -335,7 +328,6 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         connected: BTreeSet::new(),
         final_targets: Vec::new(),
         finisher: None,
-        cleanup: matches!(kind, Kind::Checkmate | Kind::Burst),
     };
     schedule_packets(ctx, &mut action)?;
     match kind {
@@ -346,8 +338,8 @@ pub(crate) fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
             }
             if ctx.config.awakening.has_effect(3) {
                 action.finisher = Some(OwnedAction::capture(ctx)?);
-                schedule(ctx, Marker::SingleTarget)?;
             }
+            schedule(ctx, Marker::CheckmateCommit)?;
             schedule(ctx, Marker::CheckmateEnd)?;
         }
         Kind::Burst => schedule(ctx, Marker::BurstEnd)?,

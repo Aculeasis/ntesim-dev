@@ -241,3 +241,224 @@ fn checkmate_caps_resolve_and_heals_for_all_consumed_emotion() {
     assert_eq!(heals.len(), 1);
     assert_eq!(heals[0].base, fraction(652 * 3 * 3, 1));
 }
+
+#[test]
+fn leaving_combat_clears_hyperempathy_and_reentry_repeats_the_selected_grants() {
+    let run = run_completed_source(
+        "options stop=victory crit=fixed;
+         nitsa char lvl=80/80 awakening=[1,2,4] talent=1;
+         target hp=100000000 def=0 resist%=0;
+         combat nitsa at=12s leaving=true;
+         combat nitsa at=14s leaving=false;
+         active nitsa; nitsa burst; nitsa skill:2; wait_until(11);
+         if .nitsa.res.condensed_emotion != 1 || !.nitsa.hyperempathy.active { let fail=1/0; }
+         wait_until(13);
+         if .nitsa.hyperempathy.active || .nitsa.res.condensed_emotion != 0 || .nitsa.res.renewed_resolve != 0 { let fail=1/0; }
+         wait_until(15);
+         if .nitsa.res.scattered_thoughts != 100 || .nitsa.res.renewed_resolve != 3 || .nitsa.res.reforged_self != 3 { let fail=1/0; }
+         nitsa skill;",
+    );
+    assert_eq!(
+        hits(&run.report, "GE_Player_Nitsa_Sup_Skill_3_Damage").len(),
+        2
+    );
+    assert_native_replay(&run);
+}
+
+#[test]
+fn checkmate_interrupt_before_and_after_skill_five() {
+    // At 2,015,107 progress the hit pause starts. Skill.5 needs another
+    // 3,057 us at 4% speed after that hit and the earlier 29,400 us delay.
+    let commit = 5_883_820 + 2_015_107 + 29_400 + 76_425;
+    for (interrupt, spent) in [(6_000_000, 0), (commit - 1, 0), (commit + 1, 3)] {
+        let run = run_completed_source(&format!(
+            "options stop=victory crit=fixed;
+             nitsa char lvl=80/80 awakening=[1,5] talent=1 start_hp=1;
+             target hp=100000000 def=0 resist%=0;
+             interrupt nitsa at={interrupt}us; active nitsa;
+             nitsa skill:4, attack[hold=200ms]; wait(4);
+             if .nitsa.res.renewed_resolve != {spent} || .nitsa.res.condensed_emotion != {remaining} {{ let fail=1/0; }}",
+            remaining = 3 - spent
+        ));
+        let heals = &run.report.healing_receipts;
+        assert_eq!(heals.len(), usize::from(spent > 0));
+        if spent > 0 {
+            assert_eq!(heals[0].time_us, commit);
+        }
+        assert_native_replay(&run);
+    }
+}
+
+#[test]
+fn combat_exit_after_skill_five_preserves_only_the_committed_conversion() {
+    let run = run_completed_source(
+        "options stop=victory crit=fixed;
+         nitsa char lvl=80/80 awakening=[1,5] talent=1 start_hp=1;
+         target hp=100000000 def=0 resist%=0;
+         combat nitsa at=8100ms leaving=true;
+         active nitsa; nitsa skill:4, attack[hold=200ms]; wait(1);
+         if .nitsa.hyperempathy.active || .nitsa.res.renewed_resolve != 3 { let fail=1/0; }",
+    );
+    assert_eq!(run.report.healing_receipts.len(), 1);
+    assert_native_replay(&run);
+}
+
+#[test]
+fn checkmate_debuff_uses_the_same_ten_targets_including_the_aim() {
+    let targets = "target hp=100000000 def=0 resist%=0.2;".repeat(11);
+    let source = prepare_source(&format!(
+        "options stop=victory crit=fixed;
+         nitsa char lvl=80/80 awakening=1 talent=1;
+         {targets} active nitsa;
+         nitsa skill:4, attack[hold=200ms,target=t10], burst; wait(8);"
+    ));
+    let run = source.run(42).unwrap();
+    super::support::assert_completed_source(&run);
+    let report = &run.report;
+    let details = source.inspect_damage(42).unwrap();
+    let mental = "GE_Player_Nitsa_UltraSkill_PsychicallyDamage";
+    assert_eq!(hits(report, mental).len(), 11);
+    for (i, hit) in report.hit_receipts.iter().enumerate() {
+        if report.hit_metadata(hit).unwrap().packet.damage_effect_id == mental {
+            // t9 only gets Ultimate's own ignore. t10 is the designated target.
+            let reduction = if hit.target_index == 9 { 12 } else { 24 };
+            assert_eq!(
+                details.hits[i]
+                    .calculation
+                    .as_ref()
+                    .unwrap()
+                    .resistance_reduction,
+                fraction(reduction, 100)
+            );
+        }
+    }
+}
+
+#[test]
+fn burst_ending_committed_checkmate_uses_the_new_resolve() {
+    // The cinematic ends at +2,177,079 us and Skill.6 runs at +2,298,527 us.
+    let damage = [2_200, 2_300].map(|after| {
+        let run = run_completed_source(&format!(
+            "options stop=victory crit=fixed;
+             nitsa char lvl=80/80 awakening=1 talent=1;
+             target hp=100000000 def=0 resist%=0.2; active nitsa;
+             nitsa skill:4, attack[hold=200ms], burst[after={after}ms]; wait(8);
+             if .nitsa.res.renewed_resolve != 0 || .nitsa.res.condensed_emotion != 0 {{ let fail=1/0; }}"
+        ));
+        let mental = hits(&run.report, "GE_Player_Nitsa_UltraSkill_PsychicallyDamage");
+        assert_eq!(mental.len(), 1);
+        assert_native_replay(&run);
+        mental[0].damage
+    });
+    assert_eq!(damage[0], damage[1]);
+}
+
+#[test]
+fn interrupting_ultimate_before_ultra_skill_three_preserves_both_stores() {
+    let run = run_completed_source(
+        "options stop=victory crit=fixed;
+         nitsa char lvl=80/80 awakening=[2,4,5] talent=1;
+         target hp=100000000 def=0 resist%=0;
+         interrupt nitsa at=1s; active nitsa;
+         nitsa burst; wait(7);
+         if .nitsa.res.reforged_self != 3 || .nitsa.res.renewed_resolve != 3 { let fail=1/0; }",
+    );
+    assert_eq!(
+        run.report.interrupt_receipts[0].interrupted_command_index,
+        Some(0)
+    );
+    assert!(hits(&run.report, "GE_Player_Nitsa_UltraSkill_Damage1").is_empty());
+    assert_native_replay(&run);
+}
+
+#[test]
+fn defeat_cancels_gambit_before_or_at_contact() {
+    // At 383,000 + 179,204 us, prequeued incoming damage wins the tie.
+    for defeat in [450_000, 562_204] {
+        let run = run_completed_source(&format!(
+            "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
+             stamina_use_efficiency%=1 stamina_recovery_rate=0;
+             nitsa char lvl=80/80 awakening=0 talent=1;
+             daffodil char lvl=80/80 awakening=0 talent=8;
+             target hp=100000000 def=0 resist%=0;
+             incoming nitsa at={defeat}us damage=1000000; active nitsa;
+             nitsa dash[critical=true,back=true], attack; wait(2);",
+        ));
+        assert_eq!(run.request.actions[1].timestamp_us(), 383_000);
+        assert!(run.report.hit_receipts.is_empty());
+        assert_native_replay(&run);
+    }
+}
+
+#[test]
+fn held_normal_after_critical_dodge_waits_for_checkmate_instead_of_gambit() {
+    for (back, gate) in [(true, 914_741), (false, 1_081_178)] {
+        let source = format!(
+            "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
+             stamina_use_efficiency%=1 stamina_recovery_rate=0;
+             nitsa char lvl=80/80 awakening=1 talent=1;
+             target hp=100000000 def=0 resist%=0; active nitsa;
+             nitsa skill:2, dash[critical=true,back={back}], attack[hold=200ms"
+        );
+        let run = run_completed_source(&format!("{source}];"));
+        let actions = &run.request.actions;
+        assert_eq!(actions[3].timestamp_us() - actions[2].timestamp_us(), gate);
+        assert_eq!(
+            hits(&run.report, "GE_Player_Nitsa_SuperSkill_End_1_Damage").len(),
+            1
+        );
+        let early = prepare_source(&format!("{source},after=400ms];"))
+            .run(42)
+            .unwrap();
+        assert!(!early.report.execution_completed);
+    }
+}
+
+#[test]
+fn interrupted_dodge_releases_recovery_and_closes_the_gambit_window() {
+    for critical in [false, true] {
+        let run = run_completed_source(&format!(
+            "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
+             stamina_use_efficiency%=1 stamina_recovery_rate=0;
+             nitsa char lvl=80/80 awakening=0 talent=1;
+             target hp=100000000 def=0 resist%=0;
+             interrupt nitsa at=100ms; active nitsa;
+             nitsa dash[critical={critical}], attack[after=200ms];"
+        ));
+        let report = &run.report;
+        let receipt = &report.interrupt_receipts[0];
+        assert_eq!(receipt.interrupted_command_index, Some(0));
+        assert_eq!(receipt.recovery_after_us, 100_000);
+        assert_eq!(hits(report, "GE_Player_Nitsa_Melee1_1_Damage").len(), 1);
+        assert_eq!(
+            report.combat_stamina.as_ref().unwrap().total_spent,
+            fraction(15, 1)
+        );
+        assert_native_replay(&run);
+    }
+}
+
+#[test]
+fn dodge_completion_releases_ordinary_inputs_and_gates_plunge() {
+    let source = "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
+        stamina_use_efficiency%=1 stamina_recovery_rate=0;
+        nitsa char lvl=80/80 awakening=0 talent=1;
+        target hp=100000000 def=0 resist%=0; active nitsa;";
+    let late = run_completed_source(&format!("{source} nitsa dash, attack[after=470ms];"));
+    assert_eq!(late.request.actions[1].timestamp_us(), 470_000);
+    for (critical, back, end) in [
+        (false, false, 459_124),
+        (false, true, 813_202),
+        (true, false, 1_091_533),
+        (true, true, 914_741),
+    ] {
+        let dash = format!("{source} nitsa dash[critical={critical},back={back}]");
+        let plunge = "airtime=500ms,height_bonus%=1";
+        let run = run_completed_source(&format!("{dash}, plunge[{plunge}];"));
+        assert_eq!(run.request.actions[1].timestamp_us(), end);
+        let early = prepare_source(&format!("{dash}, plunge[after={}us,{plunge}];", end - 1))
+            .run(42)
+            .unwrap();
+        assert!(!early.report.execution_completed);
+    }
+}

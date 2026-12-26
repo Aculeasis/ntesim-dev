@@ -31,9 +31,15 @@ pub(crate) struct State {
     pub(crate) resolve: Fragments,
     pub(crate) burst_self: u8,
     pub(crate) burst_resolve: u8,
-    checkmate: Option<(usize, u8)>,
-    ultimate: Option<usize>,
+    checkmate: Option<Checkmate>,
     credited: std::collections::BTreeSet<String>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Checkmate {
+    command: usize,
+    stacks: u8,
+    committed: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -95,12 +101,18 @@ pub(crate) fn select_skill(state: &State) -> (&'static str, &'static str) {
 }
 
 fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
+    let playback = ctx.is_playback();
     let state = ctx.actor.character.nitsa_mut()?;
     let world = ctx.world_time_us;
+    // An exact Ultimate can end Checkmate after Skill.5 but before Skill.6.
+    // Convert first so both the packets and R6 see the same live stacks.
+    if !playback && state.checkmate.is_some() {
+        let gain = state.end_checkmate(world);
+        effects::OwnerBuffs::new(ctx.buffs, ctx.actor_index, world).on_grant(ctx.config, gain)?;
+    }
     if ctx.ability_id == BURST {
         state.burst_self = state.reforged.at(world);
         state.burst_resolve = state.resolve.at(world);
-        state.ultimate = Some(ctx.command_index);
     }
     timing::cast(ctx)?;
     let state = ctx.actor.character.nitsa_mut()?;
@@ -108,8 +120,11 @@ fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
     let awakening = &ctx.config.awakening;
     match ctx.ability_id {
         INTO => {
-            state.thoughts = 0;
-            state.dread_stage = 1;
+            // Hotori repeats the entry effects without paying for a new input sequence.
+            if !playback {
+                state.thoughts = 0;
+                state.dread_stage = 1;
+            }
             if state.breakthrough >= 4 {
                 buffs.apply(effects::HYPEREMPATHY, 1)?;
             }
@@ -119,18 +134,24 @@ fn cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
         }
         DREAD => {
             state.emotion = (state.emotion + 1).min(3);
-            state.dread_stage = match state.dread_stage {
-                1 => 2,
-                2 => 3,
-                _ => 0,
-            };
+            if !playback {
+                state.dread_stage = match state.dread_stage {
+                    1 => 2,
+                    2 => 3,
+                    _ => 0,
+                };
+            }
         }
         "GA_Nitsa_Melee"
             if ctx
                 .packet_metadata
                 .is_some_and(|p| p.damage_effect_id == CHECKMATE) =>
         {
-            state.checkmate = Some((ctx.command_index, state.emotion));
+            state.checkmate = Some(Checkmate {
+                command: ctx.command_index,
+                stacks: state.emotion,
+                committed: false,
+            });
             for &effect in &effects::CHECKMATE[..usize::from(state.emotion)] {
                 buffs.apply(effect, 1)?;
             }
@@ -206,6 +227,8 @@ pub(crate) fn depart(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), 
 pub(crate) fn defeat(actor: &mut ActorRuntime) {
     if let Ok(state) = actor.character.nitsa_mut() {
         *state = State {
+            // The field-exit callback immediately after defeat cancels this montage.
+            timing: std::mem::take(&mut state.timing),
             breakthrough: state.breakthrough,
             skill_coordinate: state.skill_coordinate,
             burst_coordinate: state.burst_coordinate,
@@ -228,17 +251,57 @@ fn battle_entry(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), Strin
     Ok(())
 }
 
-pub(crate) fn checkmate_debuff(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
+fn combat_transition(
+    ctx: &mut CallbackContext<'_>,
+    owner: usize,
+    event_index: usize,
+) -> Result<crate::simulation::GameActorCombatTransitionReceipt, String> {
+    let leaving = ctx.request.combat_transition_events[event_index].leaving;
+    if ctx.state.actors[owner].hp == 0 {
+        return Err("Nitsa combat transition requires a living actor".into());
+    }
+    if leaving {
+        // CheckLeaveBattle removes Hyperempathy and clears unspent Emotion.
+        // Skill.5 has already committed its stacks to conversion.
+        let state = ctx.state.actors[owner].character.nitsa_mut()?;
+        state.dread_stage = 0;
+        state.emotion = 0;
+        if !state.checkmate.is_some_and(|cast| cast.committed) {
+            state.checkmate = None;
+        }
+    } else {
+        battle_entry(ctx, owner)?;
+    }
+    Ok(crate::simulation::GameActorCombatTransitionReceipt {
+        event_index,
+        actor_index: owner,
+        time_us: ctx.state.current_time_us,
+        leaving,
+        malice_granted: crate::simulation::ExactFraction::new(0, 1)?,
+        leave_grant_due_us: None,
+        resource_deposits: Default::default(),
+    })
+}
+
+fn checkmate_debuff(ctx: &mut CallbackContext<'_>, owner: usize, cap: usize) -> Result<(), String> {
     let state = ctx.state.actors[owner].character.nitsa()?;
-    let Some((_, stacks)) = state.checkmate else {
+    let Some(Checkmate {
+        command, stacks, ..
+    }) = state.checkmate
+    else {
         return Ok(());
     };
     let world = ctx.state.mode_clock.relative_us();
-    for (target, dummy) in ctx.state.targets.iter().enumerate() {
-        if dummy.hp_current > 0 {
-            for _ in 0..stacks {
-                allies::reduce_resistance(&mut ctx.state.buffs, owner, target, world, false)?;
-            }
+    // Skill.7 uses the same primary-first DamageRange_Nitsa_SupSkill_4 as Skill.4.
+    let aim = ctx.request.aim_target(command);
+    let targets = &ctx.state.targets;
+    for target in std::iter::once(aim)
+        .chain((0..targets.len()).filter(|&i| i != aim))
+        .filter(|&i| targets[i].hp_current > 0)
+        .take(cap)
+    {
+        for _ in 0..stacks {
+            allies::reduce_resistance(&mut ctx.state.buffs, owner, target, world, false)?;
         }
     }
     Ok(())
@@ -260,37 +323,36 @@ fn on_consumed(ctx: &mut CallbackContext<'_>, owner: usize, spent: u8) -> Result
     Ok(())
 }
 
-pub(crate) fn finish(
+impl State {
+    fn clear_burst_snapshot(&mut self) {
+        self.burst_self = 0;
+        self.burst_resolve = 0;
+    }
+
+    fn end_checkmate(&mut self, world: u64) -> u8 {
+        let Some(cast) = self.checkmate.take().filter(|cast| cast.committed) else {
+            return 0;
+        };
+        self.dread_stage = 0;
+        // A combat exit can clear the live pool after the commitment.
+        self.emotion = self.emotion.saturating_sub(cast.stacks);
+        self.resolve.grant(world, cast.stacks)
+    }
+}
+
+fn finish_checkmate(
     ctx: &mut CallbackContext<'_>,
     owner: usize,
     command: usize,
-    checkmate: bool,
 ) -> Result<(), String> {
     let state = ctx.state.actors[owner].character.nitsa_mut()?;
-    if checkmate {
-        let Some((source, count)) = state.checkmate else {
-            return Ok(());
-        };
-        if source != command {
-            return Ok(());
-        }
-        state.checkmate = None;
-        state.dread_stage = 0;
-        let spent = count.min(state.emotion);
-        state.emotion -= spent;
-        let world = ctx.state.mode_clock.relative_us();
-        let gain = state.resolve.grant(world, spent);
-        effects::OwnerBuffs::new(&mut ctx.state.buffs, owner, world)
-            .on_grant(&ctx.request.actors[owner], gain)?;
-        on_consumed(ctx, owner, spent)?;
-    } else if state.ultimate == Some(command) {
-        state.ultimate = None;
-        state.reforged = Fragments::default();
-        state.resolve = Fragments::default();
-        state.burst_self = 0;
-        state.burst_resolve = 0;
+    if state.checkmate.is_none_or(|cast| cast.command != command) {
+        return Ok(());
     }
-    Ok(())
+    let world = ctx.state.mode_clock.relative_us();
+    let gain = state.end_checkmate(world);
+    effects::OwnerBuffs::new(&mut ctx.state.buffs, owner, world)
+        .on_grant(&ctx.request.actors[owner], gain)
 }
 
 pub(crate) fn grant_reforged(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {

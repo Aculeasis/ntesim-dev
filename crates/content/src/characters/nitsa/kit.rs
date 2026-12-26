@@ -27,6 +27,16 @@ impl EnergyPolicy for Kit {
 }
 
 impl CharacterKit for Kit {
+    fn cancel_after_defeat(&self, effect_id: &str) -> bool {
+        // A lethal hit can precede a queued Gambit or Checkmate at the same timestamp.
+        crate::characters::action_packet_bindings::direct_attack(
+            super::ID,
+            "GA_Nitsa_Melee",
+            effect_id,
+        )
+        .is_some()
+    }
+
     fn initialize(
         &self,
         _request: &GameScenarioRequest,

@@ -107,7 +107,7 @@ pub(super) fn damage(
     let resonance = awakening.has_resonance_3();
     let skill = state.skill_coordinate;
     let burst = state.burst_coordinate;
-    let count = state.checkmate.map_or(0, |(_, stacks)| stacks);
+    let count = state.checkmate.map_or(0, |cast| cast.stacks);
     match ctx.damage_effect_id {
         "GE_Player_Nitsa_SuperSkill_End_4_Damage_Ex" => {
             value = value.add_ratio(ratio(Curve::Checkmate, skill, count)?)?;

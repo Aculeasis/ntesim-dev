@@ -6,6 +6,27 @@ const FRACTURED: &str = "GE_Player_Nitsa_Blur_1_Damage";
 const SINGLE_TARGET: &str = "GE_Player_Nitsa_Level3_Houtai_1_Damage";
 
 #[test]
+fn replayed_hyperempathy_keeps_new_thoughts_and_cannot_reopen_dread_manifest() {
+    let result = run_completed_source(
+        "options stop=victory crit=fixed;
+         hotori char lvl=80/80 awakening=0 talent=8;
+         nitsa char lvl=80/80 awakening=1 talent=1;
+         target hp=1000000000 def=0 resist%=0;
+         active hotori; hotori skill; wait_until(2); nitsa skill, attack:2;
+         wait_until(8); hotori swap; wait_until(25);
+         if .nitsa.res.scattered_thoughts != 10 { let fail=1/0; }
+         hotori burst; wait(16); nitsa swap;
+         if .nitsa.res.scattered_thoughts != 10 || .nitsa.hyperempathy.active { let fail=1/0; }
+         nitsa skill; wait(4);
+         if .nitsa.res.scattered_thoughts != 40 { let fail=1/0; }",
+    );
+    let report = &result.report;
+    assert_eq!(hits(report, "GE_Player_Nitsa_Sup_Skill_3_Damage").len(), 2);
+    assert_eq!(hits(report, "GE_Player_Nitsa_Skill1_1_Damage").len(), 1);
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn multi_hit_redirect_spends_once_and_the_next_normal_preserves_the_remaining_emotion() {
     for (second_hp, living) in [(1, 1), (100_000_000, 2)] {
         let source = prepare_source(&format!(

@@ -123,18 +123,14 @@ fn dodge_gate(
         return None;
     };
     let back = request.is_back_dash(command);
-    let end = match (*critical_success, back) {
-        (true, true) => BACK_CRITICAL_END,
-        (true, false) => 1_091_533,
-        (false, true) => 813_202,
-        (false, false) => 459_124,
-    };
-    if now >= timestamp_us.checked_add(end)? {
+    if now >= actor.locked_until_us {
         return None;
     }
     let elapsed = match (*critical_success, back, ability) {
-        (_, _, "switch_actor") | (true, true, BURST) => end,
-        (true, false, BURST) => 1_081_178,
+        (_, _, "switch_actor") | (true, true, BURST | CHECKMATE) => {
+            return Some(actor.locked_until_us);
+        }
+        (true, false, BURST | CHECKMATE) => 1_081_178,
         (true, true, MELEE) => 383_000,
         (true, false, MELEE) => 283_000,
         (true, true, SKILL | INTO | DREAD) => 353_685,
@@ -146,11 +142,16 @@ fn dodge_gate(
         (false, true, SKILL | INTO | DREAD | "jump") => 169_319,
         (false, false, SKILL | INTO | DREAD) => 0,
         (false, false, "jump") => 79_378,
-        (false, true, BURST) => 388_624,
-        (false, false, BURST) => 383_325,
+        (false, true, BURST | CHECKMATE) => 388_624,
+        (false, false, BURST | CHECKMATE) => 383_325,
         _ => return None,
     };
     timestamp_us.checked_add(elapsed)
+}
+
+fn checkmate_gate(request: &GameScenarioRequest, actor: &ActorRuntime, now: u64) -> Option<u64> {
+    // The Dodge jump section only leads to Gambit or Lockdown. Branch1 needs AnySkill.
+    gate(actor, MELEE, now, true).or_else(|| dodge_gate(request, actor, CHECKMATE, now))
 }
 
 impl ActionPolicy for Kit {
@@ -299,22 +300,26 @@ impl ActionPolicy for Kit {
 
     fn held_recovery(
         &self,
-        _request: &GameScenarioRequest,
+        request: &GameScenarioRequest,
         actor: &ActorRuntime,
         ability: &str,
         input: GameHoldInput,
         now: u64,
     ) -> Result<Option<u64>, String> {
-        Ok(gate(actor, ability, now, input.duration_us >= HOLD_US))
+        Ok(if input.duration_us >= HOLD_US {
+            checkmate_gate(request, actor, now)
+        } else {
+            gate(actor, ability, now, false)
+        })
     }
 
     fn held_input_window(
         &self,
-        _request: &GameScenarioRequest,
+        request: &GameScenarioRequest,
         actor: &ActorRuntime,
         now: u64,
     ) -> Option<Result<u64, String>> {
-        gate(actor, MELEE, now, true).map(Ok)
+        checkmate_gate(request, actor, now).map(Ok)
     }
 
     fn on_critical_dodge(&self, ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -379,8 +384,26 @@ impl ActionPolicy for Kit {
             halt(ctx, owner)?;
             let actor = &mut ctx.state.actors[owner];
             actor.character.reset_normal_chain();
-            actor.character.nitsa_mut()?.timing.dodge =
-                (input == PlayerInput::Dash).then_some(command);
+            if input == PlayerInput::Dash && ctx.request.uses_source_timing() {
+                let GameActionCommand::PlayerInput {
+                    critical_success, ..
+                } = ctx.request.actions[command]
+                else {
+                    return Err("Nitsa Dodge requires a player input".into());
+                };
+                let duration = match (critical_success, ctx.request.is_back_dash(command)) {
+                    (true, true) => BACK_CRITICAL_END,
+                    (true, false) => 1_091_533,
+                    (false, true) => 813_202,
+                    (false, false) => 459_124,
+                };
+                actor.locked_until_us = ctx
+                    .state
+                    .current_time_us
+                    .checked_add(duration)
+                    .ok_or("Nitsa Dodge recovery overflow")?;
+                actor.character.nitsa_mut()?.timing.dodge = Some(command);
+            }
         }
         Ok(())
     }
@@ -391,8 +414,10 @@ fn halt(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), String> {
     let timing = std::mem::take(&mut state.timing);
     if let Some(action) = timing.action {
         action.cancel(ctx.queue, ctx.state.current_time_us);
-        if action.cleanup {
-            super::super::finish(ctx, owner, action.command, action.kind == Kind::Checkmate)?;
+        match action.kind {
+            Kind::Checkmate => super::super::finish_checkmate(ctx, owner, action.command)?,
+            Kind::Burst => state.clear_burst_snapshot(),
+            _ => {}
         }
     }
     Ok(())
@@ -419,6 +444,12 @@ impl FieldPolicy for Kit {
         Some(interrupt)
     }
 
+    fn combat_transition_handler(
+        &self,
+    ) -> Option<crate::registry::traits::CombatTransitionHandler> {
+        Some(super::super::combat_transition)
+    }
+
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         super::super::defeat(actor);
     }
@@ -433,19 +464,20 @@ fn interrupt(
     let actor = &ctx.state.actors[owner];
     let recovery = actor.locked_until_us;
     let cooldown = actor.ability_cooldowns.get(SKILL).copied();
-    let command = actor
-        .character
-        .nitsa()?
-        .timing
+    let timing = &actor.character.nitsa()?.timing;
+    let command = timing
         .action
         .as_ref()
-        .filter(|_| actor.hp > 0 && recovery > now)
-        .map(|action| action.command);
+        .map(|action| action.command)
+        .or(timing.dodge)
+        .filter(|_| actor.hp > 0 && recovery > now);
     let count = ctx.queue.hit_delivery_count();
     if command.is_some() {
         halt(ctx, owner)?;
         let actor = &mut ctx.state.actors[owner];
         actor.character.reset_normal_chain();
+        actor.interruptible_cast = false;
+        actor.redirect_cast = None;
         actor.locked_until_us = now;
         actor.switch_action_locked_until_us = now;
     }
