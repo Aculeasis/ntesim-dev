@@ -24,7 +24,8 @@ function eventDescription(execution: SourceExecution, e: ReplayEvent) {
       tr('damage') +
       (hit.critical ? ' ' + tr('· CRIT') : '');
     fields.push([tr('Target'), String(hit.target_index + 1)]);
-    if (hit.break_contribution) {
+    const fixedRate = report.metadata_catalog?.[hit.metadata_id]?.packet.fixed_crit_rate;
+    if (hit.break_contribution || fixedRate === '0/1') {
       summary += ' · ' + tr('Cannot crit');
       fields.push([tr('Before rounding'), format(fraction(hit.damage), 3)]);
     } else {

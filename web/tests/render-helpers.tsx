@@ -43,16 +43,32 @@ export function checkPartialCharge(model: ReplayModel, execution: SourceExecutio
   assert.doesNotMatch(detail, /Energy gained|\(\+0\)|\d+\/\d+/);
 }
 
-export function checkBreakHit(model: ReplayModel, execution: SourceExecution) {
-  const event = model.events.find((e) => e.hit?.break_contribution);
-  assert.ok(event?.hit);
-  const detail = renderToStaticMarkup(
-    <EventDetails execution={execution} event={event} timestamp="1s" />,
+export function checkFixedCritHits(model: ReplayModel, execution: SourceExecution) {
+  const firstCoin = 'GE_Player_Chiichan073_Skill1_CoinDamage';
+  const packet = (event: ReplayModel['events'][number]) =>
+    event.hit && execution.report.metadata_catalog![event.hit.metadata_id].packet;
+  const ids = ['ntesim.break.contribution', firstCoin, 'GE_Player_Chiichan073_Skill2_CoinDamage'];
+  for (const id of ids) {
+    const event = model.events.find(
+      (e) => packet(e)?.damage_effect_id === id && packet(e)?.fixed_crit_rate === '0/1',
+    );
+    assert.ok(event);
+    const detail = renderToStaticMarkup(
+      <EventDetails execution={execution} event={event} timestamp="1s" />,
+    );
+    assert.match(detail, /Cannot crit/);
+    assert.match(detail, /Before rounding/);
+    assert.doesNotMatch(detail, /CRIT Rate|Critical damage|Non-critical damage/);
+  }
+  const guaranteed = model.events.find(
+    (e) => packet(e)?.damage_effect_id === firstCoin && e.hit?.critical,
   );
-  assert.match(detail, /Cannot crit/);
-  assert.match(detail, /Before rounding/);
-  assert.doesNotMatch(detail, /CRIT Rate|Critical damage|Non-critical damage/);
-  return event.hit;
+  assert.ok(guaranteed);
+  const detail = renderToStaticMarkup(
+    <EventDetails execution={execution} event={guaranteed} timestamp="1s" />,
+  );
+  assert.match(detail, /100%/);
+  assert.doesNotMatch(detail, /Cannot crit/);
 }
 
 export function checkCombatStats(model: ReplayModel) {
