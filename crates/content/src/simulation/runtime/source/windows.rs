@@ -167,9 +167,13 @@ impl Trial<'_> {
                             Some(guarded) => self.guarded_deadline(
                                 actor, guarded, rotation, &host, full, &mut probe,
                             )?,
-                            None => following.as_ref().map_or(Ok(full), |action| {
-                                self.followup_deadline(actor, action, rotation, &host, full)
-                            })?,
+                            None => {
+                                let gate = following.as_ref().map_or(Ok(full), |action| {
+                                    self.followup_deadline(actor, action, rotation, &host, full)
+                                })?;
+                                // The hold expression itself can change which gate applies.
+                                gate.min(host.recheck_at_us.get())
+                            }
                         }
                     }
                 }
@@ -271,8 +275,8 @@ impl Trial<'_> {
         let owner = self.program.config.actors[actor].name.as_str();
         let mut swap = None;
         let mut previous = None;
-        let mut gate = |action: &FollowupAction<'a>| {
-            let Some(next) = NextAction::from_followup(owner, action, rotation, &parameters) else {
+        let mut gate = |action: &FollowupAction<'a>, host: &Observation<'_>| {
+            let Some(next) = NextAction::from_followup(owner, action, rotation, host) else {
                 return full;
             };
             let resolve = || {
@@ -293,23 +297,24 @@ impl Trial<'_> {
             at
         };
         for action in &guarded.actions {
-            let deadline = gate(action);
+            let deadline = gate(action, &parameters);
             if deadline > now {
                 pending = pending.min(deadline);
             } else {
                 open = true;
             }
         }
-        // A selected path cut off during speculation gets a fresh pass.
-        // Its actual scoped deadline can be absent from the precomputed set.
-        if open {
+        // A selected path can have a different scope from a speculative probe.
+        // Even before the first gate, a live parameter can select an earlier
+        // opening. Only the chosen path contributes its timer to the wait.
+        if open || parameters.recheck_at_us.get() < pending {
             let selected = guarded.selected(rotation, choice, |action| {
-                (gate(action), action.action.loc.offset)
+                (gate(action, choice), action.action.loc.offset)
             });
             match selected {
                 Some((deadline, _)) if deadline > now => pending = pending.min(deadline),
                 Some((deadline, site))
-                    if probe.is_empty() || (deadline == now && probe.contains(&site)) =>
+                    if open && (probe.is_empty() || (deadline == now && probe.contains(&site))) =>
                 {
                     return Ok(deadline);
                 }
@@ -332,7 +337,7 @@ impl Trial<'_> {
                     probe.push(site);
                 }
             };
-            consider(gate(action));
+            consider(gate(action, &parameters));
             // An unvisited counter can change which form of a button is
             // selected. Check the owner's other openings, without admitting
             // any input or assuming a value for its parameters.

@@ -123,6 +123,44 @@ fn guarded_burst_observes_the_normal_window_without_a_following_attack() {
 }
 
 #[test]
+fn live_hold_duration_selects_normal_three_before_checkmate() {
+    let tap = "nitsa attack[hold=100ms+100ms*(.nitsa.normal!=3)];";
+    for next in [
+        tap.to_owned(),
+        format!("if .nitsa.hyperempathy.active {{ {tap} }} else {{ nitsa skill; }}"),
+    ] {
+        let result = run(&format!(
+            "options strict=false duration=25;
+             nitsa char lvl=80/80 awakening=[1] talent=8 start_energy=100;
+             target lvl=80 hp=1000000000 resist%=0.2 boss=true; active nitsa;
+             nitsa skill:4, attack:2; {next} nitsa burst; wait(.duration);"
+        ));
+        assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+        // The N3 window opens and closes before the held attack's gate.
+        assert_eq!(result.request.actions[6].timestamp_us(), 7_351_632);
+        assert_eq!(result.request.hold_inputs[&6].duration_us, 100_000);
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn live_hold_duration_rechecks_cooldown_between_tap_and_heavy_gates() {
+    let result = run("options strict=false duration=25 input_delay=140ms;
+        baicang char lvl=80/80 awakening=[] talent=8 start_energy=120;
+        target lvl=80 hp=1000000000 resist%=0.2 boss=true; active baicang;
+        baicang skill, attack:13;
+        if .baicang.burst.ready {
+            baicang attack[hold=100ms+100ms*(!.baicang.skill.ready)];
+        } else { baicang skill; }
+        baicang skill; wait(.duration);");
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    // At 14 s the selected hold becomes a tap, whose gate is already open.
+    assert_eq!(result.request.actions[14].timestamp_us(), 14_140_000);
+    assert_eq!(result.request.hold_inputs[&14].duration_us, 100_000);
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn guarded_burst_can_select_when_haniels_third_normal_window_closes() {
     // Hotori becomes ready at 1 s, inside N2's [986916, 1005575) window.
     // At full recovery N3 would be selectable again.
