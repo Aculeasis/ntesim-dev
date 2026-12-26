@@ -136,7 +136,6 @@ impl Observation<'_> {
     fn recheck(&self, deadline: Option<u64>) {
         if let Some(at) = deadline
             && at > self.state.current_time_us
-            && !self.state.mode_clock.is_paused()
         {
             self.recheck_at_us.set(self.recheck_at_us.get().min(at));
         }

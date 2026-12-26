@@ -929,6 +929,35 @@ fn early_ultimate_interrupts_only_its_own_cast_and_keeps_cost_checks() {
 }
 
 #[test]
+fn guarded_exact_burst_observes_support_unlock_during_elyms_redirect() {
+    // Both the return cooldown and a continuing Skill can finish between
+    // two redirect contacts while the cinematic has stopped World time.
+    for (opener, offset, press) in [("", 90, 911_274), ("akane skill;", 500, 1_521_274)] {
+        let play = |next: &str| {
+            run(&format!(
+                "options stop=victory swap_delay=200ms;
+                akane char lvl=80/80 awakening=0 talent=8;
+                elyms char lvl=80/80 awakening=0 talent=8 start_energy=100;
+                target hp=1000000000 lvl=80 resist%=0.2; active akane;
+                {opener} elyms swap; elyms skill, skill; {next}"
+            ))
+        };
+        let burst = format!("elyms burst[after={offset}ms];");
+        let direct = play(&burst);
+        let guarded = play(&format!(
+            "if .akane.support.ready && .elyms.burst.ready {{ {burst} }} else {{ elyms attack; }}"
+        ));
+        completed(&guarded);
+        assert_eq!(
+            guarded.request.actions.last().unwrap().timestamp_us(),
+            press
+        );
+        super::assert_same_combat(&guarded.report, &direct.report);
+        super::assert_native_replay(&guarded);
+    }
+}
+
+#[test]
 fn elyms_ultimate_replaces_only_the_remaining_redirect_pause() {
     for (rotation, skill) in [("skill:2", 1), ("skill:2, attack:3, skill", 5)] {
         for (offset, hits) in [(0, 0), (300_000, 2), (500_000, 3)] {

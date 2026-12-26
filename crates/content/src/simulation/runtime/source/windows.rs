@@ -113,6 +113,7 @@ impl Trial<'_> {
             if runtime.hp == 0 {
                 break;
             }
+            let mut exact_recheck = u64::MAX;
             let deadline = {
                 let full = crate::characters::source_choices::completion_deadline(
                     runtime,
@@ -161,6 +162,7 @@ impl Trial<'_> {
                         {
                             break;
                         }
+                        exact_recheck = host.recheck_at_us.get();
                         match &guarded {
                             Some(guarded) => self.guarded_deadline(
                                 actor, guarded, rotation, &host, full, &mut probe,
@@ -191,7 +193,9 @@ impl Trial<'_> {
             if released != deadline || event.is_some_and(|at| at <= released) {
                 probe.clear();
             }
-            let next = event.map_or(released, |at| at.min(released));
+            // A guard may select an exact interruption during a cinematic.
+            // Revisit its condition without opening the automatic input gate.
+            let next = event.unwrap_or(u64::MAX).min(released).min(exact_recheck);
             self.advance(next)?;
         }
         Ok(())

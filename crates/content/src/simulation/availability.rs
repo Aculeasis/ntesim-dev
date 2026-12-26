@@ -12,9 +12,9 @@ pub(super) struct AbilityAvailability {
 }
 
 impl AbilityAvailability {
-    pub(super) fn blocked_until(at_us: u64) -> Self {
+    pub(super) fn blocked_until(at_us: u64, progressing: bool) -> Self {
         Self {
-            recheck_at_us: Some(at_us),
+            recheck_at_us: progressing.then_some(at_us),
             ..Self::default()
         }
     }
@@ -38,7 +38,10 @@ pub(super) fn arc(
     if let Some(&until) = actor.ability_cooldowns.get(arc.ability_id())
         && until > now
     {
-        return Ok(AbilityAvailability::blocked_until(until));
+        return Ok(AbilityAvailability::blocked_until(
+            until,
+            !state.mode_clock.is_paused(),
+        ));
     }
     Ok(AbilityAvailability {
         ready: arc.check_admission(actor_index, actor, now).is_none()
@@ -90,7 +93,9 @@ pub(super) fn ability(
         }
         _ => cooldown_us,
     };
-    let recheck_at_us = if cooldown_us > 0 {
+    let recheck_at_us = if state.mode_clock.is_paused() {
+        None
+    } else if cooldown_us > 0 {
         Some(state.current_time_us + cooldown_us)
     } else if let Some(GameAdmissionReason::RotationBlock { until_us, .. }) = reason {
         *until_us

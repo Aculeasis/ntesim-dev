@@ -52,7 +52,13 @@ pub(super) fn availability(
     }
     let until = actor.locked_until_us.max(actor.switch_cooldown_until_us);
     if until > state.current_time_us {
-        return Ok(AbilityAvailability::blocked_until(until));
+        // The return cooldown runs in absolute time. Only an outstanding
+        // recovery on a frozen action clock can postpone this opening.
+        let progressing = actor.locked_until_us <= state.current_time_us
+            || actor
+                .action_clock
+                .is_none_or(|domain| state.mode_clock.progresses(domain));
+        return Ok(AbilityAvailability::blocked_until(until, progressing));
     }
     let qualified =
         super::reactions::validate_on_switch(request, state, old, actor_index, target)?.is_some();
