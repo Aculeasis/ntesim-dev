@@ -133,6 +133,60 @@ fn guarded_readiness_rechecks_the_equipped_arc_off_field() {
 }
 
 #[test]
+fn guarded_switch_observes_underboss_expiry_during_nanally_skill() {
+    let result = run("options stop=victory input_delay=50ms swap_delay=200ms;
+        nanally char lvl=80/80 awakening=[] talent=8 start_energy=100;
+        sakiri char lvl=80/80 awakening=[] talent=8;
+        target lvl=80 hp=1000000000 resist%=0.2; active nanally;
+        nanally burst, attack:7, skill;
+        if .nanally.underboss.active { nanally attack; } else { sakiri swap; }");
+    completed(&result);
+    // The summon ages after the cinematic. Switching is open before the next Normal.
+    let press = &result.request.actions[9];
+    assert!(matches!(press, GameActionCommand::SwitchActor { .. }));
+    assert_eq!(press.timestamp_us(), 3_584_608 + 6_000_000 + 200_000);
+}
+
+#[test]
+fn guarded_switch_observes_an_off_field_team_buff_on_its_world_deadline() {
+    let choose = |guard| {
+        run(&format!(
+            "options stop=victory input_delay=60ms swap_delay=200ms;
+            sakiri char lvl=80/80 awakening=[] talent=8 start_energy=120;
+            nanally char lvl=80/80 awakening=[] talent=8 start_energy=100;
+            target lvl=80 hp=1000000000 resist%=0.2; active sakiri;
+            sakiri burst; nanally swap; nanally skill, burst, attack:23, skill;
+            if {guard} {{ nanally attack; }} else {{ sakiri swap; }}"
+        ))
+    };
+    // Both the ATK carrier and the cooldown last 20 World seconds.
+    let cooldown = choose(".sakiri.burst.cd > 0");
+    completed(&cooldown);
+    for guard in [".sakiri.team_atk.active", ".sakiri.mods.team_atk > 0"] {
+        let buff = choose(guard);
+        completed(&buff);
+        assert_eq!(
+            buff.request.actions[28].timestamp_us(),
+            cooldown.request.actions[28].timestamp_us()
+        );
+    }
+}
+
+#[test]
+fn guarded_exact_burst_observes_overtone_expiry_between_normal_hits() {
+    let result = run("options stop=victory input_delay=70ms;
+        akane char lvl=80/80 awakening=[] talent=8 start_energy=100;
+        target lvl=80 hp=1000000000 resist%=0.2; active akane;
+        akane skill; repeat 8 { akane attack:4; } akane attack;
+        if .akane.overtone.active { akane attack; } else { akane burst[after=380ms]; }");
+    completed(&result);
+    assert_eq!(
+        result.request.actions[34].timestamp_us(),
+        result.request.actions[33].timestamp_us() + 380_000
+    );
+}
+
+#[test]
 fn guarded_readiness_ignores_short_circuited_dependencies() {
     let choose = |guard| {
         run(&format!(

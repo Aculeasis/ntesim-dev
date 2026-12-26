@@ -1,6 +1,7 @@
 //! Public live names are explicit owner bindings, never reflected state paths.
-use super::RuntimeState;
+use super::{OwnerState, RuntimeState};
 use ntesim_core::kernel::state::wide_fraction;
+use ntesim_core::kernel::timing::ClockDomain;
 use num_rational::BigRational;
 
 impl crate::simulation::state::GameSimulatorState {
@@ -46,7 +47,38 @@ impl crate::simulation::state::GameSimulatorState {
         }
     }
 
-    pub(crate) fn live_owner_modifier_us(&self, index: usize, name: &str) -> Result<u64, String> {
+    /// A timer can end between hit deliveries while a follow-up is still undecided.
+    /// Project only as far as the current clock policy permits.
+    pub(crate) fn live_owner_modifier(
+        &self,
+        index: usize,
+        name: &str,
+    ) -> Result<(u64, Option<u64>), String> {
+        let remaining = self.live_owner_modifier_us(index, name)?;
+        if remaining == 0 || remaining == u64::MAX {
+            return Ok((remaining, None));
+        }
+        let owner = &self.actors[index].character;
+        let domain = match (owner, name) {
+            (RuntimeState::Baicang(_), "domain")
+            | (RuntimeState::Edgar(_), "finnegans_wake")
+            | (RuntimeState::Iroi(_), "dream")
+            | (RuntimeState::Nanally(_), "underboss") => ClockDomain::ObjectLifetime,
+            (RuntimeState::Haniel(state), "hootie")
+                if !state.deployment_suspended(self.current_time_us) =>
+            {
+                ClockDomain::ObjectLifetime
+            }
+            _ => ClockDomain::World,
+        };
+        let recheck = self
+            .mode_clock
+            .progresses(domain)
+            .then(|| self.current_time_us.saturating_add(remaining));
+        Ok((remaining, recheck))
+    }
+
+    fn live_owner_modifier_us(&self, index: usize, name: &str) -> Result<u64, String> {
         let actor = &self.actors[index];
         if let RuntimeState::Exe(state) = &actor.character
             && name == "shader_compile"
@@ -111,18 +143,28 @@ impl crate::simulation::state::GameSimulatorState {
         actor.character.live_modifier_us(name, now)
     }
 
-    pub(crate) fn live_owner_state_active(&self, index: usize, name: &str) -> Result<bool, String> {
+    pub(crate) fn live_owner_state(
+        &self,
+        index: usize,
+        name: &str,
+    ) -> Result<(bool, Option<u64>), String> {
         let actor = &self.actors[index];
         if actor.character.managed_modifier(name).is_some()
-            || matches!(actor.character, RuntimeState::Linko(_)) && name == "oversync"
+            || actor.character.timed_modifier_state(name)
             || matches!(actor.character, RuntimeState::Exe(_)) && name == "shader_compile"
+            || matches!(actor.character, RuntimeState::Adler(_)) && name == "blessing"
         {
-            return Ok(self.live_owner_modifier_us(index, name)? > 0);
+            let (remaining, recheck) = self.live_owner_modifier(index, name)?;
+            return Ok((remaining > 0, recheck));
         }
-        if matches!(actor.character, RuntimeState::Adler(_)) && name == "blessing" {
-            return Ok(self.live_owner_modifier_us(index, name)? > 0);
+        let active = actor.live_state_active(name, self.current_time_us)?;
+        if active
+            && matches!(actor.character, RuntimeState::Iroi(_))
+            && matches!(name, "dream" | "ivory_dream" | "horn_dream")
+        {
+            return Ok((true, self.live_owner_modifier(index, "dream")?.1));
         }
-        actor.live_state_active(name, self.current_time_us)
+        Ok((active, None))
     }
 }
 

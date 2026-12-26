@@ -95,14 +95,21 @@ impl Observation<'_> {
                 )
                 .and_then(ExactNumber::from_rational)
                 .map(Value::Number),
-            "mods" => self
-                .state
-                .live_owner_modifier_us(index, field)
-                .and_then(seconds),
+            "mods" => {
+                self.state
+                    .live_owner_modifier(index, field)
+                    .and_then(|(remaining, recheck)| {
+                        self.recheck(recheck);
+                        seconds(remaining)
+                    })
+            }
             "state" => self
                 .state
-                .live_owner_state_active(index, field)
-                .map(|active| number(u64::from(active))),
+                .live_owner_state(index, field)
+                .map(|(active, recheck)| {
+                    self.recheck(recheck);
+                    number(u64::from(active))
+                }),
             _ => unreachable!("closed native query kind"),
         };
         result.map_err(|message| format!(".{}: {message}", path.join(".")))
