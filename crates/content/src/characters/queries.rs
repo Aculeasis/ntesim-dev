@@ -132,14 +132,20 @@ impl crate::simulation::state::GameSimulatorState {
 }
 
 impl crate::simulation::state::ActorRuntime {
+    pub(crate) fn tap_refill_deadline(&self, ability: &str) -> Option<u64> {
+        match &self.character {
+            RuntimeState::Chiz(s) => s.pressed.as_ref()?.tap_refill_deadline(ability),
+            _ => None,
+        }
+    }
+
     pub(crate) fn live_state_active(&self, name: &str, now: u64) -> Result<bool, String> {
         if let RuntimeState::Zankou(s) = &self.character {
             if name == "bloodfeast" {
+                use super::zankou::burst;
                 return Ok(self.hp > 0
-                    && (s.bloodfeast_ready
-                        || (s.a4
-                            && self.energy.current() >= 100
-                            && now >= s.paid_burst_until_us)));
+                    && burst::variant(s, now, self.energy.current())
+                        == burst::Variant::Bloodfeast);
             }
             if name == "free_inferno" {
                 return Ok(self.hp > 0 && now < s.free_inferno_until_us);

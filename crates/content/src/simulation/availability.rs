@@ -53,6 +53,8 @@ pub(super) fn ability(
                 .copied()
                 .unwrap_or(0)
         })
+        // A pending finisher can block admission even while a depleted stock refills.
+        .max(actor.tap_refill_deadline(ability_id).unwrap_or(0))
         .saturating_sub(state.current_time_us);
     let failure = crate::registry::resource_admission_failure(
         request,
@@ -63,7 +65,7 @@ pub(super) fn ability(
         state.current_time_us,
         state.combat_stamina.as_ref(),
     );
-    // A depleted stock can have a refill deadline without a per-cast timer.
+    // Include timed locks that are reported only by resource admission.
     let cooldown_us = match failure.as_ref().map(|failure| &failure.reason) {
         Some(super::GameAdmissionReason::Cooldown { until_us }) => {
             cooldown_us.max(until_us.saturating_sub(state.current_time_us))

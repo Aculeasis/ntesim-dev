@@ -92,6 +92,21 @@ fn source_set_menacing_gaze_checks_presence_field_and_selected_awakenings() {
 }
 
 #[test]
+fn zankou_a4_bloodfeast_waits_for_the_paid_burst_cost() {
+    let source = "options stop=victory;
+        zankou char lvl=80/80 awakening=[4] talent=8 start_energy=90;
+        target hp=1000000000 lvl=80 resist%=0.2; active zankou;
+        while !.zankou.bloodfeast.active { zankou attack; }
+        if .zankou.burst.ready { zankou burst; }
+        if .zankou.free_inferno.active { zankou burst; }";
+    let result = run(source);
+    let ready = run(&source.replace(".zankou.bloodfeast.active", ".zankou.burst.ready"));
+    assert_eq!(result.report.final_actor_states[0].spent_energy, 120);
+    super::assert_same_combat(&result.report, &ready.report);
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn source_zankou_live_permissions_and_readiness_drive_two_complete_legal_rotations() {
     let source="options stop=victory crit=random;
         zankou char lvl=80/80 awakening=[4] talent=1 start_energy=120;

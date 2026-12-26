@@ -39,7 +39,11 @@ impl Variant {
         }
     }
 }
-fn variant(state: &super::state::State, now: u64, energy: u64) -> Variant {
+pub(in crate::characters) fn variant(
+    state: &super::state::State,
+    now: u64,
+    energy: u64,
+) -> Variant {
     if state.bloodfeast_ready || (state.a4 && energy >= 120 && now >= state.paid_burst_until_us) {
         Variant::Bloodfeast
     } else if now < state.free_inferno_until_us {

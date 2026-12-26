@@ -216,6 +216,31 @@ fn source_chiz_saved_identity_retains_explicit_zero_principal() {
 }
 
 #[test]
+fn chiz_reserved_full_still_reports_the_empty_stock_timer() {
+    let source = "options stop=victory swap_delay=200ms;
+        chiz char lvl=80/80 awakening=[1,2,3,4,5,6] talent=8;
+        hathor char lvl=80/80 awakening=[] talent=8;
+        target hp=1000000000 lvl=80 resist%=0.2; active chiz;
+        chiz skill[hold=6s,stocks=2]; chiz skill;
+        if !.chiz.skill.ready && .chiz.skill.cd + .time == 3 { hathor swap; }
+        else { chiz attack; }
+        wait_until(3);
+        if .chiz.res.skill_stocks != 1 || .chiz.skill.cd { let fail=1/0; }";
+    let result = run(source);
+    let empty = run(&source.replace(
+        "!.chiz.skill.ready && .chiz.skill.cd + .time == 3",
+        ".chiz.res.skill_stocks == 0",
+    ));
+    assert!(result.report.execution_completed, "{:?}", result.diagnostic);
+    assert!(matches!(
+        result.request.actions[2],
+        crate::simulation::GameActionCommand::SwitchActor { .. }
+    ));
+    super::assert_same_combat(&result.report, &empty.report);
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn source_chiz_stocks_refill_on_native_deadlines_and_hoarding_follows_field_control() {
     let result = run("options stop=victory crit=random;
         chiz char lvl=80/80 awakening=0 talent=1 start_grains=0;

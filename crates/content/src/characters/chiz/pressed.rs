@@ -33,6 +33,14 @@ pub(crate) struct State {
 }
 
 impl State {
+    pub(crate) fn tap_refill_deadline(&self, ability: &str) -> Option<u64> {
+        if ability == ABILITY && self.stocks.current() == 0 {
+            self.next_refill
+        } else {
+            None
+        }
+    }
+
     pub(crate) fn pause_world(&mut self, from: u64, delta: u64) -> Result<(), String> {
         if let Some(next) = &mut self.next_refill {
             crate::simulation::timer_state::future(next, from, delta)?;
