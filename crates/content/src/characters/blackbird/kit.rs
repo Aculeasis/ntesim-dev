@@ -56,6 +56,21 @@ impl ActionPolicy for Kit {
     fn producer_release(&self, actor: &ActorRuntime) -> Option<u64> {
         super::clock::producer_release(actor)
     }
+    fn launched_contact(&self, effect: &str, _remaining_us: u64) -> bool {
+        // These extras only enter the queue after the parent hit spends Malice.
+        // The finisher can still interrupt the remaining primary contacts.
+        matches!(
+            effect,
+            "GE_Player_BlackBird_Evolve_Melee1_Extra_Damage"
+                | "GE_Player_BlackBird_Evolve_Melee2_Extra_Damage"
+                | "GE_Player_BlackBird_Evolve_Melee3_Extra_Damage"
+                | "GE_Player_BlackBird_Evolve_Melee4_Extra_Damage"
+                | "GE_Player_BlackBird_Evolve_Melee5_Extra_Damage"
+                | "GE_Player_BlackBird_Evolve_Branch1_Extra_Damage"
+                | "GE_Player_BlackBird_Evolve_Branch2_Extra_Damage"
+                | "GE_Player_BlackBird_Evolve_Skill_Extra_Damage"
+        )
+    }
     fn recovery_lock_override(
         &self,
         request: &GameScenarioRequest,

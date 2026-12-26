@@ -277,6 +277,40 @@ fn blackbird_evolve_skill_permission_requirement_consumption_and_a2_heal() {
 }
 
 #[test]
+fn blackbird_finisher_preserves_paid_malice_extras_but_cancels_unreached_contacts() {
+    for (action, delay, effect, paid) in [
+        ("attack", 200, "Melee1", 1),
+        ("attack:2; blackbird attack[hold=300ms]", 950, "Branch1", 1),
+        ("attack:5; blackbird skill", 150, "Skill", 1),
+        ("attack:5; blackbird skill", 800, "Skill", 4),
+    ] {
+        let result = super::support::run_completed_source(&format!(
+            "options duration=30;
+            blackbird char lvl=80/80 awakening=[1,3] talent=8 start_energy=100;
+            target hp=1000000000 def=1080 resist%=0.2;
+            target hp=1000000000 def=1080 resist%=0.35;
+            active blackbird;
+            blackbird skill; blackbird burst; blackbird {action};
+            blackbird burst[after={delay}ms]; while 1 {{ blackbird attack:5; }}"
+        ));
+        let report = &result.report;
+        let recipients = |suffix: &str| {
+            let id = format!("GE_Player_BlackBird_Evolve_{effect}{suffix}_Damage");
+            report
+                .hit_receipts
+                .iter()
+                .filter(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == id)
+                .map(|hit| (hit.command_index, hit.target_index))
+                .collect::<Vec<_>>()
+        };
+        let primary = recipients("");
+        assert_eq!(primary.len(), 2 * paid);
+        assert_eq!(recipients("_Extra"), primary);
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
 fn blackbird_evolve_ultraskill_finisher_cost_form_removal_and_a1_spend() {
     // Scenario with initial energy 100:
     // Burst at 0 costs 100, leaving 0 energy. Finisher at 6_000_000 costs 0 energy.
