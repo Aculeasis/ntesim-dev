@@ -43,6 +43,13 @@ const ATK_PERCENT: [u64; 6] = [10, 12, 15, 20, 30, 50];
 const FRAME_CAP_CENTI: u64 = 10_000;
 const FRAME_COST_CENTI: u64 = 1_000;
 
+// A character and their equipped Arc can each create a first summon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum SummonInstance {
+    Character(u64),
+    OfficerWhisker(u64),
+}
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {
     pub(crate) normal_stage: usize,
@@ -60,7 +67,7 @@ pub(crate) struct State {
     last_incoming_world_us: Option<u64>,
     shader_until_us: u64,
     finish_target: Option<(usize, usize)>,
-    summon_stacks: BTreeMap<(usize, u64), u8>,
+    summon_stacks: BTreeMap<(usize, SummonInstance), u8>,
     total_stacks: u8,
     resource_groups: std::collections::BTreeSet<String>,
 }

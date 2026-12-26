@@ -76,6 +76,7 @@ The Chinese client descriptions `GA_Exe_Passive_2_des` and `Buff_Exe_DmgUp_Pas2_
 The Summon DMG tag qualifies damage for Exe’s A4. Burst Overclock also requires an identifiable allied summon. Each hit that removes HP counts against that summon’s allowance. The owner's lifecycle determines whether a cast, including [Hotori playback](../hotori/time-stop-resource-and-cooldown.md), creates a fresh allowance.
 
 - [Haniel](../haniel/action-damage.md) keeps one Hootie on recast and refreshes its duration, as specified by the Chinese `GA_Haniel_Skill_des`. A Hootie deployed after expiry or removal gets a new allowance.
+- Each activation of [Officer Whisker](../../weapons/police-rat/passive.md) has its own allowance, independent of the wearer's other summons. Both projectile variants carry the Summon DMG tag.
 - [Blackbird](../blackbird/malice-and-coordinated-damage.md#marked-target-bird-controller) shares one allowance across a Skill's marks and coordinated attacks. A new Skill cast rearms the controller. This follows the modeled controller lifetime. The Chinese Skill description groups the assists but does not specify their identity for Exe.
 - [Nanally](../nanally/action-damage.md#skill-and-underboss) summons Underboss with her Ultimate. Its coordinated attacks share one allowance until replacement or expiry.
 - [Iroi](../iroi/action-damage.md#combat-state-and-effects) gives each Regression lamb its own allowance shared by Skill and Support. The model treats a lamb created after temporary revival as a new summon.

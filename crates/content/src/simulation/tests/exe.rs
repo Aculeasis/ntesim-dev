@@ -527,6 +527,43 @@ fn overclock_times(report: &crate::simulation::GameScenarioReport) -> Vec<u64> {
 }
 
 #[test]
+fn officer_whisker_gets_exe_a4_and_has_its_own_allowance_beside_hootie() {
+    let rotation = |awakening: &str| {
+        let result = run(&format!(
+            "options stop=victory strict=false swap_delay=200ms;
+            haniel char lvl=80/80 awakening=[1,2,3,4,5,6] talent=8;
+            haniel add weapon=fork_policerat refine=1 lvl=80/80;
+            exe char lvl=80/80 awakening={awakening} talent=8;
+            target hp=1000000000 lvl=80 resist%=0.2 boss=false;
+            target hp=1000000000 lvl=80 resist%=0.2 boss=false;
+            active haniel; haniel arc; exe attack:5;
+            haniel skill; exe attack:5;"
+        ));
+        let report = &result.report;
+        let first = |effect: &str| {
+            report
+                .hit_receipts
+                .iter()
+                .find(|hit| report.hit_metadata(hit).unwrap().packet.damage_effect_id == effect)
+                .unwrap()
+        };
+        let ensemble = first(crate::characters::haniel::hootie::ENSEMBLE).time_us;
+        assert!(ensemble > 2_000_000);
+        assert_eq!(
+            overclock_times(report),
+            [1_000_000, 2_000_000, ensemble, ensemble]
+        );
+        crate::simulation::tests::assert_native_replay(&result);
+        first(crate::weapons::police_rat::arc::DAMAGE_EFFECT_ID).non_crit_damage
+    };
+    let base = rotation("[]");
+    assert_eq!(
+        rotation("[4]"),
+        base.mul(ExactFraction::new(11, 10).unwrap()).unwrap()
+    );
+}
+
+#[test]
 fn exe_overclock_after_ivory_dream_is_independent_of_declaration_order() {
     let exe = "exe char lvl=80/80 awakening=0 talent=8;";
     let iroi = "iroi char lvl=80/80 awakening=0 talent=8 start_energy=100 start_moon=100;";

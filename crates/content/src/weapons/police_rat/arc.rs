@@ -240,8 +240,10 @@ fn metadata(effect: &str) -> ActionPacketMetadata {
             fixed_crit_rate_provenance: None,
             unbal_value: None,
             unbal_value_provenance: None,
-            semantic_tags: BTreeSet::new(),
-            semantic_provenance: None,
+            semantic_tags: BTreeSet::from([
+                crate::characters::packet_semantics::SUMMON_DAMAGE_TAG.into()
+            ]),
+            semantic_provenance: Some(provenance.clone()),
             source_evidence: None,
             provenance: provenance.clone(),
             packet_kind: PacketClassification::ArcChain,

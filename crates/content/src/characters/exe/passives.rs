@@ -96,10 +96,18 @@ pub(crate) fn observe_ally_hit(
     use crate::characters::{blackbird, haniel, iroi, nanally};
     let effect = packet.effect;
     let instance = match effect {
-        blackbird::bird::PACKET => blackbird::bird::summon_instance(source),
-        haniel::hootie::ENSEMBLE => haniel::hootie::summon_instance(source),
+        crate::weapons::police_rat::arc::DAMAGE_EFFECT_ID => Some(SummonInstance::OfficerWhisker(
+            source.equipment.police_rat.generation,
+        )),
+        blackbird::bird::PACKET => {
+            blackbird::bird::summon_instance(source).map(SummonInstance::Character)
+        }
+        haniel::hootie::ENSEMBLE => {
+            haniel::hootie::summon_instance(source).map(SummonInstance::Character)
+        }
         _ => iroi::regression::summon_instance(source, effect)
-            .or_else(|| nanally::underboss::active_summon_instance(source, effect)),
+            .or_else(|| nanally::underboss::active_summon_instance(source, effect))
+            .map(SummonInstance::Character),
     };
     let Some(instance) = instance else {
         return Ok(());
