@@ -49,7 +49,7 @@ mint char lvl=80/80 awakening=[1,3] talent=8;
 mint add stats atk%=0.2+extra_atk;  # Adds 30% of base ATK
 ```
 
-要随脚本一起分享标题，请在第一条语句之前单独写一行 `#@name="Akane Rin · Stain / Blackbird / Elyms / Linko"`。Studio 会读取这条可选注释，并在重命名脚本时更新它。点击标题或铅笔图标即可重命名。没有名称注释时，自定义标题只保存在当前浏览器中，新粘贴的脚本会根据队伍自动命名。
+要为脚本命名，请在第一条语句之前单独写一行 `#@name="Akane Rin"`。
 
 <a id="names-and-values"></a>
 ### 名称与数值

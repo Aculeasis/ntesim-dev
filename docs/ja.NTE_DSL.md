@@ -49,7 +49,7 @@ mint char lvl=80/80 awakening=[1,3] talent=8;
 mint add stats atk%=0.2+extra_atk;  # Adds 30% of base ATK
 ```
 
-タイトルも共有するには、最初の文の前に`#@name="Akane Rin · Stain / Blackbird / Elyms / Linko"`のようなコメントを1行で書きます。Studioはこの任意のコメントを読み取り、名前の変更時に更新します。タイトルか鉛筆アイコンをクリックすると名前を変更できます。コメントがない場合、独自のタイトルはブラウザ内だけに保存され、新しく貼り付けたスクリプトにはチーム編成から名前が付きます。
+スクリプトに名前を付けるには、最初の文の前に`#@name="Akane Rin"`を単独の行に書きます。
 
 <a id="names-and-values"></a>
 ### 名前と値
