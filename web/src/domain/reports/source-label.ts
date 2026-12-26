@@ -76,8 +76,9 @@ const effects: Record<string, string> = {
   GE_Player_Nitsa_UltraSkill_Damage1: 'Finisher',
   GE_Player_Nitsa_UltraSkill_PsycheDamage: 'Reforged Self',
   GE_Player_Nitsa_UltraSkill_PsychicallyDamage: 'Renewed Resolve',
-  GE_Player_Nitsa_Passive1_Damage: 'Support',
-  GE_Player_Nitsa_Passive1_1_Damage: 'Support',
+  // When Support brings Nitsa on field, she fills both roles.
+  GE_Player_Nitsa_Passive1_Damage: 'Active character',
+  GE_Player_Nitsa_Passive1_1_Damage: 'Passive owner',
 
   // Elyms coordinated attacks
   GE_Player_Elyms_XieTongSkillA1_Damage: 'Remembrance (AoE)',

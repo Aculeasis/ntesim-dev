@@ -31,6 +31,8 @@ for (const [ability_id, effect_id, title] of [
   ['GA_Nitsa_Melee', 'GE_Player_Nitsa_SuperSkill_End_4_Damage', 'Checkmate · Mental finisher'],
   ['GA_Nitsa_Skill', 'GE_Player_Nitsa_Blur_1_Damage', 'Fractured Psyche'],
   ['GA_Nitsa_Passive_1', 'GE_Reaction_4_new_1042_Damage', 'Discovered Check'],
+  ['GA_Nitsa_Passive_1', 'GE_Player_Nitsa_Passive1_Damage', 'Discovered Check · Active character'],
+  ['GA_Nitsa_Passive_1', 'GE_Player_Nitsa_Passive1_1_Damage', 'Discovered Check · Passive owner'],
   [
     'GA_Nitsa_UltraSkill',
     'GE_Player_Nitsa_UltraSkill_PsychicallyDamage',
