@@ -427,6 +427,54 @@ fn relaxed_retries_cooldown_skips_shortages_and_preserves_replay() {
 }
 
 #[test]
+fn relaxed_skill_wait_follows_objurgate_cooldown_reduction() {
+    for (awakening, cooldown) in [(0, 14_000_000), (1, 10_000_000)] {
+        let result = run(&format!(
+            "options stop=victory strict=false;
+             baicang char lvl=80/80 awakening={awakening} talent=8 start_energy=120;
+             target hp=1000000000 lvl=80 resist%=0.2; active baicang;
+             baicang attack, attack[hold=200ms], skill, burst, skill;"
+        ));
+        assert!(result.report.success, "{:?}", result.diagnostic);
+        let [block] = result.report.rotation_blocks.as_slice() else {
+            panic!("expected one Skill cooldown wait")
+        };
+        // Such Crime stores Objurgate. Burst releases it, then A1 takes
+        // four World seconds off the running timer during the wait.
+        let first = result.request.actions[2].timestamp_us();
+        let paused = result.report.absolute_elapsed_us - result.report.relative_elapsed_us;
+        let expected = first + paused + cooldown;
+        assert_eq!(block.time_us + block.wait_us, expected);
+        assert_eq!(
+            result.request.actions.last().unwrap().timestamp_us(),
+            expected
+        );
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn relaxed_exact_switch_leaves_the_following_burst_on_automatic_timing() {
+    let program = super::support::prepare_source(
+        "options stop=victory strict=false input_delay=40ms swap_delay=200ms;
+         nanally char lvl=80/80 awakening=0 talent=8;
+         sakiri char lvl=80/80 awakening=6 talent=8 start_energy=119;
+         target hp=1000000000 lvl=80 resist%=0.2; active nanally;
+         nanally skill; sakiri burst[after=250ms];",
+    );
+    let result = program.run(42).unwrap();
+    assert!(result.report.success, "{:?}", result.diagnostic);
+    let [block] = result.report.rotation_blocks.as_slice() else {
+        panic!("expected a wait for Nanally's pending hit")
+    };
+    assert_eq!(result.request.actions[1].timestamp_us(), 250_000);
+    assert_eq!((block.time_us, block.wait_us), (290_000, 207_363));
+    assert_eq!(result.request.actions[3].timestamp_us(), 497_363);
+    super::assert_native_replay(&result);
+    assert!(program.flatten(42, false).unwrap().verification.success);
+}
+
+#[test]
 fn relaxed_owner_energy_and_stance_use_the_visible_gauge() {
     use crate::simulation::RotationWarningKind::*;
     for (actor, energy, actions, kind) in [

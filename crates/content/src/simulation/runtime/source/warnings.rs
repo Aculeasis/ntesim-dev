@@ -143,14 +143,11 @@ impl Trial<'_> {
         Ok(None)
     }
 
-    // A charge, a kill or a change of passive rate can move a custom gauge's
-    // threshold. The owner also decides whether the threshold is inclusive.
-    fn wait_for_owner_energy(
-        &mut self,
-        actor: usize,
-        index: usize,
-        mut at: u64,
-    ) -> Result<(), String> {
+    // A queued effect can shorten a cooldown or move a custom energy threshold.
+    // Follow the live deadline without issuing a new press at every event.
+    fn wait_for_ability(&mut self, block: &RotationBlock, mut at: u64) -> Result<(), String> {
+        let actor = block.actor_index;
+        let index = block.command_index;
         while let Some(event) = self
             .execution
             .queue
@@ -166,6 +163,17 @@ impl Trial<'_> {
                 return Ok(());
             }
             let state = &self.execution.state;
+            if block.category != Kind::InsufficientEnergy {
+                let remaining = self
+                    .observation()
+                    .ability_availability(actor, &block.action)?
+                    .cooldown_us;
+                if remaining == 0 {
+                    return Ok(());
+                }
+                at = state.current_time_us + remaining;
+                continue;
+            }
             let GameActionCommand::InvokeAbility { ability_id, .. } = &self.request.actions[index]
             else {
                 return Err("Missing ability for custom energy recovery.".into());
@@ -200,10 +208,7 @@ impl Trial<'_> {
     ) -> Result<Recovery, String> {
         if self.program.config.options.strict
             || self.execution.party_defeated
-            || self
-                .current_occurrence
-                .as_ref()
-                .is_some_and(|input| input.after_us.is_some())
+            || params.after_us.is_some()
         {
             return Ok(Recovery::Halt);
         }
@@ -217,13 +222,11 @@ impl Trial<'_> {
             .expect("blocked admission");
         let index = rejected.command_index;
         let now = rejected.time_us;
-        let owner_energy = matches!(
-            rejected.reason,
-            Reason::RotationBlock {
-                category: Kind::InsufficientEnergy,
-                ..
-            }
-        );
+        let live_ability = match rejected.reason {
+            Reason::Cooldown { .. } => matches!(name, "skill" | "burst"),
+            Reason::RotationBlock { .. } => category == Kind::InsufficientEnergy,
+            _ => false,
+        };
         let recovery = matches!(rejected.reason, Reason::Recovery { .. });
         let deadline = match rejected.reason {
             Reason::Cooldown { until_us } | Reason::Recovery { until_us } => Some(until_us),
@@ -257,8 +260,8 @@ impl Trial<'_> {
         let mut result = Recovery::Skip;
         if let Some(at) = deadline {
             let context = self.begin_time_context(GameTimeContextKind::InputDelay, loc);
-            let waited = if owner_energy {
-                self.wait_for_owner_energy(actor, index, at)
+            let waited = if live_ability {
+                self.wait_for_ability(&block, at)
             } else if recovery {
                 // A skipped input can leave the preceding animation active.
                 // Keep following its live gate, including early cancellation.

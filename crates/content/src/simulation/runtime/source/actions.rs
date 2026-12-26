@@ -126,7 +126,7 @@ impl Trial<'_> {
             .iter()
             .position(|config| config.name == actor)
             .ok_or_else(|| format!("Unknown actor '{actor}'."))?;
-        let params = parameters(
+        let mut params = parameters(
             action,
             params,
             self.request.targets.len(),
@@ -169,7 +169,11 @@ impl Trial<'_> {
                 if action == "swap" {
                     params.clone()
                 } else {
-                    Parameters::default()
+                    // The exact interval belongs to the implicit switch only.
+                    Parameters {
+                        after_us: params.after_us.take(),
+                        ..Default::default()
+                    }
                 },
                 ActionContinuation {
                     loc,
@@ -217,6 +221,7 @@ impl Trial<'_> {
                 action,
                 descriptor,
                 Parameters {
+                    after_us: params.after_us,
                     target: params.target,
                     ..Default::default()
                 },

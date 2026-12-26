@@ -115,6 +115,19 @@ impl Observation<'_> {
     }
 
     fn ability_field(&self, index: usize, action: &str, property: &str) -> Result<Value, String> {
+        let availability = self.ability_availability(index, action)?;
+        if property == "cd" {
+            seconds(availability.cooldown_us)
+        } else {
+            Ok(number(u64::from(availability.ready)))
+        }
+    }
+
+    pub(super) fn ability_availability(
+        &self,
+        index: usize,
+        action: &str,
+    ) -> Result<crate::simulation::availability::AbilityAvailability, String> {
         let actor = &self.actors[index];
         let name = &actor.name;
         let descriptor = actor
@@ -130,19 +143,14 @@ impl Observation<'_> {
             self.state.current_time_us,
         )?
         .ok_or_else(|| format!("Unsupported {action} ability for {name}."))?;
-        let availability = crate::simulation::availability::ability(
+        Ok(crate::simulation::availability::ability(
             self.request,
             self.state,
             index,
             selected.ability_id,
             selected.damage_effect_id,
             selected.energy_cost,
-        );
-        if property == "cd" {
-            seconds(availability.cooldown_us)
-        } else {
-            Ok(number(u64::from(availability.ready)))
-        }
+        ))
     }
 
     fn actor_field(&self, index: usize, field: &str) -> Result<Value, String> {
