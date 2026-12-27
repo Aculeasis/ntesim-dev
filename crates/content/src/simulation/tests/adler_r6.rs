@@ -59,7 +59,7 @@ fn adler_r6_bonus_uses_one_additive_damage_bonus_zone() {
     baseline.actors[0].static_stats.crit_rate = Ratio::zero();
     baseline.targets[0].defense = 0;
     baseline.targets[0].resistance = Ratio::zero();
-    baseline.relative_duration_us = 1_500_000;
+    baseline.relative_duration_us = 200_000;
     baseline.actions = vec![crate::simulation::tests::support::make_action(
         0,
         0,
@@ -70,12 +70,15 @@ fn adler_r6_bonus_uses_one_additive_damage_bonus_zone() {
     )];
     let without_shield = run_game_scenario(&baseline, &ExecutionLimits::default()).unwrap();
     assert_eq!(without_shield["execution_completed"], true);
+    assert_eq!(without_shield["hits_settled"], 1);
+    assert_eq!(without_shield["hit_receipts"][0]["time_us"], 157_023);
     assert_eq!(
         without_shield["hit_receipts"][0]["non_crit_damage"],
         json!("651/2")
     );
 
     let mut protected = baseline.clone();
+    protected.relative_duration_us = 1_500_000;
     protected.actions = vec![
         crate::simulation::tests::adler_actions::def_action(
             0,
@@ -98,7 +101,6 @@ fn adler_r6_bonus_uses_one_additive_damage_bonus_zone() {
     let with_shield = run_game_scenario(&protected, &ExecutionLimits::default()).unwrap();
     assert_eq!(with_shield["execution_completed"], true);
     assert_eq!(with_shield["hits_settled"], 4);
-    let baseline_damage = &without_shield["hit_receipts"][0]["non_crit_damage"];
     let protected_hit = with_shield["hit_receipts"]
         .as_array()
         .unwrap()
@@ -106,7 +108,6 @@ fn adler_r6_bonus_uses_one_additive_damage_bonus_zone() {
         .find(|hit| crate::simulation::tests::support::hit_metadata(&with_shield, hit)["action"]["ability_id"] == "GA_Adler_Melee")
         .unwrap();
     let boosted_damage = &protected_hit["non_crit_damage"];
-    assert_eq!(baseline_damage, &json!("651/2"));
     assert_eq!(boosted_damage, &json!("1736/5"));
 
     let mut no_existing_bonus = protected;
@@ -174,27 +175,6 @@ fn adler_r6_protection_tracks_source_shield_lifecycle_and_field_independently() 
             &other_element
         )
     );
-}
-
-#[test]
-fn adler_r6_unprotected_packets_do_not_report_or_apply_bonus() {
-    let mut req = crate::simulation::tests::adler_actions::request();
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(6);
-    req.actors[0].static_stats.crit_rate = Ratio::zero();
-    req.targets[0].defense = 0;
-    req.targets[0].resistance = Ratio::zero();
-    req.relative_duration_us = 200_000;
-    req.actions = vec![crate::simulation::tests::support::make_action(
-        0,
-        0,
-        "GA_Adler_Melee",
-        "GE_Player_Adler_Melee1_Damage",
-        0,
-        0,
-    )];
-    let baseline = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(baseline["execution_completed"], true);
-    assert_eq!(baseline["hits_settled"], 1);
 }
 
 #[test]

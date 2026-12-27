@@ -233,26 +233,3 @@ pub(crate) fn team_trigger_filters_off_element_dead_source_and_never_double_gran
             .any(|event| event.event_kind == "fireflies_crit_stack")
     );
 }
-
-fn multi_dummy_fixture(
-    count: usize,
-) -> (
-    crate::simulation::GameScenarioRequest,
-    crate::simulation::metadata::PacketMetadata,
-) {
-    let (mut req, packet) = team_hit_fixture();
-    let template = req.targets.remove(0);
-    for index in 0..count {
-        let mut target = template.clone();
-        target.target_index = index;
-        req.targets.push(target);
-    }
-    (req, packet)
-}
-
-#[test]
-pub(crate) fn team_anima_hit_admits_connected_hits_on_each_dummy() {
-    let (req, packet) = multi_dummy_fixture(3);
-    let (state, _) = drive_team_hit(&req, &packet, 1, 5_000_000, |_| {});
-    assert_one_off_field_stack(&state);
-}

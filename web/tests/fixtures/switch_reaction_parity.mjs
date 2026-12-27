@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { runNativeSuite } from '../native-suite.mjs';
+import { assertNativeParity } from '../native-suite.mjs';
 import { createReplay } from '../../src/domain/replay/model.ts';
-import { continuingEquipmentSources } from './equipment_scenarios.mjs';
+import { continuingEquipmentSources, copyForReceiptEdit } from './equipment_scenarios.mjs';
 import { verifyImplicitSupportParity } from './implicit_support_parity.mjs';
 
 export function equippedCycleSources(tier) {
@@ -166,7 +166,7 @@ export function reactionSetSources() {
 export function verifyReplacementReplay(request, report) {
   const grouped = report.hit_receipts.findIndex((hit) => hit.energy_group_id);
   if (grouped >= 0) {
-    const invalid = structuredClone(report);
+    const invalid = copyForReceiptEdit(report, 'hit_receipts', grouped);
     invalid.hit_receipts[grouped].energy_group_id = 'packet:invalid';
     assert.throws(() => createReplay(request, invalid), /energy-group identity/);
   }
@@ -174,19 +174,20 @@ export function verifyReplacementReplay(request, report) {
     (hit) => hit.switch_origin?.kind === 'esper_cycle_replacement',
   );
   if (index < 0) return;
-  const cyclic = structuredClone(report);
+  const cyclic = copyForReceiptEdit(report, 'hit_receipts', index);
   cyclic.hit_receipts[index].switch_origin.trigger_hit_index = index;
   assert.throws(() => createReplay(request, cyclic), /earlier hit link/);
-  const wrongOwner = structuredClone(report);
+  const wrongOwner = copyForReceiptEdit(report, 'hit_receipts', index);
   wrongOwner.hit_receipts[index].switch_origin.owner_actor_index = request.actors.length;
   assert.throws(() => createReplay(request, wrongOwner), /initiating participants/);
-  const missing = structuredClone(report);
+  const missing = copyForReceiptEdit(report, 'hit_receipts', index);
   delete missing.hit_receipts[index].switch_origin;
   assert.throws(() => createReplay(request, missing), /command identity/);
 }
 
 export async function verifySwitchReactionParity({ engine, simulate }) {
   await verifyImplicitSupportParity({ engine, simulate });
+  const nativeCases = [];
   const swap = (timestamp_us, target_actor_index) => ({
     kind: 'switch_actor',
     timestamp_us,
@@ -201,36 +202,35 @@ export async function verifySwitchReactionParity({ engine, simulate }) {
     ['lacrimosa', 'aurelia', 8.2, 'nova'], // include the second Nova generation-end at8.1s
   ];
   for (const [first, second, duration, kind] of scenarios) {
-    const { request } = engine.compileScript(`options iteration=1 duration=${duration} crit=fixed;
+    const { request: scenario } =
+      engine.compileScript(`options iteration=1 duration=${duration} crit=fixed;
       ${first} char lvl=80/80 awakening=0 talent=1 start_cycle=100;
       ${second} char lvl=80/80 awakening=0 talent=1 start_cycle=100;
       target hp=100000000 def=1080 resist%=0.2;
       active ${first}; wait(1);`);
-    request.actions = [swap(0, 1)];
+    scenario.actions = [swap(0, 1)];
     if (kind !== 'support' && kind !== 'blossom') {
-      request.actions.push(swap(3000000, 0));
+      scenario.actions.push(swap(3000000, 0));
     }
     if (kind === 'partial-policy') {
-      request.stochastic_crit = {
+      scenario.stochastic_crit = {
         roll_policy: 'independent_per_target_hit_v1',
-        eligible_effects: { [request.actors[1].character_id]: ['*'] },
-        actor_sequences: { [request.actors[1].character_id]: 999 },
+        eligible_effects: { [scenario.actors[1].character_id]: ['*'] },
+        actor_sequences: { [scenario.actors[1].character_id]: 999 },
       };
     }
     for (const seed of [0, 42]) {
-      request.seed = seed;
-      const native = runNativeSuite([request]);
+      const request = { ...scenario, seed };
       const report = await simulate(request);
-      assert.deepEqual(report, native.reports[0]);
-      assert.deepEqual(report, engine.simulateGame(request));
-      assert.ok(report.execution_completed && report.invariants_passed, kind);
+      assert.ok(report.success && report.execution_completed && report.invariants_passed, kind);
+      nativeCases.push({ request, report });
       const followupIndex = report.hit_receipts.findIndex(
         (hit) => hit.parent_hit_index !== undefined,
       );
       if (kind === 'support')
         assert.ok(followupIndex >= 0, 'Native Hexed follow-up retains its actual damage parent.');
       if (followupIndex >= 0) {
-        const wrongParent = structuredClone(report);
+        const wrongParent = copyForReceiptEdit(report, 'hit_receipts', followupIndex);
         wrongParent.hit_receipts[followupIndex].parent_hit_index = followupIndex;
         assert.throws(() => createReplay(request, wrongParent), /parent/);
       }
@@ -251,14 +251,14 @@ export async function verifySwitchReactionParity({ engine, simulate }) {
           'Switch consequences carry an explicit switch or autonomous origin.',
         );
       }
-      const missingOrigin = structuredClone(report);
+      const missingOrigin = copyForReceiptEdit(report, 'hit_receipts', 0);
       delete missingOrigin.hit_receipts[0].switch_origin;
       assert.throws(() => createReplay(request, missingOrigin), /command identity/);
-      const wrongParticipant = structuredClone(report);
+      const wrongParticipant = copyForReceiptEdit(report, 'hit_receipts', 0);
       wrongParticipant.hit_receipts[0].switch_origin.incoming_actor_index = 0;
       assert.throws(() => createReplay(request, wrongParticipant), /initiating participants/);
       if (kind === 'support') {
-        const missingAdmissionOrigin = structuredClone(report);
+        const missingAdmissionOrigin = copyForReceiptEdit(report, 'action_metadata_ledger', 0);
         delete missingAdmissionOrigin.action_metadata_ledger[0].switch_origin;
         assert.throws(() => createReplay(request, missingAdmissionOrigin), /command identity/);
         const wrongCost = structuredClone(report);
@@ -272,10 +272,11 @@ export async function verifySwitchReactionParity({ engine, simulate }) {
         assert.throws(() => createReplay(request, wrongSeed), /RNG audit header/);
       }
       if (report.final_target_states[0].statuses?.length) {
-        const wrongOwner = structuredClone(report);
+        const wrongOwner = copyForReceiptEdit(report, 'final_target_states', 0);
         wrongOwner.final_target_states[0].statuses[0].source_actor_index = request.actors.length;
         assert.throws(() => createReplay(request, wrongOwner), /target status receipt/);
       }
     }
   }
+  assertNativeParity(nativeCases);
 }

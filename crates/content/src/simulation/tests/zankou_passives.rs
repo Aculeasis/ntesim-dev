@@ -376,14 +376,6 @@ fn crimson_reverie_dead_owner_gets_no_entry_cycle() {
 }
 
 #[test]
-fn silent_sunset_applies_on_switch() {
-    let req = entry_request();
-    let mut execution = PreparedExecution::new(&req, req.seed, &[], &[]).unwrap();
-    execution.switch_actor(&req, &[], 0, 1, 0).unwrap();
-    assert_eq!(execution.state.active_actor_index, 1);
-}
-
-#[test]
 fn failed_skill_admission_preserves_earned_entry_and_predecessor_state() {
     let source = "options duration=20 crit=fixed; zankou char lvl=80/80 awakening=0 talent=1;
         target hp=100000000 def=0 resist%=0; active zankou; zankou attack:4; zankou skill;";

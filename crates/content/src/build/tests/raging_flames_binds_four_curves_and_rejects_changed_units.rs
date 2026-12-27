@@ -83,10 +83,7 @@ fn raging_flames_binds_four_curves_and_rejects_changed_units() {
 
 #[test]
 fn raging_flames_catalog_projects_all_refinements_for_nanally() {
-    let tables = weapon_projection_tables();
-    let coverage = ntesim_data::character::released_inventory();
-    let catalog = crate::build::studio::catalog(&tables, &coverage).unwrap();
-    let procs = catalog["weapon_procs"]["weapon:fork_wushoutieyu"]
+    let procs = studio_weapon_procs()["weapon:fork_wushoutieyu"]
         .as_array()
         .unwrap();
     assert_eq!(procs.len(), 5);

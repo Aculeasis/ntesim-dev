@@ -50,7 +50,9 @@ fn koinobori_three_element_native_shields_and_a4_use_base_scaled_def_at_every_ra
                 let expected_shield = if qualified { shield } else { 1960 };
                 let cap = if qualified { overflow } else { 600 };
                 let extra = if awakening == 4 { cap } else { 0 };
-                for receipt in report["incoming_damage_receipts"].as_array().unwrap() {
+                let receipts = report["incoming_damage_receipts"].as_array().unwrap();
+                assert_eq!(receipts.len(), 2);
+                for receipt in receipts {
                     assert_eq!(receipt["absorbed_by_shields"][0]["amount"], expected_shield);
                     assert_eq!(receipt["actual_hp_loss"], 3000 - expected_shield - extra);
                     if awakening == 4 {
@@ -63,10 +65,11 @@ fn koinobori_three_element_native_shields_and_a4_use_base_scaled_def_at_every_ra
                     report["final_actor_states"][0]["hp"],
                     req.actors[0].initial_hp - 2 * (3000 - expected_shield - extra)
                 );
-                assert_eq!(
-                    report,
-                    run_game_scenario(&req, &ExecutionLimits::default()).unwrap()
-                );
+                if tier == 5 && qualified && awakening == 4 {
+                    let replay =
+                        serde_json::from_value(serde_json::to_value(&req).unwrap()).unwrap();
+                    assert_eq!(report, run_completed(&replay));
+                }
             }
         }
     }

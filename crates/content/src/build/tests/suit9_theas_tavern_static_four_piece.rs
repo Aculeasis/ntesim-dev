@@ -261,17 +261,17 @@ fn invalid_studio_configurations_reject() {
             .contains("set count must be in 0..=4"),
         "five pieces cannot satisfy a four-shape native set"
     );
-    let mut missing_set = studio_request();
-    missing_set.set_count = 4;
-    assert!(
-        project_studio(tables, &missing_set).is_err(),
-        "a set count without a set id must reject"
-    );
-    let mut unknown_set = studio_request();
-    unknown_set.set_id = Some("set:Suit999".into());
-    unknown_set.set_count = 4;
-    assert!(
-        project_studio(tables, &unknown_set).is_err(),
-        "an unknown set id must reject"
-    );
+    for count in [2, 4] {
+        let mut input = studio_request();
+        input.set_count = count;
+        assert!(
+            project_studio(tables, &input).is_err(),
+            "accepted {count} pieces without a set id"
+        );
+        input.set_id = Some("set:Suit999".into());
+        assert!(
+            project_studio(tables, &input).is_err(),
+            "accepted {count} pieces of an unknown set"
+        );
+    }
 }

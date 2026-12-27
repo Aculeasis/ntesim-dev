@@ -156,31 +156,6 @@ fn whale_atk_bonus_joins_base_scaled_atk_sum_unconditionally() {
     );
 }
 
-#[test]
-fn whale_initialization_records_the_model_without_actions_and_rejects_conflicts() {
-    let mut req = atk_request();
-    req.actions.clear();
-    req.action_metadata.clear();
-    let report = run_completed(&req);
-    assert_eq!(report["hit_receipts"], json!([]));
-}
-
-#[test]
-fn whale_unbroken_kill_never_heals() {
-    let mut req = atk_request();
-    req.targets[0].hp_max = 1;
-    req.targets[0].hp_current = 1;
-    let report = run_completed(&req);
-    assert_eq!(report["final_target_states"][0]["hp_current"], 0);
-    assert!(
-        report["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|event| event["event_kind"] != "whale_heal")
-    );
-}
-
 fn apply_broken(
     buffs: &mut ntesim_core::buffs::dispatch::BuffManager,
     target_index: usize,

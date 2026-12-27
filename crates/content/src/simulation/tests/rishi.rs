@@ -1017,7 +1017,9 @@ fn rishi_atk_bonus_joins_atk_percent_zone() {
 
 #[test]
 fn rishi_t5_atk_bonus_is_additive_not_multiplicative() {
-    let req = rishi_request(t5_proc());
+    let mut req = rishi_request(t5_proc());
+    req.actors[0].weapon_tier = 5;
+    req.actors[0].static_stats.atk.numerator = 1200;
     let state = GameSimulatorState::new(&req);
     let modifiers = zone_modifiers(&req, &state, 1);
     assert_eq!(
@@ -1025,11 +1027,13 @@ fn rishi_t5_atk_bonus_is_additive_not_multiplicative() {
         ExactFraction::new(1, 2).unwrap(),
         "T5 50% ATK bonus joins the ATK percent zone as a plain addend"
     );
-    // Independent counterexample: a multiplicative 1.5x static ATK would read
-    // as final_bonus or a scaled base, never as atk_percent == 1/2.
-    assert!(
-        modifiers.final_bonus.is_zero(),
-        "additive placement rejected: no final-zone multiplication"
+    assert!(modifiers.final_bonus.is_zero());
+
+    // A unit-rate hit uses 1200 static ATK plus half the 1000 base ATK.
+    let report = run_completed(&req);
+    assert_eq!(
+        report["hit_receipts"][0]["non_crit_damage"],
+        json!("1700/1")
     );
 }
 
@@ -1059,96 +1063,6 @@ fn rishi_foreign_proc_is_ignored() {
     assert!(
         modifiers.atk_percent.is_zero(),
         "foreign procs must not contribute to the rishi ATK zone"
-    );
-}
-
-fn settle_non_crit(stat: ExactFraction) -> ExactFraction {
-    ntesim_core::combat::exact::evaluate_direct_damage(
-        &ntesim_core::combat::exact::ExactDirectDamageRequest {
-            kind: ntesim_core::combat::DamageKind::Elemental,
-            attacker_level: 80,
-            stat,
-            ratio: ExactFraction::new(1, 1).unwrap(),
-            damage_bonus: ExactFraction::new(0, 1).unwrap(),
-            target_defense: ExactFraction::new(0, 1).unwrap(),
-            defense_shred: ExactFraction::new(0, 1).unwrap(),
-            defense_ignore: ExactFraction::new(0, 1).unwrap(),
-            target_resistance: ExactFraction::new(0, 1).unwrap(),
-            resistance_reduction: ExactFraction::new(0, 1).unwrap(),
-            final_multiplier: ExactFraction::new(1, 1).unwrap(),
-            special_multiplier: ExactFraction::new(1, 1).unwrap(),
-            crit_bonus: ExactFraction::new(0, 1).unwrap(),
-        },
-    )
-    .unwrap()
-    .non_crit
-}
-
-#[test]
-fn rishi_t5_live_atk_additive_rejects_multiplicative() {
-    // Hand-derived oracle, not copied from test output. Fixture: base_atk =
-    // 1000, compiled static ATK = 1200 (deliberately different so the
-    // additive and multiplicative readings diverge).
-    // COMBAT_FORMULA_CONTRACT section 2: ATK_live = ATK_static + base_atk * p
-    //   = 1200 + 1000 * 1/2 = 1700.
-    // Multiplicative falsifier: ATK_static * (1 + p) = 1200 * 3/2 = 1800.
-    let mut req = rishi_request(t5_proc());
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1200,
-        denominator: 1,
-    };
-    let state = GameSimulatorState::new(&req);
-    let modifiers = zone_modifiers(&req, &state, 1);
-    assert_eq!(
-        modifiers.atk_percent,
-        ExactFraction::new(1, 2).unwrap(),
-        "T5 50% reaches the ATK percent zone through the real gear dispatch"
-    );
-    let live_atk = ExactFraction::new(1200, 1)
-        .unwrap()
-        .add(
-            ExactFraction::new(1000, 1)
-                .unwrap()
-                .mul(modifiers.atk_percent)
-                .unwrap(),
-        )
-        .unwrap();
-    assert_eq!(live_atk, ExactFraction::new(1700, 1).unwrap());
-    assert_ne!(
-        live_atk,
-        ExactFraction::new(1800, 1).unwrap(),
-        "multiplicative reading rejected"
-    );
-    assert_eq!(
-        settle_non_crit(live_atk),
-        ExactFraction::new(1700, 1).unwrap(),
-        "ratio 1, 0 DEF, 0 RES, non-crit: damage equals live ATK"
-    );
-
-    let mut plain_req = rishi_request(t5_proc());
-    plain_req.actors[0].static_stats.atk = Ratio {
-        numerator: 1200,
-        denominator: 1,
-    };
-    plain_req.actors[0].gear_procs.clear();
-    let plain_state = GameSimulatorState::new(&plain_req);
-    assert!(
-        zone_modifiers(&plain_req, &plain_state, 1)
-            .atk_percent
-            .is_zero()
-    );
-    assert_eq!(
-        settle_non_crit(ExactFraction::new(1200, 1).unwrap()),
-        ExactFraction::new(1200, 1).unwrap(),
-        "proc-less baseline"
-    );
-    assert_eq!(
-        ExactFraction::new(1700, 1)
-            .unwrap()
-            .div(ExactFraction::new(1200, 1).unwrap())
-            .unwrap(),
-        ExactFraction::new(17, 12).unwrap(),
-        "damage ratio with/without the T5 proc"
     );
 }
 

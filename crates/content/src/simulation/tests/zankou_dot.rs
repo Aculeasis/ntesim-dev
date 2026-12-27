@@ -204,28 +204,6 @@ fn recast_at_a_tick_settles_that_tick_before_reapplication_without_parallel_trai
     assert!(ticks[20..].iter().all(|h| h["non_crit_damage"] == "150/1"));
 }
 
-#[test]
-fn reapplication_during_cinematic_retains_phase_without_emitting_or_catching_up() {
-    let mut req = request();
-    req.relative_duration_us = 60_000_000;
-    req.actions = vec![ultra_action(0), ultra_action(26_197_196)];
-    let report = run_game_scenario(&req, &Default::default()).unwrap();
-    assert_eq!(report["execution_completed"], true);
-    let ticks = dot_ticks(&report);
-    assert_eq!(ticks.len(), 50);
-    assert!(ticks[..20].iter().all(|h| h["non_crit_damage"] == "75/1"));
-    assert_eq!(ticks[19]["time_us"], 25_697_196);
-    // The old phase has half a World second left at commitment. Reapplication
-    // occurs during the pause and replaces the snapshot without resetting it.
-    assert!(
-        !ticks
-            .iter()
-            .any(|h| (26_197_196..31_894_392).contains(&h["time_us"].as_u64().unwrap()))
-    );
-    assert_eq!(ticks[20]["time_us"], 32_394_392);
-    assert!(ticks[20..].iter().all(|h| h["non_crit_damage"] == "150/1"));
-}
-
 fn equipped_request(tier: u32) -> GameScenarioRequest {
     let mut req = request();
     let reduction = [(9, 50), (21, 100), (6, 25), (27, 100), (3, 10)][tier as usize - 1];

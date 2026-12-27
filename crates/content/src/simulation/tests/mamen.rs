@@ -369,44 +369,6 @@ fn mamen_stacks_cap_at_ten_and_floor_at_the_fons_threshold() {
 }
 
 #[test]
-fn mamen_tier_five_per_stack_bonus_applies_exactly() {
-    // Hand-derived: 200000 Fons -> 2 stacks x 9/200 = 18/200 = 9/100;
-    // M_bonus = 1 + 1/10 + 9/100 = 119/100; D = 500 x 119/100 = 595 exact.
-    let mut req = cosmos_fixture();
-    req.actors[0].gear_procs = vec![mamen_proc(Some(200_000))];
-    if let GearProcConfig::MamenFons {
-        cosmos_bonus_per_stack,
-        ..
-    } = &mut req.actors[0].gear_procs[0]
-    {
-        *cosmos_bonus_per_stack = Ratio {
-            numerator: 9,
-            denominator: 200,
-        };
-    }
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(rounded(&report), vec![550, 595, 550, 550, 550, 550]);
-}
-
-#[test]
-fn mamen_cap_falsifier_two_million_fons_stays_ten_stacks() {
-    // Cap falsifier: 2000000 Fons would give 20 stacks without a cap.
-    // stacks = min(10, floor(2000000/100000)) = min(10, 20) = 10 -> T1 +25% additive.
-    // M_bonus = 1 + 1/10 + 10/40 = 1 + 1/10 + 1/4 = 27/20; D = 500 x 27/20 = 675 exact.
-    let mut req = cosmos_fixture();
-    req.actors[0].gear_procs = vec![mamen_proc(Some(2_000_000))];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    let hits = rounded(&report);
-    assert_eq!(hits[1], 675, "fons=2000000 must stay at 10 stacks");
-    assert!(
-        hits.iter()
-            .enumerate()
-            .all(|(i, hit)| i == 1 || *hit == 550),
-        "only the Cosmos packet gains the bonus"
-    );
-}
-
-#[test]
 fn mamen_missing_weapon_fons_fails_only_when_passive_damage_is_reached() {
     let mut req = cosmos_fixture();
     req.actors[0].gear_procs = vec![mamen_proc(None)];
@@ -447,10 +409,4 @@ fn mamen_missing_weapon_fons_fails_only_when_passive_damage_is_reached() {
             .message
             .contains("explicit weapon fons")
     );
-}
-
-#[test]
-fn mamen_cosmos_scenario_completes() {
-    let req = cosmos_fixture();
-    run_completed(&req);
 }

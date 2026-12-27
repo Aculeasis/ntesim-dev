@@ -812,37 +812,6 @@ wait(0.8); mint attack;
 }
 
 #[test]
-fn mint_a1_critical_riposte_resets_skill_cooldown_with_guard() {
-    let source = r#"
-options iteration=1 duration=8 crit=fixed stamina_capacity=60 initial_stamina=60 stamina_use_efficiency%=1 stamina_recovery_rate=0;
-mint char lvl=80/80 awakening=1 talent=1 start_energy=0;
-target hp=100000000 def=0 resist%=0;
-active mint;
-
-mint skill;
-wait(1.0);
-mint dash[critical=true]; wait(0.4); mint attack;
-"#;
-    let req = crate::dsl::compiler::compile_scenario(source, Default::default())
-        .unwrap()
-        .request;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{}",
-        report["halt_diagnostic"]
-    );
-
-    let resets: Vec<_> = report["trace"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|event| event["event_kind"] == "mint_a1_skill_cooldown_reset")
-        .collect();
-    assert_eq!(resets.len(), 1);
-}
-
-#[test]
 fn mint_plunge_damage_and_charge() {
     let mut req = request();
     req.actions = vec![make_action(

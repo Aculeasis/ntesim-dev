@@ -123,67 +123,20 @@ fn blackbird_evolve_melee_chain_multiplicities_and_extra_packets() {
 
     let hits = report["hit_receipts"].as_array().unwrap();
 
-    // Verify multiplicities of primary packets: [2, 5, 6, 1, 6]
-    let m1_hits: Vec<_> = hits
-        .iter()
-        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee1_Damage")
-        .collect();
-    let m2_hits: Vec<_> = hits
-        .iter()
-        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee2_Damage")
-        .collect();
-    let m3_hits: Vec<_> = hits
-        .iter()
-        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee3_Damage")
-        .collect();
-    let m4_hits: Vec<_> = hits
-        .iter()
-        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee4_Damage")
-        .collect();
-    let m5_hits: Vec<_> = hits
-        .iter()
-        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee5_Damage")
-        .collect();
-
-    assert_eq!(m1_hits.len(), 2, "Stage 1 must have 2 primary hits");
-    assert_eq!(m2_hits.len(), 5, "Stage 2 must have 5 primary hits");
-    assert_eq!(m3_hits.len(), 6, "Stage 3 must have 6 primary hits");
-    assert_eq!(m4_hits.len(), 1, "Stage 4 must have 1 primary hit");
-    assert_eq!(m5_hits.len(), 6, "Stage 5 must have 6 primary hits");
-
-    // Total primary hits = 20
-    assert_eq!(
-        m1_hits.len() + m2_hits.len() + m3_hits.len() + m4_hits.len() + m5_hits.len(),
-        20
-    );
-
-    // Each primary hit spawns an extra packet consuming Malice
-    let m1_extra: Vec<_> = hits
-        .iter()
-        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee1_Extra_Damage")
-        .collect();
-    let m2_extra: Vec<_> = hits
-        .iter()
-        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee2_Extra_Damage")
-        .collect();
-    let m3_extra: Vec<_> = hits
-        .iter()
-        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee3_Extra_Damage")
-        .collect();
-    let m4_extra: Vec<_> = hits
-        .iter()
-        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee4_Extra_Damage")
-        .collect();
-    let m5_extra: Vec<_> = hits
-        .iter()
-        .filter(|h| crate::simulation::tests::support::hit_metadata(&report, h)["packet"]["damage_effect_id"] == "GE_Player_BlackBird_Evolve_Melee5_Extra_Damage")
-        .collect();
-
-    assert_eq!(m1_extra.len(), 2);
-    assert_eq!(m2_extra.len(), 5);
-    assert_eq!(m3_extra.len(), 6);
-    assert_eq!(m4_extra.len(), 1);
-    assert_eq!(m5_extra.len(), 6);
+    // Each primary hit should also consume Malice and emit one extra packet.
+    for (stage, count) in [(1, 2), (2, 5), (3, 6), (4, 1), (5, 6)] {
+        for suffix in ["", "_Extra"] {
+            let effect = format!("GE_Player_BlackBird_Evolve_Melee{stage}{suffix}_Damage");
+            let actual = hits
+                .iter()
+                .filter(|hit| {
+                    super::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
+                        == effect
+                })
+                .count();
+            assert_eq!(actual, count, "{effect}");
+        }
+    }
 
     // Malice spent: 2*0.541591 + 5*0.369949 + 6*0.349951 + 1*2.258020 + 6*0.784891
     // = 1.083182 + 1.849745 + 2.099706 + 2.258020 + 4.709346 = 11.999999

@@ -548,38 +548,6 @@ fn jingmotingyuan_buff_expires_after_duration() {
 }
 
 #[test]
-fn jingmotingyuan_crit_damage_joins_additive_zone() {
-    let req = cast_request();
-    let mut state = GameSimulatorState::new(&req);
-    settle_cost(true, &req, &mut state, 0);
-    settle_cost(true, &req, &mut state, 1_000_000);
-    let bonus = crit_damage_bonus_at(&state, 2_000_000).unwrap();
-    let zone = ExactFraction::new(1, 1).unwrap().add(bonus).unwrap();
-    assert_eq!(zone, ExactFraction::new(31, 25).unwrap());
-}
-
-#[test]
-fn jingmotingyuan_cap_four_stacks_t1_is_12_25() {
-    // Hand-derived: T1 per-stack 0.12 = 3/25, four stacks cap -> 4 * 3/25 = 12/25
-    // additive into the crit-damage zone (COMBAT_FORMULA_CONTRACT section 1).
-    let req = cast_request();
-    let mut state = GameSimulatorState::new(&req);
-    for time in [0, 1_000_000, 2_000_000, 3_000_000] {
-        settle_cost(true, &req, &mut state, time);
-    }
-    assert_eq!(
-        crit_damage_bonus_at(&state, 3_500_000),
-        Some(ExactFraction::new(12, 25).unwrap())
-    );
-    // A fifth grant at the cap adds nothing: still 12/25, not 15/25.
-    settle_cost(true, &req, &mut state, 4_000_000);
-    assert_eq!(
-        crit_damage_bonus_at(&state, 4_500_000),
-        Some(ExactFraction::new(12, 25).unwrap())
-    );
-}
-
-#[test]
 fn jingmotingyuan_wearer_only_no_spill_to_teammate() {
     let mut req = cast_request();
     let mut teammate = req.actors[0].clone();

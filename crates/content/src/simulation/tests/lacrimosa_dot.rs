@@ -242,6 +242,14 @@ fn lacrimosa_dot_single_cast_decay_schedule() {
     assert_tick(ticks[4], 5_000_000, 206, 1);
     assert_tick(ticks[5], 6_000_000, 309, 2);
     assert_tick(ticks[12], 13_000_000, 103, 2);
+
+    // First ten seconds, 2 × 257.5 + 3 × 206 + 3 × 154.5 + 2 × 103.
+    let mut sum = ExactFraction::new(0, 1).unwrap();
+    for tick in &ticks[..10] {
+        let damage = serde_json::from_value(tick["non_crit_damage"].clone()).unwrap();
+        sum = sum.add(damage).unwrap();
+    }
+    assert_eq!(sum, ExactFraction::new(3605, 2).unwrap());
 }
 
 #[test]
@@ -279,7 +287,7 @@ fn lacrimosa_dot_reapply_refreshes_duration_and_removes_single_stack() {
     // second cast's contact callback refreshes the train.
     // t=3,4: reapply refreshed the aggregate deadline, no expiry -> 10
     //   stacks, 51.5*10 = 515/1.
-    // t=5,6: single-stack removal at the refreshed deadline -> 9 stacks,
+    // t=5,6,7: single-stack removal at the refreshed deadline -> 9 stacks,
     //   51.5*9 = 927/2.
     let mut req = request();
     // 10 stacks with a 5s aggregate deadline decay one per 3s; the last tick
@@ -307,23 +315,9 @@ fn lacrimosa_dot_reapply_refreshes_duration_and_removes_single_stack() {
     assert_tick(ticks[3], 4_000_000, 515, 1);
     assert_tick(ticks[4], 5_000_000, 927, 2);
     assert_tick(ticks[5], 6_000_000, 927, 2);
-}
-
-#[test]
-fn lacrimosa_dot_ten_second_window_sums_to_oracle() {
-    // Oracle (c): 1 cast; ticks t=1..10 sum to
-    // 2*257.5 + 3*206 + 3*154.5 + 2*103 = 1802.5 = 3605/2.
-    let req = request();
-    let report = run_completed(&req);
-    let mut sum = ExactFraction::new(0, 1).unwrap();
-    for tick in blood_ticks(&report) {
-        if tick["time_us"].as_u64().unwrap() <= 10_000_000 {
-            let dmg: ExactFraction =
-                serde_json::from_value(tick["non_crit_damage"].clone()).unwrap();
-            sum = sum.add(dmg).unwrap();
-        }
-    }
-    assert_eq!(sum, ExactFraction::new(3605, 2).unwrap());
+    // At t=7 the shared deadline still leaves nine stacks. Independent
+    // expiry of the two applications would leave seven.
+    assert_tick(ticks[6], 7_000_000, 927, 2);
 }
 
 #[test]
@@ -356,41 +350,6 @@ fn lacrimosa_dot_ticks_persist_across_field_switch() {
     }
     assert_tick(ticks[4], 5_000_000, 206, 1);
     assert_tick(ticks[12], 13_000_000, 103, 2);
-}
-
-#[test]
-fn lacrimosa_dot_reapply_falsifies_own_deadline_expiry() {
-    // Oracle (e), corrected: casts at t=0 and t=2 under aggregate
-    // RemoveSingleStackAndRefreshDuration give 9 live stacks at t=7
-    // (single removal at t=5, refresh to t=8): 51.5*9 = 927/2.
-    // The conflicting per-application own-deadline model would give 7 stacks
-    // (app1: 5->4 at t=3, 4->3 at t=6; app2: 5->4 at t=5): 51.5*7 = 721/2.
-    // The approved plan's 515/1 was misderived (it assumed no expiry at t=5,
-    // contradicting oracle (b)); re-derived from the model here.
-    let mut req = request();
-    // Same 10-stack / 5s-deadline train as the refresh test: last tick t=31s.
-    req.relative_duration_us = 60_000_000;
-    req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Lacrimosa_Skill",
-            "GE_Player_Lacrimosa_Skill1_Damage",
-        ),
-        make_action(
-            2_000_000,
-            0,
-            "GA_Lacrimosa_Skill",
-            "GE_Player_Lacrimosa_Skill1_Damage",
-        ),
-    ];
-    let report = run_completed(&req);
-    let ticks = blood_ticks(&report);
-    let tick7 = ticks
-        .iter()
-        .find(|tick| tick["time_us"] == 7_000_000)
-        .unwrap();
-    assert_tick(tick7, 7_000_000, 927, 2);
 }
 
 #[test]

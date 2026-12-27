@@ -70,7 +70,6 @@ export async function verifyWeaponUpgradeParity({ engine, simulate, input }) {
     assert.ok(report.execution_completed && report.invariants_passed, weaponId);
     assert.equal(report.success, true, weaponId);
     nativeCases.push({ request, report });
-    assert.deepEqual(report, engine.simulateGame(request));
     assert.equal(
       createReplay(request, report).stateAt(report.absolute_elapsed_us).hits,
       report.hits_settled,

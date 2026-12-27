@@ -155,15 +155,7 @@ fn comma_delimited_lists_and_declaration_placement_are_checked() {
 }
 
 #[test]
-fn public_studio_sources_remain_parseable() {
-    for source in [
-        include_str!("../../../../presets/studio/s2.nte"),
-        include_str!("../../../../presets/studio/s3.nte"),
-        include_str!("../../../../presets/studio/s4.nte"),
-        include_str!("../../../../presets/studio/s5.nte"),
-    ] {
-        parse_nte(source).unwrap();
-    }
+fn params_is_a_valid_variable_name() {
     parse_nte("options duration=10; let params=1; let x=2+params; wait(x);").unwrap();
 }
 

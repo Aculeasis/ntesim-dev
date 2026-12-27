@@ -71,6 +71,7 @@ mod tests {
 
     #[test]
     fn source_only_costs_and_tips_are_not_embedded_runtime_tables() {
+        let tables = super::tables();
         for name in [
             "DT_GameplayAbilityCostData",
             "DT_GameplayAbilityTipsData",
@@ -79,7 +80,7 @@ mod tests {
             "DT_CharacterAbilityConfig",
             "DT_SkillTeamChargeRelationData",
         ] {
-            assert!(super::table(name).is_none(), "retired source table: {name}");
+            assert!(!tables.contains_key(name), "retired source table: {name}");
         }
     }
 

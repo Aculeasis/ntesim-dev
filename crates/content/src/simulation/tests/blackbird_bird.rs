@@ -299,32 +299,6 @@ fn aimed_ally_aoe_credits_the_lowest_marked_target_without_reordering_hits() {
 }
 
 #[test]
-fn blackbird_bird_accepts_only_one_request_from_an_ally_aoe_packet() {
-    let req = request(&[2_000_000]);
-    let report = run(&req);
-    assert_eq!(
-        report["execution_completed"], true,
-        "{} {}",
-        report["halt_diagnostic"], report["rejected_action"]
-    );
-    assert_eq!(
-        report["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|h| h["actor_index"] == 1)
-            .count(),
-        3
-    );
-    assert_eq!(report["autonomous_events"].as_array().unwrap().len(), 1);
-    assert_eq!(birds(&report).len(), 3);
-    let index = report["autonomous_events"][0]["trigger"]["hit_index"]
-        .as_u64()
-        .unwrap() as usize;
-    assert_eq!(report["hit_receipts"][index]["target_index"], 0);
-}
-
-#[test]
 fn blackbird_coordinated_origin_requires_both_actual_parents_and_positive_settlement() {
     let req = request(&[2_000_000]);
     let report = run(&req);

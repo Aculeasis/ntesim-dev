@@ -30,7 +30,6 @@ fn eternal_waltz_native_hp_ratio_is_added_against_base_hp_not_derived_hp() {
     )
     .unwrap();
     assert_eq!(projected, ExactFraction::new(14_000, 1).unwrap());
-    assert_ne!(projected, ExactFraction::new(14_400, 1).unwrap());
 
     for (tier, ratio, expected) in [(1, (1, 5), 12_000), (5, (8, 25), 13_200)] {
         let projected = crate::build::add_base_hp_ratio(

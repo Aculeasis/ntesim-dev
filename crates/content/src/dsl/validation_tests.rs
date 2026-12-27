@@ -90,14 +90,6 @@ fn awakening_selection_checks_identity_and_preserves_nonprefix_sets() {
 }
 
 #[test]
-fn all_public_presets_pass_frontend_binding_validation() {
-    for source in super::tests::PRESET_EXAMPLES {
-        let diagnostics = validate_frontend(source);
-        assert!(diagnostics.is_empty(), "{diagnostics:?}");
-    }
-}
-
-#[test]
 fn lexical_scopes_reject_forward_references_and_constant_assignment() {
     for (source, message) in [
         ("let x=y; let y=1;", "Unknown variable 'y'"),

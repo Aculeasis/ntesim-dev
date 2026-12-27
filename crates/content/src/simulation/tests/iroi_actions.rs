@@ -485,58 +485,6 @@ fn iroi_normal_chain_rejects_a_non_primary_packet() {
 }
 
 #[test]
-fn iroi_off_field_delivery_and_dead_target_boundary() {
-    let mut req = request();
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(2);
-    let mut ally = req.actors[0].clone();
-    ally.slot = 1;
-    ally.character_id = "character:1019".into();
-    req.actors.push(ally);
-    req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Oneiroi_Skill",
-            "GE_Player_Oneiroi_Skill_Gun_Damage",
-            0,
-            6_000_000,
-        ),
-        GameActionCommand::SwitchActor {
-            timestamp_us: 1_449_905,
-            target_actor_index: 1,
-            cooldown_us: 0,
-        },
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        report["execution_completed"], true,
-        "{}",
-        report["halt_diagnostic"]
-    );
-    assert_eq!(report["hits_settled"], 11);
-    assert!(
-        report["hit_receipts"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|hit| hit["actor_index"] == 0)
-    );
-
-    let mut dead_req = request();
-    dead_req.targets[0].hp_current = 0;
-    dead_req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Oneiroi_Melee",
-        "GE_Player_Oneiroi_Melee1_Damage",
-        0,
-        0,
-    )];
-    let dead_report = run_game_scenario(&dead_req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(dead_report["hits_settled"], 0);
-}
-
-#[test]
 fn iroi_skill_heals_slots_once_at_the_effective_skill_coordinate() {
     for (skill_level, awakening, expected_gross, expected_ratio) in
         [(1, 0, 943, "943/1000"), (8, 3, 2_373, "349/200")]

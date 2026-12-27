@@ -125,26 +125,6 @@ fn atk_request() -> crate::simulation::GameScenarioRequest {
 }
 
 #[test]
-fn police_rat_atk_bonus_joins_base_scaled_atk_sum_unconditionally() {
-    let req = atk_request();
-    let report = run_completed(&req);
-    // 1000 static ATK + 1000 base ATK * 1/4 = 1250; M_bonus stays 1 on a non-Boss target.
-    assert_eq!(
-        report["hit_receipts"][0]["non_crit_damage"],
-        json!("1250/1")
-    );
-    assert_eq!(report["hit_receipts"][0]["rounded_damage"], 1250);
-
-    let mut bare = req.clone();
-    bare.actors[0].gear_procs.clear();
-    let baseline = run_game_scenario(&bare, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        baseline["hit_receipts"][0]["non_crit_damage"],
-        json!("1000/1")
-    );
-}
-
-#[test]
 fn police_rat_boss_damage_bonus_is_additive_and_boss_gated() {
     for (tier, ratio, non_boss, expected_boss, non_boss_rounded) in [
         (

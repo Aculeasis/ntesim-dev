@@ -82,6 +82,7 @@ fn ultimate_cast_buffs_settle_before_hits_and_add_each_recipients_base_atk() {
             hit(26_000_000 - delay, 1, false),
         ];
         let report = run_completed(&req);
+        assert_eq!(report["final_buff_state"]["active_actor_index"], 1);
         // ATK bonus: 16% weapon + 15% set, additive against each recipient base.
         // Wearer: (2000 + 1000*.31)/2 = 1155. Ally: (2000 + 500*.31 + 1000*.30)/2 = 1227.5.
         // Ordinary Sakiri Burst adds source-base flat ATK to allies only.

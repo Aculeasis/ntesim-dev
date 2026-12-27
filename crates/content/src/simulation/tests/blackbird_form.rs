@@ -241,19 +241,6 @@ fn blackbird_primary_form_off_field_pause_and_resume() {
 }
 
 #[test]
-fn blackbird_primary_form_rejects_an_ordinary_normal() {
-    let mut req = request(1);
-    req.actions = vec![burst(0, 100), normal(6_000_000)];
-    let error = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
-    assert!(
-        error.contains(
-            "ordinary abilities cannot be cast while Blackbird transformation form is active"
-        ),
-        "{error}"
-    );
-}
-
-#[test]
 fn blackbird_primary_form_validation_and_energy_cost() {
     // Energy cost != 100
     let mut req_cost = request(1);

@@ -230,6 +230,11 @@ fn thief_candy_buff_granted_only_by_tagged_dodge() {
         .unwrap();
     assert_eq!(buff.source, "weapon:fork_ThiefCandy");
     assert_eq!(buff.owner_actor, 0);
+    assert_eq!(
+        damage_bonus_at(&state, 11_999_999),
+        Some(ExactFraction::new(2, 25).unwrap())
+    );
+    assert_eq!(damage_bonus_at(&state, 12_000_000), None);
 }
 
 #[test]
@@ -276,29 +281,6 @@ fn thief_candy_retrigger_resets_expiry() {
 }
 
 #[test]
-fn thief_candy_buff_expires_after_duration() {
-    let req = cast_request();
-    let mut state = GameSimulatorState::new(&req);
-    grant_on_cast(true, &req, &mut state, 0);
-    assert_eq!(
-        damage_bonus_at(&state, 9_999_999),
-        Some(ExactFraction::new(2, 25).unwrap())
-    );
-    assert_eq!(damage_bonus_at(&state, 10_000_001), None);
-}
-
-#[test]
-fn thief_candy_damage_bonus_joins_additive_zone() {
-    let req = cast_request();
-    let mut state = GameSimulatorState::new(&req);
-    grant_on_cast(true, &req, &mut state, 0);
-    grant_on_cast(true, &req, &mut state, 1_000_000);
-    let bonus = damage_bonus_at(&state, 2_000_000).unwrap();
-    let zone = ExactFraction::new(1, 1).unwrap().add(bonus).unwrap();
-    assert_eq!(zone, ExactFraction::new(29, 25).unwrap());
-}
-
-#[test]
 fn thief_candy_buff_surfaces_damage_bonus_through_damage_path_query() {
     let req = cast_request();
     let mut state = GameSimulatorState::new(&req);
@@ -329,31 +311,23 @@ fn thief_candy_buff_surfaces_damage_bonus_through_damage_path_query() {
 }
 
 #[test]
-fn thief_candy_additive_zone_rejects_multiplicative_misreading() {
+fn thief_candy_damage_stacks_add_and_cap_at_three() {
     let req = cast_request();
     let mut state = GameSimulatorState::new(&req);
     grant_on_cast(true, &req, &mut state, 0);
     grant_on_cast(true, &req, &mut state, 1_000_000);
+    assert_eq!(
+        damage_bonus_at(&state, 2_000_000),
+        Some(ExactFraction::new(4, 25).unwrap())
+    );
+
+    // Each T1 stack adds 2/25. The fourth grant cannot raise the three-stack cap.
     grant_on_cast(true, &req, &mut state, 2_000_000);
     grant_on_cast(true, &req, &mut state, 3_000_000);
-    let one = ExactFraction::new(1, 1).unwrap();
-    // Cap: the fourth grant adds no stack; 3 x 2/25 = 6/25, M_bonus = 31/25.
-    let zone = one
-        .add(damage_bonus_at(&state, 4_000_000).unwrap())
-        .unwrap();
-    assert_eq!(zone, ExactFraction::new(31, 25).unwrap());
-    // A multiplicative misreading would give (27/25)^3 = 19683/15625.
-    assert_ne!(zone, ExactFraction::new(19683, 15625).unwrap());
-
-    let mut state = GameSimulatorState::new(&req);
-    grant_on_cast(true, &req, &mut state, 0);
-    grant_on_cast(true, &req, &mut state, 1_000_000);
-    // Two stacks: M_bonus = 1 + 4/25 = 29/25; multiplicative 1.08^2 = 729/625 rejected.
-    let zone = one
-        .add(damage_bonus_at(&state, 2_000_000).unwrap())
-        .unwrap();
-    assert_eq!(zone, ExactFraction::new(29, 25).unwrap());
-    assert_ne!(zone, ExactFraction::new(729, 625).unwrap());
+    assert_eq!(
+        damage_bonus_at(&state, 4_000_000),
+        Some(ExactFraction::new(6, 25).unwrap())
+    );
 }
 
 #[test]

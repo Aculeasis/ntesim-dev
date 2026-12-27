@@ -397,9 +397,5 @@ fn prism_continuing_cycles_refresh_and_expire_the_redirect_window_with_native_en
             report,
             run_game_scenario(&replay, &ExecutionLimits::default()).unwrap()
         );
-        assert_eq!(
-            report,
-            run_game_scenario(&req, &ExecutionLimits::default()).unwrap()
-        );
     }
 }

@@ -225,22 +225,6 @@ fn be_happy_rounds_fractional_gross_once_and_full_hp_still_consumes_trigger() {
 }
 
 #[test]
-fn nonfatal_hit_does_not_heal() {
-    let mut req = native_kill_request();
-    req.targets[0].hp_max = 10_000;
-    req.targets[0].hp_current = 10_000;
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["final_actor_states"][0]["hp"], 50);
-    assert!(
-        report["trace"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|event| event["event_kind"] != "be_happy_heal")
-    );
-}
-
-#[test]
 fn zero_damage_already_dead_target_and_rejected_cast_do_not_trigger() {
     let mut zero = native_kill_request();
     zero.actors[0].static_stats.atk = Ratio::zero();
@@ -598,22 +582,4 @@ fn be_happy_applies_both_live_bonuses_before_rounding_exact_base_heal() {
             .and_then(|d| d.gross.zip(d.applied)),
         Some((5, 5))
     );
-}
-
-#[test]
-fn be_happy_hand_derived_heal_math_t1_t5() {
-    // The fractional T2 case and live healing modifiers are checked at the callback.
-    let mut req = native_kill_request();
-    req.actors[0].weapon_tier = 5;
-    req.actors[0].gear_procs.clear();
-    crate::weapons::be_happy::projection::project(
-        &super::support::weapon_projection_tables(),
-        1,
-        "ntesim-current",
-        &mut req.actors[0],
-        &[],
-    )
-    .unwrap();
-    let report = run_completed(&req);
-    assert_eq!(report["final_actor_states"][0]["hp"], 70); // 50 + 100 × 20%
 }

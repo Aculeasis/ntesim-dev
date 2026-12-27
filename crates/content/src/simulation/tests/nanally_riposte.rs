@@ -229,10 +229,14 @@ fn nanally_riposte_cat_preserves_a4_scope_and_source_death_cancellation() {
         "{} {}",
         report["halt_diagnostic"], report["rejected_action"]
     );
-    for hit in packets(&report, CAT) {
+    let cat = packets(&report, CAT);
+    assert_eq!(cat.len(), 2);
+    for hit in cat {
         assert_eq!(hit["non_crit_damage"], json!("13221/4"));
     }
-    for hit in packets(&report, PACKET) {
+    let ripostes = packets(&report, PACKET);
+    assert_eq!(ripostes.len(), 4);
+    for hit in ripostes {
         assert_eq!(hit["non_crit_damage"], json!("2075/1"));
     }
     let source = source.replace(

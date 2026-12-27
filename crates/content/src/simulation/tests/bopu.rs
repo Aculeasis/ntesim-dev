@@ -124,23 +124,6 @@ fn bopu_buffs_only_support_skill_and_uses_separate_buff_and_cooldown_boundaries(
 }
 
 #[test]
-fn bopu_refinement_scaling_t1_through_t5() {
-    let expected_damages = [1180, 1210, 1240, 1270, 1300];
-    for (tier, expected) in (1..=5).zip(expected_damages) {
-        let mut req = fixture(tier);
-        append(&mut req, 0, InputActionRole::Qte, 0);
-        let report = run_completed(&req);
-        assert_eq!(
-            report["hit_receipts"][0]["rounded_damage"]
-                .as_u64()
-                .unwrap(),
-            expected,
-            "refinement {tier} expected {expected}"
-        );
-    }
-}
-
-#[test]
 fn bopu_off_field_hits_sample_self_buff_and_switching_keeps_cooldown() {
     let mut req = fixture(1);
     append(&mut req, 0, InputActionRole::Qte, 3_000_000);

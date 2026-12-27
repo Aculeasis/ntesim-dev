@@ -88,9 +88,7 @@ fn far_side_of_the_moon_binds_all_five_refinement_curves_and_ignores_cosmetic_ex
             .contains("unit hint")
         );
     }
-    let coverage = ntesim_data::character::released_inventory();
-    let catalog = crate::build::studio::catalog(&tables, &coverage).unwrap();
-    let procs = catalog["weapon_procs"]["weapon:fork_prism"]
+    let procs = studio_weapon_procs()["weapon:fork_prism"]
         .as_array()
         .unwrap();
     assert_eq!(procs.len(), 5);

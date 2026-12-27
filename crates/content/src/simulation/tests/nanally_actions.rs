@@ -413,24 +413,6 @@ fn nanally_five_skill_hits_keep_one_awakening_follow_up_and_one_callback_pair() 
 }
 
 #[test]
-fn nanally_skill_timing_requires_explicit_strict_acceptance() {
-    let mut req = request();
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Nanally_Skill",
-        "GE_Player_Nanally_Skill1_Damage",
-        0,
-        0,
-    )];
-    req.actors[0].talent_levels = None;
-    assert_eq!(
-        run_game_scenario(&req, &ExecutionLimits::default()).unwrap()["hits_settled"],
-        5
-    );
-}
-
-#[test]
 fn nanally_authority_crit_ends_on_field_exit_and_expiry_and_recast_rejects() {
     let mut req = request();
     let mut ally = req.actors[0].clone();
@@ -556,75 +538,31 @@ fn nanally_authority_crit_ends_on_field_exit_and_expiry_and_recast_rejects() {
 
 #[test]
 fn nanally_normal_chain_damage_multiplicity_loop_and_resonance() {
-    for (level, awakening, expected_hits, total_num, total_den) in [
+    let stages = [1, 2, 3, 4, 5, 6, 6, 6, 6, 6, 6, 6, 9, 10, 1];
+    for (level, awakening, damage) in [
         (
             1,
             0,
-            vec![
-                ("GE_Player_Nanally_Melee1_Damage", 148, 1),
-                ("GE_Player_Nanally_Melee2_Damage", 194, 1),
-                ("GE_Player_Nanally_Melee3_Damage", 61, 1),
-                ("GE_Player_Nanally_Melee4_Damage", 105, 1),
-                ("GE_Player_Nanally_Melee5_Damage", 635, 1),
-                ("GE_Player_Nanally_Melee6_Damage", 69, 2),
-                ("GE_Player_Nanally_Melee6_Damage", 69, 2),
-                ("GE_Player_Nanally_Melee6_Damage", 69, 2),
-                ("GE_Player_Nanally_Melee6_Damage", 69, 2),
-                ("GE_Player_Nanally_Melee6_Damage", 69, 2),
-                ("GE_Player_Nanally_Melee6_Damage", 69, 2),
-                ("GE_Player_Nanally_Melee6_Damage", 69, 2),
-                ("GE_Player_Nanally_Melee9_Damage", 771, 2),
-                ("GE_Player_Nanally_Melee10_Damage", 773, 2),
-                ("GE_Player_Nanally_Melee1_Damage", 148, 1),
+            [
+                "148/1", "194/1", "61/1", "105/1", "635/1", "69/2", "69/2", "69/2", "69/2", "69/2",
+                "69/2", "69/2", "771/2", "773/2", "148/1",
             ],
-            4609,
-            2,
         ),
         (
             8,
             0,
-            vec![
-                ("GE_Player_Nanally_Melee1_Damage", 507, 2),
-                ("GE_Player_Nanally_Melee2_Damage", 665, 2),
-                ("GE_Player_Nanally_Melee3_Damage", 209, 2),
-                ("GE_Player_Nanally_Melee4_Damage", 180, 1),
-                ("GE_Player_Nanally_Melee5_Damage", 2177, 2),
-                ("GE_Player_Nanally_Melee6_Damage", 59, 1),
-                ("GE_Player_Nanally_Melee6_Damage", 59, 1),
-                ("GE_Player_Nanally_Melee6_Damage", 59, 1),
-                ("GE_Player_Nanally_Melee6_Damage", 59, 1),
-                ("GE_Player_Nanally_Melee6_Damage", 59, 1),
-                ("GE_Player_Nanally_Melee6_Damage", 59, 1),
-                ("GE_Player_Nanally_Melee6_Damage", 59, 1),
-                ("GE_Player_Nanally_Melee9_Damage", 1321, 2),
-                ("GE_Player_Nanally_Melee10_Damage", 1325, 2),
-                ("GE_Player_Nanally_Melee1_Damage", 507, 2),
+            [
+                "507/2", "665/2", "209/2", "180/1", "2177/2", "59/1", "59/1", "59/1", "59/1",
+                "59/1", "59/1", "59/1", "1321/2", "1325/2", "507/2",
             ],
-            7897,
-            2,
         ),
         (
             8,
             3,
-            vec![
-                ("GE_Player_Nanally_Melee1_Damage", 274, 1),
-                ("GE_Player_Nanally_Melee2_Damage", 359, 1),
-                ("GE_Player_Nanally_Melee3_Damage", 113, 1),
-                ("GE_Player_Nanally_Melee4_Damage", 389, 2),
-                ("GE_Player_Nanally_Melee5_Damage", 2351, 2),
-                ("GE_Player_Nanally_Melee6_Damage", 64, 1),
-                ("GE_Player_Nanally_Melee6_Damage", 64, 1),
-                ("GE_Player_Nanally_Melee6_Damage", 64, 1),
-                ("GE_Player_Nanally_Melee6_Damage", 64, 1),
-                ("GE_Player_Nanally_Melee6_Damage", 64, 1),
-                ("GE_Player_Nanally_Melee6_Damage", 64, 1),
-                ("GE_Player_Nanally_Melee6_Damage", 64, 1),
-                ("GE_Player_Nanally_Melee9_Damage", 1427, 2),
-                ("GE_Player_Nanally_Melee10_Damage", 1431, 2),
-                ("GE_Player_Nanally_Melee1_Damage", 274, 1),
+            [
+                "274/1", "359/1", "113/1", "389/2", "2351/2", "64/1", "64/1", "64/1", "64/1",
+                "64/1", "64/1", "64/1", "1427/2", "1431/2", "274/1",
             ],
-            4267,
-            1,
         ),
     ] {
         let mut req = request();
@@ -644,72 +582,58 @@ fn nanally_normal_chain_damage_multiplicity_loop_and_resonance() {
             .collect();
         req.relative_duration_us = 6_500_000;
         let report = run_completed(&req);
-        assert_eq!(report["hits_settled"], 15);
+        assert_eq!(report["hits_settled"], stages.len());
         let receipts = report["hit_receipts"].as_array().unwrap();
-        for (i, (expected_effect, exp_num, exp_den)) in expected_hits.iter().enumerate() {
+        assert_eq!(receipts.len(), stages.len());
+        for (i, (&stage, amount)) in stages.iter().zip(damage).enumerate() {
+            let packet = &super::support::hit_metadata(&report, &receipts[i])["packet"];
             assert_eq!(
-                crate::simulation::tests::support::hit_metadata(&report, &receipts[i])["packet"]["damage_effect_id"],
-                *expected_effect,
+                packet["damage_effect_id"],
+                format!("GE_Player_Nanally_Melee{stage}_Damage"),
                 "hit {i} effect mismatch"
             );
             assert_eq!(
-                receipts[i]["non_crit_damage"],
-                json!(format!("{}/{}", exp_num, exp_den)),
+                receipts[i]["non_crit_damage"], amount,
                 "hit {i} damage mismatch"
             );
             assert_eq!(
-                super::support::hit_metadata(&report, &receipts[i])["packet"]["native_damage_source_category"],
+                packet["native_damage_source_category"],
                 "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"
             );
         }
-        let sum: ExactFraction = receipts
-            .iter()
-            .try_fold(ExactFraction::new(0, 1).unwrap(), |acc, r| {
-                acc.add(
-                    serde_json::from_value::<ExactFraction>(r["non_crit_damage"].clone())
-                        .map_err(|err| err.to_string())?,
-                )
-            })
-            .unwrap();
-        assert_eq!(
-            sum,
-            ExactFraction::new(total_num as u128, total_den as u128).unwrap()
-        );
     }
 }
 
 #[test]
 fn nanally_normal_chain_resets_and_strict() {
+    let normal = |time| {
+        make_action(
+            time,
+            0,
+            "GA_Nanally_Melee",
+            "GE_Player_Nanally_Melee1_Damage",
+            0,
+            0,
+        )
+    };
+    let assert_reset = |req: &GameScenarioRequest| {
+        let report = run_completed(req);
+        let normals: Vec<_> = report["hit_receipts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|hit| hit["actor_index"] == 0)
+            .map(|hit| {
+                super::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"]
+                    .as_str()
+                    .unwrap()
+            })
+            .collect();
+        assert_eq!(normals, ["GE_Player_Nanally_Melee1_Damage"; 2]);
+    };
     let mut req = request();
-    req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Nanally_Melee",
-            "GE_Player_Nanally_Melee1_Damage",
-            0,
-            0,
-        ),
-        make_action(
-            2_000_001,
-            0,
-            "GA_Nanally_Melee",
-            "GE_Player_Nanally_Melee1_Damage",
-            0,
-            0,
-        ),
-    ];
-    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report["hits_settled"], 2);
-    let receipts = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(
-        crate::simulation::tests::support::hit_metadata(&report, &receipts[0])["packet"]["damage_effect_id"],
-        "GE_Player_Nanally_Melee1_Damage"
-    );
-    assert_eq!(
-        crate::simulation::tests::support::hit_metadata(&report, &receipts[1])["packet"]["damage_effect_id"],
-        "GE_Player_Nanally_Melee1_Damage"
-    );
+    req.actions = vec![normal(0), normal(2_000_001)];
+    assert_reset(&req);
 
     let mut ally = req.actors[0].clone();
     ally.slot = 1;
@@ -717,14 +641,7 @@ fn nanally_normal_chain_resets_and_strict() {
     let mut swap_req = request();
     swap_req.actors.push(ally);
     swap_req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Nanally_Melee",
-            "GE_Player_Nanally_Melee1_Damage",
-            0,
-            0,
-        ),
+        normal(0),
         GameActionCommand::SwitchActor {
             timestamp_us: 700_000,
             target_actor_index: 1,
@@ -735,31 +652,10 @@ fn nanally_normal_chain_resets_and_strict() {
             target_actor_index: 0,
             cooldown_us: 0,
         },
-        make_action(
-            2_400_000,
-            0,
-            "GA_Nanally_Melee",
-            "GE_Player_Nanally_Melee1_Damage",
-            0,
-            0,
-        ),
+        // A longer gap could reset the chain even if the switch did nothing.
+        normal(1_400_000),
     ];
-    let swap_report = run_game_scenario(&swap_req, &ExecutionLimits::default()).unwrap();
-    assert_eq!(swap_report["execution_completed"], true);
-    let swap_receipts: Vec<_> = swap_report["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|hit| crate::simulation::tests::support::hit_metadata(&swap_report, hit)["packet"]["damage_effect_id"] == "GE_Player_Nanally_Melee1_Damage")
-        .collect();
-    assert_eq!(
-        crate::simulation::tests::support::hit_metadata(&swap_report, swap_receipts[0])["packet"]["damage_effect_id"],
-        "GE_Player_Nanally_Melee1_Damage"
-    );
-    assert_eq!(
-        crate::simulation::tests::support::hit_metadata(&swap_report, swap_receipts[1])["packet"]["damage_effect_id"],
-        "GE_Player_Nanally_Melee1_Damage"
-    );
+    assert_reset(&swap_req);
 
     let mut strict_req = request();
     strict_req.actors[0].talent_levels = None;
@@ -842,15 +738,10 @@ fn nanally_authority_early_end_recast() {
 #[test]
 fn nanally_summons_and_stances_deactivate_on_defeat() {
     let mut req = request();
-    req.relative_duration_us = 7_000_000;
+    let hit_time = 5_000_000;
+    req.relative_duration_us = hit_time + 1;
     req.actors[0].initial_energy = 100;
     req.actors[0].energy_capacity = 100;
-    req.incoming_damage_events = vec![crate::simulation::GameActorDamageEvent {
-        timestamp_us: 5_000_000,
-        actor_index: 0,
-        delivered_damage: 100_000_000,
-    }];
-
     req.actions = vec![
         make_action(
             0,
@@ -870,8 +761,27 @@ fn nanally_summons_and_stances_deactivate_on_defeat() {
         ),
     ];
 
-    let report = run_completed(&req);
-    assert_eq!(report["final_actor_states"][0]["hp"], 0);
+    // A nonfatal hit at the same instant leaves both effects active.
+    for lethal in [false, true] {
+        req.incoming_damage_events = vec![crate::simulation::GameActorDamageEvent {
+            timestamp_us: hit_time,
+            actor_index: 0,
+            delivered_damage: if lethal { 100_000_000 } else { 1 },
+        }];
+        let execution = super::support::run_prepared(&req);
+        assert!(
+            execution.execution_completed,
+            "{:?}",
+            execution.halt_diagnostic
+        );
+        let actor = &execution.state.actors[0];
+        assert_eq!(actor.hp == 0, lethal);
+        let crate::characters::RuntimeState::Nanally(state) = &actor.character else {
+            unreachable!()
+        };
+        assert_eq!(state.authority_until_us > hit_time, !lethal);
+        assert_eq!(state.underboss_until_us > hit_time, !lethal);
+    }
 }
 
 #[test]

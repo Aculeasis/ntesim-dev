@@ -130,47 +130,9 @@ fn rate_milli(row: &Value, level_index: usize) -> u64 {
     (row["AtkRateBaseArray"][level_index].as_f64().unwrap() * 1000.0).round() as u64
 }
 
-fn source_coefficients(level_index: usize) -> [u64; 4] {
-    [
-        rate_milli(
-            &frozen_row("DT_SkillDamageData", BURST_PACKETS[0]),
-            level_index,
-        ),
-        rate_milli(
-            &frozen_row("DT_SkillDamageData", BURST_PACKETS[1]),
-            level_index,
-        ),
-        rate_milli(
-            &frozen_row("DT_SkillDamageData", BURST_PACKETS[5]),
-            level_index,
-        ),
-        rate_milli(
-            &frozen_row("DT_SkillDamageData", BURST_PACKETS[6]),
-            level_index,
-        ),
-    ]
-}
-
-#[test]
-fn zero_burst_native_ratios_preserve_seven_packet_multiplicity() {
-    // Cache-only native tooltip lists UltraSkill1/2/3/4 and multiplies the
-    // second ratio by four: initial + four flurries + heavy cut + finisher.
-    // Execution and independent damage checks below preserve that causal train.
-    for (level_index, expected, total) in [
-        (0, [1327, 53, 1775, 1686], 5000),
-        (7, [2274, 91, 3042, 2890], 8570),
-        (8, [2456, 98, 3285, 3121], 9254),
-    ] {
-        assert_eq!(source_coefficients(level_index), expected);
-        assert_eq!(
-            expected[0] + 4 * expected[1] + expected[2] + expected[3],
-            total
-        );
-    }
-}
-
 #[test]
 fn zero_burst_train_delivers_each_native_ratio_once_per_declared_multiplicity() {
+    // Initial hit, four flurries at the second native ratio, heavy cut and finisher.
     for (level, awakening, index, expected_milli, expected_total) in [
         (1, 0, 0, [1327, 53, 53, 53, 53, 1775, 1686], 5000),
         (8, 0, 7, [2274, 91, 91, 91, 91, 3042, 2890], 8570),

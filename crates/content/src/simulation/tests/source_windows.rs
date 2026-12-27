@@ -766,11 +766,6 @@ fn source_jump_controls_roundtrip_for_all_ten_implemented_owner_profiles() {
             {actions}"
         );
         let result = run(&source);
-        assert!(
-            result.report.execution_completed,
-            "{name}: {:?}",
-            result.diagnostic
-        );
         completed(&result);
         assert_eq!(
             result

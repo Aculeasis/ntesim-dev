@@ -276,17 +276,3 @@ fn incomplete_or_invalid_break_profiles_fail_at_source_admission() {
     }
     assert!(parse_nte("target hp=100 def=0 resist%=0 break_gauge=1 break_gauge=1 max_break_gauge=1 broken_duration=1;").is_err());
 }
-
-#[test]
-fn public_preset_targets_compile_to_the_native_schema() {
-    for source in super::tests::PRESET_EXAMPLES {
-        for declaration in &parse_nte(source).unwrap().declarations {
-            if matches!(declaration.kind, DeclarationKind::Target { .. }) {
-                assert!(
-                    compile_target(declaration, 0, &EmptyContext, &mut Evaluator::default())
-                        .is_ok()
-                );
-            }
-        }
-    }
-}

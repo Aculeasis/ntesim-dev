@@ -313,6 +313,8 @@ fn scheduled_and_live_source_limits_share_inclusive_bounds() {
     use crate::simulation::PreparedSourceScenario;
     use crate::simulation::export::SourceReportExport;
     let source = format!("{PREFIX} mint attack;");
+    let baseline =
+        PreparedSourceScenario::new(&source, Default::default(), &Default::default()).unwrap();
     for (max_steps, max_actions, valid) in [
         (1_000_000, 100_000, true),
         (0, 100_000, false),
@@ -327,11 +329,7 @@ fn scheduled_and_live_source_limits_share_inclusive_bounds() {
         assert_eq!(compile_scenario(&source, limits).is_ok(), valid);
         let program = PreparedSourceScenario::new(&source, limits, &Default::default());
         assert_eq!(program.is_ok(), valid);
-        let execution =
-            PreparedSourceScenario::new(&source, Default::default(), &Default::default())
-                .unwrap()
-                .run(42)
-                .unwrap();
+        let execution = baseline.run(42).unwrap();
         let exported = SourceReportExport::new(execution, limits, Default::default());
         if valid {
             exported.unwrap().replay().unwrap();

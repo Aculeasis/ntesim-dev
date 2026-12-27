@@ -73,20 +73,23 @@ fn elyms_combat_start_skill1_then_power_e1_redirect_and_selective_cooldown_bypas
         .sum();
     assert_eq!(total_paused, 2 * 1_719_655);
 
-    // Optical Illusion consumed on Skill3 doubles DMG Ratio (+100% CoefModify vs 0 stacks).
-    let no_stack = run_script(
+    // Without a second cast, the 12s Skill 1 redirect expires on its own.
+    let expired_redirect = run_script(
         "options stop=victory iteration=1 crit=fixed;\n\
          elyms char lvl=80/80 awakening=0 talent=10;\n\
          target hp=100000000 def=0 resist%=0;\n\
          active elyms;\n\
          wait(13);\n\
          elyms skill;\n\
-         wait(16);\n",
+         wait(11);\n\
+         if !.elyms.power_e1.active { let fail = 1 / 0; }\n\
+         wait(5);\n\
+         if .elyms.power_e1.active { let fail = 1 / 0; }\n",
     );
     assert!(
-        no_stack.report.execution_completed,
+        expired_redirect.report.execution_completed,
         "{:?}",
-        no_stack.diagnostic
+        expired_redirect.diagnostic
     );
 
     // Skill3_1 base ratio is 124.3%; with 1 Optical Illusion (+100% CoefModify) it deals 2x unboosted damage.

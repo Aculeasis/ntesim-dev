@@ -63,12 +63,18 @@ function verifyStamina(request, report) {
   assert.throws(() => createReplay(request, wrongProfile), /stamina profile/);
 }
 
+// Only the selected receipt is mutated when constructing a malformed replay.
+export function copyForReceiptEdit(report, key, index) {
+  const receipts = report[key];
+  return { ...report, [key]: receipts.with(index, structuredClone(receipts[index])) };
+}
+
 export function verifyEquipmentReceipts(request, report) {
   const preventedIndex = report.incoming_damage_receipts?.findIndex(
     (row) => row.prevented_hp_loss > 0,
   );
   if (preventedIndex !== undefined && preventedIndex >= 0) {
-    const malformed = structuredClone(report);
+    const malformed = copyForReceiptEdit(report, 'incoming_damage_receipts', preventedIndex);
     malformed.incoming_damage_receipts[preventedIndex].prevented_hp_loss++;
     assert.throws(() => createReplay(request, malformed), /does not conserve/);
   }

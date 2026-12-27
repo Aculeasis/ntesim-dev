@@ -111,6 +111,9 @@ fn direct_hit_reference_oracles_preserve_independent_expected_values() {
                 rounding: Rounding::Floor,
             })
             .unwrap();
+            if resistance == -0.20 {
+                assert!((result.resistance_factor - 7.0 / 6.0).abs() < 1e-12);
+            }
             // 1e-10 percent allows only binary-float evaluation error.
             assert!(
                 (result.raw_damage - expected).abs() / expected <= 1e-12,
@@ -308,12 +311,6 @@ fn true_damage_bypasses_defense_and_resistance() {
 
     assert_eq!(result.raw_damage, 1000.0);
     assert_eq!(result.quantized_damage, 1000);
-}
-
-#[test]
-fn negative_resistance_uses_the_rational_factor() {
-    let factor = resistance_factor(-0.20).unwrap();
-    assert!((factor - 7.0 / 6.0).abs() < 1e-12);
 }
 
 fn break_request(intensity: f64, resistance: f64) -> BreakDamageRequest {

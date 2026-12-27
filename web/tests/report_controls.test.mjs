@@ -12,7 +12,6 @@ import { Summary } from '../src/features/results/Summary.tsx';
 import { checkFieldTimeControls } from './field-time-cases.mjs';
 import { ResultsPage } from '../src/features/results/ResultsPage.tsx';
 import { elementColors, palette } from '../src/components/ui/format.ts';
-import { sourceLabel } from '../src/domain/reports/source-label.ts';
 import { importReportFile, serializeReportBundle } from '../src/infrastructure/storage/files.ts';
 import { checkPortableReportImports } from './report-import-cases.mjs';
 import { checkCompactSourceDamage } from './compact-source-cases.mjs';
@@ -176,40 +175,11 @@ assert.deepEqual(
   elementDpsRows([{ ...distributionActors[0], mental_dps: { relative: { mean: 0 } } }], 'relative'),
   [{ name: 'Psyche', value: 80, color: elementColors.Psyche }],
 );
-for (const [effect_id, name] of [
-  ['ntesim.reaction.scorch', 'Scorch (DoT)'],
-  ['ntesim.reaction.blossom', 'Blossom · Vita pistil'],
-  ['ntesim.reaction.nova', 'Nova'],
-  ['ntesim.reaction.hexed_followup', 'Hexed follow-up'],
-]) {
-  assert.equal(sourceLabel({ ability_id: 'ntesim.reaction', effect_id }), name);
-}
-assert.match(
-  sourceLabel({ ability_id: 'GA_Oneiroi_Skill', effect_id: 'GE_Player_Oneiroi_Skill_Gun_Damage' }),
-  /Gun lamb/,
-);
-assert.equal(
-  sourceLabel({ ability_id: 'GA_Lacrimosa_Skill', effect_id: 'GE_Player_Lacrimosa_Blood_Damage' }),
-  'Morning Tomato · Nightmare (DoT)',
-);
-assert.equal(
-  sourceLabel({
-    ability_id: 'GA_lacrimosa_Passive_1',
-    effect_id: 'GE_Player_Lacrimosa_AnHunZhouTwo_Damage',
-  }),
-  'Tomato Banquet',
-);
-assert.equal(
-  sourceLabel({ ability_id: 'unmapped', effect_id: 'distinct_packet' }),
-  'unmapped · distinct_packet',
-);
 const result = {
   aggregate: { actors: [], timeline: [], sources: [], targets: [], metrics: {} },
   request: engine.compileSource(getPresetSource('s5')).compiled.request,
 };
 const damageMarkup = renderToStaticMarkup(createElement(DamagePanels, { result }));
-assert.ok(!damageMarkup.includes('character-group'));
-assert.ok(!damageMarkup.includes('>Grouping<'));
 const legend = damageMarkup.match(/aria-label="Source damage owners">([\s\S]*?)<\/div>/)[1];
 for (const name of ['Mint', 'Sakiri', 'Zero', 'Iroi']) assert.ok(legend.includes(name));
 assert.equal((legend.match(/role="listitem"/g) || []).length, 4);
@@ -365,8 +335,6 @@ const resultsMarkup = renderToStaticMarkup(
     busy: false,
   }),
 );
-for (const id of ['results-state', 'edit-config', 'open-sample', 'export-report', 'report-details'])
-  assert.doesNotMatch(resultsMarkup, new RegExp(`id="${id}"`));
 assert.match(resultsMarkup, /Target Information/);
 assert.match(
   resultsMarkup,

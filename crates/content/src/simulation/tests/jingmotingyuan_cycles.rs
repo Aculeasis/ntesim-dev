@@ -261,18 +261,14 @@ fn silent_garden_continuing_cycles_settle_arc_payments_packets_and_native_energy
             report,
             run_game_scenario(&replay, &ExecutionLimits::default()).unwrap()
         );
-        assert_eq!(
-            report,
-            run_game_scenario(&req, &ExecutionLimits::default()).unwrap()
-        );
     }
 }
 
 #[test]
 fn silent_garden_cycles_sample_both_trains_across_seeds() {
     let mut seen = BTreeSet::new();
+    let mut req = cycles_request(1);
     for seed in 0..8u64 {
-        let mut req = cycles_request(1);
         req.seed = seed;
         let report = run_completed(&req);
         let selections = report["proc_selection_receipts"].as_array().unwrap();

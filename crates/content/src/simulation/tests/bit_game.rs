@@ -474,7 +474,6 @@ fn bit_game_off_field_stacks_cap_at_four() {
     assert_eq!(hits.len(), 6);
     let mint_hit = &hits[5];
     assert_eq!(mint_hit["rounded_damage"], 1180);
-    assert_ne!(mint_hit["rounded_damage"], 1200);
 
     let stack_events: Vec<_> = report["trace"]
         .as_array()
@@ -517,7 +516,6 @@ fn bit_game_on_field_stacks_cap_at_ten() {
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 11);
     assert_eq!(hits[10]["rounded_damage"], 1320);
-    assert_ne!(hits[10]["rounded_damage"], 1340);
 
     let stack_events: Vec<_> = report["trace"]
         .as_array()

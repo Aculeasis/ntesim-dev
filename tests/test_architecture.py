@@ -15,9 +15,12 @@ ROSTER_LOOKUP = 'crate::characters::state::lookup_kit'
 
 
 class ArchitectureTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.content_exports = reexports(ROOT / 'crates/content/src')
+
     def test_simulation_hit_pipeline_and_energy_have_no_owner_coupling(self):
         source_root = ROOT / 'crates/content/src'
-        exports = reexports(source_root)
         allowed_character_prefixes = (
             'crate::characters::team::',
             'crate::characters::packet_semantics::',
@@ -26,7 +29,7 @@ class ArchitectureTests(unittest.TestCase):
             if path.name == 'tests.rs' or 'tests' in path.relative_to(source_root).parts:
                 continue
             refs = owner_references(path.read_text(encoding='utf-8'),
-                                    module=module_path(path, source_root), exports=exports)
+                                    module=module_path(path, source_root), exports=self.content_exports)
             for symbol in refs:
                 self.assertFalse(symbol.startswith('crate::weapons::'),
                                  f"{path.name} must not import weapons: {symbol}")
@@ -38,7 +41,7 @@ class ArchitectureTests(unittest.TestCase):
 
         energy_path = source_root / 'simulation/energy.rs'
         refs = owner_references(energy_path.read_text(encoding='utf-8'),
-                                module=module_path(energy_path, source_root), exports=exports)
+                                module=module_path(energy_path, source_root), exports=self.content_exports)
         for symbol in refs.keys() - {ROSTER_LOOKUP}:
             self.assertFalse(symbol.startswith('crate::characters::'),
                              f"energy.rs must not import characters: {symbol}")
@@ -49,7 +52,6 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_shared_routing_has_no_kit_ids_or_state_branches(self):
         root = ROOT / 'crates/content/src'
-        exports = reexports(root)
         forbidden = r'character:\d+|\b(?:GA|GE)_[A-Z]|\bRuntimeState ::'
         code = 'mod inner { const ID: &str = r#"character:1234"#; }'
         self.assertRegex(' '.join(production_tokens(code, literals=True)), forbidden)
@@ -61,7 +63,7 @@ class ArchitectureTests(unittest.TestCase):
                 with self.subTest(path=path):
                     self.assertNotRegex(' '.join(production_tokens(source, literals=True)), forbidden)
                     if service in ('simulation/admission', 'simulation/runtime/execution'):
-                        refs = owner_references(source, module=module_path(path, root), exports=exports)
+                        refs = owner_references(source, module=module_path(path, root), exports=self.content_exports)
                         for symbol in refs.keys() - {ROSTER_LOOKUP}:
                             self.assertTrue(symbol.startswith(('crate::characters::team::',
                                                                'crate::characters::replay_clock::')), symbol)
@@ -145,19 +147,18 @@ class ArchitectureTests(unittest.TestCase):
                 self.assertNotRegex(path.read_text(encoding="utf-8"), r"\bcycle_add\b", str(path))
 
     def test_field_lifecycle_dispatches_through_kit_hooks(self):
-        root = ROOT / 'crates/content/src'
-        characters = (root / 'characters/mod.rs').read_text(encoding='utf-8')
-        # Actual callback order is exercised by the Adler/Shinku/Haniel entry test.
-        self.assertNotRegex(' '.join(production_tokens(characters)), r'fn on_field_(?:entry|exit)\b')
+        # The registry owns the order of field callbacks, including party observers.
+        module = ROOT / 'crates/content/src/characters/mod.rs'
+        tokens = ' '.join(production_tokens(module.read_text(encoding='utf-8')))
+        self.assertNotRegex(tokens, r'\. (?:before_field_entry|on_field_entry|on_party_entry|on_field_exit) \(')
 
     def test_timer_and_incoming_settlement_use_owner_boundaries(self):
         root = ROOT / 'crates/content/src'
         paths = ('simulation/timer_state.rs', 'simulation/timer_queue.rs', 'simulation/incoming.rs')
-        exports = reexports(root)
         for name in paths:
             path = root / name
             refs = owner_references(path.read_text(encoding='utf-8'),
-                                    module=module_path(path, root), exports=exports)
+                                    module=module_path(path, root), exports=self.content_exports)
             with self.subTest(path=name):
                 self.assertFalse(any(ref.startswith('crate::characters::') for ref in refs), refs)
         remora = (root / 'characters/elyms/passive.rs').read_text(encoding='utf-8')

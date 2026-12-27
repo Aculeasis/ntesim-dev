@@ -253,10 +253,9 @@ fn native_equipped_four_piece_projects_typed_shield_bonus() {
         report["known_attributes"]["ShieldEfficiency"]["receipt"],
         receipt("1", "5")
     );
+    let projected = crate::build::project(&report, "DamageUpNatureBase").unwrap();
     assert_eq!(
-        crate::build::project(&report, "DamageUpNatureBase")
-            .unwrap()
-            .shield_bonus,
+        projected.shield_bonus,
         Ratio {
             numerator: 1,
             denominator: 5
@@ -266,7 +265,6 @@ fn native_equipped_four_piece_projects_typed_shield_bonus() {
         report["known_derived_stats"]["def_receipt"],
         receipt("32542", "25")
     );
-    let projected = crate::build::project(&report, "DamageUpNatureBase").unwrap();
     assert_eq!(projected.def, 1302);
     assert_eq!(
         projected.hp,

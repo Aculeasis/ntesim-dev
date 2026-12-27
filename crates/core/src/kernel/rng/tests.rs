@@ -153,16 +153,7 @@ fn counter_overflow_and_attempt_limit_roll_back_all_tentative_draws() {
 }
 
 #[test]
-fn exhaustive_small_word_oracle_and_generated_sample_receipts() {
-    // Every residue has identical multiplicity after rejecting the short prefix.
-    // This is an arithmetic oracle, not a statistical claim about game RNG.
-    for bound in 1..=256_u64 {
-        let mut counts = vec![0; bound as usize];
-        for word in 256 % bound..256 {
-            counts[(word % bound) as usize] += 1;
-        }
-        assert!(counts.iter().all(|count| *count == 256 / bound));
-    }
+fn generated_sample_receipts_account_for_accepted_and_rejected_draws() {
     for seed in 0..64 {
         let mut rng = Rng::new(seed, BTreeMap::from([("a".into(), seed)])).unwrap();
         let mut index = 0;

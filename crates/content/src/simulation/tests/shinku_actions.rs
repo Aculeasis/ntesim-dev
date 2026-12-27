@@ -789,6 +789,11 @@ fn shinku_skill_and_burst_deliver_the_native_packet_counts() {
             "GE_Player_Shinku_UltraSkill1_Damage",
             9,
         ),
+        (
+            "GA_Shinku_UltraSkill",
+            "GE_Player_Shinku_UltraSkillPre_Rage_Damage",
+            1,
+        ),
     ] {
         let mut req = request();
         req.actors[0].talent_levels = None;
@@ -889,23 +894,6 @@ fn shinku_crimson_judgment_and_dragonflame_inputs_deliver_one_talent_scaled_pack
     }
     assert_eq!(report["final_actor_states"][0]["energy"], 0);
     assert_eq!(report["final_actor_states"][0]["spent_energy"], 60);
-}
-
-#[test]
-fn shinku_direct_followup_packet_requires_exact_strict_acceptance() {
-    let mut req = request();
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 8;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Shinku_UltraSkill",
-        "GE_Player_Shinku_UltraSkillPre_Rage_Damage",
-        0,
-        0,
-    )];
-    let report = run_completed(&req);
-    assert_eq!(report["hits_settled"], 1);
 }
 
 #[test]

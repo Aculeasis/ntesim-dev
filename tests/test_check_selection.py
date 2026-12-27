@@ -18,7 +18,7 @@ class CheckSelectionTests(unittest.TestCase):
             (("docs/DEVELOPMENT.md",), {"local-links-and-formats"}, {"rust-tests", "web-tests"}),
             (("clippy.toml",), {"rust-quality"}, {"rust-tests", "native-build"}),
             (("tools/wasm_bindings.py",), {"wasm-smoke", "wasm-build"}, {"web-tests"}),
-            (("tools/verify_wasm_parity.py",), {"native-build", "wasm-build", "native-wasm-parity"}, {"web-tests", "parity-inputs"}),
+            (("tools/verify_wasm_parity.py",), {"native-build", "wasm-build", "native-wasm-parity"}, {"web-tests"}),
             (("tools/checkpoint.py",), {"python-tests"}, {"rust-quality", "web-tests"}),
             ((".github/workflows/deploy-pages.yml",), {"python-tests"}, {"rust-tests", "web-tests"}),
             (("tools/pages_deploy.py",), {"python-tests"}, {"rust-tests", "web-tests"}),
@@ -105,15 +105,12 @@ class CheckSelectionTests(unittest.TestCase):
             self.assertLess(names.index(formatter), names.index("python-tests"))
             self.assertLess(names.index(formatter), names.index("rust-tests"))
 
-    def test_browser_parity_follows_builds_without_retired_batch_inputs(self):
+    def test_browser_parity_follows_builds_and_type_checks(self):
         plan = checkpoint.check_plan(ROOT, ['web/src/App.tsx'])
         names = [item['name'] for item in plan]
         self.assertLess(names.index('wasm-build'), names.index('web-types'))
         for prerequisite in ('web-types', 'native-build', 'wasm-build'):
             self.assertLess(names.index(prerequisite), names.index('native-wasm-parity'))
-        self.assertNotIn('parity-inputs', names)
-        self.assertFalse(any(path.startswith('cache/reviews/') for path in
-                             checkpoint.artifact_inputs(ROOT, checkpoint.check('native-wasm-parity', ['python']))))
 
     def test_milestone_smoke_is_bounded_and_full_browser_receipt_covers_it(self):
         path = "crates/content/src/characters/mint/kit.rs"

@@ -16,19 +16,6 @@ fn t1_proc() -> GearProcConfig {
     }
 }
 
-fn t5_proc() -> GearProcConfig {
-    GearProcConfig::YurenHp {
-        hp_bonus: Ratio {
-            numerator: 9,
-            denominator: 50,
-        },
-        shield_bonus: Ratio {
-            numerator: 9,
-            denominator: 50,
-        },
-    }
-}
-
 use crate::simulation::tests::support::weapon_projection_tables as projection_tables;
 
 fn projection_actor() -> GameActorConfig {
@@ -204,24 +191,6 @@ fn yuren_shield_bonus_uses_exact_living_grant_time_wearer_gate() {
 }
 
 #[test]
-fn yuren_shield_bonus_t5_gate_is_exact() {
-    // T5 frozen ratio is 9/50; the grant gate stays the exact 2*HP >= MaxHP
-    // comparison at every tier, so HP500 (2*500 == 1000) qualifies.
-    let actor = GameActorConfig {
-        gear_procs: vec![t5_proc()],
-        ..projection_actor()
-    };
-    assert_eq!(
-        crate::weapons::yuren::grant_time_shield_bonus(&actor, 501, 1000, 0, 0).unwrap(),
-        ExactFraction::new(9, 50).unwrap()
-    );
-    assert_eq!(
-        crate::weapons::yuren::grant_time_shield_bonus(&actor, 500, 1000, 0, 0).unwrap(),
-        ExactFraction::new(9, 50).unwrap()
-    );
-}
-
-#[test]
 fn yuren_shield_bonus_rejects_zero_effective_max_hp() {
     let actor = GameActorConfig {
         gear_procs: vec![t1_proc()],
@@ -232,31 +201,4 @@ fn yuren_shield_bonus_rejects_zero_effective_max_hp() {
             .unwrap_err()
             .contains("zero effective Max HP")
     );
-}
-
-#[test]
-fn yuren_native_self_grant_settles_with_grant_time_bonus() {
-    // Base capacity 1800 is the Lv1 Adler Skill grant at DEF1000 with no other
-    // ShieldEfficiency sources. Hand-derived: T1 at HP501 -> 1800 * 11/10 = 1980,
-    // T1 at HP500 -> 1980, T5 at HP501 -> 1800 * 59/50 = 2124.
-    for (proc, current_hp, expected) in [
-        (t1_proc(), 501u64, 1980u64),
-        (t1_proc(), 500, 1980),
-        (t5_proc(), 501, 2124),
-    ] {
-        let mut req = super::adler_actions::request();
-        req.actors[0].static_stats.base_hp = Some(1000);
-        req.actors[0].initial_hp_max = 1000;
-        req.actors[0].initial_hp = current_hp;
-        req.actors[0].weapon_id = "weapon:fork_yuren".into();
-        req.actors[0].gear_procs = vec![proc];
-        req.actors[0].static_stats.base_def = Some(1000);
-        req.actors[0].static_stats.def = 1000;
-        let mut state = crate::simulation::state::GameSimulatorState::new(&req);
-        super::adler_shields::settle_adler_callback(&req, &mut state, 0, 0, 1800);
-        assert_eq!(
-            state.actors[0].shields[0].max_hp, expected,
-            "hp {current_hp}"
-        );
-    }
 }

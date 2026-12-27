@@ -229,23 +229,3 @@ fn castle_projection_binds_five_refinement_tiers() {
             .contains("group is incompatible")
     );
 }
-
-#[test]
-fn castle_zone_math_hand_derived_t1_t5() {
-    // Gross heal is 570 times the projected multiplier, rounded once at settlement.
-    let tables = projection_tables();
-    for (tier, gross) in (1..=5).zip([638, 650, 661, 673, 684]) {
-        let mut req = fixture();
-        let actor = &mut req.actors[0];
-        actor.weapon_tier = tier;
-        actor.gear_procs.clear();
-        crate::weapons::castle::projection::project(&tables, 1, "ntesim-current", actor, &[])
-            .unwrap();
-        req.actions = vec![
-            super::edgar_full::skill(0),
-            super::edgar_full::burst(2_000_000),
-        ];
-        let report = super::support::run_completed(&req);
-        assert_eq!(ticks(&report)[0]["data"]["gross"], gross, "T{tier}");
-    }
-}

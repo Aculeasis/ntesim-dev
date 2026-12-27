@@ -286,8 +286,17 @@ fn kite_unmarked_lakshana_during_active_window_receives_only_atk() {
     let mut request = request(true);
     append_synthetic_action(&mut request, 0, InputActionRole::RedirectSkill, "NATURE");
     append_synthetic_action(&mut request, 1_000_000, InputActionRole::Normal, "LAKSHANA");
+    append_synthetic_action(
+        &mut request,
+        16_000_000,
+        InputActionRole::Normal,
+        "LAKSHANA",
+    );
     let report = run_completed(&request);
-    assert_eq!(rounded(&report), [(0, 1100), (1_000_000, 1100)]);
+    assert_eq!(
+        rounded(&report),
+        [(0, 1100), (1_000_000, 1100), (16_000_000, 1000)]
+    );
 }
 
 #[test]
@@ -357,25 +366,6 @@ fn kite_target_or_predicate_is_per_recipient_element_and_half_open_deadline() {
             );
         }
     }
-}
-
-#[test]
-fn kite_lakshana_after_window_expiry_resolves_without_bonus() {
-    let mut equipped = request(true);
-    let mut baseline = request(false);
-    for current in [&mut equipped, &mut baseline] {
-        append_synthetic_action(current, 0, InputActionRole::RedirectSkill, "NATURE");
-        append_synthetic_action(current, 16_000_000, InputActionRole::Normal, "LAKSHANA");
-    }
-    let equipped = run_game_scenario(&equipped, &ExecutionLimits::default()).unwrap();
-    let baseline = run_game_scenario(&baseline, &ExecutionLimits::default()).unwrap();
-    assert_eq!(equipped["execution_completed"], true);
-    let equipped_hits = rounded(&equipped);
-    let baseline_hits = rounded(&baseline);
-    assert_eq!(equipped_hits.len(), 2);
-    assert_eq!(baseline_hits.len(), 2);
-    assert_eq!(equipped_hits[1], (16_000_000, 1000));
-    assert_eq!(baseline_hits[1], (16_000_000, 1000));
 }
 
 fn request_with_kite_proc(atk_num: u64, atk_den: u64) -> GameScenarioRequest {

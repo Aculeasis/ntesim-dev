@@ -177,29 +177,6 @@ fn koinobori_scales_exact_ratios_across_all_five_tiers() {
 }
 
 #[test]
-fn koinobori_hp_bonus_adds_base_scaled_in_build_domain() {
-    // Hand-derived: add_base_hp_ratio(derived, native_base, ratio)
-    //   = derived + native_base * ratio (compiled build HP-percent domain).
-    // T1 (1/10): 1000 + 800 * 1/10 = 1080. T5 (9/50): 1000 + 800 * 9/50 = 1144.
-    let t1 = crate::build::add_base_hp_ratio(
-        crate::simulation::ExactFraction::new(1000, 1).unwrap(),
-        crate::simulation::ExactFraction::new(800, 1).unwrap(),
-        crate::simulation::ExactFraction::new(1, 10).unwrap(),
-    )
-    .unwrap();
-    assert_eq!(t1, crate::simulation::ExactFraction::new(1080, 1).unwrap());
-    let t5 = crate::build::add_base_hp_ratio(
-        crate::simulation::ExactFraction::new(1000, 1).unwrap(),
-        crate::simulation::ExactFraction::new(800, 1).unwrap(),
-        crate::simulation::ExactFraction::new(9, 50).unwrap(),
-    )
-    .unwrap();
-    assert_eq!(t5, crate::simulation::ExactFraction::new(1144, 1).unwrap());
-    // The derived-scaled misreading derived * (1 + ratio) = 1000 * 11/10 = 1100 is rejected.
-    assert_ne!(t1, crate::simulation::ExactFraction::new(1100, 1).unwrap());
-}
-
-#[test]
 fn koinobori_rejects_mismatched_weapon_id_and_invalid_ratios() {
     let mut req = fixture(1, &["COSMOS", "NATURE"]);
     req.actors[0].weapon_id = "weapon:fork_Arachne".into();

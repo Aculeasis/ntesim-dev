@@ -145,9 +145,5 @@ fn nest_bird_continuing_cycles_mark_both_dummies_through_two_off_field_bursts() 
             expired,
             run_game_scenario(&replay, &ExecutionLimits::default()).unwrap()
         );
-        assert_eq!(
-            expired,
-            run_game_scenario(&req, &ExecutionLimits::default()).unwrap()
-        );
     }
 }

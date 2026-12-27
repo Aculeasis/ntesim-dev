@@ -174,31 +174,6 @@ fn buff_instances(buffs: &BuffManager, id: &str) -> Vec<usize> {
 }
 
 #[test]
-fn dustbin_grant_creates_buff_and_cooldown_marker() {
-    let mut buffs = BuffManager::default();
-    let granted =
-        crate::weapons::dustbin::try_grant_break_buff(&mut buffs, 0, 0, &dustbin_proc()).unwrap();
-    assert!(granted);
-    assert_eq!(
-        buff_instances(&buffs, crate::weapons::dustbin::BUFF_ID).len(),
-        1
-    );
-    assert_eq!(
-        buff_instances(&buffs, crate::weapons::dustbin::ICD_BUFF_ID).len(),
-        1
-    );
-    let buff = &buffs.instances()[buff_instances(&buffs, crate::weapons::dustbin::BUFF_ID)[0]];
-    assert_eq!(buff.owner_actor, 0);
-    assert_eq!(
-        buff.stat_modifiers["break_intensity"],
-        ntesim_core::formula::Ratio {
-            numerator: 60,
-            denominator: 1
-        }
-    );
-}
-
-#[test]
 fn dustbin_semantic_tag_cannot_grant_without_actual_gauge_reduction() {
     let mut request = research_request();
     request.actors[0].weapon_id = "weapon:fork_dustbin".into();

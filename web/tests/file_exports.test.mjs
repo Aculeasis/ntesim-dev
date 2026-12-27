@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import {
   init,
   compress,
@@ -156,25 +155,22 @@ const forgedFrame = new Uint8Array([
   ...new Array(64).fill(65),
 ]);
 preflightFrame(forgedFrame, 32);
+const forged = framed(forgedFrame, 32);
 const beforeDecode = decodes;
-await assert.rejects(decodeContainer(framed(forgedFrame, 32), load), /capacity/);
+await assert.rejects(decodeContainer(forged, load), /capacity/);
 assert.equal(decodes, beforeDecode + 1);
+// The original bytes match the stored digest but exceed the declared output size.
+assert.ok(bytes.length > 32);
+await assert.rejects(
+  decodeContainer(forged, async () => ({ decompress: () => bytes })),
+  /Damaged compressed report/,
+);
 await assert.rejects(decodeContainer(container, load, bytes.length - 1), /limit/);
 assert.deepEqual(
   await decodeContainer(container, load),
   bytes,
   'valid operations recover after errors',
 );
-const decoderSource = readFileSync(
-  new URL(
-    '../../cache/web/node_modules/@bokuweb/zstd-wasm/dist/common/simple/decompress.js',
-    import.meta.url,
-  ),
-  'utf8',
-);
-assert.match(decoderSource, /malloc\(size\)/);
-assert.match(decoderSource, /_decompress\(heap, size, src, buf.byteLength\)/);
-assert.doesNotMatch(decoderSource, /while\s*\(/);
 
 // A complete ordinary 1x1 PNG, including valid pixel data, remains byte intact
 // except for the new private chunk; import never needs an Image/canvas API.

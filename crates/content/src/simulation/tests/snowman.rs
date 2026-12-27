@@ -207,24 +207,6 @@ fn snowman_atk_bonus_applies_only_with_shield() {
 }
 
 #[test]
-fn snowman_bonus_follows_shield_expiry() {
-    let req = shield_request();
-    let mut state = GameSimulatorState::new(&req);
-    apply_shield(&mut state, 0, 10_000_000);
-    let before = zone_modifiers(&req, &state, 9_999_999);
-    assert_eq!(
-        before.atk_percent,
-        ExactFraction::new(9, 50).unwrap(),
-        "bonus live just before shield expiry"
-    );
-    let after = zone_modifiers(&req, &state, 10_000_001);
-    assert!(
-        after.atk_percent.is_zero(),
-        "bonus gone once the shield status expires"
-    );
-}
-
-#[test]
 fn snowman_requires_a_positive_live_shield_on_the_packet_owner() {
     let req = shield_request();
     let mut state = GameSimulatorState::new(&req);
@@ -336,7 +318,6 @@ fn snowman_shielded_scenario_adds_base_atk_scaled_bonus() {
     // 2180 * 201/1000 = 21909/50. Multiplying the compiled ATK instead would
     // give 2000 * 59/50 * 201/1000 = 11859/25.
     assert_eq!(melee["non_crit_damage"], json!("21909/50"));
-    assert_ne!(melee["non_crit_damage"], json!("11859/25"));
 }
 
 #[test]

@@ -454,7 +454,9 @@ pub(super) fn assert_packet_categories(
     );
 }
 
-pub(crate) fn run_prepared_json(req: &GameScenarioRequest) -> Value {
+pub(super) fn run_prepared(
+    req: &GameScenarioRequest,
+) -> crate::simulation::runtime::PreparedExecution {
     let limits = ExecutionLimits::default();
     let packets = crate::simulation::validation::validate_and_resolve(req, &limits).unwrap();
     let mut execution =
@@ -462,7 +464,11 @@ pub(crate) fn run_prepared_json(req: &GameScenarioRequest) -> Value {
     execution
         .process_events(req, &limits, &packets, &[], &[])
         .unwrap();
-    serde_json::to_value(execution.into_report(req, req.seed).unwrap()).unwrap()
+    execution
+}
+
+pub(crate) fn run_prepared_json(req: &GameScenarioRequest) -> Value {
+    serde_json::to_value(run_prepared(req).into_report(req, req.seed).unwrap()).unwrap()
 }
 
 pub(super) fn run_with_parentage(req: &GameScenarioRequest) -> GameScenarioReport {

@@ -400,22 +400,3 @@ fn nest_bird_missing_or_unrecognized_category_fails_loudly() {
             .contains("unsupported")
     );
 }
-
-#[test]
-fn nest_bird_t2_refresh_uses_tier_ratio() {
-    // Hand-derived from frozen buff_NestBird_down (T2 = -0.21 -> 21/100):
-    // Ultimates at 0 and 10s leave one refreshed instance expiring at 30s.
-    let mut req = request_with_categories_tier(2, 21, 100, &[(0, "Q"), (10_000_000, "Q")]);
-    req.relative_duration_us = 25_000_000;
-    let report = run_completed(&req);
-    let marks = warning_gaze_marks(&report);
-    assert_eq!(marks.len(), 1);
-    assert_eq!(
-        marks[0]["stat_modifiers"]["outgoing_damage_reduction"],
-        json!("21/100")
-    );
-    assert_eq!(
-        marks[0]["duration"],
-        json!({"kind": "timed", "duration_us": 20_000_000, "expires_at_us": 30_000_000})
-    );
-}

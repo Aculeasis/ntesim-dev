@@ -21,7 +21,10 @@ fn edgar_build_fixture() -> (BTreeMap<String, Value>, Value, Request) {
     (tables, coverage, request)
 }
 
-fn set_compiled_build_vitals(tables: &BTreeMap<String, Value>, request: &mut Request) -> u64 {
+fn set_compiled_build_vitals(
+    tables: &BTreeMap<String, Value>,
+    request: &mut Request,
+) -> GameActorStaticStats {
     let actor = &request.scenario.actors[0];
     let report = equipment::compile(tables, &request.builds[0].build).unwrap();
     assert_eq!(report["character_id"], actor.character_id);
@@ -33,7 +36,7 @@ fn set_compiled_build_vitals(tables: &BTreeMap<String, Value>, request: &mut Req
     let stats = project(&report, element_attribute(element).unwrap()).unwrap();
     request.scenario.actors[0].initial_hp = stats.hp;
     request.scenario.actors[0].initial_hp_max = stats.hp;
-    stats.hp
+    stats
 }
 
 #[test]
@@ -42,7 +45,7 @@ fn theas_night_tavern_native_build_projects_healing_bonus_with_authored_stats() 
     request.scenario.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(0);
     request.builds[0].build.set_id = "set:Suit9".into();
     request.scenario.actors[0].set_id = Some("set:Suit9".into());
-    let base_hp = set_compiled_build_vitals(&tables, &mut request);
+    let base_hp = set_compiled_build_vitals(&tables, &mut request).hp;
     let compiled = compile(&tables, &coverage, &request, &ExecutionLimits::default()).unwrap();
     let actor = &compiled.scenario.actors[0];
     assert_eq!(actor.initial_hp_max, base_hp);
@@ -60,15 +63,8 @@ fn theas_night_tavern_native_build_projects_healing_bonus_with_authored_stats() 
 #[test]
 fn edgar_a5_native_build_preserves_full_and_damaged_hp_and_uses_frozen_scalar() {
     let (tables, coverage, mut request) = edgar_build_fixture();
-    let base_hp = set_compiled_build_vitals(&tables, &mut request);
-    let report = equipment::compile(&tables, &request.builds[0].build).unwrap();
-    let character = "1021";
-    let element = ntesim_data::character::definition(&format!("character:{}", character))
-        .unwrap()
-        .element
-        .native_key();
-    let native = project(&report, element_attribute(element).unwrap()).unwrap();
-    assert_eq!(native.hp, base_hp);
+    let native = set_compiled_build_vitals(&tables, &mut request);
+    let base_hp = native.hp;
     request.scenario.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(5);
     let compiled = compile(&tables, &coverage, &request, &ExecutionLimits::default()).unwrap();
     let mut selected_a5 = request.clone();

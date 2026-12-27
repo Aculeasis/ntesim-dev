@@ -38,7 +38,6 @@ try {
       });
     const report = await simulate(request);
     nativeCases.push({ request, report });
-    assert.deepEqual(report, engine.simulateGame(request));
     const replay = createReplay(request, report);
     assert.equal(replay.stateAt(report.absolute_elapsed_us).hits, report.hits_settled);
     assert.equal(
@@ -54,7 +53,6 @@ try {
       active baicang; baicang arc; wait(25); baicang arc;`);
     const report = await simulate(request);
     nativeCases.push({ request, report });
-    assert.deepEqual(report, engine.simulateGame(request));
     const replay = createReplay(request, report);
     assert.equal(replay.stateAt(report.absolute_elapsed_us).hits, report.hits_settled);
     assert.ok(replay.events.filter((event) => event.hit).every((event) => event.action === 'Arc'));
@@ -77,7 +75,6 @@ try {
       const { request } = runSourceFixture(engine, source);
       const report = await simulate(request);
       nativeCases.push({ request, report });
-      assert.deepEqual(report, engine.simulateGame(request));
       assert.equal(report.player_input_receipts[0].ability_id, 'GA_ForkTrigger_TigerTally_ready');
       assert.equal(
         createReplay(request, report).stateAt(report.absolute_elapsed_us).hits,
@@ -101,7 +98,6 @@ try {
       }
       const report = await simulate(request);
       nativeCases.push({ request, report });
-      assert.deepEqual(report, engine.simulateGame(request));
       if (dismiss) {
         assert.deepEqual(
           report.player_input_receipts.map((receipt) => receipt.ability_id),

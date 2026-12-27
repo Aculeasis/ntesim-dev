@@ -208,29 +208,30 @@ fn flatten_reindexes_compacted_waits_without_ignoring_causal_differences() {
     let flattened = program(&text).flatten(42, true).unwrap();
     assert!(flattened.verification.success);
     assert!(flattened.source.contains("wait(300ms);"));
-    let rerun = program(&flattened.source).run(42).unwrap();
+    let mut rerun = program(&flattened.source).run(42).unwrap();
     assert_eq!(
         original.request.actions.len(),
         rerun.request.actions.len() + 2
     );
     verify(&original, &rerun).unwrap();
 
-    let mut changed = program(&flattened.source).run(42).unwrap();
-    changed.report.hit_receipts[0].command_index = Some(0);
+    let original_index = rerun.report.hit_receipts[0].command_index.replace(0);
     assert!(
-        verify(&original, &changed)
+        verify(&original, &rerun)
             .unwrap_err()
             .contains("command_index")
     );
-    let mut changed = program(&flattened.source).run(42).unwrap();
-    changed.request.aim_targets.insert(0, 1);
-    assert!(verify(&original, &changed).is_err());
-    let mut changed = program(&flattened.source).run(42).unwrap();
-    changed.report.timer_pauses.as_mut().unwrap()[0]
+    rerun.report.hit_receipts[0].command_index = original_index;
+
+    assert_eq!(rerun.request.aim_targets.insert(0, 1), None);
+    assert!(verify(&original, &rerun).is_err());
+    rerun.request.aim_targets.remove(&0);
+
+    rerun.report.timer_pauses.as_mut().unwrap()[0]
         .owner
         .generation = 0;
     assert!(
-        verify(&original, &changed)
+        verify(&original, &rerun)
             .unwrap_err()
             .contains("generation")
     );

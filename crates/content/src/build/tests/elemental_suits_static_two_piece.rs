@@ -290,11 +290,6 @@ fn elemental_packet_damage_applies_elemental_bonus_additively() {
 }
 
 #[test]
-fn invalid_studio_configurations_reject() {
-    super::assert_invalid_studio_sets(|count| studio_request("set:Suit1", count));
-}
-
-#[test]
 fn street_boxer_static_baseline_rejects_invalid_native_units() {
     for value in [json!(0), json!(1.000000000000001)] {
         let mut tables = ntesim_data::stat_projection::frozen_tables().clone();

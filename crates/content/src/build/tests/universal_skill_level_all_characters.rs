@@ -78,35 +78,21 @@ fn universal_skill_level_projection_covers_all_twenty_three_characters() {
                 "expected prerequisite error for {character_id} {ability}, got {bt_err}"
             );
 
-            // Level 0 out of range
-            let zero_err = super::skill_levels::effective_skill_level(
-                &tables,
-                &character_id,
-                ability,
-                0,
-                6,
-                &ntesim_data::AwakeningSelection::prefix(0),
-            )
-            .unwrap_err();
-            assert!(
-                zero_err.contains("supported range"),
-                "expected range error for level 0, got {zero_err}"
-            );
-
-            // Level 11 out of range
-            let high_err = super::skill_levels::effective_skill_level(
-                &tables,
-                &character_id,
-                ability,
-                11,
-                6,
-                &ntesim_data::AwakeningSelection::prefix(6),
-            )
-            .unwrap_err();
-            assert!(
-                high_err.contains("supported range"),
-                "expected range error for level 11, got {high_err}"
-            );
+            for (purchased, awakening) in [(0, 0), (11, 6)] {
+                let err = super::skill_levels::effective_skill_level(
+                    &tables,
+                    &character_id,
+                    ability,
+                    purchased,
+                    6,
+                    &ntesim_data::AwakeningSelection::prefix(awakening),
+                )
+                .unwrap_err();
+                assert!(
+                    err.contains("supported range"),
+                    "expected range error for {character_id} {ability} level {purchased}, got {err}"
+                );
+            }
         }
 
         // Unknown ability must fail

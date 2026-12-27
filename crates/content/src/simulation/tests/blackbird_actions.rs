@@ -544,60 +544,46 @@ fn blackbird_fourth_normal_has_five_timed_contacts_at_purchased_level() {
 
 #[test]
 fn blackbird_multi_target_all_in_range_skill_and_burst() {
-    let mut req = request();
-    let mut target2 = req.targets[0].clone();
-    target2.target_index = 1;
-    req.targets.push(target2);
-
-    // Test Skill across 2 targets: 4 hits each = 8 hits
-    req.actions = vec![make_action(
+    let skill = make_action(
         0,
         0,
         "GA_BlackBird_Skill",
         "GE_Player_BlackBird_Skill_Damage",
         0,
         6_000_000,
-    )];
-    let report = run_completed(&req);
-    assert_eq!(report["hits_settled"], 8);
-    let target_0_hits = report["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|h| h["target_index"] == 0)
-        .count();
-    let target_1_hits = report["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter(|h| h["target_index"] == 1)
-        .count();
-    assert_eq!(target_0_hits, 4);
-    assert_eq!(target_1_hits, 4);
-
-    // Test Burst across 2 targets: 9 hits each = 18 hits
-    let mut req_burst = request();
-    let mut target2 = req_burst.targets[0].clone();
-    target2.target_index = 1;
-    req_burst.targets.push(target2);
-    req_burst.actors[0].initial_energy = 100;
-    req_burst.actions = vec![make_action(
+    );
+    let burst = make_action(
         0,
         0,
         "GA_BlackBird_UltraSkill",
         "GE_Player_BlackBird_UltraSkill_Damage",
         100,
         20_000_000,
-    )];
-    let report_burst = run_game_scenario(&req_burst, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report_burst["execution_completed"], true);
-    assert_eq!(report_burst["hits_settled"], 18);
-
-    req_burst.actors[0].talent_levels = None;
-    req_burst.actors[0].purchased_skill_level = 8;
-    let report_strict = run_game_scenario(&req_burst, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report_strict["execution_completed"], true);
-    assert_eq!(report_strict["hits_settled"], 18);
+    );
+    let mut req = request();
+    let mut second = req.targets[0].clone();
+    second.target_index = 1;
+    req.targets.push(second);
+    req.actors[0].initial_energy = 100;
+    req.actors[0].purchased_skill_level = 8;
+    for (action, levels, contacts) in [
+        (skill, Some([1; 3]), 4),
+        (burst.clone(), Some([1; 3]), 9),
+        (burst, None, 9),
+    ] {
+        req.actors[0].talent_levels = levels;
+        req.actions = vec![action];
+        let report = run_completed(&req);
+        assert_eq!(report["hits_settled"], 2 * contacts);
+        let hits = report["hit_receipts"].as_array().unwrap();
+        for target in 0..2 {
+            let count = hits
+                .iter()
+                .filter(|hit| hit["target_index"] == target)
+                .count();
+            assert_eq!(count, contacts);
+        }
+    }
 }
 
 pub(super) fn evolve_melee(time: u64) -> GameActionCommand {

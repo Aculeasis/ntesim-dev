@@ -333,27 +333,6 @@ fn iroi_initial_burst_heal_uses_native_curve_and_settles_team_before_the_hit() {
 }
 
 #[test]
-fn iroi_burst_heal_settles_for_party() {
-    let mut req = request(1, 0);
-    req.actors[0].talent_levels = None;
-    req.actions = vec![GameActionCommand::InvokeAbility {
-        timestamp_us: 0,
-        actor_index: 0,
-        ability_id: "GA_Oneiroi_UltraSkill".into(),
-        damage_effect_id: "GE_Player_Oneiroi_UltraSkill_Damage".into(),
-        array_index: 0,
-        atk_rate: Ratio::one(),
-        scaling_stat: crate::simulation::NativeScalingStat::Atk,
-        energy_cost: 100,
-        recovery_us: 0,
-        cooldown_us: 20_000_000,
-        hit_delay_us: 100,
-    }];
-
-    run_completed(&req);
-}
-
-#[test]
 fn iroi_awakenings_use_selected_effect_ids_while_resonance_uses_count() {
     let mut a2 = request(1, 0);
     a2.actors[0].awakening = ntesim_data::AwakeningSelection::selected([2]).unwrap();

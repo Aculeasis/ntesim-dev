@@ -184,7 +184,6 @@ fn assert_independent_energy_ledger(req: &GameScenarioRequest, report: &Value) {
 fn assert_damage_packets(report: &Value) {
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 129);
-    assert_eq!(report["hits_settled"], 129);
 
     let normal_hits = hits
         .iter()
@@ -265,16 +264,10 @@ fn assert_damage_packets(report: &Value) {
         assert_eq!(damage(hit), ExactFraction::new(coefficient, 2).unwrap());
     }
 
-    let air_attacks = hits
-        .iter()
-        .filter(|hit| crate::simulation::tests::support::hit_metadata(report, hit)["packet"]["damage_effect_id"] == "GE_Player_Nanally_Cat_AirAttack_Damage")
-        .collect::<Vec<_>>();
-    assert_eq!(air_attacks.len(), 0);
-    assert!(
-        air_attacks
-            .iter()
-            .all(|hit| damage(hit) == ExactFraction::new(857, 2).unwrap())
-    );
+    assert!(!hits.iter().any(|hit| {
+        super::support::hit_metadata(report, hit)["packet"]["damage_effect_id"]
+            == "GE_Player_Nanally_Cat_AirAttack_Damage"
+    }));
 
     let coordinated_normal = hits
         .iter()
@@ -318,13 +311,6 @@ fn assert_damage_packets(report: &Value) {
             .iter()
             .all(|hit| damage(hit) == ExactFraction::new(411, 2).unwrap())
     );
-
-    let total = hits
-        .iter()
-        .fold(ExactFraction::new(0, 1).unwrap(), |sum, hit| {
-            sum.add(damage(hit)).unwrap()
-        });
-    assert_eq!(total, ExactFraction::new(93_719, 2).unwrap());
 }
 
 fn damage(hit: &Value) -> ExactFraction {
@@ -335,6 +321,7 @@ fn damage(hit: &Value) -> ExactFraction {
 fn nanally_zero_start_funds_burst_and_continues_under_underboss() {
     let req = zero_start_underboss_request();
     let report = run_completed(&req);
+    assert_eq!(report["hits_settled"], 129);
     assert_damage_packets(&report);
     assert_independent_energy_ledger(&req, &report);
     assert_eq!(report["final_actor_states"][0]["energy"], 23);

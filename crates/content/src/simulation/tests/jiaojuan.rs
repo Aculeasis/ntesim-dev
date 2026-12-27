@@ -1,7 +1,6 @@
 use super::*;
 use crate::runtime_api::HitModifiers;
 use crate::simulation::state::GameSimulatorState;
-use crate::simulation::tests::support::run_completed;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -190,25 +189,6 @@ fn jiaojuan_broken_damage_bonus_is_additive_and_broken_gated() {
 }
 
 #[test]
-fn jiaojuan_unbroken_scenario_matches_baseline() {
-    let req = damage_request();
-    let report = run_completed(&req);
-    assert_eq!(
-        report["hit_receipts"][0]["non_crit_damage"],
-        json!("1000/1"),
-        "unbroken target sees no damage change from the proc"
-    );
-
-    let mut bare = req.clone();
-    bare.actors[0].gear_procs.clear();
-    let baseline = run_game_scenario(&bare, &ExecutionLimits::default()).unwrap();
-    assert_eq!(
-        baseline["hit_receipts"][0]["non_crit_damage"],
-        report["hit_receipts"][0]["non_crit_damage"]
-    );
-}
-
-#[test]
 fn jiaojuan_validate_config_rejects_wrong_weapon_and_bad_ratios() {
     let mut req = damage_request();
     req.actors[0].weapon_id = "weapon:fork_Crowbar".into();
@@ -246,24 +226,6 @@ fn jiaojuan_validate_config_rejects_wrong_weapon_and_bad_ratios() {
             .unwrap_err()
             .contains("duplicates")
     );
-}
-
-#[test]
-fn jiaojuan_broken_bonus_joins_additive_zone() {
-    let req = damage_request();
-    let mut state = GameSimulatorState::new(&req);
-    apply_broken(&mut state.buffs, 0, 30_000_000);
-    let modifiers = zone_modifiers(&req, &state, 0);
-    // The hit pipeline seeds the zone with the static bonus and adds gear
-    // bonuses on top; addition commutes, so the sum is the zone value.
-    let total = modifiers
-        .damage_bonus
-        .add(ExactFraction::new(1, 2).unwrap())
-        .unwrap();
-    assert_eq!(total, ExactFraction::new(3, 5).unwrap());
-    let m_bonus = ExactFraction::new(1, 1).unwrap().add(total).unwrap();
-    assert_eq!(m_bonus, ExactFraction::new(8, 5).unwrap());
-    assert_ne!(m_bonus, ExactFraction::new(33, 20).unwrap());
 }
 
 #[test]

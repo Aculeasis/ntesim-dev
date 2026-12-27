@@ -301,6 +301,7 @@ fn hathor_power_emergency_delivery_and_field_exit_preserve_the_supported_state()
 
     let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 10);
+    assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
     let receipts = report["hit_receipts"].as_array().unwrap();
     for receipt in &receipts[..3] {
         assert_eq!(receipt["non_crit_damage"], json!("510/1"));
@@ -348,44 +349,6 @@ fn hathor_skill_switch_after_recovery_and_dead_target_boundary() {
     let report_dead = run_game_scenario(&req_dead, &ExecutionLimits::default()).unwrap();
     assert_eq!(report_dead["execution_completed"], true);
     assert_eq!(report_dead["hits_settled"], 0);
-}
-
-#[test]
-fn hathor_two_skill_one_burst_rotation_hit_count_and_energy() {
-    let mut req = request();
-    req.actors[0].talent_levels = Some([1, 8, 8]);
-    req.actors[0].initial_energy = 100;
-    req.actors[0].energy_capacity = 100;
-    req.relative_duration_us = 28_000_000;
-    req.actions = vec![
-        make_action(
-            0,
-            0,
-            "GA_Hathor_Skill",
-            "GE_Player_Hathor_Skill1_Damage",
-            0,
-            6_000_000,
-        ),
-        make_action(
-            17_000_000,
-            0,
-            "GA_Hathor_Skill",
-            "GE_Player_Hathor_Skill1_Damage",
-            0,
-            6_000_000,
-        ),
-        make_action(
-            20_000_000,
-            0,
-            "GA_Hathor_UltraSkill",
-            "GE_Player_Hathor_UltraSkill1_Damage",
-            100,
-            20_000_000,
-        ),
-    ];
-    let report = run_completed(&req);
-    assert_eq!(report["hits_settled"], 9);
-    assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
 }
 
 #[test]
@@ -578,72 +541,45 @@ fn hathor_second_normal_delivers_five_contacts_at_purchased_level() {
 
 #[test]
 fn hathor_multi_target_all_in_range_skill_and_burst() {
-    let mut req = request();
-    let mut target2 = req.targets[0].clone();
-    target2.target_index = 1;
-    req.targets.push(target2);
-
-    // Test Skill across 2 targets: 3 hits each = 6 hits total
-    req.actions = vec![make_action(
+    let skill = make_action(
         0,
         0,
         "GA_Hathor_Skill",
         "GE_Player_Hathor_Skill1_Damage",
         0,
         20_000_000,
-    )];
-    let report = run_completed(&req);
-    assert_eq!(report["hits_settled"], 6);
-    let receipts = report["hit_receipts"].as_array().unwrap();
-    for contact in receipts.as_chunks::<2>().0 {
-        assert_eq!(contact[0]["target_index"], 0);
-        assert_eq!(contact[1]["target_index"], 1);
-        assert_eq!(contact[0]["time_us"], contact[1]["time_us"]);
-    }
-
-    // Test Burst across 2 targets: 3 hits each = 6 hits total
-    let mut req_burst = request();
-    let mut target2 = req_burst.targets[0].clone();
-    target2.target_index = 1;
-    req_burst.targets.push(target2);
-    req_burst.actions = vec![make_action(
+    );
+    let burst = make_action(
         0,
         0,
         "GA_Hathor_UltraSkill",
         "GE_Player_Hathor_UltraSkill1_Damage",
         100,
         20_000_000,
-    )];
-    let report_burst = run_game_scenario(&req_burst, &ExecutionLimits::default()).unwrap();
-    assert_eq!(report_burst["execution_completed"], true);
-    assert_eq!(report_burst["hits_settled"], 6);
-    let receipts_burst = report_burst["hit_receipts"].as_array().unwrap();
-    for contact in receipts_burst.as_chunks::<2>().0 {
-        assert_eq!(contact[0]["target_index"], 0);
-        assert_eq!(contact[1]["target_index"], 1);
-        assert_eq!(contact[0]["time_us"], contact[1]["time_us"]);
+    );
+    for (action, levels) in [
+        (skill.clone(), Some([1; 3])),
+        (skill, None),
+        (burst, Some([1; 3])),
+    ] {
+        let mut req = request();
+        let mut second = req.targets[0].clone();
+        second.target_index = 1;
+        req.targets.push(second);
+        req.actors[0].talent_levels = levels;
+        if levels.is_none() {
+            req.actors[0].purchased_skill_level = 1;
+        }
+        req.actions = vec![action];
+        let report = run_completed(&req);
+        assert_eq!(report["hits_settled"], 6);
+        let receipts = report["hit_receipts"].as_array().unwrap();
+        for contact in receipts.as_chunks::<2>().0 {
+            assert_eq!(contact[0]["target_index"], 0);
+            assert_eq!(contact[1]["target_index"], 1);
+            assert_eq!(contact[0]["time_us"], contact[1]["time_us"]);
+        }
     }
-}
-
-#[test]
-fn hathor_multi_target_strict_acceptance() {
-    let mut req = request();
-    let mut target2 = req.targets[0].clone();
-    target2.target_index = 1;
-    req.targets.push(target2);
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 1;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Hathor_Skill",
-        "GE_Player_Hathor_Skill1_Damage",
-        0,
-        20_000_000,
-    )];
-
-    let report = run_completed(&req);
-    assert_eq!(report["hits_settled"], 6);
 }
 
 pub(super) fn skill(time: u64) -> GameActionCommand {

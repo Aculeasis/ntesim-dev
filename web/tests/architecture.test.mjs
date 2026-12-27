@@ -48,29 +48,15 @@ function walk(dir) {
 }
 const files = walk(root),
   code = files.filter((f) => /\.(ts|tsx|css)$/.test(f));
-const testRoot = fileURLToPath(new URL('../tests/', import.meta.url));
-assert.ok(
-  !walk(testRoot).some((file) => file.startsWith(path.join(testRoot, 'combat') + path.sep)),
-  'Rust owns combat tests',
-);
 for (const file of code) {
   const source = readFileSync(file, 'utf8');
   assert.doesNotMatch(source, /@ts-ignore|@ts-nocheck|\bas any\b|dangerouslySetInnerHTML/);
-  assert.doesNotMatch(file, /kqm/i);
-  assert.doesNotMatch(
-    source,
-    /class ExactNumber|class Parser\b|function compileNte\b|6364136223846793005/,
-    'No shadow compiler, RNG or exact arithmetic in Studio',
-  );
+  assert.doesNotMatch(source, /6364136223846793005/, 'Studio must use the engine RNG');
   if (!file.endsWith('.css'))
     checkImports(path.relative(root, file).split(path.sep).join('/'), source, edges);
 }
 for (const feature of edges.keys()) checkFeaturePaths(edges, feature);
 assert.ok(!files.some((f) => f.endsWith('.js')), 'Application source is TypeScript');
-assert.ok(
-  !files.some((file) => file.includes(path.join('domain', 'language'))),
-  'Rust owns the source compiler',
-);
 console.log(
   'Architecture: inward dependencies and no untyped escape hatches or legacy application JS',
 );

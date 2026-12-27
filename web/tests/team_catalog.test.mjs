@@ -10,10 +10,9 @@ const catalog = JSON.parse(
 );
 const presets = readStudioPresets();
 validateTeamCatalog(catalog, presets);
-assert.ok(catalog.entries.every((entry) => !Object.hasOwn(entry, 'assumptions')));
 const missing = structuredClone(catalog);
 missing.entries.pop();
-assert.throws(() => validateTeamCatalog(missing, presets));
+assert.throws(() => validateTeamCatalog(missing, presets), /Team list is invalid/);
 const edited = structuredClone(presets);
 edited.scripts.find((s) => s.selectable).source += '\n# local edit';
 validateTeamCatalog(catalog, edited);

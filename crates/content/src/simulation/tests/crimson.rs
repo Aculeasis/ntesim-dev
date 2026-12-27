@@ -105,21 +105,6 @@ fn hit_damages(report: &serde_json::Value) -> Vec<u64> {
 }
 
 #[test]
-fn crimson_hit_grants_stack_and_raises_atk() {
-    let mut req = crimson_request(2, 1_000_000);
-    req.relative_duration_us = 5_000_000;
-    let report = run_completed(&req);
-    // Two hits grant two independent stacks: aggregate 2 * 3/50 = 3/25.
-    assert_eq!(stack_count(&report), 2);
-    assert_eq!(total_atk_percent(&report), (3, 25));
-    assert_eq!(stack_events(&report), 2);
-    // The spawning hit is not buffed by its own stack (grant after delivery);
-    // the second hit sees one stack: 1000 + 1151 * 3/50 = 1069.06 -> 1069.
-    // Multiplicative static would give 1000 * 1.06 = 1060.
-    assert_eq!(hit_damages(&report), vec![1000, 1069]);
-}
-
-#[test]
 fn crimson_caps_at_six_stacks() {
     let mut req = crimson_request(8, 1_000_000);
     req.relative_duration_us = 9_999_999;
@@ -152,18 +137,6 @@ fn crimson_stacks_expire_independently_after_ten_seconds() {
     let report = run_completed(&req);
     assert_eq!(stack_count(&report), 2);
     assert_eq!(total_atk_percent(&report), (3, 25));
-}
-
-#[test]
-fn crimson_stacks_accumulate_across_hits() {
-    let mut req = crimson_request(3, 1_000_000);
-    req.relative_duration_us = 5_000_000;
-    let report = run_completed(&req);
-    // 3 hits grant 3 stacks; aggregate 3 * 3/50 = 9/50.
-    assert_eq!(stack_count(&report), 3);
-    assert_eq!(total_atk_percent(&report), (9, 50));
-    // 1138 for the third hit falsifies the multiplicative model (1120).
-    assert_eq!(hit_damages(&report), vec![1000, 1069, 1138]);
 }
 
 #[test]

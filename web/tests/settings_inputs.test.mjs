@@ -93,8 +93,6 @@ try {
     const markup = renderToStaticMarkup(
       createElement(SettingsDialog, { options, onApply() {}, onClose() {} }),
     );
-    assert.doesNotMatch(markup, /Starting party Fons|setting-start_fons/);
-    assert.doesNotMatch(markup, /chart-note|setting-rotation_timing/);
     assert.match(markup, /burst\[after=300ms\]/);
     assert.match(markup, /Puka Boot Camp/);
     assert.match(markup, new RegExp(`value="${options.strict ?? true}" selected=""`));

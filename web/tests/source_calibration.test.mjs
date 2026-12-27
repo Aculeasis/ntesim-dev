@@ -93,12 +93,11 @@ for (const [fixture, original] of sources) {
     const reports = [];
     for (const [index, seed] of seeds.entries()) {
       const execution = batch.runs[index].execution;
-      assert.deepEqual(engine.runSourceSample({ compiled: compiled.compiled, seed }), execution);
-      if (index === seeds.length - 1)
-        assert.deepEqual(
-          await success('SOURCE_SAMPLE', { compiled: compiled.compiled, seed }),
-          execution,
-        );
+      const sample = { compiled: compiled.compiled, seed };
+      // The Worker calls runSourceSample too. Exercise each path against its native seed.
+      const actual =
+        index === 0 ? engine.runSourceSample(sample) : await success('SOURCE_SAMPLE', sample);
+      assert.deepEqual(actual, execution);
       if (index === 0) {
         assert.deepEqual(result.request, execution.request);
         assert.deepEqual(result.report, execution.report);
@@ -169,6 +168,7 @@ target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);`;
   ).compiled;
   assert.ok(bare && equipped);
   const first = engine.runSourceSample({ compiled: bare, seed: 42 }).report;
+  const warmSample = engine.runSourceSample({ compiled: bare, seed: 43 });
   const otherBuild = engine.runSourceSample({ compiled: equipped, seed: 43 }).report;
   assert.ok(otherBuild.execution_completed);
   assert.throws(
@@ -193,6 +193,7 @@ target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);`;
     const trial = await request('SIMULATE_NTE', { source: text });
     if (complete) {
       assert.equal(trial.type, 'SUCCESS');
+      assert.deepEqual(warmSample, batch.runs[1].execution);
     } else {
       assert.equal(trial.type, 'ERROR');
       assert.deepEqual(trial.source_failure.execution, run.execution);

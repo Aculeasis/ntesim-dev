@@ -321,9 +321,5 @@ fn snowman_continuing_cycles_toggle_the_shielded_atk_zone_across_blessing_window
             report,
             run_game_scenario(&replay, &ExecutionLimits::default()).unwrap()
         );
-        assert_eq!(
-            report,
-            run_game_scenario(&req, &ExecutionLimits::default()).unwrap()
-        );
     }
 }

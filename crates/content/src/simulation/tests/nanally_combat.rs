@@ -55,31 +55,30 @@ fn request() -> GameScenarioRequest {
 
 use super::support::run_with_parentage as run;
 
-#[test]
-fn nanally_combat_a6_captures_fifteen_twenty_fifteen_seconds_without_transition_refresh() {
-    let req = request();
-    let report = run(&req);
-    let normals: Vec<_> = report
+fn normal_crit_damage(report: &GameScenarioReport) -> Vec<ExactFraction> {
+    report
         .hit_receipts
         .iter()
         .filter(|hit| {
             report.hit_metadata(hit).unwrap().packet.damage_effect_id
                 == "GE_Player_Nanally_Melee1_Damage"
         })
-        .collect();
-    assert_eq!(normals.len(), 6);
-    // Normal1=.296*1000*1/2=148; CRIT1.5 normally,1.8 during Authority.
-    // Exit5 cannot extend the initial deadline15; entry25 cannot shorten deadline40.
-    for (index, hit) in normals.iter().enumerate() {
-        assert_eq!(
-            hit.crit_damage,
-            if index % 2 == 0 {
-                ExactFraction::new(1332, 5).unwrap()
-            } else {
-                ExactFraction::new(222, 1).unwrap()
-            }
-        );
-    }
+        .map(|hit| hit.crit_damage)
+        .collect()
+}
+
+#[test]
+fn nanally_combat_a6_captures_fifteen_twenty_fifteen_seconds_without_transition_refresh() {
+    let req = request();
+    let report = run(&req);
+    // Normal 1 deals 148 before CRIT. Authority raises the multiplier from 1.5 to 1.8.
+    // Leaving combat at 5s cannot extend the 15s deadline. Reentry at 25s cannot shorten the 40s deadline.
+    let boosted = ExactFraction::new(1332, 5).unwrap();
+    let base = ExactFraction::new(222, 1).unwrap();
+    assert_eq!(
+        normal_crit_damage(&report),
+        [boosted, base, boosted, base, boosted, base]
+    );
     assert_eq!(report.combat_transition_receipts.len(), 2);
     let replay = serde_json::from_value(serde_json::to_value(&req).unwrap()).unwrap();
     assert_eq!(
@@ -93,13 +92,11 @@ fn nanally_combat_without_a6_keeps_twelve_seconds_outside_combat() {
     let mut req = request();
     req.actors[0].awakening = Default::default();
     let report = run(&req);
-    for hit in report.hit_receipts.iter().filter(|hit| {
-        report.hit_metadata(hit).unwrap().packet.damage_effect_id
-            == "GE_Player_Nanally_Melee1_Damage"
-    }) {
-        // Every selected Normal falls beyond its12s application deadline.
-        assert_eq!(hit.crit_damage, ExactFraction::new(222, 1).unwrap());
-    }
+    // All six attacks fall after their respective 12s deadlines.
+    assert_eq!(
+        normal_crit_damage(&report),
+        [ExactFraction::new(222, 1).unwrap(); 6]
+    );
 }
 
 #[test]

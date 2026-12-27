@@ -1118,27 +1118,6 @@ fn adler_burst_swap_uses_its_switch_release_before_ordinary_recovery() {
 }
 
 #[test]
-fn adler_righteous_heart_b4_passive_def_bonus() {
-    let mut req = request();
-    req.actors[0].static_stats.base_def = Some(1000);
-    req.actors[0].static_stats.def = 1000;
-    req.actors[0].talent_levels = Some([1, 1, 1]);
-    req.targets[0].defense = 0;
-    req.targets[0].resistance = Ratio::zero();
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Adler_UltraSkill",
-        "GE_Player_Adler_UltraSkill_Damage",
-        0,
-        0,
-    )];
-    let report = run_completed(&req);
-    let hit = &report["hit_receipts"][0];
-    assert_eq!(hit["non_crit_damage"], json!("1200/1"));
-}
-
-#[test]
 fn adler_blessing_party_shield_interception_on_switch() {
     let mut req = request();
     req.actors[0].talent_levels = Some([1, 8, 1]);

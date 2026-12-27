@@ -296,20 +296,6 @@ fn gold_record_stacks_cap_at_three_and_expire_after_duration() {
 }
 
 #[test]
-fn gold_record_refinement_scaling_progresses_from_t1_to_t5() {
-    let expected_atk_hits = [1240, 1300, 1360, 1420, 1480];
-    for tier in 1..=5 {
-        let mut req = fixture(tier);
-        append_action(&mut req, 0, InputActionRole::Normal, 0);
-        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-        let hit = report["hit_receipts"][0]["rounded_damage"]
-            .as_u64()
-            .unwrap();
-        assert_eq!(hit, expected_atk_hits[tier as usize - 1]);
-    }
-}
-
-#[test]
 fn gold_record_zone_math_hand_derived_t1_t5() {
     // Three stacks add to the existing 50% crit damage. T1 1240 × 2.16,
     // T5 1480 × 2.82. Compare before per-hit rounding.

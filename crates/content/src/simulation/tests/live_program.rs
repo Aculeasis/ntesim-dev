@@ -634,46 +634,6 @@ fn live_branches_support_multiple_sequential_observations() {
 }
 
 #[test]
-fn live_program_combines_branch_and_energy_wait() {
-    let limits = ExecutionLimits::default();
-    let mut prog = energy_wait_program(800_000, 1);
-    prog.branches.push(GameLiveBranch {
-        timestamp_us: 1_200_000,
-        after_action_index: 3,
-        condition: GameLiveBranchCondition::ActiveActorEnergyBelow { threshold: 1000 },
-        wait_if_below_us: 100_000,
-        wait_otherwise_us: 200_000,
-        source_line: 20,
-        source_column: 1,
-    });
-    // Add suffix wait and action after branch
-    let mut suffix = prog.request.actions[0].clone();
-    if let GameActionCommand::InvokeAbility {
-        timestamp_us,
-        hit_delay_us,
-        ..
-    } = &mut suffix
-    {
-        *timestamp_us = 1_400_000;
-        *hit_delay_us = 0;
-    }
-    prog.request.actions.extend([
-        GameActionCommand::Wait {
-            timestamp_us: 1_400_000,
-            duration_us: 0,
-        },
-        suffix,
-    ]);
-
-    let prepared = PreparedGameProgram::new(&prog, &limits).unwrap();
-    let report = prepared.run(42).unwrap();
-    assert_eq!(report.live_energy_wait_receipts.len(), 1);
-    assert_eq!(report.live_branch_receipts.len(), 1);
-    assert!(report.execution_completed);
-    assert!(report.success);
-}
-
-#[test]
 fn native_wait_deadlines_complete_at_time_limit_even_when_wait_extends_beyond_it() {
     let mut request = sample_s1_request();
     request.relative_duration_us = 20_000_000;

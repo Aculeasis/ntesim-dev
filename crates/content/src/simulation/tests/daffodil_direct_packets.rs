@@ -183,24 +183,6 @@ fn daffodil_direct_branch_packet_uses_shared_break_only_with_explicit_profile() 
 }
 
 #[test]
-fn daffodil_direct_branch_packet_settles_one_hit() {
-    let mut req = request();
-    req.actors[0].talent_levels = None;
-    req.actors[0].purchased_skill_level = 1;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Daffodill_Melee",
-        "GE_Player_Daffodill_Branch1_Damage",
-        0,
-        0,
-    )];
-
-    let report = run_completed(&req);
-    assert_eq!(report["hits_settled"], 1);
-}
-
-#[test]
 fn daffodil_direct_packet_boundary_rejects_unqualified_entry_and_wrong_ability() {
     let mut unsupported_entry = request();
     unsupported_entry.actions = vec![make_action(

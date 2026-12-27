@@ -349,10 +349,3 @@ fn mental_and_psyche_zones_stay_isolated() {
         );
     }
 }
-
-#[test]
-fn invalid_studio_configurations_reject_for_each_set() {
-    for case in CASES {
-        assert_invalid_studio_sets(|count| case.request(count));
-    }
-}

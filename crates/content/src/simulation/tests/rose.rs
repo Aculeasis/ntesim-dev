@@ -182,17 +182,6 @@ fn scenario_request() -> GameScenarioRequest {
 }
 
 #[test]
-fn rose_static_atk_bonus_joins_base_scaled_sum() {
-    let mut req = scenario_request();
-    super::append_synthetic_cast(&mut req, 0, InputActionRole::Normal, 0, None);
-    let report = run_completed(&req);
-    assert_eq!(
-        report["hit_receipts"][0]["non_crit_damage"],
-        json!("1140/1")
-    );
-}
-
-#[test]
 fn rose_thorn_grant_respects_icd() {
     let mut buffs = BuffManager::default();
     assert!(
@@ -247,9 +236,11 @@ fn rose_t1_live_atk_additive_rejects_multiplicative() {
     };
     super::append_synthetic_cast(&mut req, 0, InputActionRole::Normal, 0, None);
     let report = run_completed(&req);
-    let damage = &report["hit_receipts"][0]["non_crit_damage"];
-    assert_eq!(damage, &json!("1340/1"));
-    assert_ne!(damage, &json!("1368/1"));
+    // 1200 static ATK plus 14% of 1000 base ATK.
+    assert_eq!(
+        report["hit_receipts"][0]["non_crit_damage"],
+        json!("1340/1")
+    );
 }
 
 // Retrigger refresh is a shared Reset, not independent stack expiry: the 5 stacks

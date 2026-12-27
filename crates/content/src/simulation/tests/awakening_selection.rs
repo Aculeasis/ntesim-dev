@@ -309,13 +309,6 @@ fn selected_effects_are_admitted_for_all_released_owners_without_promoting_kit_c
 }
 
 #[test]
-fn native_scenarios_accept_adler_effect_selection() {
-    let mut request = crate::simulation::tests::adler_actions::request();
-    request.actors[0].awakening = ntesim_data::AwakeningSelection::selected([6]).unwrap();
-    crate::simulation::validate_game_request(&request, &ExecutionLimits::default()).unwrap();
-}
-
-#[test]
 fn haniel_selected_awakenings_separate_ace_effects_from_resonance() {
     // Burst Lv1=3.0, Lv2=3.24; fixture base ATK zero excludes
     // the native flat team grant. A5 alone adds .3 Psyche bonus.

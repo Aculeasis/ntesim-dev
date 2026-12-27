@@ -147,6 +147,8 @@ fn hathor_direct_packet_inputs_settle_one_hit() {
     )];
     let report = run_completed(&req);
     assert_eq!(report["hits_settled"], 1);
+    // Without talent projection, the authored 1x rate gives 1000 ATK × 0.5 DEF.
+    assert_eq!(report["hit_receipts"][0]["non_crit_damage"], json!("500/1"));
 }
 
 #[test]

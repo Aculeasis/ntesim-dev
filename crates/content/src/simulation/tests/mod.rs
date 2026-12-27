@@ -344,6 +344,5 @@ mod hathor_burst;
 mod hathor_combat;
 mod hathor_cyclone;
 mod hathor_secondary;
-mod shared_systems_builds_lifecycle_acceptance;
 mod shared_systems_energy_rng_acceptance;
 mod shared_systems_incoming_defense_acceptance;

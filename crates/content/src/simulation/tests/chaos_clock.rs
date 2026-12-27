@@ -1,5 +1,4 @@
 use super::*;
-use crate::simulation::tests::support::make_action;
 use serde_json::json;
 
 pub(super) fn request(targets: usize) -> GameScenarioRequest {
@@ -172,26 +171,6 @@ fn chaos_missed_contacts_add_no_pause_and_sparse_waits_add_no_polling() {
     assert_eq!(
         run(&req)["total_events_processed"].as_u64().unwrap(),
         ordinary["total_events_processed"].as_u64().unwrap()
-    );
-}
-
-#[test]
-fn chaos_ordinary_clock_admits_a_funded_burst() {
-    let mut req = request(1);
-    req.actors[0].initial_energy = 100;
-    req.actions = vec![make_action(
-        0,
-        0,
-        "GA_Chaos071_UltraSkill",
-        "GE_Player_Chaos_UltraSkill1_Damage",
-        100,
-        0,
-    )];
-    let report = run(&req);
-    assert_eq!(report["final_actor_states"][0]["spent_energy"], 100);
-    assert_eq!(
-        crate::simulation::tests::support::json_hit_at(&report, 0)["packet"]["damage_effect_id"],
-        "GE_Player_Chaos_UltraSkill1_Damage"
     );
 }
 

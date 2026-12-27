@@ -26,6 +26,16 @@ pub(crate) fn weapon_projection_tables() -> BTreeMap<String, serde_json::Value> 
     ])
 }
 
+fn studio_weapon_procs() -> &'static Value {
+    // Building the full Studio catalog also projects every character and weapon level.
+    static PROCS: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| {
+        let tables = weapon_projection_tables();
+        let coverage = ntesim_data::character::released_inventory();
+        studio::catalog(&tables, &coverage).unwrap()["weapon_procs"].take()
+    });
+    &PROCS
+}
+
 mod native_weapon_damage;
 mod reviewed_weapon_hp;
 mod suit9;
@@ -319,20 +329,4 @@ fn verify_additive_element_damage_off_element(
     let hit = &off_element["hit_receipts"].as_array().unwrap()[0];
     assert_eq!(hit["non_crit_damage"], json!("1100/1"));
     assert_eq!(hit["static_element_damage_bonus"], json!("0/1"));
-}
-
-fn assert_invalid_studio_sets(request: impl Fn(u32) -> studio_projection::Request) {
-    let tables = ntesim_data::stat_projection::frozen_tables();
-    let over_count = crate::build::studio_projection::project(tables, &request(5));
-    assert!(
-        over_count
-            .unwrap_err()
-            .contains("set count must be in 0..=4")
-    );
-    let mut missing_set = request(2);
-    missing_set.set_id = None;
-    assert!(crate::build::studio_projection::project(tables, &missing_set).is_err());
-    let mut unknown_set = request(2);
-    unknown_set.set_id = Some("set:Suit999".into());
-    assert!(crate::build::studio_projection::project(tables, &unknown_set).is_err());
 }

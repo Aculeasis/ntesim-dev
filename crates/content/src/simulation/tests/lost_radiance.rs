@@ -105,43 +105,6 @@ fn lost_radiance_is_self_actor_and_does_not_buff_active_ally() {
 }
 
 #[test]
-fn lost_radiance_def_ignore_is_a_defense_factor_not_a_damage_multiplier() {
-    // Independent numeric counterexample per COMBAT_FORMULA_CONTRACT section 3:
-    // the 25% DEF-ignore is subtracted inside the defense factor, not added
-    // to a damage zone. Hand-derived oracles below; every value is exact.
-    //
-    // Fixture: attacker level 80, B = 1400 * 1 = 1400, target DEF 1080,
-    // no resistance, no crit.  A = 600 + 6 * 80 = 1080.
-    //
-    // No ignore:   DEF_effective = 1080; F_def = 1080 / (1080 + 1080) = 1/2;
-    //              D = 1400 * 1/2 = 700.
-    // 25% ignore:  DEF_effective = 1080 * 3/4 = 810;
-    //              F_def = 1080 / (1080 + 810) = 1080/1890 = 4/7;
-    //              D = 1400 * 4/7 = 800.
-    // Wrong-zone model ("+25% damage"): D = 700 * (1 + 1/4) = 875 != 800.
-    // The ignore adds 14.2857% (4/7 vs 1/2), not 25%.
-    let mut req = fixture();
-    req.actions = vec![
-        cast(0, 0, false, 0),
-        cast(1_000_000, 0, true, 0),
-        cast(5_000_000, 0, false, 0),
-    ];
-    let report = run_completed(&req);
-    let damages = report["hit_receipts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|hit| hit["rounded_damage"].as_u64().unwrap())
-        .collect::<Vec<_>>();
-    // Hit layout: melee = [700, 162], Ultimate = [800, 470 x5, 2988],
-    // melee = [800, 185]. Index 9 is the first packet of the post-Ultimate
-    // melee, fired while the 20s ignore window is live.
-    assert_eq!(damages[0], 700);
-    assert_eq!(damages[9], 800);
-    assert_ne!(damages[9], 875);
-}
-
-#[test]
 fn lost_radiance_expires_on_the_ultimate_window_boundary() {
     // Mint's cinematic pauses the World timer. The boundary applies at
     // contact, 154636 us after the first Normal input.

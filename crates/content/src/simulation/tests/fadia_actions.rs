@@ -324,32 +324,32 @@ fn fadia_full_hp_initial_burst_uses_hp_coefficients_and_enters_lilith_window() {
                 .iter()
                 .all(|hit| { hit["static_mental_damage_bonus"] == json!("1/10") })
         );
-
-        let mut r5 = req;
-        r5.actors[0].weapon_id = "weapon:fork_Arachne".into();
-        r5.actors[0].weapon_tier = 5;
-        r5.actors[0].talent_levels = Some([1; 3]);
-        r5.actions = vec![burst(0, 1)];
-        r5.actors[0].gear_procs = vec![GearProcConfig::EternalWaltz {
-            max_hp_bonus: Ratio {
-                numerator: 8,
-                denominator: 25,
-            },
-            mental_bonus: Ratio {
-                numerator: 9,
-                denominator: 50,
-            },
-            duration_us: 10_000_000,
-        }];
-        r5.actors[0].static_stats.hp = 13_200;
-        r5.actors[0].initial_hp = 13_200;
-        r5.actors[0].initial_hp_max = 13_200;
-        let r5_report = run_game_scenario(&r5, &ExecutionLimits::default()).unwrap();
-        assert_eq!(
-            serde_json::json!(formula_damage_total(&r5_report)),
-            json!("64251/25")
-        );
     }
+
+    let mut r5 = request();
+    r5.actors[0].weapon_id = "weapon:fork_Arachne".into();
+    r5.actors[0].weapon_tier = 5;
+    r5.actors[0].talent_levels = Some([1; 3]);
+    r5.actions = vec![burst(0, 1)];
+    r5.actors[0].gear_procs = vec![GearProcConfig::EternalWaltz {
+        max_hp_bonus: Ratio {
+            numerator: 8,
+            denominator: 25,
+        },
+        mental_bonus: Ratio {
+            numerator: 9,
+            denominator: 50,
+        },
+        duration_us: 10_000_000,
+    }];
+    r5.actors[0].static_stats.hp = 13_200;
+    r5.actors[0].initial_hp = 13_200;
+    r5.actors[0].initial_hp_max = 13_200;
+    let r5_report = run_game_scenario(&r5, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        serde_json::json!(formula_damage_total(&r5_report)),
+        json!("64251/25")
+    );
 }
 
 #[test]

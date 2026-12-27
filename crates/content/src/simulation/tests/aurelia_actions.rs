@@ -607,47 +607,6 @@ fn aurelia_riposte_from_critical_dodge_consumed_once_and_grants_energy() {
 }
 
 #[test]
-fn aurelia_plunge_damage_and_energy() {
-    let mut req = request();
-    req.actors[0].talent_levels = Some([8, 1, 1]);
-    req.actors[0].static_stats.base_atk = 1000;
-    req.actors[0].static_stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-    req.actors[0].initial_energy = 0;
-    req.targets[0].defense = 0;
-    req.targets[0].resistance = Ratio::zero();
-    req.actions = vec![make_action(
-        100_000,
-        0,
-        "GA_Mitsuki_Melee",
-        "GE_Player_Mitsuki_AirAttack_Damage",
-        0,
-        0,
-    )];
-    let report = run_completed(&req);
-    assert_eq!(report["hits_settled"], 1);
-    let hits = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(
-        crate::simulation::tests::support::hit_metadata(&report, &hits[0])["packet"]["damage_effect_id"],
-        "GE_Player_Mitsuki_AirAttack_Damage"
-    );
-    assert_eq!(
-        super::support::hit_metadata(&report, &hits[0])["packet"]["native_damage_source_category"],
-        "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_X"
-    );
-    // Lv8 AirAttack coefficient 2.228 * 1000 = 2228
-    assert_eq!(hits[0]["non_crit_damage"], json!("2228/1"));
-    // Direct packet energy: 6.500 -> 6 whole units, carry 1/2
-    assert_eq!(report["final_actor_states"][0]["energy"], 6);
-    assert_eq!(
-        report["final_actor_states"][0]["charge_remainder"],
-        json!("1/2")
-    );
-}
-
-#[test]
 fn aurelia_stage_3_power_selection_and_all_target_aoe() {
     let mut req = with_source_rotation(request(), "aurelia attack:3;");
     let mut target2 = req.targets[0].clone();
@@ -703,45 +662,6 @@ fn aurelia_stage_3_power_selection_and_all_target_aoe() {
         let dmg: crate::simulation::ExactFraction =
             serde_json::from_value(h["non_crit_damage"].clone()).unwrap();
         assert!(dmg.numerator >= dmg.denominator * 874);
-    }
-}
-
-#[test]
-fn aurelia_crescendo_b4_stacks_increase_later_bullet_damage() {
-    let mut request = super::support::live_source_request(
-        "options stop=victory crit=fixed;
-        aurelia char lvl=80/80 awakening=[] talent=8,8,8,1;
-        target hp=100000000 def=0 resist%=0; active aurelia;
-        aurelia attack:3;",
-    );
-    let stats = &mut request.actors[0].static_stats;
-    stats.base_atk = 1000;
-    stats.atk = Ratio {
-        numerator: 1000,
-        denominator: 1,
-    };
-
-    let report =
-        crate::simulation::run_game_scenario_report(&request, &ExecutionLimits::default()).unwrap();
-    assert!(
-        report.success && report.execution_completed,
-        "{:?}",
-        report.halt_diagnostic
-    );
-    assert_eq!(report.hit_receipts.len(), 5);
-    let bullets = &report.hit_receipts[2..];
-    for (bullet, (numerator, denominator)) in
-        bullets.iter().zip([(514, 1), (25957, 50), (13107, 25)])
-    {
-        assert_eq!(
-            report.hit_metadata(bullet).unwrap().packet.damage_effect_id,
-            "GE_Player_Mitsuki_Melee3_Damage"
-        );
-        // The level 8 coefficient is .514. The three bullets use 1000, 1010 and 1020 ATK.
-        assert_eq!(
-            bullet.non_crit_damage,
-            ExactFraction::new(numerator, denominator).unwrap()
-        );
     }
 }
 

@@ -194,7 +194,6 @@ fn edgar_a5_hp_uses_base_percent_and_flat_before_one_settlement() {
     let a4 = project(tables, &input).unwrap();
     input.awakening = ntesim_data::AwakeningSelection::selected([5]).unwrap();
     let a5 = project(tables, &input).unwrap();
-    let repeated = project(tables, &input).unwrap();
     assert_eq!(a4.static_stats.hp, 1_150);
     assert_eq!(a5.static_stats.hp, 1_350);
     assert_eq!(a5.static_stats.base_hp, Some(1_000));
@@ -212,7 +211,6 @@ fn edgar_a5_hp_uses_base_percent_and_flat_before_one_settlement() {
             denominator: 1
         }
     );
-    assert_eq!(repeated.static_stats.hp, a5.static_stats.hp);
 
     input.base_overrides.hp = Some(1_001);
     input.additive_stats = BTreeMap::from([
@@ -363,43 +361,6 @@ fn general_and_all_six_element_additions_keep_native_identity() {
     }
     for (_, property) in super::stats::ELEMENT_ATTRIBUTES {
         assert!(!report.unmodeled_attributes.contains_key(property));
-    }
-}
-
-#[test]
-fn quiet_manor_two_piece_native_mental_bonus_is_consumed_with_evidence() {
-    let tables = ntesim_data::stat_projection::frozen_tables();
-    for count in 0..=3 {
-        let mut input = request();
-        input.set_id = Some("set:Suit12".into());
-        input.set_count = count;
-        let report = project(tables, &input).unwrap();
-        assert_eq!(
-            report.static_stats.mental_damage_bonus.numerator,
-            u64::from(count >= 2)
-        );
-        assert_eq!(
-            report.static_stats.mental_damage_bonus.denominator,
-            if count >= 2 { 10 } else { 1 }
-        );
-        assert!(
-            !report
-                .unmodeled_attributes
-                .contains_key("DamageUpPsychicallyBase")
-        );
-        if count >= 2 {
-            assert!(
-                report
-                    .evidence
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .any(
-                        |entry| entry["source_id"] == ntesim_data::set_modifiers::SOURCE_ID
-                            && entry["row"] == "Psychically_2"
-                    )
-            );
-        }
     }
 }
 

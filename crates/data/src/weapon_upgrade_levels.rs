@@ -73,15 +73,14 @@ mod tests {
         assert_eq!(PACKS.len(), 10);
         let rows = transport()["rows"].as_object().unwrap();
         assert_eq!(rows.len(), 800);
-        for row in rows.values() {
-            assert_eq!(row.as_object().unwrap().len(), 1);
-            assert!(row["ModifyPack"].is_string());
+        for pack in required {
+            for level in 1..=80 {
+                let key = format!("{pack}_{level}");
+                let row = rows.get(&key).unwrap_or_else(|| panic!("missing {key}"));
+                assert_eq!(row.as_object().unwrap().len(), 1, "{key}");
+                assert!(row["ModifyPack"].is_string(), "{key}");
+            }
         }
-        for pack in PACKS {
-            assert!(rows.get(&format!("{pack}_0")).is_none());
-            assert!(rows.get(&format!("{pack}_81")).is_none());
-        }
-        assert!(rows.get("upgrade_pack_Fork_rank3_2_1").is_none());
     }
 
     #[test]

@@ -142,18 +142,14 @@ fn nakupeda_continuing_cycles_settle_both_rolls_and_keep_team_vitals() {
             report,
             run_game_scenario(&replay, &ExecutionLimits::default()).unwrap()
         );
-        assert_eq!(
-            report,
-            run_game_scenario(&req, &ExecutionLimits::default()).unwrap()
-        );
     }
 }
 
 #[test]
 fn nakupeda_cycles_roll_all_three_outcomes_with_exact_team_vital_oracles() {
     let mut seen = BTreeSet::new();
+    let mut req = cycles_request(1);
     for seed in 0..12u64 {
-        let mut req = cycles_request(1);
         req.seed = seed;
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         assert_eq!(
