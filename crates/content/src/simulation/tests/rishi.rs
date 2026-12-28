@@ -845,15 +845,14 @@ fn rishi_eclipse_energy_runs_after_haniel_burst_defeats_target() {
         burst.clone(),
     ];
 
-    // Independent oracle: Rishi adds 1000*0.30 and Haniel's Lv1 Burst adds
-    // 1000*0.10 Hootie ATK before its same-time hit: ATK_live = 1400.
-    // Haniel A0 Lv1 Burst is 3.0x ATK, with 0 DEF/RES: 1400*3 = 4200.
+    // Rishi adds 1000 × 0.30. Level 1 Ace adds 1000 × 0.10 + 0.10.
+    // Haniel's Burst with zero DEF and RES deals 1400.1 × 3 = 4200.3.
     // It defeats 3500 HP, then T1 Eclipse grants 6 after the 120-cost cast.
     let report = run_completed(&req);
     assert_eq!(report["hit_receipts"].as_array().unwrap().len(), 1);
     assert_eq!(
         report["hit_receipts"][0]["non_crit_damage"],
-        json!("4200/1")
+        json!("42003/10")
     );
     assert_eq!(report["hit_receipts"][0]["applied_hp_loss"], 3500);
     assert_eq!(report["final_target_states"][0]["hp_current"], 0);

@@ -96,6 +96,11 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         ContentEvent::IroiClock(event) => crate::characters::iroi::clock::event(ctx, event),
         ContentEvent::MintClock(event) => crate::characters::mint::clock::event(ctx, event),
         ContentEvent::NanallyClock(event) => crate::characters::nanally::clock::notify(ctx, event),
+        ContentEvent::NitsaThrowContact {
+            owner,
+            caster,
+            command_index,
+        } => crate::characters::nitsa::allies::respond(ctx, owner, caster, command_index),
         ContentEvent::NitsaReforged { owner } => {
             crate::characters::nitsa::grant_reforged(ctx, owner)
         }
@@ -168,8 +173,7 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         | ContentEvent::GoldRecordUltCritStack { .. }
         | ContentEvent::SpiderKnowledgeStack { .. }
         | ContentEvent::SpiderTeamAtkGrant { .. }
-        | ContentEvent::BitGameOffFieldStack { .. }
-        | ContentEvent::BitGameOnFieldStack { .. }
+        | ContentEvent::BitGameStack { .. }
         | ContentEvent::FarSideMoonGrant { .. }
         | ContentEvent::DottedHorizonStack { .. }
         | ContentEvent::KnightCandyCritStack { .. }

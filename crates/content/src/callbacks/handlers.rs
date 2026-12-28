@@ -66,22 +66,9 @@ pub(super) fn apply_gear_callback(
             team_atk_bonus,
             duration_us,
         } => crate::weapons::spider::apply_team_atk(ctx, actor_index, team_atk_bonus, duration_us),
-        ContentEvent::BitGameOffFieldStack {
-            actor_index,
-            off_field_atk_per_stack,
-        } => crate::weapons::bit_game::apply_off_field_stack(
-            ctx,
-            actor_index,
-            off_field_atk_per_stack,
-        ),
-        ContentEvent::BitGameOnFieldStack {
-            actor_index,
-            on_field_psyche_per_stack,
-        } => crate::weapons::bit_game::apply_on_field_stack(
-            ctx,
-            actor_index,
-            on_field_psyche_per_stack,
-        ),
+        ContentEvent::BitGameStack { actor_index, stack } => {
+            crate::weapons::bit_game::apply_stack(ctx, actor_index, stack)
+        }
         ContentEvent::FarSideMoonGrant {
             actor_index,
             basic_attack_damage_bonus,

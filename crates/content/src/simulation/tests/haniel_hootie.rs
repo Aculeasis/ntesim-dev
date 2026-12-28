@@ -118,6 +118,28 @@ fn haniel_harmony_counts_direct_attacks_across_ability_rows_and_ignores_automati
 }
 
 #[test]
+fn haniel_harmony_counts_an_independent_hit_at_hootie_creation() {
+    let run = support::run_completed_source(
+        "options stop=victory crit=fixed swap_delay=0;
+         haniel char lvl=80/80 awakening=0 talent=1;
+         nitsa char lvl=80/80 awakening=0 talent=1;
+         target hp=100000000 def=0 resist%=0;
+         interrupt nitsa at=0.8;
+         active haniel; haniel skill; nitsa swap; wait_until(0.597429);
+         nitsa attack; if .haniel.res.harmony != 1 { let fail=1/0; }",
+    );
+    let simultaneous: Vec<_> = run
+        .report
+        .hit_receipts
+        .iter()
+        .filter(|hit| hit.time_us == 719_512)
+        .map(|hit| hit.actor_index)
+        .collect();
+    assert_eq!(simultaneous, [0, 1]);
+    assert_native_replay(&run);
+}
+
+#[test]
 fn haniel_replayed_hootie_counts_katana_once_during_time_stop() {
     // The original summon expires before Burst. Its replay starts between the first
     // two Katana attacks. The Harmony cooldown cannot advance during Time Stop.
@@ -195,7 +217,11 @@ fn haniel_ace_symphony_single_use_token_a4_coefficient_and_no_recursion() {
         assert_eq!(extra[0]["command_index"], 1);
         assert_eq!(
             extra[0]["non_crit_damage"],
-            json!(format!("{}/{}", if awakening == 4 { 324 } else { 150 }, 1))
+            if awakening == 4 {
+                "8100891/25000"
+            } else {
+                "30003/200"
+            }
         );
         for hit in symphony {
             assert_eq!(hit["command_index"], 1);
@@ -241,7 +267,7 @@ fn haniel_a4_extra_damage_bonus_stays_with_her_own_attack_after_a_switch() {
     let report = super::support::run_completed(&req);
     let extra = packets(&report, crate::characters::haniel::hootie::EXTRA);
     assert_eq!(extra.len(), 1);
-    assert_eq!(extra[0]["non_crit_damage"], json!("162/1"));
+    assert_eq!(extra[0]["non_crit_damage"], "8100891/50000");
 }
 
 #[test]

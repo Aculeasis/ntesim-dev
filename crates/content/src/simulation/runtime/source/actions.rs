@@ -237,12 +237,12 @@ impl Trial<'_> {
                 || !self.execution.execution_completed
                 || self.victory()
                 || self.time_completed()
-                || now
-                    < crate::registry::held_input_window(
-                        &self.request,
-                        &self.execution.state.actors[actor_index],
-                        now,
-                    )?
+                || crate::registry::held_input_window(
+                    &self.request,
+                    &self.execution.state.actors[actor_index],
+                    now,
+                )?
+                .is_none_or(|gate| now < gate)
             {
                 return Ok(());
             }

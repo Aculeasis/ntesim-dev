@@ -184,7 +184,7 @@ fn off_field_reactions_use_the_damage_owners_weapon_and_shared_world_cooldown() 
             "bitgame",
             "bit_game_off_field_stack",
             "bit_game.off_field",
-            3_239_424,
+            3_339_424,
             2_000_000,
         ),
         (
@@ -193,7 +193,7 @@ fn off_field_reactions_use_the_damage_owners_weapon_and_shared_world_cooldown() 
             "bitgame",
             "bit_game_off_field_stack",
             "bit_game.off_field",
-            5_930_483,
+            6_030_483,
             2_000_000,
         ),
     ] {
@@ -204,7 +204,7 @@ fn off_field_reactions_use_the_damage_owners_weapon_and_shared_world_cooldown() 
             {partner} char lvl=80/80 awakening=0 talent=1;
             {owner} add stats ci=600; {owner} add weapon=fork_{arc} refine=1;
             target hp=100000000 def=0 resist%=0 original_atk=1000;
-            active {owner}; {partner} swap; wait(6);"
+            active {owner}; {partner} swap; wait(7);"
         ));
         let report = &result.report;
         let grants: Vec<_> = report

@@ -265,8 +265,11 @@ fn bit_game_on_field_psyche_bonus_and_normal_attack_icd_stacks() {
         .iter()
         .filter(|e| e["event_kind"] == "bit_game_on_field_stack")
         .collect();
-    assert_eq!(stack_events.len(), 4);
-    assert_eq!(stack_events[3]["time_us"], 1_600_000);
+    let grants: Vec<_> = stack_events
+        .iter()
+        .map(|event| event["time_us"].as_u64().unwrap())
+        .collect();
+    assert_eq!(grants, [100_000, 500_000, 900_000, 1_700_000]);
 }
 
 #[test]
@@ -314,7 +317,7 @@ fn bit_game_off_field_base_atk_and_damage_stacks() {
     // Base 10% ATK plus one 2% stack: 1250 + 1000 * .12 = 1370.
     append_action(&mut req, 1, 600_000, InputActionRole::Normal, 0, None, None);
 
-    // Base 10% ATK plus two 2% stacks: 1250 + 1000 * .14 = 1390.
+    // The last delayed hit is eligible. Its stack is pending for 100 ms.
     append_action(
         &mut req,
         1,
@@ -324,17 +327,27 @@ fn bit_game_off_field_base_atk_and_damage_stacks() {
         None,
         None,
     );
+    append_action(
+        &mut req,
+        1,
+        2_302_001,
+        InputActionRole::Normal,
+        0,
+        None,
+        None,
+    );
 
     let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["rejected_action"], serde_json::Value::Null);
     let hits = report["hit_receipts"].as_array().unwrap();
-    assert_eq!(hits.len(), 6);
+    assert_eq!(hits.len(), 7);
     assert_eq!(hits[0]["rounded_damage"], 1350); // Mint hit at t=50_000
     assert_eq!(hits[1]["rounded_damage"], 1000); // Jiuyuan hit 1 at t=100_000
     assert_eq!(hits[2]["rounded_damage"], 1000); // Jiuyuan hit 2 at t=501_000
     assert_eq!(hits[3]["rounded_damage"], 1370); // Mint hit at t=600_000
     assert_eq!(hits[4]["rounded_damage"], 1000); // Jiuyuan hit 3 at t=2_202_000
-    assert_eq!(hits[5]["rounded_damage"], 1390); // Mint hit at t=2_300_000
+    assert_eq!(hits[5]["rounded_damage"], 1370);
+    assert_eq!(hits[6]["rounded_damage"], 1390);
 
     let off_field_stack_events: Vec<_> = report["trace"]
         .as_array()
@@ -343,13 +356,15 @@ fn bit_game_off_field_base_atk_and_damage_stacks() {
         .filter(|e| e["event_kind"] == "bit_game_off_field_stack")
         .collect();
     assert_eq!(off_field_stack_events.len(), 2);
+    assert_eq!(off_field_stack_events[0]["time_us"], 200_000);
+    assert_eq!(off_field_stack_events[1]["time_us"], 2_302_000);
 }
 
 #[test]
-fn bit_game_resets_on_switch() {
+fn bit_game_preserves_pending_front_stacks_on_departure_and_resets_on_return() {
     let mut req = fixture(1);
 
-    // 1. Jiuyuan builds 1 on-field Psyche stack at t=0
+    // 1. This Psyche contact schedules a grant for t=100_000.
     append_action(
         &mut req,
         0,
@@ -367,29 +382,29 @@ fn bit_game_resets_on_switch() {
         1_000,
         InputActionRole::Normal,
         600_000,
-        None,
-        None,
+        Some("EExecutionDamageTypeEX::DAMAGE_TYPE_PSYCHE"),
+        Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_X"),
     );
 
-    // 3. Switch to Mint at t=10_000 -> clears Jiuyuan on-field stacks, applies off-field base ATK to Mint
+    // 3. Mint gains the base ATK buff before the pending front stack resolves.
     req.actions.push(GameActionCommand::SwitchActor {
         timestamp_us: 10_000,
         target_actor_index: 1,
         cooldown_us: 1_000_000,
     });
 
-    // 4. Mint attacks at t=700_000: 10% base ATK + 2% stack = 12% ATK (1120)
+    // 4. Mint attacks on either side of the delayed ally stack.
     append_action(&mut req, 1, 700_000, InputActionRole::Normal, 0, None, None);
 
-    // 5. Switch back to Jiuyuan at t=1_600_000 -> clears off-field base and off-field stack buffs
+    append_action(&mut req, 1, 701_001, InputActionRole::Normal, 0, None, None);
+    // 5. Return clears the earned bonuses on both sides.
     req.actions.push(GameActionCommand::SwitchActor {
         timestamp_us: 1_600_000,
         target_actor_index: 0,
         cooldown_us: 1_000_000,
     });
 
-    // 6. Jiuyuan attacks at t=1_700_000: On-field Psyche stacks were reset on switch out,
-    // so Jiuyuan only has base 12% Psyche bonus (1120), not 14%
+    // 6. Jiuyuan starts the new field visit with the base Psyche bonus., not 14%
     append_action(
         &mut req,
         0,
@@ -404,9 +419,157 @@ fn bit_game_resets_on_switch() {
     assert_eq!(report["rejected_action"], serde_json::Value::Null);
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits[0]["rounded_damage"], 1120); // Jiuyuan initial
-    assert_eq!(hits[1]["rounded_damage"], 1000); // Jiuyuan delayed hit
-    assert_eq!(hits[2]["rounded_damage"], 1120); // Mint with off-field ATK
-    assert_eq!(hits[3]["rounded_damage"], 1120); // Jiuyuan reset, only base Psyche bonus
+    assert_eq!(hits[1]["rounded_damage"], 1140); // Delayed Psyche hit retains 12% + 2%.
+    assert_eq!(hits[2]["rounded_damage"], 1100);
+    assert_eq!(hits[3]["rounded_damage"], 1120);
+    assert_eq!(hits[4]["rounded_damage"], 1120);
+}
+
+#[test]
+fn bit_game_return_cancels_pending_ally_stack() {
+    let mut req = fixture(1);
+    append_action(
+        &mut req,
+        0,
+        0,
+        InputActionRole::Normal,
+        1_000_000,
+        None,
+        None,
+    );
+    for (timestamp_us, target_actor_index) in [(10_000, 1), (1_050_000, 0)] {
+        req.actions.push(GameActionCommand::SwitchActor {
+            timestamp_us,
+            target_actor_index,
+            cooldown_us: 1_000_000,
+        });
+    }
+    append_action(
+        &mut req,
+        0,
+        1_100_001,
+        InputActionRole::Normal,
+        0,
+        None,
+        None,
+    );
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(report["rejected_action"], serde_json::Value::Null);
+    assert_eq!(report["hit_receipts"][1]["rounded_damage"], 1000);
+    assert!(
+        !report["trace"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entry| entry["event_kind"] == "bit_game_off_field_stack")
+    );
+}
+
+#[test]
+fn bit_game_front_bonus_activates_on_first_entry_and_remains_visible_after_exit() {
+    let req = support::live_source_request(
+        "options duration=4;
+        haniel char lvl=80/80 awakening=0 talent=1;
+        haniel add weapon=fork_bitgame refine=1;
+        mint char lvl=80/80 awakening=0 talent=1;
+        target hp=1000000 def=0 resist%=0;
+        active mint; wait(1); haniel swap; wait(2); mint swap; wait(1);",
+    );
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(
+        report["execution_completed"], true,
+        "{}",
+        report["rejected_action"]
+    );
+    let mut haniel = report["state_timeline"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|frame| frame["inspection"].as_array())
+        .flatten()
+        .filter(|entry| entry["slot"] == 0);
+    assert!(haniel.next().unwrap()["weapon_element_bonus"].is_null());
+    let activated: Vec<_> = haniel
+        .map(|entry| support::exact(&entry["weapon_element_bonus"]))
+        .collect();
+    assert!(!activated.is_empty());
+    assert!(
+        activated
+            .iter()
+            .all(|bonus| *bonus == support::fraction(12, 100))
+    );
+}
+
+#[test]
+fn bit_game_defeat_clears_earned_bonuses_and_inspection_on_and_off_field() {
+    for exit in ["", "mint swap;"] {
+        let req = support::live_source_request(&format!(
+            "options duration=4 crit=fixed;
+             haniel char lvl=80/80 awakening=0 talent=1;
+             haniel add weapon=fork_bitgame refine=1;
+             mint char lvl=80/80 awakening=0 talent=1;
+             target hp=100000000 def=0 resist%=0;
+             incoming haniel at=2 damage=1000000;
+             active haniel; haniel attack; {exit} wait(4);"
+        ));
+        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        assert_eq!(report["execution_completed"], true);
+        assert_eq!(report["final_actor_states"][0]["hp"], 0);
+        let bonuses: Vec<_> = report["state_timeline"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|frame| frame["inspection"].as_array())
+            .flatten()
+            .filter(|entry| entry["slot"] == 0)
+            .map(|entry| &entry["weapon_element_bonus"])
+            .collect();
+        assert!(
+            bonuses.iter().any(
+                |value| !value.is_null() && support::exact(value) == support::fraction(14, 100)
+            )
+        );
+        assert!(bonuses.last().unwrap().is_null());
+        assert!(
+            !support::final_buffs(&report)
+                .iter()
+                .any(|buff| buff["source"] == "weapon:fork_BitGame")
+        );
+    }
+}
+
+#[test]
+fn bit_game_forced_exit_at_ivory_dream_end_updates_both_field_bonuses() {
+    let req = support::live_source_request(
+        "options duration=30 crit=fixed;
+         iroi char lvl=80/80 awakening=0 talent=8 start_energy=100 start_moon=100;
+         haniel char lvl=80/80 awakening=0 talent=1;
+         haniel add weapon=fork_bitgame refine=1;
+         target hp=100000000 def=0 resist%=0;
+         active iroi; iroi skill[hold=400ms]; wait_until(2); iroi burst; wait(1);
+         haniel swap; wait(30);",
+    );
+    let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+    assert_eq!(report["execution_completed"], true);
+    assert_eq!(report["final_buff_state"]["active_actor_index"], 0);
+    assert!(
+        support::final_buffs(&report)
+            .iter()
+            .any(|buff| buff["id"] == "buff_fork_BitGame_off_field_base")
+    );
+    let last = report["state_timeline"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .rev()
+        .filter_map(|frame| frame["inspection"].as_array())
+        .flatten()
+        .find(|entry| entry["slot"] == 1)
+        .unwrap();
+    assert_eq!(
+        support::exact(&last["weapon_element_bonus"]),
+        support::fraction(12, 100)
+    );
 }
 
 #[test]

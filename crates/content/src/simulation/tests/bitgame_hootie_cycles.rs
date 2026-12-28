@@ -26,7 +26,11 @@ fn bitgame_refinements_use_real_off_field_ensembles_across_continuing_cycles() {
         assert_eq!(ensemble.len(), 8); // Four uncapped two-recipient packets, two per speaker.
         for hit in ensemble {
             assert_eq!(hit["actor_index"], 0);
-            assert_eq!(hit["non_crit_damage"], json!("220/1"));
+            let retained = support::fraction(110 + 2 * tier, 100);
+            assert_eq!(
+                support::exact(&hit["non_crit_damage"]),
+                support::fraction(220, 1).mul(retained).unwrap()
+            );
         }
         let mint = hits.iter().find(|hit| hit["actor_index"] == 1).unwrap();
         // .104 * (1000 * (1 + off-field base) + 100 Hootie flat ATK).

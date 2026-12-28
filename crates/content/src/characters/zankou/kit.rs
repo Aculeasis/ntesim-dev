@@ -23,7 +23,13 @@ impl ActionPolicy for Kit {
     ) -> Option<crate::characters::cinematics::Release> {
         super::clock::cinematic_release(actor)
     }
-    fn held_starts_with_normal(&self, ability: &str) -> bool {
+    fn held_starts_with_normal(
+        &self,
+        ability: &str,
+        _actor: &ActorRuntime,
+        _hold: crate::simulation::GameHoldInput,
+        _now: u64,
+    ) -> bool {
         ability == "GA_Zankou_Melee"
     }
     fn validate_held_opener(

@@ -149,8 +149,10 @@ pause. Hootie and Ace follow their own lifetimes. See [shared clock rules](../..
 
 ## Hootie and Paranormal Ace
 
-- Skill creates one Hootie after the second startup hit, with a fallback
-  spawn on a miss. The summon lasts 8 s, or 12 s with A2. Recasting
+- Skill creates one Hootie at the throw. The initial strike precedes
+  creation. The impact already benefits from the speaker's passive ATK
+  aura. A new speaker ignores its own creation impact for Harmony.
+  Independent hits at the same time can count. The model also creates it on a miss. The summon lasts 8 s, or 12 s with A2. Recasting
   refreshes its lifetime and aura while keeping Harmony progress and its
   grant cooldown. Expiry clears both Harmony values.
 - Positive direct hits by the current living active actor grant one Harmony
@@ -165,11 +167,16 @@ pause. Hootie and Ace follow their own lifetimes. See [shared clock rules](../..
   surviving target spends it and adds one Haniel-owned packet. The token
   follows the active actor and can outlast Ace. A4 applies when Haniel
   both triggers Ensemble and lands the consuming hit.
-- Hootie and Ace give separate additive flat ATK auras to the team. Each
-  snapshots Haniel's weapon-inclusive base ATK times
-  `(9 + effective talent level) / 100`, using Skill for Hootie and Burst
-  for Ace. Hootie, Ace, the token and Plot Armor persist off field and
-  clear on Haniel's defeat or combat exit.
+- Hootie and Ace give separate flat ATK bonuses to the team. Both
+  `Cau_Haniel_AtkUp` and `Cau_Haniel_AtkUp1` read `GA_Haniel_Skill`
+  when multiplying Haniel's weapon-inclusive base ATK by their respective
+  curves. With `r(level) = (9 + level) / 100`, both grant
+  `base ATK × r(effective Skill level)`. Ace also adds
+  `r(effective Burst level)` directly to ATK through the scalable
+  `AtkAdd` modifier on `Buff_Haniel_Skill_UltraSkill`. Keep that
+  fractional amount through damage calculation. Burst damage still
+  uses its own level. Hootie, Ace, the token and Plot Armor persist off
+  field and clear on Haniel's defeat or combat exit.
 
 ## Passives and awakenings
 

@@ -27,7 +27,7 @@ pub(crate) fn primary_packet(ability: &str) -> Option<&'static str> {
     match ability {
         "GA_Haniel_QTE" => Some("GE_Player_Haniel_QTE_Damage"),
         "GA_Haniel_Melee" => Some("GE_Player_Haniel_Melee1_Damage"),
-        "GA_Haniel_Skill" => Some("GE_Player_Haniel_Skill1_Damage"),
+        clock::SKILL => Some("GE_Player_Haniel_Skill1_Damage"),
         "GA_Haniel_UltraSkill" => Some("GE_Player_Haniel_Ultraskill1_Damage"),
         _ => None,
     }

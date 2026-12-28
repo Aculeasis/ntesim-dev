@@ -52,19 +52,22 @@ fn haniel_zero_start_skill_burst_and_continuation_rotation() {
     ];
     const SKILL: [(&str, u64, u64); 2] = [
         ("GE_Player_Haniel_Skill1_Damage", 857, 1),
-        ("GE_Player_Haniel_Skill1_Damage", 857, 1),
+        ("GE_Player_Haniel_Skill1_Damage", 100_269, 100),
     ];
-    const BURST: [(&str, u64, u64); 1] = [("GE_Player_Haniel_Ultraskill1_Damage", 344_447, 100)];
+    // Both level 8 auras contribute 170 and Ace adds a further 0.17.
+    // All following rates use 1340.17 ATK and half DEF.
+    const BURST: [(&str, u64, u64); 1] =
+        [("GE_Player_Haniel_Ultraskill1_Damage", 688_981_397, 200_000)];
     const CONTINUING_NORMAL: [(&str, u64, u64); 9] = [
-        ("GE_Player_Haniel_Melee1_Damage", 24_053, 50),
-        ("GE_Player_Haniel_Melee2_Damage", 3_216, 25),
-        ("GE_Player_Haniel_Melee2_Damage", 3_216, 25),
-        ("GE_Player_Haniel_Melee3_Damage", 66_799, 100),
-        ("GE_Player_Haniel_Melee4_Damage", 17_889, 100),
-        ("GE_Player_Haniel_Melee4_Damage", 17_889, 100),
-        ("GE_Player_Haniel_Melee4_Damage", 17_889, 100),
-        ("GE_Player_Haniel_Melee4_Damage", 17_889, 100),
-        ("GE_Player_Haniel_Melee5_Damage", 12_127, 20),
+        ("GE_Player_Haniel_Melee1_Damage", 48_112_103, 100_000),
+        ("GE_Player_Haniel_Melee2_Damage", 402_051, 3125),
+        ("GE_Player_Haniel_Melee2_Damage", 402_051, 3125),
+        ("GE_Player_Haniel_Melee3_Damage", 133_614_949, 200_000),
+        ("GE_Player_Haniel_Melee4_Damage", 35_782_539, 200_000),
+        ("GE_Player_Haniel_Melee4_Damage", 35_782_539, 200_000),
+        ("GE_Player_Haniel_Melee4_Damage", 35_782_539, 200_000),
+        ("GE_Player_Haniel_Melee4_Damage", 35_782_539, 200_000),
+        ("GE_Player_Haniel_Melee5_Damage", 24_257_077, 40_000),
     ];
     const NORMAL_CHARGE: [u64; 9] = [2625, 701, 701, 3648, 979, 979, 979, 979, 3311];
     const SKILL_CHARGE: [u64; 2] = [1800, 1800];
@@ -89,12 +92,12 @@ fn haniel_zero_start_skill_burst_and_continuation_rotation() {
     push_packets(
         &mut expected_hits,
         "GA_Haniel_Skill",
-        &[("GE_Player_Haniel_Skill2_Damage", 22981, 100)],
+        &[("GE_Player_Haniel_Skill2_Damage", 45_967_831, 200_000)],
     );
     push_packets(
         &mut expected_hits,
         "GA_Haniel_UltraSkill",
-        &[("GE_Player_Haniel_Ultraskill2_Damage", 17219, 50)],
+        &[("GE_Player_Haniel_Ultraskill2_Damage", 34_442_369, 100_000)],
     );
     push_packets(
         &mut expected_hits,
@@ -104,7 +107,11 @@ fn haniel_zero_start_skill_burst_and_continuation_rotation() {
     push_packets(
         &mut expected_hits,
         "GA_Haniel_UltraSkill",
-        &[("GE_Player_Haniel_UltraSkill_Extra_Damage", 17219, 50)],
+        &[(
+            "GE_Player_Haniel_UltraSkill_Extra_Damage",
+            34_442_369,
+            100_000,
+        )],
     );
     push_packets(
         &mut expected_hits,
@@ -123,7 +130,7 @@ fn haniel_zero_start_skill_burst_and_continuation_rotation() {
     assert_eq!(charge.len(), 83);
 
     let report = check_flow_with_spend(case, &req, &charge, &[(1, 1); 3], Some((74, 120, 120)));
-    assert_hit_oracle(&report, &expected_hits, (627332, 25));
+    assert_hit_oracle(&report, &expected_hits, (630_996_741, 25_000));
 
     let costs = report["trace"]
         .as_array()

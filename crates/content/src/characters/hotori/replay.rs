@@ -189,7 +189,7 @@ fn dispatch(ctx: &mut CallbackContext<'_>, hotori: usize, record: &Record) -> Re
         ctx,
         record.owner,
         record.command_index,
-        record.metadata.action.input_role,
+        &record.metadata.action,
     )
 }
 

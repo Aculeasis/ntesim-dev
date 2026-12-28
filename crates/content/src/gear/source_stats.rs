@@ -108,12 +108,14 @@ pub(crate) fn inspection_element_bonus(
                     on_field_psyche_per_stack,
                     ..
                 },
-            ) if slot == state.active_actor_index => bit_game::on_field_bonus(
-                &state.buffs,
-                slot,
-                *on_field_psyche_base,
-                *on_field_psyche_per_stack,
-            )?,
+            ) if bit_game::psyche_active(&state.actors[slot], state.active_actor_index == slot) => {
+                bit_game::on_field_bonus(
+                    &state.buffs,
+                    slot,
+                    *on_field_psyche_base,
+                    *on_field_psyche_per_stack,
+                )?
+            }
             // An omitted Fons balance is diagnosed only when damage reaches the passive.
             (
                 Element::Cosmos,

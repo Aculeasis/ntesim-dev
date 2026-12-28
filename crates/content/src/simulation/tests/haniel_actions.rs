@@ -288,14 +288,12 @@ fn haniel_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
 
     // Burst (GA_Haniel_UltraSkill / GE_Player_Haniel_Ultraskill1_Damage)
     // Coeffs: Lv1 = 3.000, Lv8 = 5.141, Lv9 (A3 resonance) = 5.553.
-    // At A0: ATK = 1000, DEF factor = 0.5.
-    //   Lv1: 1000 * 3.000 * 0.5 = 1500 / 1
-    //   Lv8: 1000 * 5.141 * 0.5 = 5141 / 2
-    // At A3: resonance_3 grants +1 level -> Lv9:
-    //   Lv9: 1000 * 5.553 * 0.5 = 5553 / 2
-    for (level, awakening, expected_num, expected_den) in
-        [(1, 0, 1500, 1), (8, 0, 5141, 2), (8, 3, 5553, 2)]
-    {
+    // Half DEF and zero base ATK leave the flat term of Ace.
+    for (level, awakening, rate_milli, atk_hundredths) in [
+        (1, 0, 3000, 100010),
+        (8, 0, 5141, 100017),
+        (8, 3, 5553, 100018),
+    ] {
         let mut req = request();
         req.actors[0].talent_levels = Some([1, 1, level]);
         req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(awakening);
@@ -316,7 +314,10 @@ fn haniel_normal_skill_and_burst_use_native_talent_coefficients_and_resonance_bo
         assert_eq!(report["hits_settled"], 1);
         assert_eq!(
             report["hit_receipts"][0]["non_crit_damage"],
-            json!(format!("{}/{}", expected_num, expected_den))
+            json!(super::support::fraction(
+                rate_milli * atk_hundredths,
+                200_000
+            ))
         );
         assert_eq!(
             super::support::hit_metadata(&report, &report["hit_receipts"][0])["packet"]["native_damage_source_category"],
@@ -349,7 +350,7 @@ fn haniel_a3_crit_rate_and_a5_psyche_damage_buff_on_burst_cast() {
 
     // At A5: on_cast of GA_Haniel_UltraSkill additionally grants +30% Psyche DMG bonus
     // Lv9 coeff (A3 resonance) = 5.553.
-    // 1000 * 5.553 * 0.5 * (1 + 3/10) = (5553 / 2) * (13 / 10) = 72189 / 20.
+    // 1000.18 × 5.553 × 0.5 × 1.30.
     let mut req_a5 = request();
     req_a5.actors[0].talent_levels = Some([1, 1, 8]);
     req_a5.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(5);
@@ -366,7 +367,7 @@ fn haniel_a3_crit_rate_and_a5_psyche_damage_buff_on_burst_cast() {
     assert_eq!(report_a5["hits_settled"], 1);
     assert_eq!(
         report_a5["hit_receipts"][0]["non_crit_damage"],
-        json!("72189/20")
+        json!("3610099701/1000000")
     );
 }
 
@@ -511,9 +512,10 @@ fn haniel_team_atk_uses_source_base_atk_adds_and_pauses_hootie_clock() {
     let hits = report["hit_receipts"].as_array().unwrap();
     assert_eq!(hits.len(), 4);
     assert_eq!(hits[0]["non_crit_damage"], json!("850/1"));
-    assert_eq!(hits[1]["non_crit_damage"], json!("850/1"));
-    assert_eq!(hits[2]["non_crit_damage"], json!("2850/1"));
-    assert_eq!(hits[3]["non_crit_damage"], json!("7961/20"));
+    assert_eq!(hits[1]["non_crit_damage"], json!("900/1"));
+    // 1700 initial ATK + 100 from Hootie + 100.1 from Ace.
+    assert_eq!(hits[2]["non_crit_damage"], json!("57003/20"));
+    assert_eq!(hits[3]["non_crit_damage"], json!("7961419/20000"));
     let snapshot = &report["final_buff_state"];
     assert_eq!(snapshot["active_actor_index"], 1);
     let instances = crate::simulation::tests::support::final_buffs(&report);
@@ -537,7 +539,7 @@ fn haniel_team_atk_uses_source_base_atk_adds_and_pauses_hootie_clock() {
     );
     assert_eq!(hootie["stat_modifiers"]["atk_add"], json!("100/1"));
     assert_eq!(ace["duration"]["expires_at_us"], 12_000_000);
-    assert_eq!(ace["stat_modifiers"]["atk_add"], json!("100/1"));
+    assert_eq!(ace["stat_modifiers"]["atk_add"], json!("1001/10"));
 }
 
 #[test]
@@ -726,7 +728,11 @@ fn haniel_skill_and_burst_atk_curves_follow_effective_talent_level() {
             let buff = buffs.iter().find(|buff| buff["id"] == id).unwrap();
             assert_eq!(
                 buff["stat_modifiers"]["atk_add"],
-                json!(format!("{}/{}", grant, 1))
+                json!(if cost == 0 {
+                    super::support::fraction(grant, 1)
+                } else {
+                    super::support::fraction(grant * 1001, 1000)
+                })
             );
             assert_eq!(
                 buff["duration"]["expires_at_us"],

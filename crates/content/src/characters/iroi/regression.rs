@@ -425,6 +425,7 @@ pub(crate) fn re_regress_ally(
         if ctx.state.actors[iroi_actor_index].hp > 0 {
             crate::registry::on_field_entry(ctx, iroi_actor_index, trigger)?;
         }
+        crate::gear::on_switch(ctx, ally_index)?;
     }
     Ok(())
 }

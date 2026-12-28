@@ -10,6 +10,7 @@ pub(crate) struct State {
     pub(crate) normal_stage: usize,
     pub(crate) normal_started_us: Option<u64>,
     pub(crate) hootie_until_us: Option<u64>,
+    pub(super) hootie_created_us: u64,
     pub(crate) paranormal_ace_until_us: Option<u64>,
     pub(crate) hootie_atk_add: Option<crate::simulation::ExactFraction>,
     pub(crate) hootie_source: Option<Box<super::owned_packet::Source>>,
@@ -36,16 +37,25 @@ fn team_atk_ratio(coordinate: u32) -> Result<crate::simulation::ExactFraction, S
 pub(super) fn flat_team_atk(
     ctx: &CastContext<'_>,
 ) -> Result<crate::simulation::ExactFraction, String> {
-    let array_index = ctx
-        .native_array_index
-        .ok_or("Haniel ATK grant requires an admitted native ability coordinate")?;
-    let coordinate = array_index
-        .checked_add(1)
-        .ok_or("Haniel talent coordinate overflow")?
-        .try_into()
-        .map_err(|_| "Haniel talent coordinate exceeds u32")?;
-    crate::simulation::ExactFraction::new(ctx.config.static_stats.base_atk.into(), 1)?
-        .mul(team_atk_ratio(coordinate)?)
+    let config = ctx.config;
+    // Both custom magnitudes look up GA_Haniel_Skill, including Ace's.
+    let tier = ntesim_data::skill_levels::breakthrough(
+        &config.character_id,
+        config.character_level,
+        config.character_max_level,
+    )?;
+    let index = crate::build::skill_levels::effective_skill_array_index(
+        ntesim_data::skill_levels::frozen::tables(),
+        &config.character_id,
+        super::clock::SKILL,
+        config
+            .talent_levels
+            .map_or(config.purchased_skill_level, |levels| levels[1]),
+        tier,
+        &config.awakening,
+    )?;
+    crate::simulation::ExactFraction::new(config.static_stats.base_atk.into(), 1)?
+        .mul(team_atk_ratio(index + 1)?)
 }
 
 pub(super) fn activate_ace(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -85,7 +95,13 @@ pub(super) fn activate_ace(ctx: &mut CastContext<'_>) -> Result<(), String> {
             )]),
         )?;
     }
-    let burst_grant = flat_team_atk(ctx)?;
+    // Buff_Haniel_Skill_UltraSkill also adds the Burst curve directly to AtkAdd.
+    let burst_rank = ctx
+        .native_array_index
+        .and_then(|i| u32::try_from(i).ok())
+        .and_then(|i| i.checked_add(1))
+        .ok_or("Haniel Ace requires an admitted Ultimate coordinate")?;
+    let burst_grant = flat_team_atk(ctx)?.add(team_atk_ratio(burst_rank)?)?;
     ctx.refresh_buff(
         "haniel.paranormal_ace_team_atk",
         ntesim_core::buffs::dispatch::BuffRecipient::TeamAll,

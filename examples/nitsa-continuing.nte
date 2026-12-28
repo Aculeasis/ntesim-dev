@@ -15,7 +15,7 @@ daffodil skill, attack:3;
 
 # Spend any remaining emotion on field before cashing in both enhancements.
 nitsa swap;
-if .nitsa.res.condensed_emotion > 0 { nitsa attack[hold=200ms]; }
+if .nitsa.res.condensed_emotion > 0 { nitsa attack[hold=300ms]; }
 if .nitsa.burst.ready { nitsa burst; }
 wait(.nitsa.skill.cd);
 nitsa skill, attack:5;

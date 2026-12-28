@@ -11,6 +11,11 @@ pub(crate) enum ContentEvent {
     IroiClock(crate::characters::iroi::clock::Event),
     MintClock(crate::characters::mint::clock::Event),
     NanallyClock(crate::characters::nanally::clock::Event),
+    NitsaThrowContact {
+        owner: usize,
+        caster: usize,
+        command_index: usize,
+    },
     NitsaReforged {
         owner: usize,
     },
@@ -226,13 +231,9 @@ pub(crate) enum ContentEvent {
         team_atk_bonus: Ratio,
         duration_us: u64,
     },
-    BitGameOffFieldStack {
+    BitGameStack {
         actor_index: usize,
-        off_field_atk_per_stack: Ratio,
-    },
-    BitGameOnFieldStack {
-        actor_index: usize,
-        on_field_psyche_per_stack: Ratio,
+        stack: crate::weapons::bit_game::Stack,
     },
     FarSideMoonGrant {
         actor_index: usize,

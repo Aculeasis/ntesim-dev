@@ -186,7 +186,6 @@ fn dispatch_cast(ctx: &mut CastContext<'_>, defer_skill: bool) -> Result<(), Str
     crate::weapons::wrong_gate::on_cast(ctx)?;
     crate::weapons::marching_beyond_time::on_cast(ctx)?;
     crate::weapons::spider::on_cast(ctx)?;
-    crate::weapons::bit_game::on_cast(ctx)?;
     crate::weapons::mind_royale::cast::on_cast(ctx)?;
     crate::weapons::good_boy::cast::on_cast(ctx)?;
     crate::weapons::butterfly::on_cast(ctx)?;

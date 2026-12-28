@@ -12,6 +12,11 @@ use crate::simulation::{
 // The Skill family serializes this hold duration. Branch1 inherits its
 // trigger check, so the exact Normal hold threshold remains provisional.
 const HOLD_US: u64 = 150_000;
+// BP_JumpSection on Nitsa_skill_Preskill_3 checks this duration.
+const DREAD_HOLD_US: u64 = 300_000;
+// Project the ordinary transition between the two Lockdown 1 contacts.
+// This is montage progress, separate from the input-duration test.
+const OPENER_PROGRESS_US: u64 = 300_000;
 const BACK_CRITICAL_END: u64 = 914_741;
 const ENTRY: SinglePacketSupport = SinglePacketSupport::new(
     QTE,
@@ -88,6 +93,9 @@ fn gate(actor: &ActorRuntime, ability: &str, now: u64, held: bool) -> Option<u64
     let state = actor.character.nitsa().ok()?;
     let action = state.timing.action.as_ref()?;
     let gates = action.kind.gates();
+    if held && ability == MELEE && action.kind == Kind::Normal(0) {
+        return action.deadline(OPENER_PROGRESS_US).ok();
+    }
     let chain = match action.kind {
         Kind::Normal(_) | Kind::Riposte => ability == MELEE && !held,
         Kind::Into | Kind::Dread1 | Kind::Dread2 => {
@@ -163,9 +171,34 @@ fn dodge_gate(
     timestamp_us.checked_add(elapsed)
 }
 
+// Native held commands represent the branch itself. Source inserts a Normal
+// first unless the current montage already provides a held transition.
+fn has_held_transition(action: Option<&Action>, duration_us: u64, now: u64) -> bool {
+    let Some(action) = action else {
+        return false;
+    };
+    match action.kind {
+        Kind::Dread3 => {
+            duration_us >= DREAD_HOLD_US
+                && action
+                    .kind
+                    .chain()
+                    .and_then(|window| action.deadline(window.end).ok())
+                    .is_some_and(|end| now < end)
+        }
+        // GA_Nitsa_Melee has a held jump from each Lockdown section.
+        Kind::Normal(_) => action
+            .deadline(action.kind.gates().recovery)
+            .is_ok_and(|end| now <= end),
+        _ => false,
+    }
+}
+
 fn checkmate_gate(request: &GameScenarioRequest, actor: &ActorRuntime, now: u64) -> Option<u64> {
-    // The Dodge jump section only leads to Gambit or Lockdown. Branch1 needs AnySkill.
-    gate(actor, MELEE, now, true).or_else(|| dodge_gate(request, actor, CHECKMATE, now))
+    // A held Normal waits out Gambit so its opener can enter Lockdown.
+    let riposte_until = actor.character.nitsa().ok()?.timing.riposte_until;
+    gate(actor, MELEE, now, true)
+        .or_else(|| dodge_gate(request, actor, CHECKMATE, now).map(|gate| gate.max(riposte_until)))
 }
 
 impl ActionPolicy for Kit {
@@ -272,6 +305,29 @@ impl ActionPolicy for Kit {
         launched(effect, remaining)
     }
 
+    fn held_starts_with_normal(
+        &self,
+        ability: &str,
+        actor: &ActorRuntime,
+        hold: GameHoldInput,
+        now: u64,
+    ) -> bool {
+        if ability != MELEE
+            || hold.duration_us < HOLD_US
+            || hold.moving
+            || hold.reserved_stocks.is_some()
+        {
+            return false;
+        }
+        let Ok(state) = actor.character.nitsa() else {
+            return false;
+        };
+        if state.emotion == 0 || now < state.timing.riposte_until {
+            return false;
+        }
+        !has_held_transition(state.timing.action.as_deref(), hold.duration_us, now)
+    }
+
     fn validate_held_ability(&self, ctx: &HeldAbilityContext<'_>) -> Result<(), String> {
         if ctx.ability_id != MELEE
             || ctx.damage_effect_id != N1
@@ -290,13 +346,17 @@ impl ActionPolicy for Kit {
         _command: usize,
         actor: &ActorRuntime,
         input: GameHoldInput,
-        _now: u64,
+        now: u64,
     ) -> Result<Option<NormalActionOverride>, String> {
-        if input.duration_us < HOLD_US {
+        let state = actor.character.nitsa()?;
+        // Only the Branch1 jump checks for Buff_Nitsa_E3_End.
+        if input.duration_us < HOLD_US || state.emotion == 0 {
             return Ok(None);
         }
-        if actor.character.nitsa()?.emotion == 0 {
-            return Err("Nitsa Checkmate requires Condensed Emotion".into());
+        if !has_held_transition(state.timing.action.as_deref(), input.duration_us, now) {
+            return Err(
+                "Nitsa Checkmate requires Lockdown or a direct Dread Manifest transition".into(),
+            );
         }
         Ok(Some(NormalActionOverride {
             packet: CHECKMATE,
@@ -320,11 +380,22 @@ impl ActionPolicy for Kit {
         input: GameHoldInput,
         now: u64,
     ) -> Result<Option<u64>, String> {
-        Ok(if input.duration_us >= HOLD_US {
-            checkmate_gate(request, actor, now)
-        } else {
-            gate(actor, ability, now, false)
-        })
+        let state = actor.character.nitsa()?;
+        let dread = state
+            .timing
+            .action
+            .as_ref()
+            .is_some_and(|action| action.kind == Kind::Dread3);
+        Ok(
+            if state.emotion == 0
+                || input.duration_us < HOLD_US
+                || (dread && input.duration_us < DREAD_HOLD_US)
+            {
+                gate(actor, ability, now, false)
+            } else {
+                checkmate_gate(request, actor, now)
+            },
+        )
     }
 
     fn held_input_window(
@@ -333,6 +404,9 @@ impl ActionPolicy for Kit {
         actor: &ActorRuntime,
         now: u64,
     ) -> Option<Result<u64, String>> {
+        if actor.character.nitsa().ok()?.emotion == 0 {
+            return None;
+        }
         checkmate_gate(request, actor, now).map(Ok)
     }
 

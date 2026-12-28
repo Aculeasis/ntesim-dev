@@ -53,12 +53,13 @@ pub(crate) fn held_input_window(
     request: &GameScenarioRequest,
     actor: &ActorRuntime,
     now: u64,
-) -> Result<u64, String> {
+) -> Result<Option<u64>, String> {
+    // An interruption can remove the opening attack before its held branch.
     actor
         .character
         .kit()
         .and_then(|kit| kit.held_input_window(request, actor, now))
-        .ok_or("Unsupported owner hold input window.")?
+        .transpose()
 }
 
 pub(crate) fn validate_back_dash_binding(
@@ -93,8 +94,8 @@ pub(crate) fn validate_source_held_opener(
     now: u64,
 ) -> Result<bool, String> {
     if let crate::simulation::GameActionCommand::InvokeAbility { ability_id, .. } = command
-        && let Some(kit) =
-            lookup_kit(&config.character_id).filter(|kit| kit.held_starts_with_normal(ability_id))
+        && let Some(kit) = lookup_kit(&config.character_id)
+            .filter(|kit| kit.held_starts_with_normal(ability_id, actor, hold, now))
     {
         kit.validate_held_opener(actor, hold, now)?;
         return Ok(true);
@@ -114,10 +115,10 @@ pub(crate) fn input_recovery(
     if input.ability == "switch_actor" {
         return switch_recovery(request, config, actor, now_us).map(|(deadline, _)| deadline);
     }
-    let held = if input.hold.is_some()
+    let held = if let Some(hold) = input.hold
         && phase == RecoveryPhase::Lookahead
         && lookup_kit(&config.character_id)
-            .is_some_and(|kit| kit.held_starts_with_normal(input.ability))
+            .is_some_and(|kit| kit.held_starts_with_normal(input.ability, actor, hold, now_us))
     {
         Ok(None)
     } else {

@@ -54,6 +54,6 @@ while 1 {
     else { nitsa attack; }
   }
   # Enter Hyperempathy, cast Dread Manifest three times and spend all stacks on Checkmate.
-  nitsa skill:4, attack[hold=200ms];
+  nitsa skill:4, attack[hold=300ms];
   if .nitsa.burst.ready { nitsa burst; }
 }

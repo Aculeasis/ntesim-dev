@@ -329,7 +329,7 @@ Omit `hold` for an ordinary press. A duration is a player choice in seconds. The
 | Haniel | `attack[hold=200ms]` selects Cannon. Shorter holds are taps. |
 | Exe | `attack[hold=50ms]` during a Normal's hold window can trigger Network Penetration. |
 | Hathor | `attack[hold=1.5s,launchable=false,landing=3s,height_bonus%=0.5]` selects the falling route. Use an explicit stamina profile. |
-| Nitsa | At 100 Scattered Thoughts, `skill:4` enters Hyperempathy and uses all three Dread Manifest attacks. Use `attack[hold=200ms]` for Checkmate with any remaining Emotion. |
+| Nitsa | At 100 Scattered Thoughts, use `nitsa skill:4, attack[hold=300ms];` to chain all three Dread Manifest attacks into Checkmate. |
 | Zankou | `zankou attack[hold=200ms], skill;` requests enhanced entry from Reality. Both Ultimate variants use `burst`. |
 
 Linko's Skill accepts one teammate or `"xiaozhen"`. It defaults to the first teammate, then Xiaozhen if alone. Her Ultimate defaults to team order. Select up to three distinct teammates in order or use `sync=""` to skip selections.

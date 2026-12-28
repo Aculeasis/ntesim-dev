@@ -10,7 +10,7 @@ impl ContentEvent {
             Exe(event) => event.domain(),
             MintClock(event) => event.timer_clock(),
             NanallyClock(event) => event.timer_clock(),
-            NitsaReforged { .. } => ClockDomain::Absolute,
+            NitsaThrowContact { .. } | NitsaReforged { .. } => ClockDomain::Absolute,
             NitsaClock(event) => event.timer_clock(),
             HathorClock(event) => event.timer_clock(),
             HathorAir(event) => event.timer_clock(),

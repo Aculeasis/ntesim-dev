@@ -32,6 +32,8 @@ pub(crate) struct State {
     pub(crate) burst_self: u8,
     pub(crate) burst_resolve: u8,
     checkmate: Option<Checkmate>,
+    // At most one outstanding throw per allied caster, keyed by its original command.
+    pending_throws: std::collections::BTreeMap<usize, usize>,
     credited: std::collections::BTreeSet<String>,
 }
 
@@ -206,7 +208,10 @@ fn on_hit(ctx: &mut ActorHitContext<'_>) -> Result<(), String> {
     {
         return Ok(());
     }
-    state.thoughts = (state.thoughts + gain).min(100);
+    // At full Emotion only the separate Sow Fear cooldown map still applies.
+    if state.emotion < 3 {
+        state.thoughts = (state.thoughts + gain).min(100);
+    }
     if reduction_cs > 0
         && let Some(&due) = ctx.actor.ability_cooldowns.get(SKILL)
         && due > ctx.time_us
@@ -266,6 +271,7 @@ fn combat_transition(
         let state = ctx.state.actors[owner].character.nitsa_mut()?;
         state.dread_stage = 0;
         state.emotion = 0;
+        state.pending_throws.clear();
         if !state.checkmate.is_some_and(|cast| cast.committed) {
             state.checkmate = None;
         }
@@ -334,6 +340,7 @@ impl State {
             return 0;
         };
         self.dread_stage = 0;
+        self.thoughts = 0;
         // A combat exit can clear the live pool after the commitment.
         self.emotion = self.emotion.saturating_sub(cast.stacks);
         self.resolve.grant(world, cast.stacks)

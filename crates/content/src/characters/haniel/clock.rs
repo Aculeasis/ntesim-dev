@@ -14,7 +14,7 @@ mod profile;
 pub(super) type Plan = (Kind, Vec<Hit>, u64, u64);
 pub(crate) use controls::{committed, dodging, recovery};
 
-const SKILL: &str = "GA_Haniel_Skill";
+pub(crate) const SKILL: &str = "GA_Haniel_Skill";
 const BURST: &str = "GA_Haniel_UltraSkill";
 type Hit = (&'static str, u64);
 const NORMAL: [&[Hit]; 5] = [
@@ -156,7 +156,7 @@ pub(crate) fn stop(
     };
     if let Some(action) = clock.active.take() {
         queue.retain_raw(|time_us, event| {
-            // A projectile that already impacted owns its same-time spawn callback.
+            // A projectile emitted at the boundary owns its same-time spawn.
             let emitted = time_us <= now
                 && matches!(
                     &event.data,

@@ -51,7 +51,7 @@ pub(crate) fn observe_admission(
         },
         actor_index,
         command_index,
-        metadata.input_role,
+        metadata,
     )?;
     crate::characters::iroi::clock::a2::observe_team_admission(
         request,

@@ -81,8 +81,11 @@ function checkWeaponElementBonus(engine) {
   const [leave, enter] = report.trace.filter((event) => event.event_kind === 'switch_actor');
   assert.match(combatStatsAt(model, 1, 0), /Cosmos 5%/);
   assert.match(combatStatsAt(model, 0, 0), /Psyche 12%/);
-  assert.match(combatStatsAt(model, 0, report.hit_receipts[0].time_us), /Psyche 14%/);
-  assert.match(combatStatsAt(model, 0, leave.time_us), /Psyche 0%/);
+  const firstHit = report.hit_receipts[0].time_us;
+  assert.match(combatStatsAt(model, 0, firstHit), /Psyche 12%/);
+  assert.match(combatStatsAt(model, 0, firstHit + 99_999), /Psyche 12%/);
+  assert.match(combatStatsAt(model, 0, firstHit + 100_000), /Psyche 14%/);
+  assert.match(combatStatsAt(model, 0, leave.time_us), /Psyche 14%/);
   assert.match(combatStatsAt(model, 0, enter.time_us), /Psyche 12%/);
 }
 

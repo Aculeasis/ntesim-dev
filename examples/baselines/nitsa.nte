@@ -10,7 +10,7 @@ repeat 2 {
         if .nitsa.skill.ready { nitsa skill; }
         else { nitsa attack:5; }
     }
-    nitsa skill:4, attack[hold=200ms];
+    nitsa skill:4, attack[hold=300ms];
     while !.nitsa.burst.ready { nitsa attack:5; }
     nitsa burst;
 }

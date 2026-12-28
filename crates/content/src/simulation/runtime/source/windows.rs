@@ -126,8 +126,13 @@ impl Trial<'_> {
                     }
                     Continuation::HeldOpener(rotation) => {
                         // A contact pause can move the held stage past the next press.
-                        let mut gate =
-                            crate::registry::held_input_window(&self.request, runtime, now)?;
+                        let Some(mut gate) =
+                            crate::registry::held_input_window(&self.request, runtime, now)?
+                        else {
+                            // A lost prerequisite leaves the opener's own recovery in force.
+                            return self
+                                .advance_to_followup(actor, Continuation::Authored(rotation));
+                        };
                         // Opener hits and timed prerequisites can enable an exact input.
                         // Once selected, keep its arguments through the held stage.
                         if now < gate && !rotation.has_buffered_input() {
@@ -362,7 +367,8 @@ impl Trial<'_> {
                     &self.execution.state.actors[actor],
                     self.execution.state.current_time_us,
                 )
-                .ok(),
+                .ok()
+                .flatten(),
                 "back" => self
                     .input_recovery(actor, name, None, Some(GameDashDirection::Back), false)
                     .ok()

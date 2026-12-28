@@ -197,6 +197,7 @@ pub(crate) fn on_actor_defeated(
 ) -> Result<(), String> {
     crate::simulation::pause::cancel_cinematic(ctx.state, ctx.queue, actor, None)?;
     crate::weapons::dotted_horizon::on_defeat(ctx.state, actor);
+    crate::weapons::bit_game::clear_effects(ctx, actor);
     ctx.state.buffs.remove_owned_buff(
         crate::weapons::lone_pawn::BUFF_ID,
         crate::weapons::lone_pawn::WEAPON_ID,
@@ -339,9 +340,11 @@ pub(crate) fn initialize_combat(
 
 pub(crate) fn observe_team_direct_hit(
     ctx: &mut crate::runtime_api::CallbackContext<'_>,
+    command_index: usize,
     actor: usize,
     target: usize,
     metadata: &crate::simulation::metadata::ActionPacketMetadata,
 ) -> Result<(), String> {
-    crate::characters::haniel::hootie::observe(ctx, actor, target, metadata)
+    crate::characters::nitsa::allies::observe_throw_contact(ctx, actor, command_index, metadata)?;
+    crate::characters::haniel::hootie::observe(ctx, command_index, actor, target, metadata)
 }

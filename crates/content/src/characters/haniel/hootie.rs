@@ -106,6 +106,7 @@ fn is_direct(character_id: &str, metadata: &ActionPacketMetadata) -> bool {
 /// Called once per positive recipient. A source-wide gate deduplicates AoE/pellets.
 pub(crate) fn observe(
     ctx: &mut CallbackContext<'_>,
+    command: usize,
     actor: usize,
     target: usize,
     metadata: &ActionPacketMetadata,
@@ -147,7 +148,15 @@ pub(crate) fn observe(
             state.harmony_ready_us = 0;
             continue;
         }
-        if now < state.harmony_ready_us {
+        // A newly created Hootie starts listening after its creation hit.
+        // A refresh leaves the existing listener and its cooldown intact.
+        let creation_hit = owner == actor
+            && now == state.hootie_created_us
+            && state
+                .hootie_source
+                .as_ref()
+                .is_some_and(|source| source.command() == command);
+        if creation_hit || now < state.harmony_ready_us {
             continue;
         }
         state.harmony_ready_us = now

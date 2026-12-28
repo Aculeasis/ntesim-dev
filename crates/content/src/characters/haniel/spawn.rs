@@ -39,7 +39,8 @@ pub(super) fn at(
     crate::runtime_api::increment_sequence(ctx.sequence)?;
     ctx.queue.push(ScheduledGameEvent {
         time_us,
-        priority: CausalPriority::ProcCallback,
+        // The throw's impact already benefits from the speaker's passive aura.
+        priority: CausalPriority::BuffTickOrExpiry,
         seq: *ctx.sequence,
         data: GameEventData::Content(crate::callbacks::ContentEvent::Haniel(Event::Spawn(
             Box::new(spawn),
@@ -63,6 +64,7 @@ pub(crate) fn apply(spawn: Spawn, ctx: &mut CallbackContext<'_>) -> Result<(), S
             .ok_or("Haniel Hootie generation overflow")?;
         state.harmony = 0;
         state.harmony_ready_us = 0;
+        state.hootie_created_us = now;
     }
     let ace_until = state
         .paranormal_ace_until_us

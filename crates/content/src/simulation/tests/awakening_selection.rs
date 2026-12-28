@@ -310,13 +310,12 @@ fn selected_effects_are_admitted_for_all_released_owners_without_promoting_kit_c
 
 #[test]
 fn haniel_selected_awakenings_separate_ace_effects_from_resonance() {
-    // Burst Lv1=3.0, Lv2=3.24; fixture base ATK zero excludes
-    // the native flat team grant. A5 alone adds .3 Psyche bonus.
-    for (effects, expected, crit_rate) in [
-        (vec![3], 1500, 1),
-        (vec![5], 1950, 1),
-        (vec![6], 1500, 1),
-        (vec![1, 4, 5], 2106, 1),
+    // Zero base ATK isolates the flat Ace term at Burst level 1 or 2.
+    for (effects, rate_milli, atk_hundredths) in [
+        (vec![3], 3000, 100010),
+        (vec![5], 3900, 100010),
+        (vec![6], 3000, 100010),
+        (vec![1, 4, 5], 4212, 100011),
     ] {
         let mut req = super::haniel_actions::request();
         req.actors[0].static_stats.crit_rate = Ratio {
@@ -339,18 +338,13 @@ fn haniel_selected_awakenings_separate_ace_effects_from_resonance() {
         )];
         let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
         let hit = &report["hit_receipts"][0];
-        assert_eq!(
-            hit["non_crit_damage"],
-            serde_json::json!(format!("{}/{}", expected, 1))
-        );
-        assert_eq!(
-            hit["crit_rate"],
-            serde_json::json!(format!("{}/{}", crit_rate, if has_a3 { 4 } else { 20 }))
-        );
+        let damage = super::support::fraction(rate_milli * atk_hundredths, 200_000);
+        assert_eq!(hit["non_crit_damage"], serde_json::json!(damage));
+        assert_eq!(hit["crit_rate"], if has_a3 { "1/4" } else { "1/20" });
         // Selecting Effect6 alone cannot grant resonance_6's team Crit DMG.
         assert_eq!(
             hit["crit_damage"],
-            serde_json::json!(format!("{}/{}", expected * 3 / 2, 1))
+            serde_json::json!(damage.mul(super::support::fraction(3, 2)).unwrap())
         );
     }
 }

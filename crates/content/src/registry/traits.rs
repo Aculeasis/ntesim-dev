@@ -109,7 +109,13 @@ pub(crate) trait ActionPolicy {
             "hold_inputs index {command} must identify an InvokeAbility"
         ))
     }
-    fn held_starts_with_normal(&self, _ability: &str) -> bool {
+    fn held_starts_with_normal(
+        &self,
+        _ability: &str,
+        _actor: &ActorRuntime,
+        _hold: crate::simulation::GameHoldInput,
+        _now: u64,
+    ) -> bool {
         false
     }
     fn validate_held_opener(

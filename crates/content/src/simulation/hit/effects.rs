@@ -389,6 +389,7 @@ fn observe_positive_direct(
             sequence: ctx.sequence,
             trace: ctx.trace,
         },
+        delivery.identity.command_index,
         delivery.identity.actor_index,
         delivery.identity.target_index,
         &delivery.metadata,

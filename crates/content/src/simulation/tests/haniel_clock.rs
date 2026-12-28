@@ -98,7 +98,7 @@ fn haniel_clock_normal_idle_and_other_action_reset_without_a_two_second_guess() 
 }
 
 #[test]
-fn haniel_clock_skill_impacts_precede_aura_and_ace_waits_for_its_actual_notify() {
+fn haniel_clock_throw_impact_uses_aura_and_ace_waits_for_its_actual_notify() {
     let mut req = request();
     req.actors[0].initial_energy = 120;
     req.actions = vec![skill(0), burst(2_000_000)];
@@ -108,12 +108,12 @@ fn haniel_clock_skill_impacts_precede_aura_and_ace_waits_for_its_actual_notify()
     assert_eq!(hits.len(), 3);
     assert_eq!(hits[0]["time_us"], 345126);
     assert_eq!(hits[1]["time_us"], 719512);
-    for hit in &hits[..2] {
-        assert_eq!(hit["non_crit_damage"], json!("857/1"));
-    }
+    // Both hits scale at 1.714 with half DEF. Only the impact gains 170 ATK.
+    assert_eq!(hits[0]["non_crit_damage"], json!("857/1"));
+    assert_eq!(hits[1]["non_crit_damage"], json!("100269/100"));
     assert_eq!(hits[2]["time_us"], 5843514);
-    //1000+170 Hootie+170 Ace, then5.141ATK and half DEF.
-    assert_eq!(hits[2]["non_crit_damage"], json!("344447/100"));
+    // (1000 + 170 + 170.17) × 5.141 × 0.5
+    assert_eq!(hits[2]["non_crit_damage"], json!("688981397/200000"));
     assert_eq!(
         buff(&r, "haniel.hootie_team_atk").unwrap()["duration"]["expires_at_us"],
         18719512
@@ -129,6 +129,35 @@ fn haniel_clock_skill_impacts_precede_aura_and_ace_waits_for_its_actual_notify()
             buff(&partial, "haniel.paranormal_ace_team_atk").is_some(),
             active
         );
+    }
+}
+
+#[test]
+fn haniel_ace_reads_skill_for_base_atk_and_burst_for_the_flat_term_and_damage() {
+    // Hootie and Ace both scale with effective Skill. Only Ace has a flat
+    // term at effective Burst level. Resonance 3 raises both coordinates.
+    for (skill_rank, burst_rank, resonance, speaker, ace, damage) in [
+        (6, 4, 0, "150/1", "15013/100", "491319127/200000"),
+        (4, 6, 0, "130/1", "2603/20", "13886853/5000"),
+        (7, 6, 3, "170/1", "4254/25", "9969534/3125"),
+    ] {
+        let mut req = request();
+        req.actors[0].talent_levels = Some([1, skill_rank, burst_rank]);
+        req.actors[0].awakening = ntesim_data::AwakeningSelection::prefix(resonance);
+        req.actors[0].initial_energy = 120;
+        req.actions = vec![skill(0), burst(2_000_000)];
+        req.relative_duration_us = 8_000_000;
+        let result = run(&req);
+        for (id, value) in [
+            ("haniel.hootie_team_atk", speaker),
+            ("haniel.paranormal_ace_team_atk", ace),
+        ] {
+            assert_eq!(
+                buff(&result, id).unwrap()["stat_modifiers"]["atk_add"],
+                value
+            );
+        }
+        assert_eq!(result["hit_receipts"][2]["non_crit_damage"], damage);
     }
 }
 
