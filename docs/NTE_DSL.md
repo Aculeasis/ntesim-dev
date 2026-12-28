@@ -4,7 +4,7 @@ A `.nte` script describes a team, its equipment, the targets and the actions to 
 
 ## Quick start
 
-Run this script in Studio to try a five-second rotation. Shinku starts with full energy and no equipment. She uses her Skill whenever it is ready and attacks between casts.
+Paste this script into Studio and run it. Shinku uses her Skill whenever it is ready and attacks between casts.
 
 ```nte
 options duration=5 iteration=1;
@@ -20,12 +20,13 @@ while .time < .duration {
 }
 ```
 
-With `duration=5`, the simulation ends at five combat seconds even if an action is still in progress. To try exactly five attacks instead, use `options stop=victory iteration=1;` and replace the loop with `shinku attack:5;`.
+`duration=5` stops the run at five combat seconds, even mid-action. To run a fixed sequence instead, change the first line to `options stop=victory iteration=1;` and replace the loop with `shinku attack:5;`. The run can then finish with the target still alive.
 
 | To do this | See |
 | --- | --- |
 | Set the run length, trials or starting stamina | [Options](#options) |
 | Configure a build or starting resources | [Characters and equipment](#characters-and-equipment) · [Additional stats](#additional-stats) |
+| Compare stat choices | [CRIT balance](#crit-balance) · [Damage formula](#damage-formula) |
 | Add dummies, incoming hits or interruptions | [Targets](#targets) · [Scenario events](#scenario-events) |
 | Switch, aim, hold or dodge | [Rotation](#rotation) · [Action parameters](#action-parameters) |
 | Time the next input or wait for energy | [Time and waiting](#time-and-waiting) |
@@ -35,11 +36,11 @@ With `duration=5`, the simulation ends at five combat seconds even if an action 
 
 ## Script structure
 
-1. Start with one `options` statement. Options can use arithmetic and literals.
+1. Start with one `options` statement. Use literals or arithmetic here. Constants and live fields become available later.
 2. Declare one to four distinct characters, at least one target and exactly one `active` character. Declare a character before adding gear or selecting them. Place any scenario events after the characters and targets they reference.
-3. Write the rotation. The first action, wait, `let`, control statement or live write ends setup. You cannot add declarations inside the rotation.
+3. Write the rotation. The first action, wait, `let`, control statement or live write ends setup.
 
-Use `const` during setup for numbers that later declarations and the rotation can share. The sections below use short fragments. For runnable scripts, see [Quick start](#quick-start) and [Examples](#examples).
+Use `const` during setup to share numbers with later declarations and the rotation. For complete scripts, see [Quick start](#quick-start) and [Examples](#examples).
 
 ```nte
 const extra_atk = 0.1;
@@ -47,16 +48,16 @@ mint char lvl=80/80 awakening=[1,3] talent=8;
 mint add stats atk%=0.2+extra_atk;  # Adds 30% of base ATK
 ```
 
-To name the script, put `#@name="Akane Rin"` on its own line before the first statement.
+To name the script, put `#@name="Mint"` on its own line before the first statement.
 
 ### Names and values
 
-- End declarations, actions, assignments and calls with `;`. Blocks use `{` and `}`. Whitespace and line breaks separate tokens. Both `#` and `//` start line comments.
+- End each declaration, action list, assignment or standalone call with `;`. Enclose blocks in `{` and `}`. Both `#` and `//` start line comments.
 - Names are case-sensitive. Use bare script IDs such as `akane`, `fork_door` and `streetboxer`. Studio's snippet picker supplies the spelling for each character, weapon and set. Quote text selections such as `sync="akane"`.
 - Separate fields with spaces in declarations and commas inside brackets. Write each key once per declaration. Unknown names and duplicate keys fail.
 - Put `%` on the **key**. Values are fractions. `resist%=0.2` sets 20% resistance, `atk%=0.2` adds 20% of base ATK and `atk=200` adds 200 flat ATK.
 - Times use seconds by default. `0.2`, `0.2s`, `200ms` and `200000us` denote the same duration. A time must resolve to a whole number of microseconds.
-- Arithmetic is exact. `0.1+0.2 == 0.3` is true. Integer fields reject fractions even when a floating-point calculation would round them to an integer. Numeric literals allow up to 1,000 digits and reduced fractions up to 4,096 bits per part. Safe integers have magnitude at most 9,007,199,254,740,991.
+- Write decimals with a leading digit, as in `0.5`. Arithmetic is exact, so `0.1+0.2 == 0.3` is true. Integer fields reject fractional results. Safe integers have magnitude at most 9,007,199,254,740,991.
 
 ## Options
 
@@ -66,18 +67,17 @@ options duration=120 iteration=1000 seed=42 input_delay=20ms swap_delay=60ms;
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `strict` | `true` | Set `false` to [wait or skip with warnings](#when-an-input-fails) on supported blocks and allow [excess CRIT Rate](#crit-rate-above-100). |
+| `strict` | `true` | Set `false` to [wait for or skip blocked inputs](#when-an-input-fails). |
 | `stop` | `time` | In `time` mode, [ending the rotation early](#ending-a-run) fails if targets survive. Use `victory` to finish at target defeat or rotation end. |
 | `duration` | Required for `time` | Positive relative combat time. Defeating all targets can end a run earlier. |
 | `iteration` | `1000` | Positive whole number of trials in Studio. The CLI command `run-script` runs one trial with the script's seed. |
 | `seed` | `42` | Nonnegative safe integer. Trials start with this seed and increment it by one. |
-| `puka` | Omitted | Puka Boot Camp level, integer 0–20. Applies to every party member. Leave Settings blank to omit it. Explicit `0` grants no bonuses. |
-| `crit` | `random` | `random` rolls eligible action hits. `fixed` makes those hits noncritical. Scorch still rolls at 50% per tick. |
+| `puka` | Omitted | Puka Boot Camp level for the whole party, integer 0–20. `0` grants no bonuses. |
 | `workers` | Automatic | Studio uses `0` for automatic selection or `1`–`128` workers for a fresh run, including the aggregator. A resumed run uses one worker. |
 | `input_delay` | `0` | Nonnegative delay before each ordinary input after the first press. |
 | `swap_delay` | `0` | Nonnegative delay before each explicit or implicit switch after the first press. |
 
-See [Time and waiting](#time-and-waiting) for the two clocks, final effects and how delays combine.
+See [Time and waiting](#time-and-waiting) for how delays combine and when the run ends.
 
 ### Shared stamina
 
@@ -96,7 +96,7 @@ options duration=10 iteration=1
 | `stamina_use_efficiency%` | Positive cost multiplier. At `1` a dash costs 15 stamina. |
 | `stamina_recovery_rate` | Units restored per second of advancing World time. Zero disables recovery. |
 
-Each spend pauses recovery for two World seconds. Recovery continues across switches up to capacity. A paid dodge has a 0.9-second character cooldown. Character effects can change recovery. A rejected input spends nothing and leaves the recovery timer unchanged. Without a profile, only actions that can run without stamina accounting are available.
+Each spend pauses recovery for two [World seconds](#combat-clocks). Switching preserves the pool and recovery timer. A paid dodge has a 0.9-second cooldown per character. A rejected input spends nothing and leaves the timer unchanged.
 
 ## Characters and equipment
 
@@ -151,7 +151,7 @@ Write optional fields directly on the `char` line or group them in `+params=[...
 | Jiuyuan | `start_bullets` | 0–6 whole bullets, default 0. |
 | Lacrimosa | `technique` | `morning` (default), `tomato`, `tome`, `swallow`, `arachne` or `rider` for her ordinary Skill. |
 | Zankou | `start_kindling` | 0 or 1, default 0. |
-| Zero | `gender` | `male` (default) or `female` for the whole fight. Use `zero char lvl=80/80 gender=female awakening=6 talent=9,10,10,8;` or place `gender=female` in `+params`. Both use the same `zero` commands and party slot. Normal and Support packets and input timing depend on the selection. |
+| Zero | `gender` | `male` (default) or `female`. Both use the ID `zero`. The choice affects Normal and Support hits and input timing for the whole fight. |
 
 ### Weapons and cartridges
 
@@ -161,30 +161,20 @@ Write optional fields directly on the `char` line or group them in `+params=[...
 
 ## Additional stats
 
-Repeated `add stats` lines add together. All values are nonnegative. Omitted keys add zero and leave innate and equipment stats intact.
+Enter console and module bonuses with `add stats`. The simulator already includes innate stats, weapon stats and declared set effects. Values must be nonnegative. Repeated lines add together.
 
 | Keys | Contribution |
 | --- | --- |
 | `hp`, `atk`, `def` | Flat points. |
 | `hp%`, `atk%`, `def%` | Fractions of the base stat. Total = base × (1 + sum of fractions) + flat additions. |
-| `cr%`, `cd%` | Critical rate and critical damage bonus. `cr%=0.3` adds 30 percentage points. |
+| `cr%`, `cd%` | CRIT Rate and CRIT DMG bonus. `cr%=0.3` adds 30 percentage points. |
 | `dmg%` | General damage bonus, including eligible physical and Mental damage. True damage bypasses it. |
 | `anima%`, `chaos%`, `cosmos%`, `incantation%`, `lakshana%`, `psyche%` | Elemental bonus added to `dmg%` on matching hits, including delayed and off-field hits. |
 | `mental%` | Bonus for Mental damage, separate from Psyche. |
-| `ci`, `bi` | Flat Cycle Intensity and Break Intensity. Percentage forms are unsupported. |
+| `ci`, `bi` | Cycle Intensity and Break Intensity in points. `bi` increases Break damage without increasing gauge loss. |
 | `ce%` | Charge Efficiency added to the multiplier for eligible energy gains. |
 | `heal%` | Outgoing healing bonus, sampled from the healer at each heal. |
 | `shield%` | Outgoing shield bonus, sampled when the shield is granted. Existing shields keep their capacity. |
-
-### CRIT Rate above 100%
-
-With `crit=random`, strict scripts require combined static CRIT Rate at or below 100%. Set `strict=false` to allow a higher value. Combat bonuses can push either mode above 100%. A hit at 100% or higher always crits with the usual critical damage and consumes no random draw.
-
-In relaxed random runs, expand the notification strip below progress to see which characters exceeded 100%. It turns green for information alone and yellow when rotation warnings are present. For each character, Studio pools completed iterations and shows
-
-- Hits above 100% as a count and share of hits that use the character's CRIT Rate. Each target counts separately. Fixed chances and hits that cannot crit are excluded.
-- Damage from those hits as a share of the character's total damage.
-- Minimum, average and maximum excess over those hits only. A 112% chance contributes 12 percentage points.
 
 ## Targets
 
@@ -216,7 +206,9 @@ Use `true` or `false` for the two flags. All eligible targets are in range. The 
 
 Omit the Break fields for a dummy without a gauge. To start with a full gauge, provide `break_gauge` and `broken_duration`, for example `break_gauge=30 broken_duration=3s`. `max_break_gauge` defaults to `break_gauge`. Set it explicitly for a partially filled or empty gauge. Gauges accept exact fractions. The maximum and duration must be positive, and the current gauge must be between zero and the maximum, inclusive.
 
-If Scorch and Nova overlap and trigger Discord on a breakable target, provide `discord_fraction%` in the range `(0, 1]`. There is no universal default. Each trigger removes that fraction of the original maximum gauge, scaled by the target’s incoming Break efficiency. With 15 of 30 remaining and normal efficiency, `discord_fraction%=0.1` removes 3 and leaves 12.
+Depleting the gauge triggers Break damage from the party. Broken alone grants no extra vulnerability. `broken_duration` is the [World time](#combat-clocks) to refill the original maximum. If an effect halves the maximum before Break, the refill takes half as long.
+
+If Scorch and Nova trigger Discord on a breakable target, supply `discord_fraction%` greater than 0 and at most 1. Each trigger removes that fraction of the original maximum, scaled by incoming Break efficiency. With 15 of 30 remaining and normal efficiency, `discord_fraction%=0.1` removes 3 and leaves 12.
 
 ## Scenario events
 
@@ -257,7 +249,7 @@ All four require `at`. The dummy defaults to `t0`. Write the ID after `dummy` or
 
 ## Rotation
 
-Write the character once per action list. Commas sequence inputs for that character from left to right. Append `:N` to repeat just the preceding input. Use [loops](#loops) for computed counts.
+Write the character once and separate inputs with commas. `:N` repeats only the preceding input. Use a positive integer literal such as `:3`. For a variable count, use [`repeat n { mint attack; }`](#loops).
 
 ```nte
 mint attack:3, skill;
@@ -287,15 +279,30 @@ Nanally can leave aim before her last shot fires. With zero input delay, `nanall
 
 ### Aim and switching
 
-- `active mint;` chooses the starting character without triggering a switch. Requesting an action from an off-field character switches to them first.
-- A character must spend 900 ms of [absolute time](#combat-clocks) off field before returning. Cinematics and Time Stop count toward this cooldown. Lacrimosa must also finish any copied transformation. Other ready characters can enter as soon as the current action allows switching.
-- Both explicit and implicit switches check the incoming character at the press, after `swap_delay`. In strict mode an early return stops the run. Use `delay(...)` before the switch to adjust its timing.
-- In strict mode an explicit `swap` to the character already on field stops the run with an error at the attempted press. To switch only when needed, use `if !.mint.onfield { mint swap; }`. To let time pass, use `wait(200ms);` with the desired duration.
-- A qualifying switch automatically triggers a Support Skill. Use `.mint.support.ready` to check for it. An explicit `swap` makes it possible to evaluate the new state before choosing the next input.
-- The simulator skips the automatic Normal that can occur in game when switching mid-animation. Use `daffodil swap; daffodil attack;` to request a hit during a gap in the rotation.
-- `target=t1` takes a bare dummy ID. An explicit ID stays selected and must exist even in an unused branch. Area attacks can still hit other eligible targets.
-- Without `target`, each press aims at the first living dummy in declaration order after input delay. Switches and repeated attacks select again each time. Already locked hits keep their target. When no dummy survives, combat ends.
-- `mint swap[target=t1];` aims the switch, including eligible Support and Cycle effects. `mint attack[target=t1];` aims the attack following any implicit switch. An aim choice does not change the default for later inputs.
+`active mint;` starts Mint on field without triggering a switch. Requesting an action from an off-field character switches to them first. Use an explicit `swap` to check the new state before choosing an action.
+
+- A character must spend 900 ms of [absolute time](#combat-clocks) off field before returning. Cinematics and Time Stop count. Lacrimosa must also finish any copied transformation.
+- The simulator checks both explicit and implicit switches after `swap_delay`. In strict mode, an early return or a redundant `swap` stops the run. Use `delay(...)` to adjust the timing or `if !.mint.onfield { mint swap; }` to avoid a redundant switch.
+- The simulator skips the automatic Normal that can occur in game when switching mid-animation. Request it explicitly with `daffodil swap, attack;`.
+
+**Target selection.** By default, each press selects the first living dummy in declaration order after input delay. Repeated inputs select again. Hits already locked to a target keep it.
+
+- `target=t1` locks that input to the second dummy. If it dies, single-target hits can miss. The ID must exist even in an unused branch. Area attacks can still hit other targets.
+- `mint attack[target=t1];` aims the attack at `t1`. Any implicit switch still uses the default target.
+- `mint swap[target=t1], attack[target=t1];` aims both the switch (including Support and [Esper Cycle](#esper-cycle)) and the attack at `t1`.
+
+### Esper Cycle
+
+A qualifying switch automatically triggers Support and normally spends 100 Cycle from the **outgoing** character. To test an opening Support, give that character `start_cycle=100` and check `.mint.support.ready` before switching to Mint. The reaction triggers when Support hits the selected dummy and the dummy survives. Element order does not matter.
+
+| Elements | Reaction |
+| --- | --- |
+| Cosmos + Anima | Blossom |
+| Anima + Incantation | Hexed |
+| Incantation + Chaos | Scorch |
+| Chaos + Psyche | Nova |
+| Psyche + Lakshana | Stain |
+| Lakshana + Cosmos | Remora |
 
 ### Action parameters
 
@@ -303,8 +310,8 @@ Put parameters after the action, before any repetition count. Use commas inside 
 
 | Parameter | Use |
 | --- | --- |
-| `target=t1` | Select the [aim target](#aim-and-switching). |
-| `after=300ms` | Press this button exactly 300 ms after the preceding [player input](#input-windows). |
+| `target=t1` | Select the [aim target](#aim-and-switching) by bare dummy ID. |
+| `after=300ms` | Schedule an [exact press](#exact-presses) 300 ms after the previous player input. |
 | `hold=200ms` | Hold for a nonnegative duration. The character determines the resulting move, cost and timing. |
 | `moving=true` | Request movement during an explicit hold, e.g. Baicang's held attack after a dodge. |
 | `approach=true` | Replace Mint's first Normal with the approach and advance to step two. |
@@ -319,16 +326,20 @@ Put parameters after the action, before any repetition count. Use commas inside 
 
 ### Holds and character choices
 
-Omit `hold` for an ordinary press. A duration is a player choice in seconds. The time to the next input also depends on the move and the current state.
+Omit `hold` for an ordinary press. An explicit `hold=0` can select a different move. The next press depends on both the hold duration and the move’s [input windows](#input-windows).
 
 | Character | Example and rule |
 | --- | --- |
+| Baicang | After a dodge, `attack[hold=200ms,moving=true]` selects the vertical route. |
+| Chaos | Use `attack[hold=1s]` for a neutral Verdict. Shorter positive holds require a valid combo or continuation window. |
 | Chiz | `attack` is a Normal, `attack[hold=0]` is tap Barren and `attack[hold=200ms]` can continue a Normal into held Barren. `skill[hold=10s,stocks=3]` reserves the third stock for Full. |
 | Daffodil | Even `attack[hold=0]` selects the held Normal. A Front Dodge can suspend a Normal, while a Back Dodge cancels it. |
-| Chaos | Use `attack[hold=1s]` for a neutral Verdict. Shorter positive holds require a valid combo or continuation window. |
-| Haniel | `attack[hold=200ms]` selects Cannon. Shorter holds are taps. |
 | Exe | `attack[hold=50ms]` during a Normal's hold window can trigger Network Penetration. |
+| Haniel | `attack[hold=200ms]` selects Cannon. Shorter holds are taps. |
 | Hathor | `attack[hold=1.5s,launchable=false,landing=3s,height_bonus%=0.5]` selects the falling route. Use an explicit stamina profile. |
+| Iroi | `skill[hold=400ms]` triggers Regression. Outside Dream, `attack[hold=2s]` falls back to Normal 1 if Iroi lacks Moon for Daydream. |
+| Mint | `attack[hold=3s]` requires [shared stamina](#shared-stamina). The spin ends early if the next hit would cost more stamina than remains. |
+| Nanally | Outside aim mode, one `attack[hold=3s]` covers the opener and the Heavy stages reached during the hold. |
 | Nitsa | At 100 Scattered Thoughts, use `nitsa skill:4, attack[hold=300ms];` to chain all three Dread Manifest attacks into Checkmate. |
 | Zankou | `zankou attack[hold=200ms], skill;` requests enhanced entry from Reality. Both Ultimate variants use `burst`. |
 
@@ -363,15 +374,15 @@ Jump support is independent of plunge support. Adler, Aurelia, Jiuyuan, Lacrimos
 
 ### Input windows
 
-Write the buttons in order. The simulator uses the next button's earliest supported transition, including the direction of a Dodge and the duration of a hold. For example, `lacrimosa skill, attack;` queues the Rider slam and `blackbird attack, attack[hold=200ms];` selects a held continuation.
+The simulator takes the earliest supported transition to the next input, accounting for dodge direction and hold duration. For example, `blackbird attack, attack[hold=200ms];` selects a held continuation. With `technique=rider`, `lacrimosa skill, attack;` queues the Rider slam.
 
 Automatic attacks, Skills and Ultimates preserve pending direct hits and effects of the current animation. They can skip recovery after those events. Independent projectiles, fields and damage over time keep their own clocks. Jump and Dodge can cut off hits. An ordinary tap Skill can continue off field after a [switch](#aim-and-switching) unless the character has a switch restriction.
 
-The simulator checks conditions that select an immediate input at possible transition times. Intervening events can change the choice. An explicit wait, state write (including a variable declaration or assignment) or observation alone uses ordinary completion. Unknown transitions also use ordinary completion.
+An `if` or `while` that leads straight to an input can run as soon as a transition opens. Intervening hits can change the choice. A wait, variable declaration, assignment, live write or standalone field read lets the action finish normally. Use `wait(0);` to force that recovery without adding idle time. Unrecognized transitions also use normal recovery.
 
 #### Exact presses
 
-Put `after` on the next button to set the interval from the preceding player press in absolute combat time. An immediately selected exact input evaluates its arguments at that press. For example, Zankou's held Normal has two stages. The second stage does not restart the interval or re-evaluate the selected button.
+`after` measures [absolute time](#combat-clocks) from the previous player press. When the next input is known immediately, the simulator evaluates its parameters at the previous press. Later stages of a held move keep the same starting point and parameter values.
 
 | Rotation | Result |
 | --- | --- |
@@ -381,41 +392,45 @@ Put `after` on the next button to set the interval from the preceding player pre
 | `nanally skill; delay(300ms); nanally burst;` | Add 300 ms to the automatic transition. |
 | `nanally skill; wait(0); nanally burst;` | Wait for ordinary Skill recovery. |
 
-An available Ultimate can interrupt the same character's attack or Skill, including Elyms' second and third Skills. Future contacts and effects tied to the interrupted animation are lost. Already settled costs and damage remain. Other inputs still require their own gates. An early illegal press fails at the requested time.
+An available Ultimate can interrupt the same character's attack or Skill, including Elyms' second and third Skills. The interruption cancels pending hits and effects tied to that animation. Earlier costs and damage stand. If the next input is still blocked at the requested time, the run fails even with `strict=false`.
 
 Use a nonnegative duration with microsecond precision. An exact press replaces `input_delay` or `swap_delay` for that press. For an off-field character the interval applies to the implicit switch and the following ability uses normal timing. An exact press requires a previous press, cannot fall in the past and cannot share a button with `delay()`.
 
 ### When an input fails
 
-The simulator checks the actual input after any switch, delay and same-time events. By default, insufficient energy, an active cooldown or a blocked transition stops the run at that input. The diagnostic identifies the attempted input and its absolute combat time. If the relative clock differs, it shows both times. Cooldown and recovery errors show the remaining seconds. Energy and stamina errors show the available amount, cost and shortfall. Strict mode never retries the input automatically. Use a [readiness check](#live-fields) to choose an alternative, or an explicit wait when you know what needs to happen. Unsupported combinations and missing inputs for damage effects also produce diagnostics. Failed or incomplete runs cannot contribute to a successful comparison.
+The simulator checks each press after switches, delays and events due at that instant. **Strict mode** (default) stops at the first blocked input. The error shows the press time on both clocks if they differ, plus any remaining cooldown, recovery time or resource shortfall. Use a [readiness check](#live-fields) to choose another input or [wait](#delays-and-waits) before trying it.
 
-Set **Blocked actions** to **Relaxed** in Studio or write `options duration=120 strict=false;` in the script. The setting travels with the script. For ordinary live presses the simulator records a warning and applies these rules.
+For **Relaxed mode**, add `strict=false` to `options` or choose **Relaxed** under **Blocked actions** in Studio. The simulator warns about blocked inputs and either waits or skips.
 
-- Wait for Skill, Ultimate, dodge and swap cooldowns, known recovery and switch restrictions, timed stock refills and predictable stamina recovery. Recheck the input against live state after waiting. Time, pending hits and effects advance normally. Configured input delays apply once.
-- Wait for energy if passive recovery or pending combat events can fund the action. Otherwise skip it. The Ultimate gauge includes Hotori's Timepiece for both Skill and Ultimate and Shinku's Defiant Spirit for her initial Ultimate.
-- Skip redundant swaps, unavailable permissions, exhausted stance limits and shortages without a known recovery. Examples include Blackbird's expired Skill permission and Shinku's missing Fading Reason. A rejected press spends nothing. An already completed switch stays in effect.
+| Block | What happens in Relaxed mode |
+| --- | --- |
+| Cooldown, recovery, timed switch restriction or stock refill | Wait for the restriction to end, then recheck the input. |
+| Insufficient stamina or energy | Wait if recovery or pending events can cover the cost. Otherwise skip the input. |
+| Redundant swap, expired permission or unavailable move with no known recovery | Skip the input. Any completed switch stays in effect. |
 
-Exact `after` presses, unsupported actions, invalid parameters, execution limits and [early rotation endings](#ending-a-run) keep their normal error rules. Make sure a loop can still advance time if every attempted action is skipped.
+During a retry, combat events continue and input delays apply only once. Skipped inputs spend nothing. Make sure a loop can still advance time if every input is skipped.
 
-Expand the yellow strip below progress to inspect affected trials, waiting time, skipped inputs and up to five source lines per character and cause. The averages at the top include all completed trials. Each character's wait average covers affected trials only. Replay shows individual attempts in the event log.
+[Exact presses](#exact-presses), unsupported actions, invalid parameters, execution limits and [early rotation endings](#ending-a-run) follow the same rules in both modes. Failed or incomplete runs cannot contribute to a successful comparison.
+
+Expand the yellow strip below progress for waits, skipped inputs and source lines. Overall averages cover all completed trials. Each character's wait average covers affected trials only. Replay shows individual attempts.
 
 ## Time and waiting
 
 ### Combat clocks
 
-**Relative time** measures combat progress. It pauses during ordinary Ultimate cinematics and Hotori's active Time Stop. **Absolute time** measures elapsed simulation time, including those pauses.
+**Relative time** pauses during ordinary Ultimate cinematics and Hotori's active Time Stop. **World timers** such as ordinary cooldowns and stamina recovery pause with it. **Absolute time** keeps advancing. A hit can briefly slow a character's animation while `.time` and World timers keep advancing.
 
 | Input or value | Clock | What happens during a pause |
 | --- | --- | --- |
 | `.time`, `duration` with `stop=time` | Relative | The elapsed value and progress toward the limit freeze. |
-| `wait`, `wait_until`, input delays, character return cooldowns | Absolute | Time continues to elapse. |
+| `wait`, `wait_until`, `after`, input delays, character return cooldowns | Absolute | Time continues to elapse. |
 | `incoming`, `hurt every`, `dummy` | World | The remaining delay is preserved until the world resumes. |
 | `interrupt`, `combat` | Absolute | Events keep their scheduled times. |
 | `.duration` with `stop=victory` | Absolute | Reports the independent safety limit, even if `duration` was supplied. |
 
 For example, after a two-second cinematic, `wait_until(10s);` can finish at eight seconds on `.time`. Use `.time` for decisions based on combat progress. Studio uses relative time for DPS by default. Choose Absolute in Results to include pauses.
 
-In Replay, choose Relative to skip pauses during playback and seeking. All hits still count. Switch to Absolute to watch them unfold, or step through individual events on either clock.
+In Replay, Relative skips pauses but counts all hits. Choose Absolute to watch hits during a pause.
 
 ### Delays and waits
 
@@ -424,7 +439,11 @@ In Replay, choose Relative to skip pauses during playback and seeking. All hits 
 | `delay(20ms);` | Press the next button 20 ms after its automatic transition. The previous action can still be in progress. |
 | `wait(0.5);` | Allow ordinary action completion and then idle for half a second. |
 | `wait_until(10s);` | Wait until the absolute clock reaches 10 seconds. If it has passed, continue immediately. |
-| `wait_for_energy(60);` | Wait for the active character to reach at least 60 energy. Supply a whole threshold from zero through capacity. |
+| `wait_for_energy(60);` | Wait for the active character to reach at least 60 energy. Use a whole number from zero through the character's energy capacity. |
+
+`wait_for_energy` counts passive recovery and other energy gains. A cooldown can still block the next action. If the threshold cannot be reached before the time limit, the run is incomplete. See [Wait for energy and switch](#wait-for-energy-and-switch) for a complete example.
+
+**Delaying an input vs. waiting.** Here `delay` shifts the second attack by 20 ms. `wait` lets it finish and then adds 500 ms of idle time.
 
 ```nte
 mint attack;
@@ -439,13 +458,14 @@ Local delays add together and require a following input. Put them immediately be
 
 For example, with `swap_delay=60ms input_delay=20ms`, a later off-field `mint skill;` adds 60 ms before the switch and 20 ms before the Skill. A preceding `delay(30ms);` adds 30 ms to the switch. Cooldowns, resources and pending hits can change before either press.
 
-An energy wait follows actual gains, including passive recovery. It checks only the threshold. A cooldown or other requirement can still block the next action. If the threshold cannot be reached before the limit, the run is incomplete.
-
 ### Ending a run
 
-- With `stop=time` (the default), cover the full relative `duration` unless all targets die. If the rotation runs out of inputs early, the run fails at that point and reports the time remaining. To let delayed effects settle until the limit, end with `while .time < .duration { wait(.duration - .time); }`. The loop accounts for pauses during an absolute wait. At the limit the simulator stops, including during an action or ordinary wait. Later inputs and hits do not count.
-- With `stop=victory`, defeating all targets or finishing the rotation ends the run successfully. Effects can resolve through the last input's completion window or a final wait. Add `wait(2s);` to include two more seconds of delayed hits. An authored `duration` does not set this endpoint.
-- An independent absolute safety limit defaults to 3,600 seconds. Pauses consume that budget. A run cut short by a safety limit is incomplete.
+Defeating all targets ends the run in either mode. If any survive, the stop mode determines when the run finishes.
+
+- **`stop=time`** (default) stops at the relative `duration`, even mid-action or mid-wait. Running out of inputs earlier fails the run. To let delayed effects play out until the limit, end with `while .time < .duration { wait(.duration - .time); }`. The loop accounts for pauses during an absolute wait.
+- **`stop=victory`** finishes successfully when the rotation ends, even if you supplied `duration`. Effects can resolve through the final action's recovery. Add `wait(2s);` to include two more seconds of delayed hits.
+
+Both modes have an absolute safety limit of 3,600 seconds by default. Pauses count toward it. A run cut short by this limit is incomplete.
 
 ## Live fields
 
@@ -469,7 +489,7 @@ Replace `name` with the character ID, for example `.mint.skill.ready`. You can r
 | --- | --- |
 | `.name.onfield` | Whether the character currently controls the field. |
 | `.name.hp`, `.name.hpmax`, `.name.hpratio` | Current HP, effective maximum and fraction of that maximum. |
-| `.name.energy`, `.name.energymax` | Current balance and capacity. For Shinku these refer to Defiant Spirit. |
+| `.name.energy`, `.name.energymax` | Current balance and capacity. These track Shinku's Defiant Spirit and Hotori's Timepiece. |
 | `.name.skill.ready`, `.name.burst.ready` | Cooldown, resource and mode readiness of the current tap. A hold can require additional stocks. |
 | `.name.skill.cd`, `.name.burst.cd` | Seconds until the selected variant’s cooldown or timed lock ends, including the next refill when out of stocks. Zero can still mean a resource or mode requirement is unmet. |
 | `.name.support.ready` | Support available on the next legal switch against the first living dummy. A targeted switch checks its own target. |
@@ -543,7 +563,9 @@ if .shinku.res.cycle == 100 { shinku attack; }
 
 ### Variables and operators
 
-`let` declares a mutable number. `const` fixes a number at declaration. Each block has its own scope. Assignment updates the nearest binding. Redeclaring a name in the same scope or assigning to a constant fails.
+Use `let` for a number you can reassign and `const` for a fixed value. Both evaluate the expression once. For example, `let start = .time;` saves the current timestamp. A top-level `const` before the rotation belongs to setup and cannot read live fields.
+
+Each block has its own scope. Assignment updates the nearest binding. Redeclaring a name in the same scope or assigning to a constant fails.
 
 ```nte
 let next_skill = .time;
@@ -603,7 +625,7 @@ mint char lvl=80/80 awakening=0 talent=8;
 target hp=10000000 def=1080 resist%=0.2;
 active hotori;
 
-wait_for_energy(120);
+wait_for_energy(.hotori.energymax);
 hotori burst;
 while .hotori.time_stop.active {
     hotori attack;
@@ -621,9 +643,63 @@ These complete scripts are available in Studio's Team list.
 - [Exe · Nova](../presets/studio/exe-nova.nte) chains Normals into a short hold and checks Shader Compile.
 - [Zankou · Break](../presets/studio/zankou-break.nte) waits for enhanced Soulcross and checks for a free Ultimate.
 
+## Damage formula
+
+The simulator calculates direct damage `D` separately for each hit on each target.
+
+```math
+D = B × M × C × F × R × S × Z × X
+```
+
+### Damage factors
+
+Use fractions for percentages. `Σ` means the sum of applicable values. Unused multipliers equal 1.
+
+| Symbol | Value |
+| --- | --- |
+| `B` · Base damage | `Σ(stat × coefficient) + flat damage`, unless the move supplies its own base. |
+| `ATK` | `(character base ATK + weapon base ATK) × (1 + Σatk%) + Σflat ATK`. |
+| `M` · Damage bonus | `1 + general + matching type + matching action + other bonuses − damage reductions`. For example, 20% general, 30% elemental and 40% Skill give `1.90×`. |
+| `C` · CRIT | `1` or `1 + CD`, where `CD` is the CRIT DMG bonus. See [CRIT balance](#crit-balance) for the average multiplier. |
+| `F` · Defense | `A / (A + effective DEF)` where `A = 600 + 6 × attacker level`. |
+| `effective DEF` | `max(0, def − base_def × ΣDEF reduction) × (1 − min(1, ΣDEF ignore))`. |
+| `R` · Resistance | `r = matching RES − RES reduction − RES ignore`. Use `max(0, 1 − r)` for `r ≥ 0` and `1 − r / (1 − r)` for `r < 0`. |
+| `S` · Stain | `Stain base × E` for affected Psyche and Lakshana hits. The default base is `1.2`. Stain and Hexed use `E = 1 + 0.2 × CI / (CI + 180)` with the damage dealer's live Cycle Intensity (`CI`). |
+| `Z` · Final damage | `1 + ΣFinal Damage bonuses`. |
+| `X` · Special effects | Product of independent multipliers specific to the hit. |
+
+**Mental damage** uses `F = 1` and Mental RES. **True damage** uses `D = B × X`.
+
+**[Esper Cycle](#esper-cycle) and [Break](#break)** use separate formulas. `L` is the damage source's level, `Q = 1 + CI / 600` and `BI` is Break Intensity.
+
+| Source | Damage before rounding |
+| --- | --- |
+| Blossom | `Blossom base(L) × Q × F × R`. Copied hits use their own base. |
+| Scorch tick | `Scorch base(L) × Q × stacks × C × F × R × Z` with 50% CRIT Rate and zero DEF ignore. |
+| Nova | `Nova base(L) × Q × R` using Mental RES |
+| Hexed follow-up | `HP lost to the triggering hit × (Hexed base × E − 1) × (1 + follow-up bonus)`. The default base is `1.2`. |
+| Break, per contributor | `Break base(L) × (1 + BI / 300 + Break bonus) × (original max_break_gauge / 3) × F × R × X` |
+
+**Total damage** = `Σ round(hit damage)` across all targets, including overkill. Round each hit to the nearest integer, with ties rounded up.
+
+**DPS** = `total damage / elapsed seconds` on the selected [combat clock](#combat-clocks).
+
+### CRIT balance
+
+For a given **Crit Value** (`CV = 2 × CRIT Rate + CRIT DMG` in percentage points), aim for **1:2 CRIT Rate to CRIT DMG** up to 100% CRIT Rate. Compare totals including buffs active during your strongest hits. Enter only the extra stats in `add stats`.
+
+For hits that use the character's CRIT Rate, the average multiplier is `1 + min(CR, 1) × CD`. Use fractions for CRIT Rate (`CR`) and CRIT DMG bonus (`CD`).
+
+| CRIT Rate | CRIT DMG | CV | Average damage multiplier |
+| --- | --- | --- | --- |
+| 25% | 250% | 300 | `1 + 0.25 × 2.50 = 1.625×` |
+| 75% | 150% | 300 | `1 + 0.75 × 1.50 = 2.125×` |
+
+For a hit worth 1,000 damage before the CRIT multiplier, the two builds average **1,625** and **2,125** damage. At the same 300 CV, the balanced build deals **30.77% more damage** on these hits. The gain in team DPS depends on their share of total damage.
+
 ## Grammar
 
-This EBNF describes statement structure. The tables above specify valid field names, required values and combinations. Quoted tokens are literal, brackets indicate optional parts and braces indicate repetition.
+This EBNF describes statement structure. The tables above specify valid fields and combinations. Quoted tokens are literal, brackets indicate optional parts and braces indicate repetition.
 
 ```ebnf
 script       = options { declaration | constant | technique } { statement } ;
