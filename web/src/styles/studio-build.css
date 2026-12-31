@@ -294,7 +294,7 @@
   .build-heading h2 {
     font-size: 16px;
   }
-  .build-heading button {
+  .build-heading button:not(.dialog-close) {
     padding: 6px;
   }
   .added-stats label {

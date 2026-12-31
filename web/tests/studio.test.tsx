@@ -45,6 +45,8 @@ const defaultBuildDialog = renderToStaticMarkup(
     onClose={() => {}}
   />,
 );
+assert.match(defaultBuildDialog, /class="dialog-close" aria-label="Close"[^>]*>×<\/button>/);
+assert.doesNotMatch(defaultBuildDialog, />Close<\/button>/);
 assert.match(defaultBuildDialog, /aria-pressed="true">stats<\/button>/);
 assert.match(defaultBuildDialog, /aria-pressed="false">modifiers<\/button>/);
 assert.match(defaultBuildDialog, /<div inert=""><div class="modifier-fields">/);

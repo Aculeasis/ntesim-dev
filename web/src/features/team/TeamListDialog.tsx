@@ -38,7 +38,13 @@ export function TeamListDialog({
   const entries = filterTeams(TEAM_CATALOG.entries, filters);
   const counts = teamCharacterCounts(entries);
   return (
-    <Dialog id="team-list-dialog" title={tr('Team list')} onClose={onClose} customHeading>
+    <Dialog
+      id="team-list-dialog"
+      title={tr('Team list')}
+      onClose={onClose}
+      customHeading
+      accessibleTitle
+    >
       <div
         className="team-list-content"
         onKeyDown={(event) => {
@@ -51,7 +57,6 @@ export function TeamListDialog({
         }}
       >
         <header className="team-list-header">
-          <h2 id="team-list-dialog-title">{tr('Team list')}</h2>
           <input
             type="search"
             aria-label={tr('Search characters')}

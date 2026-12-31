@@ -93,6 +93,8 @@ try {
     const markup = renderToStaticMarkup(
       createElement(SettingsDialog, { options, onApply() {}, onClose() {} }),
     );
+    assert.match(markup, /class="dialog-close" aria-label="Close"[^>]*>×<\/button>/);
+    assert.doesNotMatch(markup, />Close<\/button>/);
     assert.match(markup, /burst\[after=300ms\]/);
     assert.match(markup, /Puka Boot Camp/);
     assert.match(markup, new RegExp(`value="${options.strict ?? true}" selected=""`));

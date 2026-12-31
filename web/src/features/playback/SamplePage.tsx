@@ -47,7 +47,7 @@ export function SamplePage({
     [error, setError] = useState('');
   const { request, report } = execution;
   const playback = usePlayback(request, report, visible);
-  const [compact, setCompact] = useState(true);
+  const [compact, setCompact] = useState(false);
   const [focused, setFocused] = useState(false);
   const [calculations, setCalculations] = useState<ReturnType<typeof verifyDamageInspection>>();
   const [calculationError, setCalculationError] = useState('');

@@ -928,6 +928,9 @@ async function checkDraftWorkflow(page, root) {
     .getByText("Full", { exact: true })
     .click();
   const grouped = page.locator(".action-marker[aria-haspopup]");
+  assert.equal(await page.getByLabel("Group dense actions").isChecked(), false);
+  assert.equal(await grouped.count(), 0);
+  await page.getByLabel("Group dense actions").check();
   await grouped.first().click();
   const popup = page.locator(".action-options");
   assert.equal(await page.locator("dialog:modal").count(), 0);

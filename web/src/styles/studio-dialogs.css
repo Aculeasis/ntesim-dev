@@ -41,7 +41,7 @@ dialog::backdrop {
   margin: 0 auto 0 0;
 }
 
-.dialog-heading button {
+.dialog-heading button:not(.dialog-close) {
   padding: 6px 12px;
 }
 
@@ -74,7 +74,6 @@ dialog input[type='search'] {
 }
 
 .search-dialog-header:has(.filter-toggle) {
-  gap: 8px;
   margin-bottom: 4px;
 }
 

@@ -8,6 +8,7 @@ import {
 } from '../src/domain/team-list';
 import { CATALOG } from '../src/domain/catalog';
 import { TeamListRow } from '../src/features/team/TeamListRow';
+import { TeamListDialog } from '../src/features/team/TeamListDialog';
 import { RosterPicker } from '../src/features/team/RosterPicker';
 import { SCRIPT_PRESETS } from '../src/domain/presets';
 import { nameTag } from '../src/domain/script-name';
@@ -59,6 +60,18 @@ assert.deepEqual(
 const mint = entries.find((e) => e.id === 'mint-blossom')!;
 const partial = { ...mint, actors: [mint.actors[0]] };
 const noop = () => {};
+const dialog = renderToStaticMarkup(
+  <TeamListDialog
+    filters={emptyTeamFilters}
+    onFilters={noop}
+    onSelect={noop}
+    onClose={noop}
+    busy={false}
+  />,
+);
+assert.match(dialog, /<dialog[^>]*aria-label="Team list"/);
+assert.doesNotMatch(dialog, /aria-labelledby=|<h2|>Team list</);
+assert.match(dialog, /aria-label="Search characters"/);
 const row = renderToStaticMarkup(
   <TeamListRow entry={partial} busy={false} onSelect={noop} onCopy={noop} />,
 );

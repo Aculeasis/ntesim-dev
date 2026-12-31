@@ -399,7 +399,7 @@ Replay SHALL show both elapsed times and endpoints with an initially absolute ax
 
 ### Requirement: Focused Replay inspection
 
-Replay SHALL support zoom, interval selection, action labels and filters including hiding normal attacks, and exact inspection of densely packed actions in lanes bounded by default.
+Replay SHALL support zoom, interval selection, action labels and filters including hiding normal attacks, and exact inspection of densely packed actions.
 
 #### Scenario: Debug a long rotation
 - **WHEN** the user examines an interval, filters actions and selects an event

@@ -111,7 +111,9 @@ export function BuildDialog({
           {tr('Go to line') + ' '}
           {a.loc.line}
         </button>
-        <button onClick={onClose}>{tr('Close')}</button>
+        <button type="button" className="dialog-close" aria-label={tr('Close')} onClick={onClose}>
+          ×
+        </button>
       </div>
       <div className="build-tabs">
         <button

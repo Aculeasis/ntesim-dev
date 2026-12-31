@@ -56,7 +56,9 @@ export function Dialog({
       {!customHeading && (
         <div className="dialog-heading">
           <h2 id={id + '-title'}>{title}</h2>
-          <button onClick={onClose}>{tr('Close')}</button>
+          <button type="button" className="dialog-close" aria-label={tr('Close')} onClick={onClose}>
+            ×
+          </button>
         </div>
       )}
       {children}
