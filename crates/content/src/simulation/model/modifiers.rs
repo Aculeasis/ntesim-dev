@@ -61,6 +61,9 @@ impl CombatModifiers {
     }
 
     pub(crate) fn penetration(&self, channel: &str) -> Result<ExactFraction, String> {
+        if self.channel_penetration.is_empty() {
+            return ExactFraction::from_ratio(self.resistance_penetration);
+        }
         let channel = channel
             .strip_prefix("ECharacterElementType::CHARACTER_ELEMENT_TYPE_")
             .unwrap_or(channel);
@@ -76,7 +79,14 @@ impl CombatModifiers {
         &self,
         packet: &crate::simulation::metadata::PacketMetadata,
     ) -> Result<ExactFraction, String> {
-        if !packet.damage_kind.uses_standard_modifiers() {
+        // Requests validate every ratio before execution. The usual build has
+        // no authored packet bonuses, so it need not classify each live hit.
+        if !packet.damage_kind.uses_standard_modifiers()
+            || (self.attack_damage_bonus.numerator == 0
+                && self.skill_damage_bonus.numerator == 0
+                && self.burst_damage_bonus.numerator == 0
+                && self.summon_damage_bonus.numerator == 0)
+        {
             return Ok(ExactFraction::default());
         }
         let categories = packet.damage_categories();
@@ -92,7 +102,7 @@ impl CombatModifiers {
                 self.summon_damage_bonus,
             ),
         ] {
-            if eligible {
+            if eligible && value.numerator != 0 {
                 bonus = bonus.add(ExactFraction::from_ratio(value)?)?;
             }
         }

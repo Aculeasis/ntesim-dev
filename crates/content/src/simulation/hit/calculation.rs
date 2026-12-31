@@ -102,10 +102,28 @@ type DamageBonuses = (ExactFraction, ExactFraction, ExactFraction);
 
 type DamageEntry = (ExactDirectDamageRequest, ExactDirectDamageBreakdown);
 
+const DAMAGE_CACHE_SLOTS: usize = 128;
+const EMPTY_DAMAGE_SLOT: u8 = u8::MAX;
+
+#[derive(Debug)]
+struct DamageCache {
+    indices: [u8; DAMAGE_CACHE_SLOTS],
+    entries: Vec<DamageEntry>,
+}
+
+impl Default for DamageCache {
+    fn default() -> Self {
+        Self {
+            indices: [EMPTY_DAMAGE_SLOT; DAMAGE_CACHE_SLOTS],
+            entries: Vec::new(),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub(crate) struct PreparedDamageBonuses {
     bonuses: [Result<DamageBonuses, String>; 14],
-    damage: std::sync::Mutex<Vec<Option<DamageEntry>>>,
+    damage: std::sync::Mutex<DamageCache>,
 }
 
 impl PreparedDamageBonuses {
@@ -134,13 +152,9 @@ impl PreparedDamageBonuses {
         inputs: &ExactDirectDamageRequest,
     ) -> Result<ExactDirectDamageBreakdown, String> {
         use std::hash::BuildHasher;
-        const SLOTS: usize = 128;
-        let Ok(mut slots) = self.damage.try_lock() else {
+        let Ok(mut cache) = self.damage.try_lock() else {
             return evaluate_direct_damage(inputs);
         };
-        if slots.is_empty() {
-            slots.resize(SLOTS, None);
-        }
         let hash = ntesim_core::fast_hash::FxBuildHasher.hash_one((
             inputs.stat.numerator as u64,
             inputs.ratio.numerator as u64,
@@ -148,14 +162,27 @@ impl PreparedDamageBonuses {
             inputs.crit_bonus.numerator as u64,
             inputs.resistance_reduction.numerator as u64,
         ));
-        let slot = &mut slots[hash as usize % SLOTS];
-        if let Some((key, value)) = slot
+        let slot = hash as usize % DAMAGE_CACHE_SLOTS;
+        let index = cache.indices[slot];
+        if let Some((key, value)) = cache.entries.get(usize::from(index))
             && key == inputs
         {
             return Ok(*value);
         }
         let result = evaluate_direct_damage(inputs)?;
-        *slot = Some((*inputs, result));
+        if index == EMPTY_DAMAGE_SLOT {
+            let index = cache.entries.len();
+            // Most actors use only a small fraction of the direct-mapped
+            // slots. Keep the same replacement policy without allocating
+            // a full request and breakdown for every empty slot.
+            if index == cache.entries.capacity() {
+                cache.entries.reserve_exact(4);
+            }
+            cache.entries.push((*inputs, result));
+            cache.indices[slot] = index as u8;
+        } else {
+            cache.entries[usize::from(index)] = (*inputs, result);
+        }
         Ok(result)
     }
 
@@ -334,7 +361,7 @@ pub(super) fn evaluate(
         .static_stats
         .combat_modifiers
         .damage_bonus(&metadata.packet)?;
-    modifiers = modifiers.add_damage(authored_bonus)?;
+    modifiers.damage_bonus = modifiers.damage_bonus.add(authored_bonus)?;
     if mental {
         modifiers = modifiers.add_damage(buff_stat("mental_damage_bonus")?)?;
     }
@@ -615,6 +642,21 @@ fn cached_damage_checks_the_entire_request_even_with_the_same_slot() {
         inputs.target_defense = ExactFraction::new(defense, 1).unwrap();
         assert_eq!(prepared.evaluate(&inputs), evaluate_direct_damage(&inputs));
     }
+    {
+        let cache = prepared.damage.lock().unwrap();
+        assert_eq!(cache.entries.len(), 1);
+        assert_eq!(cache.entries.capacity(), 4);
+    }
     inputs.ratio.denominator = 0;
     assert!(prepared.evaluate(&inputs).is_err());
+    assert_eq!(prepared.damage.lock().unwrap().entries.len(), 1);
+    inputs.ratio.denominator = 1;
+    // Fill and replace every slot, including the largest valid entry index.
+    for stat in 1..=2048 {
+        inputs.stat = ExactFraction::new(stat, 1).unwrap();
+        assert_eq!(prepared.evaluate(&inputs), evaluate_direct_damage(&inputs));
+    }
+    let cache = prepared.damage.lock().unwrap();
+    assert_eq!(cache.entries.len(), DAMAGE_CACHE_SLOTS);
+    assert_eq!(cache.entries.capacity(), DAMAGE_CACHE_SLOTS);
 }

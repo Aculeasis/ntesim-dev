@@ -18,6 +18,26 @@ fn authored_damage_categories_use_packets_not_producing_actions() {
         .insert(crate::characters::packet_semantics::SUMMON_DAMAGE_TAG.into());
     assert!(packet.damage_categories().attack);
     assert!(!packet.damage_categories().skill);
+    for modifiers in [
+        crate::simulation::CombatModifiers::default(),
+        crate::simulation::CombatModifiers {
+            resistance_penetration: crate::formula::Ratio::one(),
+            ..Default::default()
+        },
+    ] {
+        assert_eq!(
+            modifiers.damage_bonus(packet).unwrap(),
+            ExactFraction::default()
+        );
+    }
+    let summon_only = crate::simulation::CombatModifiers {
+        summon_damage_bonus: crate::formula::Ratio::one(),
+        ..Default::default()
+    };
+    assert_eq!(
+        summon_only.damage_bonus(packet).unwrap(),
+        ExactFraction::new(1, 1).unwrap()
+    );
     let modifiers = crate::simulation::CombatModifiers {
         attack_damage_bonus: crate::formula::Ratio {
             numerator: 2,

@@ -2,6 +2,25 @@ use super::*;
 use crate::simulation::tests::support::run_completed;
 
 #[test]
+fn neutral_authored_modifiers_preserve_damage_for_noncanonical_zero_ratios() {
+    let mut req = research_request();
+    let baseline = run_completed(&req);
+    let zero = Ratio {
+        numerator: 0,
+        denominator: 7,
+    };
+    req.actors[0].static_stats.combat_modifiers = CombatModifiers {
+        attack_damage_bonus: zero,
+        skill_damage_bonus: zero,
+        burst_damage_bonus: zero,
+        summon_damage_bonus: zero,
+        resistance_penetration: zero,
+        channel_penetration: BTreeMap::new(),
+    };
+    assert_eq!(run_completed(&req), baseline);
+}
+
+#[test]
 fn authored_packet_bonuses_add_to_the_matching_damage_zone_only() {
     let mut req = research_request();
     req.stochastic_crit = None;

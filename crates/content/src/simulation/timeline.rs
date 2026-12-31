@@ -22,6 +22,7 @@ fn stamina_state(stamina: &super::CombatStaminaReport) -> GameStaminaState {
 struct PreviousInspection {
     stats: Option<GameCombatInspection>,
     counters: Vec<ExactFraction>,
+    effects: Vec<std::sync::Arc<super::GameEffectObservation>>,
 }
 
 #[derive(Default)]
@@ -218,6 +219,12 @@ impl Recorder {
                 self.previous_inspection.push(PreviousInspection::default());
             }
             let previous = &mut self.previous_inspection[slot];
+            let effects_changed = crate::runtime_api::inspection::EffectInspection::update(
+                state,
+                request,
+                slot,
+                &mut previous.effects,
+            )?;
             let counters = &mut previous.counters;
             for (index, &name) in names.iter().enumerate() {
                 let current = actor.character.inspection_counter(
@@ -262,16 +269,15 @@ impl Recorder {
                     .then(|| ExactFraction::from_ratio(actor.charge_multiplier))
                     .transpose()?,
                 counters: BTreeMap::new(),
-                effects: crate::runtime_api::inspection::EffectInspection::collect(
-                    state, request, slot,
-                )?,
+                effects: Vec::new(),
             };
             // Only materialize the string-valued map for an emitted replacement.
-            if !counters_changed && previous.stats.as_ref() == Some(&next) {
+            if !counters_changed && !effects_changed && previous.stats.as_ref() == Some(&next) {
                 continue;
             }
             previous.stats = Some(next.clone());
             let mut next = next;
+            next.effects.clone_from(&previous.effects);
             for (&name, &value) in names.iter().zip(counters.iter()) {
                 let exact = ExactFraction::new(value.numerator, value.denominator)?;
                 next.counters.insert(

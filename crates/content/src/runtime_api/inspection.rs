@@ -5,31 +5,43 @@ use crate::simulation::{
 };
 use ntesim_core::buffs::dispatch::{ActiveBuffInstance, BuffRecipient};
 use ntesim_core::kernel::timing::ClockDomain;
+use std::sync::Arc;
 
 pub(crate) struct EffectInspection<'a> {
     pub(crate) state: &'a GameSimulatorState,
     pub(crate) config: &'a GameActorConfig,
     pub(crate) actor: &'a ActorRuntime,
     pub(crate) slot: usize,
-    pub(crate) effects: Vec<GameEffectObservation>,
+    effects: &'a mut Vec<Arc<GameEffectObservation>>,
+    cursor: usize,
+    changed: bool,
 }
 
 impl<'a> EffectInspection<'a> {
-    pub(crate) fn collect(
+    pub(crate) fn update(
         state: &'a GameSimulatorState,
         request: &'a GameScenarioRequest,
         slot: usize,
-    ) -> Result<Vec<GameEffectObservation>, String> {
+        effects: &'a mut Vec<Arc<GameEffectObservation>>,
+    ) -> Result<bool, String> {
         let mut ctx = Self {
             state,
             config: &request.actors[slot],
             actor: &state.actors[slot],
             slot,
-            effects: Vec::new(),
+            effects,
+            cursor: 0,
+            changed: false,
         };
         crate::characters::inspection::observe(&mut ctx)?;
         crate::gear::source_stats::observe_effects(&mut ctx)?;
-        Ok(ctx.effects)
+        Ok(ctx.finish())
+    }
+
+    fn finish(mut self) -> bool {
+        self.changed |= self.cursor != self.effects.len();
+        self.effects.truncate(self.cursor);
+        self.changed
     }
 
     pub(crate) fn critical(&self) -> super::CriticalContext<'_> {
@@ -66,16 +78,23 @@ impl<'a> EffectInspection<'a> {
         modifiers: &[(&str, ExactFraction)],
         deadline: Option<(ClockDomain, u64)>,
     ) -> Result<(), String> {
+        self.record(id, recipient, modifiers, deadline, None, None)
+    }
+
+    fn record(
+        &mut self,
+        id: &str,
+        recipient: BuffRecipient,
+        modifiers: &[(&str, ExactFraction)],
+        deadline: Option<(ClockDomain, u64)>,
+        buff_instance_id: Option<u64>,
+        condition: Option<crate::simulation::GameEffectCondition>,
+    ) -> Result<(), String> {
         let now = self.state.current_time_us;
         if deadline.is_some_and(|(_, until)| until <= now) {
             return Ok(());
         }
-        let modifiers = modifiers
-            .iter()
-            .filter(|(_, value)| !value.is_zero())
-            .map(|(key, value)| ((*key).to_owned(), *value))
-            .collect::<std::collections::BTreeMap<_, _>>();
-        if modifiers.is_empty() {
+        if modifiers.iter().all(|(_, value)| value.is_zero()) {
             return Ok(());
         }
         let (clock_basis, expires_at_us) = match deadline {
@@ -96,15 +115,49 @@ impl<'a> EffectInspection<'a> {
             }
             None => (ClockDomain::World, None),
         };
-        self.effects.push(GameEffectObservation {
+        let index = self.cursor;
+        self.cursor += 1;
+        if self.effects.get(index).is_some_and(|previous| {
+            previous.id == id
+                && previous.recipient == recipient
+                && previous.clock_basis == clock_basis
+                && previous.expires_at_us == expires_at_us
+                && previous.buff_instance_id == buff_instance_id
+                && previous.condition == condition
+                && modifiers
+                    .iter()
+                    .filter(|(_, value)| !value.is_zero())
+                    .all(|(key, value)| previous.modifiers.get(*key) == Some(value))
+                && previous.modifiers.keys().all(|key| {
+                    modifiers
+                        .iter()
+                        .any(|(name, value)| *name == key && !value.is_zero())
+                })
+        }) {
+            return Ok(());
+        }
+        // Emitted frames share immutable rows until their full context changes.
+        // Serde keeps the same object-valued wire representation.
+        let next = Arc::new(GameEffectObservation {
             id: id.into(),
             recipient,
-            modifiers,
+            modifiers: modifiers
+                .iter()
+                .filter(|(_, value)| !value.is_zero())
+                .map(|(key, value)| ((*key).to_owned(), *value))
+                .collect(),
             clock_basis,
             expires_at_us,
-            buff_instance_id: None,
-            condition: None,
+            buff_instance_id,
+            condition,
         });
+        if let Some(previous) = self.effects.get_mut(index) {
+            *previous = next;
+        } else {
+            self.effects.reserve_exact(1);
+            self.effects.push(next);
+        }
+        self.changed = true;
         Ok(())
     }
 
@@ -114,12 +167,128 @@ impl<'a> EffectInspection<'a> {
         modifiers: &[(&str, ExactFraction)],
         condition: Option<crate::simulation::GameEffectCondition>,
     ) -> Result<(), String> {
-        let before = self.effects.len();
-        self.add(&buff.id, buff.recipient.clone(), modifiers, None)?;
-        if let Some(effect) = self.effects.get_mut(before) {
-            effect.buff_instance_id = Some(buff.instance_id);
-            effect.condition = condition;
-        }
-        Ok(())
+        self.record(
+            &buff.id,
+            buff.recipient.clone(),
+            modifiers,
+            None,
+            Some(buff.instance_id),
+            condition,
+        )
     }
+}
+
+#[test]
+fn cached_effect_observations_reuse_rows_and_track_full_context_and_removal() {
+    use crate::simulation::GameEffectCondition;
+    let request = crate::simulation::tests::research_request();
+    let state = GameSimulatorState::new(&request);
+    let observe = |effects: &mut Vec<Arc<GameEffectObservation>>,
+                   recipient,
+                   modifiers: &[(&str, ExactFraction)],
+                   deadline,
+                   instance,
+                   condition| {
+        let mut ctx = EffectInspection {
+            state: &state,
+            config: &request.actors[0],
+            actor: &state.actors[0],
+            slot: 0,
+            effects,
+            cursor: 0,
+            changed: false,
+        };
+        ctx.record(
+            "effect", recipient, modifiers, deadline, instance, condition,
+        )
+        .unwrap();
+        ctx.finish()
+    };
+    let one = ExactFraction::new(1, 1).unwrap();
+    let two = ExactFraction::new(2, 1).unwrap();
+    let zero = ExactFraction::default();
+    let mut effects = Vec::new();
+    for (recipient, modifiers, deadline, instance, condition) in [
+        (
+            BuffRecipient::SelfActor,
+            vec![("atk_percent", one), ("damage_bonus", two)],
+            None,
+            None,
+            None,
+        ),
+        (
+            BuffRecipient::TeamAll,
+            vec![("atk_percent", one), ("damage_bonus", two)],
+            None,
+            None,
+            None,
+        ),
+        (
+            BuffRecipient::TeamAll,
+            vec![("damage_bonus", two)],
+            None,
+            None,
+            None,
+        ),
+        (
+            BuffRecipient::TeamAll,
+            vec![("damage_bonus", one)],
+            Some((ClockDomain::World, 100)),
+            None,
+            None,
+        ),
+        (
+            BuffRecipient::TeamAll,
+            vec![("damage_bonus", one)],
+            Some((ClockDomain::ObjectLifetime, 200)),
+            Some(7),
+            None,
+        ),
+        (
+            BuffRecipient::TeamAll,
+            vec![("damage_bonus", one)],
+            Some((ClockDomain::ObjectLifetime, 200)),
+            Some(7),
+            Some(GameEffectCondition::WarrantOwner),
+        ),
+    ] {
+        assert!(observe(
+            &mut effects,
+            recipient.clone(),
+            &modifiers,
+            deadline,
+            instance,
+            condition,
+        ));
+        let expected = effects.clone();
+        let id = effects[0].id.as_ptr();
+        assert!(!observe(
+            &mut effects,
+            recipient,
+            &modifiers,
+            deadline,
+            instance,
+            condition,
+        ));
+        assert_eq!(effects, expected);
+        assert_eq!(effects[0].id.as_ptr(), id);
+    }
+    assert!(observe(
+        &mut effects,
+        BuffRecipient::SelfActor,
+        &[("damage_bonus", zero)],
+        None,
+        None,
+        None,
+    ));
+    assert!(effects.is_empty());
+    assert!(!observe(
+        &mut effects,
+        BuffRecipient::SelfActor,
+        &[("damage_bonus", one)],
+        Some((ClockDomain::World, state.current_time_us)),
+        None,
+        None,
+    ));
+    assert!(effects.is_empty());
 }

@@ -468,7 +468,7 @@ pub struct GameCombatInspection {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub counters: BTreeMap<String, ntesim_core::kernel::state::WideFraction>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub effects: Vec<GameEffectObservation>,
+    pub effects: Vec<std::sync::Arc<GameEffectObservation>>,
 }
 
 /// `Initial` contains a complete actor/target/buff snapshot. `Final` uses the report summaries.
