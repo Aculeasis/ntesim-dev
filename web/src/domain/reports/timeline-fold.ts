@@ -3,6 +3,7 @@ import type {
   ActorStateDelta,
   BuffCatalogEntry,
   BuffTimelineDiff,
+  EffectObservation,
 } from '../contracts/timeline';
 import type { ActorState, ScenarioReport } from '../contracts/report';
 import { exactFraction } from './validation-support';
@@ -184,6 +185,35 @@ function validRecipient(recipient: BuffCatalogEntry['recipient'], actors: number
       );
     default:
       return false;
+  }
+}
+
+export function validateInspectionEffects(
+  effects: EffectObservation[],
+  nActors: number,
+  nTargets: number,
+) {
+  if (!Array.isArray(effects)) throw new Error('Invalid combat inspection effects.');
+  for (const effect of effects) {
+    if (
+      !effect ||
+      typeof effect.id !== 'string' ||
+      !effect.id ||
+      !validRecipient(effect.recipient, nActors, nTargets) ||
+      !['world', 'object_lifetime'].includes(effect.clock_basis?.kind) ||
+      !isRecord(effect.modifiers) ||
+      !Object.keys(effect.modifiers).length ||
+      ![null, 'warrant_owner', 'warrant_single', 'bit_game_front'].includes(effect.condition)
+    )
+      throw new Error('Invalid combat inspection effect.');
+    for (const [key, value] of Object.entries(effect.modifiers)) {
+      if (!key) throw new Error('Invalid combat inspection effect modifier.');
+      exactFraction(value);
+    }
+    if (effect.expires_at_us !== null)
+      assertTimelineInt(effect.expires_at_us, 'inspection effect deadline');
+    if (effect.buff_instance_id !== null)
+      assertTimelineInt(effect.buff_instance_id, 'inspection effect buff instance', 1);
   }
 }
 

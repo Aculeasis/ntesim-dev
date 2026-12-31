@@ -105,6 +105,12 @@ pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFract
     }
 }
 
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    super::burst::observe_effects(ctx)
+}
+
 impl crate::characters::OwnerState for State {
     fn cinematic_clock(&self) -> Option<&ntesim_core::kernel::timing::HitlagTracker> {
         Some(&self.clock.as_ref()?.lag)

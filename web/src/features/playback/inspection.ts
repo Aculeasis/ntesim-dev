@@ -1,12 +1,16 @@
 import { fixed, tr } from '../../domain/locale';
 import { format } from '../../components/ui/format';
-import { elementLabels } from '../../domain/elements';
+import { elementLabels, resistanceChannels } from '../../domain/elements';
 import { buffAt } from '../../domain/reports/timeline-fold';
 import { display } from '../../domain/localization';
 import { resourceLabel } from '../../domain/reports/resource-label';
 import { resolveAbilityTitle } from '../../domain/reports/source-label';
 import type { ActorShieldState, ActorState } from '../../domain/contracts/report';
-import type { BuffCatalogEntry } from '../../domain/contracts/timeline';
+import type {
+  BuffCatalogEntry,
+  BuffRecipient,
+  EffectObservation,
+} from '../../domain/contracts/timeline';
 import { fraction, RATIONAL_PATTERN } from '../../domain/reports/statistics';
 import type { Playback } from './usePlayback';
 
@@ -73,6 +77,15 @@ export function resources(
 
 export type Snapshot = Playback['state']['snapshot'];
 function modifierName(key: string) {
+  const names: Record<string, string> = {
+    atk_percent: 'Base ATK',
+    crit_rate_bonus: 'CRIT Rate',
+    crit_damage_bonus: 'CRIT DMG',
+    damage_bonus: 'DMG Bonus',
+    defense_ignore: 'DEF ignore',
+    resistance_ignore: 'RES ignore',
+  };
+  if (names[key]) return tr(names[key]);
   const match =
     /^(damage_bonus|resistance_reduction):(?:ECharacterElementType::CHARACTER_ELEMENT_TYPE_)?([A-Z]+)$/.exec(
       key,
@@ -84,27 +97,79 @@ function modifierName(key: string) {
   );
 }
 
+function bonusDescription(modifiers: Record<string, string>, stacks = 1) {
+  // Short and qualified aliases describe the same channel, not two bonuses.
+  const entries = Object.entries(modifiers).map(
+    ([key, ratio]) =>
+      [
+        key.replace('ECharacterElementType::CHARACTER_ELEMENT_TYPE_', ''),
+        fraction(ratio) * stacks,
+      ] as const,
+  );
+  const channels = ['PHYSICAL', ...resistanceChannels.map(([key]) => key)];
+  const all = entries.find(([key]) => key === 'resistance_reduction:PHYSICAL')?.[1];
+  const allRes =
+    all !== undefined &&
+    channels.every((channel) => {
+      const values = entries.filter(([key]) => key === 'resistance_reduction:' + channel);
+      return values.length > 0 && values.every(([, value]) => value === all);
+    });
+  const bonuses = new Set<string>();
+  if (allRes) bonuses.add(tr('All RES reduction') + ' ' + format(all * 100, 2) + '%');
+  for (const [key, total] of entries) {
+    if (allRes && channels.some((channel) => key === 'resistance_reduction:' + channel)) continue;
+    const flat = /(_add|_flat|_intensity)$/.test(key);
+    const value = flat ? format(total, 2) : format(total * 100, 2) + '%';
+    bonuses.add(modifierName(key) + ' ' + value);
+  }
+  return [...bonuses].join(' · ');
+}
+
+const effectConditions: Record<NonNullable<EffectObservation['condition']>, string> = {
+  warrant_owner: 'Owner only, against this target',
+  warrant_single: 'Owner only, against this target; A5 active with one owned Warrant',
+  bit_game_front: 'While the on-field Psyche bonus is active',
+};
+
+function observedEffectName(id: string) {
+  if (id === 'baicang.etd4') return tr('Baicang ETD-4 passive');
+  if (id === 'devils_blood_curse.4_piece') return tr("Devil's Blood: Curse · 4-piece");
+  return readable(id);
+}
+
 export function effects(model: Playback['model'], state: Snapshot, slot: number, target: boolean) {
   let expired = false;
+  const applies = (r: BuffRecipient, owner: number) =>
+    r.type === 'specific_target'
+      ? target && String(r.target) === String(slot)
+      : !target &&
+        (r.type === 'team_all' ||
+          (r.type === 'specific_actor'
+            ? r.target
+            : r.type === 'active_actor'
+              ? state.active
+              : owner) === slot);
+  const observations = state.native.inspection.flatMap((entry) =>
+    (entry.effects ?? []).map((effect, index) => ({ effect, owner: entry.slot, index })),
+  );
+  const supplements = new Map(
+    observations
+      .filter(({ effect }) => effect.buff_instance_id !== null)
+      .map(({ effect }) => [effect.buff_instance_id!, effect]),
+  );
   const recorded: (Countdown & {
     modifiers: BuffCatalogEntry['stat_modifiers'];
     stacks: number;
   })[] = [];
-  const active = state.native.buffs.flatMap((ref) => {
+  const active: {
+    id: number | string;
+    label: string;
+    bonuses: string;
+    remainingUs: number | null;
+  }[] = state.native.buffs.flatMap((ref) => {
     const def = model.report.buff_catalog![ref.buff_def_id];
-    const r = def.recipient;
-    const applies =
-      r.type === 'specific_target'
-        ? target && String(r.target) === String(slot)
-        : !target &&
-          (r.type === 'team_all' ||
-            (r.type === 'specific_actor'
-              ? r.target
-              : r.type === 'active_actor'
-                ? state.active
-                : def.owner_actor) === slot);
     if (
-      !applies ||
+      !applies(def.recipient, def.owner_actor) ||
       (def.source_lifetime === 'while_alive' && !state.native.actors[def.owner_actor].hp)
     )
       return [];
@@ -124,23 +189,47 @@ export function effects(model: Playback['model'], state: Snapshot, slot: number,
     const label = name.toLowerCase().startsWith(actor.toLowerCase() + ' ')
       ? name
       : actor + ' · ' + name;
-    // Some effects record both the short and fully qualified element key.
-    const bonuses = new Set<string>();
-    for (const [key, ratio] of Object.entries(def.stat_modifiers)) {
-      const flat = /(_add|_flat|_intensity)$/.test(key);
-      const total = fraction(ratio) * current.stacks;
-      const value = flat ? format(total, 2) : format(total * 100, 2) + '%';
-      bonuses.add(modifierName(key) + ' ' + value);
-    }
+    const extra = supplements.get(ref.instance_id);
+    const bonuses = [
+      bonusDescription(def.stat_modifiers, current.stacks),
+      extra && bonusDescription(extra.modifiers, current.stacks / ref.stacks),
+      extra?.condition && tr(effectConditions[extra.condition]),
+    ]
+      .filter(Boolean)
+      .join(' · ');
     return [
       {
         id: ref.instance_id,
         label: label + (current.stacks > 1 ? ' ×' + current.stacks : ''),
-        bonuses: [...bonuses].join(' · '),
+        bonuses,
         remainingUs: left,
       },
     ];
   });
+  for (const { effect, owner, index } of observations) {
+    if (effect.buff_instance_id !== null || !applies(effect.recipient, owner)) continue;
+    const left =
+      effect.expires_at_us === null
+        ? null
+        : effect.expires_at_us - model.clocks.elapsedAt(effect.clock_basis, state.time);
+    if (left !== null && left <= 0) {
+      expired = true;
+      continue;
+    }
+    const actor = display.actor(owner, state.native.actors);
+    const name = observedEffectName(effect.id);
+    active.push({
+      id: `observed:${owner}:${index}`,
+      label: name.toLowerCase().startsWith(actor.toLowerCase() + ' ') ? name : actor + ' · ' + name,
+      bonuses: [
+        bonusDescription(effect.modifiers),
+        effect.condition && tr(effectConditions[effect.condition]),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      remainingUs: left,
+    });
+  }
   recorded.sort(byExpiry);
   function parts(key: string, scale = 1) {
     const values: number[] = [];

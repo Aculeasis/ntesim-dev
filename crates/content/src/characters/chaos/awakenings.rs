@@ -51,3 +51,46 @@ pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFract
         ExactFraction::new(0, 1)
     }
 }
+
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    if !ctx
+        .state
+        .buffs
+        .instances()
+        .iter()
+        .any(|buff| buff.owner_actor == ctx.slot && buff.id == "chaos.warrant")
+    {
+        return Ok(());
+    }
+    let single =
+        crate::simulation::state::owned_status_ids(&ctx.state.buffs, &ctx.state.targets, ctx.slot)
+            .filter(|&id| id == "chaos.warrant")
+            .count()
+            == 1;
+    let a5 = ctx.config.awakening.has_effect(5) && single;
+    let mut damage = super::parameters::warrant_bonus(ctx.config)?;
+    if a5 {
+        damage = damage.add(PARAMETERS.a5_single_target_damage_bonus)?;
+    }
+    let ignore = if ctx.config.awakening.has_effect(2) {
+        PARAMETERS.a2_defense_ignore
+    } else {
+        ExactFraction::new(0, 1)?
+    };
+    for buff in ctx.state.buffs.instances() {
+        if buff.owner_actor == ctx.slot && buff.id == "chaos.warrant" {
+            ctx.supplement(
+                buff,
+                &[("damage_bonus", damage), ("defense_ignore", ignore)],
+                Some(if a5 {
+                    crate::simulation::GameEffectCondition::WarrantSingle
+                } else {
+                    crate::simulation::GameEffectCondition::WarrantOwner
+                }),
+            )?;
+        }
+    }
+    Ok(())
+}

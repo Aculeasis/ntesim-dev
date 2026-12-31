@@ -49,3 +49,15 @@ pub(crate) fn recipient_modifiers(
     }
     Ok(())
 }
+
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    let value = ctx.team_modifiers()?;
+    ctx.add(
+        "blackbird.r6",
+        ntesim_core::buffs::dispatch::BuffRecipient::TeamAll,
+        &[("crit_damage_bonus", value.crit_damage_bonus)],
+        None,
+    )
+}

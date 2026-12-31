@@ -24,6 +24,20 @@ pub(crate) const SOURCE: &str = "weapon:fork_Rose";
 pub(crate) const ICD_US: u64 = 300_000;
 pub(crate) const MAX_THORN_STACKS: u32 = 10;
 
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+    per_stack: crate::formula::Ratio,
+) -> Result<(), String> {
+    for buff in ctx.state.buffs.instances() {
+        if buff.owner_actor == ctx.slot && buff.id == THORN_BUFF_ID && buff.source == SOURCE {
+            let total = ExactFraction::from_ratio(per_stack)?
+                .mul(ExactFraction::new(buff.stacks.into(), 1)?)?;
+            ctx.supplement(buff, &[("crit_damage_bonus", total)], None)?;
+        }
+    }
+    Ok(())
+}
+
 fn buff_active(buffs: &BuffManager, actor_index: usize, buff_id: &str, now_us: u64) -> bool {
     buffs.instances().iter().any(|buff| {
         buff.id == buff_id

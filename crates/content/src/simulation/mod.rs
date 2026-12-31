@@ -48,8 +48,8 @@ mod timeline;
 mod trace;
 pub use model::{
     ActiveBuffRef, BuffTimelineDiff, GameActorStateDelta, GameBuffCatalogEntry, GameCyclePool,
-    GameHealingReceipt, GameStaminaState, GameStateBoundary, GameStateFrame, GameTimerDefinition,
-    GameTimerRef,
+    GameEffectCondition, GameEffectObservation, GameHealingReceipt, GameStaminaState,
+    GameStateBoundary, GameStateFrame, GameTimerDefinition, GameTimerRef,
 };
 pub(crate) use talents::project as project_talent_inputs;
 pub(crate) use talents::{configured_abilities, qte_coordinate};

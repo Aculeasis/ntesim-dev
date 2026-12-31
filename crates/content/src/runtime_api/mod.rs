@@ -1,6 +1,7 @@
 mod actions;
 mod context;
 mod control;
+pub(crate) mod inspection;
 mod modifiers;
 mod owned_action;
 pub(crate) mod source_stats;

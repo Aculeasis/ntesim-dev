@@ -49,6 +49,17 @@ pub(crate) fn crit_rate_bonus(
     }
 }
 
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    ctx.add(
+        "mint.a4_single_target",
+        ntesim_core::buffs::dispatch::BuffRecipient::SelfActor,
+        &[("crit_rate_bonus", crit_rate_bonus(&ctx.critical())?)],
+        None,
+    )
+}
+
 pub(crate) fn apply_a3_attendance_bonus(
     buffs: &mut ntesim_core::buffs::dispatch::BuffManager,
     actor_index: usize,

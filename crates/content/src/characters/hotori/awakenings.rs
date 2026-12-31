@@ -97,6 +97,25 @@ pub(crate) fn recipient_modifiers(
     Ok(())
 }
 
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    use ntesim_core::buffs::dispatch::BuffRecipient::TeamAll;
+    let value = ctx.team_modifiers()?;
+    ctx.add(
+        "hotori.a5_single_target",
+        TeamAll,
+        &[("damage_bonus", value.damage_bonus)],
+        None,
+    )?;
+    ctx.add(
+        "hotori.r6",
+        TeamAll,
+        &[("atk_percent", value.atk_percent)],
+        None,
+    )
+}
+
 impl crate::characters::OwnerState for State {
     fn normal_stage(&self, now: u64) -> Option<usize> {
         if self.timepiece.mode_active(now) {

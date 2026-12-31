@@ -262,6 +262,9 @@ impl Recorder {
                     .then(|| ExactFraction::from_ratio(actor.charge_multiplier))
                     .transpose()?,
                 counters: BTreeMap::new(),
+                effects: crate::runtime_api::inspection::EffectInspection::collect(
+                    state, request, slot,
+                )?,
             };
             // Only materialize the string-valued map for an emitted replacement.
             if !counters_changed && previous.stats.as_ref() == Some(&next) {

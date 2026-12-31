@@ -27,6 +27,7 @@ import { applyActorDelta, applyBuffDiff } from '../src/domain/reports/timeline-f
 import { SCRIPT_PRESETS } from '../src/domain/presets';
 import { checkReplayClocks } from './replay-clock-cases.mjs';
 import { checkReplayPrograms } from './replay-program-cases.mjs';
+import { checkReplayEffects } from './replay-effect-cases.mjs';
 import {
   checkCastGroups,
   checkInputActions,
@@ -43,6 +44,7 @@ const wasm = await NtesimWasm.create(wasmBytes);
 assert.equal(readable('cooldown:GA_Oneiroi_UltraSkill'), '3.8-Billion-Year Mirage');
 assert.equal(readable('cooldown:GA_Edgar_UltraSkill'), "Finnegan's Wake");
 checkReplayMeters(wasm, compileNte, engine);
+checkReplayEffects(engine);
 
 {
   const { compiled } = engine.compileSource(`

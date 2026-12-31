@@ -74,6 +74,29 @@ pub(crate) fn crit_bonus(
     }
 }
 
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    use ntesim_core::{buffs::dispatch::BuffRecipient::SelfActor, kernel::timing::ClockDomain};
+    let state = ctx.actor.character.nanally()?;
+    ctx.add(
+        "nanally.authority",
+        SelfActor,
+        &[("crit_damage_bonus", crit_bonus(&ctx.critical())?)],
+        Some((ClockDomain::World, state.authority_until_us)),
+    )?;
+    let general = general_modifiers(
+        ctx.config,
+        crate::runtime_api::HitModifiers::new(ExactFraction::new(0, 1)?)?,
+    )?;
+    ctx.add(
+        "nanally.r6",
+        SelfActor,
+        &[("damage_bonus", general.damage_bonus)],
+        None,
+    )
+}
+
 impl crate::characters::OwnerState for State {
     fn cinematic_clock(&self) -> Option<&ntesim_core::kernel::timing::HitlagTracker> {
         Some(&self.clock.lag)

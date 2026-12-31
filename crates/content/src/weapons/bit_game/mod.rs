@@ -17,6 +17,36 @@ pub(crate) const BUFF_OFF_FIELD_STACK_ID: &str = "buff_fork_BitGame_off_field_st
 pub(crate) const BUFF_ON_FIELD_STACK_ID: &str = "buff_fork_BitGame_on_field_psyche_stack";
 pub(crate) const SOURCE: &str = "weapon:fork_BitGame";
 pub(crate) const ON_FIELD_ICD_US: u64 = 300_000;
+
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+    base: Ratio,
+    per_stack: Ratio,
+) -> Result<(), String> {
+    if psyche_active(ctx.actor, ctx.slot == ctx.state.active_actor_index) {
+        ctx.add(
+            "bit_game.on_field_base",
+            BuffRecipient::SelfActor,
+            &[("damage_bonus:PSYCHE", ExactFraction::from_ratio(base)?)],
+            None,
+        )?;
+    }
+    for buff in ctx.state.buffs.instances() {
+        if buff.owner_actor == ctx.slot
+            && buff.id == BUFF_ON_FIELD_STACK_ID
+            && buff.source == SOURCE
+        {
+            let total = ExactFraction::from_ratio(per_stack)?
+                .mul(ExactFraction::new(buff.stacks.into(), 1)?)?;
+            ctx.supplement(
+                buff,
+                &[("damage_bonus:PSYCHE", total)],
+                Some(crate::simulation::GameEffectCondition::BitGameFront),
+            )?;
+        }
+    }
+    Ok(())
+}
 const STACK_DELAY_US: u64 = 100_000;
 const CATEGORY_A: &str = "EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A";
 

@@ -65,6 +65,61 @@ pub(crate) fn inspection_modifiers(
     Ok(value)
 }
 
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    use ntesim_core::buffs::dispatch::BuffRecipient::SelfActor;
+    for proc in &ctx.config.gear_procs {
+        match proc {
+            GearProcConfig::DottedHorizon {
+                atk_bonus,
+                crit_damage_bonus,
+                ..
+            } => {
+                ctx.add(
+                    "dotted_horizon",
+                    SelfActor,
+                    &[
+                        ("atk_percent", ExactFraction::from_ratio(*atk_bonus)?),
+                        (
+                            "crit_damage_bonus",
+                            ExactFraction::from_ratio(*crit_damage_bonus)?,
+                        ),
+                    ],
+                    None,
+                )?;
+            }
+            GearProcConfig::DevilsBloodDamage { damage_bonus, .. } => {
+                ctx.add(
+                    "devils_blood_curse.4_piece",
+                    SelfActor,
+                    &[("damage_bonus", ExactFraction::from_ratio(*damage_bonus)?)],
+                    None,
+                )?;
+            }
+            GearProcConfig::RoseThorn {
+                crit_damage_per_stack,
+                ..
+            } => {
+                crate::weapons::rose::observe_effects(ctx, *crit_damage_per_stack)?;
+            }
+            GearProcConfig::BitGame {
+                on_field_psyche_base,
+                on_field_psyche_per_stack,
+                ..
+            } => {
+                crate::weapons::bit_game::observe_effects(
+                    ctx,
+                    *on_field_psyche_base,
+                    *on_field_psyche_per_stack,
+                )?;
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 /// Weapon bonuses shared by every packet of the wearer's own element.
 /// Target checks and bonuses restricted to specific attack types stay on hits.
 pub(crate) fn inspection_element_bonus(

@@ -1,0 +1,302 @@
+import assert from 'node:assert/strict';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createReplay } from '../src/domain/replay/model.ts';
+import { effects } from '../src/features/playback/inspection.ts';
+import { StatePanel } from '../src/features/playback/StatePanel.tsx';
+import { usePlayback } from '../src/features/playback/usePlayback.ts';
+import { getPresetSource } from '../src/domain/presets.ts';
+
+export function checkReplayEffects(engine) {
+  function run(declarations, actions, duration = 25) {
+    const source = `options duration=${duration} crit=fixed;
+      ${declarations}
+      target hp=1000000000 def=1080 resist%=0.2 boss=true;
+      ${actions} wait(${duration * 2});`;
+    const { compiled, diagnostics } = engine.compileSource(source);
+    assert.ok(compiled, JSON.stringify(diagnostics));
+    const { request, report } = engine.runSourceSample({ compiled, seed: 42 });
+    assert.ok(report.success && report.execution_completed, report.halt_diagnostic);
+    return createReplay(request, report);
+  }
+  function at(model, time, slot = 0, target = false) {
+    const state = model.inspectedState(model.stateAt(time));
+    return { state, ...effects(model, state, slot, target) };
+  }
+  function effect(model, time, pattern, slot = 0, target = false) {
+    const found = at(model, time, slot, target).active.filter((e) => pattern.test(e.label));
+    assert.equal(found.length, 1, String(pattern));
+    return found[0];
+  }
+  function panel(model, time) {
+    function Contents() {
+      const playback = usePlayback(model.request, model.report, true);
+      return createElement(StatePanel, { playback: { ...playback, state: model.cursorAt(time) } });
+    }
+    return renderToStaticMarkup(createElement(Contents)).replace(/<[^>]*>/g, '');
+  }
+  for (const [name, awakening, id, stat, expected, idle] of [
+    ['nanally', '[]', /Authority/, 'crit_damage_bonus', '4/5', 20_000_000],
+    ['aurelia', '[1]', /A1 Cadenza/, 'crit_rate', '1/5', 18_000_000],
+  ]) {
+    const model = run(
+      `${name} char lvl=80/80 awakening=${awakening} talent=8;`,
+      `active ${name}; ${name} skill; ${name} attack;`,
+    );
+    const during = model.report.hit_receipts.at(-1).time_us;
+    const active = at(model, during);
+    assert.equal(active.state.native.inspection[0][stat], expected);
+    assert.ok(effect(model, during, id).remainingUs > 0);
+    assert.doesNotMatch(panel(model, during), /Recorded at/);
+    const expired = at(model, idle);
+    assert.equal(expired.state.native.inspection[0][stat], expected);
+    assert.equal(expired.expired, true);
+    assert.equal(expired.active.length, 0);
+    assert.match(panel(model, idle), /Combat stats · Recorded at \d+\.\d{3}s/);
+    assert.equal(at(model, model.horizon).expired, false);
+    const rewound = at(model, during);
+    assert.deepEqual(rewound.state, active.state, 'rewind restores the recorded state');
+    assert.deepEqual(rewound.active, active.active, 'rewind restores the effect and its countdown');
+    assert.equal(rewound.expired, false);
+    const observation = active.state.native.inspection[0].effects.find((e) =>
+      id.test(e.id.replace(/[_.]/g, ' ').replace(/\b[a-z]/g, (c) => c.toUpperCase())),
+    );
+    assert.ok(observation);
+    const expiry = model.clocks.absoluteAt(observation.expires_at_us);
+    // The effect deadline is a clock coordinate, not the unpaused cursor.
+    assert.equal(observation.clock_basis.kind, 'world');
+    assert.ok(Number.isFinite(expiry));
+    assert.ok(effect(model, expiry - 1, id).remainingUs > 0);
+    assert.equal(at(model, expiry).expired, true);
+    for (const corrupt of [
+      (e) => {
+        e.clock_basis.kind = 'unknown';
+      },
+      (e) => {
+        e.recipient = { type: 'specific_actor', target: 100 };
+      },
+      (e) => {
+        e.expires_at_us = -1;
+      },
+      (e) => {
+        e.modifiers.crit_rate_bonus = '1/0';
+      },
+      (e) => {
+        e.condition = 'unknown';
+      },
+      (e) => {
+        e.buff_instance_id = 0;
+      },
+    ]) {
+      const bad = structuredClone(model.report);
+      const observed = bad.state_timeline
+        .flatMap((frame) => frame.inspection ?? [])
+        .flatMap((entry) => entry.effects ?? [])[0];
+      corrupt(observed);
+      assert.throws(() => createReplay(model.request, bad));
+    }
+  }
+
+  const paused = run(
+    `aurelia char lvl=80/80 awakening=[1] talent=8;
+    hotori char lvl=80/80 awakening=[] talent=8;`,
+    'active aurelia; aurelia skill; aurelia attack; hotori swap; hotori burst;',
+  );
+  const pause = paused.report.timer_pauses.find(
+    (p) => p.kind === 'cinematic' && p.owner.owner === 1,
+  );
+  assert.ok(pause);
+  const duringPause = effect(paused, pause.start_absolute_us + 1, /A1 Cadenza/);
+  assert.equal(
+    effect(paused, pause.end_absolute_us - 1, /A1 Cadenza/).remainingUs,
+    duringPause.remainingUs,
+    'Cadenza countdown pauses on the World clock',
+  );
+
+  const mint = 'mint char lvl=80/80 awakening=[] talent=8;';
+  for (const [declarations, actions, pattern, description] of [
+    [
+      `${mint} blackbird char lvl=80/80 awakening=6 talent=8;`,
+      'active mint; mint attack;',
+      /Blackbird R6/,
+      'CRIT DMG 30%',
+    ],
+    [
+      `${mint} hotori char lvl=80/80 awakening=6 talent=8;`,
+      'active mint; mint attack;',
+      /Hotori R6/,
+      'Base ATK 30%',
+    ],
+    [
+      `${mint} hotori char lvl=80/80 awakening=6 talent=8;`,
+      'active mint; mint attack;',
+      /Hotori A5 Single Target/,
+      'DMG Bonus 15%',
+    ],
+    [
+      `${mint} elyms char lvl=80/80 awakening=6 talent=8;`,
+      'active mint; mint attack;',
+      /Elyms A4/,
+      'CRIT DMG 20%',
+    ],
+    [
+      `${mint} elyms char lvl=80/80 awakening=6 talent=8;`,
+      'active mint; mint attack;',
+      /Elyms R6/,
+      'RES ignore 12%',
+    ],
+    [
+      'mint char lvl=80/80 awakening=[4] talent=8;',
+      'active mint; mint attack;',
+      /Mint A4 Single Target/,
+      'CRIT Rate 12%',
+    ],
+    [
+      'linko char lvl=80/80 awakening=[1,2,3] talent=8;',
+      'active linko; linko attack;',
+      /Linko R3/,
+      'Base ATK 20%',
+    ],
+    [
+      'nanally char lvl=80/80 awakening=6 talent=8;',
+      'active nanally; nanally attack;',
+      /Nanally R6/,
+      'DMG Bonus 15%',
+    ],
+    [
+      'exe char lvl=80/80 awakening=[] talent=8; exe add weapon=fork_exe refine=1;',
+      'active exe; exe attack;',
+      /Dotted Horizon/,
+      'Base ATK 28% · CRIT DMG 28%',
+    ],
+    [
+      `${mint} mint add cartridge=devilsbloodcurse count=4;`,
+      'active mint; mint attack;',
+      /Devil's Blood: Curse · 4-piece/,
+      'DMG Bonus 18%',
+    ],
+  ]) {
+    const model = run(declarations, actions);
+    assert.equal(effect(model, 0, pattern).bonuses, description);
+    assert.ok(
+      at(model, 0, 0, true).active.every((e) => !pattern.test(e.label)),
+      'actor bonuses must not become target debuffs',
+    );
+  }
+
+  const baicang = run(
+    'baicang char lvl=80/80 awakening=[2,6] talent=8;',
+    'active baicang; baicang attack:5; baicang burst; baicang attack:5;',
+  );
+  assert.equal(effect(baicang, 0, /Baicang ETD-4 passive/).bonuses, 'Base ATK 20%');
+  const word = baicang.report.state_timeline.find((frame) =>
+    frame.inspection?.some(
+      (entry) => entry.effects?.filter((e) => e.id === 'baicang.a2_word').length > 1,
+    ),
+  );
+  assert.ok(word);
+  const words = at(baicang, word.time_us).active.filter((e) => /A2 Word/.test(e.label));
+  assert.ok(words.every((e) => e.bonuses === 'Base ATK 6%' && e.remainingUs > 0));
+  assert.ok(new Set(words.map((e) => e.remainingUs)).size > 1, 'independent Word lifetimes');
+  const domain = baicang.report.state_timeline.find((frame) =>
+    frame.inspection?.some((entry) => entry.effects?.some((e) => e.id === 'baicang.a6_domain')),
+  );
+  assert.ok(domain);
+  assert.equal(effect(baicang, domain.time_us, /Baicang A6 Domain/).bonuses, 'CRIT Rate 30%');
+
+  const hathor = run(
+    'hathor char lvl=80/80 awakening=6 talent=8 start_energy=100 start_power=6;',
+    'active hathor; hathor burst; hathor attack;',
+  );
+  const emergency = hathor.report.state_timeline.find((frame) =>
+    frame.inspection?.some((entry) =>
+      entry.effects?.some(
+        (e) => e.id === 'hathor.emergency_delivery' && e.modifiers.atk_percent === '9/10',
+      ),
+    ),
+  );
+  assert.ok(emergency);
+  assert.equal(
+    effect(hathor, emergency.time_us, /^Hathor Emergency Delivery$/).bonuses,
+    'Base ATK 90%',
+  );
+  assert.equal(effect(hathor, emergency.time_us, /Hathor A6 Emergency/).bonuses, 'CRIT DMG 30%');
+  assert.equal(effect(hathor, emergency.time_us, /Hathor R6 Emergency/).bonuses, 'DEF ignore 10%');
+
+  const rose = run(
+    'lacrimosa char lvl=80/80 awakening=[] talent=8; lacrimosa add weapon=fork_rose refine=1;',
+    'active lacrimosa; lacrimosa skill; lacrimosa attack:5;',
+  );
+  const thornFrame = rose.report.state_timeline.find((frame) =>
+    frame.buff_diff?.upsert?.some(
+      (ref) =>
+        ref.stacks === 10 && rose.report.buff_catalog[ref.buff_def_id].id === 'rose.chaos_thorn',
+    ),
+  );
+  assert.ok(thornFrame);
+  assert.equal(effect(rose, thornFrame.time_us, /Rose Chaos Thorn ×10/).bonuses, 'CRIT DMG 60%');
+
+  const bitgame = run(
+    'haniel char lvl=80/80 awakening=[] talent=8; haniel add weapon=fork_bitgame refine=1;',
+    'active haniel; haniel attack:2;',
+  );
+  assert.equal(effect(bitgame, 0, /Bit Game.*Base/).bonuses, 'Psyche DMG Bonus 12%');
+  const stackTime = bitgame.report.hit_receipts[0].time_us + 100_000;
+  assert.equal(
+    effect(bitgame, stackTime, /Psyche Stack/).bonuses,
+    'Psyche DMG Bonus 2% · While the on-field Psyche bonus is active',
+  );
+
+  const chaos = run(
+    'chaos char lvl=80/80 awakening=[2,5] talent=8;',
+    'active chaos; chaos skill; chaos attack;',
+  );
+  const normal = chaos.report.hit_receipts.find((hit) => hit.command_index === 1);
+  assert.ok(normal);
+  const warrant = effect(chaos, normal.time_us, /Chaos Warrant/, 0, true);
+  assert.match(warrant.bonuses, /DMG Bonus 50% · DEF ignore 20%/);
+  assert.match(
+    warrant.bonuses,
+    /Owner only, against this target; A5 active with one owned Warrant/,
+  );
+  assert.equal(at(chaos, normal.time_us).state.native.inspection[0].damage_bonus, '0/1');
+  const twoMarks = run(
+    `chaos char lvl=80/80 awakening=[2,5] talent=8;
+    target hp=1000000000 def=1080 resist%=0.2 boss=true;`,
+    'active chaos; chaos skill; chaos attack;',
+  );
+  const twoNormal = twoMarks.report.hit_receipts.find((hit) => hit.command_index === 1);
+  assert.ok(twoNormal);
+  for (const slot of [0, 1]) {
+    const marked = effect(twoMarks, twoNormal.time_us, /Chaos Warrant/, slot, true);
+    assert.match(marked.bonuses, /DMG Bonus 30% · DEF ignore 20%/);
+    assert.doesNotMatch(marked.bonuses, /A5 active/);
+  }
+
+  const { compiled } = engine.compileSource(getPresetSource('zankou-break'));
+  const { request, report } = engine.runSourceSample({ compiled, seed: 42 });
+  const adler = createReplay(request, report);
+  const resistance = report.state_timeline.find((frame) =>
+    frame.buff_diff?.upsert?.some(
+      (ref) => report.buff_catalog[ref.buff_def_id].id === 'adler.temperance_resistance',
+    ),
+  );
+  assert.ok(resistance);
+  assert.equal(
+    effect(adler, resistance.time_us, /Temperance Resistance/, 0, true).bonuses,
+    'All RES reduction 10%',
+  );
+  const def = report.buff_catalog.find((entry) => entry.id === 'adler.temperance_resistance');
+  const original = { ...def.stat_modifiers };
+  delete def.stat_modifiers['resistance_reduction:PHYSICAL'];
+  assert.doesNotMatch(
+    effect(adler, resistance.time_us, /Temperance Resistance/, 0, true).bonuses,
+    /All RES reduction/,
+  );
+  def.stat_modifiers = { ...original, 'resistance_reduction:PHYSICAL': '1/5' };
+  assert.doesNotMatch(
+    effect(adler, resistance.time_us, /Temperance Resistance/, 0, true).bonuses,
+    /All RES reduction/,
+  );
+  def.stat_modifiers = original;
+}

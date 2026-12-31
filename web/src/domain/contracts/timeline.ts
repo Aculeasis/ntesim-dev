@@ -62,6 +62,17 @@ export interface ActorStateDelta {
   fractional_resources?: Record<string, unknown>;
 }
 
+/** Read-only attribution; modifier values are already stack totals. */
+export interface EffectObservation {
+  id: string;
+  recipient: BuffRecipient;
+  modifiers: Record<string, ExactFraction>;
+  clock_basis: import('./clocks').ClockDomain;
+  expires_at_us: number | null;
+  buff_instance_id: number | null;
+  condition: 'warrant_owner' | 'warrant_single' | 'bit_game_front' | null;
+}
+
 export interface CombatInspection {
   slot: number;
   atk: ExactFraction;
@@ -73,6 +84,7 @@ export interface CombatInspection {
   /** Full Charge Efficiency when different from the actor's build. */
   charge_efficiency?: ExactFraction;
   counters?: Record<string, ExactFraction>;
+  effects?: EffectObservation[];
 }
 
 export interface StateFrame {

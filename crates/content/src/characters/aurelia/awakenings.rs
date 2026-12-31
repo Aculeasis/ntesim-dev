@@ -94,6 +94,21 @@ pub(crate) fn crit_rate_bonus(
     Ok(bonus)
 }
 
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    let state = ctx.actor.character.aurelia()?;
+    ctx.add(
+        "aurelia.a1_cadenza",
+        ntesim_core::buffs::dispatch::BuffRecipient::SelfActor,
+        &[("crit_rate_bonus", crit_rate_bonus(&ctx.critical())?)],
+        Some((
+            ntesim_core::kernel::timing::ClockDomain::World,
+            state.cadenza_until_us,
+        )),
+    )
+}
+
 impl crate::characters::OwnerState for State {
     fn reset_chain_effects(&mut self) {
         self.riposte_ready = false;

@@ -428,6 +428,28 @@ impl GameActorStateDelta {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GameEffectCondition {
+    WarrantOwner,
+    WarrantSingle,
+    BitGameFront,
+}
+
+/// Read-only attribution, never an additional combat modifier. Values are totals.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameEffectObservation {
+    pub id: String,
+    pub recipient: BuffRecipient,
+    pub modifiers: BTreeMap<String, ExactFraction>,
+    pub clock_basis: ntesim_core::kernel::timing::ClockDomain,
+    /// Deadline in the declared clock's coordinate, as for recorded timers.
+    pub expires_at_us: Option<u64>,
+    /// Supplement this managed instance's description instead of adding a row.
+    pub buff_instance_id: Option<u64>,
+    pub condition: Option<GameEffectCondition>,
+}
+
 /// Actor-wide observations at the current target count, before packet-specific conditions.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GameCombatInspection {
@@ -445,6 +467,8 @@ pub struct GameCombatInspection {
     pub charge_efficiency: Option<ExactFraction>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub counters: BTreeMap<String, ntesim_core::kernel::state::WideFraction>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<GameEffectObservation>,
 }
 
 /// `Initial` contains a complete actor/target/buff snapshot. `Final` uses the report summaries.

@@ -375,6 +375,60 @@ pub(super) fn interrupt(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(
     schedule_kind(ctx, owner, false)
 }
 
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    use ntesim_core::{buffs::dispatch::BuffRecipient::SelfActor, kernel::timing::ClockDomain};
+    let crate::characters::RuntimeState::Hathor(state) = &ctx.actor.character else {
+        return Ok(());
+    };
+    let now = ctx.state.current_time_us;
+    let delivery = state.burst.as_ref().and_then(|b| b.delivery.as_ref());
+    let until = delivery.map_or(state.emergency_delivery_until_us, |d| d.until);
+    let atk_until = delivery.map_or(until, |d| d.atk_until);
+    let atk = if state.burst.is_some() {
+        atk_percent(ctx.actor, now)?
+    } else if active(ctx.actor, now) {
+        PARAMETERS.emergency_atk_percent
+    } else {
+        F::new(0, 1)?
+    };
+    ctx.add(
+        "hathor.emergency_delivery",
+        SelfActor,
+        &[("atk_percent", atk)],
+        Some((ClockDomain::World, atk_until)),
+    )?;
+    ctx.add(
+        "hathor.a6_emergency_delivery",
+        SelfActor,
+        &[(
+            "crit_damage_bonus",
+            super::awakenings::crit_bonus(&ctx.critical())?,
+        )],
+        Some((ClockDomain::World, until)),
+    )?;
+    if ctx.config.awakening.has_resonance_6() && active(ctx.actor, now) {
+        ctx.add(
+            "hathor.r6_emergency_delivery",
+            SelfActor,
+            &[("defense_ignore", PARAMETERS.resonance_defense_ignore)],
+            Some((ClockDomain::World, until)),
+        )?;
+    }
+    let general = super::awakenings::general_modifiers(
+        ctx.config,
+        ctx.actor,
+        crate::runtime_api::HitModifiers::new(F::new(0, 1)?)?,
+    )?;
+    ctx.add(
+        "hathor.a5_power",
+        SelfActor,
+        &[("damage_bonus", general.damage_bonus)],
+        None,
+    )
+}
+
 impl State {
     pub(crate) fn pause_world(&mut self, from: u64, delta: u64) -> Result<(), String> {
         if let Some(delivery) = &mut self.delivery {

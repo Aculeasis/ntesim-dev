@@ -208,3 +208,22 @@ pub(crate) fn recipient_modifiers(
     let _ = BuffStackingScope::PerSource;
     Ok(())
 }
+
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    use ntesim_core::buffs::dispatch::BuffRecipient::TeamAll;
+    let value = ctx.team_modifiers()?;
+    ctx.add(
+        "elyms.a4",
+        TeamAll,
+        &[("crit_damage_bonus", value.crit_damage_bonus)],
+        None,
+    )?;
+    ctx.add(
+        "elyms.r6",
+        TeamAll,
+        &[("resistance_ignore", value.resistance_reduction)],
+        None,
+    )
+}

@@ -1,6 +1,114 @@
 use crate::simulation::tests::support::run_source as run;
 
 #[test]
+fn replay_effect_observations_keep_owner_expiry_context_without_managed_buffs() {
+    use crate::simulation::ExactFraction as F;
+    use ntesim_core::kernel::timing::ClockDomain;
+    for (owner, awakening, id, key, amount) in [
+        (
+            "nanally",
+            "[]",
+            "nanally.authority",
+            "crit_damage_bonus",
+            F::new(3, 10).unwrap(),
+        ),
+        (
+            "aurelia",
+            "[1]",
+            "aurelia.a1_cadenza",
+            "crit_rate_bonus",
+            F::new(3, 20).unwrap(),
+        ),
+    ] {
+        let result = run(&format!(
+            "options duration=25 crit=fixed;
+            {owner} char lvl=80/80 awakening={awakening} talent=8;
+            target hp=1000000000 def=1080 resist%=0.2;
+            active {owner}; {owner} skill; {owner} attack; wait(25);"
+        ));
+        assert!(result.report.success && result.report.execution_completed);
+        let effects = result
+            .report
+            .state_timeline
+            .iter()
+            .flat_map(|frame| &frame.inspection)
+            .flat_map(|entry| &entry.effects)
+            .filter(|effect| effect.id == id)
+            .collect::<Vec<_>>();
+        assert!(!effects.is_empty(), "{owner}");
+        let deadline = effects[0].expires_at_us.unwrap();
+        assert!(deadline > 10_000_000 && deadline < 15_000_000);
+        for effect in effects {
+            assert_eq!(effect.modifiers[key], amount);
+            assert_eq!(effect.clock_basis, ClockDomain::World);
+            assert_eq!(effect.expires_at_us, Some(deadline));
+            assert_eq!(effect.buff_instance_id, None);
+        }
+        assert!(!result.report.buff_catalog.iter().any(|buff| buff.id == id));
+        assert!(
+            result
+                .report
+                .state_timeline
+                .last()
+                .unwrap()
+                .inspection
+                .iter()
+                .flat_map(|entry| &entry.effects)
+                .all(|effect| effect.id != id)
+        );
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn replay_effect_observations_supplement_marks_without_universal_damage_modifiers() {
+    use crate::simulation::{ExactFraction as F, GameEffectCondition};
+    let result = run("options duration=12 crit=fixed;
+        chaos char lvl=80/80 awakening=[2,5] talent=8;
+        target hp=1000000000 def=1080 resist%=0.2;
+        active chaos; chaos skill; chaos attack; wait(12);");
+    assert!(result.report.success && result.report.execution_completed);
+    let observed = result
+        .report
+        .state_timeline
+        .iter()
+        .flat_map(|frame| &frame.inspection)
+        .find(|entry| {
+            entry
+                .effects
+                .iter()
+                .any(|effect| effect.id == "chaos.warrant")
+        })
+        .unwrap();
+    assert_eq!(observed.damage_bonus, F::new(0, 1).unwrap());
+    let effect = observed
+        .effects
+        .iter()
+        .find(|effect| effect.id == "chaos.warrant")
+        .unwrap();
+    assert_eq!(effect.modifiers["damage_bonus"], F::new(1, 2).unwrap());
+    assert_eq!(effect.modifiers["defense_ignore"], F::new(1, 5).unwrap());
+    assert_eq!(effect.condition, Some(GameEffectCondition::WarrantSingle));
+    let instance = effect.buff_instance_id.unwrap();
+    assert!(result.report.state_timeline.iter().any(|frame| {
+        frame
+            .buff_diff
+            .as_ref()
+            .is_some_and(|diff| diff.upsert.iter().any(|buff| buff.instance_id == instance))
+    }));
+    assert!(
+        result
+            .report
+            .buff_catalog
+            .iter()
+            .filter(|buff| buff.id == "chaos.warrant")
+            .all(|buff| !buff.stat_modifiers.contains_key("damage_bonus")
+                && !buff.stat_modifiers.contains_key("defense_ignore"))
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
 fn source_zero_support_atk_follows_two_native_entries_and_off_field_expiry() {
     let result = run("options stop=victory crit=random;
         zero char lvl=80/80 awakening=5 talent=1;

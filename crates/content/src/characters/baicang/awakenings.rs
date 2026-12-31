@@ -3,6 +3,15 @@ use crate::runtime_api::{HitModifiers, RecipientContext};
 use crate::simulation::ExactFraction;
 use crate::simulation::timer_queue::CastId;
 
+const ETD4_ATK: ExactFraction = ExactFraction {
+    numerator: 1,
+    denominator: 5,
+};
+const A2_ATK_PER_WORD: ExactFraction = ExactFraction {
+    numerator: 3,
+    denominator: 50,
+};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WordType {
     Silence,
@@ -57,7 +66,7 @@ pub(crate) fn source_atk_percent(
         return ExactFraction::new(0, 1);
     };
     let base = if super::etd::has_passive(config) {
-        ExactFraction::new(1, 5)?
+        ETD4_ATK
     } else {
         ExactFraction::new(0, 1)?
     };
@@ -70,7 +79,7 @@ pub(crate) fn source_atk_percent(
     } else {
         0
     };
-    base.add(ExactFraction::new(stacks * 3, 50)?)
+    base.add(A2_ATK_PER_WORD.mul(ExactFraction::new(stacks, 1)?)?)
 }
 
 fn apply_word_skill_bonus(
@@ -150,6 +159,53 @@ pub(crate) fn recipient_modifiers(
     // activates at 6 total selected awakenings (distinct from individual node Effect6).
     if ctx.source_config.awakening.has_resonance_6() && active {
         value.atk_percent = value.atk_percent.add(ExactFraction::new(1, 5)?)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    use ntesim_core::{buffs::dispatch::BuffRecipient, kernel::timing::ClockDomain};
+    let crate::characters::RuntimeState::Baicang(state) = &ctx.actor.character else {
+        return Ok(());
+    };
+    let now = ctx.state.current_time_us;
+    let passive = if super::etd::has_passive(ctx.config) {
+        ETD4_ATK
+    } else {
+        ExactFraction::new(0, 1)?
+    };
+    ctx.add(
+        "baicang.etd4",
+        BuffRecipient::SelfActor,
+        &[("atk_percent", passive)],
+        None,
+    )?;
+    if ctx.config.awakening.has_effect(2) {
+        for &until in &state.a2_stack_expiries {
+            ctx.add(
+                "baicang.a2_word",
+                BuffRecipient::SelfActor,
+                &[("atk_percent", A2_ATK_PER_WORD)],
+                Some((ClockDomain::World, until)),
+            )?;
+        }
+    }
+    ctx.add(
+        "baicang.a6_domain",
+        BuffRecipient::SelfActor,
+        &[("crit_rate_bonus", crit_rate_bonus(&ctx.critical())?)],
+        Some((ClockDomain::ObjectLifetime, state.domain_until_us)),
+    )?;
+    if state.domain_start_us <= now {
+        let team = ctx.team_modifiers()?;
+        ctx.add(
+            "baicang.r6_domain",
+            BuffRecipient::TeamAll,
+            &[("atk_percent", team.atk_percent)],
+            Some((ClockDomain::ObjectLifetime, state.domain_until_us)),
+        )?;
     }
     Ok(())
 }

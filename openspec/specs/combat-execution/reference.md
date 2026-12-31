@@ -105,6 +105,8 @@ Normalized provenance and receipt catalogs deduplicate static metadata across hi
 
 Detailed replay frames include a per-slot `inspection` snapshot at the initial boundary. Later frames, including the final frame, carry only replacements for changed slots. These observations contain general ATK, DEF when resolved, CRIT Rate, CRIT DMG bonus and damage bonus before packet-specific modifiers. Owner counters without a pool ledger use the same live values as the script resource fields. Times between observations retain the last committed balances.
 
+An inspection's optional `effects` list attributes bonuses computed outside managed buff modifiers. The enclosing slot identifies the source; each entry records its recipient and exact total benefits, with an optional deadline in its declared clock. A `buff_instance_id` supplements that managed effect's description rather than creating another effect. These are read-only descriptions, not additional modifiers or universal actor/target stats. Between observations, effect descriptions expire on their own clocks while numerical stats retain their recorded values and identify the snapshot time.
+
 `fractional_resources` maps canonical owner resource IDs to exact capacity, initial, current, granted, spent and overflow amounts. Rust checks conservation independently of Charge and Cycle carry. Empty maps are omitted.
 
 ### State timeline

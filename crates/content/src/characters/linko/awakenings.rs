@@ -83,6 +83,18 @@ pub(crate) fn general_modifiers(
     Ok(value)
 }
 
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    let value = general_modifiers(ctx.config, HitModifiers::new(ExactFraction::new(0, 1)?)?)?;
+    ctx.add(
+        "linko.r3",
+        ntesim_core::buffs::dispatch::BuffRecipient::SelfActor,
+        &[("atk_percent", value.atk_percent)],
+        None,
+    )
+}
+
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     mut value: HitModifiers,

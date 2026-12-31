@@ -17,6 +17,7 @@ pub(crate) mod fadia;
 pub(crate) mod haniel;
 pub(crate) mod hathor;
 pub mod hotori;
+pub(crate) mod inspection;
 pub(crate) mod iroi;
 pub(crate) mod jiuyuan;
 pub(crate) mod lacrimosa;
