@@ -31,6 +31,8 @@ pub(crate) fn resolve(effect_id: &str) -> Option<PacketSemantics> {
         });
     }
     let tags = match effect_id {
+        // The charged Branch is Skill DMG despite its native A source category.
+        "GE_Player_Radio072_Branch_Damage" => &["State.Damage", "State.Damage.Skill"][..],
         "GE_Player_Nitsa_Melee1_1_Damage"
         | "GE_Player_Nitsa_Melee1_2_Damage"
         | "GE_Player_Nitsa_Melee2_1_Damage"

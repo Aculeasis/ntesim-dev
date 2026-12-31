@@ -221,18 +221,67 @@ const ADDITIVE_STATS: &[(&str, &str, &str)] = &[
     ("bi", "break_intensity", "UnbalIntensityBase"),
 ];
 
+const MODIFIERS: &[(&str, &str)] = &[
+    ("attack_dmg%", "attack_damage_bonus"),
+    ("skill_dmg%", "skill_damage_bonus"),
+    ("burst_dmg%", "burst_damage_bonus"),
+    ("summon_dmg%", "summon_damage_bonus"),
+    ("resist_pen%", "resistance_penetration"),
+    ("anima_pen%", "anima_penetration"),
+    ("chaos_pen%", "chaos_penetration"),
+    ("cosmos_pen%", "cosmos_penetration"),
+    ("incantation_pen%", "incantation_penetration"),
+    ("lakshana_pen%", "lakshana_penetration"),
+    ("psyche_pen%", "psyche_penetration"),
+    ("mental_pen%", "mental_penetration"),
+];
+
+pub(crate) fn is_modifier(key: &str) -> bool {
+    MODIFIERS.iter().any(|row| row.1 == key)
+}
+
+fn project_modifiers(
+    additions: &BTreeMap<String, Ratio>,
+) -> Result<crate::simulation::CombatModifiers, String> {
+    let value = |key: &str| additions.get(key).copied().unwrap_or(Ratio::zero());
+    let modifiers = crate::simulation::CombatModifiers {
+        attack_damage_bonus: value("attack_damage_bonus"),
+        skill_damage_bonus: value("skill_damage_bonus"),
+        burst_damage_bonus: value("burst_damage_bonus"),
+        summon_damage_bonus: value("summon_damage_bonus"),
+        resistance_penetration: value("resistance_penetration"),
+        channel_penetration: [
+            ("anima_penetration", "NATURE"),
+            ("chaos_penetration", "CHAOS"),
+            ("cosmos_penetration", "COSMOS"),
+            ("incantation_penetration", "INCANTATION"),
+            ("lakshana_penetration", "LAKSHANA"),
+            ("psyche_penetration", "PSYCHE"),
+            ("mental_penetration", "MENTAL"),
+        ]
+        .into_iter()
+        .filter_map(|(key, channel)| additions.get(key).map(|value| (channel.into(), *value)))
+        .collect(),
+    };
+    modifiers.validate()?;
+    Ok(modifiers)
+}
+
 pub(crate) fn stat_key(label: &str) -> Option<&'static str> {
     ADDITIVE_STATS
         .iter()
         .find(|row| row.0 == label)
         .map(|row| row.1)
+        .or_else(|| MODIFIERS.iter().find(|row| row.0 == label).map(|row| row.1))
 }
 
 pub(crate) fn stat_label(key: &str) -> &str {
     ADDITIVE_STATS
         .iter()
         .find(|row| row.1 == key)
-        .map_or(key, |row| row.0)
+        .map(|row| row.0)
+        .or_else(|| MODIFIERS.iter().find(|row| row.1 == key).map(|row| row.0))
+        .unwrap_or(key)
 }
 
 pub(super) fn additive_property(name: &str) -> Result<&'static str, String> {
@@ -330,6 +379,9 @@ pub(crate) fn project_for_party(
     element_attribute(element)?;
     let mut additives = BTreeMap::new();
     for (name, value) in &request.additive_stats {
+        if is_modifier(name) {
+            continue;
+        }
         let property = additive_property(name)?;
         let value = ExactFraction::from_ratio(*value)
             .and_then(native_scalar)
@@ -408,12 +460,13 @@ pub(crate) fn project_for_party(
         ("hp".into(), integral(attribute("HPMaxBase")?, "base HP")?),
         ("def".into(), integral(attribute("DefBase")?, "base DEF")?),
     ]);
-    let static_stats = super::stats::StaticReceipts::Studio {
+    let mut static_stats = super::stats::StaticReceipts::Studio {
         attributes,
         derived: &projected.derived,
         base: &base,
     }
     .project()?;
+    static_stats.combat_modifiers = project_modifiers(&request.additive_stats)?;
     let consumed = super::stats::STATIC_ATTRIBUTES;
     let mut unmodeled_attributes = BTreeMap::new();
     for (name, value) in attributes {

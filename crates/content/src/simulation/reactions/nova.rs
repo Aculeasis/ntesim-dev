@@ -145,6 +145,12 @@ pub(in crate::simulation) fn settle(
             &ctx.state.buffs,
             event.target_index,
             "MENTAL",
+        )?
+        .add(
+            ctx.request.actors[snapshot.owner_index]
+                .static_stats
+                .combat_modifiers
+                .penetration("MENTAL")?,
         )?,
     )?;
     let damage = base.mul(resistance)?;

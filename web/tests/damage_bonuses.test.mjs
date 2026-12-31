@@ -4,9 +4,62 @@ import { createHash } from 'node:crypto';
 import { gameParityFixture } from './game-parity.mjs';
 import { compileNte } from './native-compiler.ts';
 import { fraction } from '../src/domain/reports/statistics.ts';
+import { nativeJson } from './fixtures/native.ts';
+import { fileURLToPath } from 'node:url';
 
 const output = new URL('../../cache/verification/damage-bonuses/', import.meta.url);
 const { native, bytes, wasm, assertWorker } = gameParityFixture(output);
+const modifierSource = `# preserved modifier setup
+options duration=2 iteration=1 crit=fixed;
+mint char lvl=80/80 awakening=0 talent=1;
+mint add stats attack_dmg%=0.20 skill_dmg%=0.30 burst_dmg%=0.40 summon_dmg%=0.15
+  resist_pen%=0.25 mental_pen%=0 chaos_pen%=0.40;
+target hp=10000000 def=0 resist%=0.20; active mint; mint attack;
+`;
+const modifierPath = new URL('authored-modifiers.nte', output);
+writeFileSync(modifierPath, modifierSource);
+const modifierCompiled = compileNte(modifierSource);
+const nativeCompiled = nativeJson(['compile-script', fileURLToPath(modifierPath)]);
+assert.deepEqual(wasm.compileSource(modifierSource), nativeCompiled);
+const modifiers = modifierCompiled.request.actors[0].static_stats.combat_modifiers;
+assert.equal(modifiers.channel_penetration.MENTAL, '0/1');
+assert.equal(modifiers.channel_penetration.CHAOS, '2/5');
+assert.equal(modifiers.channel_penetration.NATURE, undefined);
+const modifierInspection = wasm.inspectScript(modifierSource);
+assert.deepEqual(modifierInspection, nativeJson(['inspect-script', fileURLToPath(modifierPath)]));
+const actor = modifierInspection.party.actors[0];
+const modifierBuild = {
+  slot: actor.slot,
+  level: actor.level,
+  max_level: actor.max_level,
+  awakening: actor.awakening,
+  talent_levels: actor.talent_levels,
+  purchased_qte_level: actor.purchased_qte_level,
+  weapon: actor.weapon,
+  set: actor.set,
+  additive_stats: { ...actor.additive_stats, hp: '100/1', mental_penetration: '0/1' },
+};
+const editedModifiers = wasm.editBuild(modifierSource, modifierBuild);
+assert.ok(editedModifiers.startsWith('# preserved modifier setup\n'));
+writeFileSync(modifierPath, editedModifiers);
+const editedInspection = wasm.inspectScript(editedModifiers);
+assert.deepEqual(editedInspection, nativeJson(['inspect-script', fileURLToPath(modifierPath)]));
+assert.equal(editedInspection.party.actors[0].additive_stats.mental_penetration, '0/1');
+const clearedAdditions = { ...actor.additive_stats };
+delete clearedAdditions.mental_penetration;
+const inheritedModifiers = wasm.editBuild(modifierSource, {
+  ...modifierBuild,
+  additive_stats: clearedAdditions,
+});
+assert.equal(
+  compileNte(inheritedModifiers).request.actors[0].static_stats.combat_modifiers.channel_penetration
+    .MENTAL,
+  undefined,
+);
+const modifierReport = wasm.simulateGame(modifierCompiled.request);
+assert.equal(modifierReport.hit_receipts[0].non_crit_damage, '340912/4375');
+assert.deepEqual(modifierReport, native(modifierCompiled.request, 'authored-modifiers'));
+await assertWorker(modifierCompiled.request, modifierReport);
 const source = `options duration=2 iteration=1 crit=fixed;
 mint char lvl=80/80 awakening=0 talent=1;
 mint add stats dmg%=0.1 chaos%=0.01 cosmos%=0.02 incantation%=0.03 lakshana%=0.04 anima%=0.05 psyche%=0.06;

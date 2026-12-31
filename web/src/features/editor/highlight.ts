@@ -8,7 +8,7 @@ const words = new Set(
   ),
 );
 const stats = new Set(
-  'hp atk def cr% cd% ce% dmg% heal% mental% shield% atk% hp% def% resist% anima% chaos% cosmos% incantation% lakshana% psyche% break_gauge max_break_gauge broken_duration discord_fraction% airtime height_bonus% stamina_use_efficiency% start_hp% ci bi iteration duration seed max_hp crit awakening talent refine lvl count fons'.split(
+  'hp atk def cr% cd% ce% dmg% heal% mental% shield% atk% hp% def% resist% anima% chaos% cosmos% incantation% lakshana% psyche% attack_dmg% skill_dmg% burst_dmg% summon_dmg% resist_pen% anima_pen% chaos_pen% cosmos_pen% incantation_pen% lakshana_pen% psyche_pen% mental_pen% break_gauge max_break_gauge broken_duration discord_fraction% airtime height_bonus% stamina_use_efficiency% start_hp% ci bi iteration duration seed max_hp crit awakening talent refine lvl count fons'.split(
     ' ',
   ),
 );

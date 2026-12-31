@@ -84,14 +84,9 @@ pub(crate) fn damage_bonus(
         if packet.element == Some(DamageElement::Lakshana) {
             modifiers = modifiers.add_damage(ExactFraction::from_ratio(*lakshana_bonus)?)?;
         }
-        let category = packet.native_damage_source_category.as_deref();
-        // Linko's charged Branch carries State.Damage.Skill in its effect asset
-        // even though the damage table assigns it to category A.
-        let skill = packet.semantic_tags.contains("State.Damage.Skill")
-            || packet.damage_effect_id == "GE_Player_Radio072_Branch_Damage"
-            || category == Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E");
-        let ultimate = packet.semantic_tags.contains("State.Damage.UltraSkill")
-            || category == Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Q");
+        let categories = packet.damage_categories();
+        let skill = categories.skill;
+        let ultimate = categories.burst;
         if !skill && !ultimate {
             continue;
         }

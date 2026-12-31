@@ -161,7 +161,7 @@ Write optional fields directly on the `char` line or group them in `+params=[...
 
 ## Additional stats
 
-Enter console and module bonuses with `add stats`. The simulator already includes innate stats, weapon stats and declared set effects. Values must be nonnegative. Repeated lines add together.
+Enter console, module and permanent combat modifiers with `add stats`. The simulator already includes innate stats, weapon stats and declared set effects. Values must be nonnegative. Repeated lines add together.
 
 | Keys | Contribution |
 | --- | --- |
@@ -169,12 +169,28 @@ Enter console and module bonuses with `add stats`. The simulator already include
 | `hp%`, `atk%`, `def%` | Fractions of the base stat. Total = base × (1 + sum of fractions) + flat additions. |
 | `cr%`, `cd%` | CRIT Rate and CRIT DMG bonus. `cr%=0.3` adds 30 percentage points. |
 | `dmg%` | General damage bonus, including eligible physical and Mental damage. True damage bypasses it. |
-| `anima%`, `chaos%`, `cosmos%`, `incantation%`, `lakshana%`, `psyche%` | Elemental bonus added to `dmg%` on matching hits, including delayed and off-field hits. |
-| `mental%` | Bonus for Mental damage, separate from Psyche. |
+| `anima%`, `chaos%`, `cosmos%`, `incantation%`, `lakshana%`, `psyche%`, `mental%` | Damage-type bonus added to `dmg%` on matching hits, including delayed and off-field hits. |
 | `ci`, `bi` | Cycle Intensity and Break Intensity in points. `bi` increases Break damage without increasing gauge loss. |
 | `ce%` | Charge Efficiency added to the multiplier for eligible energy gains. |
 | `heal%` | Outgoing healing bonus, sampled from the healer at each heal. |
 | `shield%` | Outgoing shield bonus, sampled when the shield is granted. Existing shields keep their capacity. |
+
+### Combat modifiers
+
+| Keys | Contribution |
+| --- | --- |
+| `attack_dmg%` | Basic Attack damage bonus, selected by the delivered packet's damage classification, not the input command. |
+| `skill_dmg%` | Skill damage bonus. Charged, plunge and Support packets use their own damage classification. |
+| `burst_dmg%` | Ultimate damage bonus. An Ultimate-created effect does not automatically deal Ultimate damage. |
+| `summon_dmg%` | Damage bonus for packets explicitly tagged as Summon damage. Off-field, delayed and Follow-up damage alone do not qualify. |
+| `resist_pen%` | Common resistance penetration, including Mental and ordinary physical damage. |
+| `anima_pen%`, `chaos_pen%`, `cosmos_pen%`, `incantation_pen%`, `lakshana_pen%`, `psyche_pen%`, `mental_pen%` | Replace the common authored penetration for that channel. An omitted key inherits `resist_pen%`; explicit zero overrides it. |
+
+Eligible bonuses share the [damage-bonus zone](#damage-factors); Summon can combine with Attack, Skill or Burst. Penetration also applies to reactions and Break.
+
+```nte
+mint add stats burst_dmg%=0.30 resist_pen%=0.25 mental_pen%=0;
+```
 
 ## Targets
 
@@ -193,8 +209,7 @@ target hp=5000000 def=800 resist%=0 boss=true
 | `def` | `600 + 6 × lvl` | Nonnegative whole current DEF. For example, `lvl=80` gives 1080 DEF. |
 | `base_def` | `def` | Nonnegative whole base DEF for effects that scale with it. |
 | `resist%` | Required | Common resistance fraction. |
-| `anima%`, `chaos%`, `cosmos%`, `incantation%`, `lakshana%`, `psyche%` | `resist%` | Replace the common resistance for that element. |
-| `mental%` | `resist%` | Resistance to direct Mental damage and standard Nova, independent of `psyche%`. |
+| `anima%`, `chaos%`, `cosmos%`, `incantation%`, `lakshana%`, `psyche%`, `mental%` | `resist%` | Replace the common resistance for that damage type. |
 | `lvl` | `80` | Whole target level. Must be positive for incoming damage calculated before defense. |
 | `original_atk` | Omitted | Nonnegative whole initial ATK. Required when Haniel's Nova extraction uses it. |
 | `boss` | `false` | Assume Boss status for effects that check it. |
@@ -411,8 +426,6 @@ For **Relaxed mode**, add `strict=false` to `options` or choose **Relaxed** unde
 During a retry, combat events continue and input delays apply only once. Skipped inputs spend nothing. Make sure a loop can still advance time if every input is skipped.
 
 [Exact presses](#exact-presses), unsupported actions, invalid parameters, execution limits and [early rotation endings](#ending-a-run) follow the same rules in both modes. Failed or incomplete runs cannot contribute to a successful comparison.
-
-Expand the yellow strip below progress for waits, skipped inputs and source lines. Overall averages cover all completed trials. Each character's wait average covers affected trials only. Replay shows individual attempts.
 
 ## Time and waiting
 
@@ -633,16 +646,6 @@ while .hotori.time_stop.active {
 mint swap, skill, attack:3;
 ```
 
-### Studio team rotations
-
-These complete scripts are available in Studio's Team list.
-
-- [Akane Rin · Stain](../presets/studio/akane-stain.nte) selects Linko's partners and repeats three Normal chains after each Ultimate.
-- [Hotori · Blossom](../presets/studio/hotori-blossom.nte) uses Katana input windows in a repeating team rotation.
-- [Chiz · Charge](../presets/studio/chiz-charge.nte) checks Skill stocks and Cycle before switching.
-- [Exe · Nova](../presets/studio/exe-nova.nte) chains Normals into a short hold and checks Shader Compile.
-- [Zankou · Break](../presets/studio/zankou-break.nte) waits for enhanced Soulcross and checks for a free Ultimate.
-
 ## Damage formula
 
 The simulator calculates direct damage `D` separately for each hit on each target.
@@ -659,11 +662,11 @@ Use fractions for percentages. `Σ` means the sum of applicable values. Unused m
 | --- | --- |
 | `B` · Base damage | `Σ(stat × coefficient) + flat damage`, unless the move supplies its own base. |
 | `ATK` | `(character base ATK + weapon base ATK) × (1 + Σatk%) + Σflat ATK`. |
-| `M` · Damage bonus | `1 + general + matching type + matching action + other bonuses − damage reductions`. For example, 20% general, 30% elemental and 40% Skill give `1.90×`. |
+| `M` · Damage bonus | `1 + general + matching type + matching packet category + Summon + other bonuses − damage reductions`. Only eligible bonuses apply. For example, 20% general, 30% elemental, 40% Skill and 15% Summon give `2.05×` for a Skill Summon packet. |
 | `C` · CRIT | `1` or `1 + CD`, where `CD` is the CRIT DMG bonus. See [CRIT balance](#crit-balance) for the average multiplier. |
 | `F` · Defense | `A / (A + effective DEF)` where `A = 600 + 6 × attacker level`. |
 | `effective DEF` | `max(0, def − base_def × ΣDEF reduction) × (1 − min(1, ΣDEF ignore))`. |
-| `R` · Resistance | `r = matching RES − RES reduction − RES ignore`. Use `max(0, 1 − r)` for `r ≥ 0` and `1 − r / (1 − r)` for `r < 0`. |
+| `R` · Resistance | `r = matching RES − RES reduction − RES ignore − authored penetration`. Use `max(0, 1 − r)` for `r ≥ 0` and `1 − r / (1 − r)` for `r < 0`. |
 | `S` · Stain | `Stain base × E` for affected Psyche and Lakshana hits. The default base is `1.2`. Stain and Hexed use `E = 1 + 0.2 × CI / (CI + 180)` with the damage dealer's live Cycle Intensity (`CI`). |
 | `Z` · Final damage | `1 + ΣFinal Damage bonuses`. |
 | `X` · Special effects | Product of independent multipliers specific to the hit. |

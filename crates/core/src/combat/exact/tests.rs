@@ -136,6 +136,8 @@ fn level_and_negative_resistance_use_independent_rational_oracles() {
         q(180, 281)
     );
     assert_eq!(resistance_factor(q(1, 5), q(2, 5)).unwrap(), q(7, 6));
+    assert_eq!(resistance_factor(q(1, 5), q(1, 5)).unwrap(), q(1, 1));
+    assert_eq!(resistance_factor(q(1, 5), q(1, 10)).unwrap(), q(9, 10));
     assert_eq!(resistance_factor(q(3, 2), q(0, 1)).unwrap(), q(0, 1));
     assert!(defense_factor(1, q(1, 1), q(0, 1), q(2, 1)).is_err());
 }

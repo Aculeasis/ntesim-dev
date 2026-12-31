@@ -3,6 +3,36 @@ use super::*;
 use crate::simulation::tests::support::switch;
 
 #[test]
+fn authored_nova_penetration_inherits_common_but_respects_an_explicit_mental_zero() {
+    for (override_zero, expected) in [(false, "330000/7"), (true, "36000/1")] {
+        let mut req = request(&[(0, "character:1004", 100, 0), (1, "character:1020", 100, 0)]);
+        req.relative_duration_us = 8_000_000;
+        req.actions = vec![switch(0, 1)];
+        for actor in &mut req.actors {
+            actor.static_stats.combat_modifiers.resistance_penetration = Ratio {
+                numerator: 1,
+                denominator: 4,
+            };
+            actor.static_stats.combat_modifiers.burst_damage_bonus = Ratio::one();
+            actor.static_stats.combat_modifiers.summon_damage_bonus = Ratio::one();
+            if override_zero {
+                actor
+                    .static_stats
+                    .combat_modifiers
+                    .channel_penetration
+                    .insert("MENTAL".into(), Ratio::zero());
+            }
+        }
+        let report = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
+        let hits: Vec<_> = report["hit_receipts"].as_array().unwrap().iter().filter(|hit| {
+            crate::simulation::tests::support::hit_metadata(&report, hit)["packet"]["damage_effect_id"] == "ntesim.reaction.nova"
+        }).collect();
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0]["non_crit_damage"], expected);
+    }
+}
+
+#[test]
 fn nova_damage_and_removal_have_separate_deadlines_and_keep_the_tag_between_them() {
     for (horizon, overlapping, ends, active) in [
         (5_758_202, false, 0, 1),

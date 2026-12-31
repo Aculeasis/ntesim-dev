@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { compileNte, getPresetSource, editOptions, engine } from './native-compiler.ts';
 import { statRows } from '../src/features/team/stat-rows.ts';
-import { readAdditions } from '../src/features/team/AddedStats.tsx';
+import { AddedModifiers, AddedStats, readAdditions } from '../src/features/team/AddedStats.tsx';
 import { horizontalBars, cardStats } from './render-helpers.tsx';
 import { distributionModel } from '../src/components/charts/models.ts';
 import { createElement } from 'react';
@@ -103,6 +103,44 @@ additions.set('crit_rate', '3,31');
 assert.deepEqual(readAdditions(additions), { atk: '1/3', hp: '0/1', crit_rate: '331/10000' });
 additions.set('crit_rate', '-1');
 assert.throws(() => readAdditions(additions), /nonnegative/);
+const modifierInputs = new FormData();
+modifierInputs.set('burst_damage_bonus', '30');
+modifierInputs.set('summon_damage_bonus', '15');
+modifierInputs.set('resistance_penetration', '25');
+modifierInputs.set('mental_penetration', '0');
+modifierInputs.set('chaos_penetration', '');
+const modifierValues = readAdditions(modifierInputs);
+assert.deepEqual(modifierValues, {
+  burst_damage_bonus: '3/10',
+  summon_damage_bonus: '3/20',
+  resistance_penetration: '1/4',
+  mental_penetration: '0/1',
+});
+const additionEditor = renderToStaticMarkup(createElement(AddedStats, { values: modifierValues }));
+const regularFields = additionEditor.split('<div inert="">')[0];
+const modifierFields = renderToStaticMarkup(
+  createElement(AddedModifiers, { values: modifierValues }),
+);
+assert.doesNotMatch(
+  regularFields,
+  /name="(?:burst_damage_bonus|summon_damage_bonus|resistance_penetration|mental_penetration)"/,
+);
+assert.match(modifierFields, /name="mental_penetration"[^>]*value="0"/);
+assert.match(modifierFields, /name="resistance_penetration"[^>]*value="25"/);
+assert.match(modifierFields, /name="summon_damage_bonus"[^>]*value="15"/);
+assert.equal((modifierFields.match(/<input /g) ?? []).length, 12);
+assert.match(additionEditor, /aria-pressed="true">stats<\/button>/);
+assert.match(additionEditor, /<strong>Added<\/strong>/);
+assert.doesNotMatch(additionEditor, /<button[^>]*>Added(?: stats)?<\/button>/);
+assert.doesNotMatch(additionEditor, /<strong>Added stats<\/strong>/);
+assert.doesNotMatch(additionEditor, /Leave blank to omit/);
+assert.doesNotMatch(modifierFields, /<strong>(?:Damage bonuses|Resistance penetration)<\/strong>/);
+assert.match(additionEditor, /<div inert=""><div class="modifier-fields">/);
+assert.match(additionEditor, /<div class="added-stats-panels">/);
+assert.doesNotMatch(
+  modifierFields,
+  /Permanent additions for this character|Leave blank|Blank channels inherit/,
+);
 const model = distributionModel([{ dps: 0 }, { dps: 10 }, { dps: 10 }, { dps: 20 }, { dps: 30 }]);
 assert.equal(
   model.bins.reduce((n, b) => n + b.count, 0),

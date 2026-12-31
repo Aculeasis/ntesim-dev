@@ -13,6 +13,7 @@ CLI `inspect-script SCRIPT.nte` and WASM `inspect_script({source})` return `{par
 - Optional `gender` on Zero records explicit `male` or `female`. Omission leaves the field absent and selects male in combat.
 - Optional `weapon` (`id`, effective declared/default `level`, `max_level`, `refinement`) and `set` (`id`, `count`); absence is null. The Contemplative Cat weapon includes the authored integer `fons` when set, including zero. No character/equipment names, descriptions, catalogs or asset payloads are embedded.
 - `static_stats` carries the same ATK, HP, DEF, crit, damage, healing, shield and intensity fields as native execution. Omitted zero fields use their serde defaults. Exact `Ratio` values use [fraction strings](../wasm-transport/reference.md#json-integer-preservation). Rust settles integer HP and DEF. `charge_efficiency` is the full multiplier.
+- Optional `static_stats.combat_modifiers` carries permanent authored Attack, Skill, Burst and Summon damage bonuses, common resistance penetration and sparse `channel_penetration` overrides. These are separate from native attribute decomposition and unconditional damage totals. Channel keys match target resistance identities; explicit zero overrides remain present.
 - `build_decomposition`: typed native attribute contributions from character,
   weapon, set, authored additions and unconditional character/weapon passives.
   Contributions add in order; a base override replaces its preceding attribute
@@ -20,7 +21,7 @@ CLI `inspect-script SCRIPT.nte` and WASM `inspect_script({source})` return `{par
   compiled static stats. Canonical attribute IDs and source kinds carry no display
   names or localized descriptions. Conditional runtime effects are excluded.
 - `initial_hp`, `initial_energy`, `energy_capacity` and `initial_cycle` describe the starting build. [GameInitialResources](../../../crates/content/src/simulation/model/resources.rs) holds the [owner overrides](../../../docs/NTE_DSL.md#initial-parameters) in `initial_resources` before combat-entry grants. Omission leaves an empty map. Explicit zero survives.
-- `additive_stats` maps canonical stat IDs to exact authored totals. `unmodeled_attribute_ids` identifies attributes without modeled effects.
+- `additive_stats` maps canonical stat and combat-modifier IDs to exact authored totals. `unmodeled_attribute_ids` identifies attributes without modeled effects.
 
 Static stats already include authored additions and unconditional equipment effects once. Runtime owns timed, conditional and team effects. Studio formats the supplied values without reapplying equipment or inferring combat outcomes.
 

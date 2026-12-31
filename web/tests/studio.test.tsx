@@ -7,6 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import './build-identity-cases';
 import { TeamCards, TeamCardsPlaceholder } from '../src/features/team/TeamCards';
+import { BuildDialog } from '../src/features/team/BuildDialog';
 import { MetricCard } from '../src/features/results/MetricCard';
 import { BarChart } from '../src/components/charts/BarChart';
 import { barScale } from '../src/components/charts/models';
@@ -33,6 +34,28 @@ import { checkStudioReportRoundtrip } from './report-import-cases.mjs';
 import { checkReplayPanels } from './render-helpers';
 const compiled = engine.compileSource(getPresetSource('s5')).compiled!;
 const inspection = engine.inspectScript(getPresetSource('s5')).party!;
+const defaultBuildDialog = renderToStaticMarkup(
+  <BuildDialog
+    actor={inspection.actors[0]}
+    field="weapon"
+    onApply={() => {}}
+    onPreview={() => inspection.actors[0]}
+    weaponChoices={() => ({ ranks: {} })}
+    onNavigate={() => {}}
+    onClose={() => {}}
+  />,
+);
+assert.match(defaultBuildDialog, /aria-pressed="true">stats<\/button>/);
+assert.match(defaultBuildDialog, /aria-pressed="false">modifiers<\/button>/);
+assert.match(defaultBuildDialog, /<div inert=""><div class="modifier-fields">/);
+const topBuildTabs = defaultBuildDialog.split('<div class="build-tabs">')[1].split('</div>')[0];
+assert.match(topBuildTabs, /aria-pressed="true">Edit build<\/button>/);
+assert.match(topBuildTabs, /aria-pressed="false">Stats<\/button>/);
+assert.doesNotMatch(topBuildTabs, /modifiers/i);
+assert.match(
+  defaultBuildDialog,
+  /<section class="added-stats"[^>]*>[\s\S]*class="added-stats-tabs"[\s\S]*>modifiers<\/button>/,
+);
 const reportSource =
   'options stop=victory iteration=1; mint char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1);';
 const reportCompiled = engine.compileSource(reportSource).compiled!;

@@ -49,6 +49,7 @@ pub struct DamageCalculation {
 #[derive(Debug, Serialize)]
 pub struct DamageBonus {
     pub total: ExactFraction,
+    pub authored: ExactFraction,
     pub team: ExactFraction,
     pub character: ExactFraction,
     pub equipment: ExactFraction,
@@ -63,24 +64,27 @@ impl DamageCalculation {
         replacement_base: bool,
         [
             base,
+            authored,
             before_team,
             before_owner,
             before_gear,
             after_gear,
             before_buffs,
-        ]: [ExactFraction; 6],
+        ]: [ExactFraction; 7],
     ) -> Result<Self, String> {
         let standard = inputs.kind.uses_standard_modifiers();
         let one = ExactFraction::new(1, 1)?;
         let bonus = if standard {
             Some(DamageBonus {
                 total: inputs.damage_bonus,
+                authored,
                 team: before_owner.sub(before_team)?,
                 character: before_gear.sub(before_owner)?,
                 equipment: after_gear.sub(before_gear)?,
                 reaction: before_buffs.sub(after_gear)?,
                 buffs: before_team
                     .sub(base)?
+                    .sub(authored)?
                     .add(inputs.damage_bonus.sub(before_buffs)?)?,
             })
         } else {

@@ -53,6 +53,8 @@ where
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct GameActorStaticStats {
+    #[serde(default, skip_serializing_if = "super::CombatModifiers::is_empty")]
+    pub combat_modifiers: super::CombatModifiers,
     pub base_atk: u64,
     pub atk: Ratio,
     pub hp: u64,

@@ -282,11 +282,187 @@ export async function verifyWorkspace({
   receipt.checks.push(
     "Set tooltip: activation dismissal, modal focus restoration, fresh hover, keyboard focus and Escape; passive hints after mouse click and touch",
   );
+  await verifyBuildModifiers(page, output);
+  receipt.checks.push(
+    "Added stats tabs: static Added heading, default stats, nested modifiers, cross-tab draft, apply/cancel, explicit zero and mobile layout",
+  );
   await page.reload();
   await page.waitForFunction(
     () => document.querySelector("#run-btn")?.disabled === false,
   );
   return { build, workerURL, wasmURL };
+}
+
+export async function verifyBuildModifiers(page, output) {
+  const script = `# modifier editor preserves this comment
+options stop=victory crit=fixed;
+mint char lvl=80/80 awakening=0 talent=8;
+mint add stats hp=100;
+target hp=10000000 def=1080 resist%=0.2;
+active mint; mint attack;
+`;
+  await source(page, script);
+  const input = page.locator("#script-input");
+  const trigger = page.getByRole("button", {
+    name: "Edit Mint weapon",
+    exact: true,
+  });
+  const dialog = page.locator("#build-dialog");
+  const topTab = (name) =>
+    dialog.locator(".build-tabs").getByRole("button", { name, exact: true });
+  const additions = dialog.getByRole("region", {
+    name: "Added stats",
+    exact: true,
+  });
+  const tab = (name) =>
+    additions
+      .locator(".added-stats-tabs")
+      .getByRole("button", { name, exact: true });
+  const modifier = (name) => dialog.locator(`[name="${name}"]`);
+  const layout = () =>
+    dialog.evaluate((node) => {
+      const rect = (element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return [x, y, width, height];
+      };
+      return {
+        dialog: rect(node),
+        tabs: rect(node.querySelector(".build-tabs")),
+        footer: rect(node.querySelector(".build-submit")),
+        contentHeight: node.querySelector("#build-form").scrollHeight,
+        headerHeight: node.querySelector(".added-stats > header").offsetHeight,
+      };
+    });
+  const open = async () => {
+    await trigger.click();
+    assert.equal(
+      await topTab("Edit build").getAttribute("aria-pressed"),
+      "true",
+    );
+    assert.equal(await topTab("modifiers").count(), 0);
+    assert.equal(await tab("stats").getAttribute("aria-pressed"), "true");
+    assert.equal(
+      await additions.getByRole("button", { name: /^Added/ }).count(),
+      0,
+    );
+    assert.equal(
+      await additions.locator("header > strong").first().textContent(),
+      "Added",
+    );
+    assert.equal(
+      await additions
+        .locator("header strong")
+        .filter({ hasText: /^Added stats$|^Resistance penetration$/ })
+        .count(),
+      0,
+    );
+    assert.equal(await modifier("hp").isVisible(), true);
+    assert.equal(await modifier("summon_damage_bonus").isVisible(), false);
+    await tab("stats").scrollIntoViewIfNeeded();
+    const before = await layout();
+    await tab("modifiers").click();
+    assert.deepEqual(
+      await layout(),
+      before,
+      "Switching to modifiers must not resize the dialog or move its controls",
+    );
+    await tab("stats").click();
+    assert.deepEqual(
+      await layout(),
+      before,
+      "Switching back to stats must preserve the dialog layout",
+    );
+    await tab("modifiers").click();
+    assert.equal(await dialog.locator("#build-level").isVisible(), true);
+    assert.equal(await modifier("hp").isVisible(), false);
+    assert.equal(
+      await additions
+        .getByText(
+          /Permanent additions|Blank channels inherit|Leave blank to omit/,
+        )
+        .count(),
+      0,
+    );
+  };
+  await open();
+  await modifier("burst_damage_bonus").fill("30");
+  await modifier("summon_damage_bonus").fill("15");
+  await modifier("resistance_penetration").fill("25");
+  await modifier("mental_penetration").fill("0");
+  await tab("stats").click();
+  assert.equal(await modifier("summon_damage_bonus").isVisible(), false);
+  assert.equal(
+    await dialog
+      .locator(".added-stats [name=summon_damage_bonus]:visible")
+      .count(),
+    0,
+  );
+  await modifier("hp").fill("200");
+  await topTab("Stats").click();
+  await topTab("Edit build").click();
+  await tab("stats").click();
+  await tab("modifiers").click();
+  assert.equal(await modifier("mental_penetration").inputValue(), "0");
+  assert.equal(await modifier("burst_damage_bonus").inputValue(), "30");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  assert.equal(await input.inputValue(), script);
+
+  await open();
+  assert.equal(await modifier("burst_damage_bonus").inputValue(), "");
+  await modifier("burst_damage_bonus").fill("30");
+  await modifier("resistance_penetration").fill("25");
+  await modifier("mental_penetration").fill("0");
+  await tab("stats").click();
+  await modifier("hp").fill("200");
+  await tab("modifiers").click();
+  await topTab("Stats").click();
+  await topTab("Edit build").click();
+  assert.equal(await tab("modifiers").getAttribute("aria-pressed"), "true");
+  await dialog.locator(".run-button").click();
+  const applied = await input.inputValue();
+  assert.match(applied, /# modifier editor preserves this comment/);
+  assert.match(applied, /burst_dmg%=0\.3/);
+  assert.match(applied, /resist_pen%=0\.25/);
+  assert.match(applied, /mental_pen%=0/);
+  assert.match(applied, /hp=200/);
+  assert.ok(applied.endsWith("active mint; mint attack;\n"));
+  await open();
+  assert.equal(await modifier("mental_penetration").inputValue(), "0");
+  await modifier("mental_penetration").fill("");
+  await tab("stats").click();
+  await dialog.locator(".run-button").click();
+  assert.doesNotMatch(await input.inputValue(), /mental_pen%/);
+
+  const viewport = page.viewportSize();
+  try {
+    for (const [width, height] of [
+      [1440, 1200],
+      [700, 900],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await open();
+      assert.ok(await modifier("chaos_penetration").isVisible());
+      await modifier("mental_penetration").scrollIntoViewIfNeeded();
+      assert.equal(
+        await dialog.evaluate(
+          (node) => node.scrollWidth <= node.clientWidth + 1,
+        ),
+        true,
+      );
+      await page.screenshot({
+        path: path.join(
+          output,
+          width === 390
+            ? "build-modifiers-mobile.png"
+            : `build-modifiers-${width}.png`,
+        ),
+      });
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    }
+  } finally {
+    if (viewport) await page.setViewportSize(viewport);
+  }
 }
 
 export async function verifyBuildTooltip(page, root, output) {
@@ -326,7 +502,10 @@ export async function verifyBuildTooltip(page, root, output) {
   await trigger.click();
   await dialog.waitFor();
   await tooltip.waitFor({ state: "hidden" });
-  await dialog.getByRole("button", { name: "Stats", exact: true }).click();
+  await dialog
+    .locator(".build-tabs")
+    .getByRole("button", { name: "Stats", exact: true })
+    .click();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   await dismissed();

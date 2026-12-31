@@ -4,6 +4,57 @@ use crate::simulation::GameActionCommand;
 const PREFIX: &str = "options duration=20; mint char lvl=80/80 awakening=0 talent=8; target hp=10000000 def=1080 resist%=0.2; active mint;";
 
 #[test]
+fn authored_combat_modifiers_preserve_exact_overrides_without_native_stat_changes() {
+    use ntesim_core::formula::Ratio;
+    let baseline = compile("");
+    let modified = compile(
+        "mint add stats attack_dmg%=0.1 skill_dmg%=0.2 burst_dmg%=0.3 summon_dmg%=0.15
+            resist_pen%=0.25 anima_pen%=0.4 chaos_pen%=0.4 cosmos_pen%=0.4
+            incantation_pen%=0.4 lakshana_pen%=0.4 psyche_pen%=0.4 mental_pen%=0;
+         mint add stats skill_dmg%=1/10 chaos_pen%=1/20;",
+    );
+    let stats = &modified.request.actors[0].static_stats;
+    let modifiers = &stats.combat_modifiers;
+    assert_eq!(
+        modifiers.skill_damage_bonus,
+        Ratio {
+            numerator: 3,
+            denominator: 10
+        }
+    );
+    assert_eq!(
+        modifiers.penetration("CHAOS").unwrap(),
+        crate::simulation::ExactFraction::new(9, 20).unwrap()
+    );
+    assert_eq!(
+        modifiers.penetration("MENTAL").unwrap(),
+        crate::simulation::ExactFraction::default()
+    );
+    assert_eq!(
+        modifiers.penetration("PHYSICAL").unwrap(),
+        crate::simulation::ExactFraction::new(1, 4).unwrap()
+    );
+    assert_eq!(modifiers.channel_penetration.len(), 7);
+    assert_eq!(stats.atk, baseline.request.actors[0].static_stats.atk);
+    assert_eq!(
+        stats.damage_bonus,
+        baseline.request.actors[0].static_stats.damage_bonus
+    );
+    let encoded = serde_json::to_value(stats).unwrap();
+    let decoded: crate::simulation::GameActorStaticStats = serde_json::from_value(encoded).unwrap();
+    assert_eq!(decoded.combat_modifiers, *modifiers);
+    for invalid in ["resist_pen%=-0.1", "summon_dmg%=-1", "burst_dmg=0.3"] {
+        assert!(
+            compile_scenario(
+                &format!("{PREFIX} mint add stats {invalid}; mint attack;"),
+                CompileLimits::default(),
+            )
+            .is_err()
+        );
+    }
+}
+
+#[test]
 fn authored_flat_intensities_preserve_exact_independent_stat_zones() {
     use ntesim_core::formula::Ratio;
     let compile = |additions: &str| {

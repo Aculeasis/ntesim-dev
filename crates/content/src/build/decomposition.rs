@@ -73,6 +73,9 @@ pub(super) fn project(
     }
     let mut additives = attributes(&sources["additive"], consumed);
     for (name, value) in authored {
+        if super::studio_projection::is_modifier(name) {
+            continue;
+        }
         let attribute_id = super::studio_projection::additive_property(name)?;
         let amount = ExactFraction::from_ratio(*value)?;
         let remaining = additives

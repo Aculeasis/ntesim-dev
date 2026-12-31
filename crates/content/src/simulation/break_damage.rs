@@ -142,7 +142,8 @@ pub(crate) fn schedule(
                 &resistance_key,
             )?
             .add(team_resistance_ignore)?
-            .add(resistance_penetration)?,
+            .add(resistance_penetration)?
+            .add(config.static_stats.combat_modifiers.penetration(name)?)?,
             special: F::new(1, 1)?,
         };
         let packet = BreakPacket {

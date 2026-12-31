@@ -344,6 +344,74 @@ fn blossom_uses_owner_resistance_without_triggering_hexed_followups() {
 }
 
 #[test]
+fn authored_elemental_reaction_penetration_uses_the_owner_and_matching_override() {
+    for (outgoing, incoming, channel, effect, unmitigated) in [
+        (
+            "character:1046",
+            "character:1019",
+            "NATURE",
+            "ntesim.reaction.blossom",
+            4500u128,
+        ),
+        (
+            "character:1003",
+            "character:1004",
+            "CHAOS",
+            "ntesim.reaction.scorch",
+            1350u128,
+        ),
+    ] {
+        for (override_value, factor) in [
+            (None, ExactFraction::new(22, 21).unwrap()),
+            (Some(Ratio::zero()), ExactFraction::new(4, 5).unwrap()),
+            (
+                Some(Ratio {
+                    numerator: 1,
+                    denominator: 10,
+                }),
+                ExactFraction::new(9, 10).unwrap(),
+            ),
+        ] {
+            let mut req = request(&[(0, outgoing, 100, 0), (1, incoming, 0, 0)]);
+            // Keep outgoing breakthrough passives out of this owner/channel
+            // arithmetic fixture.
+            req.actors[0].character_level = 1;
+            req.actors[0].character_max_level = Some(20);
+            req.actors[0].talent_levels = Some([1; 3]);
+            req.actors[0].purchased_skill_level = 1;
+            req.actors[0].purchased_qte_level = Some(1);
+            req.relative_duration_us = 8_000_000;
+            req.actions = vec![switch(0, 1)];
+            req.actors[0]
+                .static_stats
+                .combat_modifiers
+                .resistance_penetration = Ratio::one();
+            let owner = &mut req.actors[1].static_stats.combat_modifiers;
+            owner.resistance_penetration = Ratio {
+                numerator: 1,
+                denominator: 4,
+            };
+            owner.skill_damage_bonus = Ratio::one();
+            owner.summon_damage_bonus = Ratio::one();
+            if let Some(value) = override_value {
+                owner.channel_penetration.insert(channel.into(), value);
+            }
+            let report = run(&req);
+            let hits = reaction_hits(&report, effect);
+            assert!(!hits.is_empty(), "{report}");
+            let expected = ExactFraction::new(unmitigated, 1)
+                .unwrap()
+                .mul(factor)
+                .unwrap();
+            for hit in hits {
+                assert_eq!(hit["actor_index"], 1);
+                assert_eq!(hit["non_crit_damage"], json!(expected));
+            }
+        }
+    }
+}
+
+#[test]
 fn qualified_switches_spend_outgoing_cycle_once() {
     let mut req = request(&[(0, "character:1046", 100, 0), (1, "character:1019", 100, 0)]);
     req.actions = vec![switch(0, 1), switch(1_800_000, 0), switch(4_000_000, 1)];

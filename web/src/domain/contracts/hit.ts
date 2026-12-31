@@ -8,7 +8,7 @@ export interface DamageCalculation {
   replacement_base: boolean;
   ratio: ExactFraction;
   bonus: Record<
-    'total' | 'team' | 'character' | 'equipment' | 'reaction' | 'buffs',
+    'total' | 'authored' | 'team' | 'character' | 'equipment' | 'reaction' | 'buffs',
     ExactFraction
   > | null;
   crit_factor: ExactFraction;

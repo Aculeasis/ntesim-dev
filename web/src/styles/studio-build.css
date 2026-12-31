@@ -153,6 +153,42 @@
   border-top: 1px solid var(--border);
   font-size: 14px;
 }
+.added-stats-tabs {
+  display: flex;
+  gap: 4px;
+}
+.added-stats-tabs button {
+  padding: 5px 8px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+}
+.added-stats-tabs button[aria-pressed='true'] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.added-stats-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.added-stats-panels > div {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.added-stats-panels > [inert] {
+  visibility: hidden;
+}
+.modifier-group + .modifier-group {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.modifier-fields .added-stats-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 36px;
+}
 .added-stats header {
   display: flex;
   align-items: baseline;
@@ -165,7 +201,7 @@
   color: var(--muted);
   font-size: 12px;
 }
-.added-stats > div {
+.added-stats-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 190px));
   justify-content: space-between;
@@ -235,13 +271,13 @@
   font-size: 0.94em;
 }
 @media (min-width: 621px) and (max-width: 720px) {
-  .added-stats > div {
+  .added-stats-grid {
     grid-template-columns: repeat(2, 190px);
     justify-content: space-around;
   }
 }
 @media (max-width: 620px) {
-  .added-stats > div {
+  .added-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 22px;
   }

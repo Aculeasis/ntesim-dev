@@ -65,6 +65,12 @@ pub(in crate::simulation) fn element_resistance(
         &ctx.request.actors[snapshot.owner_index],
         |key| buff_stat(ctx, snapshot.owner_index, key),
     )?;
+    reduction = reduction.add(
+        ctx.request.actors[snapshot.owner_index]
+            .static_stats
+            .combat_modifiers
+            .penetration(element_key)?,
+    )?;
     resistance_factor(ExactFraction::from_ratio(resistance)?, reduction)
 }
 

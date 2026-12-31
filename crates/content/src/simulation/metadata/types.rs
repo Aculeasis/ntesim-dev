@@ -175,6 +175,13 @@ pub enum PacketClassification {
     ArcChain,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct DamageCategories {
+    pub attack: bool,
+    pub skill: bool,
+    pub burst: bool,
+}
+
 impl PacketClassification {
     pub fn is_standard(&self) -> bool {
         *self == Self::Standard
@@ -282,6 +289,27 @@ pub struct PacketMetadata {
 }
 
 impl PacketMetadata {
+    pub(crate) fn damage_categories(&self) -> DamageCategories {
+        let categories = DamageCategories {
+            attack: self.semantic_tags.contains("State.Damage.Melee"),
+            skill: self.semantic_tags.contains("State.Damage.Skill"),
+            burst: self.semantic_tags.contains("State.Damage.UltraSkill"),
+        };
+        if categories.attack
+            || categories.skill
+            || categories.burst
+            || self.semantic_tags.contains("State.Damage.QTE")
+        {
+            return categories;
+        }
+        let category = self.native_damage_source_category.as_deref();
+        DamageCategories {
+            attack: category == Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_A"),
+            skill: category == Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_E"),
+            burst: category == Some("EExecutionDamageSourceCategory::DAMAGE_SOURCE_CATEGORY_Q"),
+        }
+    }
+
     pub fn is_separate_parry(&self) -> bool {
         self.packet_kind == PacketClassification::SeparateParry
     }

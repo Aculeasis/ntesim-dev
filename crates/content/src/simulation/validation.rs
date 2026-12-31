@@ -594,6 +594,7 @@ fn validate_actors(request: &GameScenarioRequest, limits: &ExecutionLimits) -> R
             super::talents::qte_coordinate(a).map_err(|error| format!("actor {i}: {error}"))?;
         }
         super::ExactFraction::from_ratio(a.static_stats.damage_bonus)?;
+        a.static_stats.combat_modifiers.validate()?;
         super::ExactFraction::from_ratio(a.static_stats.healing_bonus)?;
         super::ExactFraction::from_ratio(a.static_stats.shield_bonus)?;
         super::ExactFraction::from_ratio(a.static_stats.break_intensity)?;

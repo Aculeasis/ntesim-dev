@@ -2,6 +2,66 @@ use super::{editing::*, *};
 use serde_json::json;
 
 #[test]
+fn combat_modifier_edits_preserve_zero_overrides_comments_and_flattened_setup() {
+    let source = "# kept\noptions stop=victory;\n\
+        mint char lvl=80/80 awakening=0 talent=8;\n\
+        mint add stats hp=100 resist_pen%=0.1; # first\n\
+        mint add stats resist_pen%=0.15 mental_pen%=0; # second\n\
+        target hp=10000000 def=0 resist%=0.2; active mint; mint attack;";
+    let mut build = json!({
+        "slot":0, "level":80, "max_level":80, "awakening":[],
+        "talent_levels":[8,8,8], "purchased_qte_level":8,
+        "additive_stats":{
+            "hp":"100/1", "resistance_penetration":"1/4",
+            "mental_penetration":"0/1", "burst_damage_bonus":"3/10",
+            "summon_damage_bonus":"3/20"
+        }
+    });
+    let edit = |source: &str, build: &serde_json::Value| {
+        build_edit::edit(source, &serde_json::from_value(build.clone()).unwrap()).unwrap()
+    };
+    let changed = edit(source, &build);
+    for kept in ["# kept", "# first", "# second", "active mint; mint attack;"] {
+        assert!(changed.contains(kept));
+    }
+    assert_eq!(changed.matches("mint add stats").count(), 1);
+    assert!(changed.contains("mental_pen%=0"));
+    assert!(changed.contains("burst_dmg%=0.3"));
+    assert_eq!(edit(&changed, &build), changed);
+    let program = crate::simulation::PreparedSourceScenario::new(
+        &changed,
+        Default::default(),
+        &ntesim_core::execution::ExecutionLimits::default(),
+    )
+    .unwrap();
+    let flat = program.flatten(0, true).unwrap();
+    assert!(flat.verification.verified);
+    let compiled = compiler::compile_scenario(&flat.source, Default::default()).unwrap();
+    assert!(
+        compiled.request.actors[0]
+            .static_stats
+            .combat_modifiers
+            .channel_penetration
+            .contains_key("MENTAL")
+    );
+    build["additive_stats"]
+        .as_object_mut()
+        .unwrap()
+        .remove("mental_penetration");
+    let cleared = edit(&changed, &build);
+    assert!(!cleared.contains("mental_pen%"));
+    let compiled = compiler::compile_scenario(&cleared, Default::default()).unwrap();
+    assert_eq!(
+        compiled.request.actors[0]
+            .static_stats
+            .combat_modifiers
+            .penetration("MENTAL")
+            .unwrap(),
+        crate::simulation::ExactFraction::new(1, 4).unwrap(),
+    );
+}
+
+#[test]
 fn numeric_form_inputs_preserve_exact_integer_and_microsecond_boundaries() {
     for (name, input, expected) in [
         ("duration", "1e-6", json!(0.000001)),

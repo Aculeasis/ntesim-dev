@@ -68,6 +68,7 @@ fn universal_skill_level_projection_supports_sakiri_and_mint_team() {
         weapon_tier: 1,
         set_id: Some("set:Suit11".into()),
         static_stats: crate::simulation::GameActorStaticStats {
+            combat_modifiers: Default::default(),
             base_atk: 1094,
             atk: Ratio {
                 numerator: 48331,

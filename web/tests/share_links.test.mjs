@@ -335,6 +335,27 @@ test('Short preserves edited profiles and strips only comments and layout', asyn
   }
 });
 
+test('Short preserves authored combat modifiers, exact expressions and zero overrides', async () => {
+  const source = `#@name="Modifiers Ψ"
+options stop=victory iteration=1 crit=fixed;
+mint char lvl=80/80 awakening=0 talent=1;
+mint add stats hp=100 attack_dmg%=0.20 skill_dmg%=0.30 burst_dmg%=0.40 summon_dmg%=0.15
+  resist_pen%=0.25 anima_pen%=1/10 chaos_pen%=0.40 cosmos_pen%=0.15
+  incantation_pen%=0 lakshana_pen%=0.30 psyche_pen%=0.05 mental_pen%=0;
+mint add stats skill_dmg%=1/10;
+target hp=10000000 def=0 resist%=0.20 mental%=0.30;
+active mint; mint attack;
+`;
+  const link = await makeScriptLink(base, source, 'short', codec);
+  const share = readShareLink(link);
+  assert.match(share.route, /^[bcz]$/);
+  const restored = await openScriptPayload(share, undefined, codec);
+  assert.deepEqual(scriptTokens(restored), scriptTokens(source));
+  assert.equal(restored, formatScript(scriptTokens(source)));
+  assert.match(restored, /mental_pen%=0;/);
+  assert.equal(await makeScriptLink(base, restored, 'short', codec), link);
+});
+
 test('Short bounds decimal and literal references in both binary encodings', () => {
   const decimals = Array.from({ length: 17 }, (_, i) => `00${i}.02300ms`);
   const names = Array.from({ length: 257 }, (_, i) => `script_var_${i}`);

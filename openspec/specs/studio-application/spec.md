@@ -726,3 +726,29 @@ Studio SHALL use the same layout for Short link restoration and on-demand editor
 - **WHEN** a user formats a draft
 - **THEN** preserve comments and the title, keep the draft editable and allow undo
 - **AND** leave the source untouched if formatting cannot preserve its tokens
+
+### Requirement: Separate authored modifier editor
+
+Below Edit build's equipment controls, a static Added heading SHALL precede stats and modifiers tabs, defaulting to stats. The modifiers tab SHALL show damage-bonus and penetration fields without helper text or a penetration heading. Top-level Edit build and read-only Stats SHALL remain unchanged. Switching views SHALL preserve drafts; Apply SHALL commit both groups through source-preserving edits, and Cancel SHALL discard them. Blank SHALL omit keys; zero SHALL retain them.
+
+#### Scenario: Open and switch modifier editing
+- **WHEN** a player opens a build for editing
+- **THEN** the nested stats tab is selected beside the noninteractive Added heading and displays only ordinary stat inputs
+- **AND** selecting its modifiers tab exposes Attack, Skill, Burst and Summon damage bonuses plus common, elemental and Mental penetration inputs
+- **AND** equipment and investment controls remain visible above that section, with no top-level modifiers tab
+
+#### Scenario: Switch addition panels without resizing
+- **GIVEN** the editor is open at a desktop or narrow viewport size
+- **WHEN** the player switches between stats and modifiers in either direction
+- **THEN** the dialog dimensions and positions of its top tabs and submit controls remain unchanged
+- **AND** inactive inputs stay outside the focus order without losing their draft values
+
+#### Scenario: Apply edits from either view
+- **GIVEN** a draft contains an HP addition and explicit zero Mental penetration
+- **WHEN** the player switches views and applies
+- **THEN** both edits appear in the script and unrelated comments, declarations and rotation remain intact
+- **AND** reopening selects the nested stats tab and preserves the saved override
+
+#### Scenario: Cancel a cross-view draft
+- **WHEN** a player changes a modifier and a stat, switches views and cancels
+- **THEN** neither change reaches the script

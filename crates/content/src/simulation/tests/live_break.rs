@@ -34,6 +34,38 @@ fn contributions(report: &Value) -> Vec<&Value> {
 }
 
 #[test]
+fn authored_break_penetration_is_personal_and_ordinary_damage_bonuses_are_excluded() {
+    let mut request = break_request();
+    let mut ally = request.actors[0].clone();
+    ally.slot = 1;
+    ally.character_id = "character:1003".into();
+    request.actors.push(ally);
+    request.actors[0].static_stats.combat_modifiers = CombatModifiers {
+        resistance_penetration: Ratio {
+            numerator: 1,
+            denominator: 4,
+        },
+        attack_damage_bonus: Ratio::one(),
+        skill_damage_bonus: Ratio::one(),
+        burst_damage_bonus: Ratio::one(),
+        summon_damage_bonus: Ratio::one(),
+        ..Default::default()
+    };
+    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
+    let hits = contributions(&report);
+    // 3603 * (30/3) * 1/2 DEF, then each source's own RES factor.
+    assert_eq!(hits[0]["non_crit_damage"], "132110/7");
+    assert_eq!(hits[1]["non_crit_damage"], "14412/1");
+    request.actors[0]
+        .static_stats
+        .combat_modifiers
+        .channel_penetration
+        .insert("NATURE".into(), Ratio::zero());
+    let report = run_game_scenario(&request, &ExecutionLimits::default()).unwrap();
+    assert_eq!(contributions(&report)[0]["non_crit_damage"], "14412/1");
+}
+
+#[test]
 fn live_break_caps_combined_defense_ignore_without_changing_lower_values() {
     use crate::simulation::state::{GameSimulatorState, TimedBuffDeclaration};
     use ntesim_core::buffs::dispatch::{BuffRecipient, BuffStackingScope};

@@ -9,7 +9,7 @@ fn damage_inspection_tracks_effective_ratios_and_actual_crits_across_breaks() {
     let source = program(
         "options stop=victory seed=42 crit=random;
          blackbird char lvl=80/80 awakening=[2] talent=8;
-         blackbird add stats dmg%=0.1 cr%=0.4;
+         blackbird add stats dmg%=0.1 cr%=0.4 attack_dmg%=0.2 skill_dmg%=0.3 summon_dmg%=0.15;
          target hp=1000000000 def=1080 resist%=0.2 break_gauge=1 max_break_gauge=1 broken_duration=1 discord_fraction%=0.1;
          active blackbird; blackbird skill; blackbird attack;",
     );
@@ -46,6 +46,7 @@ fn damage_inspection_tracks_effective_ratios_and_actual_crits_across_breaks() {
             receipt.static_general_damage_bonus,
             receipt.static_element_damage_bonus,
             receipt.static_mental_damage_bonus,
+            bonus.authored,
             bonus.team,
             bonus.character,
             bonus.equipment,

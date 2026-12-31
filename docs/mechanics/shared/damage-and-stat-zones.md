@@ -125,6 +125,8 @@ F_res = 1 − R/(1 − R)                    when R < 0
 
 The simulator uses the rational factor above and gives `7/6` at `R=−0.20`. The pinned [Drive Calculator reference](../../DRIVE_CALCULATOR_RESEARCH.md) uses `1 − R/1.10` and gives `13/11` at the same resistance. The native negative-resistance formula remains unverified. A 20% RES-ignore subtracts 0.20 points. Read the original or weakness RES from the declared target profile.
 
+Permanent [authored combat modifiers](../../NTE_DSL.md#combat-modifiers) select an explicit channel penetration override or fall back to the common authored penetration, including for Mental. Explicit zero overrides common penetration. Add eligible independent owner, equipment and target reductions after that selection, without mutating the original target stats. Attack, Skill, Burst and Summon additions join the ordinary damage-bonus zone only when the delivered packet qualifies. Existing Summon metadata is orthogonal to the packet's ordinary damage category; producing input and field presence do not grant either classification.
+
 ## 4. Esper Cycle effects
 
 ```text

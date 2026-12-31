@@ -5,6 +5,7 @@ fn good_boy_team_atk_buff_lifecycle_and_damage_scaling() {
     let limits = ExecutionLimits::default();
     let mut req = sample_s1_request();
     req.actors[0].static_stats = GameActorStaticStats {
+        combat_modifiers: Default::default(),
         base_atk: 1000,
         atk: Ratio {
             numerator: 2000,

@@ -199,14 +199,20 @@ fn resistance_layers(
     key: Option<&str>,
     modifiers: &crate::runtime_api::HitModifiers,
 ) -> Result<ExactFraction, String> {
+    let authored = ctx
+        .config
+        .static_stats
+        .combat_modifiers
+        .penetration(key.unwrap_or("PHYSICAL"))?;
     match key {
         Some(element) => crate::simulation::state::target_resistance_reduction(
             ctx.buffs,
             ctx.target_index,
             element,
         )?
-        .add(modifiers.resistance_reduction),
-        None => Ok(modifiers.resistance_reduction),
+        .add(modifiers.resistance_reduction)?
+        .add(authored),
+        None => modifiers.resistance_reduction.add(authored),
     }
 }
 
@@ -324,6 +330,11 @@ pub(super) fn evaluate(
         mental,
     )?;
     let mut modifiers = crate::runtime_api::HitModifiers::new(static_bonus)?;
+    let authored_bonus = actor_config
+        .static_stats
+        .combat_modifiers
+        .damage_bonus(&metadata.packet)?;
+    modifiers = modifiers.add_damage(authored_bonus)?;
     if mental {
         modifiers = modifiers.add_damage(buff_stat("mental_damage_bonus")?)?;
     }
@@ -488,6 +499,7 @@ pub(super) fn evaluate(
                 modifiers.damage_base_override.is_some(),
                 [
                     static_bonus,
+                    authored_bonus,
                     before_team,
                     before_owner,
                     before_gear,

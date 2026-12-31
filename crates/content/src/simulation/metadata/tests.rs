@@ -1,6 +1,56 @@
 use super::*;
 
 #[test]
+fn authored_damage_categories_use_packets_not_producing_actions() {
+    let mut metadata = resolve_native_action_packet(
+        "ntesim-current",
+        ntesim_data::skill_levels::frozen::tables(),
+        "character:1019",
+        "GA_Mint019_Skill",
+        "GE_Player_Mint_Skill1_Damage_New",
+    )
+    .unwrap();
+    assert!(metadata.packet.damage_categories().skill);
+    let packet = metadata.packet_mut();
+    packet.semantic_tags.insert("State.Damage.Melee".into());
+    packet
+        .semantic_tags
+        .insert(crate::characters::packet_semantics::SUMMON_DAMAGE_TAG.into());
+    assert!(packet.damage_categories().attack);
+    assert!(!packet.damage_categories().skill);
+    let modifiers = crate::simulation::CombatModifiers {
+        attack_damage_bonus: crate::formula::Ratio {
+            numerator: 2,
+            denominator: 5,
+        },
+        skill_damage_bonus: crate::formula::Ratio::one(),
+        burst_damage_bonus: crate::formula::Ratio::one(),
+        summon_damage_bonus: crate::formula::Ratio {
+            numerator: 3,
+            denominator: 20,
+        },
+        ..Default::default()
+    };
+    assert_eq!(
+        modifiers.damage_bonus(packet).unwrap(),
+        ExactFraction::new(11, 20).unwrap()
+    );
+    packet.semantic_tags.remove("State.Damage.Melee");
+    assert_eq!(
+        modifiers.damage_bonus(packet).unwrap(),
+        ExactFraction::new(23, 20).unwrap()
+    );
+    packet.damage_kind = DamageKind::True;
+    assert_eq!(
+        modifiers.damage_bonus(packet).unwrap(),
+        ExactFraction::default()
+    );
+    let linko =
+        crate::characters::packet_semantics::resolve("GE_Player_Radio072_Branch_Damage").unwrap();
+    assert!(linko.tags.contains(&"State.Damage.Skill"));
+}
+
+#[test]
 fn native_action_and_packet_metadata_are_resolved_independently() {
     let tables = ntesim_data::skill_levels::frozen::tables();
     let resolved = resolve_native_action_packet(

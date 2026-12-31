@@ -1,6 +1,19 @@
 import type { ExactFraction } from './ratio';
 import type { Ratio } from './scenario';
 export interface StaticStats {
+  combat_modifiers?: {
+    attack_damage_bonus: Ratio;
+    skill_damage_bonus: Ratio;
+    burst_damage_bonus: Ratio;
+    summon_damage_bonus: Ratio;
+    resistance_penetration: Ratio;
+    channel_penetration: Partial<
+      Record<
+        'CHAOS' | 'COSMOS' | 'INCANTATION' | 'LAKSHANA' | 'NATURE' | 'PSYCHE' | 'MENTAL',
+        Ratio
+      >
+    >;
+  };
   base_atk: number;
   atk: Ratio;
   hp: number;

@@ -136,6 +136,7 @@ impl StaticReceipts<'_> {
         let hp_percent = bonus("HPMaxUp")?;
         let hp_flat = bonus("HPMaxAdd")?;
         Ok(GameActorStaticStats {
+            combat_modifiers: Default::default(),
             base_atk: match &self {
                 Self::Native(report) => integer(&report["base_atk"], "base ATK")?,
                 Self::Studio { base, .. } => base["atk"],

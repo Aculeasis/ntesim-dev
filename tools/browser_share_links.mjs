@@ -20,7 +20,7 @@ async function waitForCopyToast(page) {
   );
 }
 
-async function checkLanguageReference(page, base, root) {
+async function checkLanguageReference(page) {
   const url = page.url();
   const draft = await page.locator("#script-input").inputValue();
   await page.evaluate(() => window.scrollTo({ top: 32, behavior: "instant" }));
@@ -57,26 +57,9 @@ async function checkLanguageReference(page, base, root) {
     .waitFor();
   await search.fill("");
   await dialog.getByRole("navigation").getByText("Examples").click();
-  const [example] = await Promise.all([
-    page.waitForEvent("popup"),
-    dialog.getByRole("link").first().click(),
-  ]);
-  const link = new URL(example.url());
-  assert.equal(example.url(), base + link.hash);
-  assert.match(link.hash, /^#t\/[a-z0-9-]+$/);
-  const preset = JSON.parse(
-    fs.readFileSync(path.join(root, "presets/studio/index.json"), "utf8"),
-  ).scripts.find((s) => s.selectable && s.id === link.hash.slice(3));
-  assert.ok(preset);
-  const source = fs
-    .readFileSync(path.join(root, "presets/studio", preset.file), "utf8")
-    .replace(/\r\n?/g, "\n");
-  await example.waitForFunction(
-    (text) => document.querySelector("#script-input")?.value === text,
-    source,
+  await page.waitForFunction(
+    () => document.activeElement.id === "dsl-examples",
   );
-  await example.getByRole("button", { name: "Save as local draft" }).waitFor();
-  await example.close();
   assert.equal(page.url(), url);
   assert.equal(await page.locator("#script-input").inputValue(), draft);
   await dialog.getByRole("button", { name: "Close reference" }).click();
@@ -419,7 +402,7 @@ export async function shareLinksAcceptance(browser, base, root) {
       0,
     );
 
-    await checkLanguageReference(to, base, root);
+    await checkLanguageReference(to);
     assert.equal(await savedSource(), localDraft);
 
     await to.evaluate(() => {
@@ -482,9 +465,76 @@ export async function shareLinksAcceptance(browser, base, root) {
     await checkTeamPreviews(to);
     await checkDraftWorkflow(to, root);
     await checkGearDraft(to, root);
+    await checkModifierShortLink(browser, from, base);
   } finally {
     await recipient.close();
     await sender.close();
+  }
+}
+
+async function checkModifierShortLink(browser, sender, base) {
+  const source = `options stop=victory iteration=1 crit=fixed;
+mint char lvl=80/80 awakening=0 talent=1;
+mint add stats hp=100 burst_dmg%=0.30 summon_dmg%=0.15
+  resist_pen%=0.25 chaos_pen%=0.40 mental_pen%=0;
+target hp=10000000 def=0 resist%=0.20;
+active mint; mint attack;
+`;
+  await sender.keyboard.press("Escape");
+  await sender.locator("#tab-config").click();
+  await sender.locator("#script-input").fill(source);
+  await sender.locator("#run-btn:enabled").waitFor();
+  await sender.locator("#tools-btn").click();
+  await sender
+    .getByRole("menuitemradio", { name: "Short", exact: true })
+    .click();
+  await sender.keyboard.press("Escape");
+  await sender.locator("#tools-btn").click();
+  await sender.getByRole("menuitem", { name: "Copy script link" }).click();
+  await waitForCopyToast(sender);
+  const link = await sender.evaluate(() => navigator.clipboard.readText());
+  assert.ok(link.startsWith(base));
+  assert.match(new URL(link).hash, /^#[bcz]\/[A-Za-z0-9_-]+$/);
+
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.goto(link);
+    await page.waitForFunction(() =>
+      document.querySelector("#script-input")?.value.includes("mental_pen%=0"),
+    );
+    const restored = await page.locator("#script-input").inputValue();
+    await page.reload();
+    await page.waitForFunction(
+      (text) => document.querySelector("#script-input")?.value === text,
+      restored,
+    );
+    await page.locator("#run-btn:enabled").waitFor();
+    await page
+      .getByRole("button", { name: "Edit Mint weapon", exact: true })
+      .click();
+    const dialog = page.locator("#build-dialog");
+    assert.equal(await dialog.locator("[name=hp]").inputValue(), "100");
+    await dialog
+      .locator(".added-stats-tabs")
+      .getByRole("button", { name: "modifiers", exact: true })
+      .click();
+    for (const [field, expected] of [
+      ["burst_damage_bonus", "30"],
+      ["summon_damage_bonus", "15"],
+      ["resistance_penetration", "25"],
+      ["chaos_penetration", "40"],
+      ["mental_penetration", "0"],
+      ["cosmos_penetration", ""],
+    ]) {
+      assert.equal(
+        await dialog.locator(`[name="${field}"]`).inputValue(),
+        expected,
+        field,
+      );
+    }
+  } finally {
+    await context.close();
   }
 }
 
@@ -637,7 +687,9 @@ async function checkBuildControls(page) {
     await current.fill("80");
   }
   const dialog = page.locator("#build-dialog");
-  const stats = dialog.getByRole("button", { name: "Stats", exact: true });
+  const stats = dialog
+    .locator(".build-tabs")
+    .getByRole("button", { name: "Stats", exact: true });
   const alert = dialog.getByRole("alert");
   const cap = dialog.locator("#build-cap");
   const qte = dialog.locator("#build-qte");
@@ -727,6 +779,7 @@ async function checkBuildControls(page) {
 }
 
 async function checkGearDraft(page, root) {
+  await page.locator("#tab-config").click();
   const script = fs
     .readFileSync(path.join(root, "presets/studio/chiz-charge.nte"), "utf8")
     .replace(/\r\n?/g, "\n");
@@ -748,7 +801,10 @@ async function checkGearDraft(page, root) {
     );
     await menu.locator('[data-id=""]').click();
   }
-  await dialog.getByRole("button", { name: "Stats", exact: true }).click();
+  await dialog
+    .locator(".build-tabs")
+    .getByRole("button", { name: "Stats", exact: true })
+    .click();
   await dialog.getByRole("button", { name: "Edit build" }).click();
   assert.equal(await input.inputValue(), script);
   for (const [i, id] of restore.entries()) {

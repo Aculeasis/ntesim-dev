@@ -38,6 +38,11 @@ export const CODE_SNIPPETS: Record<string, [string, string][]> = {
     ['Equipment stats', 'mint add stats hp=5600 atk=1168.15 cr%=0.52 cd%=0.44;'],
     ['Additive stats', 'mint add stats atk=100 atk%=0.1 cr%=0.0331*2;'],
     ['Mental bonus', 'fadia add stats mental%=0.1;'],
+    [
+      'Combat modifiers',
+      'mint add stats attack_dmg%=0.2 skill_dmg%=0.2 burst_dmg%=0.3 summon_dmg%=0.15;',
+    ],
+    ['Resistance penetration', 'mint add stats resist_pen%=0.25 mental_pen%=0;'],
     ['Shield bonus', 'adler add stats shield%=0.1;'],
     ['Cycle and Break Intensity', 'zero add stats ci=168; daffodil add stats bi=168;'],
     ['Element bonus', 'mint add stats anima%=0.1;'],

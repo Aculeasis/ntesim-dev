@@ -70,6 +70,7 @@ pub(crate) fn action_request(character_id: &str, action: GameActionCommand) -> G
 
 pub(crate) fn sample_s1_request() -> GameScenarioRequest {
     let stats = GameActorStaticStats {
+        combat_modifiers: Default::default(),
         base_atk: 1151,
         atk: Ratio {
             numerator: 46383,

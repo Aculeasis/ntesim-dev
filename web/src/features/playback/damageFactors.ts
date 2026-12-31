@@ -46,6 +46,7 @@ function bonusParts(
       hit.static_element_damage_bonus,
     ],
     [tr('Mental'), hit.static_mental_damage_bonus],
+    [tr('Authored modifiers'), bonus.authored],
     [tr('Team'), bonus.team],
     [tr('Character'), bonus.character],
     [tr('Equipment'), bonus.equipment],

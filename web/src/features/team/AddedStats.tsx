@@ -1,9 +1,9 @@
 import { msg, tr } from '../../domain/locale';
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { elementColors } from '../../components/ui/format';
 import { Icon } from '../../components/ui/Artwork';
 import type { ActorInspection } from '../../domain/contracts/script';
-import { elements } from '../../domain/elements';
+import { elements, resistanceChannels } from '../../domain/elements';
 
 type Additions = ActorInspection['additive_stats'];
 type Field = [key: string, label: string, icon: string, percent?: boolean];
@@ -25,6 +25,23 @@ const fields: Field[] = [
   ['healing_bonus', msg('Healing'), 'hp', true],
   ['shield_bonus', msg('Shield'), 'def', true],
   ...elements.map<Field>(([, name]) => [name.toLowerCase() + '_bonus', name, 'dmg', true]),
+];
+
+const damageModifiers: Field[] = [
+  ['attack_damage_bonus', msg('Attack DMG'), 'dmg', true],
+  ['skill_damage_bonus', msg('Skill DMG'), 'dmg', true],
+  ['burst_damage_bonus', msg('Burst DMG'), 'dmg', true],
+  ['summon_damage_bonus', msg('Summon DMG'), 'dmg', true],
+];
+
+const penetrationModifiers: Field[] = [
+  ['resistance_penetration', msg('All resistance'), 'dmg', true],
+  ...resistanceChannels.map<Field>(([, name]) => [
+    name.toLowerCase() + '_penetration',
+    name,
+    'dmg',
+    true,
+  ]),
 ];
 
 function reduced(n: bigint, d: bigint) {
@@ -53,7 +70,7 @@ function display(value: string | undefined, percent = false) {
 
 export function readAdditions(data: FormData): Additions {
   const values: Additions = {};
-  for (const [key, label, , percent] of fields) {
+  for (const [key, label, , percent] of [...fields, ...damageModifiers, ...penetrationModifiers]) {
     const text = String(data.get(key) ?? '')
       .trim()
       .replace(',', '.');
@@ -74,34 +91,84 @@ export function readAdditions(data: FormData): Additions {
   return values;
 }
 
+function AdditionFields({
+  values,
+  fields,
+  suffix = '',
+}: {
+  values: Additions;
+  fields: Field[];
+  suffix?: string;
+}) {
+  return (
+    <div className="added-stats-grid">
+      {fields.map(([key, label, icon, percent]) => (
+        <label
+          key={key}
+          title={key === 'damage_bonus' ? tr('Universal DMG Bonus') : undefined}
+          style={{ '--stat-color': elementColors[label] } as CSSProperties}
+        >
+          <Icon name={icon} />
+          {tr(label)}
+          <input
+            name={key}
+            aria-label={tr(label) + suffix + (percent ? ' %' : '')}
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder="—"
+            defaultValue={display(values[key], percent)}
+          />
+          {percent && <span>%</span>}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 export function AddedStats({ values }: { values: Additions }) {
+  const [view, setView] = useState<'stats' | 'modifiers'>('stats');
   return (
     <section className="added-stats" aria-label={tr('Added stats')}>
       <header>
-        <strong>{tr('Added stats')}</strong>
-        <span>{tr('Leave blank to omit · 0 keeps the stat')}</span>
-      </header>
-      <div>
-        {fields.map(([key, label, icon, percent]) => (
-          <label
-            key={key}
-            title={key === 'damage_bonus' ? tr('Universal DMG Bonus') : undefined}
-            style={{ '--stat-color': elementColors[label] } as CSSProperties}
+        <strong>{tr('Added')}</strong>
+        <div className="added-stats-tabs" role="group" aria-label={tr('Added stats view')}>
+          <button type="button" aria-pressed={view === 'stats'} onClick={() => setView('stats')}>
+            {tr('stats')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={view === 'modifiers'}
+            onClick={() => setView('modifiers')}
           >
-            <Icon name={icon} />
-            {tr(label)}
-            <input
-              name={key}
-              aria-label={tr(label) + (percent ? ' %' : '')}
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="—"
-              defaultValue={display(values[key], percent)}
-            />
-            {percent && <span>%</span>}
-          </label>
-        ))}
+            {tr('modifiers')}
+          </button>
+        </div>
+      </header>
+      <div className="added-stats-panels">
+        <div inert={view !== 'stats'}>
+          <AdditionFields values={values} fields={fields} />
+        </div>
+        <div inert={view !== 'modifiers'}>
+          <AddedModifiers values={values} />
+        </div>
       </div>
     </section>
+  );
+}
+
+export function AddedModifiers({ values }: { values: Additions }) {
+  return (
+    <div className="modifier-fields">
+      <section className="modifier-group" aria-label={tr('Damage bonuses')}>
+        <AdditionFields values={values} fields={damageModifiers} />
+      </section>
+      <section className="modifier-group" aria-label={tr('Resistance penetration')}>
+        <AdditionFields
+          values={values}
+          fields={penetrationModifiers}
+          suffix={' ' + tr('penetration')}
+        />
+      </section>
+    </div>
   );
 }
