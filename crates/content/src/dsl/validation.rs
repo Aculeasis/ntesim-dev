@@ -144,7 +144,8 @@ pub fn validate_bindings(script: &Script) -> Vec<Diagnostic> {
             | DeclarationKind::Combat {
                 actor, actor_loc, ..
             } => Some((actor, actor_loc)),
-            DeclarationKind::Target { .. }
+            DeclarationKind::PartyStats { .. }
+            | DeclarationKind::Target { .. }
             | DeclarationKind::Hurt { .. }
             | DeclarationKind::Dummy { .. } => None,
         };

@@ -60,6 +60,55 @@ const modifierReport = wasm.simulateGame(modifierCompiled.request);
 assert.equal(modifierReport.hit_receipts[0].non_crit_damage, '340912/4375');
 assert.deepEqual(modifierReport, native(modifierCompiled.request, 'authored-modifiers'));
 await assertWorker(modifierCompiled.request, modifierReport);
+const partyRow = 'party add stats cr%=0.02*2 hp=150; # real estate';
+const partySource = `options duration=2 iteration=1 crit=fixed puka=1;
+${partyRow}
+mint char lvl=80/80 awakening=0 talent=1;
+mint add stats cr%=0.30 hp=50;
+sakiri char lvl=80/80 awakening=0 talent=1;
+party add stats atk%=0.1;
+target hp=10000000 def=0 resist%=0; active mint; mint attack;`;
+const partyPath = new URL('party-stats.nte', output);
+writeFileSync(partyPath, partySource);
+assert.deepEqual(
+  wasm.compileSource(partySource),
+  nativeJson(['compile-script', fileURLToPath(partyPath)]),
+);
+const partyInspection = wasm.inspectScript(partySource);
+assert.deepEqual(partyInspection, nativeJson(['inspect-script', fileURLToPath(partyPath)]));
+const partyActor = partyInspection.party.actors[0];
+assert.deepEqual(partyActor.additive_stats, { crit_rate: '3/10', hp: '50/1' });
+assert.ok(partyActor.build_decomposition.contributions.some(({ source }) => source === 'party'));
+const partyBuild = {
+  slot: partyActor.slot,
+  level: partyActor.level,
+  max_level: partyActor.max_level,
+  awakening: partyActor.awakening,
+  talent_levels: partyActor.talent_levels,
+  purchased_qte_level: partyActor.purchased_qte_level,
+  weapon: partyActor.weapon,
+  set: partyActor.set,
+  additive_stats: partyActor.additive_stats,
+};
+assert.equal(wasm.editBuild(partySource, partyBuild), partySource);
+for (const additions of [{ ...partyActor.additive_stats, hp: '100/1' }, {}]) {
+  const edited = wasm.editBuild(partySource, { ...partyBuild, additive_stats: additions });
+  assert.ok(edited.includes(partyRow));
+  assert.ok(edited.includes('party add stats atk%=0.1;'));
+  writeFileSync(partyPath, edited);
+  const inspected = wasm.inspectScript(edited);
+  assert.deepEqual(inspected, nativeJson(['inspect-script', fileURLToPath(partyPath)]));
+  assert.deepEqual(inspected.party.actors[0].additive_stats, additions);
+  assert.deepEqual(
+    inspected.party.actors[1].static_stats,
+    partyInspection.party.actors[1].static_stats,
+  );
+  assert.equal(wasm.editBuild(edited, { ...partyBuild, additive_stats: additions }), edited);
+}
+const partyRequest = compileNte(partySource).request;
+const partyReport = wasm.simulateGame(partyRequest);
+assert.deepEqual(partyReport, native(partyRequest, 'party-stats'));
+await assertWorker(partyRequest, partyReport);
 const source = `options duration=2 iteration=1 crit=fixed;
 mint char lvl=80/80 awakening=0 talent=1;
 mint add stats dmg%=0.1 chaos%=0.01 cosmos%=0.02 incantation%=0.03 lakshana%=0.04 anima%=0.05 psyche%=0.06;

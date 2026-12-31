@@ -163,6 +163,15 @@ Write optional fields directly on the `char` line or group them in `+params=[...
 
 Enter console, module and permanent combat modifiers with `add stats`. The simulator already includes innate stats, weapon stats and declared set effects. Values must be nonnegative. Repeated lines add together.
 
+Use `party add stats` for permanent bonuses shared by every character, such as real-estate bonuses:
+
+```nte
+party add stats cr%=0.04;  # Real estate: +4 percentage points of CRIT Rate
+party add stats atk%=0.10 hp=500;
+```
+
+Party rows accept personal-row keys and exact expressions, including earlier setup constants. Place them anywhere in setup, before or after characters. Each row applies once to every final party member, on or off field, stacking with other rows, personal additions and Puka. Initial HP fractions use the resulting Max HP. Exclude party bonuses from personal totals; the build editor keeps them separate.
+
 | Keys | Contribution |
 | --- | --- |
 | `hp`, `atk`, `def` | Flat points. |
@@ -187,6 +196,8 @@ Enter console, module and permanent combat modifiers with `add stats`. The simul
 | `anima_pen%`, `chaos_pen%`, `cosmos_pen%`, `incantation_pen%`, `lakshana_pen%`, `psyche_pen%`, `mental_pen%` | Replace the common authored penetration for that channel. An omitted key inherits `resist_pen%`; explicit zero overrides it. |
 
 Eligible bonuses share the [damage-bonus zone](#damage-factors); Summon can combine with Attack, Skill or Burst. Penetration also applies to reactions and Break.
+
+Party and personal penetration resolve channel overrides independently, then add. For example, `party add stats resist_pen%=0.10;` plus `mint add stats resist_pen%=0.20 mental_pen%=0;` grants Mint 10% Mental penetration and 30% in other channels. The personal zero does not cancel the party bonus.
 
 ```nte
 mint add stats burst_dmg%=0.30 resist_pen%=0.25 mental_pen%=0;
@@ -707,7 +718,7 @@ This EBNF describes statement structure. The tables above specify valid fields a
 ```ebnf
 script       = options { declaration | constant | technique } { statement } ;
 options      = "options" pair { pair } ";" ;
-declaration  = character | weapon | cartridge | stats | target | active
+declaration  = character | weapon | cartridge | stats | party_stats | target | active
              | hurt | incoming | dummy | interrupt | combat ;
 character    = name "char" character_field { character_field } ";" ;
 character_field = "lvl" "=" level | "awakening" "=" awakening
@@ -719,6 +730,7 @@ weapon       = name "add" "weapon" "=" name weapon_field { weapon_field } ";" ;
 weapon_field = "refine" "=" integer | "lvl" "=" level | "fons" "=" expression ;
 cartridge    = name "add" "cartridge" "=" name "count" "=" integer ";" ;
 stats        = name "add" "stats" pair { pair } ";" ;
+party_stats  = "party" "add" "stats" pair { pair } ";" ;
 target       = "target" pair { pair } ";" ;
 active       = "active" name ";" ;
 hurt         = "hurt" "every" hurt_pair { hurt_pair } ";" ;

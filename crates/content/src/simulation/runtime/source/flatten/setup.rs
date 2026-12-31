@@ -154,6 +154,9 @@ pub(super) fn render(
                 pairs: fields,
                 ..
             } => format!("{actor} add stats {}", pairs(fields, constants)?),
+            DeclarationKind::PartyStats { pairs: fields } => {
+                format!("party add stats {}", pairs(fields, constants)?)
+            }
             DeclarationKind::Target { pairs: fields } => {
                 format!("target {}", pairs(fields, constants)?)
             }

@@ -141,9 +141,10 @@ impl Symbols<'_> {
             DeclarationKind::Weapon { extra_fields, .. } => {
                 self.pairs(extra_fields, |key| key == "fons")
             }
-            DeclarationKind::Stats { pairs, .. } => self.pairs(pairs, |key| {
-                crate::build::studio_projection::stat_key(key).is_some()
-            }),
+            DeclarationKind::Stats { pairs, .. } | DeclarationKind::PartyStats { pairs } => self
+                .pairs(pairs, |key| {
+                    crate::build::studio_projection::stat_key(key).is_some()
+                }),
             DeclarationKind::Target { pairs } => self.pairs(pairs, super::target::supported_field),
             DeclarationKind::Hurt { pairs } => {
                 self.pairs(pairs, |key| matches!(key, "interval" | "amount"))

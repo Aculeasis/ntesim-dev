@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 pub use super::actor::CompiledActor;
 use super::{
-    actor::ActorDraft,
+    actor::{ActorDraft, StatAdditions},
     catalog::Catalog,
     combat, dummy,
     evaluate::{Bindings, Evaluator},
@@ -158,6 +158,7 @@ fn compile(
     let mut evaluator = Evaluator::default();
     let mut constants = Bindings::default();
     let mut drafts = Vec::<ActorDraft>::new();
+    let mut party_stats = StatAdditions::default();
     let mut targets = Vec::new();
     let mut active_actor_index = None;
     let mut rotation = Vec::new();
@@ -221,6 +222,10 @@ fn compile(
                     ));
                 }
                 match &declaration.kind {
+                    DeclarationKind::PartyStats { pairs } => {
+                        party_stats.add(pairs, &constants, &mut evaluator)?;
+                        continue;
+                    }
                     DeclarationKind::Incoming { .. } => {
                         let compiled = incoming::compile(
                             declaration,
@@ -289,7 +294,7 @@ fn compile(
             .map_err(fail)?;
     let actors = drafts
         .into_iter()
-        .map(|draft| draft.finish(tables, options.puka, team_has_three_elements))
+        .map(|draft| draft.finish(tables, options.puka, team_has_three_elements, &party_stats))
         .collect::<Result<Vec<_>, _>>()?;
 
     let (incoming_damage, incoming_dummy_sources, incoming_damage_basis) = assemble_damage(
@@ -415,7 +420,8 @@ fn apply_declaration(
         | DeclarationKind::Cartridge { actor, .. }
         | DeclarationKind::Stats { actor, .. }
         | DeclarationKind::Active { actor, .. } => actor,
-        DeclarationKind::Hurt { .. }
+        DeclarationKind::PartyStats { .. }
+        | DeclarationKind::Hurt { .. }
         | DeclarationKind::Incoming { .. }
         | DeclarationKind::Dummy { .. }
         | DeclarationKind::Interrupt { .. }

@@ -114,6 +114,16 @@ impl Parser {
             "dummy" => self.parse_dummy_decl(loc),
             "interrupt" => self.parse_interrupt_decl(loc),
             "combat" => self.parse_combat_decl(loc),
+            "party" => {
+                self.expect(&TokenKind::Ident("add".into()))?;
+                self.expect(&TokenKind::Ident("stats".into()))?;
+                Ok(Declaration {
+                    kind: DeclarationKind::PartyStats {
+                        pairs: self.parse_declaration_pairs()?,
+                    },
+                    loc,
+                })
+            }
             actor => {
                 let keyword_loc = self.current_loc();
                 let second = self.expect_ident()?;

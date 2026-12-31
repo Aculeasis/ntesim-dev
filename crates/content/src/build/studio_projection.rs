@@ -242,14 +242,26 @@ pub(crate) fn is_modifier(key: &str) -> bool {
 
 fn project_modifiers(
     additions: &BTreeMap<String, Ratio>,
+    party_additions: &BTreeMap<String, Ratio>,
 ) -> Result<crate::simulation::CombatModifiers, String> {
-    let value = |key: &str| additions.get(key).copied().unwrap_or(Ratio::zero());
+    let sum = |key: &str, fallback: Option<&str>| {
+        let value = |stats: &BTreeMap<String, Ratio>| {
+            ExactFraction::from_ratio(
+                stats
+                    .get(key)
+                    .or_else(|| fallback.and_then(|key| stats.get(key)))
+                    .copied()
+                    .unwrap_or(Ratio::zero()),
+            )
+        };
+        ratio(value(additions)?.add(value(party_additions)?)?)
+    };
     let modifiers = crate::simulation::CombatModifiers {
-        attack_damage_bonus: value("attack_damage_bonus"),
-        skill_damage_bonus: value("skill_damage_bonus"),
-        burst_damage_bonus: value("burst_damage_bonus"),
-        summon_damage_bonus: value("summon_damage_bonus"),
-        resistance_penetration: value("resistance_penetration"),
+        attack_damage_bonus: sum("attack_damage_bonus", None)?,
+        skill_damage_bonus: sum("skill_damage_bonus", None)?,
+        burst_damage_bonus: sum("burst_damage_bonus", None)?,
+        summon_damage_bonus: sum("summon_damage_bonus", None)?,
+        resistance_penetration: sum("resistance_penetration", None)?,
         channel_penetration: [
             ("anima_penetration", "NATURE"),
             ("chaos_penetration", "CHAOS"),
@@ -260,8 +272,9 @@ fn project_modifiers(
             ("mental_penetration", "MENTAL"),
         ]
         .into_iter()
-        .filter_map(|(key, channel)| additions.get(key).map(|value| (channel.into(), *value)))
-        .collect(),
+        .filter(|(key, _)| additions.contains_key(*key) || party_additions.contains_key(*key))
+        .map(|(key, channel)| Ok((channel.into(), sum(key, Some("resistance_penetration"))?)))
+        .collect::<Result<_, String>>()?,
     };
     modifiers.validate()?;
     Ok(modifiers)
@@ -353,7 +366,7 @@ fn project_attributes(
 }
 
 pub fn project(tables: &BTreeMap<String, Value>, request: &Request) -> Result<Response, String> {
-    project_for_party(tables, request, None, false)
+    project_for_party(tables, request, None, false, &BTreeMap::new())
 }
 
 pub(crate) fn project_for_party(
@@ -361,6 +374,7 @@ pub(crate) fn project_for_party(
     request: &Request,
     puka: Option<u8>,
     team_has_three_elements: bool,
+    party_additions: &BTreeMap<String, Ratio>,
 ) -> Result<Response, String> {
     crate::registry::validate_awakening_selection(&request.character_id, &request.awakening)?;
     crate::weapons::mamen::validate_fons(
@@ -378,7 +392,7 @@ pub(crate) fn project_for_party(
         .native_key();
     element_attribute(element)?;
     let mut additives = BTreeMap::new();
-    for (name, value) in &request.additive_stats {
+    for (name, value) in request.additive_stats.iter().chain(party_additions) {
         if is_modifier(name) {
             continue;
         }
@@ -392,7 +406,15 @@ pub(crate) fn project_for_party(
                     error
                 }
             })?;
-        additives.insert(property.into(), value);
+        let previous = additives
+            .get(property)
+            .copied()
+            .map(native_fraction)
+            .unwrap_or_default();
+        additives.insert(
+            property.into(),
+            native_scalar(previous.add(native_fraction(value))?)?,
+        );
     }
     let owner_hp = crate::registry::static_hp(&request.character_id, &request.awakening);
     let edgar_hp_bonus = owner_hp.map_or_else(Ratio::zero, |owner| owner.bonus);
@@ -466,7 +488,7 @@ pub(crate) fn project_for_party(
         base: &base,
     }
     .project()?;
-    static_stats.combat_modifiers = project_modifiers(&request.additive_stats)?;
+    static_stats.combat_modifiers = project_modifiers(&request.additive_stats, party_additions)?;
     let consumed = super::stats::STATIC_ATTRIBUTES;
     let mut unmodeled_attributes = BTreeMap::new();
     for (name, value) in attributes {
@@ -505,6 +527,7 @@ pub(crate) fn project_for_party(
     let decomposition = super::decomposition::project(
         &projected,
         &request.additive_stats,
+        party_additions,
         edgar_hp_bonus,
         consumed,
     )?;

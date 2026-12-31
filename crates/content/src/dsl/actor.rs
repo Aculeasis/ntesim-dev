@@ -28,6 +28,64 @@ pub struct CompiledActor {
     pub set_count: u32,
 }
 
+#[derive(Default)]
+pub(super) struct StatAdditions {
+    totals: BTreeMap<String, (ExactNumber, SourceLocation)>,
+    crit_rate_loc: Option<SourceLocation>,
+}
+
+impl StatAdditions {
+    pub fn add(
+        &mut self,
+        pairs: &[Field],
+        scope: &Bindings,
+        evaluator: &mut Evaluator,
+    ) -> Result<(), Diagnostic> {
+        for field in pairs {
+            let (key, expression) = (&field.key, &field.value);
+            let fail = |message| failure(message, &expression.range);
+            let native = studio_projection::stat_key(key)
+                .ok_or_else(|| failure(format!("Unsupported combat stat '{key}'."), &field.loc))?;
+            let value = evaluate(expression, scope, evaluator)?;
+            let value = value.number().map_err(fail)?;
+            if value < &ExactNumber::from(0) {
+                return Err(fail("Stat contributions must be nonnegative.".into()));
+            }
+            // Repeated stat rows add up. A trailing zero does not change the rate.
+            if native == "crit_rate" && !value.is_zero() {
+                self.crit_rate_loc = Some(expression.range.clone());
+            }
+            let total = self
+                .totals
+                .entry(native.into())
+                .or_insert_with(|| (ExactNumber::from(0), expression.range.clone()));
+            total.0 = total.0.add(value).map_err(fail)?;
+            if !value.is_zero() {
+                total.1 = expression.range.clone();
+            }
+        }
+        Ok(())
+    }
+
+    pub fn ratios(&self) -> Result<BTreeMap<String, Ratio>, Diagnostic> {
+        self.totals
+            .iter()
+            .map(|(key, (value, loc))| {
+                let (numerator, denominator) = value
+                    .to_safe_ratio()
+                    .map_err(|message| failure(message, loc))?;
+                Ok((
+                    key.clone(),
+                    Ratio {
+                        numerator,
+                        denominator,
+                    },
+                ))
+            })
+            .collect()
+    }
+}
+
 pub(super) struct ActorDraft {
     pub name: String,
     pub loc: SourceLocation,
@@ -37,7 +95,6 @@ pub(super) struct ActorDraft {
     gender: Option<crate::simulation::ZeroGender>,
     weapon_loc: Option<SourceLocation>,
     weapon_level_loc: Option<SourceLocation>,
-    crit_rate_loc: Option<SourceLocation>,
     hp_loc: Option<SourceLocation>,
     energy_loc: Option<SourceLocation>,
     start_hp: Option<u64>,
@@ -46,7 +103,7 @@ pub(super) struct ActorDraft {
     start_cycle: Option<u64>,
     technique: crate::characters::lacrimosa::gift::Technique,
     initial_resources: crate::simulation::GameInitialResources,
-    totals: BTreeMap<String, ExactNumber>,
+    stats: StatAdditions,
 }
 
 fn initial_resource(key: &str) -> bool {
@@ -196,7 +253,6 @@ impl ActorDraft {
             },
             weapon_loc: None,
             weapon_level_loc: None,
-            crit_rate_loc: None,
             hp_loc: None,
             energy_loc: None,
             start_hp: None,
@@ -205,7 +261,7 @@ impl ActorDraft {
             start_cycle: None,
             technique: Default::default(),
             initial_resources: Default::default(),
-            totals: BTreeMap::new(),
+            stats: StatAdditions::default(),
         };
         for field in extra_fields {
             let (key, expression) = (&field.key, &field.value);
@@ -433,27 +489,7 @@ impl ActorDraft {
         scope: &Bindings,
         evaluator: &mut Evaluator,
     ) -> Result<(), Diagnostic> {
-        for field in pairs {
-            let (key, expression) = (&field.key, &field.value);
-            let fail = |message| failure(message, &expression.range);
-            let native = studio_projection::stat_key(key)
-                .ok_or_else(|| failure(format!("Unsupported combat stat '{key}'."), &field.loc))?;
-            let value = evaluate(expression, scope, evaluator)?;
-            let value = value.number().map_err(fail)?;
-            if value < &ExactNumber::from(0) {
-                return Err(fail("Stat contributions must be nonnegative.".into()));
-            }
-            // Repeated stat rows add up. A trailing zero does not change the rate.
-            if native == "crit_rate" && !value.is_zero() {
-                self.crit_rate_loc = Some(expression.range.clone());
-            }
-            let total = self
-                .totals
-                .entry(native.into())
-                .or_insert_with(|| ExactNumber::from(0));
-            *total = total.add(value).map_err(fail)?;
-        }
-        Ok(())
+        self.stats.add(pairs, scope, evaluator)
     }
 
     pub fn character_id(&self) -> &str {
@@ -465,18 +501,11 @@ impl ActorDraft {
         tables: &BTreeMap<String, serde_json::Value>,
         puka: Option<u8>,
         team_has_three_elements: bool,
+        party_stats: &StatAdditions,
     ) -> Result<CompiledActor, Diagnostic> {
         let fail = |message| failure(message, &self.loc);
-        for (key, value) in &self.totals {
-            let (numerator, denominator) = value.to_safe_ratio().map_err(fail)?;
-            self.request.additive_stats.insert(
-                key.clone(),
-                Ratio {
-                    numerator,
-                    denominator,
-                },
-            );
-        }
+        self.request.additive_stats = self.stats.ratios()?;
+        let party_additions = party_stats.ratios()?;
         let mut projection = {
             #[cfg(feature = "performance-diagnostics")]
             let _span = crate::performance::Span::new("source.actor_projection");
@@ -485,6 +514,7 @@ impl ActorDraft {
                 &self.request,
                 puka,
                 team_has_three_elements,
+                &party_additions,
             )
             .map_err(|message| {
                 // Classify projection errors only on failure; keep non-equipment errors on the actor.
@@ -583,7 +613,12 @@ impl ActorDraft {
         Ok(CompiledActor {
             name: self.name,
             loc: self.loc,
-            crit_rate_loc: self.crit_rate_loc,
+            crit_rate_loc: self
+                .stats
+                .crit_rate_loc
+                .into_iter()
+                .chain(party_stats.crit_rate_loc.clone())
+                .max_by_key(|loc| loc.offset),
             weapon,
             actor,
             projection,

@@ -36,6 +36,33 @@ fn flatten_concrete_configuration_and_nested_control_flow() {
 }
 
 #[test]
+fn flatten_party_stats_preserves_shared_exact_values_without_double_counting() {
+    let text = source("blackbird attack; mint skill; wait(1);")
+        .replace(
+            "const rate=1/3;",
+            "const rate=1/3; party add stats hp=rate cr%=0.04;",
+        )
+        .replace(
+            "active blackbird;",
+            "active blackbird; party add stats hp=0.1+0.2 atk%=rate;",
+        );
+    let flattened = program(&text).flatten(42, true).unwrap();
+    assert!(flattened.verification.verified && flattened.verification.success);
+    assert!(
+        flattened
+            .source
+            .contains("party add stats hp=1/3 cr%=1/25;")
+    );
+    assert!(
+        flattened
+            .source
+            .contains("party add stats hp=3/10 atk%=1/3;")
+    );
+    assert_eq!(flattened.source.matches("party add stats").count(), 2);
+    assert!(!flattened.source.contains("const "));
+}
+
+#[test]
 fn flatten_can_omit_only_per_input_timing_comments() {
     let text = source(
         "blackbird attack; let observed=.time; wait(100ms); wait(200ms);

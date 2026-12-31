@@ -354,6 +354,68 @@ fn weapon_choices_follow_the_wearer_independently_of_arc_inputs() {
 }
 
 #[test]
+fn party_stats_stay_separate_when_personal_builds_are_edited_or_cleared() {
+    let shared = "party add stats cr%=0.02*2 hp=150; # real estate\r\n";
+    let source = format!(
+        "# 😀\r\noptions duration=5 puka=1;\r\n{shared}\
+        mint char lvl=80/80 awakening=0 talent=8;\r\n\
+        mint add stats cr%=0.30 hp=50;\r\n\
+        adler char lvl=80/80 awakening=0 talent=8;\r\n\
+        target hp=10000000 def=0 resist%=0; active mint; while 1 {{}}"
+    );
+    let inspect = |s: &str| {
+        let (_, config) = inspection::prepare(s).unwrap();
+        inspection::PartyInspection::from_configuration(&config)
+    };
+    let original = inspect(&source);
+    let actor = &original.actors[0];
+    let mut build = json!({
+        "slot": actor.slot, "level": actor.level, "max_level": actor.max_level,
+        "awakening": actor.awakening, "talent_levels": actor.talent_levels,
+        "purchased_qte_level": actor.purchased_qte_level, "weapon": actor.weapon,
+        "set": actor.set, "additive_stats": actor.additive_stats,
+    });
+    assert_eq!(
+        build["additive_stats"],
+        json!({"crit_rate":"3/10","hp":"50/1"})
+    );
+    let apply = |s: &str, build: &serde_json::Value| {
+        build_edit::edit(s, &serde_json::from_value(build.clone()).unwrap()).unwrap()
+    };
+    assert_eq!(apply(&source, &build), source);
+    build["talent_levels"] = json!([7, 8, 8]);
+    build["additive_stats"] = json!({"crit_rate":"1/5","hp":"100/1"});
+    let edited = apply(&source, &build);
+    assert!(edited.contains(shared));
+    let party = inspect(&edited);
+    assert_eq!(
+        party.actors[0].static_stats.crit_rate,
+        ntesim_core::formula::Ratio {
+            numerator: 291,
+            denominator: 1000
+        }
+    );
+    assert_eq!(
+        party.actors[1].build_decomposition,
+        original.actors[1].build_decomposition
+    );
+    assert_eq!(apply(&edited, &build), edited);
+    build["additive_stats"] = json!({});
+    let cleared = apply(&edited, &build);
+    assert!(cleared.contains(shared));
+    assert!(!cleared.contains("mint add stats"));
+    let actor = &inspect(&cleared).actors[0];
+    assert!(actor.additive_stats.is_empty());
+    assert_eq!(
+        actor.static_stats.crit_rate,
+        ntesim_core::formula::Ratio {
+            numerator: 91,
+            denominator: 1000
+        }
+    );
+}
+
+#[test]
 fn zero_gender_is_optional_unique_and_preserved_by_build_edits() {
     let source = "options duration=5; zero char lvl=80/80 awakening=0 talent=8; target hp=1000000 def=0 resist%=0; active zero;";
     let build = json!({"slot":0,"additive_stats":{},"level":80,"max_level":80,"awakening":[],"talent_levels":[7,8,8],"purchased_qte_level":8});

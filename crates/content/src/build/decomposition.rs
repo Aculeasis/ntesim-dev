@@ -11,6 +11,7 @@ pub enum StatSource {
     Set,
     Puka,
     Authored,
+    Party,
     CharacterPassive,
     WeaponPassive,
     BaseOverride,
@@ -48,6 +49,7 @@ fn attributes(
 pub(super) fn project(
     native: &ntesim_data::stat_projection::Projection,
     authored: &BTreeMap<String, Ratio>,
+    party: &BTreeMap<String, Ratio>,
     character_hp_bonus: Ratio,
     consumed: &[&str],
 ) -> Result<BuildDecomposition, String> {
@@ -72,7 +74,15 @@ pub(super) fn project(
         }
     }
     let mut additives = attributes(&sources["additive"], consumed);
-    for (name, value) in authored {
+    for (name, value, source) in authored
+        .iter()
+        .map(|(name, value)| (name, value, StatSource::Authored))
+        .chain(
+            party
+                .iter()
+                .map(|(name, value)| (name, value, StatSource::Party)),
+        )
+    {
         if super::studio_projection::is_modifier(name) {
             continue;
         }
@@ -85,7 +95,7 @@ pub(super) fn project(
             .sub(amount)?;
         additives.insert(attribute_id.into(), remaining);
         contributions.push(StatContribution {
-            source: StatSource::Authored,
+            source,
             attribute_id: attribute_id.into(),
             amount,
         });

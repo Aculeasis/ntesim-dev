@@ -45,6 +45,7 @@ export interface BuildDecomposition {
       | 'weapon'
       | 'set'
       | 'puka'
+      | 'party'
       | 'authored'
       | 'character_passive'
       | 'weapon_passive'

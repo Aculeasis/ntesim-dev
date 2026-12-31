@@ -308,3 +308,68 @@ fn summed_crit_uses_the_last_contributing_expression_in_both_compilers() {
         assert_eq!(error.loc.length, value.len());
     }
 }
+
+#[test]
+fn party_stats_errors_keep_exact_source_ranges_and_crit_policy() {
+    for (declaration, token) in [
+        ("party add stats typo%=1;", "typo%"),
+        ("party add stats atk=-1;", "-1"),
+        ("party add stats cr%=true;", "true"),
+        (
+            "party add stats hp=9007199254740992 atk=1;",
+            "9007199254740992",
+        ),
+        ("party add stats cr%=future; const future=0.04;", "future"),
+        ("party add stats cr%=0.01 cr%=0.02;", "cr%"),
+        ("mint attack; party add stats cr%=0.04;", "party"),
+        ("party char lvl=80/80 awakening=0 talent=8;", "char"),
+        ("party add weapon=anything refine=1;", "weapon"),
+    ] {
+        let source = format!("{PREFIX}\n{declaration}");
+        let response = compile_response(&SourceRequest {
+            source: source.clone(),
+            limits: Default::default(),
+        });
+        assert!(
+            response.compiled.is_none() && response.party.is_none(),
+            "{declaration}"
+        );
+        let error = &response.diagnostics[0];
+        let expected = if declaration.contains("future") {
+            source.find("future").unwrap()
+        } else {
+            source.rfind(token).unwrap()
+        };
+        assert_eq!(error.loc.offset, expected, "{declaration}: {error:?}");
+        assert_eq!(error.loc.length, token.len(), "{declaration}: {error:?}");
+    }
+    let source = format!(
+        "{PREFIX}
+        mint add stats cr%=0.94;
+        party add stats cr%=0.04;
+        party add stats cr%=0; mint attack;"
+    );
+    let response = compile_response(&SourceRequest {
+        source: source.clone(),
+        limits: Default::default(),
+    });
+    assert!(response.compiled.is_none() && response.party.is_some());
+    assert_eq!(
+        response.diagnostics[0].loc.offset,
+        source.find("0.04").unwrap()
+    );
+    assert_eq!(
+        response.diagnostics,
+        super::compiler::validate_script(&source)
+    );
+    for source in [
+        source.replace("options ", "options strict=false "),
+        source.replace("options ", "options crit=fixed "),
+    ] {
+        let response = compile_response(&SourceRequest {
+            source,
+            limits: Default::default(),
+        });
+        assert!(response.compiled.is_some(), "{:?}", response.diagnostics);
+    }
+}

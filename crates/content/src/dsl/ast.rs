@@ -117,6 +117,9 @@ pub enum DeclarationKind {
         actor: String,
         pairs: Vec<Field>,
     },
+    PartyStats {
+        pairs: Vec<Field>,
+    },
     Target {
         pairs: Vec<Field>,
     },

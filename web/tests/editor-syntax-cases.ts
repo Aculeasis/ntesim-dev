@@ -136,6 +136,18 @@ assert.match(cartridgeGallery, /<img[^>]+alt="Crimson: Twin Butterflies"/);
 assert.doesNotMatch(cartridgeGallery, /<small>set:Suit/);
 assert.match(cartridgeGallery, /Select a snippet to copy it to the clipboard\./);
 assert.equal(buildSearchItems('stats', 'Fixed crit policy').length, 0);
+const [partyStats] = buildSearchItems('stats', 'Party stats');
+assert.equal(partyStats.code, 'party add stats cr%=0.04;');
+assert.ok(
+  highlightTokens(partyStats.code).some(({ text, type }) => text === 'party' && type === 'keyword'),
+);
+assert.deepEqual(
+  engine.compileSource(`options stop=victory;
+    ${partyStats.code}
+    mint char lvl=80/80 awakening=0 talent=1;
+    target hp=10000000 def=0 resist%=0; active mint; mint attack;`).diagnostics,
+  [],
+);
 
 const actionsGallery = renderToStaticMarkup(
   createElement(SearchDialog, { category: 'actions', onClose: () => {} }),

@@ -37,6 +37,7 @@ export const CODE_SNIPPETS: Record<string, [string, string][]> = {
   stats: [
     ['Equipment stats', 'mint add stats hp=5600 atk=1168.15 cr%=0.52 cd%=0.44;'],
     ['Additive stats', 'mint add stats atk=100 atk%=0.1 cr%=0.0331*2;'],
+    ['Party stats', 'party add stats cr%=0.04;'],
     ['Mental bonus', 'fadia add stats mental%=0.1;'],
     [
       'Combat modifiers',
