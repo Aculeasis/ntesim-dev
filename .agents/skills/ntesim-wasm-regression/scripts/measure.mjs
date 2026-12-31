@@ -1,20 +1,34 @@
 // Run from the repository root with Node's native navigator and Studio's Worker policy.
-import { execFileSync } from "node:child_process";
-import { readFileSync, readlinkSync, appendFileSync } from "node:fs";
+import { readFileSync, appendFileSync, writeFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { Worker, isMainThread, workerData } from "node:worker_threads";
+import {
+  Worker,
+  isMainThread,
+  workerData,
+  parentPort,
+} from "node:worker_threads";
 
-import { compareTeam, summarize, NOISE_PERCENT } from "./comparison.mjs";
+import { compareTeam, comparisonProtocol, summarize } from "./comparison.mjs";
+import { measurementProfile } from "./profile.mjs";
+import {
+  availableCpus,
+  currentTid,
+  pinController,
+  pinThread,
+  threadLayout,
+  validateAllocation,
+} from "./affinity.mjs";
 
 const url = (file) => pathToFileURL(path.resolve(file)).href;
 const workerRoot = "web/src/infrastructure/worker/";
+const computeTids = new Set();
+const workerReadiness = [];
 
 if (!isMainThread) {
   // Pin just this thread. Never widen the inherited set of available CPUs.
-  const tid = path.basename(readlinkSync("/proc/thread-self"));
-  execFileSync("taskset", ["-pc", String(workerData.cpu), tid]);
+  pinThread(workerData.cpu);
   registerHooks({
     resolve(specifier, context, next) {
       return next(
@@ -26,6 +40,7 @@ if (!isMainThread) {
     },
   });
   await import(url("web/tests/node_worker_bridge.mjs"));
+  parentPort.postMessage({ benchmarkReady: currentTid() });
 } else {
   await run();
 }
@@ -38,13 +53,25 @@ function createWorker(bindings, cpu) {
     terminate: () => worker.terminate(),
     postMessage: (message, transfer) => worker.postMessage(message, transfer),
   };
-  worker.on("message", (data) => adapter.onmessage({ data }));
-  worker.on("error", (error) => adapter.onerror(error));
+  let ready;
+  const startup = new Promise((resolve, reject) => {
+    ready = resolve;
+    worker.once("error", reject);
+  });
+  // Legacy placement starts Workers lazily and need not await the handshake.
+  void startup.catch(() => {});
+  workerReadiness.push(startup);
+  worker.on("message", (data) => {
+    if (data.benchmarkReady) {
+      computeTids.add(data.benchmarkReady);
+      ready();
+    } else adapter.onmessage({ data });
+  });
+  worker.on("error", (error) => adapter.onerror?.(error));
   return adapter;
 }
 
 async function run() {
-  const [output, ...cpus] = process.argv.slice(2);
   const { readStudioPresets, sha256 } = await import(
     url("tools/studio_presets.mjs")
   );
@@ -61,10 +88,17 @@ async function run() {
   // Studio guards navigator with a browser check. Keep Node's real hardwareConcurrency.
   globalThis.window = globalThis;
   const { defaultWorkerCount } = await import(url(workerRoot + "pool.ts"));
-  const workers = defaultWorkerCount();
-  const placement = cpus.slice(0, workers);
-  if (new Set(placement).size !== workers)
-    throw new Error("Insufficient distinct CPUs");
+  const {
+    output,
+    workers,
+    noisePercent,
+    placement,
+    controllerCpu,
+    warmupPairs,
+    balancedPairs,
+  } = measurementProfile(process.argv.slice(2), defaultWorkerCount());
+  const allowed = availableCpus();
+  validateAllocation(placement, controllerCpu, allowed);
   const engines = {};
   const hashes = {};
   for (const side of "AB") {
@@ -89,14 +123,19 @@ async function run() {
     node: process.version,
     workers,
     placement,
+    controllerCpu,
+    allowed,
     hashes,
     teams: teams.length,
-    warmup: "AB",
-    noisePercent: NOISE_PERCENT,
+    protocol: comparisonProtocol(warmupPairs, balancedPairs),
+    noisePercent,
   };
   console.log(host);
   record(host);
   async function measure(side, source) {
+    // Do this outside the timing interval, including for lazily created helpers.
+    if (controllerCpu !== null)
+      pinController(controllerCpu, computeTids, allowed);
     const start = performance.now();
     const result = await engines[side].execute("SIMULATE_NTE", { source });
     const ms = performance.now() - start;
@@ -120,24 +159,48 @@ async function run() {
   }
   const completed = [];
   try {
+    if (controllerCpu !== null) {
+      // All compute threads must inherit the original allocation before the
+      // parent is pinned. Do not re-create pools from its narrowed affinity.
+      for (const engine of Object.values(engines)) engine.pool.ensure(workers);
+      await Promise.all(workerReadiness);
+      pinController(controllerCpu, computeTids, allowed);
+    }
     for (const { id, label, source } of teams) {
       const row = { id, label, source: sha256(source) };
       try {
-        Object.assign(row, await compareTeam((side) => measure(side, source)));
+        Object.assign(
+          row,
+          await compareTeam((side) => measure(side, source), noisePercent, {
+            warmupPairs,
+            balancedPairs,
+          }),
+        );
         completed.push(row);
       } catch (error) {
         row.error = error.message;
         console.error("Excluded", id, row.error);
         for (const engine of Object.values(engines)) engine.terminateWorker();
+        if (controllerCpu !== null) throw error;
       }
       record(row);
     }
   } finally {
+    host.affinity = threadLayout(computeTids);
+    record({ phase: "affinity", threads: host.affinity });
     for (const engine of Object.values(engines)) engine.terminateWorker();
   }
 
   if (!completed.length) throw new Error("No complete comparisons");
   const summary = summarize(completed);
+  writeFileSync(
+    path.join(output, "summary.json"),
+    JSON.stringify(
+      { ...host, completed: completed.length, ...summary },
+      null,
+      2,
+    ) + "\n",
+  );
   const percent = (n) => (n > 0 ? "+" : "") + n.toFixed(2) + "%";
   console.log(
     `${completed.length}/${teams.length} compared, ${summary.rechecked} rechecked, ${summary.confirmed.length} confirmed`,
