@@ -110,12 +110,11 @@ export function effects(model: Playback['model'], state: Snapshot, slot: number,
       return [];
     const now = model.clocks.elapsedAt(def.clock_basis, state.time);
     // Stats stay at the recorded boundary even if the cursor crosses an expiry in an idle gap.
-    if (!target)
-      recorded.push({
-        modifiers: def.stat_modifiers,
-        stacks: ref.stacks,
-        remainingUs: ref.duration.kind === 'timed' ? ref.duration.expires_at_us - now : null,
-      });
+    recorded.push({
+      modifiers: def.stat_modifiers,
+      stacks: ref.stacks,
+      remainingUs: ref.duration.kind === 'timed' ? ref.duration.expires_at_us - now : null,
+    });
     const current = buffAt(ref, def, now);
     if (current !== ref) expired = true;
     if (!current) return [];

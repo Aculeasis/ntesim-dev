@@ -8,6 +8,7 @@ import { logCategory } from '../src/features/playback/eventLogRows.ts';
 import { applyActorDelta, buffAt } from '../src/domain/reports/timeline-fold.ts';
 import { actionMarker } from '../src/features/playback/RotationLanes';
 import { CombatStats } from '../src/features/playback/CombatStats';
+import { TargetStats } from '../src/features/playback/TargetStats';
 import { effects } from '../src/features/playback/inspection';
 import { ReplayStage } from '../src/features/playback/ReplayStage.tsx';
 import { StatePanel } from '../src/features/playback/StatePanel.tsx';
@@ -53,6 +54,124 @@ export function checkReplayMeters(wasm, compileNte, engine) {
   checkLiveEfficiency(engine);
   checkWeaponElementBonus(engine);
   checkReplayStructuralHp(engine);
+  checkTargetStats(engine);
+}
+
+function checkTargetStats(engine) {
+  function replay(source) {
+    const { compiled, diagnostics } = engine.compileSource(source + ' wait(.duration);');
+    assert.ok(compiled, JSON.stringify(diagnostics));
+    const { request, report } = engine.runSourceSample({ compiled, seed: 42 });
+    assert.ok(report.execution_completed, report.halt_diagnostic);
+    return createReplay(request, report);
+  }
+  function statsAt(model, slot, time) {
+    const state = model.inspectedState(model.stateAt(time));
+    const { parts } = effects(model, state, slot, true);
+    return renderToStaticMarkup(
+      createElement(TargetStats, {
+        input: model.request.targets[slot],
+        live: state.native.targets[slot],
+        initialAttack: model.report.state_timeline[0].targets[slot].attack,
+        parts,
+      }),
+    );
+  }
+  const text = (markup) => markup.replace(/<[^>]*>/g, '');
+  const blackbird = replay(`options duration=40 crit=fixed;
+    blackbird char lvl=80/80 awakening=[5] talent=8;
+    hotori char lvl=80/80 awakening=[] talent=8;
+    target hp=1000000000 def=1080 resist%=0.2 psyche%=0.05;
+    target hp=1000000000 def=1080 resist%=0.2 psyche%=0.3;
+    active blackbird; blackbird attack; hotori swap; hotori burst; wait(40);`);
+  const firstHit = blackbird.report.hit_receipts[0].time_us;
+  const initial = statsAt(blackbird, 0, 0);
+  assert.match(text(initial), /Psyche RES5%Psyche RES · 5%/);
+  assert.doesNotMatch(initial, /base RES|class="loss"|<span>ATK<\/span>/);
+  const reduced = statsAt(blackbird, 0, firstHit);
+  assert.match(reduced, /Psyche RES<\/span><b>5%<small class="loss"> -8%/);
+  assert.match(text(reduced), /5% − 8% = -3%/);
+  assert.match(text(reduced), /Chaos RES20% -8%20% − 8% = 12%/);
+  assert.match(text(reduced), /Mental RES20%Mental RES · 20%/);
+  assert.match(text(statsAt(blackbird, 1, firstHit)), /Psyche RES30% -8%30% − 8% = 22%/);
+  const pause = blackbird.report.timer_pauses.find((p) => p.kind === 'cinematic');
+  assert.ok(pause);
+  assert.match(text(statsAt(blackbird, 0, pause.start_absolute_us + 1)), /5% − 8% = -3%/);
+  const gap = blackbird.inspectedState(blackbird.stateAt(45_000_000));
+  const expired = effects(blackbird, gap, 0, true);
+  assert.ok(expired.expired);
+  assert.equal(expired.active.length, 0);
+  // Like character stats, target stats stay at the recorded boundary during an idle gap.
+  assert.match(text(statsAt(blackbird, 0, gap.time)), /5% − 8% = -3%/);
+  assert.doesNotMatch(statsAt(blackbird, 0, blackbird.horizon), /class="loss"/);
+  assert.equal(statsAt(blackbird, 0, 0), initial);
+  assert.equal(statsAt(blackbird, 0, firstHit), reduced);
+
+  const sakiri = replay(`options duration=35 crit=fixed;
+    sakiri char lvl=80/80 awakening=[] talent=8;
+    target hp=1000000000 def=1500 base_def=1000 resist%=0.2 control_immune=false;
+    target hp=1000000000 def=1500 base_def=1000 resist%=0.2 control_immune=true;
+    active sakiri; sakiri burst; sakiri attack; wait(35);`);
+  const control = sakiri.report.hit_receipts.find((hit) => hit.control_applications?.length);
+  assert.ok(control);
+  assert.match(text(statsAt(sakiri, 0, control.time_us)), /DEF1,500 -1001,500 − 100 = 1,400/);
+  assert.match(statsAt(sakiri, 0, control.time_us), /class="loss"> -100/);
+  assert.doesNotMatch(statsAt(sakiri, 1, control.time_us), /class="loss"/);
+  assert.doesNotMatch(statsAt(sakiri, 0, sakiri.horizon), /class="loss"/);
+  const clamped = renderToStaticMarkup(
+    createElement(TargetStats, {
+      input: sakiri.request.targets[0],
+      live: { ...sakiri.report.final_target_states[0], attack: '0/1' },
+      initialAttack: '0/1',
+      parts: (key, scale = 1) => (key === 'def_percent_reduction' ? [2 * scale] : []),
+    }),
+  );
+  assert.match(text(clamped), /DEF1,500 -1,5001,500 − 2,000 \+ 500 = 0/);
+  assert.match(text(clamped), /ATK0ATK · 0/);
+
+  const linko = replay(`options duration=5 crit=fixed;
+    linko char lvl=80/80 awakening=[] talent=8;
+    sakiri char lvl=80/80 awakening=[] talent=8;
+    target hp=1000000000 def=1080 resist%=0.2;
+    active linko; linko skill[sync="sakiri"]; wait(5);`);
+  const strike = linko.report.hit_receipts.find(
+    (hit) =>
+      linko.report.metadata_catalog[hit.metadata_id].packet.damage_effect_id ===
+      'GE_Player_Radio072_LTE_Damage',
+  );
+  assert.ok(strike);
+  assert.match(text(statsAt(linko, 0, strike.time_us)), /Incantation RES20% -8%20% − 8% = 12%/);
+  assert.doesNotMatch(statsAt(linko, 0, strike.time_us), /-16%/);
+
+  const nitsa = replay(`options duration=35 crit=fixed;
+    nitsa char lvl=80/80 awakening=[1] talent=8;
+    target hp=1000000000 def=1080 resist%=0.2;
+    active nitsa; nitsa skill:3; nitsa attack[hold=3s]; nitsa attack; wait(35);`);
+  const stackFrame = nitsa.report.state_timeline.find((frame) =>
+    frame.buff_diff?.upsert?.some(
+      (ref) =>
+        ref.stacks === 2 &&
+        nitsa.report.buff_catalog[ref.buff_def_id].id === 'nitsa.mental_resistance',
+    ),
+  );
+  assert.ok(stackFrame);
+  assert.match(text(statsAt(nitsa, 0, stackFrame.time_us)), /Mental RES20% -8%20% − 8% = 12%/);
+
+  const haniel = replay(`options duration=12 crit=fixed;
+    haniel char lvl=80/80 awakening=[] talent=8 start_cycle=100;
+    daffodil char lvl=80/80 awakening=[] talent=8;
+    target hp=1000000000 def=1080 resist%=0.2 original_atk=1000;
+    active haniel; daffodil swap; wait(12);`);
+  const transfer = haniel.report.atk_transfers[0];
+  assert.ok(transfer);
+  const currentAttack =
+    Number(transfer.target_atk_after.split('/')[0]) /
+    Number(transfer.target_atk_after.split('/')[1]);
+  const lost = Number((1000 - currentAttack).toFixed(2));
+  assert.ok(statsAt(haniel, 0, transfer.time_us).includes(`class="loss"> -${lost}`));
+  assert.ok(
+    text(statsAt(haniel, 0, transfer.time_us)).includes(`1,000 − ${lost} = ${currentAttack}`),
+  );
 }
 
 function combatStatsAt(model, slot, time) {

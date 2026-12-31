@@ -450,6 +450,8 @@ Studio SHALL keep Combat playback controls, rotation lanes and event stepping in
 
 Combat state SHALL follow the active character by default and let the user pin one character or target until they release it or select another row.
 
+Target stats SHALL use the character-stat display.
+
 #### Scenario: Pin and release a row
 - **WHEN** the user activates a character or target row
 - **THEN** a border identifies the pinned row and its details follow the current frame through character switches
@@ -461,6 +463,14 @@ Combat state SHALL follow the active character by default and let the user pin o
 - **AND** selecting a row reveals applicable stats, active effects and recorded timers without a nested state scrollbar or raw rational text
 - **AND** unavailable observations do not imply zero balances or readiness
 - **AND** Full DMG Bonus combines universal and own-element bonuses, separating packet-specific effects, penetration and DEF ignore
+
+#### Scenario: Inspect a debuffed target
+- **WHEN** the user pins a target with recorded DEF, ATK or resistance reductions
+- **THEN** its stat rows show the initial values and red decreases, with the resulting values and individual terms in their tooltips
+- **AND** resistance labels omit "base", element-key aliases are not counted twice, and attacker-specific penetration and DEF ignore stay outside the target stats
+- **AND** DEF reductions use base DEF and cannot reduce DEF below zero, while resistance reductions may produce negative resistance
+- **AND** effect expiry, stacks, target selection and rewinding follow the recorded frame without rerunning the simulation
+- **AND** if the cursor crosses an effect expiry between recorded frames, the effect list expires independently and the stats identify their recorded time, as for character stats
 
 #### Scenario: Inspect a log entry
 - **WHEN** the user selects a log event

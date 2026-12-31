@@ -2,13 +2,13 @@ import { plural, fixed, tr } from '../../domain/locale';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { Playback } from './usePlayback';
 import { ReplayPanel } from './ReplayPanel';
-import { CombatStats, Stat } from './CombatStats';
+import { CombatStats } from './CombatStats';
+import { TargetStats } from './TargetStats';
 import { Panel } from '../../components/ui/Panel';
 import { Artwork, Icon } from '../../components/ui/Artwork';
 import { format, palette } from '../../components/ui/format';
 import { CATALOG } from '../../domain/catalog';
 import { display } from '../../domain/localization';
-import { resistanceChannels } from '../../domain/elements';
 import { fraction } from '../../domain/reports/statistics';
 import {
   activeTimers,
@@ -56,19 +56,12 @@ function Details({
       input = model.request.targets.find((t) => t.target_index === slot)!;
     title = tr('Target') + ' ' + (slot + 1);
     stats = (
-      <>
-        {input.level !== undefined && <Stat name={tr('Level')} value={input.level} />}
-        <Stat name={tr('DEF')} value={t.defense} />
-        {t.attack && <Stat name={tr('ATK')} value={fraction(t.attack)} />}
-        {resistanceChannels.map(([id, label]) => (
-          <Stat
-            key={id}
-            name={tr(label) + ' ' + tr('base RES')}
-            value={fraction(input.elemental_resistances?.[id] ?? input.resistance)}
-            rate
-          />
-        ))}
-      </>
+      <TargetStats
+        input={input}
+        live={t}
+        initialAttack={model.report.state_timeline[0].targets?.[slot]?.attack}
+        parts={parts}
+      />
     );
   } else {
     const a = n.actors[slot];
@@ -100,7 +93,7 @@ function Details({
     <aside className="replay-inspector" aria-label={tr('State details')}>
       <h3>
         {title} · {target ? tr('Target stats') : tr('Combat stats')}
-        {!target && expired && (
+        {expired && (
           <span className="chart-note">
             {' '}
             {tr('· Recorded at') + ' '}
