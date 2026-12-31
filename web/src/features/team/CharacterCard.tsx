@@ -96,7 +96,7 @@ export function CharacterCard({
             'talent',
             <>
               {tr('Skills') + ' '}
-              {a.talent_levels.join(' / ')} · QTE {a.purchased_qte_level}
+              {[...a.talent_levels, a.purchased_qte_level].join(' / ')}
             </>,
           )}
         </div>

@@ -79,7 +79,11 @@ const model = createReplay(execution.request, execution.report);
 checkReplayPanels(model, execution);
 const independent = structuredClone(inspection);
 independent.actors[0].talent_levels = [1, 2, 3];
-assert.match(renderToStaticMarkup(<TeamCards party={independent} />), /Skills 1 \/ 2 \/ 3/);
+independent.actors[0].purchased_qte_level = 4;
+assert.match(
+  renderToStaticMarkup(<TeamCards party={independent} />),
+  /class="character-talent">Skills 1 \/ 2 \/ 3 \/ 4<\/div>/,
+);
 const cards = renderToStaticMarkup(<TeamCards party={inspection} initialExpanded />);
 const placeholders = renderToStaticMarkup(<TeamCardsPlaceholder />);
 assert.equal((placeholders.match(/team-card-loading/g) || []).length, 4);
