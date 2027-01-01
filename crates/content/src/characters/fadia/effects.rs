@@ -264,10 +264,16 @@ fn transfer(
     else {
         return Ok(());
     };
-    // Both reservation and delivery depend on the target's actual HP.
-    ctx.state.targets[target].group_damage_limit = 0;
+    let budgeted = minimum(request, remainder(&mark)?)?;
+    // The batch checks that every target stays above half its original
+    // MaxHP, even under temporary caps. Below that bound neither reservation
+    // nor delivery can clip the transfer, and the packet cannot crit.
+    let half_hp = ctx.request.targets[target].hp_max / 2;
+    if budgeted.try_cmp(F::new(half_hp.into(), 1)?)?.is_gt() {
+        ctx.state.targets[target].group_damage_limit = 0;
+    }
     let amount = minimum(
-        minimum(request, remainder(&mark)?)?,
+        budgeted,
         F::new(ctx.state.targets[target].hp_current.into(), 1)?,
     )?;
     if amount.round_u64()? == 0 {

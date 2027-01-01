@@ -623,6 +623,8 @@ fn compact_groups_preserve_independent_rolls_and_live_settlement() {
     // Isolate Baicang's ordinary damage from the Arc's independent rolls.
     let without_arc = include_str!("../../../../../presets/studio/baicang-linko.nte")
         .replace("if .baicang.arc.ready { baicang arc; }", "");
+    let fadia_a6 = include_str!("../../../../../presets/studio/solo-fadia.nte")
+        .replace("awakening=[1]", "awakening=6");
     // Includes non-crit packets, actor draws, Scorch's own stream and
     // Hexed copies of the rounded parent amount. Compare every numeric bin.
     for source in [
@@ -634,6 +636,8 @@ fn compact_groups_preserve_independent_rolls_and_live_settlement() {
         include_str!("../../../../../presets/studio/nitsa-hotori.nte"),
         include_str!("../../../../../presets/studio/exe-nova.nte"),
         without_arc.as_str(),
+        include_str!("../../../../../presets/studio/solo-adler.nte"),
+        fadia_a6.as_str(),
         include_str!("../../../../../presets/studio/hotori-blossom.nte"),
         include_str!("../../../../../presets/studio/aurelia-nova.nte"),
         JIUYUAN_A2,
@@ -784,6 +788,11 @@ fn compact_groups_split_silent_garden_at_independent_selections() {
     let source = include_str!("../../../../../presets/studio/baicang-linko.nte");
     let program =
         PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
+    // The first three draws for 43 are unique in this range. Later seeds
+    // still share schedules even when none match the primary.
+    let groups = program.grouped_rows((43..=54).collect());
+    assert_eq!(groups[0].len(), 1);
+    assert!(groups.iter().skip(1).any(|group| group.len() > 1));
     let seeds: Vec<_> = (44..93).collect();
     let shared = program.compact_trials(43, &seeds).unwrap().unwrap();
     assert!(shared.len() > 1 && shared.len() < 50);
@@ -792,8 +801,12 @@ fn compact_groups_split_silent_garden_at_independent_selections() {
             .windows(2)
             .any(|pair| pair[1].seed > pair[0].seed + 1)
     );
-    let mut batches = program.run_batches(43, 53);
-    for seed in 43..96 {
+    assert_independent_batches(&program, 43, 53);
+}
+
+fn assert_independent_batches(program: &PreparedSourceScenario, first: u64, count: u64) {
+    let mut batches = program.run_batches(first, count);
+    for seed in first..first + count {
         let row = batches.next().unwrap();
         let crate::simulation::SourceTrialOutcome::Completed(actual) = row.unwrap() else {
             panic!("expected successful trial")
@@ -805,6 +818,135 @@ fn compact_groups_split_silent_garden_at_independent_selections() {
 }
 
 #[test]
+fn compact_groups_share_only_hp_independent_fadia_transfers() {
+    use crate::characters::fadia::effects::{ABILITY, PACKET};
+
+    let source = "options stop=victory crit=random; fadia char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; incoming fadia at=2 damage=300; active fadia; fadia skill; wait(3);";
+    // At seed 43 the skill deals 1,241 before the incoming hit at 2s.
+    // Leave the target alive with less than the requested 900 HP transfer.
+    let low_hp = source.replace("hp=100000000", "hp=1750");
+    for (script, count, transfer) in [(source, 3, 900), (low_hp.as_str(), 1, 509)] {
+        let program =
+            PreparedSourceScenario::new(script, Default::default(), &Default::default()).unwrap();
+        let shared = program.compact_trials(43, &[44, 45]).unwrap().unwrap();
+        assert_eq!(shared.len(), count);
+        assert_eq!(
+            shared[0].damage_by_source[&(0, ABILITY.into(), PACKET.into())],
+            (transfer, 1)
+        );
+        assert_independent_batches(&program, 43, 3);
+    }
+}
+
+#[test]
+fn compact_groups_recheck_a_skipped_burst_after_a_lethal_energy_forecast() {
+    let source = "options stop=victory strict=false crit=random;
+        fadia char lvl=80/80 awakening=[2] talent=1 start_energy=0;
+        fadia add stats cr%=0.45;
+        target hp=6200 def=0 resist%=0;
+        incoming fadia at=2 damage=10;
+        incoming fadia at=8 damage=9000;
+        active fadia; fadia skill; wait(3); fadia burst;";
+    let program =
+        PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
+    // Only the higher-damage seed predicts a kill at 8s and skips Burst.
+    // The skipped forecast never enters the live damage ledger.
+    let mut rows = program.run_batches(46, 2);
+    for seed in [46, 47] {
+        let expected = program.compact_trials(seed, &[]).unwrap().unwrap();
+        assert_eq!(expected[0].absolute_elapsed_us < 8_000_000, seed == 46);
+        let crate::simulation::SourceTrialOutcome::Completed(actual) =
+            rows.next().unwrap().unwrap()
+        else {
+            panic!("expected successful trial")
+        };
+        assert_eq!(actual, expected[0]);
+    }
+}
+
+#[test]
+fn compact_groups_detect_temperance_on_spread_after_adler_revives() {
+    // Adler is dead for the initial Scorch. His first draw is made by
+    // Zankou's spread callback after Iroi brings him back.
+    let source = "options stop=victory crit=fixed;
+        zankou char lvl=20/20 awakening=[1] talent=1 start_cycle=100;
+        lacrimosa char lvl=80/80 awakening=0 talent=1;
+        iroi char lvl=80/80 awakening=0 talent=8 start_energy=100 start_moon=100;
+        adler char lvl=80/80 awakening=0 talent=1 start_hp=100;
+        target hp=100000000 def=0 resist%=0 original_atk=1000;
+        incoming adler at=100ms damage=100;
+        active zankou; wait(0.3); lacrimosa swap; wait(2);
+        iroi swap; iroi burst; wait(1);
+        set iroi.res.cycle=0; adler swap; wait(2);
+        set adler.res.cycle=0; zankou swap; zankou attack; wait(2);";
+    let program =
+        PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
+    assert_eq!(
+        program.compact_trials(1, &[2, 7]).unwrap().unwrap().len(),
+        1
+    );
+    assert_independent_batches(&program, 1, 7);
+}
+
+#[test]
+fn compact_groups_split_nova_choices_even_with_identical_arc_draws() {
+    use crate::formula::Ratio;
+    use crate::simulation::tests::support::{isolate_atk_damage, prepare_source_with};
+
+    let targets = "target hp=100000000 def=0 resist%=0; ".repeat(10);
+    let program = prepare_source_with(
+        &format!(
+            "options stop=victory crit=random;
+            blackbird char lvl=80/80 awakening=0 talent=1;
+            daffodil char lvl=80/80 awakening=0 talent=1;
+            nitsa char lvl=80/80 awakening=1 talent=1;
+            baicang char lvl=80/80 awakening=0 talent=1;
+            baicang add weapon=fork_jingmotingyuan refine=1 lvl=80/80;
+            {targets} active nitsa;
+            nitsa skill; wait(2); nitsa attack; wait(13); baicang swap; baicang arc; wait(1);"
+        ),
+        |config| {
+            for member in &mut config.actors {
+                let stats = &mut member.actor.static_stats;
+                isolate_atk_damage(stats);
+                stats.mental_damage_bonus = Ratio::zero();
+                stats.cycle_intensity = Ratio::zero();
+            }
+            // Nitsa's second hit can push her contribution past Blackbird's
+            // cap of 1,000 independently on each target.
+            config.actors[0].actor.static_stats.base_atk = 1;
+            let nitsa = &mut config.actors[2].actor.static_stats;
+            nitsa.atk = Ratio {
+                numerator: 5800,
+                denominator: 1,
+            };
+            nitsa.crit_rate = Ratio {
+                numerator: 1,
+                denominator: 2,
+            };
+            nitsa.crit_damage_bonus = Ratio {
+                numerator: 1,
+                denominator: 1,
+            };
+            nitsa.cycle_intensity = Ratio {
+                numerator: 60,
+                denominator: 1,
+            };
+        },
+    );
+    // All three seeds have the same Arc draw but distinct Nova owners.
+    // Avoid retrying 43 and 44 together after 42 fails to share.
+    let groups = program.grouped_rows(vec![42, 43, 44]);
+    assert_eq!(groups.len(), 1);
+    assert_eq!(groups[0].len(), 1);
+    // A larger batch also contains matching choices worth retrying.
+    let groups = program.grouped_rows((42..92).collect());
+    assert!(groups.len() > 1);
+    assert!(groups[1..].iter().all(|group| group.len() > 1));
+    assert_independent_batches(&program, 42, 50);
+}
+
+#[test]
 fn compact_groups_fall_back_for_damage_dependent_control_and_independent_random_effects() {
     let injured = JIUYUAN_A2.replace(
         "active shinku;",
@@ -812,8 +954,8 @@ fn compact_groups_fall_back_for_damage_dependent_control_and_independent_random_
     );
     for source in [
         injured.as_str(),
-        "options stop=victory crit=random; fadia char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; incoming fadia at=2 damage=300; active fadia; fadia skill; wait(3);",
         include_str!("../../../../../presets/studio/zankou-break.nte"),
+        include_str!("../../../../../presets/studio/baicang-scorch.nte"),
         include_str!("../../../../../presets/studio/chiz-charge.nte"),
         "options stop=victory crit=random; exe char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0; active exe; exe attack; wait(1);",
         "options stop=victory crit=random; mint char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1); if .target.hp > 100 { mint attack; }",

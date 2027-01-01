@@ -349,6 +349,23 @@ impl ExactNumber {
 
     /// Seconds settle once at the request boundary, without rounding sub-microsecond values.
     pub fn to_microseconds(&self) -> Result<u64, String> {
+        // Most action holds fit directly in the scaled numerator. Avoid
+        // reducing a temporary rational just to test integrality.
+        if let Number::Inline(value) = self.0
+            && let Some(scaled) = value
+                .numer()
+                .to_u64()
+                .and_then(|n| n.checked_mul(1_000_000))
+            && let Some(denominator) = value.denom().to_u64()
+        {
+            if !scaled.is_multiple_of(denominator) {
+                return Err("Expected an integer.".into());
+            }
+            let us = scaled / denominator;
+            if us <= MAX_SAFE_INTEGER {
+                return Ok(us);
+            }
+        }
         self.multiply(&Self::from(1_000_000))?.to_safe_integer()
     }
 

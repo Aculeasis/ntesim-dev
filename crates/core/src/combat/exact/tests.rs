@@ -189,6 +189,14 @@ fn typed_arithmetic_and_operators_work_without_heap_strings() {
     assert_eq!(a.try_add(b), Ok(ExactFraction::try_new(1, 2).unwrap()));
     assert_eq!(a + b, ExactFraction::try_new(1, 2).unwrap());
 
+    let m = u128::from(u32::MAX);
+    let near_one = ExactFraction::try_new(m, m - 1).unwrap();
+    let inverse = ExactFraction::try_new(m - 1, m).unwrap();
+    assert_eq!(
+        near_one.try_add(inverse),
+        ExactFraction::try_new(m * m + (m - 1) * (m - 1), m * (m - 1))
+    );
+
     assert_eq!(a.try_sub(b), Ok(ExactFraction::try_new(1, 6).unwrap()));
     assert_eq!(a - b, ExactFraction::try_new(1, 6).unwrap());
 

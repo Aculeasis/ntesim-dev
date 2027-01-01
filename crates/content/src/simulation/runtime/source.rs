@@ -341,19 +341,16 @@ impl PreparedSourceScenario {
 
     // Arc selections and Nova ownership can split a group. Retry unmatched
     // seeds together while sharing pays off, then leave any gaps to run_batch.
-    fn grouped_rows(&self, mut pending: Vec<u64>) -> Vec<super::batch::TrialRows> {
+    fn grouped_rows(&self, seeds: Vec<u64>) -> Vec<super::batch::TrialRows> {
         let mut groups = Vec::new();
-        while let [seed, companions @ ..] = pending.as_slice()
-            && !companions.is_empty()
-            && let Ok(Some(group)) = self.compact_group(*seed, companions)
-        {
-            let done = group.len() == pending.len() || group.len() <= 1;
-            if !done {
-                pending.retain(|&seed| !group.contains(seed));
-            }
-            groups.push(group);
-            if done {
-                break;
+        let mut pending = vec![seeds];
+        while let Some(seeds) = pending.pop() {
+            if let [seed, companions @ ..] = seeds.as_slice()
+                && !companions.is_empty()
+                && let Ok(Some(mut group)) = self.compact_group(*seed, companions)
+            {
+                pending.append(&mut group.retry);
+                groups.push(group);
             }
         }
         groups

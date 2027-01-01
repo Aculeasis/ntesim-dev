@@ -354,3 +354,27 @@ fn hitlag_forward_and_inverse_keep_every_window_across_inline_capacity() {
         );
     }
 }
+
+#[test]
+fn single_hitlag_window_matches_piecewise_inversion_at_both_edges() {
+    for rate in [0, 1, 333_333, 500_000, 1_000_000] {
+        let window = HitlagWindow {
+            actor_index: 0,
+            start_real_us: 7,
+            duration_real_us: 9,
+            dilated_rate_ppm: rate,
+        };
+        let mut single = HitlagTracker::default();
+        single.add_window(window.clone()).unwrap();
+        let mut overlapping = single.clone();
+        overlapping.add_window(window).unwrap();
+        for start in [0, 7, 9, 15, 16] {
+            for offset in (0..20).chain([u64::MAX - 7, u64::MAX]) {
+                assert_eq!(
+                    single.resolve_real_deadline(0, start, offset),
+                    overlapping.resolve_real_deadline(0, start, offset)
+                );
+            }
+        }
+    }
+}

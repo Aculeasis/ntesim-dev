@@ -152,7 +152,9 @@ impl RuntimeState {
         targets: usize,
     ) -> bool {
         match self {
-            Self::Generic | Self::Adler(_) | Self::Chiz(_) => false,
+            Self::Generic | Self::Chiz(_) => false,
+            // Scorch drops the group on the first independent Temperance draw.
+            Self::Adler(_) => true,
             // The Exe branch targets minimum HP. With one target and the
             // half-HP guard both targeting and execution are invariant.
             Self::Exe(_) => targets == 1,

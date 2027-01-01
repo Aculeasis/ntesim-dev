@@ -48,12 +48,16 @@ pub(crate) struct RuntimeState {
 }
 
 impl RuntimeState {
-    /// A failed speculative draw drops the companion seed. Its ordinary
-    /// execution will report an error if the same failure is reached there.
-    pub(crate) fn matches_group_selections(&self, seed: u64, slot: usize) -> bool {
-        self.jingmotingyuan
-            .as_ref()
-            .is_none_or(|garden| garden.matches_selections(seed, slot).unwrap_or(false))
+    pub(crate) fn matches_group_selections(
+        &self,
+        seed: u64,
+        slot: usize,
+        prefix: &mut Vec<u64>,
+    ) -> Result<bool, String> {
+        match &self.jingmotingyuan {
+            Some(garden) => garden.matches_selections(seed, slot, prefix),
+            None => Ok(true),
+        }
     }
 
     /// Equipment configuration is fixed for this actor throughout the run.

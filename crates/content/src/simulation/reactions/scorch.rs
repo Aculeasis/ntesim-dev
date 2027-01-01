@@ -208,6 +208,10 @@ fn apply_temperance(
                 .uniform_value(stream, count)
         },
     )? {
+        // Spread callbacks use temporary hit histories. Invalidate sharing
+        // on the target as well, so the live ledger sees their first draw.
+        ctx.state.targets[target_index].group_damage_limit = 0;
+        ctx.hits.group = None;
         if effect.track_attack_expiry {
             // Report live target ATK even when its expiry falls in an idle gap.
             crate::runtime_api::increment_sequence(ctx.sequence)?;

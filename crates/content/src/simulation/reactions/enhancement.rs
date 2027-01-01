@@ -232,9 +232,7 @@ pub(super) fn strongest(
                 .zip(&best.companion_damage)
                 .enumerate()
             {
-                if wins(damage, other)? != replace {
-                    group.mark_divergent(index);
-                }
+                group.record_nova_choice(index, wins(damage, other)? != replace);
             }
         }
         if replace {

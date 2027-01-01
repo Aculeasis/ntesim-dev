@@ -194,6 +194,22 @@ impl HitlagTracker {
                 .checked_add(target_offset_us)
                 .ok_or(TimingError::DeadlineOverflow);
         }
+        if let &[(start, end, rate)] = active {
+            // A single pause needs no sorted boundary list. Keep the fractional
+            // progress until the final ceiling, including the zero-rate case.
+            let before = start - start_real_us;
+            if target_offset_us <= before {
+                return Ok(start_real_us + target_offset_us);
+            }
+            let need = u128::from(target_offset_us - before) * u128::from(PPM_SCALE);
+            let progress = u128::from(end - start) * u128::from(rate);
+            if need <= progress {
+                return Ok(start + need.div_ceil(u128::from(rate)) as u64);
+            }
+            return end
+                .checked_add((need - progress).div_ceil(u128::from(PPM_SCALE)) as u64)
+                .ok_or(TimingError::DeadlineOverflow);
+        }
         resolve_piecewise(start_real_us, target_offset_us, active)
     }
 }

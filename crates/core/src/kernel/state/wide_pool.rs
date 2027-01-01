@@ -24,6 +24,26 @@ fn checked(value: BigRational) -> Result<BigRational, String> {
     Ok(value)
 }
 
+// Most grants still have small components. Use the same reduced exact sum as
+// the combat ledger while it fits, then let BigRational handle compounding.
+fn sum(left: &BigRational, right: &BigRational) -> BigRational {
+    use num_traits::ToPrimitive;
+    let small = |value: &BigRational| {
+        Some(ExactFraction {
+            numerator: value.numer().to_u64()?.into(),
+            denominator: value.denom().to_u64()?.into(),
+        })
+    };
+    if let (Some(a), Some(b)) = (small(left), small(right))
+        // try_add returns the other operand verbatim for a zero addend.
+        && a.numerator != 0 && b.numerator != 0
+        && let Ok(value) = a.try_add(b)
+    {
+        return BigRational::new_raw(value.numerator.into(), value.denominator.into());
+    }
+    left + right
+}
+
 pub fn wide_fraction(value: ExactFraction) -> Result<BigRational, String> {
     let value = ExactFraction::new(value.numerator, value.denominator)?;
     // Both components are bounded by u128 and try_new has already reduced them.
@@ -209,7 +229,7 @@ impl WidePool {
             let current = checked(&self.current - &maximum)?;
             (maximum, current)
         };
-        let spent = checked(&self.spent + &actual)?;
+        let spent = checked(sum(&self.spent, &actual))?;
         self.current = current;
         self.spent = spent;
         self.report.0.take();
@@ -223,19 +243,19 @@ impl WidePool {
         if amount.is_zero() {
             return Ok((amount, BigRational::zero()));
         }
-        let granted = checked(&self.granted + &amount)?;
+        let granted = checked(sum(&self.granted, &amount))?;
         if !self.initial.is_zero() {
-            checked(&self.initial + &granted)?;
+            checked(sum(&self.initial, &granted))?;
         }
         // Most compounding gains fit. Avoid subtracting the balance from
         // capacity and normalizing two more rationals for a zero excess.
         if self.current == self.capacity {
-            self.overflow = checked(&self.overflow + &amount)?;
+            self.overflow = checked(sum(&self.overflow, &amount))?;
             self.granted = granted;
             self.report.0.take();
             return Ok((BigRational::zero(), amount));
         }
-        let next = &self.current + &amount;
+        let next = sum(&self.current, &amount);
         if next <= self.capacity {
             self.current = checked(next)?;
             self.granted = granted;
@@ -244,7 +264,7 @@ impl WidePool {
         }
         let applied = &self.capacity - &self.current;
         let excess = checked(&amount - &applied)?;
-        let overflow = checked(&self.overflow + &excess)?;
+        let overflow = checked(sum(&self.overflow, &excess))?;
         self.current.clone_from(&self.capacity);
         self.granted = granted;
         self.overflow = overflow;
@@ -286,6 +306,26 @@ mod tests {
     use num_traits::Zero;
     fn f(n: u128, d: u128) -> ExactFraction {
         ExactFraction::new(n, d).unwrap()
+    }
+
+    #[test]
+    fn small_sums_and_overflow_fallback_match_reduced_wide_arithmetic() {
+        let max = u128::from(u64::MAX);
+        let values = [
+            BigRational::zero(),
+            BigRational::new_raw(6.into(), 8.into()),
+            wide_fraction(f(max, max - 1)).unwrap(),
+            wide_fraction(f(max - 1, max)).unwrap(),
+            wide_fraction(f(max + 1, 3)).unwrap(),
+        ];
+        for a in &values {
+            for b in &values {
+                let expected = a + b;
+                let actual = sum(a, b);
+                assert_eq!(actual.numer(), expected.numer());
+                assert_eq!(actual.denom(), expected.denom());
+            }
+        }
     }
 
     #[test]

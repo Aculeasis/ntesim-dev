@@ -105,7 +105,7 @@ impl PreparedExecution {
 impl Trial<'_> {
     /// A pending hit can fund an Ultimate. Try queued work on a private clock
     /// so an impossible threshold never consumes the rest of the rotation.
-    fn queued_energy(&self, actor: usize, required: u64) -> Result<Option<u64>, String> {
+    fn queued_energy(&mut self, actor: usize, required: u64) -> Result<Option<u64>, String> {
         if self.execution.queue.peek().is_none()
             || required > self.execution.state.actors[actor].combat_energy_capacity()
         {
@@ -139,6 +139,12 @@ impl Trial<'_> {
             if probe.state.actors[actor].combat_energy_whole(at)? >= required {
                 return Ok(Some(at));
             }
+        }
+        // A successful wait replays the forecast under the live group guards.
+        // A skipped input can depend on a predicted kill or proc that never
+        // occurs in the live rotation. Other seeds must make their own choice.
+        if probe.events_processed != self.execution.events_processed {
+            self.execution.hit_receipts.group = None;
         }
         Ok(None)
     }

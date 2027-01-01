@@ -29,17 +29,32 @@ pub(crate) fn selector(index: usize) -> u64 {
 impl State {
     // The Arc has a dedicated stream and consumes exactly one selection on
     // activation. A companion may share the schedule only if every draw agrees.
-    pub(crate) fn matches_selections(&self, seed: u64, actor: usize) -> Result<bool, String> {
+    pub(crate) fn matches_selections(
+        &self,
+        seed: u64,
+        actor: usize,
+        prefix: &mut Vec<u64>,
+    ) -> Result<bool, String> {
         if self.compact_outcomes.is_empty() {
             return Ok(true);
         }
         let mut stream = crate::rng::Stream::new(seed, selector(actor))?;
-        for &expected in &self.compact_outcomes {
-            if stream.uniform_value(OUTCOMES)? != expected {
-                return Ok(false);
+        let mut matches = true;
+        let mut bits = 0;
+        for (index, &expected) in self.compact_outcomes.iter().enumerate() {
+            if !matches && index >= u64::BITS as usize {
+                break;
+            }
+            let draw = stream.uniform_value(OUTCOMES)?;
+            matches &= draw == expected;
+            // Keep the retry key bounded even for long rotations. Only the
+            // complete comparison above can admit a seed to this execution.
+            if index < u64::BITS as usize {
+                bits |= draw << index;
             }
         }
-        Ok(true)
+        prefix.push(bits);
+        Ok(matches)
     }
 
     pub(crate) fn new(seed: u64, actor_index: usize, record_detail: bool) -> Result<Self, String> {

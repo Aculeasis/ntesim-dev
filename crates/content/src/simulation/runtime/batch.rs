@@ -56,6 +56,7 @@ pub struct CompletedSourceTrial {
 pub(super) struct TrialRows {
     first: Option<CompletedSourceTrial>,
     remaining: Option<Box<CompanionRows>>,
+    pub(super) retry: Vec<Vec<u64>>,
 }
 
 struct CompanionRows {
@@ -77,14 +78,6 @@ impl TrialRows {
             .as_ref()
             .map(|row| row.seed)
             .or_else(|| self.lanes().first().map(|lane| lane.seed))
-    }
-
-    pub(super) fn contains(&self, seed: u64) -> bool {
-        self.first.as_ref().is_some_and(|row| row.seed == seed)
-            || self
-                .lanes()
-                .binary_search_by_key(&seed, |lane| lane.seed)
-                .is_ok()
     }
 }
 
@@ -236,6 +229,18 @@ impl BatchReceipts {
         let time_us = state.current_time_us;
         let start = self.hits_observed;
         let (hits, group) = hits.batch_parts();
+        let grants = trace.drain_grants();
+        // Timer and status events often have no numeric receipts to settle.
+        if start == hits.len()
+            && grants.len() == 0
+            && admissions.compact.is_empty()
+            && state.input_receipts.is_empty()
+            && state.healing_receipts.is_empty()
+            && state.companion_heals.is_empty()
+            && incoming.is_empty()
+        {
+            return Ok(());
+        }
         for index in start..hits.len() {
             let hit = &hits[index];
             if hit.time_us != time_us {
@@ -254,7 +259,7 @@ impl BatchReceipts {
         if let Some(group) = group {
             group.finish_event(self.hits_observed);
         }
-        for grant in trace.drain_grants() {
+        for grant in grants {
             self.energy_grant(grant);
         }
         for (actor, kind) in admissions.compact.drain(..) {
@@ -405,11 +410,12 @@ impl BatchReceipts {
             field_times,
         };
         self.damage.close(absolute_elapsed_us)?;
+        let mut retry = Vec::new();
         let mut lanes = execution
             .hit_receipts
             .group
             .take()
-            .map(|group| group.finish(&self.damage, &execution.state))
+            .map(|group| group.finish(&self.damage, &execution.state, &mut retry))
             .unwrap_or_default();
         let (first, remaining) = if lanes.is_empty() {
             (self.damage.finish(0, &self.source_ids, common)?, None)
@@ -431,6 +437,7 @@ impl BatchReceipts {
         }
         Ok(TrialRows {
             first: Some(first),
+            retry,
             remaining,
         })
     }

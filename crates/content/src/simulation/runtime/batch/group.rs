@@ -12,6 +12,7 @@ pub(super) struct Lane {
     pub(super) seed: u64,
     pub(super) healing: [f64; 3],
     divergent: bool,
+    nova_choices: u64,
 }
 
 pub(in crate::simulation) struct TrialGroup {
@@ -83,6 +84,7 @@ impl TrialGroup {
                     seed,
                     healing: [0.; 3],
                     divergent: false,
+                    nova_choices: 0,
                 })
                 .collect(),
         })))
@@ -172,10 +174,12 @@ impl TrialGroup {
         Some(())
     }
 
-    // Keep column indices stable until finish. Unmatched seeds can then
-    // share a separate execution with their own control flow.
-    pub(in crate::simulation) fn mark_divergent(&mut self, index: usize) {
-        self.lanes[index].divergent = true;
+    // Keep the last 64 Nova comparisons as a retry key. Even when an older
+    // disagreement shifts out, it must still exclude the lane from this run.
+    pub(in crate::simulation) fn record_nova_choice(&mut self, index: usize, differs: bool) {
+        let lane = &mut self.lanes[index];
+        lane.divergent |= differs;
+        lane.nova_choices = (lane.nova_choices << 1) | u64::from(differs);
     }
 
     pub(in crate::simulation) fn last_damage(&self) -> &[u64] {
@@ -225,19 +229,49 @@ impl TrialGroup {
         Some(())
     }
 
-    pub(super) fn finish(self, damage: &DamageTotals, state: &GameSimulatorState) -> Vec<Lane> {
+    pub(super) fn finish(
+        self,
+        damage: &DamageTotals,
+        state: &GameSimulatorState,
+        retry: &mut Vec<Vec<u64>>,
+    ) -> Vec<Lane> {
         if !damage.safe_for_group(state) {
             return Vec::new();
         }
+        let mut buckets = std::collections::BTreeMap::<(Vec<u64>, u64), Vec<u64>>::new();
+        let mut arc_split = false;
         let mut lanes = self.lanes;
         lanes.retain(|lane| {
-            !lane.divergent
-                && state
-                    .actors
-                    .iter()
-                    .enumerate()
-                    .all(|(slot, actor)| actor.equipment.matches_group_selections(lane.seed, slot))
+            let mut prefix = Vec::new();
+            let mut matches = true;
+            for (slot, actor) in state.actors.iter().enumerate() {
+                let Ok(same) =
+                    actor
+                        .equipment
+                        .matches_group_selections(lane.seed, slot, &mut prefix)
+                else {
+                    // A speculative draw error leaves this seed for ordinary execution.
+                    return false;
+                };
+                matches &= same;
+            }
+            arc_split |= !matches;
+            if !matches || lane.divergent {
+                buckets
+                    .entry((prefix, lane.nova_choices))
+                    .or_default()
+                    .push(lane.seed);
+                return false;
+            }
+            true
         });
+        // A shared Arc prefix alone says nothing about Nova ownership.
+        // Recheck each distinct set of choices against its own live primary.
+        for ((_, nova), seeds) in buckets {
+            if seeds.len() > 1 && (!lanes.is_empty() || arc_split || nova != 0) {
+                retry.push(seeds);
+            }
+        }
         lanes
     }
 }

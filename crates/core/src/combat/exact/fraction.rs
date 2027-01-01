@@ -207,6 +207,16 @@ impl ExactFraction {
                 .ok_or(ExactArithmeticError::AdditionOverflow)?;
             return Self::try_new(n, self.denominator);
         }
+        // For small combat ratios the cross products fit in native words
+        // even on WASM. Only the sum can need a 65th bit. Reduce once.
+        if (self.numerator | self.denominator | other.numerator | other.denominator)
+            <= u128::from(u32::MAX)
+        {
+            let left = self.numerator as u64 * other.denominator as u64;
+            let right = other.numerator as u64 * self.denominator as u64;
+            let denominator = self.denominator as u64 * other.denominator as u64;
+            return Self::try_new(u128::from(left) + u128::from(right), denominator.into());
+        }
         let (left_d, right_d) = reduce_pair(self.denominator, other.denominator);
         let n1 = self
             .numerator
