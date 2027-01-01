@@ -703,6 +703,10 @@ export async function verifyReplayPlayer(page) {
     0,
   );
   const time = player.locator(".replay-time");
+  const seed = player.locator("#sample-seed");
+  const loaded = await seed.inputValue();
+  const [selected] = await seed.selectOption({ index: 1 });
+  assert.notEqual(selected, loaded);
   const marker = page.locator(".rotation-legend input").nth(1);
   const checked = await marker.isChecked();
   await marker.setChecked(!checked);
@@ -745,6 +749,12 @@ export async function verifyReplayPlayer(page) {
   assert.equal(await player.isVisible(), false);
   await page.locator("#tab-sample").click();
   assert.equal(await slider.inputValue(), cursor);
+  assert.equal(await seed.inputValue(), selected);
+  assert.match(
+    await player.locator(".replay-sample label").innerText(),
+    /Loaded/,
+  );
+  await seed.selectOption(loaded);
 }
 
 export async function verifyReplayTargets(page) {

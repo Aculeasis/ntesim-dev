@@ -3,7 +3,7 @@ import { tr } from '../../domain/locale';
 import { inspectDamage } from './inspectDamage';
 import type { DamageInterval } from '../../domain/replay/events';
 import { verifyDamageInspection } from '../../domain/replay/damage';
-import { useState, useEffect, useEffectEvent, useMemo } from 'react';
+import { useCallback, useState, useEffect, useEffectEvent, useMemo } from 'react';
 import { firstExecution, type TrialResult } from '../../domain/contracts/trials';
 import type { SourceExecution } from '../../domain/contracts/source';
 import type { SimulationController } from '../../infrastructure/worker/controller';
@@ -46,6 +46,10 @@ export function SamplePage({
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const { request, report } = execution;
+  const selectSeed = useCallback((next: number) => {
+    setSeed(next);
+    setError('');
+  }, []);
   const playback = usePlayback(request, report, visible);
   const [compact, setCompact] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -153,10 +157,7 @@ export function SamplePage({
         playback={playback}
         samples={result.samples}
         seed={seed}
-        onSeed={(next) => {
-          setSeed(next);
-          setError('');
-        }}
+        onSeed={selectSeed}
         onLoad={load}
         disabled={running || busy}
       />

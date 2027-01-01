@@ -39,6 +39,23 @@ export function ReplayPlayer({
       )),
     [samples],
   );
+  // Keep React from revisiting every option on each playback frame.
+  const seedLabel = tr('Seed');
+  const seedDisabled = disabled || !Number.isSafeInteger(m.request.seed);
+  const seedSelect = useMemo(
+    () => (
+      <select
+        id="sample-seed"
+        aria-label={seedLabel}
+        value={seed}
+        disabled={seedDisabled}
+        onChange={(e) => onSeed(samples[e.target.selectedIndex].seed)}
+      >
+        {seedOptions}
+      </select>
+    ),
+    [seedLabel, seed, seedDisabled, onSeed, samples, seedOptions],
+  );
   return (
     <div
       className="replay-player"
@@ -125,16 +142,8 @@ export function ReplayPlayer({
         </button>
         <div className="replay-sample">
           <label>
-            {seed === m.report.seed ? tr('Seed') : tr('Loaded {0} →', m.report.seed)}
-            <select
-              id="sample-seed"
-              aria-label={tr('Seed')}
-              value={seed}
-              disabled={disabled || !Number.isSafeInteger(m.request.seed)}
-              onChange={(e) => onSeed(samples[e.target.selectedIndex].seed)}
-            >
-              {seedOptions}
-            </select>
+            {seed === m.report.seed ? seedLabel : tr('Loaded {0} →', m.report.seed)}
+            {seedSelect}
           </label>
           <button type="button" title={moveAction} aria-label={moveAction} onClick={movePlayer}>
             <Icon name={left ? 'moveRight' : 'moveLeft'} />

@@ -37,13 +37,12 @@ export function useWorkspaceView(
   }, [available, runId, show]);
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
-      if (dialog || document.querySelector('dialog:modal')) return;
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault();
-        start();
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
+      if (dialog || (!e.ctrlKey && !e.metaKey)) return;
+      if (e.key !== 'Enter' && e.key.toLowerCase() !== 'k') return;
+      if (document.querySelector('dialog:modal')) return;
+      e.preventDefault();
+      if (e.key === 'Enter') start();
+      else {
         setView('config');
         setDialog({ kind: 'search', category: 'actions' });
       }

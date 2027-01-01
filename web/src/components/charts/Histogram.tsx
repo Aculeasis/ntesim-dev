@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { tr } from '../../domain/locale';
 import type { TimeBasis } from '../../domain/contracts/clocks';
 import { distributionModel } from './models';
@@ -12,7 +13,10 @@ export function Histogram({
   statKey?: string;
   timeBasis?: TimeBasis;
 }) {
-  const m = distributionModel(samples, statKey, timeBasis);
+  const m = useMemo(
+    () => distributionModel(samples, statKey, timeBasis),
+    [samples, statKey, timeBasis],
+  );
   if (!m) return <p className="empty-chart">{tr('Distribution unavailable for this seed set.')}</p>;
   const top = Math.max(...m.bins.map((b) => b.count)),
     step = 10 ** Math.floor(Math.log10(Math.max(1, top / 5))),
