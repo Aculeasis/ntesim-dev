@@ -153,6 +153,11 @@ pub(crate) enum ContentEvent {
         application: crate::characters::lacrimosa::dot::NightmareApplication,
         target_index: usize,
         stacks: u32,
+        detonate: bool,
+    },
+    LacrimosaNightmareConsumed {
+        actor_index: usize,
+        target_index: usize,
     },
     ZankouSpread {
         source_actor: usize,

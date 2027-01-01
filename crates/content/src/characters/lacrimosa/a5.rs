@@ -48,7 +48,7 @@ pub(super) fn observe(
         return Ok(());
     }
 
-    // Only schedule nonempty windows. Hits at the deadline precede recovery.
+    // Only schedule nonempty windows.
     let window = &mut recovery.window;
     let first = window.damage == 0;
     window.damage = window
@@ -78,9 +78,11 @@ pub(super) fn observe(
             .current_time_us
             .checked_add(delay)
             .ok_or("Lacrimosa A5 deadline overflow")?;
+        // A3 creates its immediate hits from a ProcCallback. Let those hits
+        // join the closing window before rounding the combined heal.
         ctx.enqueue_content(
             due,
-            CausalPriority::ProcCallback,
+            CausalPriority::SettlementAndDeath,
             ContentEvent::LacrimosaRecovery { actor_index: owner },
         )?;
     }

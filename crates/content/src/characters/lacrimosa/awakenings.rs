@@ -12,17 +12,6 @@ pub(crate) fn damage_bonus(
         return Ok(dmg_bonus);
     }
 
-    // Stop before the triggering hit so the unsupported A3 prefix is replayable.
-    if matches!(
-        ctx.damage_effect_id,
-        "GE_Player_Lacrimosa_Melee5_Damage" | "GE_Player_Lacrimosa_B_Melee8_Damage"
-    ) && actor_config.awakening.has_effect(3)
-        && ctx.target.hp_current > 0
-        && super::dot::attached_dot_stacks(ctx.actor, ctx.target_index, ctx.time_us) > 0
-    {
-        return Err("unsupported reached Lacrimosa A3 Nightmare settlement".into());
-    }
-
     // Nightmare stack coefficient in the coefficient-addition zone
     // (k = k_native + sum(delta_k)): the tick carries the native per-stack
     // ratio and the live stack count adds ratio * clamp(count - 1, 0, 20).

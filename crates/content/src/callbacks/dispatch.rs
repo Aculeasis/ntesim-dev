@@ -159,7 +159,19 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
             application,
             target_index,
             stacks,
-        } => crate::characters::lacrimosa::dot::apply(ctx, application, target_index, stacks),
+            detonate,
+        } => application.apply_target(ctx, target_index, stacks, detonate),
+        ContentEvent::LacrimosaNightmareConsumed {
+            actor_index,
+            target_index,
+        } => {
+            ctx.state.actors[actor_index]
+                .character
+                .lacrimosa_mut()?
+                .nightmare
+                .remove(&target_index);
+            Ok(())
+        }
         ContentEvent::ZankouSpread {
             source_actor,
             from_target,

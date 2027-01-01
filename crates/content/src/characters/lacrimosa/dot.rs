@@ -1,7 +1,7 @@
 use crate::simulation::ExactFraction;
 use crate::simulation::events::{GameEventData, ScheduledGameEvent};
-use crate::simulation::timer_queue::EventQueue as BinaryHeap;
 use ntesim_core::execution::CausalPriority;
+use ntesim_core::kernel::timing::ClockDomain;
 use std::collections::BTreeMap;
 
 pub(crate) const BLOOD_DAMAGE_PACKET: &str = "GE_Player_Lacrimosa_Blood_Damage";
@@ -127,6 +127,11 @@ pub(crate) fn on_hit(ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Resul
             application,
             target_index: ctx.target_index,
             stacks,
+            detonate: ctx.config.awakening.has_effect(3)
+                && matches!(
+                    ctx.damage_effect_id,
+                    "GE_Player_Lacrimosa_Melee5_Damage" | "GE_Player_Lacrimosa_B_Melee8_Damage"
+                ),
         }),
     });
     Ok(())
@@ -159,6 +164,7 @@ fn replace_target(
     duration_us: u64,
     per_stack_ratio: ntesim_core::formula::Ratio,
     added_stacks: u32,
+    detonate: bool,
 ) -> Result<(Vec<u64>, Vec<u64>), String> {
     let previous = character.nightmare.remove(&target_index);
     let (stale, live, prev_grid_origin_us) = match previous {
@@ -177,11 +183,12 @@ fn replace_target(
     let entry_deadline_us = apply_us
         .checked_add(duration_us)
         .ok_or("Lacrimosa Nightmare DoT deadline overflow")?;
-    let mut plan = Vec::with_capacity(
-        usize::try_from(stacks).unwrap_or(0)
-            * usize::try_from(duration_us / BLOOD_TICK_PERIOD_US + 1).unwrap_or(4),
-    );
-    if stacks > 0 && duration_us > 0 {
+    let mut plan = Vec::new();
+    if detonate {
+        // A3 settles one refreshed duration, excluding extensions from later stack decay.
+        plan.resize((duration_us / BLOOD_TICK_PERIOD_US) as usize, apply_us);
+    } else if stacks > 0 && duration_us > 0 {
+        plan.reserve(stacks as usize * (duration_us / BLOOD_TICK_PERIOD_US + 1) as usize);
         let mut tick_us = if apply_us < grid_origin_us {
             grid_origin_us
                 .checked_add(BLOOD_TICK_PERIOD_US)
@@ -298,15 +305,19 @@ impl NightmareApplication {
         })
     }
 
-    fn apply_target(
+    pub(crate) fn apply_target(
         &self,
-        character: &mut super::skill::State,
-        queue: &mut BinaryHeap,
-        sequence: &mut u64,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
         target_index: usize,
-        apply_us: u64,
         added_stacks: u32,
+        detonate: bool,
     ) -> Result<(), String> {
+        let owner = &mut ctx.state.actors[self.actor_index];
+        if owner.hp == 0 || ctx.state.targets[target_index].hp_current == 0 {
+            return Ok(());
+        }
+        let character = owner.character.lacrimosa_mut()?;
+        let apply_us = ctx.state.current_time_us;
         let (stale_seqs, tick_plan) = replace_target(
             character,
             target_index,
@@ -314,18 +325,20 @@ impl NightmareApplication {
             self.duration_us,
             self.per_stack_ratio,
             added_stacks,
+            detonate,
         )?;
         if !stale_seqs.is_empty() {
-            queue.retain_raw(|_, event| !stale_seqs.contains(&event.seq));
+            ctx.queue
+                .retain_raw(|_, event| !stale_seqs.contains(&event.seq));
         }
 
         let mut pending_tick_seqs = Vec::with_capacity(tick_plan.len());
         for tick_us in tick_plan {
-            crate::runtime_api::increment_sequence(sequence)?;
-            queue.push(ScheduledGameEvent {
+            crate::runtime_api::increment_sequence(ctx.sequence)?;
+            let event = ScheduledGameEvent {
                 time_us: tick_us,
                 priority: CausalPriority::HitDelivery,
-                seq: *sequence,
+                seq: *ctx.sequence,
                 data: GameEventData::HitDelivery {
                     command_index: self.command_index,
                     actor_index: self.actor_index,
@@ -336,8 +349,25 @@ impl NightmareApplication {
                     scaling_stat: self.scaling_stat,
                     metadata: self.metadata.clone(),
                 },
-            });
-            pending_tick_seqs.push(*sequence);
+            };
+            if detonate {
+                ctx.queue.push_on(ClockDomain::Absolute, event);
+            } else {
+                ctx.queue.push(event);
+                pending_tick_seqs.push(*ctx.sequence);
+            }
+        }
+        if detonate {
+            // Same priority and clock as the hits. Damage and A5 read the live stacks
+            // until the last delivery, before any subsequent application callback.
+            return ctx.enqueue_content(
+                apply_us,
+                CausalPriority::HitDelivery,
+                crate::callbacks::ContentEvent::LacrimosaNightmareConsumed {
+                    actor_index: self.actor_index,
+                    target_index,
+                },
+            );
         }
         let target_state = character
             .nightmare
@@ -347,26 +377,6 @@ impl NightmareApplication {
         target_state.carrier = Some(Box::new(self.clone()));
         Ok(())
     }
-}
-
-pub(crate) fn apply(
-    ctx: &mut crate::runtime_api::CallbackContext<'_>,
-    application: NightmareApplication,
-    target_index: usize,
-    stacks: u32,
-) -> Result<(), String> {
-    let owner = &mut ctx.state.actors[application.actor_index];
-    if owner.hp == 0 || ctx.state.targets[target_index].hp_current == 0 {
-        return Ok(());
-    }
-    application.apply_target(
-        owner.character.lacrimosa_mut()?,
-        ctx.queue,
-        ctx.sequence,
-        target_index,
-        ctx.state.current_time_us,
-        stacks,
-    )
 }
 
 pub(crate) fn spread_carrier(
@@ -392,21 +402,8 @@ pub(crate) fn spread(
     application: NightmareApplication,
     stacks: u32,
 ) -> Result<(), String> {
-    let now = ctx.state.current_time_us;
-    for (target, actor) in ctx.state.targets.iter().enumerate() {
-        if actor.hp_current == 0 {
-            continue;
-        }
-        application.apply_target(
-            ctx.state.actors[application.actor_index]
-                .character
-                .lacrimosa_mut()?,
-            ctx.queue,
-            ctx.sequence,
-            target,
-            now,
-            stacks,
-        )?;
+    for target in 0..ctx.state.targets.len() {
+        application.apply_target(ctx, target, stacks, false)?;
     }
     Ok(())
 }

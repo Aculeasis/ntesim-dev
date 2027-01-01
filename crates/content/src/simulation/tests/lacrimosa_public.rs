@@ -1103,31 +1103,138 @@ fn lacrimosa_defeat_ends_nightmare_but_preserves_a5_max_hp_loss() {
 }
 
 #[test]
-fn lacrimosa_a3_still_halts_with_or_without_a5() {
-    let diagnostic = "A3 Nightmare settlement";
-    for awakening in ["3", "3,5"] {
-        let actions = "lacrimosa skill; lacrimosa attack;";
-        let source = format!(
-            "options duration=25 crit=fixed;
-            lacrimosa char lvl=80/80 awakening=[{awakening}] talent=1;
-            target hp=100000000 def=0 resist%=0; active lacrimosa; {actions}"
+fn lacrimosa_a3_ranged_finisher_consumes_the_new_stack_and_restarts_the_grid() {
+    let result = support::run_completed_source(
+        "options duration=12 crit=random;
+        lacrimosa char lvl=80/80 awakening=[3] talent=8;
+        target hp=100000000 def=0 resist%=0; active lacrimosa;
+        lacrimosa skill, attack; wait_until(4); lacrimosa attack; wait(8);",
+    );
+    let report = &result.report;
+    let ticks: Vec<_> = report
+        .hit_receipts
+        .iter()
+        .filter(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == "GE_Player_Lacrimosa_Blood_Damage"
+        })
+        .collect();
+    // Five Skill stacks tick once before the finisher. The next Normal starts
+    // a fresh one-stack grid with two ticks before expiry at three seconds.
+    assert_eq!(ticks.len(), 6);
+    let atk = ExactFraction::from_ratio(result.request.actors[0].static_stats.atk).unwrap();
+    let unit = atk.mul(ExactFraction::new(103, 1000).unwrap()).unwrap();
+    for (tick, (time, stacks)) in ticks.iter().zip([
+        (1_000_000, 5),
+        (1_727_819, 6),
+        (1_727_819, 6),
+        (1_727_819, 6),
+        (5_143_153, 1),
+        (6_143_153, 1),
+    ]) {
+        assert_eq!(tick.time_us, time);
+        assert_eq!(
+            tick.non_crit_damage,
+            unit.mul(ExactFraction::new(stacks, 1).unwrap()).unwrap()
         );
-        let result = PreparedSourceScenario::new(&source, Default::default(), &Default::default())
-            .unwrap()
-            .run(42)
-            .unwrap();
-        assert!(!result.report.execution_completed);
-        assert!(
-            result
-                .report
-                .halt_diagnostic
-                .as_deref()
-                .is_some_and(|text| text.contains(diagnostic))
+        assert_eq!(
+            tick.crit_rate,
+            Ratio {
+                numerator: 1,
+                denominator: 2
+            }
         );
-        let replay =
-            serde_json::from_value(serde_json::to_value(&result.request).unwrap()).unwrap();
-        let error =
-            crate::simulation::run_game_scenario_report(&replay, &Default::default()).unwrap_err();
-        assert!(error.contains(diagnostic));
+        assert!(tick.crit_sample.is_some());
     }
+    assert!(
+        ticks[1..4]
+            .windows(2)
+            .all(|pair| pair[0].crit_sample != pair[1].crit_sample)
+    );
+    super::assert_native_replay(&result);
+}
+
+#[test]
+fn lacrimosa_a5_includes_a3_at_the_window_deadline_before_rounding() {
+    // The ranged finisher lands 1,727,819 us after Skill. One ordinary tick
+    // deals 207 and A3 adds 3 * 248. Together they heal 15, separately 4 + 12.
+    for (start, expected) in [
+        (1_272_180, vec![(3_000_000, 15)]),
+        (1_272_181, vec![(3_000_000, 15)]),
+        (1_272_182, vec![(3_000_000, 4), (6_000_000, 12)]),
+    ] {
+        let result = support::run_completed_source(&format!(
+            "options duration=7 crit=fixed;
+            lacrimosa char lvl=80/80 awakening=[3,5] talent=2 start_hp%=0.1;
+            target hp=100000000 def=0 resist%=0; active lacrimosa;
+            wait_until({start}us); lacrimosa skill, attack; wait(4);"
+        ));
+        let heals: Vec<_> = result
+            .report
+            .healing_receipts
+            .iter()
+            .map(|heal| (heal.time_us, heal.gross))
+            .collect();
+        assert_eq!(heals, expected, "Skill at {start} us");
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn lacrimosa_a3_melee_finisher_settles_six_enhanced_ticks_per_target_with_a5() {
+    let result = support::run_completed_source(
+        "options duration=12 crit=fixed;
+        lacrimosa char lvl=80/80 awakening=[1,3,4,5] talent=7 start_hp%=0.1;
+        target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0;
+        active lacrimosa; lacrimosa special, attack:5; wait(8);",
+    );
+    let report = &result.report;
+    let finisher = report
+        .hit_receipts
+        .iter()
+        .find(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == "GE_Player_Lacrimosa_B_Melee8_Damage"
+        })
+        .unwrap()
+        .time_us;
+    let ticks: Vec<_> = report
+        .hit_receipts
+        .iter()
+        .filter(|hit| {
+            report.hit_metadata(hit).unwrap().packet.damage_effect_id
+                == "GE_Player_Lacrimosa_Blood_Damage_LV6"
+        })
+        .collect();
+    assert!(ticks.iter().all(|hit| hit.time_us <= finisher));
+    let atk = ExactFraction::from_ratio(result.request.actors[0].static_stats.atk).unwrap();
+    // Resonance raises Normal 7 to 8. Ten A1 stacks give 137% ATK per tick.
+    let capped = atk.mul(ExactFraction::new(137, 100).unwrap()).unwrap();
+    for target in 0..2 {
+        let hits: Vec<_> = ticks
+            .iter()
+            .filter(|hit| hit.time_us == finisher && hit.target_index == target)
+            .collect();
+        assert_eq!(hits.len(), 6);
+        assert!(hits.iter().all(|hit| hit.non_crit_damage == capped));
+    }
+    assert_eq!(report.structural_hp_changes.len(), ticks.len());
+    for (change, tick) in report.structural_hp_changes.iter().zip(&ticks) {
+        assert_eq!(change.time_us, tick.time_us);
+        assert_eq!(
+            change.max_hp_before - change.max_hp_after,
+            tick.rounded_damage * 2
+        );
+    }
+    let end = finisher.div_ceil(3_000_000) * 3_000_000;
+    let damage: u64 = ticks
+        .iter()
+        .filter(|hit| hit.time_us > end - 3_000_000)
+        .map(|hit| hit.rounded_damage)
+        .sum();
+    let heal = report.healing_receipts.last().unwrap();
+    assert_eq!(heal.time_us, end);
+    assert_eq!(heal.gross, (damage * 3).div_ceil(200));
+    report.damage_analysis().unwrap();
+    super::assert_native_replay(&result);
 }

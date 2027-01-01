@@ -74,7 +74,7 @@ Timings use rate-one client montage markers. Tomato Devil's missiles settle on t
 | Sleep In | Unlocks at breakthrough 4. Five admitted ordinary Normal sections during the live Skill cooldown earn one extra Morning Tomato. Field exit clears partial count. An earned use survives field exit and preserves the original deadline when spent. Expiry clears unused permission. |
 | A1 | Nightmare uses its enhanced per-stack talent row. |
 | A2 | Entering with Support grants +15% damage for 15 World seconds. |
-| A3 | A fifth-stage finish on a living Nightmare target reports unsupported settlement. The amount and pending-tick consumption rule remain unresolved. |
+| A3 | The last hit of either fifth Normal stage [detonates Nightmare](nightmare-damage-and-duration.md#a3-detonation) on each surviving recipient, including after Morning Tomato. |
 | A4 | Extends the Nightmare expiry interval from 3 s to 6 s. |
 | A5 | Lacrimosa's [Nightmare ticks](nightmare-damage-and-duration.md#a5-maxhp-reduction-and-healing-source-chain) temporarily lower target MaxHP. She heals every 3 World seconds based on their damage, including off field. |
 | A6 | Devilish Gift arms a five-World-second window. A return from an eligible ally can trigger Support and the matching Cycle without the ordinary Cycle payment. Consumption starts a separate five-World-second cooldown. Ordinary and earned Morning Tomato casts leave the window unchanged. |
