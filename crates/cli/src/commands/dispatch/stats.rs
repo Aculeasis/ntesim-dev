@@ -10,12 +10,14 @@ pub(crate) fn dispatch_package_and_stats(
         CliCommand::PlanConsole {
             character,
             cartridge,
+            count,
             recipe,
             main,
         } => Ok(Some((
             ntesim_research::console::plan(
                 character,
                 cartridge,
+                *count,
                 recipe.as_deref(),
                 main.as_deref(),
             )?,

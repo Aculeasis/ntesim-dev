@@ -1,0 +1,16 @@
+#@name="Iroi · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# iroi: 17 useful lines; recipe=custom; main=cr%:0.3.
+# C: atk,cr,cd; II: atk,cd; II: cr,dmg; III x4: cr,dmg; IV: cr,dmg.
+iroi char lvl=80/80 awakening=[] talent=8;
+iroi add weapon=fork_prism refine=1 lvl=80/80;
+iroi add cartridge=firefliesandtheforest count=4;
+iroi add stats atk=420 atk%=0.55 cd%=0.24 cr%=0.58 dmg%=0.18 hp=5600;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active iroi;
+while 1 {
+  if .iroi.burst.ready { iroi burst; }
+  if .iroi.skill.ready { iroi skill[hold=400ms]; }
+  if .iroi.dream.active { iroi attack; }
+  else { iroi attack[hold=400ms]; }
+}

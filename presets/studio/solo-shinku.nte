@@ -1,0 +1,15 @@
+#@name="Shinku · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# shinku: 17 useful lines; recipe=custom; main=cr%:0.3.
+# C: atk,cr,cd; II: cr,cd; II: atk,cd; III x2: cr,cd; III x2: atk,cd; IV: atk,cr.
+shinku char lvl=80/80 awakening=[] talent=8;
+shinku add weapon=fork_lunarphase refine=1 lvl=80/80;
+shinku add cartridge=lostradiance count=4;
+shinku add stats atk=420 atk%=0.275 cd%=1.16 cr%=0.52 hp=5600;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active shinku;
+while 1 {
+  if .shinku.burst.ready { shinku burst; }
+  else if .shinku.skill.ready { shinku skill; }
+  else { shinku attack:5; }
+}

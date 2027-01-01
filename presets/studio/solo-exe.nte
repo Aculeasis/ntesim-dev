@@ -1,0 +1,15 @@
+#@name="Exe · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# exe: 17 useful lines; recipe=custom; main=chaos%:0.375.
+# C: atk,cr,cd; II: cr,cd; II: atk,cr; III: cr,cd; III x3: atk,cr; IV: atk,cr.
+exe char lvl=80/80 awakening=[] talent=8;
+exe add weapon=fork_exe refine=1 lvl=80/80;
+exe add cartridge=diabolos count=4;
+exe add stats atk=420 atk%=0.3125 cd%=0.3 chaos%=0.375 cr%=0.62 hp=5600;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active exe;
+while 1 {
+  if .exe.burst.ready && !.exe.shader_compile.active { exe burst; }
+  if .exe.skill.ready { exe skill; }
+  exe attack:4, attack[hold=200ms];
+}

@@ -1,0 +1,16 @@
+#@name="Elyms · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# elyms: 17 useful lines; recipe=crit; main=cd%:0.6.
+# C: cr,cd,dmg; II: cr,cd; III x6: cr,cd.
+elyms char lvl=80/80 awakening=[] talent=8;
+elyms add weapon=fork_policerat refine=1 lvl=80/80;
+elyms add cartridge=speedyhedgehog count=4;
+elyms add stats atk=420 cd%=1.2 cr%=0.78 dmg%=0.1 hp=5600;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active elyms;
+while 1 {
+  if .elyms.arc.ready { elyms arc; }
+  if .elyms.burst.ready { elyms burst; }
+  else if .elyms.skill.ready { elyms skill; }
+  else { elyms attack; }
+}

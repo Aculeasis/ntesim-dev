@@ -1,0 +1,15 @@
+#@name="Zero (Male) · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# zero: 17 useful lines; recipe=custom; main=cosmos%:0.375.
+# C: atk,cr,cd; II x2: cr,cd; III: cr,cd; III x2: cd,dmg; III: atk,cd; IV: cr,cd.
+zero char lvl=80/80 awakening=6 talent=8 gender=male;
+zero add weapon=fork_elyms refine=1 lvl=80/80;
+zero add cartridge=lostradiance count=4;
+zero add stats atk=420 atk%=0.5625 cd%=0.6 cosmos%=0.375 cr%=0.21 dmg%=0.06 hp=5600;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active zero;
+while 1 {
+  if .zero.burst.ready { zero burst; }
+  if .zero.skill.ready { zero skill; }
+  zero attack:5;
+}

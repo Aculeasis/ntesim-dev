@@ -1,0 +1,15 @@
+#@name="Aurelia · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# aurelia: 17 useful lines; recipe=custom; main=cr%:0.3.
+# C: cr,cd,dmg; II: cr,dmg; II: cr,cd; III x4: cr,cd; IV: cr,cd.
+aurelia char lvl=80/80 awakening=6 talent=8;
+aurelia add weapon=fork_exe refine=1 lvl=80/80;
+aurelia add cartridge=devilsbloodcurse count=4;
+aurelia add stats atk=420 atk%=0.4 cd%=0.56 cr%=0.6 dmg%=0.12 hp=5600;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active aurelia;
+while 1 {
+  if .aurelia.skill.ready { aurelia skill; }
+  if .aurelia.burst.ready { aurelia burst; }
+  aurelia attack:4;
+}

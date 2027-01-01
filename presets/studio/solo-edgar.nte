@@ -1,0 +1,15 @@
+#@name="Edgar · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# edgar: 17 useful lines; recipe=custom; main=cosmos%:0.375.
+# C: atk,cr,cd; II x2: cr,cd; II: atk,cr; III x2: atk,cr; IV x2: atk,cr.
+edgar char lvl=80/80 awakening=6 talent=8;
+edgar add weapon=fork_prism refine=1 lvl=80/80;
+edgar add cartridge=shadowcreed count=4;
+edgar add stats atk=420 atk%=0.325 cd%=0.28 cosmos%=0.375 cr%=0.3 hp=5600 hp%=0.2;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active edgar;
+while 1 {
+  if .edgar.burst.ready { edgar burst; }
+  if .edgar.skill.ready { edgar skill[hold=4.9s]; }
+  edgar attack;
+}

@@ -1,0 +1,15 @@
+#@name="Daffodill · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# daffodil: 17 useful lines; recipe=custom; main=cr%:0.3.
+# C: atk,cr,cd; II: atk,cr; III x2: cr,cd; III: atk,cr; III x3: atk,cd.
+daffodil char lvl=80/80 awakening=[1] talent=8;
+daffodil add weapon=fork_prism refine=1 lvl=80/80;
+daffodil add cartridge=speedyhedgehog count=4;
+daffodil add stats atk=420 atk%=0.3 cd%=0.5 chaos%=0.6 cr%=0.51 hp=5600;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active daffodil;
+while 1 {
+  if .daffodil.burst.ready { daffodil burst; }
+  if .daffodil.skill.ready { daffodil skill; }
+  daffodil attack[hold=0];
+}

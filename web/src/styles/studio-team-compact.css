@@ -55,7 +55,7 @@
   height: 22px;
   object-fit: contain;
 }
-.compact-equipment > span {
+.compact-equipment > span:not(.compact-gear-details) {
   display: inline-flex;
   align-items: end;
 }
@@ -63,13 +63,13 @@
   font-size: 9px;
 }
 .compact-equipment .compact-gear-details {
-  display: none;
   position: absolute;
   left: 0;
-  top: 100%;
-  margin-top: 4px;
+  top: 0;
+  pointer-events: none;
   width: 210px;
   max-width: 65vw;
+  overflow-wrap: anywhere;
   padding: 9px;
   background: #19151f;
   border: 1px solid var(--accent);
@@ -79,17 +79,8 @@
   white-space: pre-line;
   box-shadow: 0 4px 15px #0008;
 }
-.compact-equipment:hover .compact-gear-details,
-.compact-equipment:focus .compact-gear-details {
-  display: block;
-}
-.compact-character:has(.compact-equipment:hover),
-.compact-character:has(.compact-equipment:focus) {
+.compact-character:has(.compact-gear-details) {
   z-index: 4;
-}
-.compact-character:last-child .compact-gear-details {
-  left: auto;
-  right: 0;
 }
 .empty-slot {
   display: grid;

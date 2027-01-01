@@ -1,0 +1,19 @@
+#@name="Zankou · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# zankou: 17 useful lines; recipe=custom; main=incantation%:0.375.
+# C: atk,cr,cd; II x2: atk,cr; III x4: atk,cr; IV: atk,cr.
+zankou char lvl=80/80 awakening=[] talent=8;
+zankou add weapon=fork_demonblade refine=1 lvl=80/80;
+zankou add cartridge=crimsontwinbutterflies count=4;
+zankou add stats atk=420 atk%=0.375 cd%=0.84 cr%=0.3 hp=5600 incantation%=0.375;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active zankou;
+while 1 {
+  zankou attack[hold=200ms];
+  while !.zankou.skill.ready { zankou attack; }
+  zankou skill;
+  while !.zankou.enhanced_soulcross.active { zankou attack; }
+  zankou skill;
+  if .zankou.burst.ready { zankou burst; }
+  if .zankou.free_inferno.active && .zankou.burst.ready { zankou burst; }
+}

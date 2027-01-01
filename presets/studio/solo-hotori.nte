@@ -1,0 +1,15 @@
+#@name="Hotori · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# hotori: 17 useful lines; recipe=custom; main=cr%:0.3.
+# C: atk,cr,cd; II x2: cr,cd; III: atk,cd; III x3: cr,cd; IV: cr,cd.
+hotori char lvl=80/80 awakening=[] talent=8;
+hotori add weapon=fork_policerat refine=1 lvl=80/80;
+hotori add cartridge=lostradiance count=4;
+hotori add stats atk=420 atk%=0.1625 cd%=0.6 cosmos%=0.4 cr%=0.57 hp=5600;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active hotori;
+while 1 {
+  if .hotori.arc.ready { hotori arc; }
+  if .hotori.burst.ready { hotori burst; }
+  hotori attack;
+}

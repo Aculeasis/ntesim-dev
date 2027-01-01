@@ -1,0 +1,15 @@
+#@name="Fadia · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# fadia: 19 useful lines; recipe=custom; main=cr%:0.3.
+# C: cr,cd,dmg; II: cd,dmg; II x5: cr,cd; IV x2: cd,dmg.
+fadia char lvl=80/80 awakening=[1] talent=8;
+fadia add weapon=fork_goldwool refine=1 lvl=80/80;
+fadia add cartridge=quietmanor count=4;
+fadia add stats atk=420 cd%=0.6 cr%=0.5 dmg%=0.2 hp=5600 hp%=0.36;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active fadia;
+while 1 {
+  if .fadia.skill.ready { fadia skill; }
+  if .fadia.burst.ready { fadia burst; }
+  fadia attack:3;
+}

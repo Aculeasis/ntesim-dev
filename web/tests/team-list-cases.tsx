@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   TEAM_CATALOG,
+  partyEntries,
+  soloRanking,
   filterTeams,
   emptyTeamFilters,
   teamCharacterCounts,
@@ -13,9 +15,9 @@ import { RosterPicker } from '../src/features/team/RosterPicker';
 import { SCRIPT_PRESETS } from '../src/domain/presets';
 import { nameTag } from '../src/domain/script-name';
 
-const entries = TEAM_CATALOG.entries;
+const entries = partyEntries;
 assert.deepEqual(
-  entries.map((e) => e.id),
+  TEAM_CATALOG.entries.map((e) => e.id),
   SCRIPT_PRESETS.map((s) => s.id),
 );
 for (const preset of SCRIPT_PRESETS) {
@@ -72,6 +74,26 @@ const dialog = renderToStaticMarkup(
 assert.match(dialog, /<dialog[^>]*aria-label="Team list"/);
 assert.doesNotMatch(dialog, /aria-labelledby=|<h2|>Team list</);
 assert.match(dialog, /aria-label="Search characters"/);
+assert.match(dialog, /aria-label="Solo DPS"/);
+assert.doesNotMatch(dialog, /data-team-id="solo-/);
+const solo = soloRanking[1];
+const soloRow = renderToStaticMarkup(
+  <TeamListRow entry={solo} soloRank={2} busy={false} onSelect={noop} onCopy={noop} />,
+);
+assert.equal((soloRow.match(/class="compact-character/g) ?? []).length, 1);
+assert.doesNotMatch(soloRow, /empty-slot/);
+assert.match(soloRow, />#2<\/button>/);
+assert.match(soloRow, /Copy solo link/);
+for (const [query, expected] of [
+  ['zero male', 'solo-zero'],
+  ['zero female', 'solo-zero-female'],
+]) {
+  const found = filterTeams(soloRanking, { ...emptyTeamFilters, query });
+  assert.deepEqual(
+    found.map((e) => e.id),
+    [expected],
+  );
+}
 const row = renderToStaticMarkup(
   <TeamListRow entry={partial} busy={false} onSelect={noop} onCopy={noop} />,
 );
@@ -84,6 +106,7 @@ assert.match(row, /T1/);
 assert.doesNotMatch(row, /weapon-card|card-toggle|card-details/);
 assert.doesNotMatch(row, /<details|<summary|Calculation details/);
 assert.match(row, /compact-equipment" tabindex="0"/);
+assert.doesNotMatch(row, /class="compact-equipment"[^>]*title=/);
 assert.match(row, /<button[^>]*class="team-row-copy"[^>]*aria-label="Copy team link for /);
 const busyRow = renderToStaticMarkup(
   <TeamListRow entry={mint} busy onSelect={noop} onCopy={noop} />,

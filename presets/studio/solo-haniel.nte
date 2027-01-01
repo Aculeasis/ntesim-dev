@@ -1,0 +1,16 @@
+#@name="Haniel · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# haniel: 17 useful lines; recipe=custom; main=cr%:0.3.
+# C: cr,cd,dmg; II: cr,cd; III: cd,dmg; III x5: cr,cd.
+haniel char lvl=80/80 awakening=6 talent=8;
+haniel add weapon=fork_policerat refine=1 lvl=80/80;
+haniel add cartridge=speedyhedgehog count=4;
+haniel add stats atk=420 atk%=0.6 cd%=0.6 cr%=0.57 dmg%=0.13 hp=5600;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active haniel;
+while 1 {
+  if .haniel.arc.ready { haniel arc; }
+  if .haniel.skill.ready { haniel skill; }
+  if .haniel.burst.ready { haniel burst; }
+  haniel attack:5;
+}

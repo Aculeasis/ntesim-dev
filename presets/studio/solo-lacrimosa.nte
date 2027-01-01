@@ -1,0 +1,15 @@
+#@name="Lacrimosa · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# lacrimosa: 17 useful lines; recipe=custom; main=chaos%:0.375.
+# C: atk,cr,cd; II: atk,cd; II: atk,cr; III: atk,cd; III x3: atk,cr; IV: atk,cr.
+lacrimosa char lvl=80/80 awakening=[] talent=8;
+lacrimosa add weapon=fork_rose refine=1 lvl=80/80;
+lacrimosa add cartridge=diabolos count=4;
+lacrimosa add stats atk=420 atk%=0.375 cd%=0.3 chaos%=0.775 cr%=0.25 hp=5600;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active lacrimosa;
+while 1 {
+  if .lacrimosa.skill.ready { lacrimosa skill; }
+  if .lacrimosa.burst.ready { lacrimosa burst; }
+  lacrimosa attack:5;
+}

@@ -28,6 +28,14 @@ fn source_curated_teams_and_historical_control_complete_relative_horizon() {
             }
         };
         assert_eq!(result.relative_elapsed_us, 120_000_000, "{}", entry["id"]);
+        if entry["id"].as_str().unwrap().starts_with("solo-") {
+            assert!(
+                result.rotation_warnings.is_empty(),
+                "{}: {:?}",
+                entry["id"],
+                result.rotation_warnings
+            );
+        }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

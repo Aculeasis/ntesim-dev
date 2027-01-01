@@ -1,0 +1,15 @@
+#@name="Akane Rin · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# akane: 17 useful lines; recipe=crit; main=cr%:0.3.
+# C: cr,cd,dmg; II: cr,cd; III x6: cr,cd.
+akane char lvl=80/80 awakening=[] talent=8;
+akane add weapon=fork_prism refine=1 lvl=80/80;
+akane add cartridge=speedyhedgehog count=4;
+akane add stats atk=420 atk%=0.6 cd%=0.6 cr%=0.6 dmg%=0.1 hp=5600;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active akane;
+while 1 {
+  if .akane.skill.ready { akane skill; }
+  if .akane.burst.ready { akane burst; }
+  akane attack:4;
+}

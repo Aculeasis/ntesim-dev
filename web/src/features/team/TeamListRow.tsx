@@ -6,16 +6,20 @@ import { format } from '../../components/ui/format';
 
 export function TeamListRow({
   entry,
+  soloRank,
   busy,
   onSelect,
   onCopy,
 }: {
   entry: TeamEntry;
+  soloRank?: number;
   busy: boolean;
   onSelect: () => void;
   onCopy: () => void;
 }) {
   const label = teamLabel(entry.label);
+  const solo = soloRank !== undefined;
+  const rank = solo && entry.dps.status === 'ready' ? '#' + soloRank : '';
   return (
     <article
       className="team-list-row"
@@ -25,11 +29,15 @@ export function TeamListRow({
           onSelect();
       }}
     >
-      <button className="team-row-select" disabled={busy} aria-label={tr('Load {0}', label)}>
-        <span className="team-row-label">{label}</span>
+      <button
+        className="team-row-select"
+        disabled={busy}
+        aria-label={tr('Load {0}', rank ? rank + ' ' + label : label)}
+      >
+        {solo ? rank || '–' : <span className="team-row-label">{label}</span>}
       </button>
       <div className="team-row-cards">
-        {Array.from({ length: 4 }, (_, i) => (
+        {Array.from({ length: solo ? 1 : 4 }, (_, i) => (
           <CompactCharacter key={i} actor={entry.actors[i]} />
         ))}
       </div>
@@ -46,8 +54,10 @@ export function TeamListRow({
         <button
           type="button"
           className="team-row-copy"
-          aria-label={tr('Copy team link for {0}', label)}
-          title={tr('Copy team link')}
+          aria-label={
+            solo ? tr('Copy solo link for {0}', label) : tr('Copy team link for {0}', label)
+          }
+          title={solo ? tr('Copy solo link') : tr('Copy team link')}
           onClick={(event) => {
             event.stopPropagation();
             onCopy();

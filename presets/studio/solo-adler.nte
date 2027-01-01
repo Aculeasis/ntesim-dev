@@ -1,0 +1,15 @@
+#@name="Adler · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# adler: 17 useful lines; recipe=crit; main=incantation%:0.375.
+# C: cr,cd,dmg; II x2: cr,cd; III x4: cr,cd; IV: cr,cd.
+adler char lvl=80/80 awakening=6 talent=8;
+adler add weapon=fork_goldwool refine=1 lvl=80/80;
+adler add cartridge=crimsontwinbutterflies count=4;
+adler add stats atk=420 cd%=0.6 cr%=0.3 def%=0.48 dmg%=0.1 hp=5600 incantation%=0.375;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active adler;
+while 1 {
+  if .adler.burst.ready { adler burst; }
+  if .adler.res.karma >= 5 && .adler.skill.ready { adler skill; }
+  adler attack;
+}

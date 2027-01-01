@@ -1,9 +1,12 @@
 import { plural, tr } from '../../domain/locale';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Icon } from '../../components/ui/Artwork';
 import { Dialog } from '../../components/ui/Dialog';
 import {
-  TEAM_CATALOG,
+  emptyTeamFilters,
   filterTeams,
+  partyEntries,
+  soloRanking,
   teamCharacterCounts,
   type TeamFilters,
 } from '../../domain/team-list';
@@ -26,6 +29,14 @@ export function TeamListDialog({
   busy: boolean;
 }) {
   const [picker, setPicker] = useState<'include' | 'exclude' | null>(null);
+  const [mode, setMode] = useState<'teams' | 'solo'>('teams');
+  const [soloQuery, setSoloQuery] = useState('');
+  const solo = mode === 'solo';
+  const rows = useRef<HTMLDivElement>(null);
+  const scroll = useRef({ teams: 0, solo: 0 });
+  useLayoutEffect(() => {
+    if (rows.current) rows.current.scrollTop = scroll.current[mode];
+  }, [mode]);
   const controls = useRef<HTMLDivElement>(null);
   const share = useShareCopy();
   useEffect(() => {
@@ -35,8 +46,16 @@ export function TeamListDialog({
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
   }, []);
-  const entries = filterTeams(TEAM_CATALOG.entries, filters);
-  const counts = teamCharacterCounts(entries);
+  const entries = solo
+    ? filterTeams(soloRanking, { ...emptyTeamFilters, query: soloQuery })
+    : filterTeams(partyEntries, filters);
+  const hint = solo
+    ? busy
+      ? tr('· Stop or finish the current execution to load a script.')
+      : tr('· Select a character to open the solo rotation')
+    : busy
+      ? tr('· Stop or finish the current execution to load a team.')
+      : tr('· Select a team to open its scenario');
   return (
     <Dialog
       id="team-list-dialog"
@@ -57,18 +76,42 @@ export function TeamListDialog({
         }}
       >
         <header className="team-list-header">
+          <div className="team-list-mode" role="group" aria-label={tr('Ranking')}>
+            {(['teams', 'solo'] as const).map((next) => {
+              const label = next === 'teams' ? tr('Teams') : tr('Solo DPS');
+              return (
+                <button
+                  key={next}
+                  aria-label={label}
+                  title={label}
+                  aria-pressed={mode === next}
+                  onClick={() => {
+                    scroll.current[mode] = rows.current?.scrollTop ?? 0;
+                    setPicker(null);
+                    setMode(next);
+                  }}
+                >
+                  <Icon name={next === 'teams' ? 'party' : 'characters'} />
+                </button>
+              );
+            })}
+          </div>
           <input
             type="search"
             aria-label={tr('Search characters')}
-            placeholder={tr('Search characters…')}
-            value={filters.query}
-            onChange={(event) => onFilters({ ...filters, query: event.target.value })}
+            placeholder={tr('Search…')}
+            value={solo ? soloQuery : filters.query}
+            onChange={(event) => {
+              if (solo) setSoloQuery(event.target.value);
+              else onFilters({ ...filters, query: event.target.value });
+            }}
           />
           <div className="roster-controls" ref={controls}>
             {(['include', 'exclude'] as const).map((mode) => (
               <button
                 key={mode}
                 data-filter={mode}
+                disabled={solo}
                 aria-expanded={picker === mode}
                 aria-controls="roster-picker"
                 onClick={() => setPicker(picker === mode ? null : mode)}
@@ -81,7 +124,7 @@ export function TeamListDialog({
               <RosterPicker
                 mode={picker}
                 selected={filters[picker]}
-                counts={counts}
+                counts={teamCharacterCounts(entries)}
                 onChange={(ids) => onFilters({ ...filters, [picker]: ids })}
               />
             )}
@@ -95,17 +138,21 @@ export function TeamListDialog({
           </button>
         </header>
         <div className="team-list-meta" role="status">
-          {entries.length}
-          {' ' + plural(entries.length, 'team', 'teams')}
-          {busy
-            ? ' ' + tr('· Stop or finish the current execution to load a team.')
-            : ' ' + tr('· Select a team to open its scenario')}
+          {solo
+            ? tr(
+                'Solo DPS · {0} {1}',
+                entries.length,
+                plural(entries.length, 'character', 'characters'),
+              )
+            : entries.length + ' ' + plural(entries.length, 'team', 'teams')}
+          {' ' + hint}
         </div>
-        <div className="team-list-rows">
+        <div ref={rows} className={solo ? 'team-list-rows solo-rows' : 'team-list-rows'}>
           {entries.map((entry) => (
             <TeamListRow
               key={entry.id}
               entry={entry}
+              soloRank={solo ? soloRanking.indexOf(entry) + 1 : undefined}
               busy={busy}
               onSelect={() => {
                 if (!busy) onSelect(entry.id);
@@ -115,7 +162,9 @@ export function TeamListDialog({
           ))}
           {!entries.length && (
             <p className="team-list-empty" role="status">
-              {tr('No teams match your search and filters.')}
+              {solo
+                ? tr('No characters match your search.')
+                : tr('No teams match your search and filters.')}
             </p>
           )}
         </div>

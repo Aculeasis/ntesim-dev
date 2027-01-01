@@ -1,0 +1,15 @@
+#@name="Linko · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# linko: 17 useful lines; recipe=custom; main=anima%:0.375.
+# C: atk,cr,cd; II x2: atk,cr; III x4: atk,cr; IV: atk,cr.
+linko char lvl=80/80 awakening=[] talent=8;
+linko add weapon=fork_exe refine=1 lvl=80/80;
+linko add cartridge=firefliesandtheforest count=4;
+linko add stats anima%=0.375 atk=420 atk%=0.375 cd%=0.2 cr%=0.62 hp=5600;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active linko;
+while 1 {
+  if .linko.burst.ready { linko burst; }
+  if .linko.skill.ready { linko skill; }
+  linko attack, attack[hold=200ms];
+}

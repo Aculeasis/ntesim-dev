@@ -1,0 +1,19 @@
+#@name="Nitsa · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# nitsa: 23 useful lines; recipe=custom; main=cr%:0.3.
+# C: cr,cd,dmg; II x6: cd,dmg; II x4: cr,cd.
+nitsa char lvl=80/80 awakening=[] talent=8;
+nitsa add weapon=fork_nitsa refine=1 lvl=80/80;
+nitsa add cartridge=quietmanor count=2;
+nitsa add stats atk=420 atk%=0.75 cd%=0.6 cr%=0.48 dmg%=0.22 hp=5600;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active nitsa;
+while 1 {
+  if .nitsa.burst.ready { nitsa burst; }
+  while .nitsa.res.scattered_thoughts < 100 {
+    if .nitsa.skill.ready { nitsa skill; }
+    else { nitsa attack; }
+  }
+  nitsa skill:4, attack[hold=300ms];
+  if .nitsa.burst.ready { nitsa burst; }
+}

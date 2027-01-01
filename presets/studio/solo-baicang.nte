@@ -1,0 +1,15 @@
+#@name="Baicang · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# baicang: 17 useful lines; recipe=crit; main=incantation%:0.375.
+# C: cr,cd,dmg; II x2: cr,cd; III x4: cr,cd; IV: cr,cd.
+baicang char lvl=80/80 awakening=[1] talent=8;
+baicang add weapon=fork_jingmotingyuan refine=1 lvl=80/80;
+baicang add cartridge=crimsontwinbutterflies count=4;
+baicang add stats atk=420 cd%=0.6 cr%=0.6 dmg%=0.1 hp=5600 incantation%=0.375;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active baicang;
+while 1 {
+  if .baicang.arc.ready { baicang arc; }
+  if .baicang.burst.ready { baicang burst; }
+  baicang attack;
+}

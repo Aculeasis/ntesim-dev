@@ -18,12 +18,15 @@ The CLI writes JSON to stdout by default. Exit 0 means the command succeeded, 2 
 
 ### Console planning
 
-Use character and cartridge slugs from a script. The planner fits the four
+Use character and cartridge slugs from a script. By default the planner fits the four
 [required shapes](../presets/studio/teams.md#four-piece-module-requirements),
-maximizes specialization across the whole board, then prefers Type II fillers.
+maximizes specialization across the whole board, then prefers more Type II modules.
+Use `--count 2` to compare all pairs of distinct required shapes from the same
+cartridge. The selected pair appears in `required_shapes`.
 
 ```sh
 target/debug/ntesim plan-console haniel shadowcreed
+target/debug/ntesim plan-console haniel shadowcreed --count 2
 target/debug/ntesim plan-console nanally lostradiance --recipe crit --main cd
 ```
 

@@ -1,0 +1,15 @@
+#@name="Skia · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# skia: 17 useful lines; recipe=crit; main=lakshana%:0.375.
+# C: cr,cd,dmg; II: cr,cd; III x6: cr,cd.
+skia char lvl=80/80 awakening=6 talent=8;
+skia add weapon=fork_twinbirds refine=1 lvl=80/80;
+skia add cartridge=speedyhedgehog count=4;
+skia add stats atk=420 atk%=0.6 cd%=0.6 cr%=0.3 dmg%=0.1 hp=5600 lakshana%=0.375;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active skia;
+while 1 {
+  if .skia.skill.ready { skia skill; }
+  else if .skia.burst.ready { skia burst; }
+  else { skia attack; }
+}

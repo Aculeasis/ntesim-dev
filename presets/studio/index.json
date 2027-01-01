@@ -222,6 +222,174 @@
       "label": "Aurelia · Triple Psyche Nova",
       "file": "aurelia-nova.nte",
       "selectable": true
+    },
+    {
+      "id": "solo-adler",
+      "label": "Adler · Solo",
+      "file": "solo-adler.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-baicang",
+      "label": "Baicang · Solo",
+      "file": "solo-baicang.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-daffodil",
+      "label": "Daffodill · Solo",
+      "file": "solo-daffodil.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-jiuyuan",
+      "label": "Jiuyuan · Solo",
+      "file": "solo-jiuyuan.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-mint",
+      "label": "Mint · Solo",
+      "file": "solo-mint.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-nanally",
+      "label": "Nanally · Solo",
+      "file": "solo-nanally.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-sakiri",
+      "label": "Sakiri · Solo",
+      "file": "solo-sakiri.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-aurelia",
+      "label": "Aurelia · Solo",
+      "file": "solo-aurelia.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-fadia",
+      "label": "Fadia · Solo",
+      "file": "solo-fadia.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-haniel",
+      "label": "Haniel · Solo",
+      "file": "solo-haniel.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-hathor",
+      "label": "Hathor · Solo",
+      "file": "solo-hathor.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-hotori",
+      "label": "Hotori · Solo",
+      "file": "solo-hotori.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-skia",
+      "label": "Skia · Solo",
+      "file": "solo-skia.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-zero",
+      "label": "Zero (Male) · Solo",
+      "file": "solo-zero.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-zero-female",
+      "label": "Zero (Female) · Solo",
+      "file": "solo-zero-female.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-iroi",
+      "label": "Iroi · Solo",
+      "file": "solo-iroi.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-linko",
+      "label": "Linko · Solo",
+      "file": "solo-linko.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-zankou",
+      "label": "Zankou · Solo",
+      "file": "solo-zankou.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-blackbird",
+      "label": "Blackbird · Solo",
+      "file": "solo-blackbird.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-chaos",
+      "label": "Chaos · Solo",
+      "file": "solo-chaos.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-lacrimosa",
+      "label": "Lacrimosa · Solo",
+      "file": "solo-lacrimosa.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-chiz",
+      "label": "Chiz · Solo",
+      "file": "solo-chiz.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-edgar",
+      "label": "Edgar · Solo",
+      "file": "solo-edgar.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-shinku",
+      "label": "Shinku · Solo",
+      "file": "solo-shinku.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-akane",
+      "label": "Akane Rin · Solo",
+      "file": "solo-akane.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-elyms",
+      "label": "Elyms · Solo",
+      "file": "solo-elyms.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-exe",
+      "label": "Exe · Solo",
+      "file": "solo-exe.nte",
+      "selectable": true
+    },
+    {
+      "id": "solo-nitsa",
+      "label": "Nitsa · Solo",
+      "file": "solo-nitsa.nte",
+      "selectable": true
     }
   ]
 }

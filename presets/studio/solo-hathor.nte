@@ -1,0 +1,16 @@
+#@name="Hathor · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# hathor: 17 useful lines; recipe=custom; main=lakshana%:0.375.
+# C: cr,cd,dmg; II x2: cr,dmg; III x4: cr,dmg; IV: atk,cr.
+hathor char lvl=80/80 awakening=[1] talent=8;
+hathor add weapon=fork_exe refine=1 lvl=80/80;
+hathor add cartridge=streetboxer count=4;
+hathor add stats atk=420 atk%=0.45 cd%=0.2 cr%=0.3 dmg%=0.26 hp=5600 lakshana%=0.375;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active hathor;
+while 1 {
+  if .hathor.skill.ready { hathor skill[hold=5s]; }
+  if .hathor.burst.ready { hathor burst; }
+  repeat 3 { if .hathor.skill.ready { hathor skill; } }
+  hathor attack;
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { CATALOG } from '../src/domain/catalog';
+import { CATALOG, weaponTraits } from '../src/domain/catalog';
 import { engine } from './native-compiler.ts';
 import { calculateTeam, cachedCalculation } from '../../tools/studio_teams.mts';
 import { readStudioPresets, validateTeamCatalog } from '../../tools/studio_presets.mjs';
@@ -64,12 +64,13 @@ const curated = presets.scripts.filter((s) => s.selectable);
 assert.ok(catalog.entries.every((entry) => entry.dps.status === 'ready'));
 assert.ok(catalog.entries.every((entry) => Number.isInteger(entry.dps.mean)));
 const rosters = new Set();
+const soloCharacters = [];
 const standard = new Set(['baicang', 'daffodil', 'jiuyuan', 'sakiri', 'fadia', 'hathor']);
 function checkRolls(rolls, expected) {
   const stats = rolls.split(',');
   assert.equal(stats.length, expected, rolls);
   assert.equal(new Set(stats).size, expected, rolls);
-  for (const stat of stats) assert.match(stat, /^(atk|hp%|cr|cd|dmg|ci|bi)$/);
+  for (const stat of stats) assert.match(stat, /^(atk|hp%|def|cr|cd|dmg|ci|bi)$/);
 }
 for (const script of curated) {
   const entry = catalog.entries.find((e) => e.id === script.id);
@@ -107,25 +108,28 @@ for (const script of curated) {
   ]);
   const { party, diagnostics } = engine.inspectScript(script.source);
   assert.deepEqual(diagnostics, []);
-  assert.equal(party.actors.length, 4);
-  if (script.id === 'chiz-charge') {
+  const solo = script.id.startsWith('solo-');
+  assert.equal(party.actors.length, solo ? 1 : 4, script.id);
+  assert.deepEqual(
+    entry.actors.map((a) => a.character_id),
+    party.actors.map((a) => a.character_id),
+  );
+  assert.deepEqual(
+    entry.actors.map((a) => a.weapon),
+    party.actors.map((a) => a.weapon),
+  );
+  if (script.id === 'chiz-charge' || script.id === 'solo-chiz') {
     assert.equal(party.actors[0].weapon.id, 'weapon:fork_mamen');
   }
-  assert.ok(
-    !rosters.has(
-      party.actors
-        .map((a) => a.character_id)
-        .sort()
-        .join(','),
-    ),
-  );
-  rosters.add(
-    party.actors
+  if (!solo) {
+    const roster = party.actors
       .map((a) => a.character_id)
       .sort()
-      .join(','),
-  );
-  assert.equal(party.actors.filter((a) => a.set?.id === 'set:Suit11').length, 1);
+      .join(',');
+    assert.ok(!rosters.has(roster));
+    rosters.add(roster);
+    assert.equal(party.actors.filter((a) => a.set?.id === 'set:Suit11').length, 1);
+  }
   const allocations = [
     ...script.source.matchAll(/^# (\w+): (\d+) useful lines; .*\r?\n# C: (.*)\.\r?\n\1 char /gm),
   ];
@@ -154,8 +158,23 @@ for (const script of curated) {
     assert.deepEqual(a.talent_levels, [8, 8, 8]);
     assert.equal(a.purchased_qte_level, 8);
     assert.equal(a.weapon.level, 80);
-    assert.equal(a.weapon.refinement, 1);
-    assert.equal(a.weapon.fons, a.weapon.id === 'weapon:fork_mamen' ? 1_000_000 : undefined);
+    const arc = weaponTraits[a.weapon.id.toLowerCase()];
+    assert.equal(arc.group, character.group);
+    const mamen = a.weapon.id === 'weapon:fork_mamen';
+    if (mamen) assert.equal(a.weapon.refinement, 5);
+    else if (arc.rarity === 'A') assert.ok([1, 5].includes(a.weapon.refinement));
+    else assert.equal(a.weapon.refinement, 1);
+    if (solo) {
+      const variant = character.slug + (a.gender === 'female' ? '-female' : '');
+      assert.equal(script.id, 'solo-' + variant);
+      assert.equal(entry.actors[0].gender, a.gender);
+      if (character.slug === 'zero') assert.ok(['male', 'female'].includes(a.gender));
+      assert.ok([2, 4].includes(a.set.count));
+      assert.equal(entry.dps.status, 'ready');
+      assert.deepEqual(entry.actors[0].set, a.set);
+      soloCharacters.push(variant);
+    }
+    assert.equal(a.weapon.fons, mamen ? 1_000_000 : undefined);
     const count =
       character.rarity === 'A' || character.slug === 'chiz' || character.slug === 'zero'
         ? 6
@@ -180,6 +199,10 @@ for (const script of curated) {
     else assert.equal(a.awakening.length, count);
   }
 }
+assert.deepEqual(
+  soloCharacters.sort(),
+  [...CATALOG.characters.map((c) => c.slug), 'zero-female'].sort(),
+);
 const names = (id) =>
   catalog.entries
     .find((e) => e.id === id)

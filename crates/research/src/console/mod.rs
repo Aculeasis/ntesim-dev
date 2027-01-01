@@ -81,29 +81,66 @@ fn fill(
     false
 }
 
-fn pack(console: &Console, shapes: [Shape; 4]) -> Result<Vec<Placement>, String> {
+fn pack(
+    console: &Console,
+    shapes: [Shape; 4],
+    count: u32,
+) -> Result<(Vec<Shape>, Vec<Placement>), String> {
     let board = board_mask(console.board);
     let starts = placements(board);
-    let required = shapes.iter().fold(0u16, |mask, &s| mask | (1 << s as u16));
-    // Four required shapes occupy 12 cells. These are all partitions of the
-    // other eight cells into modules of sizes II, III and IV respectively.
-    let mut mixes = [[4, 0, 0], [1, 2, 0], [2, 0, 1], [0, 0, 2]];
-    mixes.sort_by_key(|mix| std::cmp::Reverse((mix[console.size - 2], mix[0])));
-    let mut path = Vec::new();
-    for mix in mixes {
-        if fill(board, &starts, required, mix, &mut path) {
-            return Ok(path);
+    let mut candidates = Vec::new();
+    for subset in 1u8..16 {
+        if subset.count_ones() != count {
+            continue;
+        }
+        let mut sizes = [0u8; 3];
+        let mut required = Vec::new();
+        let mut free = board.count_ones() as u8;
+        for (i, shape) in shapes.iter().enumerate() {
+            if subset & (1 << i) != 0 {
+                required.push(*shape);
+                let size = shape.cells().len();
+                sizes[size - 2] += 1;
+                free = free.saturating_sub(size as u8);
+            }
+        }
+        // Rank complete layouts across all pairs before trying placements.
+        for iv in 0..=free / 4 {
+            let left = free - 4 * iv;
+            for iii in 0..=left / 3 {
+                let rest = left - 3 * iii;
+                if rest.is_multiple_of(2) {
+                    let mix = [rest / 2, iii, iv];
+                    let index = console.size - 2;
+                    let score = (sizes[index] + mix[index], sizes[0] + mix[0]);
+                    candidates.push((score, required.clone(), mix));
+                }
+            }
         }
     }
-    Err("no full console layout activates all four cartridge shapes".into())
+    candidates.sort_by_key(|(score, ..)| std::cmp::Reverse(*score));
+    let mut path = Vec::new();
+    for (_, required, mix) in candidates {
+        let mask = required
+            .iter()
+            .fold(0u16, |mask, &s| mask | (1 << s as u16));
+        if fill(board, &starts, mask, mix, &mut path) {
+            return Ok((required, path));
+        }
+    }
+    Err("no full console layout activates the requested cartridge shapes".into())
 }
 
 pub fn plan(
     character: &str,
     cartridge: &str,
+    count: u32,
     recipe: Option<&str>,
     main: Option<&str>,
 ) -> Result<Value, String> {
+    if !matches!(count, 2 | 4) {
+        return Err("cartridge count must be 2 or 4".into());
+    }
     let console = data::console(character)?;
     let set = SETS
         .iter()
@@ -115,7 +152,7 @@ pub fn plan(
         })
         .ok_or_else(|| format!("unknown cartridge: {cartridge}"))?;
     let required = data::required(set.native_id)?;
-    let pieces = pack(&console, required)?;
+    let (required, pieces) = pack(&console, required, count)?;
     let mut grid = [['#'; 5]; 5];
     let mut legend = serde_json::Map::new();
     let mut counts = [0; 3];
@@ -137,6 +174,6 @@ pub fn plan(
         "modules": legend,
         "counts": {"II": counts[0], "III": counts[1], "IV": counts[2]},
         "stats": stats::project(character, &console, counts, recipe, main)?,
-        "add_cartridge": format!("{character} add cartridge={cartridge} count=4;"),
+        "add_cartridge": format!("{character} add cartridge={cartridge} count={count};"),
     }))
 }

@@ -166,6 +166,10 @@ Studio SHALL validate normalized catalogs, delta frames, grouped energy grants a
 
 Team list SHALL open independently of the current tab. Provide keyboard access, constrained focus, scrollable rows, a reachable header and focus restoration. Show scenario, ordered slots, awakenings, inspectable equipment and saved DPS or its unavailable reason. Keep empty slots out of search.
 
+#### Scenario: Inspect equipment near a list edge
+- **WHEN** a player hovers or focuses equipment in Teams or Solo
+- **THEN** show a single equipment tooltip inside the visible list area, including after scrolling
+
 #### Scenario: Filter teams
 - **WHEN** a user searches and toggles Include and Exclude portraits
 - **THEN** match every whitespace-separated name term case-insensitively, require all inclusions and no exclusions, preserve order and show removable filters even with no matches
@@ -178,7 +182,12 @@ Team list SHALL open independently of the current tab. Provide keyboard access, 
 
 ### Requirement: Curated continuing teams
 
-Team list SHALL include each selectable [manifest](../../../presets/studio/index.json) entry once and preserve [required compositions](../../../web/tests/team_catalog.test.mjs). Each distinct composition SHALL use a complete released party and a continuing rotation under the [comparison profile](../../../presets/studio/teams.md). Equipment and slot order alone do not define new compositions.
+Team list SHALL include each selectable [manifest](../../../presets/studio/index.json) entry once and preserve [required compositions](../../../web/tests/team_catalog.test.mjs). Each distinct team composition SHALL use a complete released party and a continuing rotation under the [comparison profile](../../../presets/studio/teams.md). Equipment and slot order alone do not define new compositions.
+
+#### Scenario: Compare builds with Contemplative Cat
+- **WHEN** a team or solo script equips `fork_mamen`
+- **THEN** use T5 with `fons=1000000` and calculate the saved DPS with that refinement
+- **AND** keep other S-rank Arcs at T1 and allow T1 or T5 for A-rank Arcs
 
 #### Scenario: Validate a candidate
 - **WHEN** checking a team for ranking
@@ -762,3 +771,21 @@ Below Edit build's equipment controls, a static Added heading SHALL precede stat
 #### Scenario: Cancel a cross-view draft
 - **WHEN** a player changes a modifier and a stat, switches views and cancels
 - **THEN** neither change reaches the script
+
+### Requirement: Solo DPS ranking
+
+Team list SHALL offer one continuing single-actor script per playable character including supports and each Zero avatar, under the [comparison profile](../../../presets/studio/teams.md). Compare compatible Arcs including non-signatures, a single two- or four-piece set and individualized stats within the layout budget.
+
+#### Scenario: Compare Zero avatars
+- **WHEN** searching for Zero in Solo
+- **THEN** show distinct male and female rows with independently calculated DPS, ranks and share links
+- **AND** opening either row loads the matching avatar
+
+#### Scenario: Browse solo builds
+- **WHEN** switching to Solo before the search field
+- **THEN** preserve dialog dimensions, disable and dim roster filters, and show compact ranked builds in two columns where space permits
+- **AND** keep global solo ranks during name search, equipment inspection, script loading and sharing
+
+#### Scenario: Resume teams
+- **WHEN** returning to Teams
+- **THEN** restore team search, roster selections and scroll position without applying solo search

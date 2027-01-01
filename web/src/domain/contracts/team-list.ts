@@ -3,7 +3,7 @@ import type { Target } from './target';
 
 export type TeamActor = Pick<
   ActorInspection,
-  'character_id' | 'awakening' | 'level' | 'weapon' | 'set'
+  'character_id' | 'gender' | 'awakening' | 'level' | 'weapon' | 'set'
 >;
 // Saved calculations retain the options reported by the engine that ran them.
 type TeamOptions = Omit<CompiledOptions, 'input_delay_us' | 'swap_delay_us'> & {

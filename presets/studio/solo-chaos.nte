@@ -1,0 +1,16 @@
+#@name="Chaos · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# chaos: 17 useful lines; recipe=support; main=cr%:0.3.
+# C: atk,cr,dmg; II: atk,cr; III x6: atk,cr.
+chaos char lvl=80/80 awakening=[] talent=8;
+chaos add weapon=fork_goldwool refine=1 lvl=80/80;
+chaos add cartridge=speedyhedgehog count=4;
+chaos add stats atk=420 atk%=0.375 cd%=0.96 cr%=0.6 dmg%=0.1 hp=5600;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active chaos;
+while 1 {
+  if .chaos.burst.ready { chaos burst; }
+  if .chaos.skill.ready { chaos skill; }
+  if .chaos.res.crime >= 1000 { chaos attack[hold=1s]; }
+  chaos attack;
+}

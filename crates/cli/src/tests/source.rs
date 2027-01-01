@@ -579,6 +579,15 @@ fn plan_console_outputs_compilable_script_lines() {
     .map(String::from);
     let (plan, ok) = execute(&args).unwrap();
     assert!(ok);
+    let mut partial = args.to_vec();
+    partial.extend(["--count".to_owned(), "2".to_owned()]);
+    let (two, ok) = execute(&partial).unwrap();
+    assert!(ok);
+    assert_eq!(
+        two["add_cartridge"],
+        "nanally add cartridge=lostradiance count=2;"
+    );
+    assert_eq!(two["required_shapes"].as_array().unwrap().len(), 2);
     assert_eq!(plan["stats"]["useful_lines"], 19);
     assert_eq!(
         plan["stats"]["add_stats"],

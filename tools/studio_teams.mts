@@ -39,8 +39,9 @@ export function calculateTeam(
     quality: "incomplete",
     source_sha256: sha256(script.source),
     actors: inspection.party.actors.map(
-      ({ character_id, awakening, level, weapon, set }) => ({
+      ({ character_id, gender, awakening, level, weapon, set }) => ({
         character_id,
+        gender,
         awakening,
         level,
         weapon,

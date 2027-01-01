@@ -1,0 +1,20 @@
+#@name="Blackbird · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# blackbird: 17 useful lines; recipe=custom; main=psyche%:0.375.
+# C: atk,cr,cd; II: atk,cd; III x2: cr,cd; III x4: atk,cd.
+blackbird char lvl=80/80 awakening=[] talent=8;
+blackbird add weapon=fork_twinbirds refine=1 lvl=80/80;
+blackbird add cartridge=speedyhedgehog count=4;
+blackbird add stats atk=420 atk%=0.3 cd%=0.6 cr%=0.64 hp=5600 psyche%=0.375;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active blackbird;
+while 1 {
+  if .blackbird.skill.ready { blackbird skill; }
+  if !.blackbird.transformed.active && .blackbird.burst.ready { blackbird burst; }
+  while .blackbird.transformed.active && .blackbird.energy < 80 {
+    if .blackbird.skill.ready { blackbird skill; }
+    blackbird attack;
+  }
+  if .blackbird.burst.ready { blackbird burst; }
+  blackbird attack;
+}

@@ -1,0 +1,16 @@
+#@name="Jiuyuan · Solo"
+options strict=false iteration=1000 duration=120 seed=42 swap_delay=200ms;
+# jiuyuan: 23 useful lines; recipe=custom; main=cd%:0.6.
+# C: cr,cd,dmg; II x8: cd,dmg; II x2: cr,dmg.
+jiuyuan char lvl=80/80 awakening=[1] talent=8;
+jiuyuan add weapon=fork_policerat refine=1 lvl=80/80;
+jiuyuan add cartridge=shadowcreed count=2;
+jiuyuan add stats atk=420 cd%=1.12 cr%=0.74 dmg%=0.3 hp=5600;
+target lvl=80 hp=1000000000 resist%=0.2 boss=true original_atk=1000 break_gauge=30 broken_duration=10 discord_fraction%=0.1;
+active jiuyuan;
+while 1 {
+  if .jiuyuan.arc.ready { jiuyuan arc; }
+  if .jiuyuan.burst.ready { jiuyuan burst; }
+  else if .jiuyuan.skill.ready { jiuyuan skill; }
+  else { jiuyuan attack:5; }
+}

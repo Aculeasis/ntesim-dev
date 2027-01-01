@@ -2,15 +2,20 @@
 
 ## Shared profile
 
-New teams use 1,000 seeds starting at 42, random crit and 120 relative
+Team and solo comparisons use 1,000 seeds starting at 42, random crit and 120 relative
 combat seconds. Every selectable Team list script uses
 [`strict=false`](../../docs/NTE_DSL.md#when-an-input-fails) and declares
 `swap_delay=200ms` for explicit and implicit switches after the first press.
 Characters and Arcs are level 80/80. All four purchased talents are level 8
 (`talent=8`). Rust applies earned Resonance upgrades to the applicable talents. Baseline awakening counts
 are A0 limited S, A1 standard S and A6 A-rank/Chiz/Zero. Individual selected
-nodes are explicit in each script. Arcs use T1 unless an entry declares an
-exception. A count of one does not require selecting awakening node 1.
+nodes are explicit in each script. A count of one does not require selecting
+awakening node 1.
+
+Use T5 Contemplative Cat (`fork_mamen`) in both team and solo builds because
+the Arc and its copies are available for free, like Chiz and her copies.
+Declare `fons=1000000` for ten stacks. Other S-rank Arcs use T1.
+A-rank Arcs may use T1 or T5. All remaining Arcs use T1.
 
 The common target is a level-80 stationary Boss dummy: current/max HP
 1,000,000,000; DEF/base DEF 1080; all elemental resistances 20%; original ATK
@@ -18,10 +23,29 @@ The common target is a level-80 stationary Boss dummy: current/max HP
 duration 10 seconds and Discord reduction fraction 0.1. The dummy inherits
 control immunity from `boss=true`. There are
 no incoming attacks, movement, forced successful parries or Critical Dodges.
-Standard teams that equip Contemplative Cat declare `fons=1000000` on `fork_mamen` for ten stacks.
 Energy starts at each character's cap. Resources and cooldowns continue
 between rotation rounds. Absolute playback continues during Time Stop; the
 relative duration and ordinary World timers pause under the current timer policy.
+
+## Solo DPS
+
+Each solo script starts with a single character and uses their own attacks,
+resources and buffs for the full fight. The score measures personal damage
+against the shared boss. It does not measure a support's contribution to a party.
+Rank [male Zero](solo-zero.nte) and [female Zero](solo-zero-female.nte) separately
+because their [hits and timing](../../docs/mechanics/characters/zero/action-damage.md) differ.
+
+Compare compatible Arcs, including other characters' signatures, with one
+cartridge at a time. Evaluate both two and four pieces. For two pieces, use
+`plan-console --count 2` to free the other two shape requirements for
+specialization. Do not combine two sets. Recheck the rotation after changing
+equipment, especially if Ultimate availability changes.
+
+Choose the main and individual rolls within the [same budget](#console-substats).
+For `recipe=custom`, omit the planner's `--recipe` option and add the rolls
+listed in the script's allocation comment. Compare finalists on common seeds.
+The ranking describes the selected builds and rotations without claiming a
+global optimum.
 
 ## Console substats
 
@@ -31,8 +55,8 @@ the colon and omit any trailing `%`. For example, Haniel's
 `recipe=support; main=atk%:.375` in [Aurelia Nova](aurelia-nova.nte) maps to
 `plan-console haniel speedyhedgehog --recipe support --main atk`.
 
-The planner fits the four required shapes, maximizes matching modules for
-the character and fills remaining space with Type II modules.
+The planner fits the requested shapes, maximizes matching modules for
+the character and prefers Type II modules to break ties.
 All 20 cells contribute 420 flat ATK and 5600 HP in total.
 The simulator applies character, Arc and declared set stats separately.
 
@@ -146,7 +170,7 @@ specialization. It allows [repeated shapes](../../docs/mechanics/shared/equipmen
 Repeated personal sets are intentional. Fireflies stacks, Diabolos's Chaos
 resistance ignore, Lost Radiance's DEF ignore and Shadow Creed's ATK belong to
 their wearer. Two Diabolos damage dealers do not duplicate a shared party buff.
-Speedy Hedgehog supplies the shared ATK effect and has one assigned owner.
+Speedy Hedgehog supplies the shared ATK effect and has one assigned owner in each party.
 
 ## Writing Team list rotations
 
@@ -181,7 +205,7 @@ Ultimate every other round. Keep extra branches only where the team needs them.
 
 ## Composition and rotation choices
 
-The [manifest](index.json) selects the default and available teams. Read the corresponding script for the roster, selected nodes, equipment and inputs. Keep each script's allocation comments beside its build. For [saved scores and refresh](../../docs/DEVELOPMENT.md#studio-team-list-generation), use the recorded source and engine identities. Editing a script does not refresh its score.
+The [manifest](index.json) selects the default and available team and solo scripts. Read the corresponding script for the roster, selected nodes, equipment and inputs. Keep each script's allocation comments beside its build. For [saved scores and refresh](../../docs/DEVELOPMENT.md#studio-team-list-generation), use the recorded source and engine identities. Editing a script does not refresh its score.
 
 - [Nitsa with Hotori](nitsa-hotori.nte) spends one awakening on Hotori's node `[5]` for [All-Seeing](../../docs/mechanics/characters/hotori/time-stop-resource-and-cooldown.md#passives-awakenings-and-resonance) against the single boss.
 - [Zankou Insight](zankou-insight.nte) and [Zankou Blackbird](zankou-blackbird.nte) invest in Daffodill nodes `[3,4,5]` for Insight and Sakiri `[4]` for the extra ATK carrier. The three selected nodes cost three awakenings. [Break](zankou-break.nte) instead buys Zankou `[5]` and Daffodill `[3,5]` for their Break interactions.

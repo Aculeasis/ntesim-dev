@@ -4,9 +4,9 @@
   "relative_duration_us": 120000000,
   "schema_version": 1,
   "engine_version": "0.1.0",
-  "engine_source_sha256": "2d58ef36d9dc89eb2cf020a25b7e20bbdc1e82867879e4d153c368bfb8be592e",
-  "wasm_sha256": "ea9370983cc612134d03aa391fb819a0cb9ce4de6d71741ce1930b3ef6176c94",
-  "generator_sha256": "0bfb325cd91baad756083939cfd11daaf19a504d05a8a751e088f07f3d0021d0",
+  "engine_source_sha256": "4376c31d844cbe2d5379d2b16afb839ba66886a8c6da83954c872f4d0042b07b",
+  "wasm_sha256": "647ac8276b4526490fb500489a29db296d952650b8dc12b23bb716cc930e1787",
+  "generator_sha256": "c6557e40d5a419b107254b06f838d2739dc1bd9b75ccba3f25e77ec36f2bba2d",
   "entries": [
     {
       "id": "nanally-blossom",
@@ -2090,9 +2090,9 @@
     {
       "id": "chiz-charge",
       "label": "Chiz A6 · Charge",
-      "dps": { "status": "ready", "mean": 33779 },
+      "dps": { "status": "ready", "mean": 37110 },
       "quality": "modeled",
-      "source_sha256": "97daee06cc1282e34c317f9a1a4b27e2a00f7c310dec5e1ef1239ce372a0e05d",
+      "source_sha256": "a0c07846437d1f08850069f72a69776b83f26cee8be8b56ab95c14459e30d425",
       "actors": [
         {
           "character_id": "character:1073",
@@ -2103,7 +2103,7 @@
             "id": "weapon:fork_mamen",
             "level": 80,
             "max_level": 80,
-            "refinement": 1
+            "refinement": 5
           },
           "set": { "count": 4, "id": "set:Suit6" }
         },
@@ -2453,6 +2453,1408 @@
             "refinement": 1
           },
           "set": { "count": 4, "id": "set:Suit10" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-adler",
+      "label": "Adler · Solo",
+      "dps": { "status": "ready", "mean": 7602 },
+      "quality": "modeled",
+      "source_sha256": "d1189958a4a53ccd7b6d6233662d9b107e9ea9d3e77fca436e4d4bf2fc1203fb",
+      "actors": [
+        {
+          "character_id": "character:1033",
+          "awakening": [1, 2, 3, 4, 5, 6],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_goldwool", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit4" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-baicang",
+      "label": "Baicang · Solo",
+      "dps": { "status": "ready", "mean": 7878 },
+      "quality": "modeled",
+      "source_sha256": "3e89b5af4b533dc4c5138f881d7d91be977bc78bb3ba1ca8bfc06ccb220c047a",
+      "actors": [
+        {
+          "character_id": "character:1023",
+          "awakening": [1],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_jingmotingyuan",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit4" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-daffodil",
+      "label": "Daffodill · Solo",
+      "dps": { "status": "ready", "mean": 8602 },
+      "quality": "modeled",
+      "source_sha256": "cdd7a3eddf216f5513067fa474836cc535a69c099c0c8585ec21b665059412c6",
+      "actors": [
+        {
+          "character_id": "character:1054",
+          "awakening": [1],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_prism", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit11" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-jiuyuan",
+      "label": "Jiuyuan · Solo",
+      "dps": { "status": "ready", "mean": 10139 },
+      "quality": "modeled",
+      "source_sha256": "39235f882f6986ac0e0de0ec4ffa5e8489dabb2e4c977b7c1ae3302d6f93a50f",
+      "actors": [
+        {
+          "character_id": "character:1055",
+          "awakening": [1],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_policerat",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 2, "id": "set:Suit8" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-mint",
+      "label": "Mint · Solo",
+      "dps": { "status": "ready", "mean": 9871 },
+      "quality": "modeled",
+      "source_sha256": "4743d01a5a63b06fc351b6c43405a2925910d30b313a2970ff3904cc52cae767",
+      "actors": [
+        {
+          "character_id": "character:1019",
+          "awakening": [1, 2, 3, 4, 5, 6],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_prism", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit2" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-nanally",
+      "label": "Nanally · Solo",
+      "dps": { "status": "ready", "mean": 13715 },
+      "quality": "modeled",
+      "source_sha256": "5ec603dcff966be164f0696ff4c9c68971c4afdd77999c947f47e07119e863ac",
+      "actors": [
+        {
+          "character_id": "character:1010",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_exe", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 2, "id": "set:Suit8" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-sakiri",
+      "label": "Sakiri · Solo",
+      "dps": { "status": "ready", "mean": 9738 },
+      "quality": "modeled",
+      "source_sha256": "fe3c724a681f6cdc0dbf7a3cd2363d534c0c6d8cf72840535f6c4849be11563b",
+      "actors": [
+        {
+          "character_id": "character:1003",
+          "awakening": [1],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_demonblade",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit4" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-aurelia",
+      "label": "Aurelia · Solo",
+      "dps": { "status": "ready", "mean": 9270 },
+      "quality": "modeled",
+      "source_sha256": "92dfe8a0af9f12b9341bbf24f0040f2ee8a4e6ef9c1a58e14dfc11b63b83b90b",
+      "actors": [
+        {
+          "character_id": "character:1070",
+          "awakening": [1, 2, 3, 4, 5, 6],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_exe", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit3" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-fadia",
+      "label": "Fadia · Solo",
+      "dps": { "status": "ready", "mean": 4332 },
+      "quality": "modeled",
+      "source_sha256": "3284d9c139231fa5bebe2c713a38f9a955111a3c829212d43893818373357183",
+      "actors": [
+        {
+          "character_id": "character:1039",
+          "awakening": [1],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_goldwool", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit12" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-haniel",
+      "label": "Haniel · Solo",
+      "dps": { "status": "ready", "mean": 9035 },
+      "quality": "modeled",
+      "source_sha256": "c9eb20662041861110b866d95175ca7f9346f44cc2e22548e706bb516d47088f",
+      "actors": [
+        {
+          "character_id": "character:1020",
+          "awakening": [1, 2, 3, 4, 5, 6],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_policerat",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit11" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-hathor",
+      "label": "Hathor · Solo",
+      "dps": { "status": "ready", "mean": 9226 },
+      "quality": "modeled",
+      "source_sha256": "a5b306ee935bc2f3dd113081031efb1930389d070bedf467dea886dc5978b165",
+      "actors": [
+        {
+          "character_id": "character:1025",
+          "awakening": [1],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_exe", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit5" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-hotori",
+      "label": "Hotori · Solo",
+      "dps": { "status": "ready", "mean": 11441 },
+      "quality": "modeled",
+      "source_sha256": "74a58b0d968664f777bba983835ff910b34e76ea3f55117a54061c31b568eb17",
+      "actors": [
+        {
+          "character_id": "character:1052",
+          "awakening": [],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_policerat",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit6" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-skia",
+      "label": "Skia · Solo",
+      "dps": { "status": "ready", "mean": 6754 },
+      "quality": "modeled",
+      "source_sha256": "a09953c46ca454f873207ec32cc8c06758e39b19af9293896d34c390f8a0ac07",
+      "actors": [
+        {
+          "character_id": "character:1008",
+          "awakening": [1, 2, 3, 4, 5, 6],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_twinbirds",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit11" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-zero",
+      "label": "Zero (Male) · Solo",
+      "dps": { "status": "ready", "mean": 11028 },
+      "quality": "modeled",
+      "source_sha256": "14e248a7e040df2e96311ff4c45f040516be23f24ba9ec338e9b033f4c2c0851",
+      "actors": [
+        {
+          "character_id": "character:1046",
+          "gender": "male",
+          "awakening": [1, 2, 3, 4, 5, 6],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_elyms", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit6" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-zero-female",
+      "label": "Zero (Female) · Solo",
+      "dps": { "status": "ready", "mean": 10887 },
+      "quality": "modeled",
+      "source_sha256": "fa00625755cf13524021b831b29e9b7b8773613010d1aae90a674f9e3525f7da",
+      "actors": [
+        {
+          "character_id": "character:1046",
+          "gender": "female",
+          "awakening": [1, 2, 3, 4, 5, 6],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_elyms", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit11" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-iroi",
+      "label": "Iroi · Solo",
+      "dps": { "status": "ready", "mean": 8075 },
+      "quality": "modeled",
+      "source_sha256": "7a82a7c7c0ac42131c82567128d16c5736523644231ca657780d2bdfbcd54979",
+      "actors": [
+        {
+          "character_id": "character:1075",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_prism", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit2" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-linko",
+      "label": "Linko · Solo",
+      "dps": { "status": "ready", "mean": 13216 },
+      "quality": "modeled",
+      "source_sha256": "e22c49ea064213f38e9a523b42e904b8690a35798a217076640dc58814ba7bc4",
+      "actors": [
+        {
+          "character_id": "character:1072",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_exe", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit2" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-zankou",
+      "label": "Zankou · Solo",
+      "dps": { "status": "ready", "mean": 19815 },
+      "quality": "modeled",
+      "source_sha256": "53a044afec0670470091acbf168a7a11d6b134d6fc7eea62d31705c56ab79769",
+      "actors": [
+        {
+          "character_id": "character:1036",
+          "awakening": [],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_demonblade",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit4" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-blackbird",
+      "label": "Blackbird · Solo",
+      "dps": { "status": "ready", "mean": 21874 },
+      "quality": "modeled",
+      "source_sha256": "adc5144e6acb6774b510f838bcdedcecbf5b52e9e56eadfa074533d220146669",
+      "actors": [
+        {
+          "character_id": "character:1042",
+          "awakening": [],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_twinbirds",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit11" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-chaos",
+      "label": "Chaos · Solo",
+      "dps": { "status": "ready", "mean": 16042 },
+      "quality": "modeled",
+      "source_sha256": "fdb4046b5160f49debdcf8bade8d080ac89661944803965587a008258e036df9",
+      "actors": [
+        {
+          "character_id": "character:1071",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_goldwool", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit11" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-lacrimosa",
+      "label": "Lacrimosa · Solo",
+      "dps": { "status": "ready", "mean": 17075 },
+      "quality": "modeled",
+      "source_sha256": "b5a7f0c6dddd93c35f3da01744af651ceae32d58f81f2b7578c60d7cc2d884ff",
+      "actors": [
+        {
+          "character_id": "character:1004",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_rose", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit1" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-chiz",
+      "label": "Chiz · Solo",
+      "dps": { "status": "ready", "mean": 20520 },
+      "quality": "modeled",
+      "source_sha256": "a2eb30736349ee0a797e79256bdf8e405a5ab6f21bf1142716a458d33f370705",
+      "actors": [
+        {
+          "character_id": "character:1073",
+          "awakening": [1, 2, 3, 4, 5, 6],
+          "level": 80,
+          "weapon": {
+            "fons": 1000000,
+            "id": "weapon:fork_mamen",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 5
+          },
+          "set": { "count": 4, "id": "set:Suit6" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-edgar",
+      "label": "Edgar · Solo",
+      "dps": { "status": "ready", "mean": 3449 },
+      "quality": "modeled",
+      "source_sha256": "ec81dffd49a509199268a8ff014db22499762e9da375e664333e78f710e829b3",
+      "actors": [
+        {
+          "character_id": "character:1021",
+          "awakening": [1, 2, 3, 4, 5, 6],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_prism", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit8" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-shinku",
+      "label": "Shinku · Solo",
+      "dps": { "status": "ready", "mean": 13867 },
+      "quality": "modeled",
+      "source_sha256": "e861ed39a6e515959d0e4937eb8ed7e707874f0456f74fb65565fdc74522dd13",
+      "actors": [
+        {
+          "character_id": "character:1076",
+          "awakening": [],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_lunarphase",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit6" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-akane",
+      "label": "Akane Rin · Solo",
+      "dps": { "status": "ready", "mean": 32393 },
+      "quality": "modeled",
+      "source_sha256": "914d9d2457857eb13c60247770b91635b5eaebf6fcff55c0084d5a76deab674d",
+      "actors": [
+        {
+          "character_id": "character:1057",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_prism", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit11" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-elyms",
+      "label": "Elyms · Solo",
+      "dps": { "status": "ready", "mean": 14391 },
+      "quality": "modeled",
+      "source_sha256": "557a94c549272a2fbbfbf02c38478d7e77d163d78ac969a5be6294f6576d446c",
+      "actors": [
+        {
+          "character_id": "character:1090",
+          "awakening": [],
+          "level": 80,
+          "weapon": {
+            "id": "weapon:fork_policerat",
+            "level": 80,
+            "max_level": 80,
+            "refinement": 1
+          },
+          "set": { "count": 4, "id": "set:Suit11" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-exe",
+      "label": "Exe · Solo",
+      "dps": { "status": "ready", "mean": 21710 },
+      "quality": "modeled",
+      "source_sha256": "d272897a54f22a34b990b81db6b3df53bf3509092f80d98ef33430acf7025eac",
+      "actors": [
+        {
+          "character_id": "character:1074",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_exe", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 4, "id": "set:Suit1" }
+        }
+      ],
+      "options": {
+        "crit": "random",
+        "duration_specified": true,
+        "input_delay_us": 0,
+        "relative_duration_us": 120000000,
+        "seed": 42,
+        "stop": "time",
+        "strict": false,
+        "swap_delay_specified": true,
+        "swap_delay_us": 200000,
+        "trials": 1000
+      },
+      "targets": [
+        {
+          "airborne_until_us": 0,
+          "break_profile": {
+            "broken_duration_us": 10000000,
+            "capacity": "30/1",
+            "current_gauge": "30/1",
+            "discord_fraction": "1/10"
+          },
+          "control_immune": true,
+          "defense": 1080,
+          "hp_current": 1000000000,
+          "hp_max": 1000000000,
+          "is_boss": true,
+          "level": 80,
+          "original_atk": 1000,
+          "resistance": "1/5",
+          "target_index": 0
+        }
+      ]
+    },
+    {
+      "id": "solo-nitsa",
+      "label": "Nitsa · Solo",
+      "dps": { "status": "ready", "mean": 31009 },
+      "quality": "modeled",
+      "source_sha256": "2f49c4ad15addc5cb17b673c6306fb2a72fe9c6c175824057cc5e5645c01b7dc",
+      "actors": [
+        {
+          "character_id": "character:1078",
+          "awakening": [],
+          "level": 80,
+          "weapon": { "id": "weapon:fork_nitsa", "level": 80, "max_level": 80, "refinement": 1 },
+          "set": { "count": 2, "id": "set:Suit12" }
         }
       ],
       "options": {

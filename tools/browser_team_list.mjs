@@ -6,9 +6,13 @@ export async function teamListAcceptance(page, root, output) {
   const presets = JSON.parse(
     fs.readFileSync(path.join(root, "web/src/generated/script-presets.json")),
   );
-  const entries = JSON.parse(
+  const catalog = JSON.parse(
     fs.readFileSync(path.join(root, "web/src/generated/team-list.json")),
   ).entries;
+  const entries = catalog.filter((entry) => entry.actors.length > 1);
+  const solos = catalog.filter((entry) => entry.actors.length === 1);
+  const mode = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
   const characters = JSON.parse(
     fs.readFileSync(path.join(root, "web/src/generated/catalog.json")),
   ).characters;
@@ -135,6 +139,13 @@ export async function teamListAcceptance(page, root, output) {
       await page.evaluate(() => window.__copiedTeamLink),
       expectedLink,
     );
+    await mode("Solo DPS");
+    await copy.click();
+    assert.equal(
+      await page.evaluate(() => window.__copiedTeamLink),
+      new URL(`#t/${sortTeams(solos)[0].id}`, page.url()).href,
+    );
+    await mode("Teams");
     await page.evaluate(() => {
       navigator.clipboard.writeText = () =>
         Promise.reject(new Error("Clipboard denied"));
@@ -170,7 +181,75 @@ export async function teamListAcceptance(page, root, output) {
       .evaluate((node) => node.getBoundingClientRect().top),
     headerTop,
   );
-  await page.locator(".team-list-rows").evaluate((node) => {
+  const list = page.locator(".team-list-rows");
+  const checkEquipment = async (anchor) => {
+    assert.equal(await anchor.getAttribute("title"), null);
+    const tip = anchor.getByRole("tooltip");
+    await tip.waitFor();
+    assert.ok(
+      await tip.evaluate((node) => {
+        const area = node.closest(".team-list-rows");
+        const bounds = area.getBoundingClientRect();
+        const rect = node.getBoundingClientRect();
+        const gear = node.parentElement.getBoundingClientRect();
+        return (
+          (rect.bottom <= gear.top || rect.top >= gear.bottom) &&
+          rect.left >= bounds.left &&
+          rect.right <= bounds.left + area.clientWidth &&
+          rect.top >= bounds.top &&
+          rect.bottom <= bounds.top + area.clientHeight
+        );
+      }),
+      "Equipment details stay inside the visible list",
+    );
+  };
+  const dialog = page.locator("#team-list-dialog");
+  const teamBox = await dialog.boundingBox();
+  const scroll = await list.evaluate((node) => node.scrollTop);
+  assert.ok(scroll > 0);
+  await mode("Solo DPS");
+  assert.deepEqual(await dialog.boundingBox(), teamBox);
+  assert.deepEqual(
+    await ids(),
+    sortTeams(solos).map((e) => e.id),
+  );
+  assert.equal(await list.evaluate((node) => node.scrollTop), 0);
+  assert.equal(await list.locator(".compact-character").count(), solos.length);
+  assert.equal(
+    await page.locator(".roster-controls button:disabled").count(),
+    2,
+  );
+  const columns = () =>
+    list.evaluate(
+      (node) => getComputedStyle(node).gridTemplateColumns.split(" ").length,
+    );
+  assert.equal(await columns(), 2);
+  await page.screenshot({ path: path.join(output, "solo-list-desktop.png") });
+  const gear = list.locator(".compact-equipment");
+  await gear.first().hover();
+  await checkEquipment(gear.first());
+  await gear.last().hover();
+  await checkEquipment(gear.last());
+  await page.getByRole("searchbox").fill("Zero");
+  assert.deepEqual(
+    (
+      await list.locator(".compact-character > strong").allTextContents()
+    ).sort(),
+    ["Zero (Female)", "Zero (Male)"],
+  );
+  await gear.last().hover();
+  await checkEquipment(gear.last());
+  await page.getByRole("searchbox").fill("Mint");
+  assert.deepEqual(await ids(), ["solo-mint"]);
+  const mintRank = sortTeams(solos).findIndex((e) => e.id === "solo-mint") + 1;
+  assert.equal(
+    await rows.locator(".team-row-select").textContent(),
+    `#${mintRank}`,
+  );
+  await mode("Teams");
+  assert.equal(await list.evaluate((node) => node.scrollTop), scroll);
+  assert.equal(await page.getByRole("searchbox").inputValue(), "");
+  await list.evaluate((node) => {
     node.scrollTop = 0;
   });
   await page.screenshot({ path: path.join(output, "team-list-desktop.png") });
@@ -179,6 +258,13 @@ export async function teamListAcceptance(page, root, output) {
   await portrait("Hotori").click();
   assert.deepEqual(await ids(), matching(["Mint", "Hotori"]));
   await page.screenshot({ path: path.join(output, "team-list-include.png") });
+  await mode("Solo DPS");
+  assert.equal(await page.locator("#roster-picker").count(), 0);
+  assert.deepEqual(await ids(), ["solo-mint"]);
+  await page.getByRole("searchbox").fill("");
+  assert.equal(await rows.count(), solos.length);
+  await mode("Teams");
+  assert.deepEqual(await ids(), matching(["Mint", "Hotori"]));
   await filter("exclude");
   await portrait("Zero").focus();
   await page.keyboard.press("Space");
@@ -229,10 +315,7 @@ export async function teamListAcceptance(page, root, output) {
   await page.getByRole("searchbox").fill("");
   const equipment = page.locator(".compact-equipment").first();
   await equipment.focus();
-  assert.equal(
-    await equipment.locator(".compact-gear-details").isVisible(),
-    true,
-  );
+  await checkEquipment(equipment);
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press("Tab");
     assert.ok(
@@ -246,6 +329,7 @@ export async function teamListAcceptance(page, root, output) {
   await page.keyboard.press("Escape");
   for (const preset of presets.scripts.filter((script) => script.selectable)) {
     await open();
+    if (preset.id.startsWith("solo-")) await mode("Solo DPS");
     await page
       .locator(`[data-team-id="${preset.id}"] .team-row-select`)
       .click();
@@ -272,6 +356,32 @@ export async function teamListAcceptance(page, root, output) {
     ),
   );
   await page.screenshot({ path: path.join(output, "team-list-390.png") });
+  const mobileBox = await dialog.boundingBox();
+  await mode("Solo DPS");
+  assert.equal(await columns(), 1);
+  assert.deepEqual(await dialog.boundingBox(), mobileBox);
+  assert.ok(
+    await list.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  );
+  await page.screenshot({ path: path.join(output, "solo-list-390.png") });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await gear.first().hover();
+  await checkEquipment(gear.first());
+  assert.ok(
+    await list.locator(".team-row-dps strong").evaluateAll((scores) =>
+      scores.every((score) => {
+        const range = document.createRange();
+        range.selectNodeContents(score);
+        return (
+          range.getClientRects().length === 1 &&
+          score.scrollWidth <= score.clientWidth
+        );
+      }),
+    ),
+    "Solo DPS values fit on one line at 320px",
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mode("Teams");
   await filter("exclude");
   await portrait("Mint").click();
   const bounds = await page.locator("#roster-picker").boundingBox();
