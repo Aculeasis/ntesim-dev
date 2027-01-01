@@ -385,7 +385,16 @@ active mint; mint attack;
     );
   };
   await open();
+  const penetration = additions.getByRole("heading", {
+    name: "Resistance penetration",
+    exact: true,
+  });
+  await penetration.focus();
+  const hint = dialog.getByRole("tooltip");
+  await hint.waitFor();
+  assert.match(await hint.textContent(), /overrides All types/);
   await modifier("burst_damage_bonus").fill("30");
+  await hint.waitFor({ state: "hidden" });
   await modifier("summon_damage_bonus").fill("15");
   await modifier("resistance_penetration").fill("25");
   await modifier("mental_penetration").fill("0");

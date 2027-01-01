@@ -180,10 +180,31 @@
 .added-stats-panels > [inert] {
   visibility: hidden;
 }
-.modifier-group + .modifier-group {
-  margin-top: 18px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
+.modifier-divider {
+  display: flex;
+  align-items: center;
+  min-height: 33px;
+  gap: 8px;
+}
+.modifier-divider::before,
+.modifier-divider::after {
+  content: '';
+  height: 1px;
+  background: var(--border);
+  flex: 1;
+}
+.modifier-divider::before {
+  flex: 0 1 16px;
+}
+.modifier-divider h3 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  stroke-linecap: round;
+  cursor: help;
 }
 .modifier-fields .added-stats-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));

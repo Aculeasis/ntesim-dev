@@ -758,12 +758,13 @@ Studio SHALL use the same layout for Short link restoration and on-demand editor
 
 ### Requirement: Separate authored modifier editor
 
-Below Edit build's equipment controls, a static Added heading SHALL precede stats and modifiers tabs, defaulting to stats. The modifiers tab SHALL show damage-bonus and penetration fields without helper text or a penetration heading. Top-level Edit build and read-only Stats SHALL remain unchanged. Switching views SHALL preserve drafts; Apply SHALL commit both groups through source-preserving edits, and Cancel SHALL discard them. Blank SHALL omit keys; zero SHALL retain them.
+Below equipment, a static Added heading SHALL precede stats and modifiers tabs, defaulting to stats. The modifiers tab SHALL label the divider Resistance penetration without adding height or persistent help text. Top-level Edit build and read-only Stats SHALL remain unchanged. Switching tabs SHALL preserve drafts. Apply SHALL update both groups with source-preserving edits. Cancel SHALL discard both drafts. Blank SHALL omit keys and zero SHALL retain them.
 
 #### Scenario: Open and switch modifier editing
 - **WHEN** a player opens a build for editing
 - **THEN** the nested stats tab is selected beside the noninteractive Added heading and displays only ordinary stat inputs
 - **AND** selecting its modifiers tab exposes Attack, Skill, Burst and Summon damage bonuses plus common, elemental and Mental penetration inputs
+- **AND** the Resistance penetration divider introduces the All types field and individual overrides, with a tooltip explaining how they apply to the target's resistance
 - **AND** equipment and investment controls remain visible above that section, with no top-level modifiers tab
 
 #### Scenario: Switch addition panels without resizing

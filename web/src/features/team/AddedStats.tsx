@@ -1,7 +1,8 @@
 import { msg, tr } from '../../domain/locale';
-import { useState, type CSSProperties } from 'react';
+import { useId, useState, type CSSProperties } from 'react';
 import { elementColors } from '../../components/ui/format';
 import { Icon } from '../../components/ui/Artwork';
+import { Tooltip } from '../../components/ui/Tooltip';
 import type { ActorInspection } from '../../domain/contracts/script';
 import { elements, resistanceChannels } from '../../domain/elements';
 
@@ -35,7 +36,7 @@ const damageModifiers: Field[] = [
 ];
 
 const penetrationModifiers: Field[] = [
-  ['resistance_penetration', msg('All resistance'), 'dmg', true],
+  ['resistance_penetration', msg('All types'), 'dmg', true],
   ...resistanceChannels.map<Field>(([, name]) => [
     name.toLowerCase() + '_penetration',
     name,
@@ -157,12 +158,24 @@ export function AddedStats({ values }: { values: Additions }) {
 }
 
 export function AddedModifiers({ values }: { values: Additions }) {
+  const penetrationId = useId();
   return (
     <div className="modifier-fields">
       <section className="modifier-group" aria-label={tr('Damage bonuses')}>
         <AdditionFields values={values} fields={damageModifiers} />
       </section>
-      <section className="modifier-group" aria-label={tr('Resistance penetration')}>
+      <section className="modifier-group" aria-labelledby={penetrationId}>
+        <div className="modifier-divider">
+          <h3 id={penetrationId} className="hint" tabIndex={0}>
+            {tr('Resistance penetration')}
+            <Icon name="info" />
+            <Tooltip label={tr('Resistance penetration')}>
+              {tr(
+                'This character ignores part of the target’s resistance. A value for a specific damage type overrides All types, even when set to zero.',
+              )}
+            </Tooltip>
+          </h3>
+        </div>
         <AdditionFields
           values={values}
           fields={penetrationModifiers}

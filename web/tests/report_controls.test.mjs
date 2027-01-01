@@ -134,7 +134,9 @@ assert.match(additionEditor, /<strong>Added<\/strong>/);
 assert.doesNotMatch(additionEditor, /<button[^>]*>Added(?: stats)?<\/button>/);
 assert.doesNotMatch(additionEditor, /<strong>Added stats<\/strong>/);
 assert.doesNotMatch(additionEditor, /Leave blank to omit/);
-assert.doesNotMatch(modifierFields, /<strong>(?:Damage bonuses|Resistance penetration)<\/strong>/);
+assert.match(modifierFields, /<h3[^>]*>Resistance penetration</);
+assert.match(modifierFields, /All types<input[^>]*name="resistance_penetration"/);
+assert.doesNotMatch(modifierFields, /<strong>Damage bonuses<\/strong>/);
 assert.match(additionEditor, /<div inert=""><div class="modifier-fields">/);
 assert.match(additionEditor, /<div class="added-stats-panels">/);
 assert.doesNotMatch(

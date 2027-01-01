@@ -143,7 +143,7 @@ export function Tooltip({ label, children }: { label: string; children?: ReactNo
           >
             {content}
           </div>,
-          document.body,
+          target.closest('dialog') ?? document.body,
         )}
     </>
   );
