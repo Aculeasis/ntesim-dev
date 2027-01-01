@@ -97,6 +97,52 @@ export function checkReplayEffects(engine) {
     }
   }
 
+  const chiz = run(
+    `chiz char lvl=80/80 awakening=6 talent=8;
+    chiz add weapon=fork_mamen refine=5 fons=1000000;
+    chiz add cartridge=lostradiance count=4;
+    chiz add stats ce%=0.33;
+    zero char lvl=80/80 awakening=0 talent=8;
+    zero add weapon=fork_rishi refine=1;`,
+    'active chiz; chiz attack; wait(2); zero swap;',
+  );
+  const firstHit = chiz.report.hit_receipts[0].time_us;
+  const swap = chiz.report.trace.find((event) => event.event_kind === 'switch_actor').time_us;
+  assert.equal(effect(chiz, firstHit, /Contemplative Cat/).bonuses, 'Cosmos DMG Bonus 45%');
+  assert.equal(effect(chiz, firstHit, /Hoarding/).bonuses, 'Charge efficiency 20%');
+  const details = panel(chiz, firstHit);
+  assert.match(details, /Contemplative CatCosmos DMG Bonus 45%Permanent/);
+  assert.match(details, /HoardingCharge efficiency 20%While on field/);
+  assert.equal(effect(chiz, swap, /Contemplative Cat/).remainingUs, null);
+  assert.ok(at(chiz, swap).active.every((e) => !/Hoarding/.test(e.label)));
+  assert.equal(effect(chiz, swap, /Day Off/, 1).bonuses, 'Base ATK 30%');
+  assert.ok(at(chiz, swap, 1).active.every((e) => !/Hoarding|Contemplative Cat/.test(e.label)));
+  const homecoming = effect(chiz, firstHit, /Homecoming/, 0, true);
+  assert.equal(homecoming.bonuses, 'Cosmos RES reduction 10%');
+  assert.equal(homecoming.remainingUs, 50_000);
+  assert.ok(
+    at(chiz, firstHit, 0, true).active.every((e) => !/Hoarding|Contemplative Cat/.test(e.label)),
+  );
+  assert.ok(at(chiz, firstHit + 50_000, 0, true).active.every((e) => !/Homecoming/.test(e.label)));
+  assert.equal(effect(chiz, firstHit, /Hoarding/).bonuses, 'Charge efficiency 20%');
+
+  const adlerSolo = run(
+    'adler char lvl=80/80 awakening=[] talent=8; adler add stats def%=0.48;',
+    'active adler; adler attack;',
+  );
+  // The only change is Righteous Heart's 20% of 994, with no build rounding term.
+  assert.match(panel(adlerSolo, 0), /DEF1,471\.12 \+198\.81,471\.12 \+ 198\.8 = 1,669\.92/);
+
+  const stopped = run(
+    'hotori char lvl=80/80 awakening=[2,6] talent=8;',
+    'active hotori; hotori burst;',
+  );
+  const stop = stopped.report.timer_pauses.find((p) => p.kind === 'active_stop');
+  const duringStop = effect(stopped, stop.start_absolute_us + 1, /Time Stop/);
+  assert.equal(duringStop.bonuses, 'DMG Bonus 20% · DEF ignore 30%');
+  assert.equal(effect(stopped, stop.end_absolute_us - 1, /Time Stop/).remainingUs, 1);
+  assert.ok(at(stopped, stop.end_absolute_us).active.every((e) => !/Time Stop/.test(e.label)));
+
   const paused = run(
     `aurelia char lvl=80/80 awakening=[1] talent=8;
     hotori char lvl=80/80 awakening=[] talent=8;`,

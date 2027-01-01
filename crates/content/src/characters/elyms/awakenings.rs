@@ -213,6 +213,12 @@ pub(crate) fn observe_effects(
     ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
 ) -> Result<(), String> {
     use ntesim_core::buffs::dispatch::BuffRecipient::TeamAll;
+    ctx.add(
+        "elyms.pity_system",
+        BuffRecipient::SelfActor,
+        &[("crit_damage_bonus", crit_bonus(&ctx.critical())?)],
+        None,
+    )?;
     let value = ctx.team_modifiers()?;
     ctx.add(
         "elyms.a4",

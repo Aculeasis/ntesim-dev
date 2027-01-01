@@ -93,6 +93,12 @@ function damageBonus({ actor, live, parts }: CombatStatsProps): StatProps {
 export function CombatStats(props: CombatStatsProps) {
   const { actor, live, parts } = props;
   const base = actor.static_stats;
+  // The build summary rounds DEF to a whole point. Replay retains fractional DEF.
+  const defense =
+    base.base_def === undefined
+      ? base.def
+      : base.base_def * (1 + fraction(base.def_percent ?? '0/1')) +
+        fraction(base.def_flat ?? '0/1');
   const charge = actor.gear_procs?.find((g) => g.kind === 'charge_efficiency');
   const baseEfficiency = charge ? fraction(charge.multiplier) : 1;
   return (
@@ -107,7 +113,7 @@ export function CombatStats(props: CombatStatsProps) {
         <Stat
           name={tr('DEF')}
           value={fraction(live.defense)}
-          base={base.def}
+          base={defense}
           parts={[...parts('def_percent', base.base_def ?? 0), ...parts('def_add')]}
         />
       )}

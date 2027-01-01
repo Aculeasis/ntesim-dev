@@ -67,25 +67,61 @@ pub(crate) fn inspection_modifiers(
 
 pub(crate) fn observe_effects(
     ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+    weapon_element_bonus: Option<ExactFraction>,
 ) -> Result<(), String> {
     use ntesim_core::buffs::dispatch::BuffRecipient::SelfActor;
-    for proc in &ctx.config.gear_procs {
+    use ntesim_core::kernel::timing::ClockDomain;
+    let config = ctx.config;
+    if config.gear_procs.is_empty() {
+        return Ok(());
+    }
+    let three_elements = ctx.state.team_has_three_elements()?;
+    let atk = atk_percent(
+        config,
+        ctx.actor,
+        &ctx.state.buffs,
+        ctx.slot,
+        ctx.state.current_time_us,
+        three_elements,
+    )?;
+    let defense = def_percent(config, three_elements)?.add(forgotten::def_percent(
+        &config.gear_procs,
+        ctx.actor,
+        &ctx.state.buffs,
+        ctx.slot,
+    )?)?;
+    let mut crit_damage = ExactFraction::default();
+    let mut element = weapon_element_bonus.unwrap_or_default();
+    let mut deadline = None;
+    for proc in &config.gear_procs {
         match proc {
             GearProcConfig::DottedHorizon {
-                atk_bonus,
-                crit_damage_bonus,
+                crit_damage_bonus, ..
+            } => {
+                crit_damage = ExactFraction::from_ratio(*crit_damage_bonus)?;
+            }
+            GearProcConfig::SnowmanShieldAtk { .. } => {
+                deadline = ctx
+                    .actor
+                    .shields
+                    .iter()
+                    .filter(|shield| shield.remaining_hp > 0)
+                    .map(|shield| shield.expires_at_us)
+                    .max()
+                    .map(|until| (ClockDomain::World, until));
+            }
+            GearProcConfig::StreetBoxerCrit {
+                baseline_in_stats: false,
+                crit_rate_bonus,
                 ..
             } => {
                 ctx.add(
-                    "dotted_horizon",
+                    "street_boxer",
                     SelfActor,
-                    &[
-                        ("atk_percent", ExactFraction::from_ratio(*atk_bonus)?),
-                        (
-                            "crit_damage_bonus",
-                            ExactFraction::from_ratio(*crit_damage_bonus)?,
-                        ),
-                    ],
+                    &[(
+                        "crit_rate_bonus",
+                        ExactFraction::from_ratio(*crit_rate_bonus)?,
+                    )],
                     None,
                 )?;
             }
@@ -103,11 +139,14 @@ pub(crate) fn observe_effects(
             } => {
                 crate::weapons::rose::observe_effects(ctx, *crit_damage_per_stack)?;
             }
+            // These elemental bonuses already have individual rows for their stacks.
+            GearProcConfig::FarSideMoon { .. } => element = ExactFraction::default(),
             GearProcConfig::BitGame {
                 on_field_psyche_base,
                 on_field_psyche_per_stack,
                 ..
             } => {
+                element = ExactFraction::default();
                 crate::weapons::bit_game::observe_effects(
                     ctx,
                     *on_field_psyche_base,
@@ -117,7 +156,31 @@ pub(crate) fn observe_effects(
             _ => {}
         }
     }
-    Ok(())
+    use ntesim_data::character::Element;
+    let channel = match ctx.actor.element {
+        Ok(Element::Cosmos) => "damage_bonus:COSMOS",
+        Ok(Element::Nature) => "damage_bonus:NATURE",
+        Ok(Element::Lakshana) => "damage_bonus:LAKSHANA",
+        Ok(Element::Psyche) => "damage_bonus:PSYCHE",
+        Ok(Element::Chaos) => "damage_bonus:CHAOS",
+        Ok(Element::Incantation) => "damage_bonus:INCANTATION",
+        Err(_) => "damage_bonus",
+    };
+    ctx.add(
+        &config.weapon_id,
+        SelfActor,
+        &[
+            ("atk_percent", atk),
+            ("def_percent", defense),
+            (
+                "crit_rate_bonus",
+                super::dispatch::weapon_crit_rate_bonus(config)?,
+            ),
+            ("crit_damage_bonus", crit_damage),
+            (channel, element),
+        ],
+        deadline,
+    )
 }
 
 /// Weapon bonuses shared by every packet of the wearer's own element.

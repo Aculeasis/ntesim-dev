@@ -258,6 +258,19 @@ fn mamen_each_wearer_uses_its_own_fons_across_a_real_cosmos_party_rotation() {
     let bare_report = run_game_scenario(&baseline, &ExecutionLimits::default()).unwrap();
     assert_eq!(report["execution_completed"], true, "{report}");
 
+    for (slot, bonus) in [(0, "1/20"), (1, "1/10")] {
+        let entry = &report["state_timeline"][0]["inspection"][slot];
+        let passive = entry["effects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|effect| effect["id"] == "weapon:fork_mamen")
+            .unwrap();
+        assert_eq!(passive["modifiers"]["damage_bonus:COSMOS"], bonus);
+        assert_eq!(entry["weapon_element_bonus"], bonus);
+        assert!(passive["expires_at_us"].is_null());
+    }
+
     let cosmos_hits = |report: &Value, actor_index| {
         report["hit_receipts"]
             .as_array()

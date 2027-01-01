@@ -209,7 +209,19 @@ fn chiz_hoarding_reads_live_field_state_through_two_reentries() {
             .iter()
             .flat_map(|frame| frame["inspection"].as_array().into_iter().flatten())
             .filter(|entry| entry["slot"] == 0)
-            .map(|entry| entry["charge_efficiency"].as_str().unwrap_or("133/100"))
+            .map(|entry| {
+                let efficiency = entry["charge_efficiency"].as_str().unwrap_or("133/100");
+                let hoarding = entry["effects"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .find(|effect| effect["id"] == "chiz.b4_hoarding");
+                assert_eq!(
+                    hoarding.map(|effect| &effect["modifiers"]["charge_efficiency"]),
+                    (efficiency == "153/100").then_some(&json!("1/5"))
+                );
+                efficiency
+            })
             .collect();
         efficiency.dedup();
         if unlocked {

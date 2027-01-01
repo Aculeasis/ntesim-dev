@@ -22,6 +22,7 @@ impl<'a> EffectInspection<'a> {
         state: &'a GameSimulatorState,
         request: &'a GameScenarioRequest,
         slot: usize,
+        weapon_element_bonus: Option<ExactFraction>,
         effects: &'a mut Vec<Arc<GameEffectObservation>>,
     ) -> Result<bool, String> {
         let mut ctx = Self {
@@ -34,7 +35,7 @@ impl<'a> EffectInspection<'a> {
             changed: false,
         };
         crate::characters::inspection::observe(&mut ctx)?;
-        crate::gear::source_stats::observe_effects(&mut ctx)?;
+        crate::gear::source_stats::observe_effects(&mut ctx, weapon_element_bonus)?;
         Ok(ctx.finish())
     }
 

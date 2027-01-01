@@ -200,7 +200,7 @@ export function validateInspectionEffects(
       typeof effect.id !== 'string' ||
       !effect.id ||
       !validRecipient(effect.recipient, nActors, nTargets) ||
-      !['world', 'object_lifetime'].includes(effect.clock_basis?.kind) ||
+      !['absolute', 'world', 'object_lifetime'].includes(effect.clock_basis?.kind) ||
       !isRecord(effect.modifiers) ||
       !Object.keys(effect.modifiers).length ||
       ![null, 'warrant_owner', 'warrant_single', 'bit_game_front'].includes(effect.condition)

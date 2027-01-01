@@ -324,6 +324,12 @@ pub(crate) fn crit_rate_bonus(
     config: &crate::simulation::GameActorConfig,
     buffs: &impl crate::runtime_api::BuffStatsView,
 ) -> Result<crate::simulation::ExactFraction, String> {
+    weapon_crit_rate_bonus(config)?.add(crate::sets::street_boxer::crit_rate_bonus(config, buffs)?)
+}
+
+pub(super) fn weapon_crit_rate_bonus(
+    config: &crate::simulation::GameActorConfig,
+) -> Result<crate::simulation::ExactFraction, String> {
     use crate::simulation::ExactFraction;
     let mut total = ExactFraction::new(0, 1)?;
     for proc in &config.gear_procs {
@@ -340,7 +346,7 @@ pub(crate) fn crit_rate_bonus(
             total = total.add(ExactFraction::from_ratio(*crit_rate_bonus)?)?;
         }
     }
-    total.add(crate::sets::street_boxer::crit_rate_bonus(config, buffs)?)
+    Ok(total)
 }
 
 pub(crate) fn on_hit(

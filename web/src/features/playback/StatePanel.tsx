@@ -111,7 +111,7 @@ function Details({
               {e.label}
               {e.bonuses && <small>{e.bonuses}</small>}
             </span>
-            <time>{countdownSeconds(e.remainingUs)}</time>
+            <time>{e.durationLabel ?? countdownSeconds(e.remainingUs)}</time>
           </div>
         ))
       ) : (

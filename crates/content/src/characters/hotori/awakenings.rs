@@ -70,10 +70,18 @@ pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFract
         return ExactFraction::new(0, 1);
     }
 
-    if ctx.config.awakening.has_effect(6) && mode_records(ctx.actor, ctx.time_us).is_some() {
-        Ok(PARAMETERS.a6_time_stop_defense_ignore)
+    Ok(if mode_records(ctx.actor, ctx.time_us).is_some() {
+        time_stop_defense_ignore(ctx.config)
     } else {
-        ExactFraction::new(0, 1)
+        ExactFraction::default()
+    })
+}
+
+fn time_stop_defense_ignore(config: &crate::simulation::GameActorConfig) -> ExactFraction {
+    if config.awakening.has_effect(6) {
+        PARAMETERS.a6_time_stop_defense_ignore
+    } else {
+        ExactFraction::default()
     }
 }
 
@@ -101,6 +109,30 @@ pub(crate) fn observe_effects(
     ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
 ) -> Result<(), String> {
     use ntesim_core::buffs::dispatch::BuffRecipient::TeamAll;
+    if let crate::characters::RuntimeState::Hotori(state) = &ctx.actor.character
+        && let Some(mode) = &state.timepiece.mode
+        && state.timepiece.mode_active(ctx.state.current_time_us)
+    {
+        let value = general_modifiers(
+            ctx.config,
+            ctx.actor,
+            ctx.state.current_time_us,
+            HitModifiers::new(ExactFraction::default())?,
+        )?;
+        let ignore = time_stop_defense_ignore(ctx.config);
+        ctx.add(
+            "hotori.time_stop",
+            ntesim_core::buffs::dispatch::BuffRecipient::SelfActor,
+            &[
+                ("damage_bonus", value.damage_bonus),
+                ("defense_ignore", ignore),
+            ],
+            Some((
+                ntesim_core::kernel::timing::ClockDomain::Absolute,
+                mode.end_us,
+            )),
+        )?;
+    }
     let value = ctx.team_modifiers()?;
     ctx.add(
         "hotori.a5_single_target",

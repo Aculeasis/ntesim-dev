@@ -1,5 +1,6 @@
 import { fixed, tr } from '../../domain/locale';
 import { format } from '../../components/ui/format';
+import { CATALOG } from '../../domain/catalog';
 import { elementLabels, resistanceChannels } from '../../domain/elements';
 import { buffAt } from '../../domain/reports/timeline-fold';
 import { display } from '../../domain/localization';
@@ -79,6 +80,8 @@ export type Snapshot = Playback['state']['snapshot'];
 function modifierName(key: string) {
   const names: Record<string, string> = {
     atk_percent: 'Base ATK',
+    def_percent: 'Base DEF',
+    charge_efficiency: 'Charge efficiency',
     crit_rate_bonus: 'CRIT Rate',
     crit_damage_bonus: 'CRIT DMG',
     damage_bonus: 'DMG Bonus',
@@ -132,6 +135,8 @@ const effectConditions: Record<NonNullable<EffectObservation['condition']>, stri
 };
 
 function observedEffectName(id: string) {
+  if (id.startsWith('weapon:')) return CATALOG.weapons[id.toLowerCase()] ?? readable(id);
+  if (id === 'daffodil.insight_eyes') return tr('Insight Eyes');
   if (id === 'baicang.etd4') return tr('Baicang ETD-4 passive');
   if (id === 'devils_blood_curse.4_piece') return tr("Devil's Blood: Curse · 4-piece");
   return readable(id);
@@ -165,6 +170,7 @@ export function effects(model: Playback['model'], state: Snapshot, slot: number,
     id: number | string;
     label: string;
     bonuses: string;
+    durationLabel?: string;
     remainingUs: number | null;
   }[] = state.native.buffs.flatMap((ref) => {
     const def = model.report.buff_catalog![ref.buff_def_id];
@@ -220,6 +226,7 @@ export function effects(model: Playback['model'], state: Snapshot, slot: number,
     const name = observedEffectName(effect.id);
     active.push({
       id: `observed:${owner}:${index}`,
+      durationLabel: effect.id === 'chiz.b4_hoarding' ? tr('While on field') : undefined,
       label: name.toLowerCase().startsWith(actor.toLowerCase() + ' ') ? name : actor + ' · ' + name,
       bonuses: [
         bonusDescription(effect.modifiers),

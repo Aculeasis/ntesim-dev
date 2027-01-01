@@ -219,10 +219,13 @@ impl Recorder {
                 self.previous_inspection.push(PreviousInspection::default());
             }
             let previous = &mut self.previous_inspection[slot];
+            let weapon_element_bonus =
+                crate::gear::source_stats::inspection_element_bonus(config, state, slot, &buffs)?;
             let effects_changed = crate::runtime_api::inspection::EffectInspection::update(
                 state,
                 request,
                 slot,
+                weapon_element_bonus,
                 &mut previous.effects,
             )?;
             let counters = &mut previous.counters;
@@ -262,9 +265,7 @@ impl Recorder {
                 )?,
                 damage_bonus: adjusted(stats.damage_bonus, "damage_bonus")?
                     .add(general.damage_bonus)?,
-                weapon_element_bonus: crate::gear::source_stats::inspection_element_bonus(
-                    config, state, slot, &buffs,
-                )?,
+                weapon_element_bonus,
                 charge_efficiency: (actor.charge_multiplier != config.base_charge_efficiency())
                     .then(|| ExactFraction::from_ratio(actor.charge_multiplier))
                     .transpose()?,
