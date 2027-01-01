@@ -131,11 +131,18 @@ impl ActionPolicy for Kit {
 }
 
 impl FieldPolicy for Kit {
+    fn combat_transition_handler(
+        &self,
+    ) -> Option<crate::registry::traits::CombatTransitionHandler> {
+        Some(super::a5::transition)
+    }
     fn interrupt_handler(&self) -> Option<crate::registry::traits::InterruptHandler> {
         Some(super::skill::interrupt)
     }
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         if let Ok(state) = actor.character.lacrimosa_mut() {
+            state.nightmare.clear();
+            state.a5.damage = 0;
             state.gift = Default::default();
             state.next_normal = None;
         }
@@ -200,6 +207,9 @@ impl EnergyPolicy for Kit {
 }
 
 impl CharacterKit for Kit {
+    fn cancel_after_defeat(&self, effect_id: &str) -> bool {
+        super::dot::is_blood_packet(effect_id)
+    }
     fn attached_dot_stacks(&self, actor: &ActorRuntime, target: usize, now: u64) -> u32 {
         super::dot::attached_dot_stacks(actor, target, now)
     }
@@ -223,6 +233,17 @@ impl CharacterKit for Kit {
     }
     fn on_hit(&self, ctx: &mut crate::runtime_api::ActorHitContext<'_>) -> Result<(), String> {
         super::dot::on_hit(ctx)
+    }
+    fn on_connected_packet(
+        &self,
+        ctx: &mut crate::runtime_api::CallbackContext<'_>,
+        _command_index: usize,
+        hit: &crate::simulation::hit_history::ConnectedHit<'_>,
+    ) -> Result<(), String> {
+        if super::dot::is_blood_packet(hit.damage_effect_id) {
+            super::a5::observe(ctx, hit.hit)?;
+        }
+        Ok(())
     }
     fn damage_bonus(
         &self,

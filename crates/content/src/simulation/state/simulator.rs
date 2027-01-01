@@ -292,6 +292,7 @@ impl GameSimulatorState {
                 hp_current: t.hp_current,
                 group_damage_limit: t.hp_current.saturating_sub(t.hp_max / 2),
                 hp_max: t.hp_max,
+                hp_reductions: Default::default(),
                 defense: t.defense,
                 resistance: t.resistance,
                 airborne_until_us: t.airborne_until_us,

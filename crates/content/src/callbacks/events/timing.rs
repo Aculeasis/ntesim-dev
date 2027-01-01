@@ -140,6 +140,7 @@ impl ContentEvent {
             BuffLifecycleExpiry
             | BlossomBudExpiry { .. }
             | MotorCandyTick { .. }
+            | LacrimosaRecovery { .. }
             | EdgarHealTick { .. }
             | BaicangDomainTick { .. }
             | BaicangDomainEnd { .. }

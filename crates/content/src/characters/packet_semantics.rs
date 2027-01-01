@@ -1,6 +1,7 @@
 //! Exact owner declarations for packet-level gameplay semantics.
 //! Shared combat algorithms consume these tags without inferring them from IDs.
 
+pub(crate) const BLOOD_DAMAGE_TAG: &str = "State.Damage.Dot.Blood";
 pub(crate) const DOT_DAMAGE_TAG: &str = "State.Damage.Dot";
 pub(crate) const FOLLOW_UP_DAMAGE_TAG: &str = "State.Damage.Followup";
 pub(crate) use ntesim_data::native_action_metadata::SUMMON_DAMAGE_TAG;
@@ -110,10 +111,9 @@ pub(crate) fn resolve(effect_id: &str) -> Option<PacketSemantics> {
             "State.Damage.Branch.AirAttack",
             "State.Damage.Melee",
         ][..],
-        super::lacrimosa::dot::BLOOD_DAMAGE_PACKET
-        | super::lacrimosa::dot::A1_BLOOD_DAMAGE_PACKET => &[
+        packet if super::lacrimosa::dot::is_blood_packet(packet) => &[
             "State.Damage",
-            "State.Damage.Dot.Blood",
+            BLOOD_DAMAGE_TAG,
             DOT_DAMAGE_TAG,
             "State.Damage.Melee",
         ][..],

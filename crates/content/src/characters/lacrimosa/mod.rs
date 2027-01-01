@@ -1,3 +1,4 @@
+pub(crate) mod a5;
 pub(crate) mod awakenings;
 pub(crate) mod bat_exit;
 pub(crate) mod dot;

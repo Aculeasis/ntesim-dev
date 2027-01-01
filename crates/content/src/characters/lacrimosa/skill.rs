@@ -14,6 +14,7 @@ pub(crate) struct State {
     pub(super) skill_followup_until_world_us: Option<u64>,
     pub(crate) gift: super::gift::State,
     pub(crate) nightmare: std::collections::BTreeMap<usize, super::dot::NightmareTargetState>,
+    pub(super) a5: super::a5::Recovery,
     pub(crate) sleep_in: super::sleep_in::State,
     pub(crate) free_support_until_us: u64,
     pub(crate) free_support_cd_until_us: u64,

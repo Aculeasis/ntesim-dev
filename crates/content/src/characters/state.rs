@@ -159,6 +159,8 @@ impl RuntimeState {
             // half-HP guard both targeting and execution are invariant.
             Self::Exe(_) => targets == 1,
             Self::Iroi(_) => !config.awakening.has_effect(2),
+            // Nightmare crit rolls determine both target caps and recovery.
+            Self::Lacrimosa(_) => !config.awakening.has_effect(5),
             Self::Akane(_)
             | Self::Aurelia(_)
             | Self::Baicang(_)
@@ -172,7 +174,6 @@ impl RuntimeState {
             | Self::Hathor(_)
             | Self::Hotori(_)
             | Self::Jiuyuan(_)
-            | Self::Lacrimosa(_)
             | Self::Linko(_)
             | Self::Mint(_)
             | Self::Nanally(_)

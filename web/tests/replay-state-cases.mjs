@@ -275,6 +275,22 @@ function checkReplayInitialEnergy(engine) {
 }
 
 function checkReplayStructuralHp(engine) {
+  const nightmare = engine.compileSource(`options duration=4 crit=fixed;
+    lacrimosa char lvl=80/80 awakening=[5] talent=1 start_hp%=0.1;
+    target hp=1000000 def=0 resist%=0; active lacrimosa; lacrimosa skill; wait(4);`);
+  const sample = engine.runSourceSample({ compiled: nightmare.compiled, seed: 42 });
+  const loss = sample.report.structural_hp_changes.find((entry) => entry.cause === 'nightmare');
+  const replay = createReplay(sample.request, sample.report);
+  const target = replay.stateAt(loss.time_us).targets[0];
+  assert.equal(target.hp, loss.hp_after);
+  assert.equal(target.max, loss.max_hp_after);
+  const invalid = structuredClone(sample.report);
+  invalid.structural_hp_changes[0].hp_after++;
+  assert.throws(() => createReplay(sample.request, invalid), /Invalid target structural HP change/);
+  const shifted = structuredClone(sample.report);
+  shifted.structural_hp_changes[0].time_us++;
+  assert.throws(() => createReplay(sample.request, shifted), /matching Blood hit/);
+
   const { compiled } = engine.compileSource(`options duration=10 crit=fixed;
     fadia char lvl=80/80 awakening=0 talent=1 start_cycle=100;
     daffodil char lvl=80/80 awakening=0 talent=1;

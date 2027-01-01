@@ -13,6 +13,10 @@ pub(crate) const BLOOD_TICK_PERIOD_US: u64 = 1_000_000;
 pub(crate) const BLOOD_BASE_DURATION_US: u64 = 3_000_000;
 pub(crate) const BLOOD_A4_DURATION_US: u64 = 6_000_000;
 
+pub(crate) fn is_blood_packet(effect: &str) -> bool {
+    matches!(effect, BLOOD_DAMAGE_PACKET | A1_BLOOD_DAMAGE_PACKET)
+}
+
 /// Per-target Nightmare aggregate state, keyed by target index in `skill::State`.
 #[derive(Clone, Debug)]
 pub(crate) struct NightmareTargetState {

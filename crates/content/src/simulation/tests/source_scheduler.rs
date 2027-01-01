@@ -818,6 +818,24 @@ fn assert_independent_batches(program: &PreparedSourceScenario, first: u64, coun
 }
 
 #[test]
+fn lacrimosa_a5_runs_crit_dependent_caps_and_healing_independently() {
+    let source = "options duration=6 crit=random;
+        lacrimosa char lvl=80/80 awakening=[5] talent=1 start_hp%=0.5;
+        target hp=100000000 def=0 resist%=0; active lacrimosa; lacrimosa skill; wait(6);";
+    let program =
+        PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
+    assert_eq!(
+        program
+            .compact_trials(43, &[44, 45])
+            .unwrap()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_independent_batches(&program, 43, 3);
+}
+
+#[test]
 fn compact_groups_share_only_hp_independent_fadia_transfers() {
     use crate::characters::fadia::effects::{ABILITY, PACKET};
 

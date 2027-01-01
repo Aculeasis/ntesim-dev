@@ -13,6 +13,8 @@ pub(crate) struct TargetRuntime {
     /// A zero bound forces independent trials for transfers or random effects.
     pub(crate) group_damage_limit: u64,
     pub(crate) hp_max: u64,
+    /// Exact temporary MaxHP reductions keyed by actor slot.
+    pub(crate) hp_reductions: std::collections::BTreeMap<usize, ExactFraction>,
     pub(crate) defense: u64,
     pub(crate) resistance: Ratio,
     pub(crate) airborne_until_us: u64,

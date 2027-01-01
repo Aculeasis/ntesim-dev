@@ -1041,15 +1041,72 @@ fn lacrimosa_support_delays_each_followup_once_across_connected_targets() {
 }
 
 #[test]
-fn lacrimosa_reached_unmodeled_awakenings_make_the_run_incomplete() {
-    for (awakening, actions, diagnostic) in [
-        (
-            3,
-            "lacrimosa skill; lacrimosa attack;",
-            "A3 Nightmare settlement",
-        ),
-        (5, "lacrimosa skill;", "A5 Nightmare MaxHP reduction"),
-    ] {
+fn lacrimosa_a5_recovers_off_field_and_replays_proportional_loss() {
+    let result = support::run_completed_source(
+        "options duration=6 crit=fixed;
+        lacrimosa char lvl=80/80 awakening=[5] talent=1 start_hp%=0.1;
+        elyms char lvl=80/80 awakening=0 talent=8 start_energy=100;
+        target hp=100000000 def=0 resist%=0; active lacrimosa;
+        lacrimosa skill; wait_until(2); elyms burst; wait(6);",
+    );
+    assert_eq!(result.report.healing_receipts.len(), 2);
+    for heal in &result.report.healing_receipts {
+        assert_eq!(
+            (heal.source_actor_index, heal.recipient_actor_index),
+            (0, 0)
+        );
+        assert!(heal.applied > 0);
+    }
+    let pauses = result.report.timer_pauses.as_ref().unwrap();
+    assert_eq!(pauses.len(), 1);
+    let paused = pauses[0].end_absolute_us - pauses[0].start_absolute_us;
+    assert!(paused > 0);
+    assert_eq!(
+        result.report.healing_receipts[0].time_us,
+        3_000_000 + paused
+    );
+    result.report.damage_analysis().unwrap();
+    super::assert_native_replay(&result);
+
+    let mut invalid = result.report;
+    invalid.structural_hp_changes[0].source_actor_index = 1;
+    assert!(
+        invalid
+            .damage_analysis()
+            .unwrap_err()
+            .contains("matching Blood hit")
+    );
+}
+
+#[test]
+fn lacrimosa_defeat_ends_nightmare_but_preserves_a5_max_hp_loss() {
+    for awakening in ["5", "1,5"] {
+        let result = support::run_completed_source(&format!(
+            "options duration=6 crit=fixed;
+            lacrimosa char lvl=80/80 awakening=[{awakening}] talent=1 start_hp%=0.1;
+            mint char lvl=80/80 awakening=0 talent=1;
+            target hp=100000000 def=0 resist%=0;
+            incoming lacrimosa at=2 damage=999999;
+            active lacrimosa; lacrimosa skill; mint swap; wait(6);"
+        ));
+        let report = &result.report;
+        assert!(report.healing_receipts.is_empty());
+        let [loss] = report.structural_hp_changes.as_slice() else {
+            panic!("expected only the first Nightmare tick to reduce MaxHP");
+        };
+        let target = &report.final_target_states[0];
+        assert_eq!(target.hp_max, loss.max_hp_after);
+        assert_eq!(target.hp_current, loss.hp_after);
+        report.damage_analysis().unwrap();
+        super::assert_native_replay(&result);
+    }
+}
+
+#[test]
+fn lacrimosa_a3_still_halts_with_or_without_a5() {
+    let diagnostic = "A3 Nightmare settlement";
+    for awakening in ["3", "3,5"] {
+        let actions = "lacrimosa skill; lacrimosa attack;";
         let source = format!(
             "options duration=25 crit=fixed;
             lacrimosa char lvl=80/80 awakening=[{awakening}] talent=1;

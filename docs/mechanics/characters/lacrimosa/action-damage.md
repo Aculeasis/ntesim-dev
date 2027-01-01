@@ -76,7 +76,7 @@ Timings use rate-one client montage markers. Tomato Devil's missiles settle on t
 | A2 | Entering with Support grants +15% damage for 15 World seconds. |
 | A3 | A fifth-stage finish on a living Nightmare target reports unsupported settlement. The amount and pending-tick consumption rule remain unresolved. |
 | A4 | Extends the Nightmare expiry interval from 3 s to 6 s. |
-| A5 | A Nightmare tick due on a living target reports unsupported MaxHP reduction and healing. See [Nightmare](nightmare-damage-and-duration.md#a5-maxhp-reduction-and-healing-source-chain). |
+| A5 | Lacrimosa's [Nightmare ticks](nightmare-damage-and-duration.md#a5-maxhp-reduction-and-healing-source-chain) temporarily lower target MaxHP. She heals every 3 World seconds based on their damage, including off field. |
 | A6 | Devilish Gift arms a five-World-second window. A return from an eligible ally can trigger Support and the matching Cycle without the ordinary Cycle payment. Consumption starts a separate five-World-second cooldown. Ordinary and earned Morning Tomato casts leave the window unchanged. |
 | R3 | +1 to Normal, Skill and Burst levels at three owned awakenings. |
 | R6 | 20% DEF ignore at six owned awakenings. The installed awakening text and effect curve agree. |

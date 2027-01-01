@@ -2,6 +2,7 @@
 use super::{
     ExactFraction, GameHpStatCause, GameHpStatRecipient, GameScenarioReport, GameStructuralHpChange,
 };
+use crate::characters::packet_semantics::BLOOD_DAMAGE_TAG;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, VecDeque};
 
@@ -171,6 +172,7 @@ struct TargetHp<'a> {
     current: u64,
     maximum: u64,
     changes: VecDeque<&'a GameStructuralHpChange>,
+    blood_hit: Option<(u64, usize)>,
 }
 
 impl TargetHp<'_> {
@@ -186,6 +188,12 @@ impl TargetHp<'_> {
             if change.hp_before != self.current || change.max_hp_before != self.maximum {
                 return Err("target structural HP change differs from the current pool".into());
             }
+            if change.cause == GameHpStatCause::Nightmare
+                && self.blood_hit != Some((change.time_us, change.source_actor_index))
+            {
+                return Err("Nightmare HP change has no matching Blood hit".into());
+            }
+            self.blood_hit = None;
             self.current = change.hp_after;
             self.maximum = change.max_hp_after;
             self.changes.pop_front();
@@ -217,6 +225,7 @@ impl GameScenarioReport {
                 current: t.hp_current,
                 maximum: t.hp_max,
                 changes: VecDeque::new(),
+                blood_hit: None,
             })
             .collect::<Vec<_>>();
         let mut last_change = 0;
@@ -227,14 +236,15 @@ impl GameScenarioReport {
             if change.time_us < last_change
                 || change.time_us > self.absolute_elapsed_us
                 || change.source_actor_index >= self.final_actor_states.len()
-                || !matches!(
-                    change.cause,
-                    GameHpStatCause::Transfer | GameHpStatCause::CombatExit
-                )
                 || change.max_hp_before == 0
                 || change.max_hp_after == 0
                 || change.hp_before > change.max_hp_before
-                || change.hp_after != change.hp_before.min(change.max_hp_after)
+                || change.hp_after
+                    != change.cause.target_hp(
+                        change.hp_before,
+                        change.max_hp_before,
+                        change.max_hp_after,
+                    )?
             {
                 return Err("invalid target structural HP change".into());
             }
@@ -279,6 +289,10 @@ impl GameScenarioReport {
             let metadata = self
                 .hit_metadata(hit)
                 .ok_or("invalid damage source metadata")?;
+            remaining.blood_hit = (!remaining.changes.is_empty()
+                && hit.applied_hp_loss > 0
+                && metadata.packet.semantic_tags.contains(BLOOD_DAMAGE_TAG))
+            .then_some((hit.time_us, hit.actor_index));
             let key = (
                 hit.actor_index,
                 hit.target_index,

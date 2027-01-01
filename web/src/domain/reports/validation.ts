@@ -105,7 +105,7 @@ export function validateObservations(
       throw new Error('Hit receipt is outside the executed absolute interval.');
     finite(fraction(hit.damage));
     finite(hit.applied_hp_loss);
-    const rounded = targetVitals.settle(hit, exactFraction(hit.damage));
+    const rounded = targetVitals.settle(hit, exactFraction(hit.damage), metadata.packet);
     receiptDamage += rounded;
     crit?.record(hit, metadata.packet, rounded);
     if (mentalDamage && metadata.packet.damage_kind === 'mental')

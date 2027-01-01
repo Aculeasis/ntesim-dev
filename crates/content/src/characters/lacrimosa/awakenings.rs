@@ -12,34 +12,22 @@ pub(crate) fn damage_bonus(
         return Ok(dmg_bonus);
     }
 
-    let unsupported = match ctx.damage_effect_id {
-        super::dot::BLOOD_DAMAGE_PACKET | super::dot::A1_BLOOD_DAMAGE_PACKET
-            if actor_config.awakening.has_effect(5) =>
-        {
-            Some("unsupported reached Lacrimosa A5 Nightmare MaxHP reduction and healing")
-        }
+    // Stop before the triggering hit so the unsupported A3 prefix is replayable.
+    if matches!(
+        ctx.damage_effect_id,
         "GE_Player_Lacrimosa_Melee5_Damage" | "GE_Player_Lacrimosa_B_Melee8_Damage"
-            if actor_config.awakening.has_effect(3) =>
-        {
-            Some("unsupported reached Lacrimosa A3 Nightmare settlement")
-        }
-        _ => None,
-    };
-    // Diagnose before hit settlement so a halted run retains a replayable prefix.
-    if let Some(message) = unsupported
+    ) && actor_config.awakening.has_effect(3)
         && ctx.target.hp_current > 0
         && super::dot::attached_dot_stacks(ctx.actor, ctx.target_index, ctx.time_us) > 0
     {
-        return Err(message.into());
+        return Err("unsupported reached Lacrimosa A3 Nightmare settlement".into());
     }
 
     // Nightmare stack coefficient in the coefficient-addition zone
     // (k = k_native + sum(delta_k)): the tick carries the native per-stack
     // ratio and the live stack count adds ratio * clamp(count - 1, 0, 20).
-    if matches!(
-        ctx.damage_effect_id,
-        super::dot::BLOOD_DAMAGE_PACKET | super::dot::A1_BLOOD_DAMAGE_PACKET
-    ) && let crate::characters::RuntimeState::Lacrimosa(state) = &ctx.actor.character
+    if super::dot::is_blood_packet(ctx.damage_effect_id)
+        && let crate::characters::RuntimeState::Lacrimosa(state) = &ctx.actor.character
     {
         let add = super::dot::stack_ratio_add(&state.nightmare, ctx.target_index, ctx.time_us)?;
         if !add.is_zero() {

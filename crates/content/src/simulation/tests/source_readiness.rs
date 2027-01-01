@@ -229,13 +229,7 @@ fn source_recast_queries_match_the_next_input_for_every_owner() {
 
     for owner in crate::registry::character_descriptors().unwrap() {
         let name = owner.slug;
-        // The Nightmare HP change on Lacrimosa A5 is explicitly unsupported.
-        let upgraded = if name == "lacrimosa" {
-            "[1,2,3,4,6]"
-        } else {
-            "6"
-        };
-        for awakening in ["0", upgraded] {
+        for awakening in ["0", "6"] {
             for action in ["skill", "burst"] {
                 // Settle both runs at the same recovery boundary. Without the
                 // wait an immediate follow-up may use an earlier cancel window.

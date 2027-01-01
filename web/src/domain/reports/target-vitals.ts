@@ -1,4 +1,4 @@
-import type { HitReceipt, ScenarioReport } from '../contracts/report';
+import type { HitReceipt, PacketMetadataReceipt, ScenarioReport } from '../contracts/report';
 import type { ScenarioRequest } from '../contracts/scenario';
 import type { StructuralHpChange } from '../contracts/vitals';
 
@@ -7,6 +7,7 @@ interface TargetVitals {
   max: number;
   changes: StructuralHpChange[];
   nextChange: number;
+  bloodHit?: HitReceipt;
 }
 
 function settleStructuralChanges(target: TargetVitals, until: number, observed?: number) {
@@ -20,10 +21,30 @@ function settleStructuralChanges(target: TargetVitals, until: number, observed?:
       break;
     if (change.max_hp_before !== target.max || change.hp_before !== target.hp)
       throw new Error('Target structural HP change does not reconcile with the HP ledger.');
+    if (
+      change.cause === 'nightmare' &&
+      (target.bloodHit?.time_us !== change.time_us ||
+        target.bloodHit.actor_index !== change.source_actor_index)
+    )
+      throw new Error('Nightmare HP change has no matching Blood hit.');
+    target.bloodHit = undefined;
     target.max = change.max_hp_after;
     target.hp = change.hp_after;
     target.nextChange++;
   }
+}
+
+function validStructuralHp(change: StructuralHpChange) {
+  if (change.cause === 'nightmare') {
+    if (change.hp_before === 0 || change.max_hp_after >= change.max_hp_before) return false;
+    const before = BigInt(change.max_hp_before);
+    const scaled = BigInt(change.hp_before) * BigInt(change.max_hp_after);
+    return change.hp_after === Math.max(1, Number((scaled + before / 2n) / before));
+  }
+  return (
+    (change.cause === 'transfer' || change.cause === 'combat_exit') &&
+    change.hp_after === Math.min(change.hp_before, change.max_hp_after)
+  );
 }
 
 export function createTargetVitalsValidator(request: ScenarioRequest, report: ScenarioReport) {
@@ -46,7 +67,6 @@ export function createTargetVitalsValidator(request: ScenarioRequest, report: Sc
       !Number.isSafeInteger(change.time_us) ||
       change.time_us < previousChangeTime ||
       change.time_us > report.absolute_elapsed_us ||
-      (change.cause !== 'transfer' && change.cause !== 'combat_exit') ||
       !Number.isSafeInteger(change.max_hp_before) ||
       change.max_hp_before < 1 ||
       !Number.isSafeInteger(change.max_hp_after) ||
@@ -54,7 +74,7 @@ export function createTargetVitalsValidator(request: ScenarioRequest, report: Sc
       !Number.isSafeInteger(change.hp_before) ||
       change.hp_before < 0 ||
       change.hp_before > change.max_hp_before ||
-      change.hp_after !== Math.min(change.hp_before, change.max_hp_after)
+      !validStructuralHp(change)
     )
       throw new Error('Invalid target structural HP change receipt.');
     previousChangeTime = change.time_us;
@@ -90,7 +110,11 @@ export function createTargetVitalsValidator(request: ScenarioRequest, report: Sc
     if (hit) throw new Error('Target HP branch is missing a hit marker.');
   }
   return {
-    settle(hit: HitReceipt, damage: { numerator: bigint; denominator: bigint }) {
+    settle(
+      hit: HitReceipt,
+      damage: { numerator: bigint; denominator: bigint },
+      packet: PacketMetadataReceipt,
+    ) {
       const target = targets.get(hit.target_index);
       if (
         !target ||
@@ -122,6 +146,12 @@ export function createTargetVitalsValidator(request: ScenarioRequest, report: Sc
         throw new Error('Invalid target HP loss observation.');
       // Rust owns quantization and overkill; replay reconciles recorded pool changes.
       target.hp -= hit.applied_hp_loss;
+      target.bloodHit =
+        target.nextChange < target.changes.length &&
+        hit.applied_hp_loss > 0 &&
+        packet.semantic_tags?.includes('State.Damage.Dot.Blood')
+          ? hit
+          : undefined;
       previousTime = hit.time_us;
       return rounded;
     },

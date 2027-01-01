@@ -4,14 +4,12 @@ use crate::simulation::{
     ExactFraction as F, GameHpStatCause as Cause, GameHpStatRecipient as Recipient,
     GameStructuralHpChange,
 };
-use std::collections::BTreeMap;
 #[derive(Clone, Debug)]
 pub(crate) struct Membership {
     base_before: F,
     combat_base: F,
     party_hp_bonus: F,
     gain: F,
-    reductions: BTreeMap<usize, F>,
 }
 fn unlocked(ctx: &CallbackContext<'_>, owner: usize, tier: u64) -> Result<bool, String> {
     let config = &ctx.request.actors[owner];
@@ -174,58 +172,11 @@ pub(crate) fn enter(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), S
         combat_base,
         party_hp_bonus,
         gain: F::new(0, 1)?,
-        reductions: BTreeMap::new(),
     }));
     if !party_hp_bonus.is_zero() {
         for actor in 0..ctx.state.actors.len() {
             percent(ctx, owner, actor, party_hp_bonus, false)?;
         }
-    }
-    Ok(())
-}
-fn reductions(ctx: &CallbackContext<'_>, target: usize) -> Result<F, String> {
-    let mut sum = F::new(0, 1)?;
-    for actor in &ctx.state.actors {
-        if let crate::characters::RuntimeState::Fadia(state) = &actor.character
-            && let Some(member) = &state.membership
-            && let Some(value) = member.reductions.get(&target)
-        {
-            sum = sum.add(*value)?;
-        }
-    }
-    Ok(sum)
-}
-fn target(
-    ctx: &mut CallbackContext<'_>,
-    owner: usize,
-    target: usize,
-    cause: Cause,
-) -> Result<(), String> {
-    let after = F::new(ctx.request.targets[target].hp_max.into(), 1)?
-        .sub(reductions(ctx, target)?)?
-        .round_u64()?
-        .max(1);
-    let runtime = &mut ctx.state.targets[target];
-    let before = runtime.hp_max;
-    let hp_before = runtime.hp_current;
-    runtime.hp_max = after;
-    runtime.hp_current = runtime.hp_current.min(after);
-    runtime.group_damage_limit = runtime
-        .group_damage_limit
-        .min(after.saturating_sub(ctx.request.targets[target].hp_max / 2));
-    if ctx.state.record_detail {
-        ctx.state
-            .structural_hp_changes
-            .push(GameStructuralHpChange {
-                time_us: ctx.state.current_time_us,
-                source_actor_index: owner,
-                recipient: Recipient::Target(target),
-                cause,
-                max_hp_before: before,
-                max_hp_after: after,
-                hp_before,
-                hp_after: runtime.hp_current,
-            });
     }
     Ok(())
 }
@@ -245,9 +196,7 @@ pub(crate) fn nova_end(
     else {
         return Ok(());
     };
-    let remaining =
-        F::new(ctx.request.targets[index].hp_max.into(), 1)?.sub(reductions(ctx, index)?)?;
-    let available = remaining.sub(F::new(1, 1)?)?.div(F::new(20, 1)?)?;
+    let available = ctx.target_reduction_room(index)?.div(F::new(20, 1)?)?;
     let cap = member.combat_base.mul(F::new(1, 2)?)?.sub(member.gain)?;
     let amount = min(
         min(member.combat_base.mul(F::new(1, 10)?)?, cap)?,
@@ -263,15 +212,7 @@ pub(crate) fn nova_end(
         .as_mut()
         .ok_or("Fadia Nova membership missing")?;
     ledger.gain = ledger.gain.add(amount)?;
-    let old = ledger
-        .reductions
-        .get(&index)
-        .copied()
-        .unwrap_or(F::new(0, 1)?);
-    ledger
-        .reductions
-        .insert(index, old.add(amount.mul(F::new(20, 1)?)?)?);
-    target(ctx, owner, index, Cause::Transfer)?;
+    ctx.reduce_target_max_hp(owner, index, amount.mul(F::new(20, 1)?)?, Cause::Transfer)?;
     for actor in 0..ctx.state.actors.len() {
         add_flat(ctx, owner, actor, amount, false)?;
     }
@@ -296,9 +237,7 @@ pub(crate) fn leave(ctx: &mut CallbackContext<'_>, owner: usize) -> Result<(), S
         }
     }
     ctx.state.actors[owner].character.fadia_mut()?.membership = None;
-    for index in member.reductions.keys() {
-        target(ctx, owner, *index, Cause::CombatExit)?;
-    }
+    ctx.restore_target_max_hp(owner)?;
     if ctx.state.actors[owner].hp_max_base != member.base_before {
         base(ctx, owner, member.base_before, Cause::CombatExit)?;
     }

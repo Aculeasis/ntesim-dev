@@ -106,6 +106,51 @@ fn fadia_nova_exact_source_cap_literal_twenty_and_rollback_do_not_heal_or_damage
     );
 }
 #[test]
+fn fadia_and_lacrimosa_a5_share_a_floor_and_restore_their_own_reductions() {
+    let mut req = request();
+    req.actors[1].character_id = "character:1004".into();
+    req.targets[0].hp_max = 100_000;
+    req.targets[0].hp_current = 49_000;
+    let mut state = GameSimulatorState::new(&req);
+    let mut ctx = CallbackContext {
+        request: &req,
+        state: &mut state,
+        queue: &mut BinaryHeap::new(),
+        sequence: &mut 0,
+        trace: &mut crate::simulation::GameTrace::new(true),
+    };
+    use crate::characters::fadia::stats;
+    stats::enter(&mut ctx, 0).unwrap();
+    ctx.reduce_target_max_hp(
+        1,
+        0,
+        ExactFraction::new(2000, 1).unwrap(),
+        GameHpStatCause::Nightmare,
+    )
+    .unwrap();
+    assert_eq!(ctx.state.targets[0].hp_current, 48_020);
+    stats::nova_end(&mut ctx, 0, 0).unwrap();
+    assert_eq!(ctx.state.targets[0].hp_max, 78_000);
+    stats::leave(&mut ctx, 0).unwrap();
+    assert_eq!(ctx.state.targets[0].hp_max, 98_000);
+    assert_eq!(ctx.state.targets[0].hp_current, 48_020);
+    stats::enter(&mut ctx, 0).unwrap();
+    stats::nova_end(&mut ctx, 0, 0).unwrap();
+    ctx.reduce_target_max_hp(
+        1,
+        0,
+        ExactFraction::new(100_000, 1).unwrap(),
+        GameHpStatCause::Nightmare,
+    )
+    .unwrap();
+    assert_eq!(ctx.state.targets[0].hp_max, 1);
+    assert_eq!(ctx.state.targets[0].hp_current, 1);
+    ctx.restore_target_max_hp(1).unwrap();
+    assert_eq!(ctx.state.targets[0].hp_max, 80_000);
+    assert_eq!(ctx.state.targets[0].hp_current, 1);
+}
+
+#[test]
 fn fadia_small_target_limits_grant_before_rounding_and_death_keeps_membership_listener() {
     let mut req = request();
     req.targets[0].hp_max = 5001;

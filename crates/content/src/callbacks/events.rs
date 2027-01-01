@@ -146,6 +146,9 @@ pub(crate) enum ContentEvent {
         actor_index: usize,
         command_index: usize,
     },
+    LacrimosaRecovery {
+        actor_index: usize,
+    },
     LacrimosaNightmareApply {
         application: crate::characters::lacrimosa::dot::NightmareApplication,
         target_index: usize,

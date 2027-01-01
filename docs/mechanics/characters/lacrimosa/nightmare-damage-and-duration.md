@@ -4,7 +4,7 @@
 
 ## Multi-target execution extension
 
-Nightmare persists off field. The source model attaches it to living recipients of eligible hits. Morning Tomato and the ranged Burst slam apply five stacks per recipient. The five melee Burst flurries apply one stack each. Normals, Flavor Variation, the melee projectile explosion, Critical Riposte and plunge apply one stack per eligible connected damage packet. The three `B_Melee3_1` packets are excluded. Support has no Blood producer entry.
+Nightmare persists off field. We assume defeat clears all stacks and cancels future Blood ticks, so revival requires a fresh application. The source model attaches it to living recipients of eligible hits. Morning Tomato and the ranged Burst slam apply five stacks per recipient. The five melee Burst flurries apply one stack each. Normals, Flavor Variation, the melee projectile explosion, Critical Riposte and plunge apply one stack per eligible connected damage packet. The three `B_Melee3_1` packets are excluded. Support has no Blood producer entry.
 
 Each Lacrimosa–target pair has a ten-stack cap, a one-second tick grid and a refreshable deadline. The first tick is one second after application. While stacks remain, reapplication keeps the grid and refreshes the deadline to 3 s (6 s with A4). Expiry removes one stack and advances the deadline by the same duration before evaluating a coincident tick. A tick's coefficient is live stack count times the effective Normal-talent Blood coefficient. At Normal 8, five stacks use 51.5% ATK at A0 and 68.5% ATK with A1. Blood packets have a fixed 50% crit chance and carry zero Energy, Cycle and Break.
 
@@ -12,7 +12,7 @@ The admitted raw schedule-only research option keeps its cast-coordinate and tar
 
 ## Unknown execution policies
 
-The native tick clock and hybrid-server variant selection remain unresolved. The simulator stops before an A3 fifth-stage hit or A5 Nightmare tick reaches an unsupported settlement on a living target with Nightmare stacks. [Shared World clocks](../../shared/clocks-and-action-timing.md)
+The native tick clock and hybrid-server variant selection remain unresolved. The simulator stops before a fifth-stage hit reaches the unresolved A3 settlement on a living Nightmare target, including when A5 is also selected. [Shared World clocks](../../shared/clocks-and-action-timing.md)
 
 ## Source and unresolved execution
 
@@ -23,4 +23,16 @@ The native tick clock and hybrid-server variant selection remain unresolved. The
 
 ## A5 MaxHP reduction and healing source chain
 
-The client describes temporary MaxHP reduction at 200% of each Nightmare hit, self-healing every 3 s at 1.5% of the window's Nightmare damage and retention of stacks when targets receive healing. `Buff_Lacrimosa004_Level5` binds the max-HP modifier to source-owned Blood. The healing execution rounds up after the damage getter and rate multiplication. The damage basis, temporary MaxHP restoration, healing window/reset and final HP settlement remain unverified. Target healing-driven stack removal is unmodeled at all awakenings.
+### Client evidence
+
+- The English and Chinese `GA_Lacrimosa_star5_des` descriptions agree with the [effect parameters](../../../../crates/content/src/characters/lacrimosa/a5.rs) from `DT_LacrimosaEffectFigure`. The client specifies a MaxHP reduction of 200% of each tick and self-healing every 3 s for 1.5% of the total Nightmare damage in that period. `1004AwakenEffect.Effect5` grants `Buff_Lacrimosa004_Level5`. Its `HTReduceTargetTempMaxHPAfterAttackGEComp` requires the source's own Blood damage and lists both the ordinary and A1 effects.
+- The awakening applies a periodic Cure buff with no expiry and removes it when the awakening ends. The controlled and reserve branches use the same execution. The reserve effect hides the floating number. `Player_004_Lacrimosa` binds the Blood tag and recovery rate on `LacrimosaLogicObj`. The calculation reads `StatisticalTotalBloodDamVal`, and `BP_LacrimosaCureLevel5Execution` calls `GetRecoverHPValFromBloodDam` and rounds the product with the rate upward.
+- Both Blood variants request removal of one stack on target treatment. `Con_Lacrimosa_TargetGotTreatment` rejects removal when the source has A5. Dummies receive no healing, so this distinction has no effect in current scripts. Healing Lacrimosa herself never removes target stacks.
+
+### Modeled settlement
+
+For each tick from a living Lacrimosa in combat, the simulator uses the rounded damage `D` after defenses and crit. The recovery total includes overkill. If the target survives, the tick also reduces its current MaxHP `M` by `2 × D` down to 1. Let `H` be the HP left after the hit. Current HP becomes `max(1, round(H × newMaxHP / M))` with ties upward. This also applies to boss dummies. A target starting at 50000/100000 takes a 1000 hit and ends at 48020/98000. Only 1000 counts toward damage and DPS. The additional 980 HP loss appears in the structural HP record and affects subsequent thresholds and survival.
+
+Proportional settlement follows [player measurements on Bopp](https://www.reddit.com/r/LacrimosaMains/comments/1txti2v) and the [Chinese mechanics discussion](https://tieba.baidu.com/p/10751915549). The client data alone does not establish the order, limits, rounding, or reversal. Each source retains its own reduction alongside [Fadia's extraction](../fadia/action-damage.md#nova-maxhp-extraction). Field switches, stack expiry and defeat leave reductions in place. Explicit combat exit restores only this source's share of MaxHP without healing. A5 is inactive until reentry.
+
+Lacrimosa accumulates damage across all targets in 3-second windows starting at combat entry on the [World clock](../../shared/clocks-and-action-timing.md). Ticks due at the boundary count toward the closing window. The base heal is `ceil(sum(D) × 0.015)` before [ordinary healing modifiers and settlement](../../shared/damage-and-stat-zones.md). Empty windows do nothing. Field switches and stack refreshes preserve the window. Defeat discards pending healing. Exit clears it and reentry starts a fresh window. The damage basis, native getter/reset, phase, pause policy and final healing modifiers are assumptions. The A3 settlement remains unresolved.

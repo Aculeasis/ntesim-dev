@@ -47,7 +47,7 @@ export interface StructuralHpChange {
   time_us: number;
   source_actor_index: number;
   recipient: { kind: 'actor' | 'target'; index: number };
-  cause: 'party_membership' | 'base_hp' | 'transfer' | 'combat_exit';
+  cause: 'party_membership' | 'base_hp' | 'transfer' | 'nightmare' | 'combat_exit';
   max_hp_before: number;
   max_hp_after: number;
   hp_before: number;

@@ -152,6 +152,9 @@ pub(crate) fn apply(event: ContentEvent, ctx: &mut CallbackContext<'_>) -> Resul
         ContentEvent::LacrimosaSkillFollowup { actor_index, .. } => {
             crate::characters::lacrimosa::skill::arm_followup(ctx, actor_index)
         }
+        ContentEvent::LacrimosaRecovery { actor_index } => {
+            crate::characters::lacrimosa::a5::recover(ctx, actor_index)
+        }
         ContentEvent::LacrimosaNightmareApply {
             application,
             target_index,

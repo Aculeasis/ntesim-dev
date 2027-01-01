@@ -202,18 +202,103 @@ fn all_target_skill_damage_precedes_living_recipient_selection() {
 }
 
 #[test]
-fn nightmare_tick_diagnoses_reached_unsupported_awakening() {
+fn lacrimosa_a5_sums_both_targets_once_per_world_window_and_rounds_before_bonus() {
+    for (effects, first, second) in [
+        // 2 targets * (5 + 5 + 4) * 103 * 1.5% = 43.26, then (4 + 4 + 3).
+        (vec![5], 44, 34),
+        // A1 and A4 give 137 per stack, with the first decay at six seconds.
+        (vec![1, 4, 5], 62, 58),
+    ] {
+        let mut req = all_target_request();
+        if effects.len() == 3 {
+            req.actors[0].talent_levels = Some([7, 1, 1]); // R3 brings Normal back to 8.
+        }
+        req.actors[0].awakening = ntesim_data::AwakeningSelection::selected(effects).unwrap();
+        req.actors[0].initial_hp = 100;
+        req.actors[0].static_stats.healing_bonus = Ratio::one();
+        req.relative_duration_us = 999_999;
+        let prefix = support::run_report(&req);
+        assert!(prefix.structural_hp_changes.is_empty());
+        assert!(prefix.healing_receipts.is_empty());
+        req.relative_duration_us = 6_000_000;
+        let report = support::run_report(&req);
+        assert_eq!(report.structural_hp_changes.len(), 12);
+        assert_eq!(report.healing_receipts.len(), 2);
+        for (heal, (time, amount)) in report
+            .healing_receipts
+            .iter()
+            .zip([(3_000_000, first), (6_000_000, second)])
+        {
+            assert_eq!(heal.time_us, time);
+            assert_eq!(heal.gross, amount * 2);
+            assert_eq!(heal.applied, heal.gross);
+        }
+        report.damage_analysis().unwrap();
+    }
+}
+
+#[test]
+fn lacrimosa_a5_first_tick_at_deadline_counts_overkill_but_only_reduces_living_caps() {
     let mut req = all_target_request();
-    req.actors[0].awakening = ntesim_data::AwakeningSelection::selected(vec![5]).unwrap();
-    req.relative_duration_us = 999_999;
-    let prefix = run_game_scenario(&req, &ExecutionLimits::default()).unwrap();
-    assert!(blood_ticks(&prefix).is_empty());
-    req.relative_duration_us = 1_000_000;
-    let error = run_game_scenario(&req, &ExecutionLimits::default()).unwrap_err();
-    assert!(
-        error.contains("unsupported reached Lacrimosa A5 Nightmare"),
-        "{error}"
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([5]).unwrap();
+    req.targets[0].hp_current = 3001; // Skill deals 3000, then Blood takes the last HP.
+    req.actions = vec![make_action(
+        2_000_000,
+        0,
+        "GA_Lacrimosa_Skill",
+        "GE_Player_Lacrimosa_Skill1_Damage",
+    )];
+    if let GameActionCommand::InvokeAbility { atk_rate, .. } = &mut req.actions[0] {
+        *atk_rate = Ratio {
+            numerator: 3,
+            denominator: 1,
+        };
+    }
+    req.relative_duration_us = 3_000_000;
+    let report = support::run_report(&req);
+    assert_eq!(report.hit_receipts[0].rounded_damage, 3000);
+    assert_eq!(report.final_target_states[0].hp_current, 0);
+    assert_eq!(report.structural_hp_changes.len(), 1);
+    assert_eq!(
+        report.structural_hp_changes[0].recipient,
+        GameHpStatRecipient::Target(1)
     );
+    assert_eq!(report.healing_receipts.len(), 1);
+    assert_eq!(report.healing_receipts[0].gross, 16); // ceil(2 * 515 * 0.015)
+    assert_eq!(report.healing_receipts[0].excess, 16);
+    let totals = report.damage_analysis().unwrap().total;
+    assert_eq!(totals.applied_hp_loss, 6516);
+    assert_eq!(totals.overkill, 514);
+}
+
+#[test]
+fn lacrimosa_a5_exit_restores_only_the_cap_and_reentry_restarts_the_window() {
+    let mut req = all_target_request();
+    req.targets.truncate(1);
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([5]).unwrap();
+    req.targets[0].hp_current = 5_000_000;
+    req.relative_duration_us = 5_500_000;
+    req.combat_transition_events = [(1_500_000, true), (2_500_000, false)]
+        .into_iter()
+        .map(|(timestamp_us, leaving)| GameActorCombatTransitionEvent {
+            timestamp_us,
+            actor_index: 0,
+            leaving,
+        })
+        .collect();
+    let mut report = support::run_report(&req);
+    let changes = &report.structural_hp_changes;
+    assert_eq!(changes.len(), 5);
+    assert_eq!(changes[0].max_hp_after, 10_000_000 - 1030);
+    assert_eq!(changes[0].hp_after, changes[0].hp_before - 515);
+    assert_eq!(changes[1].max_hp_after, 10_000_000);
+    assert_eq!(changes[1].hp_after, changes[0].hp_after);
+    assert_eq!(report.healing_receipts.len(), 1);
+    assert_eq!(report.healing_receipts[0].time_us, 5_500_000);
+    assert_eq!(report.healing_receipts[0].gross, 19); // 3 * 412 * 1.5%
+    report.damage_analysis().unwrap();
+    report.structural_hp_changes[0].hp_after += 1;
+    assert!(report.damage_analysis().is_err());
 }
 
 // Oracles use ATK=1000, DEF 1080 -> F=1/2, RES 0, Normal 8 -> per-stack ratio
