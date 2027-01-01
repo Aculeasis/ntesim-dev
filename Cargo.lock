@@ -196,7 +196,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "ntesim-cli"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "ntesim-content",
@@ -210,7 +210,7 @@ dependencies = [
 
 [[package]]
 name = "ntesim-content"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "ntesim-contracts",
  "ntesim-core",
@@ -224,7 +224,7 @@ dependencies = [
 
 [[package]]
 name = "ntesim-contracts"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -233,7 +233,7 @@ dependencies = [
 
 [[package]]
 name = "ntesim-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "ntesim-contracts",
  "num-bigint",
@@ -245,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "ntesim-data"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "ntesim-contracts",
  "serde",
@@ -254,7 +254,7 @@ dependencies = [
 
 [[package]]
 name = "ntesim-research"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "ntesim-content",
  "ntesim-contracts",
@@ -267,7 +267,7 @@ dependencies = [
 
 [[package]]
 name = "ntesim-wasm"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "ntesim-content",
  "ntesim-contracts",
