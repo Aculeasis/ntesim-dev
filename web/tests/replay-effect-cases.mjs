@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createReplay } from '../src/domain/replay/model.ts';
 import { countdownSeconds, effects } from '../src/features/playback/inspection.ts';
 import { ActiveEffects } from '../src/features/playback/ActiveEffects.tsx';
 import { StatePanel } from '../src/features/playback/StatePanel.tsx';
+import { ReplayStage } from '../src/features/playback/ReplayStage.tsx';
 import { usePlayback } from '../src/features/playback/usePlayback.ts';
 import { getPresetSource } from '../src/domain/presets.ts';
 
@@ -14,6 +16,9 @@ export function checkReplayEffects(engine) {
       ${declarations}
       target hp=1000000000 def=1080 resist%=0.2 boss=true;
       ${actions} wait(${duration * 2});`;
+    return fromSource(source);
+  }
+  function fromSource(source) {
     const { compiled, diagnostics } = engine.compileSource(source);
     assert.ok(compiled, JSON.stringify(diagnostics));
     const { request, report } = engine.runSourceSample({ compiled, seed: 42 });
@@ -98,6 +103,306 @@ export function checkReplayEffects(engine) {
     }
   }
 
+  function checkTargetBonuses() {
+    const source = readFileSync(
+      new URL('../../examples/kite-marked-cycles.nte', import.meta.url),
+      'utf8',
+    )
+      .replace('skia char lvl=80/80 awakening=0', 'skia char lvl=80/80 awakening=[3]')
+      .replace(
+        'target hp=',
+        'mint char lvl=80/80 awakening=[6] talent=1; target hp=21000 def=0 resist%=0; target hp=',
+      );
+    const paired = fromSource(source);
+    const { request, report } = paired;
+    function versus(time, slot, targetIndex) {
+      const snapshot = paired.inspectedState(paired.stateAt(time));
+      return effects(paired, snapshot, slot, false, targetIndex);
+    }
+    const sampleTime = 23_164_947;
+    const first = versus(sampleTime, 1, 0);
+    const second = versus(sampleTime, 1, 1);
+    const benefits = (result) =>
+      result.active.flatMap((e) => (e.targetBonus ? [e.targetBonus.benefit] : [])).sort();
+    assert.deepEqual(benefits(first), ['+10% Lakshana DMG', '+4% DMG']);
+    assert.deepEqual(benefits(second), ['+4% DMG']);
+    assert.deepEqual(benefits(versus(sampleTime, 3, 0)), ['+15% DMG']);
+    assert.deepEqual(benefits(versus(sampleTime, 3, 1)), []);
+    assert.deepEqual(benefits(at(paired, sampleTime, 0, true)), []);
+    assert.deepEqual(first.parts('damage_bonus'), []);
+    const rendered = panel(paired, sampleTime);
+    assert.match(rendered, /Full DMG Bonus0%/);
+    assert.match(rendered, /Fang Thrust · 2 marked/);
+    assert.equal(rendered.match(/Watch Your Heads!/g)?.length, 1);
+    const weapon = first.active.find((e) => e.label === 'Watch Your Heads!');
+    assert.ok(weapon.remainingUs > weapon.targetBonus.remainingUs);
+    const expiry = sampleTime + weapon.targetBonus.remainingUs;
+    assert.deepEqual(benefits(versus(expiry - 1, 1, 0)), benefits(first));
+    assert.deepEqual(benefits(versus(expiry, 1, 0)), benefits(second));
+    assert.deepEqual(benefits(versus(29_000_000, 1, 0)), []);
+    assert.deepEqual(versus(sampleTime, 1, 0).active, first.active);
+    const invalid = structuredClone(report);
+    const scoped = invalid.state_timeline
+      .flatMap((f) => f.inspection ?? [])
+      .flatMap((i) => i.effects ?? [])
+      .find((e) => e.condition?.against);
+    scoped.condition.against.target_index = 2;
+    assert.throws(() => createReplay(request, invalid), /inspection effect/);
+    const linked = structuredClone(report);
+    const kite = linked.state_timeline
+      .flatMap((f) => f.inspection ?? [])
+      .flatMap((i) => i.effects ?? [])
+      .find((e) => e.condition?.against && e.buff_instance_id !== null);
+    const instance = kite.buff_instance_id;
+    kite.buff_instance_id = Number.MAX_SAFE_INTEGER;
+    assert.throws(() => createReplay(request, linked), /inspection effect link/);
+    kite.buff_instance_id = instance;
+    kite.id = 'weapon:wrong_source';
+    assert.throws(() => createReplay(request, linked), /inspection effect link/);
+    const duplicate = structuredClone(report);
+    const observed = duplicate.state_timeline
+      .flatMap((f) => f.inspection ?? [])
+      .find((i) => i.effects?.some((e) => e.condition?.against && e.buff_instance_id !== null));
+    observed.effects.push(
+      observed.effects.find((e) => e.condition?.against && e.buff_instance_id !== null),
+    );
+    assert.throws(() => createReplay(request, duplicate), /Duplicate combat inspection effect/);
+
+    const boss = run(
+      'haniel char lvl=80/80 awakening=0 talent=1; haniel add weapon=fork_policerat refine=1;',
+      'active haniel; haniel attack;',
+    );
+    const keeper = effect(boss, 0, /Hethereau's Keeper/);
+    assert.match(keeper.bonuses, /Base ATK 15%/);
+    assert.deepEqual(keeper.targetBonus, {
+      benefit: '+15% DMG',
+      reason: 'Boss',
+      remainingUs: null,
+    });
+    assert.doesNotMatch(panel(boss, 0), /Active effectsvs/);
+    assert.match(panel(boss, 0), /\+15% DMG · Boss/);
+
+    // Consecutive hits leave targets 2 and 3, then only the boss, then none.
+    const deaths = fromSource(`options stop=victory crit=fixed;
+      haniel char lvl=80/80 awakening=0 talent=1;
+      haniel add weapon=fork_policerat refine=1;
+      target hp=1 def=0 resist%=0 boss=false;
+      target hp=700 def=0 resist%=0 boss=false;
+      target hp=1400 def=0 resist%=0 boss=true;
+      active haniel; haniel attack:5; wait(10);`);
+    const [firstHit, secondHit] = [...new Set(deaths.report.hit_receipts.map((h) => h.time_us))];
+    const receipt = deaths.events.find((e) => e.hit);
+    const stage = renderToStaticMarkup(
+      createElement(ReplayStage, {
+        playback: { model: deaths, state: deaths.cursorAt(receipt.time, receipt.index + 1) },
+      }),
+    ).replace(/<[^>]*>/g, '');
+    assert.match(stage, /Target 1HP 0 \/ 1/);
+    assert.match(stage, /Target 2HP 700 \/ 700/);
+    const wrongBoss = structuredClone(deaths.report);
+    wrongBoss.state_timeline
+      .flatMap((f) => f.inspection ?? [])
+      .flatMap((i) => i.effects ?? [])
+      .find((e) => e.condition?.against?.reason === 'boss').condition.against.target_index = 0;
+    assert.throws(() => createReplay(deaths.request, wrongBoss), /inspection effect/);
+    const two = panel(deaths, firstHit);
+    assert.match(two, /Active effectsvs Target 2Target 3/);
+    assert.doesNotMatch(two, /\+15% DMG · Boss/);
+    const last = panel(deaths, secondHit);
+    assert.doesNotMatch(last, /Active effectsvs/);
+    assert.match(last, /\+15% DMG · Boss/);
+    assert.doesNotMatch(panel(deaths, deaths.horizon), /Active effectsvs|\+15% DMG · Boss/);
+    assert.equal(panel(deaths, firstHit), two);
+  }
+  checkTargetBonuses();
+
+  function checkConditionalWindows() {
+    function example(name) {
+      return readFileSync(
+        new URL('../../examples/' + name + '-cycles.nte', import.meta.url),
+        'utf8',
+      );
+    }
+    const sakiri = fromSource(example('sakiri-suppression').replace('awakening=0', 'awakening=6'));
+    const suppression = effect(sakiri, 2_583_450, /Sakiri R6/);
+    assert.deepEqual(suppression.targetBonus, {
+      benefit: '+9% DMG',
+      reason: '3 debuffs',
+      remainingUs: 100_000,
+    });
+    assert.equal(effect(sakiri, 3_633_936, /Sakiri R6/).targetBonus.benefit, '+6% DMG');
+    assert.equal(effect(sakiri, 9_699_239, /Sakiri R6/).targetBonus.benefit, '+3% DMG');
+    assert.deepEqual(effect(sakiri, 2_583_450, /Sakiri R6/), suppression);
+    const duplicate = structuredClone(sakiri.report);
+    const entry = duplicate.state_timeline
+      .flatMap((f) => f.inspection ?? [])
+      .find((i) => i.effects?.some((e) => e.condition?.against?.reason.debuff === 3));
+    entry.effects.push(entry.effects.find((e) => e.condition?.against?.reason.debuff === 3));
+    assert.throws(() => createReplay(sakiri.request, duplicate), /inspection effect count/);
+    const noBreak = fromSource(
+      example('sakiri-suppression').replaceAll(
+        'break_gauge=1/1000 max_break_gauge=30 broken_duration=0.1 ',
+        '',
+      ),
+    );
+    assert.match(panel(noBreak, 2_583_450), /DEF 1,400/);
+    const daffodil = fromSource(example('daffodil-parry'));
+    for (const slot of [0, 1])
+      assert.match(effect(daffodil, 1_000_000, /Insight/, slot, true).label, / · Insight$/);
+
+    const tiger = fromSource(
+      example('tiger-tally').replace(
+        'active hathor;',
+        'target hp=100000000 def=0 resist%=0 boss=false; active hathor;',
+      ),
+    );
+    const arc = 7_608_522;
+    assert.deepEqual(effect(tiger, arc, /Ready-Ready/).targetBonus, {
+      benefit: '+10% DMG',
+      reason: 'Commander Tiger Talisman · Boss',
+      remainingUs: 10_000_000,
+    });
+    const other = effects(tiger, tiger.inspectedState(tiger.stateAt(arc)), 0, false, 1);
+    assert.equal(other.active.find((e) => e.label.includes('Ready-Ready')).bonuses, 'Base ATK 15%');
+    assert.ok(other.active.every((e) => !e.targetBonus && !/Boss Damage/i.test(e.label)));
+    assert.equal(
+      other.active.find((e) => e.label.includes('Commander Tiger Talisman')).remainingUs,
+      10_000_000,
+    );
+    assert.ok(at(tiger, arc).active.every((e) => !e.label.includes('Commander Tiger Talisman')));
+    const managedOnly = structuredClone(tiger.report);
+    for (const frame of managedOnly.state_timeline)
+      for (const entry of frame.inspection ?? [])
+        if (entry.effects)
+          entry.effects = entry.effects.filter(
+            (e) => e.condition?.against?.reason !== 'talisman_boss',
+          );
+    const managedArc = effect(
+      createReplay(tiger.request, managedOnly),
+      arc,
+      /Commander Tiger Talisman/,
+    );
+    assert.equal(managedArc.targetBonus.benefit, '+10% DMG');
+    assert.equal(managedArc.remainingUs, 10_000_000);
+    assert.equal(effect(tiger, arc + 10_000_000, /Ready-Ready/).targetBonus, undefined);
+
+    const nova = run(
+      `lacrimosa char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+    lacrimosa add cartridge=devilsbloodcurse count=4;
+    aurelia char lvl=80/80 awakening=0 talent=1 start_cycle=100;`,
+      'active lacrimosa; aurelia swap; wait(3); lacrimosa swap;',
+    );
+    const stain = fromSource(
+      example('kite-marked').replace(
+        'target hp=',
+        'skia add cartridge=devilsbloodcurse count=4; target hp=',
+      ),
+    );
+    for (const [model, slot, reason] of [
+      [nova, 0, 'Nova'],
+      [stain, 1, 'Stain'],
+    ]) {
+      const set = effect(model, 2_000_000, /Devil's Blood/, slot);
+      assert.equal(set.bonuses, 'DMG Bonus 18%');
+      assert.equal(set.targetBonus.benefit, '+18% DMG');
+      assert.equal(set.targetBonus.reason, reason);
+      assert.equal(effect(model, model.horizon, /Devil's Blood/, slot).targetBonus, undefined);
+    }
+
+    const tome = fromSource(
+      example('black-tome')
+        .split('# Mint')[0]
+        .replace(
+          'sakiri char lvl=80/80 awakening=0 talent=1 start_energy=0',
+          'sakiri char lvl=80/80 awakening=0 talent=1 start_energy=120',
+        ) + 'wait_until(21); sakiri swap; sakiri burst; wait(.duration);',
+    );
+    const link = (time) => effect(tome, time, /Youthful Fantasy/).targetBonus;
+    assert.equal(link(21_000_000).remainingUs, 15_300_000);
+    assert.deepEqual(link(24_533_936), link(21_000_000));
+    assert.equal(link(39_833_935).remainingUs, 1);
+    assert.ok(at(tome, 39_833_936).active.every((e) => !e.targetBonus));
+
+    const pactSource =
+      example('jiuyuan-natural-pact')
+        .split('# Existing')[0]
+        .replace('mint char lvl=80/80 awakening=0', 'sakiri char lvl=80/80 awakening=6')
+        .replace('talent=1;', 'talent=1 start_energy=100;')
+        .replaceAll(
+          'resist%=0;',
+          'resist%=0 break_gauge=100 max_break_gauge=100 broken_duration=3;',
+        ) +
+      'jiuyuan add stats ce%=0.25; jiuyuan skill; wait_until(6); jiuyuan burst; wait(.duration);';
+    const earlyPact = fromSource(pactSource.replace('awakening=0', 'awakening=[2,3,4,5]'));
+    const noA5 = fromSource(pactSource.replace('awakening=0', 'awakening=[2,3,4]'));
+    const hit = earlyPact.events.find((e) => e.hit);
+    const first = earlyPact.inspectedState(earlyPact.stateAt(hit.time, hit.index + 1));
+    const opening = (i) =>
+      effects(earlyPact, first, 0, false, i).active.find((e) => /Jiuyuan A5/.test(e.label));
+    assert.equal(opening(0).targetBonus.benefit, '+8% DMG');
+    assert.equal(opening(1), undefined);
+    const forced = fromSource(
+      pactSource
+        .replace('awakening=0', 'awakening=[2,3,4,5]')
+        .replace('wait_until(6)', 'wait_until(2)'),
+    );
+    assert.equal(effect(forced, 2_999_810, /Jiuyuan A5/).targetBonus.remainingUs, 28_366_614);
+    for (const time of [2_999_811, 4_000_000]) {
+      assert.equal(effect(forced, time, /Rose Pact/, 0, true).remainingUs, 25_200_000);
+      assert.equal(effect(forced, time, /Jiuyuan A5/).targetBonus.remainingUs, 25_200_000);
+      assert.equal(effect(forced, time, /Sakiri R6/, 1).targetBonus.remainingUs, 25_200_000);
+    }
+    // Burst consumes Bud while the World clock is paused.
+    for (const time of [11_283_316, 11_383_316, 11_599_441]) {
+      assert.equal(effect(earlyPact, time, /Jiuyuan A5/).targetBonus.remainingUs, 200_000);
+      for (const replay of [earlyPact, noA5]) {
+        assert.equal(effect(replay, time, /Rose Pact/, 0, true).remainingUs, 200_000);
+        assert.equal(effect(replay, time, /Sakiri R6/, 1).targetBonus.remainingUs, 200_000);
+      }
+    }
+    assert.equal(effect(earlyPact, 11_799_440, /Jiuyuan A5/).targetBonus.remainingUs, 1);
+    assert.ok(at(earlyPact, 11_799_441).active.every((e) => !/Jiuyuan A5/.test(e.label)));
+    assert.ok(at(noA5, 11_799_441, 1).active.every((e) => !/Sakiri R6/.test(e.label)));
+    assert.ok(at(noA5, 11_283_316).active.every((e) => !/Jiuyuan A5/.test(e.label)));
+  }
+  checkConditionalWindows();
+
+  // Hotori's replay and a different aim leave two groups of marks with staggered expiry.
+  for (const immune of [1, 0]) {
+    const replay = fromSource(`options duration=50 crit=fixed;
+      hotori char lvl=80/80 awakening=0 talent=1;
+      skia char lvl=80/80 awakening=[3,4] talent=1;
+      ${('target hp=1000000000 def=0 resist%=' + immune + ';\n').repeat(9)}
+      target hp=1000000000 def=0 resist%=0; target hp=1000000000 def=0 resist%=0;
+      active hotori; hotori skill; wait_until(2); skia swap; skia skill[target=t10];
+      wait_until(7); hotori swap; wait_until(26); hotori burst; wait_until(42);
+      skia swap; skia skill[target=t9]; wait(50);`);
+    const bonus = (time, target) =>
+      effects(replay, replay.inspectedState(replay.stateAt(time)), 1, false, target).active.find(
+        (e) => e.targetBonus,
+      )?.targetBonus;
+    const before = bonus(52_183_332, 9);
+    assert.equal(before.benefit, '+4% DMG');
+    assert.equal(before.reason, immune ? 'Fang Thrust · 2 marked' : 'Fang Thrust · 11 marked');
+    assert.equal(bonus(52_183_333, 10), undefined);
+    const after = bonus(52_183_333, 9);
+    assert.equal(after.benefit, immune ? '+8% DMG' : '+4% DMG');
+    assert.equal(after.reason, immune ? 'Fang Thrust · 1 marked' : 'Fang Thrust · 10 marked');
+    assert.deepEqual(bonus(52_183_332, 9), before);
+  }
+  for (const retained of [false, true]) {
+    const replay = run(
+      `linko char lvl=80/80 awakening=0 talent=8 start_cycle=100;
+      zero char lvl=80/80 awakening=0 talent=8;
+      exe char lvl=80/80 awakening=${retained ? '[1,2,3]' : '[2]'} talent=1;`,
+      'active linko; zero swap;',
+    );
+    const rating = (t) => effect(replay, t, /Exe A2 Rating/, 2);
+    assert.equal(rating(10_633_333).bonuses, 'Base ATK 12%');
+    assert.equal(rating(10_633_333).remainingUs, retained ? null : 1);
+    assert.equal(rating(10_633_334).bonuses, retained ? 'Base ATK 12%' : 'Base ATK 10%');
+  }
+
   const chiz = run(
     `chiz char lvl=80/80 awakening=6 talent=8;
     chiz add weapon=fork_mamen refine=5 fons=1000000;
@@ -133,6 +438,71 @@ export function checkReplayEffects(engine) {
   );
   // The only change is Righteous Heart's 20% of 994, with no build rounding term.
   assert.match(panel(adlerSolo, 0), /DEF1,471\.12 \+198\.81,471\.12 \+ 198\.8 = 1,669\.92/);
+
+  const blessing = run(
+    `adler char lvl=80/80 awakening=6 talent=8;
+     sakiri char lvl=80/80 awakening=[] talent=8;
+     mint char lvl=80/80 awakening=[] talent=8;`,
+    'active adler; adler skill; wait(2); sakiri swap; sakiri attack; wait(2); mint swap;',
+  );
+  const [toSakiri, toMint] = blessing.report.trace
+    .filter((e) => e.event_kind === 'switch_actor')
+    .map((e) => e.time_us);
+  assert.match(panel(blessing, toSakiri - 1), /Full DMG Bonus0% \+10%/);
+  assert.match(panel(blessing, toSakiri), /Universal 0% \+ Incantation 10%/);
+  assert.match(panel(blessing, toMint), /Universal 0% \+ Anima 0%/);
+  const shared = effect(blessing, toSakiri, /Adler R6 Blessing/, 1);
+  assert.equal(shared.bonuses, 'Incantation DMG Bonus 10%');
+  const end = toSakiri + shared.remainingUs;
+  assert.equal(effect(blessing, end - 1, /Adler R6 Blessing/, 1).remainingUs, 1);
+  assert.ok(at(blessing, end, 1).active.every((e) => !/Adler R6/.test(e.label)));
+  assert.deepEqual(effect(blessing, toSakiri, /Adler R6 Blessing/, 1), shared);
+
+  const shinku = run(
+    'shinku char lvl=80/80 awakening=6 talent=8;',
+    'active shinku; shinku attack;',
+  );
+  assert.equal(effect(shinku, 0, /Shinku A1/).bonuses, 'DEF ignore 12%');
+  assert.equal(effect(shinku, 0, /Shinku R6/).bonuses, 'CRIT Rate 10% · DEF ignore 15%');
+  assert.match(panel(shinku, 0), /Full DMG Bonus0%/);
+  assert.ok(at(shinku, 0, 0, true).active.every((e) => !/DEF ignore/.test(e.bonuses)));
+
+  const diabolos = run(
+    `lacrimosa char lvl=80/80 awakening=[] talent=1 start_cycle=100;
+     lacrimosa add cartridge=diabolos count=4;
+     blackbird char lvl=80/80 awakening=[] talent=1 start_cycle=100;`,
+    'active lacrimosa; blackbird swap; wait(3); lacrimosa swap; lacrimosa attack;',
+    40,
+  );
+  const refresh = diabolos.report.trace.findLast(
+    (e) => e.event_kind === 'reaction_equipment_window',
+  ).time_us;
+  const ignore = (time) => effect(diabolos, time, /Diabolos/);
+  assert.equal(ignore(0).bonuses, 'Chaos RES ignore 12%');
+  const expiry = diabolos.clocks.absoluteAt(
+    diabolos.clocks.relativeAt(refresh) + ignore(refresh).remainingUs,
+  );
+  assert.equal(ignore(expiry - 1).bonuses, 'Chaos RES ignore 24%');
+  assert.ok(at(diabolos, expiry).state.native.time_us < expiry);
+  assert.equal(ignore(expiry).bonuses, 'Chaos RES ignore 12%');
+  assert.equal(ignore(expiry - 1).remainingUs, 1);
+  assert.ok(at(diabolos, expiry, 1).active.every((e) => !/Diabolos/.test(e.label)));
+
+  const pact = run(
+    'jiuyuan char lvl=80/80 awakening=[1] talent=8;',
+    'active jiuyuan; jiuyuan skill;',
+    35,
+  );
+  assert.match(panel(pact, 2e6), /Rose PactBase ATK 5%While Rose Pact is active/);
+  assert.doesNotMatch(panel(pact, 31e6), /A1 Rose Pact/);
+  const forgotten = run(
+    `haniel char lvl=80/80 awakening=[] talent=8 start_hp%=0.5;
+     haniel add weapon=fork_wuhuakuang refine=1;`,
+    'incoming haniel at=5 damage=1; active haniel; haniel attack;',
+  );
+  assert.match(panel(forgotten, 0), /The ForgottenBase ATK 20%HP ≥ 50%/);
+  assert.match(panel(forgotten, 6e6), /The ForgottenBase DEF 20%HP &lt; 50%/);
+  assert.match(panel(forgotten, 0), /The ForgottenBase ATK 20%HP ≥ 50%/);
 
   const stopped = run(
     'hotori char lvl=80/80 awakening=[2,6] talent=8;',
@@ -314,6 +684,11 @@ export function checkReplayEffects(engine) {
     /Owner only, against this target; A5 active with one owned Warrant/,
   );
   assert.equal(at(chaos, normal.time_us).state.native.inspection[0].damage_bonus, '0/1');
+  assert.deepEqual(effect(chaos, normal.time_us, /Chaos Warrant/).targetBonus, {
+    benefit: '+50% DMG · 20% DEF ignore',
+    reason: 'A5 · Single Warrant',
+    remainingUs: warrant.remainingUs,
+  });
   const twoMarks = run(
     `chaos char lvl=80/80 awakening=[2,5] talent=8;
     target hp=1000000000 def=1080 resist%=0.2 boss=true;`,
@@ -321,11 +696,41 @@ export function checkReplayEffects(engine) {
   );
   const twoNormal = twoMarks.report.hit_receipts.find((hit) => hit.command_index === 1);
   assert.ok(twoNormal);
+  assert.match(panel(twoMarks, twoNormal.time_us), /Active effectsvs Target 1Target 2/);
   for (const slot of [0, 1]) {
     const marked = effect(twoMarks, twoNormal.time_us, /Chaos Warrant/, slot, true);
     assert.match(marked.bonuses, /DMG Bonus 30% · DEF ignore 20%/);
     assert.doesNotMatch(marked.bonuses, /A5 active/);
+    const state = twoMarks.inspectedState(twoMarks.stateAt(twoNormal.time_us));
+    const owner = effects(twoMarks, state, 0, false, slot);
+    assert.deepEqual(owner.active.find((e) => e.targetBonus)?.targetBonus, {
+      benefit: '+30% DMG · 20% DEF ignore',
+      reason: 'Marked target',
+      remainingUs: marked.remainingUs,
+    });
   }
+
+  // A4 transfers the first target's Warrant to the third. The second mark
+  // expires in an idle gap, activating A5 only for the remaining mark.
+  const transferred = fromSource(`options duration=30 crit=fixed;
+    chaos char lvl=80/80 awakening=[2,4,5] talent=8;
+    target hp=6000 def=0 resist%=0;
+    target hp=1000000000 def=0 resist%=0;
+    target hp=1000000000 def=0 resist%=0;
+    active chaos; chaos skill; wait(4); chaos attack:5; wait(.duration);`);
+  function thirdTarget(time) {
+    const state = transferred.inspectedState(transferred.stateAt(time));
+    return effects(transferred, state, 0, false, 2).active.find((e) => e.targetBonus)?.targetBonus;
+  }
+  const before = thirdTarget(15_283_732);
+  assert.equal(before.benefit, '+30% DMG · 20% DEF ignore');
+  assert.equal(thirdTarget(15_283_733).benefit, '+50% DMG · 20% DEF ignore');
+  assert.match(
+    effect(transferred, 15_283_733, /Chaos Warrant/, 2, true).bonuses,
+    /DMG Bonus 50%.*A5 active/,
+  );
+  assert.equal(thirdTarget(21_348_106), undefined);
+  assert.deepEqual(thirdTarget(15_283_732), before);
 
   const zankou = run(
     `zankou char lvl=80/80 awakening=[] talent=8;

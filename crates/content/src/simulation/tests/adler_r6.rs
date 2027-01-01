@@ -231,48 +231,52 @@ fn adler_r6_applies_to_sakiri_after_adler_switches_out() {
                 hit_delay_us: 100,
             },
         ];
-        run_game_scenario(&req, &ExecutionLimits::default()).unwrap()
-    };
-
-    {
-        let baseline = run(0);
-        let protected = run(6);
-        assert_eq!(baseline["execution_completed"], true);
-        assert_eq!(protected["execution_completed"], true);
-        let baseline_hit =
-            baseline["hit_receipts"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|hit| {
-                    hit["actor_index"] == 1
-                        && crate::simulation::tests::support::hit_metadata(&baseline, hit)["action"]
-                            ["ability_id"]
-                            == "GA_Sagiri_Melee"
-                })
-                .unwrap();
-        let protected_hit = protected["hit_receipts"]
-            .as_array()
-            .unwrap()
+        let report = support::run_report(&req);
+        assert!(report.success && report.execution_completed);
+        let mut observed = false;
+        for entry in report
+            .state_timeline
             .iter()
-            .find(|hit| hit["actor_index"] == 1 && crate::simulation::tests::support::hit_metadata(&protected, hit)["action"]["ability_id"] == "GA_Sagiri_Melee")
+            .flat_map(|frame| &frame.inspection)
+        {
+            for effect in entry.effects.iter().filter(|e| e.id == "adler.r6_blessing") {
+                observed = true;
+                assert_eq!(entry.slot, 0);
+                assert_eq!(
+                    effect.recipient,
+                    ntesim_core::buffs::dispatch::BuffRecipient::TeamAll
+                );
+                assert_eq!(
+                    effect.clock_basis,
+                    ntesim_core::kernel::timing::ClockDomain::World
+                );
+                assert_eq!(
+                    effect.modifiers["damage_bonus:ECharacterElementType::CHARACTER_ELEMENT_TYPE_INCANTATION"],
+                    ExactFraction::new(1, 10).unwrap()
+                );
+            }
+        }
+        assert_eq!(observed, awakening == 6);
+        let hit = report
+            .hit_receipts
+            .iter()
+            .find(|hit| {
+                hit.actor_index == 1
+                    && report.hit_metadata(hit).unwrap().action.ability_id == "GA_Sagiri_Melee"
+            })
             .unwrap();
-        let protected_packet = &support::hit_metadata(&protected, protected_hit)["packet"];
         assert_eq!(
-            protected_packet["element"], "incantation",
-            "Sakiri packet metadata: {}",
-            protected_packet
+            report.hit_metadata(hit).unwrap().packet.element,
+            Some(crate::simulation::metadata::DamageElement::Incantation)
         );
-        assert_eq!(protected_hit["actor_index"], baseline_hit["actor_index"]);
-        let baseline_damage: crate::simulation::ExactFraction =
-            serde_json::from_value(baseline_hit["non_crit_damage"].clone()).unwrap();
-        let protected_damage: crate::simulation::ExactFraction =
-            serde_json::from_value(protected_hit["non_crit_damage"].clone()).unwrap();
-        assert_eq!(
-            protected_damage.numerator * 15 * baseline_damage.denominator,
-            baseline_damage.numerator * 16 * protected_damage.denominator
-        );
-    }
+        hit.non_crit_damage
+    };
+    let baseline = run(0);
+    let protected = run(6);
+    assert_eq!(
+        protected.numerator * 15 * baseline.denominator,
+        baseline.numerator * 16 * protected.denominator
+    );
 }
 
 #[test]

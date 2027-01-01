@@ -62,6 +62,32 @@ export interface ActorStateDelta {
   fractional_resources?: Record<string, unknown>;
 }
 
+export const targetReasons = [
+  'rose_pact',
+  'nova',
+  'talisman_boss',
+  'linked',
+  'remora',
+  'stain',
+  'broken',
+  'boss',
+  'non_boss',
+  'below_half_hp',
+  'at_least_half_hp',
+  'at_most_forty_percent_hp',
+] as const;
+export type TargetReason =
+  | (typeof targetReasons)[number]
+  | { fang_thrust: { marked: number; single_damage_bonus: ExactFraction } }
+  | { debuff: number };
+export interface TargetCondition {
+  against: { target_index: number; reason: TargetReason };
+}
+
+export interface WarrantTransition {
+  warrant_single_after: { at_us: number; damage_bonus: ExactFraction };
+}
+
 /** Read-only attribution; modifier values are already stack totals. */
 export interface EffectObservation {
   id: string;
@@ -70,7 +96,13 @@ export interface EffectObservation {
   clock_basis: import('./clocks').ClockDomain;
   expires_at_us: number | null;
   buff_instance_id: number | null;
-  condition: 'warrant_owner' | 'warrant_single' | 'bit_game_front' | null;
+  condition:
+    | 'warrant_owner'
+    | 'warrant_single'
+    | 'bit_game_front'
+    | TargetCondition
+    | WarrantTransition
+    | null;
 }
 
 export interface CombatInspection {

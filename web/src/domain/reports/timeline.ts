@@ -1,4 +1,4 @@
-import type { StateFrame } from '../contracts/timeline';
+import type { EffectObservation, StateFrame } from '../contracts/timeline';
 import type { ScenarioReport } from '../contracts/report';
 import { assertIdleGapReconciliation, projectIdleDeadlines } from './timeline-idle';
 import { sameObservation } from './identity';
@@ -14,6 +14,7 @@ import {
   validateBalance,
   validateBuffCatalog,
   validateBuffRef,
+  validateEffectLinks,
   validateInspectionCounters,
   validateInspectionEffects,
   validateTargetStats,
@@ -122,6 +123,7 @@ export function validateStateTimeline(
     branchIndex = 0,
     ends = [0, 0, 0] as [number, number, number];
   const lastIdx = frames.length - 1;
+  const links = new Map<number, EffectObservation[]>();
 
   for (let idx = 0; idx < frames.length; idx++) {
     const frame = frames[idx];
@@ -141,7 +143,11 @@ export function validateStateTimeline(
       for (const value of [entry.atk, entry.crit_rate, entry.crit_damage_bonus, entry.damage_bonus])
         exactFraction(value);
       if (entry.counters !== undefined) validateInspectionCounters(entry.counters);
-      if (entry.effects !== undefined) validateInspectionEffects(entry.effects, nActors, nTargets);
+      if (entry.effects !== undefined)
+        validateInspectionEffects(entry.effects, nActors, report.final_target_states);
+      const linked = entry.effects?.filter((e) => e.buff_instance_id !== null);
+      if (linked?.length) links.set(entry.slot, linked);
+      else links.delete(entry.slot);
       if (entry.weapon_element_bonus !== undefined) exactFraction(entry.weapon_element_bonus);
       if (entry.charge_efficiency !== undefined) exactFraction(entry.charge_efficiency);
       if (entry.defense !== null) exactFraction(entry.defense);
@@ -237,6 +243,10 @@ export function validateStateTimeline(
       if (frame.stamina !== undefined && frame.stamina !== null)
         foldedStamina = structuredClone(frame.stamina);
       lastNonFinalTimeUs = frame.time_us;
+    }
+    if (inspections.length || frame.buff_diff || idx === lastIdx) {
+      const buffs = idx === lastIdx ? report.final_buff_state.instances : foldedBuffs;
+      for (const [slot, effects] of links) validateEffectLinks(slot, effects, buffs, catalog);
     }
     for (let h = ends[0]; h < frame.hits_end; h++)
       if (report.hit_receipts[h].time_us !== frame.time_us)

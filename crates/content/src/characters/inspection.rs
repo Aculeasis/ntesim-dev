@@ -4,6 +4,26 @@ use crate::runtime_api::{HitModifiers, inspection::EffectInspection};
 use crate::simulation::ExactFraction;
 use ntesim_core::{buffs::dispatch::BuffRecipient::SelfActor, kernel::timing::ClockDomain};
 
+/// A pending removal can precede the managed expiry. Share that deadline with
+/// every observer of the status, including other characters counting debuffs.
+pub(crate) fn status_deadline(
+    ctx: &EffectInspection<'_>,
+    index: usize,
+    status: &ntesim_core::buffs::dispatch::ActiveBuffInstance,
+) -> Result<Option<(ClockDomain, u64)>, String> {
+    let deadline = crate::runtime_api::inspection::buff_deadline(status);
+    if status.id == super::jiuyuan::pact::STATUS
+        && let RuntimeState::Jiuyuan(state) = &ctx.state.actors[status.owner_actor].character
+        && let Some(pact) = state.pacts.get(&index)
+    {
+        let close = ctx.clock_deadline(ClockDomain::World, pact.projected_close_us()?)?;
+        if deadline.is_none_or(|(_, end)| close.1 < end) {
+            return Ok(Some(close));
+        }
+    }
+    Ok(deadline)
+}
+
 pub(crate) fn observe(ctx: &mut EffectInspection<'_>) -> Result<(), String> {
     let owner = || {
         ctx.state.inspection_modifiers(
@@ -19,6 +39,7 @@ pub(crate) fn observe(ctx: &mut EffectInspection<'_>) -> Result<(), String> {
     };
     let crit_rate = || crate::registry::crit_rate_bonus(&ctx.critical());
     match &ctx.actor.character {
+        RuntimeState::Adler(_) => super::adler::skill::observe_effects(ctx),
         RuntimeState::Chiz(state) if state.hoarding_active => ctx.add(
             "chiz.b4_hoarding",
             SelfActor,
@@ -32,9 +53,7 @@ pub(crate) fn observe(ctx: &mut EffectInspection<'_>) -> Result<(), String> {
                 &[("charge_efficiency", charge_bonus()?)],
                 None,
             )?;
-            let atk =
-                super::exe::atk_percent(ctx.actor, ctx.config, ctx.state.mode_clock.relative_us())?;
-            ctx.add("exe.a2_rating", SelfActor, &[("atk_percent", atk)], None)?;
+            state.observe_rating(ctx)?;
             ctx.add(
                 "exe.burst_overclock",
                 SelfActor,
@@ -42,17 +61,42 @@ pub(crate) fn observe(ctx: &mut EffectInspection<'_>) -> Result<(), String> {
                 None,
             )
         }
-        RuntimeState::Jiuyuan(_) => ctx.add(
-            "jiuyuan.a1_rose_pact",
+        RuntimeState::Jiuyuan(_) => {
+            ctx.add(
+                "jiuyuan.a1_rose_pact",
+                SelfActor,
+                &[("atk_percent", owner()?.atk_percent)],
+                None,
+            )?;
+            super::jiuyuan::awakenings::observe_effects(ctx)
+        }
+        RuntimeState::Sakiri(_) => super::sakiri::awakenings::observe_effects(ctx),
+        RuntimeState::Skia(_) => super::skia::awakenings::observe_effects(ctx),
+        RuntimeState::Daffodil(state) => {
+            ctx.add(
+                "daffodil.insight_eyes",
+                SelfActor,
+                &[("damage_bonus", owner()?.damage_bonus)],
+                Some((ClockDomain::World, state.insight_until_us)),
+            )?;
+            ctx.add(
+                "daffodil.a6",
+                SelfActor,
+                &[(
+                    "defense_ignore",
+                    super::daffodil::awakenings::passive_defense_ignore(ctx.config),
+                )],
+                None,
+            )
+        }
+        RuntimeState::Lacrimosa(_) => ctx.add(
+            "lacrimosa.r6",
             SelfActor,
-            &[("atk_percent", owner()?.atk_percent)],
+            &[(
+                "defense_ignore",
+                super::lacrimosa::awakenings::passive_defense_ignore(ctx.config),
+            )],
             None,
-        ),
-        RuntimeState::Daffodil(state) => ctx.add(
-            "daffodil.insight_eyes",
-            SelfActor,
-            &[("damage_bonus", owner()?.damage_bonus)],
-            Some((ClockDomain::World, state.insight_until_us)),
         ),
         RuntimeState::Iroi(_) => ctx.add(
             "iroi.r6_regression",
@@ -77,12 +121,17 @@ pub(crate) fn observe(ctx: &mut EffectInspection<'_>) -> Result<(), String> {
             &[("crit_rate_bonus", crit_rate()?)],
             None,
         ),
-        RuntimeState::Shinku(_) => ctx.add(
-            "shinku.r6",
-            SelfActor,
-            &[("crit_rate_bonus", crit_rate()?)],
-            None,
-        ),
+        RuntimeState::Shinku(_) => {
+            let (a1, r6) = super::shinku::awakenings::defense_ignore_parts(ctx.config);
+            let rate = crit_rate()?;
+            ctx.add("shinku.a1", SelfActor, &[("defense_ignore", a1)], None)?;
+            ctx.add(
+                "shinku.r6",
+                SelfActor,
+                &[("crit_rate_bonus", rate), ("defense_ignore", r6)],
+                None,
+            )
+        }
         RuntimeState::Nanally(_) => super::nanally::awakenings::observe_effects(ctx),
         RuntimeState::Aurelia(_) => super::aurelia::awakenings::observe_effects(ctx),
         RuntimeState::Baicang(_) => super::baicang::awakenings::observe_effects(ctx),

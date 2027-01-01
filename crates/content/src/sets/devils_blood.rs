@@ -36,6 +36,35 @@ pub(crate) fn damage_bonus(
     Ok(modifiers)
 }
 
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+    bonus: crate::formula::Ratio,
+) -> Result<(), String> {
+    use crate::simulation::GameTargetReason;
+    for (index, target) in ctx.state.targets.iter().enumerate() {
+        if target.hp_current == 0 {
+            continue;
+        }
+        if let Some((reason, deadline)) = ctx.reaction_window(
+            index,
+            [
+                (REACTION_TAGS[0], GameTargetReason::Nova),
+                (REACTION_TAGS[1], GameTargetReason::Stain),
+            ],
+        ) {
+            ctx.against(
+                "devils_blood_curse.4_piece",
+                index,
+                reason,
+                ("damage_bonus", ExactFraction::from_ratio(bonus)?),
+                deadline,
+                None,
+            )?;
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn validate_config(
     proc: &GearProcConfig,
     ctx: &crate::gear::validation::ConfigContext<'_>,

@@ -8,6 +8,10 @@ pub(crate) fn on_cast(_ctx: &mut CastContext<'_>) -> Result<(), String> {
     Ok(())
 }
 
+pub(crate) fn below_half(target: &crate::simulation::state::TargetRuntime) -> bool {
+    u128::from(target.hp_current) * 2 < u128::from(target.hp_max)
+}
+
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     mut modifiers: HitModifiers,
@@ -20,7 +24,7 @@ pub(crate) fn damage_bonus(
         else {
             continue;
         };
-        let bonus = if u128::from(ctx.target.hp_current) * 2 < u128::from(ctx.target.hp_max) {
+        let bonus = if below_half(ctx.target) {
             *low_hp_damage_bonus
         } else {
             *damage_bonus

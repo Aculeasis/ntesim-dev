@@ -148,21 +148,25 @@ pub(crate) fn crit_rate_bonus(
 
 /// per 1076AwakenEffect.json / DT_ShinkuEffectFigure.json Shinku_DefIgnore_L1 = 0.12 and Shinku_DefIgnore_L6Extra = 0.15.
 pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFraction, String> {
-    if ctx.config.character_id != "character:1076" {
-        return ExactFraction::new(0, 1);
-    }
+    let (a1, r6) = defense_ignore_parts(ctx.config);
+    a1.add(r6)
+}
 
-    let effect_bonus = if ctx.config.awakening.has_effect(1) {
-        PARAMETERS.a1_defense_ignore
-    } else {
-        ExactFraction::new(0, 1)?
-    };
-    let resonance_bonus = if ctx.config.awakening.has_resonance_6() {
-        PARAMETERS.resonance_defense_ignore
-    } else {
-        ExactFraction::new(0, 1)?
-    };
-    effect_bonus.add(resonance_bonus)
+pub(crate) fn defense_ignore_parts(
+    config: &crate::simulation::GameActorConfig,
+) -> (ExactFraction, ExactFraction) {
+    if config.character_id != super::CHARACTER_ID {
+        return Default::default();
+    }
+    let a1 = config
+        .awakening
+        .has_effect(1)
+        .then_some(PARAMETERS.a1_defense_ignore);
+    let r6 = config
+        .awakening
+        .has_resonance_6()
+        .then_some(PARAMETERS.resonance_defense_ignore);
+    (a1.unwrap_or_default(), r6.unwrap_or_default())
 }
 
 impl crate::characters::OwnerState for State {

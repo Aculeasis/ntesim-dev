@@ -428,30 +428,53 @@ pub(crate) fn shield_break_overflow_effect(
         .then_some("adler.blessing_shield_overflow")
 }
 
+const R6_INCANTATION_BONUS: ExactFraction = ExactFraction {
+    numerator: 1,
+    denominator: 10,
+};
+
+fn r6_blessing_until(ctx: &crate::runtime_api::RecipientContext<'_>) -> Option<u64> {
+    if !ctx.source_config.awakening.has_resonance_6() || ctx.source_actor.hp == 0 {
+        return None;
+    }
+    let shield_id = blessing_shield_id(ctx.source_index);
+    ctx.team_actors
+        .iter()
+        .filter(|recipient| recipient.hp > 0)
+        .flat_map(|recipient| &recipient.shields)
+        .find(|shield| {
+            shield.id == shield_id && shield.remaining_hp > 0 && shield.expires_at_us > ctx.time_us
+        })
+        .map(|shield| shield.expires_at_us)
+}
+
 pub(crate) fn recipient_modifiers(
     ctx: &crate::runtime_api::RecipientContext<'_>,
     value: &mut crate::runtime_api::HitModifiers,
 ) -> Result<(), String> {
-    if ctx.source_config.awakening.has_resonance_6()
-        && ctx.source_actor.hp > 0
-        && ctx.packet.is_some_and(|p| {
-            p.element == Some(crate::simulation::metadata::DamageElement::Incantation)
-        })
+    if ctx
+        .packet
+        .is_some_and(|p| p.element == Some(crate::simulation::metadata::DamageElement::Incantation))
+        && r6_blessing_until(ctx).is_some()
     {
-        let shield_id = blessing_shield_id(ctx.source_index);
-        let shield_active = ctx.team_actors.iter().any(|recipient| {
-            recipient.hp > 0
-                && recipient.shields.iter().any(|shield| {
-                    shield.id == shield_id
-                        && shield.remaining_hp > 0
-                        && shield.expires_at_us > ctx.time_us
-                })
-        });
-        if shield_active {
-            value.damage_bonus = value
-                .damage_bonus
-                .add(crate::simulation::ExactFraction::new(1, 10)?)?;
-        }
+        value.damage_bonus = value.damage_bonus.add(R6_INCANTATION_BONUS)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    if let Some(until) = r6_blessing_until(&ctx.recipient_context()) {
+        ctx.add(
+            "adler.r6_blessing",
+            ntesim_core::buffs::dispatch::BuffRecipient::TeamAll,
+            &[(
+                "damage_bonus:ECharacterElementType::CHARACTER_ELEMENT_TYPE_INCANTATION",
+                R6_INCANTATION_BONUS,
+            )],
+            Some((ntesim_core::kernel::timing::ClockDomain::World, until)),
+        )?;
     }
     Ok(())
 }
@@ -463,32 +486,25 @@ pub(crate) fn r6_incantation_bonus_active(
     now_us: u64,
     packet: &crate::simulation::metadata::PacketMetadata,
 ) -> bool {
-    if packet.element != Some(crate::simulation::metadata::DamageElement::Incantation) {
-        return false;
-    }
-    for (granter_index, granter) in request.actors.iter().enumerate() {
-        if granter.character_id != "character:1033"
-            || !granter.awakening.has_resonance_6()
-            || state
-                .actors
-                .get(granter_index)
-                .is_none_or(|actor| actor.hp == 0)
-        {
-            continue;
-        }
-        let shield_id = blessing_shield_id(granter_index);
-        if state.actors.iter().any(|recipient| {
-            recipient.hp > 0
-                && recipient.shields.iter().any(|shield| {
-                    shield.id == shield_id
-                        && shield.remaining_hp > 0
-                        && shield.expires_at_us > now_us
-                })
-        }) {
-            return true;
+    let mut value = crate::runtime_api::HitModifiers::new(ExactFraction::default()).unwrap();
+    for (source_index, source_config) in request.actors.iter().enumerate() {
+        if source_config.character_id == "character:1033" {
+            recipient_modifiers(
+                &crate::runtime_api::RecipientContext {
+                    source_index,
+                    source_config,
+                    source_actor: &state.actors[source_index],
+                    team_actors: &state.actors,
+                    time_us: now_us,
+                    target_count: state.living_target_count(),
+                    packet: Some(packet),
+                },
+                &mut value,
+            )
+            .unwrap();
         }
     }
-    false
+    !value.damage_bonus.is_zero()
 }
 
 pub(crate) fn a4_overflow_cap(

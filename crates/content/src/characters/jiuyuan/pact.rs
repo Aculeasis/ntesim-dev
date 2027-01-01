@@ -7,7 +7,9 @@ use crate::simulation::events::{GameEventData, ScheduledGameEvent};
 use crate::simulation::metadata::ActionPacketMetadata;
 use ntesim_core::execution::CausalPriority;
 
-pub(crate) const NATURAL_DURATION_US: u64 = 30_000_000;
+const SEED_US: u64 = 5_000_000;
+const BUD_US: u64 = super::parameters::PARAMETERS.pact_duration_us;
+pub(crate) const NATURAL_DURATION_US: u64 = SEED_US + BUD_US;
 pub(crate) const STATUS: &str = "jiuyuan.rose_pact";
 const PERIOD_US: u64 = 1_000_000;
 const CLOSING_US: u64 = 200_000;
@@ -38,7 +40,7 @@ pub(crate) struct Application {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PactPhase {
     Seed,
-    Bud,
+    Bud { final_tick_delay_us: u64 },
     Closing { closes_at_us: u64 },
 }
 
@@ -52,6 +54,70 @@ pub(crate) struct Pact {
     pub(crate) accumulated_hp_loss: u64,
     companion_hp_loss: Option<Vec<u64>>,
     pub(crate) application: Application,
+}
+
+impl Pact {
+    /// Project the next natural removal without changing the combat clock.
+    pub(crate) fn projected_close_us(&self) -> Result<u64, String> {
+        let last_tick = match self.phase {
+            PactPhase::Seed => self.matures_us.checked_add(BUD_US),
+            PactPhase::Bud {
+                final_tick_delay_us,
+            } => self.deadline_us.checked_add(final_tick_delay_us),
+            PactPhase::Closing { closes_at_us } => return Ok(closes_at_us),
+        };
+        last_tick
+            .and_then(|time| time.checked_add(CLOSING_US))
+            .ok_or_else(|| "Pact deadline overflow".into())
+    }
+
+    fn advance_seed(&mut self, now: u64) -> Result<(), String> {
+        self.matures_us = self.matures_us.saturating_sub(2_000_000);
+        if self.matures_us <= now {
+            // Powered shots preserve the Seed cadence. If the Bud starts between
+            // ticks, its settlement waits for the first tick at or after expiry.
+            self.deadline_us = now.checked_add(BUD_US).ok_or("deadline overflow")?;
+            let offset = (self.deadline_us - self.planted_us) % PERIOD_US;
+            self.phase = PactPhase::Bud {
+                final_tick_delay_us: (PERIOD_US - offset) % PERIOD_US,
+            };
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn jiuyuan_pact_powered_growth_preserves_tick_alignment() {
+    let request = crate::dsl::compiler::compile_scenario(
+        include_str!("../../../../../examples/jiuyuan-natural-pact-cycles.nte"),
+        Default::default(),
+    )
+    .unwrap()
+    .request;
+    let packet = |id| project(&request, &request.actors[0], None, id, 0).unwrap();
+    let mut pact = Pact {
+        generation: 1,
+        planted_us: 0,
+        matures_us: SEED_US,
+        deadline_us: NATURAL_DURATION_US,
+        phase: PactPhase::Seed,
+        accumulated_hp_loss: 0,
+        companion_hp_loss: None,
+        application: Application {
+            actor_index: 0,
+            command_index: 0,
+            target_index: 0,
+            seed: packet(SEED),
+            end: packet(END),
+            bud_boom: packet(BOOM),
+        },
+    };
+    assert_eq!(pact.projected_close_us().unwrap(), 30_200_000);
+    pact.advance_seed(1_000_000).unwrap();
+    assert_eq!(pact.projected_close_us().unwrap(), 28_200_000);
+    pact.advance_seed(1_250_000).unwrap();
+    assert_eq!(pact.deadline_us, 26_250_000);
+    assert_eq!(pact.projected_close_us().unwrap(), 27_200_000);
 }
 
 pub(crate) fn on_cast(ctx: &mut CastContext<'_>) -> Result<(), String> {
@@ -260,7 +326,7 @@ pub(crate) fn apply(ctx: &mut CallbackContext<'_>, application: Application) -> 
         Pact {
             generation,
             planted_us: now,
-            matures_us: now.checked_add(5_000_000).ok_or("Pact matures overflow")?,
+            matures_us: now.checked_add(SEED_US).ok_or("Pact matures overflow")?,
             deadline_us: now
                 .checked_add(NATURAL_DURATION_US)
                 .ok_or("Pact deadline overflow")?,
@@ -340,10 +406,10 @@ pub(crate) fn tick(
                 .get_mut(&target_index)
                 .unwrap();
             if now >= matures {
-                pact.phase = PactPhase::Bud;
-                pact.deadline_us = now
-                    .checked_add(25_000_000)
-                    .ok_or("Pact deadline overflow")?;
+                pact.phase = PactPhase::Bud {
+                    final_tick_delay_us: 0,
+                };
+                pact.deadline_us = now.checked_add(BUD_US).ok_or("Pact deadline overflow")?;
             }
             schedule_tick(
                 ctx,
@@ -354,7 +420,7 @@ pub(crate) fn tick(
                     .ok_or("Pact next tick overflow")?,
             )?;
         }
-        PactPhase::Bud => {
+        PactPhase::Bud { .. } => {
             emit(ctx, &app, &seed_packet)?;
             if now >= deadline {
                 emit(ctx, &app, &end_packet)?;
@@ -396,7 +462,7 @@ pub(crate) fn consume_bud(
     let Some(pact) = pacts.get_mut(&target_index) else {
         return Ok(());
     };
-    if pact.phase != PactPhase::Bud
+    if !matches!(pact.phase, PactPhase::Bud { .. })
         || actor.hp == 0
         || ctx.state.targets[target_index].hp_current == 0
     {
@@ -567,7 +633,7 @@ pub(crate) fn force_grow(
     targets: &[usize],
 ) -> Result<(), String> {
     let now = ctx.state.current_time_us;
-    let deadline = now.checked_add(25_000_000).ok_or("force grow overflow")?;
+    let deadline = now.checked_add(BUD_US).ok_or("force grow overflow")?;
     let next_tick = now
         .checked_add(PERIOD_US)
         .ok_or("force grow tick overflow")?;
@@ -578,7 +644,9 @@ pub(crate) fn force_grow(
             && targets.contains(&target_index)
             && ctx.state.targets[target_index].hp_current > 0
         {
-            pact.phase = PactPhase::Bud;
+            pact.phase = PactPhase::Bud {
+                final_tick_delay_us: 0,
+            };
             pact.deadline_us = deadline;
             converted.push((target_index, pact.planted_us));
         }
@@ -619,16 +687,10 @@ pub(crate) fn on_branch_power_hit(
     let pacts = &mut actor.character.jiuyuan_mut()?.pacts;
     if let Some(pact) = pacts.get_mut(&target_index) {
         match pact.phase {
-            PactPhase::Bud => {
+            PactPhase::Bud { .. } => {
                 consume_bud(ctx, actor_index, target_index, command_index, false)?;
             }
-            PactPhase::Seed => {
-                pact.matures_us = pact.matures_us.saturating_sub(2_000_000);
-                if pact.matures_us <= now {
-                    pact.phase = PactPhase::Bud;
-                    pact.deadline_us = now.checked_add(25_000_000).ok_or("deadline overflow")?;
-                }
-            }
+            PactPhase::Seed => pact.advance_seed(now)?,
             PactPhase::Closing { .. } => {}
         }
     }

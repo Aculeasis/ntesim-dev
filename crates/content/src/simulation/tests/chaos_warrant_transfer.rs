@@ -65,6 +65,34 @@ fn chaos_a4_transfers_before_later_aoe_recipient_and_uses_fresh_lifetime() {
 }
 
 #[test]
+fn chaos_a5_projects_the_surviving_mark_after_transfer_between_events() {
+    let mut req = request(4);
+    req.actors[0].awakening = ntesim_data::AwakeningSelection::selected([4, 5]).unwrap();
+    req.targets[0].hp_current = 500;
+    req.relative_duration_us = 15_290_000;
+    let report = super::support::run_report(&req);
+    let mut observed = report
+        .state_timeline
+        .iter()
+        .flat_map(|frame| &frame.inspection)
+        .flat_map(|entry| &entry.effects)
+        .filter(|e| e.id == "chaos.warrant" && e.recipient.matches_target_index(2));
+    let transferred = observed.next().unwrap();
+    let remaining = observed.next_back().unwrap();
+    assert_eq!(
+        remaining.condition,
+        Some(GameEffectCondition::WarrantSingle)
+    );
+    assert_eq!(
+        transferred.condition,
+        Some(GameEffectCondition::WarrantSingleAfter {
+            at_us: 15_283_733,
+            damage_bonus: remaining.modifiers["damage_bonus"],
+        })
+    );
+}
+
+#[test]
 fn chaos_a4_excludes_dead_and_marked_candidates_and_does_not_refresh_sole_existing_mark() {
     let mut req = request(4);
     req.targets[0].hp_current = 500;

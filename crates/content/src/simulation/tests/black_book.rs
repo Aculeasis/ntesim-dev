@@ -435,6 +435,31 @@ fn black_book_break_damage_callback_delivers_chaos_atk_packet() {
         Some(0)
     );
 
+    // The Arc link is inspectable even when the passive is absent.
+    let mut effects = Vec::new();
+    crate::runtime_api::inspection::EffectInspection::update(
+        ctx.state,
+        &req,
+        0,
+        None,
+        &mut effects,
+    )
+    .unwrap();
+    let link = effects
+        .iter()
+        .find(|e| {
+            e.condition
+                == Some(crate::simulation::GameEffectCondition::Against {
+                    target_index: 0,
+                    reason: crate::simulation::GameTargetReason::Linked,
+                })
+        })
+        .unwrap();
+    assert_eq!(
+        link.modifiers["damage_bonus:CHAOS"],
+        crate::simulation::ExactFraction::new(1, 5).unwrap()
+    );
+
     // When designated enemy takes Break damage, callback emits Chaos ATK packet
     crate::gear::on_target_break_damage(&mut ctx, 0).unwrap();
     assert_eq!(ctx.queue.len(), 2); // 1 designate tick + 1 hit delivery

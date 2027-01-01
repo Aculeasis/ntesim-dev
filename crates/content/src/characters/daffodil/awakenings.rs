@@ -76,10 +76,14 @@ pub(crate) fn damage_bonus(
 
 /// per 1054AwakenEffect.json / DT_DaffodillEffectFigure.json Daffodill_DefIgnoreLv6 = 0.15.
 pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFraction, String> {
-    if ctx.config.character_id == "character:1054" && ctx.config.awakening.has_effect(6) {
-        Ok(PARAMETERS.defense_ignore)
+    Ok(passive_defense_ignore(ctx.config))
+}
+
+pub(crate) fn passive_defense_ignore(config: &crate::simulation::GameActorConfig) -> ExactFraction {
+    if config.character_id == "character:1054" && config.awakening.has_effect(6) {
+        PARAMETERS.defense_ignore
     } else {
-        ExactFraction::new(0, 1)
+        ExactFraction::default()
     }
 }
 

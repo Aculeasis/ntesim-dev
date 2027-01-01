@@ -799,3 +799,25 @@ Team list SHALL offer one continuing single-actor script per playable character 
 #### Scenario: Resume teams
 - **WHEN** returning to Teams
 - **THEN** restore team search, roster selections and scroll position without applying solo search
+
+### Requirement: Personal bonuses in Combat state
+
+For a character with [personal target bonuses](../combat-execution/spec.md#requirement-personal-damage-bonuses-against-a-target), Studio SHALL display applicable bonuses in Active effects with their source, qualifying condition, damage channel and countdown when timed. With multiple living targets the user SHALL be able to change the comparison target independently of the pinned row. Full DMG Bonus and target stats SHALL retain their existing scope.
+
+#### Scenario: Compare two targets
+- **WHEN** Skia has two marked targets and her weapon grants extra Lakshana damage against only the first
+- **THEN** switching the comparison to the second retains Skia A3 and removes only the conditional weapon line
+- **AND** the base weapon benefit and its own timer remain visible once
+
+#### Scenario: Lose a comparison target
+- **WHEN** a target dies during playback
+- **THEN** the picker lists living targets in green with their original numbers and retains the selected target if alive, otherwise using the first survivor
+- **AND** with one survivor, show its bonuses without the picker or comparison label
+- **AND** with no survivors, hide both controls and all personal target bonuses
+- **AND** rewinding restores the user's selection when that target is alive again
+
+#### Scenario: Follow playback
+- **WHEN** the user pins another character, examines a target, steps through events or seeks backwards
+- **THEN** the selected comparison target is retained within the sample, and only the inspected character's applicable bonuses appear
+- **AND** each timed line disappears at its own deadline even between frames
+- **AND** target rows retain their existing effects without listing personal attack bonuses

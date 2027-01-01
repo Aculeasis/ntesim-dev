@@ -154,6 +154,50 @@
   color: #ffcf80;
   font-variant-numeric: tabular-nums;
 }
+.state-effects-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 6px;
+}
+.replay-inspector .state-effects-heading h3 {
+  margin: 0;
+}
+.state-effects-heading label {
+  font-size: 12px;
+  color: var(--muted);
+  gap: 5px;
+}
+.state-effects-heading select {
+  background: var(--surface-2);
+  padding: 3px 4px;
+  cursor: pointer;
+}
+.state-effects-heading select,
+.state-effects-heading option {
+  color: #7ce6b6;
+}
+.state-effect-source {
+  margin-top: 7px;
+}
+.state-effect-source .state-effect {
+  margin-top: 0;
+  flex-wrap: nowrap;
+  align-items: baseline;
+}
+.state-effect-source small,
+.state-target-bonus span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.state-effect-source time {
+  white-space: nowrap;
+}
+.state-target-bonus b {
+  color: #7ce6b6;
+  font-weight: normal;
+}
 .state-effect-group .state-effect {
   flex-wrap: nowrap;
 }

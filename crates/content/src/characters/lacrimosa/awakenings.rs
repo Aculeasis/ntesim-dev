@@ -52,9 +52,13 @@ pub(crate) fn damage_bonus(
 
 /// Resonance earned by owning six awakenings, independent of selected effects.
 pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFraction, String> {
-    if ctx.config.awakening.has_resonance_6() {
-        Ok(PARAMETERS.resonance_defense_ignore)
+    Ok(passive_defense_ignore(ctx.config))
+}
+
+pub(crate) fn passive_defense_ignore(config: &crate::simulation::GameActorConfig) -> ExactFraction {
+    if config.awakening.has_resonance_6() {
+        PARAMETERS.resonance_defense_ignore
     } else {
-        ExactFraction::new(0, 1)
+        ExactFraction::default()
     }
 }

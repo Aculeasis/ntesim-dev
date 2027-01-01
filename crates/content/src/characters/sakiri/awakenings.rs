@@ -66,6 +66,42 @@ pub(crate) fn damage_bonus(
     Ok(dmg_bonus)
 }
 
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    if !ctx.config.awakening.has_resonance_6() {
+        return Ok(());
+    }
+    // At the cap, shorter statuses can expire without reducing the total.
+    // Keep the longest contributions so each expires correctly even during an idle gap.
+    let mut deadlines = Vec::new();
+    for (index, target) in ctx.state.targets.iter().enumerate() {
+        if target.hp_current == 0 || !ctx.state.buffs.may_have_target_index(index) {
+            continue;
+        }
+        deadlines.clear();
+        for status in ctx.state.buffs.target_instances(index) {
+            deadlines.push(crate::characters::inspection::status_deadline(
+                ctx, index, status,
+            )?);
+        }
+        deadlines
+            .sort_unstable_by_key(|end| std::cmp::Reverse(end.map_or(u64::MAX, |(_, time)| time)));
+        let count = deadlines.len().min(PARAMETERS.debuff_limit);
+        for &deadline in &deadlines[..count] {
+            ctx.against(
+                "sakiri.r6",
+                index,
+                crate::simulation::GameTargetReason::Debuff(count),
+                ("damage_bonus", PARAMETERS.damage_per_debuff),
+                deadline,
+                None,
+            )?;
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn on_team_defeat(
     config: &crate::simulation::GameActorConfig,
     actor: &mut crate::simulation::state::ActorRuntime,

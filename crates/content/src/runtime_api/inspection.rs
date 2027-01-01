@@ -1,11 +1,18 @@
 //! Presentation-only observations of bonuses computed outside managed modifiers.
 use crate::simulation::{
-    ExactFraction, GameActorConfig, GameEffectObservation, GameScenarioRequest,
+    ExactFraction, GameActorConfig, GameEffectObservation, GameScenarioRequest, GameTargetReason,
     state::{ActorRuntime, GameSimulatorState},
 };
-use ntesim_core::buffs::dispatch::{ActiveBuffInstance, BuffRecipient};
+use ntesim_core::buffs::dispatch::{ActiveBuffInstance, BuffDuration, BuffRecipient};
 use ntesim_core::kernel::timing::ClockDomain;
 use std::sync::Arc;
+
+pub(crate) fn buff_deadline(buff: &ActiveBuffInstance) -> Option<(ClockDomain, u64)> {
+    match buff.duration {
+        BuffDuration::Permanent => None,
+        BuffDuration::Timed { expires_at_us, .. } => Some((ClockDomain::World, expires_at_us)),
+    }
+}
 
 pub(crate) struct EffectInspection<'a> {
     pub(crate) state: &'a GameSimulatorState,
@@ -55,20 +62,39 @@ impl<'a> EffectInspection<'a> {
         }
     }
 
+    /// Either status sustains the same bonus. Use the longer window and count it once.
+    pub(crate) fn reaction_window(
+        &self,
+        index: usize,
+        tags: [(&str, GameTargetReason); 2],
+    ) -> Option<(GameTargetReason, Option<(ClockDomain, u64)>)> {
+        self.state
+            .buffs
+            .target_instances(index)
+            .filter_map(|status| {
+                let (_, reason) = tags
+                    .iter()
+                    .find(|(tag, _)| status.semantic_tags.contains(*tag))?;
+                Some((*reason, buff_deadline(status)))
+            })
+            .max_by_key(|(_, end)| end.map_or(u64::MAX, |(_, time)| time))
+    }
+
+    pub(crate) fn recipient_context(&self) -> super::RecipientContext<'_> {
+        super::RecipientContext {
+            source_index: self.slot,
+            source_config: self.config,
+            source_actor: self.actor,
+            team_actors: &self.state.actors,
+            time_us: self.state.current_time_us,
+            target_count: self.state.living_target_count(),
+            packet: None,
+        }
+    }
+
     pub(crate) fn team_modifiers(&self) -> Result<super::HitModifiers, String> {
         let mut value = super::HitModifiers::new(ExactFraction::new(0, 1)?)?;
-        crate::characters::team::modifiers(
-            &super::RecipientContext {
-                source_index: self.slot,
-                source_config: self.config,
-                source_actor: self.actor,
-                team_actors: &self.state.actors,
-                time_us: self.state.current_time_us,
-                target_count: self.state.living_target_count(),
-                packet: None,
-            },
-            &mut value,
-        )?;
+        crate::characters::team::modifiers(&self.recipient_context(), &mut value)?;
         Ok(value)
     }
 
@@ -79,7 +105,53 @@ impl<'a> EffectInspection<'a> {
         modifiers: &[(&str, ExactFraction)],
         deadline: Option<(ClockDomain, u64)>,
     ) -> Result<(), String> {
+        let deadline = deadline
+            .map(|(basis, until)| self.clock_deadline(basis, until))
+            .transpose()?;
         self.record(id, recipient, modifiers, deadline, None, None)
+    }
+
+    /// Convert a runtime timer stored in absolute time to its playback clock.
+    pub(crate) fn clock_deadline(
+        &self,
+        basis: ClockDomain,
+        until: u64,
+    ) -> Result<(ClockDomain, u64), String> {
+        let elapsed = self
+            .state
+            .mode_clock
+            .elapsed_us(basis)
+            .ok_or("missing effect observation clock")?;
+        let remaining = until.saturating_sub(self.state.current_time_us);
+        Ok((
+            basis,
+            elapsed
+                .checked_add(remaining)
+                .ok_or("effect observation deadline overflow")?,
+        ))
+    }
+
+    /// A personal bonus for an eligible hit, never a modifier on the recipient's stats.
+    pub(crate) fn against(
+        &mut self,
+        id: &str,
+        target_index: usize,
+        reason: crate::simulation::GameTargetReason,
+        modifier: (&str, ExactFraction),
+        deadline: Option<(ClockDomain, u64)>,
+        instance: Option<u64>,
+    ) -> Result<(), String> {
+        self.record(
+            id,
+            BuffRecipient::SelfActor,
+            &[modifier],
+            deadline,
+            instance,
+            Some(crate::simulation::GameEffectCondition::Against {
+                target_index,
+                reason,
+            }),
+        )
     }
 
     fn record(
@@ -91,11 +163,9 @@ impl<'a> EffectInspection<'a> {
         buff_instance_id: Option<u64>,
         condition: Option<crate::simulation::GameEffectCondition>,
     ) -> Result<(), String> {
-        let now = self.state.current_time_us;
-        if deadline.is_some_and(|(_, until)| until <= now) {
-            return Ok(());
-        }
-        if modifiers.iter().all(|(_, value)| value.is_zero()) {
+        let deadline_only =
+            modifiers.is_empty() && buff_instance_id.is_some() && deadline.is_some();
+        if !deadline_only && modifiers.iter().all(|(_, value)| value.is_zero()) {
             return Ok(());
         }
         let (clock_basis, expires_at_us) = match deadline {
@@ -105,14 +175,10 @@ impl<'a> EffectInspection<'a> {
                     .mode_clock
                     .elapsed_us(basis)
                     .ok_or("missing effect observation clock")?;
-                (
-                    basis,
-                    Some(
-                        elapsed
-                            .checked_add(until - now)
-                            .ok_or("effect observation deadline overflow")?,
-                    ),
-                )
+                if until <= elapsed {
+                    return Ok(());
+                }
+                (basis, Some(until))
             }
             None => (ClockDomain::World, None),
         };
@@ -160,6 +226,21 @@ impl<'a> EffectInspection<'a> {
         }
         self.changed = true;
         Ok(())
+    }
+
+    pub(crate) fn shorten_status(
+        &mut self,
+        buff: &ActiveBuffInstance,
+        deadline: (ClockDomain, u64),
+    ) -> Result<(), String> {
+        self.record(
+            &buff.id,
+            buff.recipient.clone(),
+            &[],
+            Some(deadline),
+            Some(buff.instance_id),
+            None,
+        )
     }
 
     pub(crate) fn supplement(

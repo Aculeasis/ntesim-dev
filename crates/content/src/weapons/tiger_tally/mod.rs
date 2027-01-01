@@ -133,6 +133,32 @@ pub(crate) fn damage_bonus(
     Ok(modifiers)
 }
 
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    let Some(arc) = ctx.state.buffs.instances().iter().find(|buff| {
+        buff.owner_actor == ctx.slot && buff.id == ARC_BUFF_ID && buff.source == SOURCE
+    }) else {
+        return Ok(());
+    };
+    let Some(&bonus) = arc.stat_modifiers.get(BOSS_DAMAGE_BONUS_STAT) else {
+        return Ok(());
+    };
+    for (index, target) in ctx.state.targets.iter().enumerate() {
+        if target.hp_current > 0 && target.is_boss {
+            ctx.against(
+                &ctx.config.weapon_id,
+                index,
+                crate::simulation::GameTargetReason::TalismanBoss,
+                ("damage_bonus", ExactFraction::from_ratio(bonus)?),
+                crate::runtime_api::inspection::buff_deadline(arc),
+                None,
+            )?;
+        }
+    }
+    Ok(())
+}
+
 fn receives_normal_bonus(
     packet: &crate::simulation::metadata::PacketMetadata,
 ) -> Result<bool, String> {

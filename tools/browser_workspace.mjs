@@ -6,7 +6,7 @@ import {
   teamListAcceptance,
 } from "./browser_team_list.mjs";
 import { shareLinksAcceptance } from "./browser_share_links.mjs";
-import { contrast, source } from "./browser_support.mjs";
+import { completed, contrast, source } from "./browser_support.mjs";
 
 export async function verifyStartup(browser, url, output) {
   const observations = [];
@@ -729,6 +729,53 @@ export async function verifyReplayPlayer(page) {
   assert.equal(await slider.inputValue(), cursor);
 }
 
+export async function verifyReplayTargets(page) {
+  await source(
+    page,
+    `options iteration=1 stop=victory crit=fixed;
+    haniel char lvl=80/80 awakening=0 talent=1;
+    haniel add weapon=fork_policerat refine=1;
+    hathor char lvl=80/80 awakening=[3] talent=1;
+    target hp=1 def=0 resist%=0 boss=false;
+    target hp=700 def=0 resist%=0 boss=false;
+    target hp=1400 def=0 resist%=0 boss=true;
+    active haniel; haniel attack:5; wait(10);`,
+  );
+  await page.locator("#run-btn").click();
+  await completed(page);
+  await page.locator("#tab-sample").click();
+  const state = page.locator(".combat-state");
+  const actors = state.locator("button.state-row:not(.state-target)");
+  const select = state.getByLabel("Bonus target");
+  const slider = page.getByRole("slider", { name: "Sample time" });
+  await slider.fill("0");
+  await select.selectOption("2");
+  await actors.nth(1).press("Enter");
+  assert.equal(await select.inputValue(), "2");
+  await state.locator("button.state-target").first().press("Enter");
+  assert.equal(await select.count(), 0);
+  await actors.first().press("Enter");
+  assert.equal(await select.inputValue(), "2");
+  await select.selectOption("1");
+  await slider.fill("300000");
+  assert.deepEqual(await select.locator("option").allTextContents(), [
+    "Target 2",
+    "Target 3",
+  ]);
+  assert.equal(await select.inputValue(), "1");
+  await slider.fill("600000");
+  assert.equal(await select.count(), 0);
+  assert.match(
+    await state.locator(".replay-inspector").innerText(),
+    /\+15% DMG · Boss/,
+  );
+  await slider.press("End");
+  assert.equal(await select.count(), 0);
+  assert.equal(await state.locator(".state-target-bonus").count(), 0);
+  await slider.fill("0");
+  assert.equal(await select.inputValue(), "1");
+}
+
 export async function verifyNavigationAndImport({
   page,
   receipt,
@@ -862,8 +909,10 @@ export async function verifyNavigationAndImport({
   assert.equal(await page.locator("#run-btn").isDisabled(), true);
   await page.reload();
   assert.equal(await editor.inputValue(), "options iteration=;");
+  await verifyReplayTargets(page);
   await source(page, imported);
   receipt.checks.push(
+    "Replay target selection across pinned rows, deaths and rewind",
     "50 MB import rejection, invalid JSON shape, valid source JSON, invalid draft preservation and blocked Run",
   );
 }

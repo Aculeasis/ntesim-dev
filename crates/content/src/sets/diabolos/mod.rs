@@ -6,7 +6,7 @@ use ntesim_core::buffs::dispatch::{BuffManager, BuffRecipient, BuffStackingScope
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
-const POWERED_MODIFIER: &str = "diabolos.chaos_res_ignore";
+pub(crate) const CHAOS_RES_IGNORE: &str = "diabolos.chaos_res_ignore";
 
 fn eligible_reaction(reaction: &ntesim_data::reaction_values::ReactionResult) -> bool {
     matches!(
@@ -45,7 +45,7 @@ pub(crate) fn on_reaction_participation(
                 *duration_us,
                 BuffStackingScope::PerSource,
                 BTreeMap::from([(
-                    POWERED_MODIFIER.into(),
+                    CHAOS_RES_IGNORE.into(),
                     ExactFraction::from_ratio(*powered_chaos_res_ignore)?,
                 )]),
             ),
@@ -88,7 +88,7 @@ pub(crate) fn chaos_resistance_ignore(
     }) else {
         return ExactFraction::new(0, 1);
     };
-    let powered = powered_ignore(POWERED_MODIFIER)?;
+    let powered = powered_ignore(CHAOS_RES_IGNORE)?;
     if powered.is_zero() {
         ExactFraction::from_ratio(baseline)
     } else {

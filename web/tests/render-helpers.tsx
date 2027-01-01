@@ -117,14 +117,10 @@ export function checkReplayPanels(model: ReplayModel, execution: SourceExecution
   const markup = renderToStaticMarkup(<EndStatePanel />);
   assert.match(markup, /Recorded actor states/);
   assert.match(markup, /Combat stats/);
-  assert.deepEqual([20_000_000, 2_500_000, 1_005_000, 4_999, 0, null].map(countdownSeconds), [
-    '20.00s',
-    '2.50s',
-    '1.01s',
-    '0.00s',
-    '0.00s',
-    'Permanent',
-  ]);
+  assert.deepEqual(
+    [20_000_000, 2_500_000, 1_005_000, 10_000, 9_999, 1, 0, null].map(countdownSeconds),
+    ['20.00s', '2.50s', '1.01s', '0.01s', '<0.01s', '<0.01s', '0.00s', 'Permanent'],
+  );
   assert.doesNotMatch(markup, /Undeclared|<pre|\d+\/\d+|exact ledgers/);
   const countdowns = [null, 12_000_000, 9001, 9000, 9001, null].map((remainingUs, id) => ({
     remainingUs,

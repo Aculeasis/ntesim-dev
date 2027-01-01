@@ -107,6 +107,12 @@ Detailed replay frames include a per-slot `inspection` snapshot at the initial b
 
 An inspection's optional `effects` list attributes bonuses computed outside managed buff modifiers. The enclosing slot identifies the source; each entry records its recipient and exact total benefits, with an optional deadline in its declared clock. A `buff_instance_id` supplements that managed effect's description rather than creating another effect. These are read-only descriptions, not additional modifiers or universal actor/target stats. Between observations, effect descriptions expire on their own clocks while numerical stats retain their recorded values and identify the snapshot time.
 
+A `self_actor` effect with `condition.against` describes a personal damage bonus against the zero-based `target_index` only. Its `reason` identifies the qualifying state. The modifier key specifies general or elemental damage. A linked line has its own expiration even when the managed effect lasts longer. These observations describe eligibility at the committed boundary. Consult the hit calculation for damage already dealt.
+
+`fang_thrust.marked` counts the owner's living marked targets at the boundary. When only one unexpired mark remains, its `single_damage_bonus` applies. Each `debuff` contribution carries the total number counted for that target after the cap. Contributions expire individually, including during idle gaps. Exe A2 likewise reports the retained ATK bonus and each temporary tier increment separately.
+
+An observation linked to a target status may contain only an earlier deadline and an empty modifier map. This shortens the displayed countdown for a pending removal such as Rose Pact after Bud consumption. For Warrant, `condition.warrant_single_after` supplies the World time `at_us` and the total `damage_bonus` that applies when the other marks expire. A later observation replaces this projection, including on transfer or death.
+
 `fractional_resources` maps canonical owner resource IDs to exact capacity, initial, current, granted, spent and overflow amounts. Rust checks conservation independently of Charge and Cycle carry. Empty maps are omitted.
 
 ### State timeline

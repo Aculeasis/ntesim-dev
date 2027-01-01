@@ -20,6 +20,48 @@ pub(crate) fn general_modifiers(
     Ok(value)
 }
 
+fn rose_pact(
+    buffs: &ntesim_core::buffs::dispatch::BuffManager,
+    target: usize,
+) -> Option<&ntesim_core::buffs::dispatch::ActiveBuffInstance> {
+    buffs
+        .target_instances(target)
+        .find(|buff| buff.id == super::pact::STATUS)
+}
+
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+) -> Result<(), String> {
+    let a5 = ctx.config.awakening.has_effect(5);
+    // The opening hit can commit the status before its Pact callback at the same time.
+    for (index, target) in ctx.state.targets.iter().enumerate() {
+        if target.hp_current == 0 || !ctx.state.buffs.may_have_target_index(index) {
+            continue;
+        }
+        let Some(status) = rose_pact(&ctx.state.buffs, index) else {
+            continue;
+        };
+        let deadline = crate::characters::inspection::status_deadline(ctx, index, status)?;
+        if let Some(end) = deadline
+            && status.owner_actor == ctx.slot
+            && deadline != crate::runtime_api::inspection::buff_deadline(status)
+        {
+            ctx.shorten_status(status, end)?;
+        }
+        if a5 {
+            ctx.against(
+                "jiuyuan.a5",
+                index,
+                crate::simulation::GameTargetReason::RosePact,
+                ("damage_bonus", PARAMETERS.a5_pact_damage_bonus),
+                deadline,
+                None,
+            )?;
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     mut dmg_bonus: crate::runtime_api::HitModifiers,
@@ -37,11 +79,7 @@ pub(crate) fn damage_bonus(
     )?;
 
     // per 1055AwakenEffect.json / DT_KuharaEffectFigure.json Kuhara_DmgUp_L5 = 0.08
-    if actor_config.awakening.has_effect(5)
-        && ctx.buffs.instances().iter().any(|buff| {
-            buff.id == super::pact::STATUS && buff.recipient.matches_target_index(ctx.target_index)
-        })
-    {
+    if actor_config.awakening.has_effect(5) && rose_pact(ctx.buffs, ctx.target_index).is_some() {
         dmg_bonus = dmg_bonus.add_damage(PARAMETERS.a5_pact_damage_bonus)?;
     }
 

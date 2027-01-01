@@ -16,21 +16,20 @@ type TargetStatsProps = {
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
-export function TargetStats({ input, live, initialAttack, parts }: TargetStatsProps) {
+export function targetDefense({ input, live, parts }: TargetStatsProps) {
   const defense = parts(
     'def_percent_reduction',
     -(live.base_defense ?? input.base_defense ?? live.defense),
   );
+  return { base: live.defense, value: Math.max(0, live.defense + sum(defense)), parts: defense };
+}
+
+export function TargetStats({ input, live, initialAttack, parts }: TargetStatsProps) {
   const attack = initialAttack === undefined ? undefined : fraction(initialAttack);
   return (
     <>
       {input.level !== undefined && <Stat name={tr('Level')} value={input.level} />}
-      <Stat
-        name={tr('DEF')}
-        base={live.defense}
-        value={Math.max(0, live.defense + sum(defense))}
-        parts={defense}
-      />
+      <Stat name={tr('DEF')} {...targetDefense({ input, live, parts })} />
       {live.attack !== undefined && (
         <Stat
           name={tr('ATK')}

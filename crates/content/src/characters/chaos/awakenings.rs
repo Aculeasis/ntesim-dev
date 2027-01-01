@@ -55,42 +55,58 @@ pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFract
 pub(crate) fn observe_effects(
     ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
 ) -> Result<(), String> {
-    if !ctx
-        .state
-        .buffs
-        .instances()
-        .iter()
-        .any(|buff| buff.owner_actor == ctx.slot && buff.id == "chaos.warrant")
-    {
+    use crate::runtime_api::inspection::buff_deadline;
+    use crate::simulation::GameEffectCondition;
+    use ntesim_core::buffs::dispatch::{BuffRecipient, TargetRecipient};
+
+    let slot = ctx.slot;
+    let state = ctx.state;
+    let marks = state.buffs.instances().iter().filter(|buff| {
+        buff.owner_actor == slot
+            && buff.id == "chaos.warrant"
+            && matches!(buff.recipient, BuffRecipient::SpecificTarget(TargetRecipient::Index(index))
+                if state.targets[index].hp_current > 0)
+    });
+    // Only a unique longest mark can gain A5 between observations. A new
+    // application, transfer or death replaces this prediction at its own boundary.
+    let mut latest = 0;
+    let mut previous = 0;
+    for buff in marks.clone() {
+        let end = buff_deadline(buff).map_or(u64::MAX, |(_, end)| end);
+        previous = previous.max(latest.min(end));
+        latest = latest.max(end);
+    }
+    if latest == 0 {
         return Ok(());
     }
-    let single =
-        crate::simulation::state::owned_status_ids(&ctx.state.buffs, &ctx.state.targets, ctx.slot)
-            .filter(|&id| id == "chaos.warrant")
-            .count()
-            == 1;
-    let a5 = ctx.config.awakening.has_effect(5) && single;
-    let mut damage = super::parameters::warrant_bonus(ctx.config)?;
-    if a5 {
-        damage = damage.add(PARAMETERS.a5_single_target_damage_bonus)?;
-    }
+    let base = super::parameters::warrant_bonus(ctx.config)?;
+    let single = if ctx.config.awakening.has_effect(5) {
+        Some(base.add(PARAMETERS.a5_single_target_damage_bonus)?)
+    } else {
+        None
+    };
     let ignore = if ctx.config.awakening.has_effect(2) {
         PARAMETERS.a2_defense_ignore
     } else {
-        ExactFraction::new(0, 1)?
+        ExactFraction::default()
     };
-    for buff in ctx.state.buffs.instances() {
-        if buff.owner_actor == ctx.slot && buff.id == "chaos.warrant" {
-            ctx.supplement(
-                buff,
-                &[("damage_bonus", damage), ("defense_ignore", ignore)],
-                Some(if a5 {
-                    crate::simulation::GameEffectCondition::WarrantSingle
-                } else {
-                    crate::simulation::GameEffectCondition::WarrantOwner
-                }),
-            )?;
-        }
+    for buff in marks {
+        let (damage, condition) = match single {
+            Some(total) if previous == 0 => (total, GameEffectCondition::WarrantSingle),
+            Some(total) if buff_deadline(buff).map_or(u64::MAX, |(_, end)| end) > previous => (
+                base,
+                GameEffectCondition::WarrantSingleAfter {
+                    at_us: previous,
+                    damage_bonus: total,
+                },
+            ),
+            _ => (base, GameEffectCondition::WarrantOwner),
+        };
+        ctx.supplement(
+            buff,
+            &[("damage_bonus", damage), ("defense_ignore", ignore)],
+            Some(condition),
+        )?;
     }
     Ok(())
 }

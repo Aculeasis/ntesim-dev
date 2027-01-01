@@ -136,6 +136,50 @@ impl State {
         rating
     }
 
+    pub(crate) fn observe_rating(
+        &self,
+        ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+    ) -> Result<(), String> {
+        use ntesim_core::{
+            buffs::dispatch::BuffRecipient::SelfActor, kernel::timing::ClockDomain::World,
+        };
+        if !ctx.config.awakening.has_effect(2) {
+            return Ok(());
+        }
+        let world = ctx.state.mode_clock.relative_us();
+        let tier = self.tier(world, ctx.config);
+        let permanent = if ctx.config.awakening.has_resonance_3() {
+            tier
+        } else {
+            0
+        };
+        let mut rating = self.rating_at(world, ctx.config);
+        let mut time = ctx.state.current_time_us;
+        let mut add = |percent: u64, deadline| {
+            ctx.add(
+                "exe.a2_rating",
+                SelfActor,
+                &[("atk_percent", ExactFraction::new(percent.into(), 100)?)],
+                deadline,
+            )
+        };
+        add(ATK_PERCENT[permanent], None)?;
+        // A tier still applies at its exact threshold. Only the next microsecond
+        // drops its contribution when decay lands exactly on the lower bound.
+        for i in (permanent + 1..=tier).rev() {
+            let threshold = RATING_TIERS[i] * 1_000_000;
+            let rate = RATING_DECAY[i];
+            let duration = (rating - threshold).div_ceil(rate);
+            rating -= duration * rate;
+            time = time.checked_add(duration).ok_or("rating decay overflow")?;
+            let end = time
+                .checked_add(u64::from(rating == threshold))
+                .ok_or("rating deadline overflow")?;
+            add(ATK_PERCENT[i] - ATK_PERCENT[i - 1], Some((World, end)))?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn rating(
         &self,
         world: u64,

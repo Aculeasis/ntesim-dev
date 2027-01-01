@@ -9,6 +9,11 @@ const ATTENDANCE_ATK: ExactFraction = ExactFraction {
     denominator: 20,
 };
 
+fn low_hp(target: &crate::simulation::state::TargetRuntime) -> bool {
+    (target.hp_current as u128 * PARAMETERS.low_hp_threshold.denominator)
+        <= (target.hp_max as u128 * PARAMETERS.low_hp_threshold.numerator)
+}
+
 pub(crate) fn damage_bonus(
     ctx: &DamageContext<'_>,
     mut dmg_bonus: crate::runtime_api::HitModifiers,
@@ -27,8 +32,7 @@ pub(crate) fn damage_bonus(
     // per 1019AwakenEffect1.json / DT_MintEffectFigure.json Mint_Adcance_6_1 (0.40), Mint_Adcance_6_2 (0.15)
     if actor_config.character_id == "character:1019"
         && actor_config.awakening.has_effect(6)
-        && (target.hp_current as u128 * PARAMETERS.low_hp_threshold.denominator)
-            <= (target.hp_max as u128 * PARAMETERS.low_hp_threshold.numerator)
+        && low_hp(target)
     {
         dmg_bonus = dmg_bonus.add_damage(PARAMETERS.low_hp_damage_bonus)?;
     }
@@ -52,6 +56,20 @@ pub(crate) fn crit_rate_bonus(
 pub(crate) fn observe_effects(
     ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
 ) -> Result<(), String> {
+    if ctx.config.awakening.has_effect(6) {
+        for (index, target) in ctx.state.targets.iter().enumerate() {
+            if target.hp_current > 0 && low_hp(target) {
+                ctx.against(
+                    "mint.a6",
+                    index,
+                    crate::simulation::GameTargetReason::AtMostFortyPercentHp,
+                    ("damage_bonus", PARAMETERS.low_hp_damage_bonus),
+                    None,
+                    None,
+                )?;
+            }
+        }
+    }
     ctx.add(
         "mint.a4_single_target",
         ntesim_core::buffs::dispatch::BuffRecipient::SelfActor,

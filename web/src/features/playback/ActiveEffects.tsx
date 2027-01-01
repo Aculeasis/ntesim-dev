@@ -38,6 +38,25 @@ function GroupBonuses({ effect, count }: { effect: ActiveEffect; count: number }
 }
 
 function EffectRow({ effect, compact = false }: { effect: ActiveEffect; compact?: boolean }) {
+  const bonus = effect.targetBonus;
+  if (bonus)
+    return (
+      <div className="state-effect-source">
+        <div className="state-effect">
+          <span>
+            {effect.label}
+            {effect.bonuses && <small>{effect.bonuses}</small>}
+          </span>
+          {effect.bonuses && <time>{countdownSeconds(effect.remainingUs)}</time>}
+        </div>
+        <div className="state-effect state-target-bonus">
+          <span>
+            <b>{bonus.benefit}</b> · {bonus.reason}
+          </span>
+          {bonus.remainingUs !== null && <time>{countdownSeconds(bonus.remainingUs)}</time>}
+        </div>
+      </div>
+    );
   return (
     <div className="state-effect">
       <span>
@@ -58,7 +77,7 @@ export function ActiveEffects({
 }) {
   if (!active.length) return <span className="chart-note">{tr('No active effects')}</span>;
 
-  const sorted = active.toSorted(byExpiry);
+  const sorted = active.toSorted((a, b) => byExpiry(a.targetBonus ?? a, b.targetBonus ?? b));
   const groups = new Map<string, ActiveEffect[]>();
   for (const effect of sorted) {
     if (!effect.groupKey) continue;

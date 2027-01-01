@@ -6,6 +6,7 @@ import type {
   EffectObservation,
 } from '../contracts/timeline';
 import type { ActorState, ScenarioReport } from '../contracts/report';
+import { targetReasons } from '../contracts/timeline';
 import { exactFraction } from './validation-support';
 
 const DELTA_FIELDS = [
@@ -188,24 +189,144 @@ function validRecipient(recipient: BuffCatalogEntry['recipient'], actors: number
   }
 }
 
+function validEffectCondition(
+  effect: EffectObservation,
+  targets: ScenarioReport['final_target_states'],
+) {
+  const rule = effect.condition;
+  const transition = rule !== null && typeof rule === 'object' && 'warrant_single_after' in rule;
+  if (transition) {
+    const change = rule.warrant_single_after;
+    if (
+      !isRecord(change) ||
+      !Number.isSafeInteger(change.at_us) ||
+      change.at_us <= 0 ||
+      Object.keys(rule).length !== 1
+    )
+      return false;
+    exactFraction(change.damage_bonus);
+  }
+  if (rule === 'warrant_owner' || rule === 'warrant_single' || transition)
+    return (
+      effect.recipient.type === 'specific_target' &&
+      effect.buff_instance_id !== null &&
+      effect.id === 'chaos.warrant' &&
+      'damage_bonus' in effect.modifiers
+    );
+  if (!rule || typeof rule !== 'object') return rule === null || rule === 'bit_game_front';
+  if (
+    !isRecord(rule) ||
+    !('against' in rule) ||
+    !isRecord(rule.against) ||
+    effect.recipient.type !== 'self_actor'
+  )
+    return false;
+  const { target_index, reason } = rule.against;
+  if (!Number.isSafeInteger(target_index) || target_index < 0 || target_index >= targets.length)
+    return false;
+  const keys = Object.keys(effect.modifiers);
+  const channel =
+    reason === 'linked'
+      ? 'damage_bonus:CHAOS'
+      : effect.buff_instance_id !== null
+        ? 'damage_bonus:LAKSHANA'
+        : 'damage_bonus';
+  if (keys.length !== 1 || keys[0] !== channel) return false;
+  if (effect.buff_instance_id !== null && reason !== 'remora' && reason !== 'stain') return false;
+  if (reason === 'remora' && effect.buff_instance_id === null) return false;
+  if (typeof reason === 'string') {
+    if (reason === 'boss' || reason === 'talisman_boss') return targets[target_index].is_boss;
+    if (reason === 'non_boss') return !targets[target_index].is_boss;
+    return targetReasons.includes(reason);
+  }
+  if (!isRecord(reason) || Object.keys(reason).length !== 1) return false;
+  if ('debuff' in reason)
+    return effect.id === 'sakiri.r6' && Number.isSafeInteger(reason.debuff) && reason.debuff > 0;
+  const mark = reason.fang_thrust;
+  if (effect.id !== 'skia.a3' || !isRecord(mark)) return false;
+  exactFraction(mark.single_damage_bonus);
+  return Number.isSafeInteger(mark.marked) && mark.marked > 0 && mark.marked <= targets.length;
+}
+
+export function validateEffectLinks(
+  slot: number,
+  links: EffectObservation[],
+  buffs: ActiveBuffRef[],
+  catalog: BuffCatalogEntry[],
+) {
+  for (const effect of links) {
+    const ref = buffs.find((b) => b.instance_id === effect.buff_instance_id);
+    const def = ref && catalog[ref.buff_def_id];
+    const rule = effect.condition;
+    const personal = rule !== null && typeof rule === 'object' && 'against' in rule;
+    if (
+      !ref ||
+      !def ||
+      def.owner_actor !== slot ||
+      def.recipient.type !== effect.recipient.type ||
+      ('target' in def.recipient &&
+        (!('target' in effect.recipient) ||
+          String(def.recipient.target) !== String(effect.recipient.target))) ||
+      def.clock_basis.kind !== effect.clock_basis.kind ||
+      (personal
+        ? def.source !== effect.id || effect.expires_at_us === null
+        : def.id !== effect.id) ||
+      (ref.duration.kind === 'timed' &&
+        ((effect.expires_at_us !== null && effect.expires_at_us > ref.duration.expires_at_us) ||
+          (rule !== null &&
+            typeof rule === 'object' &&
+            'warrant_single_after' in rule &&
+            rule.warrant_single_after.at_us >= ref.duration.expires_at_us)))
+    )
+      throw new Error('Invalid combat inspection effect link.');
+  }
+}
+
 export function validateInspectionEffects(
   effects: EffectObservation[],
   nActors: number,
-  nTargets: number,
+  targets: ScenarioReport['final_target_states'],
 ) {
   if (!Array.isArray(effects)) throw new Error('Invalid combat inspection effects.');
+  const sources = new Set<string>();
+  const counts = new Map<string, { expected: number; seen: number }>();
   for (const effect of effects) {
     if (
       !effect ||
       typeof effect.id !== 'string' ||
       !effect.id ||
-      !validRecipient(effect.recipient, nActors, nTargets) ||
+      !validRecipient(effect.recipient, nActors, targets.length) ||
       !['absolute', 'world', 'object_lifetime'].includes(effect.clock_basis?.kind) ||
       !isRecord(effect.modifiers) ||
-      !Object.keys(effect.modifiers).length ||
-      ![null, 'warrant_owner', 'warrant_single', 'bit_game_front'].includes(effect.condition)
+      (!Object.keys(effect.modifiers).length &&
+        !(
+          effect.buff_instance_id !== null &&
+          effect.recipient.type === 'specific_target' &&
+          effect.condition === null &&
+          effect.expires_at_us !== null
+        )) ||
+      !validEffectCondition(effect, targets)
     )
       throw new Error('Invalid combat inspection effect.');
+    const rule = effect.condition;
+    if (rule && typeof rule === 'object' && 'against' in rule) {
+      const { reason, target_index } = rule.against;
+      const source = target_index + ':' + effect.id;
+      if (typeof reason === 'string' || !('debuff' in reason)) {
+        if (sources.has(source)) throw new Error('Duplicate combat inspection effect.');
+        sources.add(source);
+      }
+      if (typeof reason === 'object') {
+        // Fang Thrust counts marked targets per owner. Sakiri counts contributions per target.
+        const key = 'debuff' in reason ? source : effect.id;
+        const expected = 'debuff' in reason ? reason.debuff : reason.fang_thrust.marked;
+        const count = counts.get(key) ?? { expected, seen: 0 };
+        if (expected !== count.expected)
+          throw new Error('Inconsistent combat inspection effect count.');
+        count.seen++;
+        counts.set(key, count);
+      }
+    }
     for (const [key, value] of Object.entries(effect.modifiers)) {
       if (!key) throw new Error('Invalid combat inspection effect modifier.');
       exactFraction(value);
@@ -215,6 +336,8 @@ export function validateInspectionEffects(
     if (effect.buff_instance_id !== null)
       assertTimelineInt(effect.buff_instance_id, 'inspection effect buff instance', 1);
   }
+  for (const { expected, seen } of counts.values())
+    if (seen !== expected) throw new Error('Invalid combat inspection effect count.');
 }
 
 export function validateBuffCatalog(report: ScenarioReport, nActors: number, nTargets: number) {

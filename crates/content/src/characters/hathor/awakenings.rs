@@ -108,6 +108,20 @@ pub(crate) fn defense_ignore(ctx: &DamageSourceContext<'_>) -> Result<ExactFract
 pub(crate) fn observe_effects(
     ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
 ) -> Result<(), String> {
+    if ctx.config.awakening.has_effect(3) {
+        for (index, target) in ctx.state.targets.iter().enumerate() {
+            if target.hp_current > 0 && !target.is_boss {
+                ctx.against(
+                    "hathor.a3",
+                    index,
+                    crate::simulation::GameTargetReason::NonBoss,
+                    ("damage_bonus", PARAMETERS.a3_damage_bonus),
+                    None,
+                    None,
+                )?;
+            }
+        }
+    }
     super::burst::observe_effects(ctx)
 }
 

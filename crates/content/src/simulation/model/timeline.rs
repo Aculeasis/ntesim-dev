@@ -433,7 +433,38 @@ impl GameActorStateDelta {
 pub enum GameEffectCondition {
     WarrantOwner,
     WarrantSingle,
+    /// The last surviving mark gains A5 when the other marks expire in an idle gap.
+    WarrantSingleAfter {
+        at_us: u64,
+        damage_bonus: ExactFraction,
+    },
     BitGameFront,
+    Against {
+        target_index: usize,
+        reason: GameTargetReason,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GameTargetReason {
+    RosePact,
+    FangThrust {
+        marked: usize,
+        single_damage_bonus: ExactFraction,
+    },
+    Linked,
+    Debuff(usize),
+    Nova,
+    TalismanBoss,
+    Remora,
+    Stain,
+    Broken,
+    Boss,
+    NonBoss,
+    BelowHalfHp,
+    AtLeastHalfHp,
+    AtMostFortyPercentHp,
 }
 
 /// Read-only attribution, never an additional combat modifier. Values are totals.

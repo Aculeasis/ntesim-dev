@@ -1033,7 +1033,10 @@ impl super::GameScenarioReport {
                 || frame.active_actor_index >= n_actors
                 || frame.actors.iter().any(|a| a.slot >= n_actors)
                 || frame.targets.iter().any(|t| t.target_index >= n_targets)
-                || frame.inspection.iter().any(|entry| entry.slot >= n_actors)
+                || frame.inspection.iter().any(|entry| entry.slot >= n_actors ||
+                    entry.effects.iter().any(|effect| matches!(effect.condition,
+                        Some(super::GameEffectCondition::Against {target_index, ..})
+                            if target_index >= n_targets || effect.recipient != BuffRecipient::SelfActor)))
                 || frame
                     .inspection
                     .windows(2)

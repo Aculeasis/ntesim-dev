@@ -7,17 +7,19 @@ import { format, palette } from '../../components/ui/format';
 import type { Playback } from './usePlayback';
 export function ReplayStage({ playback: p }: { playback: Playback }) {
   const { model: m } = p;
-  const s = p.state.snapshot;
+  const cursor = p.state.snapshot;
+  const s = m.inspectedState(cursor);
   const cutoff = s.time - 650000;
   const recentHits = m.events
-    .slice(m.eventCountAt(cutoff, s.count), s.count)
+    .slice(m.eventCountAt(cutoff, cursor.count), cursor.count)
     .filter((e) => e.hit && e.time > cutoff);
   return (
     <div id="combat-replay" data-playing={p.playing}>
       <div className="replay-arena">
         <div className="replay-actors">
           {s.actors.map((a, i) => {
-            const { cycle } = a,
+            const { lastAction } = cursor.actors[a.slot],
+              { cycle } = a,
               c = CATALOG.characters.find((c) => c.id === a.character_id),
               recent = recentHits.filter((e) => e.owner === a.slot),
               recentDamage = recent.reduce(
@@ -26,7 +28,7 @@ export function ReplayStage({ playback: p }: { playback: Playback }) {
               );
             return (
               <article
-                className={`replay-actor ${a.slot === s.active ? 'on-field' : ''} ${recent.length ? 'hit-cue' : ''} ${a.lastAction && s.time - a.lastAction.time < 450000 ? 'cast-cue' : ''}`}
+                className={`replay-actor ${a.slot === s.active ? 'on-field' : ''} ${recent.length ? 'hit-cue' : ''} ${lastAction && s.time - lastAction.time < 450000 ? 'cast-cue' : ''}`}
                 key={a.slot}
                 data-slot={a.slot}
                 style={{ '--actor': palette[i % 4] } as CSSProperties}
@@ -48,7 +50,7 @@ export function ReplayStage({ playback: p }: { playback: Playback }) {
                 </div>
                 <div className="replay-actor-body">
                   <strong>{display.character(a.character_id)}</strong>
-                  <span className="replay-action">{a.lastAction?.action ?? tr('Ready')}</span>
+                  <span className="replay-action">{lastAction?.action ?? tr('Ready')}</span>
                   <div className="energy-heading">
                     <span>{tr('Energy')}</span>
                     <b className="replay-energy-value">

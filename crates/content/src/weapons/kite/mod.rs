@@ -8,8 +8,12 @@ use std::collections::BTreeMap;
 const BUFF_ID: &str = "kite.redirect_skill_atk_up";
 const SOURCE: &str = "weapon:fork_Kite";
 
-fn window_active(buffs: &BuffManager, actor_index: usize, now_us: u64) -> bool {
-    buffs.instances().iter().any(|buff| {
+fn window(
+    buffs: &BuffManager,
+    actor_index: usize,
+    now_us: u64,
+) -> Option<&ntesim_core::buffs::dispatch::ActiveBuffInstance> {
+    buffs.instances().iter().find(|buff| {
         buff.id == BUFF_ID
             && buff.source == SOURCE
             && buff.owner_actor == actor_index
@@ -64,7 +68,7 @@ pub(crate) fn damage_bonus(
         if packet.element != Some(DamageElement::Lakshana) {
             continue;
         }
-        if !window_active(ctx.buffs, ctx.actor_index, ctx.world_time_us) {
+        if window(ctx.buffs, ctx.actor_index, ctx.world_time_us).is_none() {
             continue;
         }
         for tag in [
@@ -84,4 +88,45 @@ pub(crate) fn damage_bonus(
         }
     }
     Ok(modifiers)
+}
+
+pub(crate) fn observe_effects(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+    bonus: crate::formula::Ratio,
+) -> Result<(), String> {
+    use crate::runtime_api::inspection::buff_deadline;
+    use crate::simulation::{
+        GameTargetReason,
+        reactions::{REMORA_STATUS_TAG, STAIN_STATUS_TAG},
+    };
+    let now = ctx.state.mode_clock.relative_us();
+    let Some(buff) = window(&ctx.state.buffs, ctx.slot, now) else {
+        return Ok(());
+    };
+    let Some((basis, end)) = buff_deadline(buff) else {
+        return Ok(());
+    };
+    for (index, target) in ctx.state.targets.iter().enumerate() {
+        if target.hp_current == 0 {
+            continue;
+        }
+        if let Some((reason, deadline)) = ctx.reaction_window(
+            index,
+            [
+                (REMORA_STATUS_TAG, GameTargetReason::Remora),
+                (STAIN_STATUS_TAG, GameTargetReason::Stain),
+            ],
+        ) {
+            let until = deadline.map_or(end, |(_, until)| until.min(end));
+            ctx.against(
+                SOURCE,
+                index,
+                reason,
+                ("damage_bonus:LAKSHANA", ExactFraction::from_ratio(bonus)?),
+                Some((basis, until)),
+                Some(buff.instance_id),
+            )?;
+        }
+    }
+    Ok(())
 }

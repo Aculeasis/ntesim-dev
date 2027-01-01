@@ -1,10 +1,10 @@
 import { plural, fixed, tr } from '../../domain/locale';
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Playback } from './usePlayback';
 import { ReplayPanel } from './ReplayPanel';
 import { ActiveEffects, useEffectExpansion, type EffectExpansion } from './ActiveEffects';
 import { CombatStats } from './CombatStats';
-import { TargetStats } from './TargetStats';
+import { targetDefense, TargetStats } from './TargetStats';
 import { Panel } from '../../components/ui/Panel';
 import { Artwork, Icon } from '../../components/ui/Artwork';
 import { format, palette } from '../../components/ui/format';
@@ -19,6 +19,7 @@ import {
   readable,
   resources,
   seconds,
+  hasTargetBonus,
   type Snapshot,
 } from './inspection';
 
@@ -41,17 +42,41 @@ function Details({
   state,
   selected,
   expansion,
+  against,
+  setAgainst,
 }: {
   playback: Playback;
   state: Snapshot;
   selected: number;
   expansion: EffectExpansion;
+  against: number;
+  setAgainst: (index: number) => void;
 }) {
   const { model } = playback;
   const n = state.native;
   const target = selected >= n.actors.length;
   const slot = target ? selected - n.actors.length : selected;
-  const { active, expired, parts } = effects(model, state, slot, target);
+  const living = n.targets.filter((t) => t.hp_current > 0);
+  // Keep the user's choice for rewind. The current frame can only use a living target.
+  const current = living.find((t) => t.target_index === against) ?? living[0];
+  const { active, expired, parts } = effects(
+    model,
+    state,
+    slot,
+    target,
+    current?.target_index ?? null,
+  );
+  // Keep the picker available through gaps and when the chosen target has no bonus.
+  const sources = useMemo(() => {
+    const slots = new Set<number>();
+    if (model.request.targets.length < 2) return slots;
+    for (const frame of model.report.state_timeline) {
+      for (const entry of frame.inspection ?? []) {
+        if (entry.effects?.some(hasTargetBonus)) slots.add(entry.slot);
+      }
+    }
+    return slots;
+  }, [model]);
   let title: string, stats: ReactNode;
   if (target) {
     const t = n.targets[slot],
@@ -104,7 +129,27 @@ function Details({
         )}
       </h3>
       <div className="state-stats">{stats}</div>
-      <h3>{tr('Active effects')}</h3>
+      {!target && living.length > 1 && sources.has(slot) ? (
+        <div className="state-effects-heading">
+          <h3>{tr('Active effects')}</h3>
+          <label>
+            {tr('vs') + ' '}
+            <select
+              aria-label={tr('Bonus target')}
+              value={current.target_index}
+              onChange={(e) => setAgainst(Number(e.target.value))}
+            >
+              {living.map(({ target_index: index }) => (
+                <option key={index} value={index}>
+                  {tr('Target') + ' ' + (index + 1)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      ) : (
+        <h3>{tr('Active effects')}</h3>
+      )}
       <ActiveEffects active={active} expansion={expansion} />
       {!!timers.length && (
         <>
@@ -123,6 +168,7 @@ function Details({
 
 export function StatePanel({ playback: p }: { playback: Playback }) {
   const [choice, select] = useState<number | null>(null),
+    [against, setAgainst] = useState(0),
     [open, setOpen] = useState(true);
   const expansion = useEffectExpansion();
   return (
@@ -130,6 +176,8 @@ export function StatePanel({ playback: p }: { playback: Playback }) {
       <StateContents
         playback={p}
         choice={choice}
+        against={against}
+        setAgainst={setAgainst}
         open={open}
         select={select}
         setOpen={setOpen}
@@ -142,6 +190,8 @@ export function StatePanel({ playback: p }: { playback: Playback }) {
 function StateContents({
   playback: p,
   choice,
+  against,
+  setAgainst,
   open,
   select,
   setOpen,
@@ -149,6 +199,8 @@ function StateContents({
 }: {
   playback: Playback;
   choice: number | null;
+  against: number;
+  setAgainst: (index: number) => void;
   open: boolean;
   select: (slot: number | null) => void;
   setOpen: (open: boolean) => void;
@@ -256,7 +308,7 @@ function StateContents({
                   s.time,
                 )
               : 0;
-            const statuses = effects(p.model, s, i, true).active;
+            const { active: statuses, parts } = effects(p.model, s, i, true);
             return (
               <button key={i} className="state-row state-target" {...rowProps(slot)}>
                 <span className="state-who">
@@ -276,7 +328,17 @@ function StateContents({
                         tr('of') +
                         ' ' +
                         format(fraction(b.capacity), 2)
-                    : tr('DEF') + ' ' + format(t.defense)}
+                    : tr('DEF') +
+                      ' ' +
+                      format(
+                        targetDefense({
+                          input: p.model.request.targets.find(
+                            (target) => target.target_index === i,
+                          )!,
+                          live: t,
+                          parts,
+                        }).value,
+                      )}
                 </span>
                 <span className="state-resources">
                   {statuses.length === 1
@@ -289,7 +351,16 @@ function StateContents({
             );
           })}
         </div>
-        {open && <Details playback={p} state={s} selected={selected} expansion={expansion} />}
+        {open && (
+          <Details
+            playback={p}
+            state={s}
+            selected={selected}
+            expansion={expansion}
+            against={against}
+            setAgainst={setAgainst}
+          />
+        )}
       </div>
     </Panel>
   );

@@ -65,6 +65,60 @@ pub(crate) fn inspection_modifiers(
     Ok(value)
 }
 
+fn observe_target_damage(
+    ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
+    proc: &GearProcConfig,
+) -> Result<(), String> {
+    use crate::runtime_api::inspection::buff_deadline;
+    use crate::simulation::GameTargetReason as Reason;
+    for (index, target) in ctx.state.targets.iter().enumerate() {
+        if target.hp_current == 0 {
+            continue;
+        }
+        let (reason, bonus, deadline) = match proc {
+            GearProcConfig::JiaojuanBreak {
+                broken_damage_bonus,
+                ..
+            }
+            | GearProcConfig::WhaleAtk {
+                broken_damage_bonus,
+                ..
+            } => {
+                let Some(broken) = ctx.state.buffs.target_instances(index).find(|buff| {
+                    buff.semantic_tags
+                        .contains(crate::weapons::whale::BROKEN_STATUS_TAG)
+                }) else {
+                    continue;
+                };
+                (Reason::Broken, broken_damage_bonus, buff_deadline(broken))
+            }
+            GearProcConfig::BoxingCandyDamage {
+                damage_bonus,
+                low_hp_damage_bonus,
+            } => {
+                if crate::weapons::boxing_candy::below_half(target) {
+                    (Reason::BelowHalfHp, low_hp_damage_bonus, None)
+                } else {
+                    (Reason::AtLeastHalfHp, damage_bonus, None)
+                }
+            }
+            GearProcConfig::PoliceRatBoss {
+                boss_damage_bonus, ..
+            } if target.is_boss => (Reason::Boss, boss_damage_bonus, None),
+            _ => continue,
+        };
+        ctx.against(
+            &ctx.config.weapon_id,
+            index,
+            reason,
+            ("damage_bonus", ExactFraction::from_ratio(*bonus)?),
+            deadline,
+            None,
+        )?;
+    }
+    Ok(())
+}
+
 pub(crate) fn observe_effects(
     ctx: &mut crate::runtime_api::inspection::EffectInspection<'_>,
     weapon_element_bonus: Option<ExactFraction>,
@@ -72,6 +126,28 @@ pub(crate) fn observe_effects(
     use ntesim_core::buffs::dispatch::BuffRecipient::SelfActor;
     use ntesim_core::kernel::timing::ClockDomain;
     let config = ctx.config;
+    // Arc damage is driven by the link itself, independently of the Break passive.
+    let arc = &ctx.actor.equipment.black_book;
+    if let Some(index) = arc.designated_target
+        && ctx.state.current_time_us < arc.arc_active_until_us
+        && ctx
+            .state
+            .targets
+            .get(index)
+            .is_some_and(|target| target.hp_current > 0)
+    {
+        ctx.against(
+            &config.weapon_id,
+            index,
+            crate::simulation::GameTargetReason::Linked,
+            (
+                "damage_bonus:CHAOS",
+                ExactFraction::from_ratio(arc.chaos_damage_bonus)?,
+            ),
+            Some(ctx.clock_deadline(ClockDomain::ObjectLifetime, arc.arc_active_until_us)?),
+            None,
+        )?;
+    }
     if config.gear_procs.is_empty() {
         return Ok(());
     }
@@ -95,6 +171,18 @@ pub(crate) fn observe_effects(
     let mut deadline = None;
     for proc in &config.gear_procs {
         match proc {
+            GearProcConfig::TigerTallyAtk { .. } => {
+                crate::weapons::tiger_tally::observe_effects(ctx)?
+            }
+            GearProcConfig::KiteAtk { lakshana_bonus, .. } => {
+                crate::weapons::kite::observe_effects(ctx, *lakshana_bonus)?;
+            }
+            GearProcConfig::JiaojuanBreak { .. }
+            | GearProcConfig::WhaleAtk { .. }
+            | GearProcConfig::BoxingCandyDamage { .. }
+            | GearProcConfig::PoliceRatBoss { .. } => {
+                observe_target_damage(ctx, proc)?;
+            }
             GearProcConfig::DottedHorizon {
                 crit_damage_bonus, ..
             } => {
@@ -109,6 +197,21 @@ pub(crate) fn observe_effects(
                     .map(|shield| shield.expires_at_us)
                     .max()
                     .map(|until| (ClockDomain::World, until));
+            }
+            GearProcConfig::DiabolosChaosIgnore {
+                chaos_res_ignore, ..
+            } => {
+                // Retain the base value so Replay can restore it when the managed
+                // replacement expires between recorded frames.
+                ctx.add(
+                    "diabolos.4_piece",
+                    SelfActor,
+                    &[(
+                        crate::sets::diabolos::CHAOS_RES_IGNORE,
+                        ExactFraction::from_ratio(*chaos_res_ignore)?,
+                    )],
+                    None,
+                )?;
             }
             GearProcConfig::StreetBoxerCrit {
                 baseline_in_stats: false,
@@ -125,13 +228,17 @@ pub(crate) fn observe_effects(
                     None,
                 )?;
             }
-            GearProcConfig::DevilsBloodDamage { damage_bonus, .. } => {
+            GearProcConfig::DevilsBloodDamage {
+                damage_bonus,
+                affected_bonus,
+            } => {
                 ctx.add(
                     "devils_blood_curse.4_piece",
                     SelfActor,
                     &[("damage_bonus", ExactFraction::from_ratio(*damage_bonus)?)],
                     None,
                 )?;
+                crate::sets::devils_blood::observe_effects(ctx, *affected_bonus)?;
             }
             GearProcConfig::RoseThorn {
                 crit_damage_per_stack,
