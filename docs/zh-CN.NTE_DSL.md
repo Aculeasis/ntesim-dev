@@ -151,7 +151,7 @@ mint add stats hp=5600 atk=420 cr%=0.28 cd%=1.16;
 | 卡厄斯 | `start_crime` | 罪状，0–1000，默认为 0。 |
 | 小吱 | `start_grains`、`start_loans` | 金谷存款和已借本金，初始均为 0。上限取决于等级和觉醒 1。 |
 | 小吱 | `start_skill_stocks` | 技能次数，0–3 次，取整数，默认为 3。 |
-| 达芙蒂尔 | `start_resonance` | 同振，0–2 点，取整数，默认为 0。不会获得瞳中深渊，也不会获得幻影移行。 |
+| 达芙蒂尔 | `start_resonance` | 同振，0–2 点，取整数，默认为 0。不会解放左眼，也不会获得幻影移行。 |
 | 埃德嘉 | `start_keys` | 真理之匙，0–3 把，取整数，默认为 0。 |
 | 哈尼娅 | `start_plot` | 主角光环，0–4 点，觉醒 1 后上限为 6。取整数，默认为 0。 |
 | 哈索尔 | `start_power` | 闪送之力，0–6 点，取整数，默认为 0。 |
@@ -171,7 +171,16 @@ mint add stats hp=5600 atk=420 cr%=0.28 cd%=1.16;
 <a id="additional-stats"></a>
 ## 附加属性
 
-用 `add stats` 填写空幕和驱动块的加成。模拟器已计入角色固有属性、武器属性和已声明的套装效果。数值必须非负，多行加成会累加。
+用 `add stats` 填写空幕和驱动块的加成以及常驻战斗修正。模拟器已计入角色固有属性、武器属性和已声明的套装效果。数值必须非负，多行加成会累加。
+
+房产加成等全队共享的常驻加成使用 `party add stats`。
+
+```nte
+party add stats cr%=0.04;  # Real estate: +4 percentage points of CRIT Rate
+party add stats atk%=0.10 hp=500;
+```
+
+全队属性行支持与个人属性行相同的键和精确表达式，也可引用设置阶段已定义的常量。在设置阶段的任意位置都可以写入，放在角色声明前后均可。最终队伍中的每名角色无论在前台还是后台，每行加成都只生效一次，并与其他行、个人加成和噗卡特训加成叠加。初始生命值比例以叠加后的生命值上限为准。配装编辑器会单独计算全队加成，填写个人总值时请扣除这部分。
 
 | 键 | 作用 |
 | --- | --- |
@@ -179,12 +188,31 @@ mint add stats hp=5600 atk=420 cr%=0.28 cd%=1.16;
 | `hp%`、`atk%`、`def%` | 基础属性的加成比例。总值 = 基础值 ×（1 + 比例之和）+ 固定加成。 |
 | `cr%`、`cd%` | 暴击率和暴击伤害加成。`cr%=0.3` 使暴击率增加 30 个百分点。 |
 | `dmg%` | 通用伤害加成，适用于符合条件的物理伤害和心灵伤害。真实伤害不受影响。 |
-| `anima%`、`chaos%`、`cosmos%`、`incantation%`、`lakshana%`、`psyche%` | 对应属性的攻击命中时，与 `dmg%` 相加，包括延迟命中和后台命中。 |
-| `mental%` | 心灵伤害加成，独立于魂属性。 |
+| `anima%`、`chaos%`、`cosmos%`、`incantation%`、`lakshana%`、`psyche%`、`mental%` | 伤害类型匹配时，该加成与 `dmg%` 相加，包括延迟命中和后台命中。 |
 | `ci`、`bi` | 环合强度和倾陷强度的固定值。`bi` 提高倾陷伤害，不影响削减的倾陷值。 |
 | `ce%` | 充能效率，加到符合条件的回能倍率上。 |
 | `heal%` | 治疗加成。每次治疗时读取治疗者的当前数值。 |
 | `shield%` | 护盾生成加成。生成护盾时读取，已有护盾的容量保持不变。 |
+
+<a id="combat-modifiers"></a>
+### 战斗修正
+
+| 键 | 作用 |
+| --- | --- |
+| `attack_dmg%` | 普通攻击伤害加成。判定以每次命中实际造成的伤害分类为准，与输入的指令无关。 |
+| `skill_dmg%` | 变轨技能伤害加成。重击、下落攻击和援护技各自按实际伤害分类判定。 |
+| `burst_dmg%` | 极轨终结伤害加成。由极轨终结产生的效果所造成的伤害不一定属于极轨终结伤害。 |
+| `summon_dmg%` | 召唤物伤害加成。仅适用于明确标记为召唤物伤害的命中。后台伤害、延迟伤害或追加攻击本身不满足条件。 |
+| `resist_pen%` | 通用抗性穿透，包括心灵伤害和普通物理伤害。 |
+| `anima_pen%`、`chaos_pen%`、`cosmos_pen%`、`incantation_pen%`、`lakshana_pen%`、`psyche_pen%`、`mental_pen%` | 覆盖对应伤害类型的通用抗性穿透。省略该键时沿用 `resist_pen%`，显式设为 0 时则以 0 为准。 |
+
+符合条件的加成在同一[伤害加成区间](#damage-factors)内相加。召唤物伤害加成可与普攻、变轨技能或极轨终结伤害加成叠加。抗性穿透也适用于反应和倾陷。
+
+全队和个人的抗性穿透先各自按伤害类型处理覆盖，再将结果相加。例如，同时设置 `party add stats resist_pen%=0.10;` 和 `mint add stats resist_pen%=0.20 mental_pen%=0;` 时，薄荷的心灵抗性穿透为 10%，其他类型为 30%。个人值设为 0 仍会保留全队加成。
+
+```nte
+mint add stats burst_dmg%=0.30 resist_pen%=0.25 mental_pen%=0;
+```
 
 <a id="targets"></a>
 ## 目标
@@ -204,8 +232,7 @@ target hp=5000000 def=800 resist%=0 boss=true
 | `def` | `600 + 6 × lvl` | 当前防御力，必须为非负整数。例如，`lvl=80` 时默认防御力为 1080。 |
 | `base_def` | `def` | 基础防御力，必须为非负整数，用于按基础防御力计算的效果。 |
 | `resist%` | 必填 | 通用抗性，以比例表示。 |
-| `anima%`、`chaos%`、`cosmos%`、`incantation%`、`lakshana%`、`psyche%` | `resist%` | 覆盖对应属性的通用抗性。 |
-| `mental%` | `resist%` | 对直接心灵伤害和常规黯星的抗性，独立于 `psyche%`。 |
+| `anima%`、`chaos%`、`cosmos%`、`incantation%`、`lakshana%`、`psyche%`、`mental%` | `resist%` | 覆盖对应伤害类型的通用抗性。 |
 | `lvl` | `80` | 目标等级，取整数。按防御减免前的伤害计算受击时，等级必须为正。 |
 | `original_atk` | 省略 | 初始攻击力，必须为非负整数。哈尼娅的黯星抽取效果用到该值时必填。 |
 | `boss` | `false` | 对检查首领身份的效果，假定该目标为首领。 |
@@ -437,8 +464,6 @@ mint jump, plunge[airtime=500ms,height_bonus%=0.5];
 等待重试时战斗事件照常进行，输入延迟只应用一次。跳过的输入不消耗资源。请确保即使所有输入都被跳过，循环仍能推进时间。
 
 [精确按键](#exact-presses)、不支持的动作、无效参数、执行上限和[循环提前结束](#ending-a-run)在两种模式下遵循相同规则。失败或未完成的试验不能用于有效比较。
-
-展开进度条下方的黄色提示条可查看等待时间、跳过的输入和对应脚本行。总体平均值包含所有已完成试验，各角色的平均等待时间只统计受影响的试验。回放中可以查看每次尝试。
 
 <a id="time-and-waiting"></a>
 ## 计时与等待
@@ -674,17 +699,6 @@ while .hotori.time_stop.active {
 mint swap, skill, attack:3;
 ```
 
-<a id="studio-team-rotations"></a>
-### Studio 队伍循环
-
-可在 Studio 的队伍列表中找到以下完整脚本。
-
-- [明音凛 · 浸染](../presets/studio/akane-stain.nte)选择灵可的搭档，并在每次极轨终结后打出三套普攻。
-- [浔 · 创生](../presets/studio/hotori-blossom.nte)在重复的队伍循环中利用太刀输入窗口。
-- [小吱 · 盈蓄](../presets/studio/chiz-charge.nte)在切换前检查剩余技能次数和环合值。
-- [Exe · 黯星](../presets/studio/exe-nova.nte)在普攻后衔接短暂长按，并检查方程构建状态。
-- [残虹 · 倾陷](../presets/studio/zankou-break.nte)等待强化离魂错，并检查能否无消耗施放极轨终结。
-
 <a id="damage-formula"></a>
 ## 伤害公式
 
@@ -703,11 +717,11 @@ D = B × M × C × F × R × S × Z × X
 | --- | --- |
 | `B` · 基础伤害 | `Σ(属性值 × 倍率) + 固定伤害加值`。招式有独立基础值时使用该值。 |
 | `ATK` · 攻击力 | `(角色基础攻击力 + 武器基础攻击力) × (1 + Σatk%) + Σ攻击力固定加值`。 |
-| `M` · 伤害加成 | `1 + 通用加成 + 对应伤害类型加成 + 对应动作加成 + 其他加成 − 伤害降低`。例如通用 20%、属性 30%、变轨技能 40% 合计为 `1.90 倍`。 |
+| `M` · 伤害加成 | `1 + 通用加成 + 对应伤害类型加成 + 本次命中的伤害分类加成 + 召唤物加成 + 其他加成 − 伤害降低`。只计入满足条件的加成。例如，通用 20%、属性 30%、变轨技能 40%、召唤物 15% 对归类为变轨技能伤害的召唤物命中合计为 `2.05 倍`。 |
 | `C` · 暴击 | `1` 或 `1 + CD`，其中 `CD` 为暴击伤害加成。平均倍率见[双暴配比](#crit-balance)。 |
 | `F` · 防御 | `A / (A + 有效防御力)`，其中 `A = 600 + 6 × 攻击者等级`。 |
 | 有效防御力 | `max(0, def − base_def × Σ防御降低比例) × (1 − min(1, Σ防御无视比例))`。 |
-| `R` · 抗性 | `r = 对应抗性 − 抗性降低 − 抗性无视`。`r ≥ 0` 时取 `max(0, 1 − r)`，`r < 0` 时取 `1 − r / (1 − r)`。 |
+| `R` · 抗性 | `r = 对应抗性 − 抗性降低 − 抗性无视 − 脚本设定的抗性穿透`。`r ≥ 0` 时取 `max(0, 1 − r)`，`r < 0` 时取 `1 − r / (1 − r)`。 |
 | `S` · 浸染 | 对符合条件的魂、相属性命中，取 `浸染基础倍率 × E`。基础倍率默认为 `1.2`。浸染和覆纹都使用伤害来源角色的实时环合强度（`CI`），`E = 1 + 0.2 × CI / (CI + 180)`。 |
 | `Z` · 最终伤害 | `1 + Σ最终伤害加成`。 |
 | `X` · 特殊效果 | 本次命中适用的各独立倍率之积。 |
@@ -750,7 +764,7 @@ D = B × M × C × F × R × S × Z × X
 ```ebnf
 script       = options { declaration | constant | technique } { statement } ;
 options      = "options" pair { pair } ";" ;
-declaration  = character | weapon | cartridge | stats | target | active
+declaration  = character | weapon | cartridge | stats | party_stats | target | active
              | hurt | incoming | dummy | interrupt | combat ;
 character    = name "char" character_field { character_field } ";" ;
 character_field = "lvl" "=" level | "awakening" "=" awakening
@@ -762,6 +776,7 @@ weapon       = name "add" "weapon" "=" name weapon_field { weapon_field } ";" ;
 weapon_field = "refine" "=" integer | "lvl" "=" level | "fons" "=" expression ;
 cartridge    = name "add" "cartridge" "=" name "count" "=" integer ";" ;
 stats        = name "add" "stats" pair { pair } ";" ;
+party_stats  = "party" "add" "stats" pair { pair } ";" ;
 target       = "target" pair { pair } ";" ;
 active       = "active" name ";" ;
 hurt         = "hurt" "every" hurt_pair { hurt_pair } ";" ;

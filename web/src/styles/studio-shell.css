@@ -185,6 +185,9 @@
   .editor-actions .run-issue {
     flex-basis: 100% !important;
   }
+  .editor-actions #settings-btn {
+    min-width: max-content;
+  }
   .editor-actions .tools-anchor {
     min-width: 70px;
   }
@@ -295,6 +298,7 @@
 }
 @media (max-width: 380px) {
   .studio-navigation .view-tabs button {
+    flex-basis: auto;
     font-size: 12px;
     padding-inline: 2px;
   }

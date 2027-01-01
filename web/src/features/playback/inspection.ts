@@ -1,4 +1,4 @@
-import { fixed, tr } from '../../domain/locale';
+import { fixed, msg, tr } from '../../domain/locale';
 import { format } from '../../components/ui/format';
 import { CATALOG } from '../../domain/catalog';
 import { elementLabels, resistanceChannels } from '../../domain/elements';
@@ -95,15 +95,15 @@ export function resources(
 export type Snapshot = Playback['state']['snapshot'];
 function modifierName(key: string) {
   const names: Record<string, string> = {
-    atk_percent: 'Base ATK',
-    def_percent: 'Base DEF',
-    charge_efficiency: 'Charge efficiency',
-    crit_rate_bonus: 'CRIT Rate',
-    crit_damage_bonus: 'CRIT DMG',
-    damage_bonus: 'DMG Bonus',
-    defense_ignore: 'DEF ignore',
-    resistance_ignore: 'RES ignore',
-    'diabolos.chaos_res_ignore': 'Chaos RES ignore',
+    atk_percent: msg('Base ATK'),
+    def_percent: msg('Base DEF'),
+    charge_efficiency: msg('Charge efficiency'),
+    crit_rate_bonus: msg('CRIT Rate'),
+    crit_damage_bonus: msg('CRIT DMG'),
+    damage_bonus: msg('DMG Bonus'),
+    defense_ignore: msg('DEF ignore'),
+    resistance_ignore: msg('RES ignore'),
+    'diabolos.chaos_res_ignore': msg('Chaos RES ignore'),
   };
   if (names[key]) return tr(names[key]);
   const match =
@@ -149,9 +149,9 @@ function bonusTerms(modifiers: Record<string, string>, stacks = 1) {
 }
 
 const effectConditions: Record<Extract<EffectObservation['condition'], string>, string> = {
-  warrant_owner: 'Owner only, against this target',
-  warrant_single: 'Owner only, against this target; A5 active with one owned Warrant',
-  bit_game_front: 'While the on-field Psyche bonus is active',
+  warrant_owner: msg('Owner only, against this target'),
+  warrant_single: msg('Owner only, against this target; A5 active with one owned Warrant'),
+  bit_game_front: msg('While the on-field Psyche bonus is active'),
 };
 
 function describeBonuses(terms: BonusTerm[], rule?: EffectObservation['condition']) {
@@ -179,18 +179,18 @@ function durationLabel(effect: EffectObservation) {
 }
 
 const targetConditions: Record<Extract<TargetReason, string>, string> = {
-  rose_pact: 'Rose Pact',
-  nova: 'Nova',
-  talisman_boss: 'Commander Tiger Talisman · Boss',
-  linked: 'Black Tome link',
-  remora: 'Remora',
-  stain: 'Stain',
-  broken: 'Broken',
-  boss: 'Boss',
-  non_boss: 'Non-boss',
-  below_half_hp: 'Target HP < 50%',
-  at_least_half_hp: 'Target HP ≥ 50%',
-  at_most_forty_percent_hp: 'Target HP ≤ 40%',
+  rose_pact: msg('Rose Pact'),
+  nova: msg('Nova'),
+  talisman_boss: msg('Commander Tiger Talisman · Boss'),
+  linked: msg('Black Tome link'),
+  remora: msg('Remora'),
+  stain: msg('Stain'),
+  broken: msg('Broken'),
+  boss: msg('Boss'),
+  non_boss: msg('Non-boss'),
+  below_half_hp: msg('Target HP < 50%'),
+  at_least_half_hp: msg('Target HP ≥ 50%'),
+  at_most_forty_percent_hp: msg('Target HP ≤ 40%'),
 };
 
 function describeTargetBonus(

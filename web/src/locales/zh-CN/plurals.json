@@ -22,5 +22,8 @@
   },
   "actions": {
     "other": "个动作"
+  },
+  "characters": {
+    "other": "名角色"
   }
 }

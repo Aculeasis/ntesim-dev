@@ -302,6 +302,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 22px;
   }
+  .modifier-fields .added-stats-grid {
+    column-gap: 14px;
+  }
   #build-dialog {
     padding: 0 12px;
   }
@@ -320,7 +323,9 @@
   }
   .added-stats label {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    white-space: normal;
     row-gap: 3px;
   }
   .added-stats input {

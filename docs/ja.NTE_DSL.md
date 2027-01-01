@@ -171,7 +171,16 @@ mint add stats hp=5600 atk=420 cr%=0.28 cd%=1.16;
 <a id="additional-stats"></a>
 ## 追加ステータス
 
-ギアと駆動ブロックのボーナスは`add stats`で入力します。キャラ固有のステータス、武器のステータス、宣言したセット効果は自動で反映されます。値は0以上で、複数行に分けると合算されます。
+ギアや駆動ブロックのボーナスと常時有効な戦闘補正は`add stats`で入力します。キャラ固有のステータス、武器のステータス、宣言したセット効果は自動で反映されます。値は0以上で、複数行に分けると合算されます。
+
+不動産ボーナスなど、チーム全員に常時適用されるボーナスには`party add stats`を使います。
+
+```nte
+party add stats cr%=0.04;  # Real estate: +4 percentage points of CRIT Rate
+party add stats atk%=0.10 hp=500;
+```
+
+チーム共通の行では、個人用と同じキーと厳密な計算式を使えます。設定内で先に定義した定数も参照できます。設定内ならキャラ宣言の前後どちらに書いても構いません。各行は最終編成の全員に、出場中か控えかを問わず1回ずつ適用されます。他の行、個人の追加分、プカ特訓のボーナスとは加算されます。初期HPの割合は、これらを反映した最大HPを基準にします。ビルドエディターではチーム共通分を別に扱うため、個人の合計には含めないでください。
 
 | キー | 加算内容 |
 | --- | --- |
@@ -179,12 +188,31 @@ mint add stats hp=5600 atk=420 cr%=0.28 cd%=1.16;
 | `hp%`、`atk%`、`def%` | 基礎値に対する割合。合計 = 基礎値 × (1 + 割合の合計) + 固定値の合計。 |
 | `cr%`、`cd%` | クリティカル率とクリティカルダメージのボーナス。`cr%=0.3`はクリティカル率を30ポイント加算します。 |
 | `dmg%` | 汎用ダメージ強化。対象となる物理・精神ダメージにも適用されます。確定ダメージには適用されません。 |
-| `anima%`、`chaos%`、`cosmos%`、`incantation%`、`lakshana%`、`psyche%` | 一致する異能のヒットで`dmg%`に加算するボーナス。遅延ヒットや控えからのヒットも含みます。 |
-| `mental%` | 精神ダメージ専用のボーナス。魂異能とは別に扱います。 |
+| `anima%`、`chaos%`、`cosmos%`、`incantation%`、`lakshana%`、`psyche%`、`mental%` | ダメージタイプが一致するヒットで`dmg%`に加算するボーナス。遅延ヒットや控えからのヒットも含みます。 |
 | `ci`、`bi` | 連環パワーとブレイクパワーの固定値。`bi`はブレイクダメージを上げますが、ゲージの減少量は変わりません。 |
 | `ce%` | 対象となるエネルギー獲得の倍率に加算するチャージ効率。 |
 | `heal%` | 治療アップ。回復のたびに回復役の値を参照します。 |
 | `shield%` | シールド付与量ボーナス。付与時の値を参照し、既存のシールドの耐久値は変わりません。 |
+
+<a id="combat-modifiers"></a>
+### 戦闘補正
+
+| キー | 加算内容 |
+| --- | --- |
+| `attack_dmg%` | 通常攻撃ダメージ強化。適用の判定には、入力したコマンドにかかわらず、実際に与えたダメージの分類を使います。 |
+| `skill_dmg%` | スキルダメージ強化。重撃、落下攻撃、サポートスキルのダメージはそれぞれ独自の分類に従います。 |
+| `burst_dmg%` | EXレール終結のダメージ強化。終結で発生した効果が与えるダメージも、必ずしも終結ダメージに分類されるとは限りません。 |
+| `summon_dmg%` | 召喚物ダメージと明示されたヒットのダメージ強化。控えからの攻撃、遅延攻撃、追撃というだけでは対象になりません。 |
+| `resist_pen%` | 精神ダメージと通常の物理ダメージを含む、全タイプ共通の耐性貫通率。 |
+| `anima_pen%`、`chaos_pen%`、`cosmos_pen%`、`incantation_pen%`、`lakshana_pen%`、`psyche_pen%`、`mental_pen%` | 指定したタイプの耐性貫通率を上書きします。省略したタイプは`resist_pen%`の値を引き継ぎ、明示的に0を指定すると0になります。 |
+
+適用されるボーナスは同じ[ダメージ強化枠](#damage-factors)に加算されます。召喚物ダメージ強化は通常攻撃、スキル、終結のいずれかの強化と併用できます。耐性貫通は反応とブレイクにも適用されます。
+
+タイプ別の耐性貫通率は、チーム共通分と個人分でそれぞれ上書きを適用してから合算します。例えば`party add stats resist_pen%=0.10;`と`mint add stats resist_pen%=0.20 mental_pen%=0;`を指定すると、ミントの耐性貫通率は精神が10%、その他が30%です。個人分を0にしてもチーム共通分は残ります。
+
+```nte
+mint add stats burst_dmg%=0.30 resist_pen%=0.25 mental_pen%=0;
+```
 
 <a id="targets"></a>
 ## ターゲット
@@ -204,8 +232,7 @@ target hp=5000000 def=800 resist%=0 boss=true
 | `def` | `600 + 6 × lvl` | 現在の防御力。0以上の整数。例えば`lvl=80`なら既定の防御力は1080です。 |
 | `base_def` | `def` | 基礎防御力に応じて変化する効果が参照する値。0以上の整数。 |
 | `resist%` | 必須 | 共通の耐性を割合で指定します。 |
-| `anima%`、`chaos%`、`cosmos%`、`incantation%`、`lakshana%`、`psyche%` | `resist%` | 指定した異能の耐性を共通値から変更します。 |
-| `mental%` | `resist%` | 直接与える精神ダメージと通常の暗星に対する耐性。`psyche%`とは独立しています。 |
+| `anima%`、`chaos%`、`cosmos%`、`incantation%`、`lakshana%`、`psyche%`、`mental%` | `resist%` | 指定したダメージタイプの耐性を共通値から変更します。 |
 | `lvl` | `80` | ターゲットのレベルを整数で指定します。防御適用前のダメージから被ダメージを計算する場合は正の値が必要です。 |
 | `original_atk` | 省略 | 初期攻撃力。0以上の整数。ハニアが暗星による抽出でこの値を使う場合は必須です。 |
 | `boss` | `false` | ボス判定を行う効果でボスとして扱います。 |
@@ -437,8 +464,6 @@ mint jump, plunge[airtime=500ms,height_bonus%=0.5];
 再試行を待つ間も戦闘イベントは進み、入力遅延は一度だけ適用されます。スキップした入力ではリソースを消費しません。ループ内の全入力がスキップされても時間が進むようにしてください。
 
 [入力時刻の指定](#exact-presses)、未対応の行動、不正なパラメーター、実行上限、[ローテーションの早期終了](#ending-a-run)には両モードで同じルールが適用されます。失敗や未完了の試行は有効な比較に使えません。
-
-進捗バーの下の黄色い帯を開くと、待機時間、スキップした入力、該当行を確認できます。全体の平均は完了した全試行、キャラ別の平均待機時間は影響を受けた試行だけが対象です。個々の入力はリプレイで確認できます。
 
 <a id="time-and-waiting"></a>
 ## 時間と待機
@@ -674,17 +699,6 @@ while .hotori.time_stop.active {
 mint swap, skill, attack:3;
 ```
 
-<a id="studio-team-rotations"></a>
-### Studioのチームローテーション
-
-以下のスクリプトはStudioのチーム一覧からそのまま実行できます。
-
-- [明音凛 · 浸染](../presets/studio/akane-stain.nte)はリンコの連携相手を選び、終結のたびに通常攻撃の一連のコンボを3回繰り返します。
-- [潯 · 創生](../presets/studio/hotori-blossom.nte)はチームのローテーションを繰り返しながら刀の入力受付時間を活用します。
-- [ちぃちゃん · 充蓄](../presets/studio/chiz-charge.nte)は交代前にスキルのストックと連環値を確認します。
-- [Exe · 暗星](../presets/studio/exe-nova.nte)は通常攻撃から短い長押しに派生し、方程式展開を確認します。
-- [残虹 · ブレイク](../presets/studio/zankou-break.nte)は強化版の離魂錯を待ち、消費なしで終結を使えるか確認します。
-
 <a id="damage-formula"></a>
 ## ダメージ計算式
 
@@ -703,11 +717,11 @@ D = B × M × C × F × R × S × Z × X
 | --- | --- |
 | `B` · 基礎ダメージ | 技固有の基礎値がない場合は`Σ(ステータス × 倍率) + 固定加算ダメージ`。 |
 | `ATK` · 攻撃力 | `(キャラの基礎攻撃力 + 武器の基礎攻撃力) × (1 + Σatk%) + Σ攻撃力の固定加算値`。 |
-| `M` · ダメージ強化 | `1 + 汎用強化 + 対応するダメージ種別の強化 + 対応する行動の強化 + その他の強化 − ダメージ低下`。例えば汎用20%、属性30%、スキル40%なら`1.90倍`です。 |
+| `M` · ダメージ強化 | `1 + 汎用強化 + 対応するダメージタイプの強化 + 該当する攻撃分類の強化 + 召喚物強化 + その他の強化 − ダメージ低下`。適用条件を満たす強化だけを加算します。例えば汎用20%、属性30%、スキル40%、召喚物15%なら、スキルに分類される召喚物ダメージの倍率は`2.05倍`です。 |
 | `C` · クリティカル | `1`または`1 + CD`。`CD`はクリティカルダメージのボーナスです。平均倍率は[クリティカルの配分](#crit-balance)を参照してください。 |
 | `F` · 防御力 | `A / (A + 有効防御力)`。`A = 600 + 6 × 攻撃側のレベル`。 |
 | 有効防御力 | `max(0, def − base_def × Σ防御力低下率) × (1 − min(1, Σ防御力無視率))`。 |
-| `R` · 耐性 | `r = 対応する耐性 − 耐性低下 − 耐性無視`。`r ≥ 0`なら`max(0, 1 − r)`、`r < 0`なら`1 − r / (1 − r)`です。 |
+| `R` · 耐性 | `r = 対応する耐性 − 耐性低下 − 耐性無視 − スクリプトで指定した耐性貫通率`。`r ≥ 0`なら`max(0, 1 − r)`、`r < 0`なら`1 − r / (1 − r)`です。 |
 | `S` · 浸染 | 対象となる魂・相の攻撃には`浸染の基礎倍率 × E`を適用します。基礎倍率は通常`1.2`です。浸染と覆紋はダメージを与えるキャラの現在の連環パワー（`CI`）を使い、`E = 1 + 0.2 × CI / (CI + 180)`とします。 |
 | `Z` · 最終ダメージ | `1 + Σ最終ダメージボーナス`。 |
 | `X` · 特殊効果 | そのヒットに適用される独立した倍率の積です。 |
@@ -750,7 +764,7 @@ D = B × M × C × F × R × S × Z × X
 ```ebnf
 script       = options { declaration | constant | technique } { statement } ;
 options      = "options" pair { pair } ";" ;
-declaration  = character | weapon | cartridge | stats | target | active
+declaration  = character | weapon | cartridge | stats | party_stats | target | active
              | hurt | incoming | dummy | interrupt | combat ;
 character    = name "char" character_field { character_field } ";" ;
 character_field = "lvl" "=" level | "awakening" "=" awakening
@@ -762,6 +776,7 @@ weapon       = name "add" "weapon" "=" name weapon_field { weapon_field } ";" ;
 weapon_field = "refine" "=" integer | "lvl" "=" level | "fons" "=" expression ;
 cartridge    = name "add" "cartridge" "=" name "count" "=" integer ";" ;
 stats        = name "add" "stats" pair { pair } ";" ;
+party_stats  = "party" "add" "stats" pair { pair } ";" ;
 target       = "target" pair { pair } ";" ;
 active       = "active" name ";" ;
 hurt         = "hurt" "every" hurt_pair { hurt_pair } ";" ;

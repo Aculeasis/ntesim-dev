@@ -22,5 +22,8 @@
   },
   "actions": {
     "other": "アクション"
+  },
+  "characters": {
+    "other": "人"
   }
 }

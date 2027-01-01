@@ -260,6 +260,10 @@
     grid-column: 1 / -1;
     justify-content: end;
   }
+  .roster-controls > button {
+    padding-inline: 8px;
+    font-size: 14px;
+  }
   .team-list-close {
     grid-column: 3;
     grid-row: 1;
