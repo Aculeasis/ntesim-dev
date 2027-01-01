@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createReplay } from '../src/domain/replay/model.ts';
-import { effects } from '../src/features/playback/inspection.ts';
+import { countdownSeconds, effects } from '../src/features/playback/inspection.ts';
+import { ActiveEffects } from '../src/features/playback/ActiveEffects.tsx';
 import { StatePanel } from '../src/features/playback/StatePanel.tsx';
 import { usePlayback } from '../src/features/playback/usePlayback.ts';
 import { getPresetSource } from '../src/domain/presets.ts';
@@ -244,6 +245,13 @@ export function checkReplayEffects(engine) {
   const words = at(baicang, word.time_us).active.filter((e) => /A2 Word/.test(e.label));
   assert.ok(words.every((e) => e.bonuses === 'Base ATK 6%' && e.remainingUs > 0));
   assert.ok(new Set(words.map((e) => e.remainingUs)).size > 1, 'independent Word lifetimes');
+  assert.equal(new Set(words.map((e) => e.groupKey)).size, 1);
+  const varied = structuredClone(at(baicang, word.time_us).state);
+  const firstWord = varied.native.inspection[0].effects.find((e) => e.id === 'baicang.a2_word');
+  firstWord.modifiers.atk_percent = '60001/1000000';
+  const variants = effects(baicang, varied, 0, false).active.filter((e) => /A2 Word/.test(e.label));
+  assert.ok(variants.every((e) => e.bonuses === 'Base ATK 6%'));
+  assert.equal(new Set(variants.map((e) => e.groupKey)).size, 2, 'compare unrounded bonuses');
   const domain = baicang.report.state_timeline.find((frame) =>
     frame.inspection?.some((entry) => entry.effects?.some((e) => e.id === 'baicang.a6_domain')),
   );
@@ -318,6 +326,47 @@ export function checkReplayEffects(engine) {
     assert.match(marked.bonuses, /DMG Bonus 30% · DEF ignore 20%/);
     assert.doesNotMatch(marked.bonuses, /A5 active/);
   }
+
+  const zankou = run(
+    `zankou char lvl=80/80 awakening=[] talent=8;
+    zankou add cartridge=crimsontwinbutterflies count=4;`,
+    'active zankou; zankou attack[hold=200ms]; zankou attack:5;',
+  );
+  const sixth = zankou.report.trace.filter((e) => e.event_kind === 'crimson_atk_stack')[5];
+  const crimson = at(zankou, sixth.time_us).active.filter((e) => e.label.includes('Crimson ATK'));
+  assert.equal(crimson.length, 6);
+  const earliest = countdownSeconds(Math.min(...crimson.map((e) => e.remainingUs)));
+  const collapsed = panel(zankou, sixth.time_us);
+  assert.equal(collapsed.match(/Crimson ATK/g).length, 1);
+  assert.ok(collapsed.includes('Zankou · Crimson ATK ×6Base ATK 36% (6 × 6%)*' + earliest));
+
+  function rows(active, expanded = new Set()) {
+    return renderToStaticMarkup(createElement(ActiveEffects, { active, expansion: { expanded } }));
+  }
+  const copies = [3, 1, 2].map((seconds, i) => ({ ...crimson[i], remainingUs: seconds * 1e6 }));
+  const other = { ...words[0], remainingUs: 1_500_000 };
+  const pair = rows([copies[0], other, copies[1]]);
+  assert.doesNotMatch(pair, /<button/);
+  assert.match(pair, /1\.00s.*1\.50s.*3\.00s/);
+  const expanded = rows([...copies, other], new Set([copies[0].groupKey]));
+  assert.match(expanded, /aria-expanded="true".*1\.00s<\/time><\/button>.*2\.00s.*3\.00s.*1\.50s/);
+  assert.doesNotMatch(expanded, /×3|Earliest expiration|\*/);
+  assert.equal(expanded.match(/Crimson ATK/g).length, 3);
+  assert.equal(expanded.match(/Base ATK 6%/g).length, 2, 'one bonus per group and standalone row');
+  const tied = rows(copies.map((e) => ({ ...e, remainingUs: 10_100_000 })));
+  assert.match(tied, /aria-expanded="false".*Crimson ATK ×3.*Earliest expiration.*\*10\.10s/);
+  assert.match(tied.replace(/<[^>]*>/g, ''), /Base ATK 18% \(3 × 6%\)/);
+
+  const fireflies = run(
+    `nanally char lvl=80/80 awakening=[] talent=8;
+    nanally add cartridge=firefliesandtheforest count=4;`,
+    'active nanally; nanally skill; nanally attack:5; nanally attack:5;',
+  );
+  const seventh = fireflies.report.trace.filter((e) => e.event_kind === 'fireflies_crit_stack')[6];
+  assert.match(
+    panel(fireflies, seventh.time_us),
+    /Fireflies CRIT Damage ×7CRIT DMG 56% \(7 × 8%\)/,
+  );
 
   const { compiled } = engine.compileSource(getPresetSource('zankou-break'));
   const { request, report } = engine.runSourceSample({ compiled, seed: 42 });

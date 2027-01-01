@@ -39,6 +39,17 @@ export function countdownSeconds(us: number | null) {
 }
 
 type Countdown = { remainingUs: number | null };
+type BonusTerm = { name: string; value: number; unit: string };
+export type ActiveEffect = Countdown & {
+  id: number | string;
+  groupKey?: string;
+  label: string;
+  bonuses: string;
+  terms?: BonusTerm[];
+  condition?: string;
+  durationLabel?: string;
+};
+
 export function byExpiry(a: Countdown, b: Countdown) {
   if (a.remainingUs === b.remainingUs) return 0;
   return (a.remainingUs ?? Infinity) - (b.remainingUs ?? Infinity);
@@ -100,7 +111,7 @@ function modifierName(key: string) {
   );
 }
 
-function bonusDescription(modifiers: Record<string, string>, stacks = 1) {
+function bonusTerms(modifiers: Record<string, string>, stacks = 1) {
   // Short and qualified aliases describe the same channel, not two bonuses.
   const entries = Object.entries(modifiers).map(
     ([key, ratio]) =>
@@ -117,15 +128,18 @@ function bonusDescription(modifiers: Record<string, string>, stacks = 1) {
       const values = entries.filter(([key]) => key === 'resistance_reduction:' + channel);
       return values.length > 0 && values.every(([, value]) => value === all);
     });
-  const bonuses = new Set<string>();
-  if (allRes) bonuses.add(tr('All RES reduction') + ' ' + format(all * 100, 2) + '%');
+  const terms = new Map<string, BonusTerm>();
+  if (allRes) terms.set('all', { name: tr('All RES reduction'), value: all * 100, unit: '%' });
   for (const [key, total] of entries) {
     if (allRes && channels.some((channel) => key === 'resistance_reduction:' + channel)) continue;
     const flat = /(_add|_flat|_intensity)$/.test(key);
-    const value = flat ? format(total, 2) : format(total * 100, 2) + '%';
-    bonuses.add(modifierName(key) + ' ' + value);
+    terms.set(key, {
+      name: modifierName(key),
+      value: flat ? total : total * 100,
+      unit: flat ? '' : '%',
+    });
   }
-  return [...bonuses].join(' · ');
+  return [...terms.values()];
 }
 
 const effectConditions: Record<NonNullable<EffectObservation['condition']>, string> = {
@@ -133,6 +147,13 @@ const effectConditions: Record<NonNullable<EffectObservation['condition']>, stri
   warrant_single: 'Owner only, against this target; A5 active with one owned Warrant',
   bit_game_front: 'While the on-field Psyche bonus is active',
 };
+
+function describeBonuses(terms: BonusTerm[], rule?: EffectObservation['condition']) {
+  const condition = rule ? tr(effectConditions[rule]) : undefined;
+  const labels = terms.map(({ name, value, unit }) => name + ' ' + format(value, 2) + unit);
+  if (condition) labels.push(condition);
+  return { terms, condition, bonuses: labels.join(' · ') };
+}
 
 function observedEffectName(id: string) {
   if (id.startsWith('weapon:')) return CATALOG.weapons[id.toLowerCase()] ?? readable(id);
@@ -144,6 +165,17 @@ function observedEffectName(id: string) {
 
 export function effects(model: Playback['model'], state: Snapshot, slot: number, target: boolean) {
   let expired = false;
+  // Scope expansion to the inspected recipient. Catalog IDs already include source and modifiers.
+  const groupKey = (definition: number | string, stacks: number, detail?: EffectObservation) =>
+    JSON.stringify([
+      target,
+      slot,
+      definition,
+      stacks,
+      detail?.id,
+      detail?.modifiers,
+      detail?.condition,
+    ]);
   const applies = (r: BuffRecipient, owner: number) =>
     r.type === 'specific_target'
       ? target && String(r.target) === String(slot)
@@ -166,13 +198,7 @@ export function effects(model: Playback['model'], state: Snapshot, slot: number,
     modifiers: BuffCatalogEntry['stat_modifiers'];
     stacks: number;
   })[] = [];
-  const active: {
-    id: number | string;
-    label: string;
-    bonuses: string;
-    durationLabel?: string;
-    remainingUs: number | null;
-  }[] = state.native.buffs.flatMap((ref) => {
+  const active: ActiveEffect[] = state.native.buffs.flatMap((ref) => {
     const def = model.report.buff_catalog![ref.buff_def_id];
     if (
       !applies(def.recipient, def.owner_actor) ||
@@ -196,18 +222,14 @@ export function effects(model: Playback['model'], state: Snapshot, slot: number,
       ? name
       : actor + ' · ' + name;
     const extra = supplements.get(ref.instance_id);
-    const bonuses = [
-      bonusDescription(def.stat_modifiers, current.stacks),
-      extra && bonusDescription(extra.modifiers, current.stacks / ref.stacks),
-      extra?.condition && tr(effectConditions[extra.condition]),
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    const terms = bonusTerms(def.stat_modifiers, current.stacks);
+    if (extra) terms.push(...bonusTerms(extra.modifiers, current.stacks / ref.stacks));
     return [
       {
         id: ref.instance_id,
+        groupKey: groupKey(ref.buff_def_id, current.stacks, extra),
         label: label + (current.stacks > 1 ? ' ×' + current.stacks : ''),
-        bonuses,
+        ...describeBonuses(terms, extra?.condition),
         remainingUs: left,
       },
     ];
@@ -226,14 +248,10 @@ export function effects(model: Playback['model'], state: Snapshot, slot: number,
     const name = observedEffectName(effect.id);
     active.push({
       id: `observed:${owner}:${index}`,
+      groupKey: groupKey(`observed:${owner}`, 1, effect),
       durationLabel: effect.id === 'chiz.b4_hoarding' ? tr('While on field') : undefined,
       label: name.toLowerCase().startsWith(actor.toLowerCase() + ' ') ? name : actor + ' · ' + name,
-      bonuses: [
-        bonusDescription(effect.modifiers),
-        effect.condition && tr(effectConditions[effect.condition]),
-      ]
-        .filter(Boolean)
-        .join(' · '),
+      ...describeBonuses(bonusTerms(effect.modifiers), effect.condition),
       remainingUs: left,
     });
   }

@@ -457,7 +457,7 @@ Studio SHALL compare only complete, modeled runs with defined relative DPS, matc
 
 Studio SHALL keep Combat playback controls, rotation lanes and event stepping intact and provide readable state and event inspection below playback in the Studio theme. Studio SHALL omit technical sample preparation, CSV, raw state, build contribution and exact build panels from this workflow.
 
-Combat state SHALL follow the active character by default and let the user pin one character or target until they release it or select another row.
+Combat state SHALL group repeated effects and follow the active character unless the user pins one character or target until released or replaced.
 
 Target stats SHALL use the character-stat display.
 
@@ -472,6 +472,16 @@ Target stats SHALL use the character-stat display.
 - **AND** selecting a row reveals applicable stats, active effects and recorded timers without a nested state scrollbar or raw rational text
 - **AND** unavailable observations do not imply zero balances or readiness
 - **AND** Full DMG Bonus combines universal and own-element bonuses, separating packet-specific effects, penetration and DEF ignore
+
+#### Scenario: Inspect repeated effects
+- **WHEN** three or more independent instances of the same effect share a source, exact bonus and conditions, even with identical deadlines
+- **THEN** a collapsed row shows the name, × count and earliest countdown prefixed with an asterisk
+- **AND** each bonus shows the total before its breakdown (count × per-instance value), calculated before display rounding
+- **AND** the row sorts by that countdown and a disclosure arrow distinguishes the group from a single stacked effect
+- **AND** expanding the row hides the group count and asterisk, shows the earliest instance with its own bonus in the header and lists only the remaining instances below it in expiry order
+- **AND** activating the header again restores the collapsed row
+- **AND** one or two instances appear separately in the normal expiry order
+- **AND** each group remembers its expansion through seeking, temporary disappearance and row changes until another seed loads
 
 #### Scenario: Inspect a debuffed target
 - **WHEN** the user pins a target with recorded DEF, ATK or resistance reductions

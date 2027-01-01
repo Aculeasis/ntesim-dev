@@ -2,6 +2,7 @@ import { plural, fixed, tr } from '../../domain/locale';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { Playback } from './usePlayback';
 import { ReplayPanel } from './ReplayPanel';
+import { ActiveEffects, useEffectExpansion, type EffectExpansion } from './ActiveEffects';
 import { CombatStats } from './CombatStats';
 import { TargetStats } from './TargetStats';
 import { Panel } from '../../components/ui/Panel';
@@ -12,7 +13,6 @@ import { display } from '../../domain/localization';
 import { fraction } from '../../domain/reports/statistics';
 import {
   activeTimers,
-  byExpiry,
   shieldRemaining,
   countdownSeconds,
   effects,
@@ -40,10 +40,12 @@ function Details({
   playback,
   state,
   selected,
+  expansion,
 }: {
   playback: Playback;
   state: Snapshot;
   selected: number;
+  expansion: EffectExpansion;
 }) {
   const { model } = playback;
   const n = state.native;
@@ -88,7 +90,6 @@ function Details({
     }
   }
   const timers = target ? [] : activeTimers(model, state, slot);
-  active.sort(byExpiry);
   return (
     <aside className="replay-inspector" aria-label={tr('State details')}>
       <h3>
@@ -104,19 +105,7 @@ function Details({
       </h3>
       <div className="state-stats">{stats}</div>
       <h3>{tr('Active effects')}</h3>
-      {active.length ? (
-        active.map((e) => (
-          <div className="state-effect" key={e.id}>
-            <span>
-              {e.label}
-              {e.bonuses && <small>{e.bonuses}</small>}
-            </span>
-            <time>{e.durationLabel ?? countdownSeconds(e.remainingUs)}</time>
-          </div>
-        ))
-      ) : (
-        <span className="chart-note">{tr('No active effects')}</span>
-      )}
+      <ActiveEffects active={active} expansion={expansion} />
       {!!timers.length && (
         <>
           <h3>{tr('Cooldowns and timers')}</h3>
@@ -135,9 +124,17 @@ function Details({
 export function StatePanel({ playback: p }: { playback: Playback }) {
   const [choice, select] = useState<number | null>(null),
     [open, setOpen] = useState(true);
+  const expansion = useEffectExpansion();
   return (
     <ReplayPanel id="state">
-      <StateContents playback={p} choice={choice} open={open} select={select} setOpen={setOpen} />
+      <StateContents
+        playback={p}
+        choice={choice}
+        open={open}
+        select={select}
+        setOpen={setOpen}
+        expansion={expansion}
+      />
     </ReplayPanel>
   );
 }
@@ -148,12 +145,14 @@ function StateContents({
   open,
   select,
   setOpen,
+  expansion,
 }: {
   playback: Playback;
   choice: number | null;
   open: boolean;
   select: (slot: number | null) => void;
   setOpen: (open: boolean) => void;
+  expansion: EffectExpansion;
 }) {
   const { last } = p.state;
   const s = p.model.inspectedState(p.state.snapshot),
@@ -290,7 +289,7 @@ function StateContents({
             );
           })}
         </div>
-        {open && <Details playback={p} state={s} selected={selected} />}
+        {open && <Details playback={p} state={s} selected={selected} expansion={expansion} />}
       </div>
     </Panel>
   );

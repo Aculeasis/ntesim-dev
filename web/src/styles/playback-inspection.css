@@ -154,6 +154,47 @@
   color: #ffcf80;
   font-variant-numeric: tabular-nums;
 }
+.state-effect-group .state-effect {
+  flex-wrap: nowrap;
+}
+.state-effect-group time {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.effect-breakdown {
+  white-space: nowrap;
+  opacity: 0.85;
+}
+.state-effect-group button {
+  position: relative;
+  width: calc(100% + 11px);
+  margin-left: -11px;
+  padding: 0 0 0 11px;
+  border: 0;
+  outline-offset: 0;
+  text-align: left;
+  background: transparent;
+}
+.state-effect-group button:hover {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+.state-effect-group [aria-hidden] {
+  position: absolute;
+  left: 0;
+  width: 11px;
+  text-align: center;
+  color: var(--accent);
+}
+.state-effect-group > div {
+  margin: 0 -5px;
+  padding: 1px 0 1px 10px;
+  border-left: 1px solid var(--border);
+  color: var(--muted);
+}
+.state-effect-group button + div {
+  margin-top: 6px;
+}
 .event-inspector {
   display: flex;
   align-items: center;
