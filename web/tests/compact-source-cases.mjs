@@ -170,15 +170,27 @@ export function checkCompactSourceDamage() {
   assert.match(compactHitsMarkup, /aria-label="Reactions 7 Instances"/);
   assert.match(compactHitsMarkup, /aria-label="Reactions 3 Instances"/);
 
-  // Title-adjacent toggle button: keyboard operable (type="button") and shows active mode
-  assert.match(
-    defaultDetailedMarkup,
-    /<div class="panel-title-group"><h2>Source DPS<\/h2><button type="button" class="time-basis-toggle" aria-label="Source damage view mode">full<\/button><\/div>/,
-  );
-  assert.match(
-    compactRelativeMarkup,
-    /<div class="panel-title-group"><h2>Source DPS<\/h2><button type="button" class="time-basis-toggle" aria-label="Source damage view mode">comp<\/button><\/div>/,
-  );
+  // Both source modes remain visible with a single active choice.
+  for (const [markup, detailed] of [
+    [defaultDetailedMarkup, true],
+    [compactRelativeMarkup, false],
+  ]) {
+    const group = markup.match(
+      /<h2>Source DPS<\/h2><div [^>]*aria-label="Source damage view mode">(.+?)<\/div>/,
+    )[1];
+    const buttons = [
+      ...group.matchAll(
+        /<button type="button" aria-pressed="(true|false)"[^>]*>([^<]+)<\/button>/g,
+      ),
+    ];
+    assert.deepEqual(
+      buttons.map(([, pressed, name]) => [name, pressed === 'true']),
+      [
+        ['Detailed', detailed],
+        ['By ability', !detailed],
+      ],
+    );
+  }
 
   // 390-pixel responsive viewport styles
   const panelsCss = readFileSync(

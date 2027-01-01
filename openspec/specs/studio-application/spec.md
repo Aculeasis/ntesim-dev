@@ -83,11 +83,11 @@ Studio SHALL show target level, HP, DEF and resistances for all six elements and
 
 #### Scenario: Detailed source view
 - **WHEN** a run starts or is imported
-- **THEN** default Source DPS and Source Damage Instances to `full`, distinguishing effects, combos, stances, weapon procs, summon owners and periodic sources
+- **THEN** offer Detailed and By ability together and default Source DPS and Source Damage Instances to Detailed, distinguishing effects, combos, stances, weapon procs, summon owners and periodic sources
 - **AND** name reactions separately and humanize unknown identifiers without duplicate bare ability titles
 
 #### Scenario: Compact view
-- **WHEN** the user selects `comp` by keyboard or pointer
+- **WHEN** the user selects By ability by keyboard or pointer
 - **THEN** sum delivered means by owner and ability, label shared reaction rows Reactions and rank filtered rows by descending mean without effect intervals
 - **AND** retain the mode across filters, basis changes and chunks, keeping Damage Instances available independently of DPS
 - **AND** fold 20 or more displayed rows to the leading 15 with a reversible expansion control
@@ -282,6 +282,10 @@ Studio SHALL support [team, Full and Short script links](reference.md#share-link
 
 Settings SHALL edit [timing options](../../../docs/NTE_DSL.md#options) in source, preserving unrelated text and weapon-specific `fons`. Explain explicit and implicit switch delays, individual input hesitation and intentional waits.
 
+#### Scenario: Limited dialog height
+- **WHEN** the settings form exceeds the available dialog height
+- **THEN** keep the apply action and options guide visible and allow the last field to scroll fully into view
+
 #### Scenario: Edit timing
 - **WHEN** a user applies input and swap delays
 - **THEN** write positive delays in milliseconds at microsecond precision
@@ -444,10 +448,17 @@ Compare SHALL offer two searchable selectors and retain eligible completed local
 
 Studio SHALL compare only complete, modeled runs with defined relative DPS, matching engine and scenario context and identical seed sequences. It SHALL present B minus A with signed changes, per-seed distributions, ties, character metrics and filterable full and compact source rows without repeating simulation.
 
+#### Scenario: Identify runs
+- **WHEN** the history has only a baseline
+- **THEN** prompt the player to run another simulation under matching conditions
+- **WHEN** both runs share a name on a narrow screen
+- **THEN** retain their run numbers beside their roles and distinguish automatic selection from manual selection
+
 #### Scenario: Comparable runs
 - **WHEN** A and B have identical conditions and seeds and different builds or rotations
 - **THEN** the report shows both measurements, their difference, percentages where defined, and signed contributions by character and source
-- **AND** show actual relative durations for victory, omit percentages for a zero baseline and align sources by slot and ability plus effect in Full mode
+- **AND** show actual relative durations for victory, omit percentages for a zero baseline and align sources by slot and ability plus effect in Detailed mode
+- **AND** show the DPS means and their difference to hundredths, label the distribution direction and pair counts, and default source grouping to By ability
 
 #### Scenario: Invalid comparison
 - **WHEN** either run is incomplete, unsupported, corrupt or incompatible
@@ -504,6 +515,11 @@ Target stats SHALL use the character-stat display.
 ### Requirement: Floating replay player
 
 Studio SHALL present exactly one compact player fixed to a bottom corner of Replay. It SHALL start on the right by default and remember the chosen side when browser storage is available.
+
+#### Scenario: Collapse the player
+- **WHEN** the user collapses the player
+- **THEN** keep play and pause, the selected clock and the expand control visible
+- **AND** restore the full controls without interrupting playback or resetting the cursor, speed, clock or sample
 
 #### Scenario: Move the player
 - **WHEN** the user activates the side button immediately before Load
@@ -642,7 +658,8 @@ Studio SHALL expose strict admission in settings and show draft differences, rot
 
 #### Scenario: Edit after a run with warnings
 - **WHEN** a draft diverges from a completed run with rotation warnings
-- **THEN** the progress remains visible across views and expanding the strip shows the original run's warnings
+- **THEN** the previous iteration counts and timing remain visible across views as the last run without a filled progress bar
+- **AND** expanding the strip shows the original run's warnings
 
 #### Scenario: Clean run
 - **WHEN** the current script completes without notifications
@@ -664,6 +681,11 @@ Studio SHALL offer Filters immediately before Close in the Characters and Weapon
 - **WHEN** a player selects S and A with Liquid in Weapons
 - **THEN** only matching Liquid Arcs of either grade appear and character-only filters are absent
 - **AND** clearing the filters preserves the search text and restores all its matches
+
+#### Scenario: Copy equipment into an existing build
+- **WHEN** a player selects an item in Weapons or Cartridges
+- **THEN** Studio copies only the script ID shown on the card and leaves the draft unchanged
+- **AND** if clipboard access fails, Studio offers the same ID for manual copying
 
 #### Scenario: Check compatibility while searching
 - **WHEN** a player selects A and Anima and searches for a missing name

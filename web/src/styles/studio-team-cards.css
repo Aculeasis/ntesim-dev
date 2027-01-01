@@ -5,6 +5,11 @@
 }
 
 .character-card {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0;
   position: relative;
   border: 1px solid var(--border);
   border-radius: 5px;
@@ -13,6 +18,10 @@
   background: #302933;
   min-width: 0;
   transition: box-shadow 0.2s;
+}
+
+.character-card:has(> .card-details:not([hidden])) {
+  grid-row: span 3;
 }
 
 .team-card-loading {
@@ -165,16 +174,8 @@
 .weapon-card > img,
 .weapon-card > .asset-placeholder {
   object-fit: contain;
-}
-
-.weapon-card > img {
   width: 40px;
   height: 40px;
-}
-
-.weapon-card > .asset-placeholder {
-  width: 48px;
-  height: 48px;
 }
 
 .weapon-card > div {
@@ -182,15 +183,20 @@
 }
 
 .weapon-card > div > span {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.weapon-card small b {
+  color: var(--accent);
 }
 
 .weapon-card small {
   display: block;
-  margin-top: 7px;
+  margin-top: 5px;
   font-size: 10px;
   color: #ddd4e6;
 }

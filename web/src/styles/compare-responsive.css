@@ -152,9 +152,6 @@
       margin: 0;
       font-size: 12px;
     }
-    .run-copy strong {
-      max-width: 100%;
-    }
   }
   @media (max-width: 540px) {
     .heading > .row {
@@ -213,12 +210,18 @@
       gap: 6px;
     }
     .picker small {
-      font-size: 10px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .run-copy strong {
+      font-size: 12px;
+      font-weight: 500;
     }
     .pair-bar {
       gap: 5px;
     }
     .outcomes > div {
+      flex-wrap: wrap;
       font-size: 11px;
       gap: 3px;
     }
@@ -246,9 +249,6 @@
     .run-picker .picker > .ic {
       display: block;
       width: 13px;
-    }
-    .run-copy em {
-      display: none;
     }
   }
   @media (max-width: 510px) {

@@ -168,6 +168,8 @@ async function checkScriptNames(page) {
   assert.equal(await stale.count(), 0);
   await input.fill((await input.inputValue()) + " wait(1);");
   await stale.waitFor();
+  await page.locator("#run-status").filter({ hasText: "Last run" }).waitFor();
+  assert.equal(await page.locator("#run-progress").count(), 0);
   await page.reload();
   await page.locator("#run-btn:enabled").waitFor();
   assert.equal(await title.textContent(), 'Тест "A"');

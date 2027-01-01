@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { Metrics, Sources } from '../src/features/compare/Panels.tsx';
 import { Distribution } from '../src/features/compare/Distribution.tsx';
 import * as codec from '../../cache/web/node_modules/@bokuweb/zstd-wasm/dist/common/index.node.js';
 import {
@@ -29,6 +30,9 @@ function checkZeroBoundary() {
   const a = series([20, 20, 20, 20]);
   const plot = (b) => renderToStaticMarkup(createElement(Distribution, { a, b }));
   const mixed = plot(series([5, 19.5, 20.5, 35]));
+  assert.match(mixed, /DPS difference · B − A/);
+  assert.match(mixed, /Seed pairs/);
+  assert.match(mixed, /B higher in <b>50%<\/b> of pairs/);
   const bars = [...mixed.matchAll(/<rect x="([^"]+)"[^>]* width="([^"]+)"/g)];
   assert.equal(bars.length, 4);
   const zero = Number(mixed.match(/class="ref" x1="([^"]+)"/)[1]);
@@ -52,6 +56,16 @@ export async function checkComparison(engine, result, partial) {
   assert.throws(() => make({ ...result, samples: result.samples.toReversed() }), /seed/);
   const item = make(result),
     { summary } = item;
+  const compared = {
+    a: { ...item, means: { ...item.means, dps: 44066.6272 } },
+    b: { ...item, means: { ...item.means, dps: 44710.41985 } },
+  };
+  const metrics = renderToStaticMarkup(createElement(Metrics, compared));
+  for (const value of ['44,066.63', '44,710.42', '+643.79', '+1.46%'])
+    assert.ok(metrics.includes(value));
+  const sources = renderToStaticMarkup(createElement(Sources, compared));
+  assert.match(sources, /aria-pressed="true"[^>]*>By ability/);
+  assert.match(sources, /A<\/span> DPS.*B<\/span> DPS.*Δ DPS.*Δ %/);
   assert.equal(item.source, result.compiled.input.source);
   assert.equal(item.samples.dps.length, result.trials);
   assert.equal('report' in item, false);
@@ -132,6 +146,12 @@ export async function checkComparison(engine, result, partial) {
     ['a', 'c', 'b', 'd'],
   );
   assert.deepEqual(scriptChanges('a\r\nb', 'a\nb'), []);
+  const diff = scriptChanges('mint add stats atk=420 cr%=0.5;', 'mint add stats atk=520 cr%=0.5;');
+  assert.deepEqual(
+    diff.map((line) => line.value.slice(...line.range)),
+    ['atk=420', 'atk=520'],
+  );
+  assert.ok(scriptChanges('a\nx\nb', 'a\nb').every((line) => !line.range));
   let index = updateIndex(emptyIndex(), add);
   assert.equal(index.baseline, 1);
   index = updateIndex(index, add);

@@ -1,6 +1,6 @@
 import { tr } from '../../domain/locale';
 import { ReferenceIcon, ReferenceLink } from '../../components/ui/ReferenceLink';
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { OptionValue } from '../../domain/contracts/display';
 import type { CompiledOptions } from '../../domain/contracts/script';
 import { Dialog } from '../../components/ui/Dialog';
@@ -35,6 +35,18 @@ export function SettingsDialog({
   onApply: (changes: Record<string, OptionValue>) => void;
   onClose: () => void;
 }) {
+  const form = useRef<HTMLFormElement>(null);
+  const [constrained, setConstrained] = useState(false);
+  useLayoutEffect(() => {
+    const content = form.current!;
+    const dialog = content.closest('dialog')!;
+    const observer = new ResizeObserver(() =>
+      setConstrained(dialog.scrollHeight > dialog.clientHeight),
+    );
+    observer.observe(dialog);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
   const delayHelp = (
     <>
       {tr('An exact press such as burst[after=300ms] replaces this delay.') + ' '}
@@ -123,6 +135,7 @@ export function SettingsDialog({
   return (
     <Dialog id="settings-dialog" title={tr('Settings')} onClose={onClose}>
       <form
+        ref={form}
         onSubmit={(event) => {
           event.preventDefault();
           void apply();
@@ -190,7 +203,7 @@ export function SettingsDialog({
         </p>
         <div className="settings-actions">
           <button id="apply-settings" className="run-button" type="submit">
-            {tr('Apply to config')}
+            {constrained ? tr('Apply to script') : tr('Apply to config')}
           </button>
           <ReferenceLink section="options">
             <ReferenceIcon size={17} />

@@ -618,6 +618,15 @@ export async function verifyReplayPlayer(page) {
   const slider = player.getByRole("slider", { name: "Sample time" });
   const cursor = await slider.inputValue();
   assert.equal(await player.count(), 1);
+  const expandedHeight = (await player.boundingBox()).height;
+  await player.getByRole("button", { name: "Collapse player" }).press("Enter");
+  assert.ok((await player.boundingBox()).height < expandedHeight);
+  assert.ok(
+    await player.getByRole("button", { name: "Play sample" }).isVisible(),
+  );
+  assert.ok(await slider.isHidden());
+  await player.getByRole("button", { name: "Expand player" }).press("Enter");
+  assert.equal(await slider.inputValue(), cursor);
   const left = (await player.getAttribute("data-left")) === "true";
   for (const next of [!left, left]) {
     const side = next ? "left" : "right";

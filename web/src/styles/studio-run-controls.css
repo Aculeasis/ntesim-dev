@@ -360,3 +360,13 @@ progress {
     padding-left: 0;
   }
 }
+
+.run-status-panel[data-previous='true'] {
+  background: transparent;
+  border-color: transparent;
+  padding: 4px 8px;
+  color: var(--muted);
+}
+.run-status-panel[data-previous='true'] strong {
+  font-weight: normal;
+}

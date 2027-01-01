@@ -30,7 +30,7 @@
   font-size: 13px;
 }
 .replay-transport {
-  flex: 1 0 70%;
+  flex: 1 1 0;
   gap: 6px;
 }
 .replay-controls button {
@@ -39,6 +39,8 @@
   white-space: nowrap;
 }
 .replay-transport button {
+  padding-inline: 3px;
+  font-size: 12px;
   flex: 1;
 }
 .replay-transport [data-replay='play'] {
@@ -122,5 +124,51 @@
 @media (max-width: 435px) {
   #sample-view {
     padding-bottom: 190px;
+  }
+}
+
+.player-size {
+  display: grid;
+  place-items: center;
+  width: 32px;
+}
+@container (max-width: 310px) {
+  .replay-controls,
+  .replay-transport {
+    gap: 4px;
+  }
+  .replay-transport button {
+    padding-inline: 4px;
+  }
+}
+.replay-player[data-collapsed='true'] {
+  padding: 6px;
+  .replay-controls {
+    flex-wrap: nowrap;
+  }
+  .replay-transport {
+    flex: none;
+  }
+  .replay-transport button:not([data-replay='play']),
+  [data-replay='speed'],
+  .replay-sample,
+  .replay-seek,
+  .replay-time[aria-pressed='true'] .replay-clock > span:first-child,
+  .replay-time[aria-pressed='false'] .replay-clock > span:last-child {
+    display: none;
+  }
+  .player-size {
+    order: 1;
+    flex-shrink: 0;
+  }
+  .replay-time {
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+  .replay-clock {
+    display: inline;
+  }
+  .replay-clock > span {
+    display: inline;
   }
 }

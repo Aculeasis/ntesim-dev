@@ -144,13 +144,16 @@ export function CharacterCard({
         )}
         <Artwork category="weapons" id={weaponId} alt={weapon || tr('No weapon')} />
         <div>
-          <span title={weapon ?? undefined}>
-            {weapon ? `${weapon} T${a.weapon!.refinement}` : tr('No weapon equipped')}
-          </span>
+          <span title={weapon ?? undefined}>{weapon ?? tr('No weapon equipped')}</span>
           <small>
-            {a.weapon
-              ? tr('Lvl {0} / {1}', a.weapon.level, a.weapon.max_level)
-              : tr('Unequipped build')}
+            {a.weapon ? (
+              <>
+                <b>T{a.weapon.refinement}</b> ·{' '}
+                {tr('Lvl {0} / {1}', a.weapon.level, a.weapon.max_level)}
+              </>
+            ) : (
+              tr('Unequipped build')
+            )}
           </small>
         </div>
       </div>

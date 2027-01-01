@@ -376,10 +376,7 @@ const resultsMarkup = renderToStaticMarkup(
   }),
 );
 assert.match(resultsMarkup, /Target Information/);
-assert.match(
-  resultsMarkup,
-  /<div class="panel-title-group"><h2>Source DPS<\/h2><button type="button" class="time-basis-toggle" aria-label="Source damage view mode">full<\/button><\/div>/,
-);
+assert.match(resultsMarkup, /aria-pressed="true"[^>]*>Detailed<\/button>/);
 
 const targetsMarkup = renderToStaticMarkup(
   createElement(Targets, { targets: execution.request.targets }),

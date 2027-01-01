@@ -227,7 +227,8 @@
     gap: 4px;
     font-size: 11px;
   }
-  .team-grid .weapon-card img {
+  .team-grid .weapon-card img,
+  .team-grid .weapon-card .asset-placeholder {
     width: 28px;
     height: 28px;
   }
@@ -297,4 +298,19 @@
     font-size: 12px;
     padding-inline: 2px;
   }
+}
+
+#language-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+}
+.script-fold[open] > summary span {
+  float: right;
+  font-size: 12px;
+  color: var(--muted);
+}
+.script-fold:not([open]) > summary span {
+  display: none;
 }

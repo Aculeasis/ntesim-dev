@@ -93,6 +93,7 @@ assert.equal((placeholders.match(/aria-hidden="true"/g) || []).length, 4);
 assert.doesNotMatch(placeholders, /<button|<img|tabindex|data-character-id/);
 assert.equal((cards.match(/class="character-card"/g) || []).length, 4);
 assert.doesNotMatch(cards, /class="weapon-card hint"/);
+assert.match(cards, /<small><b>T[0-9]+<\/b> · Lvl /);
 assert.equal((cards.match(/class="card-toggle"/g) || []).length, 4);
 assert.doesNotMatch(cards, /card-inspect|data-inspect/);
 for (const name of ['Mint', 'Sakiri', 'Zero', 'Iroi', 'Mind Royale', 'Fireflies and the Forest'])

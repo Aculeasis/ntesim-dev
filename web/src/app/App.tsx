@@ -3,6 +3,7 @@ import { useLanguage } from './LanguageSelector';
 import { ComparePage } from '../features/compare/ComparePage';
 import { useHistory } from '../features/compare/useHistory';
 import { errorMessage } from '../components/ui/format';
+import { ReferenceIcon } from '../components/ui/ReferenceLink';
 import { Icon } from '../components/ui/Artwork';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -184,7 +185,8 @@ export function App() {
                   className="text-button"
                   onClick={() => setDialog({ kind: 'language' })}
                 >
-                  {tr('Language & supported mechanics')}
+                  <ReferenceIcon size={16} />
+                  {tr('Script guide & mechanics')}
                 </button>
               </p>
             </div>

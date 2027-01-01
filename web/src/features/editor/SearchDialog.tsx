@@ -3,11 +3,12 @@ import { ReferenceLink } from '../../components/ui/ReferenceLink';
 import { useMemo, useRef, useState } from 'react';
 import { Dialog } from '../../components/ui/Dialog';
 import { Artwork, Icon } from '../../components/ui/Artwork';
-import { buildSearchItems, type GalleryFilters } from './snippets';
+import { buildSearchItems, copiesScriptId, type GalleryFilters } from './snippets';
 import { GalleryFilterPanel } from './GalleryFilters';
 
 export function SearchDialog({ category, onClose }: { category: string; onClose: () => void }) {
   const filterable = category === 'characters' || category === 'weapons';
+  const copyId = copiesScriptId(category);
   const [expanded, setExpanded] = useState(false);
   const [filters, setFilters] = useState<GalleryFilters>({});
   const selected = Object.values(filters).flat().length;
@@ -29,11 +30,13 @@ export function SearchDialog({ category, onClose }: { category: string; onClose:
     try {
       await navigator.clipboard.writeText(code);
       if (attempt === copyAttempt.current)
-        setFeedback({ message: tr('Copied {0} to clipboard.', name) });
+        setFeedback({ message: tr('Copied {0} to clipboard.', copyId ? code : name) });
     } catch {
       if (attempt === copyAttempt.current) {
         setFeedback({
-          message: tr('Clipboard unavailable. Copy the snippet below.'),
+          message: copyId
+            ? tr('Clipboard unavailable. Copy the script ID below.')
+            : tr('Clipboard unavailable. Copy the snippet below.'),
           snippet: code,
           focusSnippet: document.activeElement === trigger,
         });
@@ -82,7 +85,10 @@ export function SearchDialog({ category, onClose }: { category: string; onClose:
       )}
       <p id="search-note" className="chart-note" role="status">
         {filterable && <span className="gallery-count">{tr('Results: {0}', items.length)}</span>}
-        {feedback?.message ?? tr('Select a snippet to copy it to the clipboard.')}{' '}
+        {feedback?.message ??
+          (copyId
+            ? tr('Select an item to copy its script ID.')
+            : tr('Select a snippet to copy it to the clipboard.'))}{' '}
         <ReferenceLink
           section={
             category === 'characters'
@@ -102,7 +108,7 @@ export function SearchDialog({ category, onClose }: { category: string; onClose:
       {feedback?.snippet && (
         <textarea
           id="search-copy-content"
-          aria-label={tr('Snippet to copy')}
+          aria-label={copyId ? tr('Script ID to copy') : tr('Snippet to copy')}
           value={feedback.snippet}
           readOnly
           spellCheck={false}

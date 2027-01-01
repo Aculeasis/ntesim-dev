@@ -195,11 +195,20 @@ export async function inlineRecoveryAcceptance(page, root) {
   );
   assert.equal(report.execution.source, broken);
   await page.locator("#settings-btn").click();
+  const apply = page.locator("#apply-settings");
+  const footer = await apply.boundingBox();
+  assert.ok(footer.y + footer.height <= page.viewportSize().height);
+  await page.locator("#setting-puka").focus();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("#setting-puka").getBoundingClientRect().bottom <=
+      document.querySelector(".settings-actions").getBoundingClientRect().top,
+  );
   const delay = page.locator("#setting-input_delay");
   await assertSelectSize(page.locator("#setting-strict"), delay);
   await assertSelectSize(page.locator("#setting-stop"), delay);
   await delay.fill("0.0001");
-  await page.locator("#apply-settings").click();
+  await apply.click();
   await page
     .locator("#setting-input_delay-error")
     .filter({ hasText: /3 decimal places/ })

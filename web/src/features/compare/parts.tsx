@@ -66,27 +66,3 @@ export function Faces({ team }: { team: string[] }) {
     </span>
   );
 }
-export function Segment<T extends string>({
-  options,
-  selected,
-  onChange,
-}: {
-  options: Record<T, string>;
-  selected: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="segment">
-      {(Object.keys(options) as T[]).map((id) => (
-        <button
-          key={id}
-          aria-pressed={selected === id}
-          className={selected === id ? 'on' : ''}
-          onClick={() => onChange(id)}
-        >
-          {tr(options[id])}
-        </button>
-      ))}
-    </div>
-  );
-}

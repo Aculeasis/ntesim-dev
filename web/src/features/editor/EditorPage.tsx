@@ -90,7 +90,10 @@ export function EditorPage({
         </p>
       )}
       <details ref={fold} className="script-fold" open>
-        <summary>{tr('Script')}</summary>
+        <summary>
+          {tr('Script')}
+          <span>{tr('Copy script snippets')}</span>
+        </summary>
         <div className="search-panel">
           <div className="name-search" role="group" aria-label={tr('Name search')}>
             {[
@@ -122,20 +125,20 @@ export function EditorPage({
           <div className="editor-display">
             <Select
               id="font-size"
-              label={tr('Font Size')}
+              label={tr('Font size')}
               value={String(editor.font)}
               onChange={(v) => c.setEditor({ ...editor, font: Number(v) })}
               options={['13', '14', '16', '18'].map((v) => [v, v])}
             />
             <Select
               id="editor-theme"
-              label={tr('Editor Theme')}
+              label={tr('Theme')}
               value={editor.theme}
               onChange={(v) => c.setEditor({ ...editor, theme: v })}
               options={[
-                ['tomorrow-night', 'tomorrow_night'],
-                ['monokai', 'monokai'],
-                ['light', 'github'],
+                ['tomorrow-night', 'Tomorrow Night'],
+                ['monokai', 'Monokai'],
+                ['light', 'GitHub'],
               ]}
             />
           </div>

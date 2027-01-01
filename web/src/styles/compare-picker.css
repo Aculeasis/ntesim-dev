@@ -59,7 +59,7 @@
   }
   .run-copy strong {
     display: inline-block;
-    max-width: calc(100% - 48px);
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -118,9 +118,9 @@
     --size: 25px;
   }
   .run-copy em {
-    font: 500 12px var(--mono);
-    color: var(--muted);
-    margin-left: 8px;
+    font: 600 1em var(--mono);
+    color: var(--side);
+    overflow-wrap: anywhere;
   }
   .rec-pop {
     position: absolute;

@@ -5,6 +5,7 @@ import type { TrialResult } from '../../domain/contracts/trials';
 import { display } from '../../domain/localization';
 import { sourceLabel, resolveAbilityTitle } from '../../domain/reports/source-label';
 import { palette } from '../../components/ui/format';
+import { Segment, sourceModes } from '../../components/ui/Segment';
 import { Panel, Select } from '../../components/ui/Panel';
 import { BarChart } from '../../components/charts/BarChart';
 import { ChartLegend } from '../../components/charts/ChartLegend';
@@ -113,14 +114,12 @@ export function SourceDamagePanel({
     <Panel
       title={sourceKind === 'dps' ? tr('Source DPS') : tr('Source Damage Instances')}
       titleControl={
-        <button
-          type="button"
-          className="time-basis-toggle"
-          aria-label={tr('Source damage view mode')}
-          onClick={() => setSourceMode(sourceMode === 'full' ? 'comp' : 'full')}
-        >
-          {sourceMode === 'full' ? tr('full') : tr('comp')}
-        </button>
+        <Segment
+          label={tr('Source damage view mode')}
+          options={sourceModes}
+          selected={sourceMode}
+          onChange={setSourceMode}
+        />
       }
       controls={
         <>

@@ -51,6 +51,7 @@ export function RunFeedback({
       ) : (
         <RunProgress
           run={run}
+          draftChanged={changed}
           onResume={!busy && resumablePrefix(run.status, run.result) ? resume : undefined}
           onRetry={
             !busy && config.compiled && config.source === run.source ? workspace.start : undefined

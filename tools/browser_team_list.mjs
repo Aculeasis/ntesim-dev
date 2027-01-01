@@ -429,10 +429,13 @@ export async function pickerHeaderAcceptance(page, output) {
       await search.fill("NoSuchReferenceName");
       assert.match(await dialog.textContent(), /No matching names/);
       await search.fill("");
-      if (width === 1440 && category === "cartridges") {
+      if (width === 1440 && ["weapons", "cartridges"].includes(category)) {
         const editor = page.locator("#script-input");
         const draft = await editor.inputValue();
-        const expected = "mint add cartridge=crimsontwinbutterflies count=4;";
+        const expected =
+          category === "weapons"
+            ? "fork_lingganzhongjiezhe"
+            : "crimsontwinbutterflies";
         await page.evaluate(() => {
           Object.defineProperty(navigator, "clipboard", {
             configurable: true,
@@ -443,12 +446,10 @@ export async function pickerHeaderAcceptance(page, output) {
         });
         try {
           const card = dialog.getByRole("button", {
-            name: /Crimson: Twin Butterflies/,
+            name: new RegExp(expected),
           });
           await card.click();
-          await dialog
-            .getByText("Copied Crimson: Twin Butterflies to clipboard.")
-            .waitFor();
+          await dialog.getByText(`Copied ${expected} to clipboard.`).waitFor();
           assert.equal(
             await page.evaluate(() => window.__copiedSnippet),
             expected,
@@ -459,7 +460,7 @@ export async function pickerHeaderAcceptance(page, output) {
           });
           await card.press("Enter");
           const manual = dialog.getByRole("textbox", {
-            name: "Snippet to copy",
+            name: "Script ID to copy",
           });
           assert.equal(await manual.inputValue(), expected);
           assert.ok(

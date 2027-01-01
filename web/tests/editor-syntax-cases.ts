@@ -51,11 +51,11 @@ const [nitsa] = buildSearchItems('characters', 'Nitsa', {
   element: ['Psyche'],
   group: ['CHARACTER_GROUP_TYPE_ONE'],
 });
-assert.equal(lonePawn.code, 'nitsa add weapon=fork_nitsa refine=5;');
+assert.equal(lonePawn.code, 'fork_nitsa');
 assert.deepEqual(
   engine.compileSource(`options duration=4 crit=fixed;
     ${nitsa.code}
-    ${lonePawn.code}
+    nitsa add weapon=${lonePawn.code} refine=5;
     target hp=100000000 def=0 resist%=0; active nitsa; nitsa attack;`).diagnostics,
   [],
 );
@@ -123,7 +123,13 @@ const [weapon] = buildSearchItems('weapons', 'Mind Royale');
 const [cartridge] = buildSearchItems('cartridges', 'crimsontwinbutterflies');
 assert.equal(weapon.description, 'fork_lingganzhongjiezhe');
 assert.equal(cartridge.description, 'crimsontwinbutterflies');
-assert.equal(cartridge.code, 'mint add cartridge=crimsontwinbutterflies count=4;');
+assert.equal(weapon.code, 'fork_lingganzhongjiezhe');
+assert.equal(cartridge.code, 'crimsontwinbutterflies');
+assert.equal(buildSearchItems('weapons', 'Contemplative Cat')[0].code, 'fork_mamen');
+assert.equal(
+  buildSearchItems('stats', 'Contemplative Cat Fons')[0].code,
+  'chiz add weapon=fork_mamen refine=1 fons=1000000;',
+);
 const cartridgeGallery = renderToStaticMarkup(
   createElement(SearchDialog, {
     category: 'cartridges',
@@ -134,7 +140,7 @@ assert.match(cartridgeGallery, /<small>crimsontwinbutterflies<\/small>/);
 assert.doesNotMatch(cartridgeGallery, /filter-toggle/);
 assert.match(cartridgeGallery, /<img[^>]+alt="Crimson: Twin Butterflies"/);
 assert.doesNotMatch(cartridgeGallery, /<small>set:Suit/);
-assert.match(cartridgeGallery, /Select a snippet to copy it to the clipboard\./);
+assert.match(cartridgeGallery, /Select an item to copy its script ID\./);
 assert.equal(buildSearchItems('stats', 'Fixed crit policy').length, 0);
 const [partyStats] = buildSearchItems('stats', 'Party stats');
 assert.equal(partyStats.code, 'party add stats cr%=0.04;');
@@ -153,6 +159,7 @@ const actionsGallery = renderToStaticMarkup(
   createElement(SearchDialog, { category: 'actions', onClose: () => {} }),
 );
 assert.match(actionsGallery, /<strong>for range<\/strong>/);
+assert.match(actionsGallery, /Select a snippet to copy it to the clipboard\./);
 const [range] = buildSearchItems('actions', 'for range');
 assert.match(range.code, /^for i in 0\.\.6 \{/);
 assert.ok(
@@ -163,8 +170,8 @@ const [breakable] = buildSearchItems('targets', 'Breakable dummy');
 const [forceBreak] = buildSearchItems('targets', 'Force Break on t0');
 const source = `options stop=victory iteration=1;
 mint char lvl=80/80 awakening=0 talent=1;
-${weapon.code}
-${cartridge.code}
+mint add weapon=${weapon.code} refine=5;
+mint add cartridge=${cartridge.code} count=4;
 ${breakable.code}
 active mint;
 set mint.res.cycle = 100;

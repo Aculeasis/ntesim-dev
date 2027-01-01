@@ -35,6 +35,7 @@
 
 .panel-title-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-right: auto;
@@ -60,4 +61,38 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+}
+
+:is(.compare-view, .panel-title-group) {
+  .segment {
+    display: flex;
+    align-items: center;
+    border-radius: 6px;
+    gap: 2px;
+    background: var(--bg, var(--page));
+    padding: 3px;
+    box-shadow: 0 0 0 1px var(--rule, var(--border));
+    width: max-content;
+  }
+  .segment button {
+    display: block;
+    border: 0;
+    background: transparent;
+    padding: 5px 12px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .segment button:hover {
+    color: var(--fg, var(--text));
+    background: var(--surface-2);
+  }
+  .segment .on {
+    background: var(--panel2, var(--surface-2));
+    color: var(--fg, var(--text));
+    border-radius: 4px;
+    font-weight: 570;
+    box-shadow: 0 1px 3px #0001;
+  }
 }

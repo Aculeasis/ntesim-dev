@@ -75,12 +75,28 @@ export function RunPicker({ history, side }: { history: HistoryState; side: 'A' 
         <Badge side={side} />
         <span className="run-copy">
           <small>
-            {baseline ? tr('Pinned baseline') : following ? tr('Current run') : tr('Selected run')}
+            {baseline
+              ? tr('Baseline')
+              : !current
+                ? tr('No run yet')
+                : following
+                  ? tr('Latest')
+                  : tr('Selected')}
+            {current && (
+              <>
+                {' '}
+                <em>#{current.id}</em>
+              </>
+            )}
           </small>
           <strong title={current?.name}>
-            {current?.name ?? (baseline ? tr('Choose baseline') : tr('Choose another run'))}
+            {current?.name ??
+              (baseline
+                ? tr('Choose baseline')
+                : rows.length === 1
+                  ? tr('Next run')
+                  : tr('Choose another run'))}
           </strong>
-          {current && <em>#{current.id}</em>}
         </span>
         {current && <Faces team={current.team} />}
         <Glyph name="down" />

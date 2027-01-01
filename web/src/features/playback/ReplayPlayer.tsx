@@ -1,5 +1,5 @@
 import { fixed, tr } from '../../domain/locale';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Icon } from '../../components/ui/Artwork';
 import type { TrialResult } from '../../domain/contracts/trials';
 import type { Playback } from './usePlayback';
@@ -21,6 +21,8 @@ export function ReplayPlayer({
   disabled: boolean;
 }) {
   const { model: m, state: s } = p;
+  const [collapsed, setCollapsed] = useState(false);
+  const playerAction = collapsed ? tr('Expand player') : tr('Collapse player');
   const [left, movePlayer] = useReplayFlag('player_left');
   const moveAction = left ? tr('Move player to the right') : tr('Move player to the left');
   const relative = p.timeBasis === 'relative';
@@ -41,6 +43,7 @@ export function ReplayPlayer({
     <div
       className="replay-player"
       data-left={left}
+      data-collapsed={collapsed}
       role="group"
       aria-label={tr('Playback controls')}
     >
@@ -90,6 +93,16 @@ export function ReplayPlayer({
             </option>
           ))}
         </select>
+        <button
+          type="button"
+          className="player-size"
+          aria-expanded={!collapsed}
+          aria-label={playerAction}
+          title={playerAction}
+          onClick={() => setCollapsed(!collapsed)}
+        >
+          <Icon name={collapsed ? 'collapse' : 'expand'} />
+        </button>
         <button
           className="replay-time"
           aria-label={tr('Relative combat time')}

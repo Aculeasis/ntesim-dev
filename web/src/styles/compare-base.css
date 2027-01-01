@@ -69,7 +69,6 @@
   .context span,
   .picker,
   .pair-bar,
-  .segment,
   .faces {
     display: flex;
     align-items: center;
@@ -92,6 +91,21 @@
     white-space: nowrap;
     flex-shrink: 0;
   }
+  .compare-empty .btn {
+    background: var(--accent);
+    color: var(--page);
+  }
+  .compare-empty .btn:enabled:hover {
+    background: #e6ccff;
+    color: var(--page);
+  }
+  .dialog-close {
+    margin-left: auto;
+    font-size: 24px;
+    width: 32px;
+    height: 32px;
+    text-align: center;
+  }
   #script-changes {
     width: min(90vw, 1024px);
   }
@@ -101,15 +115,41 @@
     line-height: 1.65;
   }
   #script-changes pre span {
+    display: block;
     color: var(--side);
   }
+  #script-changes pre span + span {
+    padding-top: 6px;
+    margin-top: 6px;
+    border-top: 1px solid var(--rule);
+  }
+  #script-changes mark {
+    color: var(--fg);
+    background: color-mix(in srgb, var(--side) 30%, transparent);
+    border-radius: 3px;
+    font-weight: bold;
+  }
   #clear-comparisons .row {
+    flex-wrap: wrap;
     justify-content: end;
     margin-top: 20px;
   }
   #clear-comparisons .row button {
     background: var(--surface-2);
+    border: 1px solid var(--line);
     padding: 10px 16px;
+  }
+  #clear-comparisons .row button:last-child {
+    color: #ffb5bd;
+    background: #482d38;
+    border-color: #9a5665;
+  }
+  #clear-comparisons .row button:hover {
+    filter: brightness(1.2);
+  }
+  .panel-top > .row {
+    flex-wrap: wrap;
+    row-gap: 8px;
   }
   small,
   .muted {
@@ -189,29 +229,6 @@
   }
   .btn.ghost {
     background: transparent;
-  }
-  .segment {
-    border-radius: 6px;
-    gap: 2px;
-    background: var(--bg);
-    padding: 3px;
-    box-shadow: 0 0 0 1px var(--rule);
-    width: max-content;
-  }
-  .segment button {
-    display: block;
-    padding: 5px 12px;
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.25;
-    white-space: nowrap;
-  }
-  .segment .on {
-    background: var(--panel2);
-    color: var(--fg);
-    border-radius: 4px;
-    font-weight: 570;
-    box-shadow: 0 1px 3px #0001;
   }
   .panel {
     padding: var(--pad);

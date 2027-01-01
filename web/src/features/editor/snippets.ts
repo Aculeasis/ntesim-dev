@@ -9,8 +9,6 @@ export interface SearchItem {
 import { tr } from '../../domain/locale';
 import { CATALOG, originalCatalog, weaponTraits } from '../../domain/catalog';
 
-const CONTEMPLATIVE_CAT_EQUIPMENT = 'chiz add weapon=fork_mamen refine=1 fons=1000000;';
-
 function railsTarget(hp: number, ...weaknesses: string[]) {
   return `target lvl=90 hp=${hp} def=1080 original_atk=2726
   resist%=0.3 ${weaknesses.map((key) => key + '%=0.1').join(' ')}
@@ -49,7 +47,7 @@ export const CODE_SNIPPETS: Record<string, [string, string][]> = {
     ['Element bonus', 'mint add stats anima%=0.1;'],
     ['Starting energy', 'mint char lvl=80/80 awakening=0 talent=8 +params=[start_energy=50];'],
     ['Simulation options', 'options iteration=1000 duration=20 seed=42;'],
-    ['Contemplative Cat Fons', CONTEMPLATIVE_CAT_EQUIPMENT],
+    ['Contemplative Cat Fons', 'chiz add weapon=fork_mamen refine=1 fons=1000000;'],
   ],
   targets: [
     ['Dummy target', 'target lvl=80 hp=10000000 resist%=0.2;'],
@@ -85,6 +83,10 @@ export function hasGalleryMatches(category: 'characters' | 'weapons', filters: G
   return entries.some((entry) => matchesFilters(entry, filters));
 }
 
+export function copiesScriptId(category: string) {
+  return category === 'weapons' || category === 'cartridges';
+}
+
 export function buildSearchItems(
   category: string,
   query = '',
@@ -104,7 +106,7 @@ export function buildSearchItems(
         category,
         code: `${c.slug} char lvl=80/80 awakening=0 talent=8;`,
       }));
-  } else if (category === 'weapons' || category === 'cartridges') {
+  } else if (copiesScriptId(category)) {
     const source = category === 'weapons' ? CATALOG.weapons : CATALOG.sets;
     items = Object.entries(source)
       .filter(([id]) => category !== 'weapons' || matchesFilters(weaponTraits[id], filters))
@@ -113,18 +115,13 @@ export function buildSearchItems(
           category === 'weapons'
             ? id.slice('weapon:'.length)
             : originalCatalog.sets[id].toLowerCase().replace(/[^a-z0-9]/g, '');
-        const equipment =
-          category === 'weapons' ? `weapon=${scriptId} refine=5` : `cartridge=${scriptId} count=4`;
-        const wearer = id === 'weapon:fork_nitsa' ? 'nitsa' : 'mint';
-        const code =
-          id === 'weapon:fork_mamen' ? CONTEMPLATIVE_CAT_EQUIPMENT : `${wearer} add ${equipment};`;
         return {
           name,
           original: originalCatalog.weapons[id] ?? originalCatalog.sets[id],
           id,
           category,
           description: scriptId,
-          code,
+          code: scriptId,
         };
       });
   } else {
@@ -139,7 +136,7 @@ export function buildSearchItems(
   const results = items.filter((x) =>
     [x.name, x.original, x.description, x.id].join(' ').toLowerCase().includes(q),
   );
-  if (category === 'characters' || category === 'weapons' || category === 'cartridges') {
+  if (category === 'characters' || copiesScriptId(category)) {
     results.sort((a, b) => a.name.localeCompare(b.name));
   }
   return results;

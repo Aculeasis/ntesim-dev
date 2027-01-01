@@ -26,8 +26,8 @@ export function ComparePage({
   const [dialog, open] = useState<'changes' | 'clear'>();
   const close = () => open(undefined);
   const changes = useMemo(
-    () => (pair ? scriptChanges(pair[0].source, pair[1].source) : []),
-    [pair],
+    () => (dialog === 'changes' && pair ? scriptChanges(pair[0].source, pair[1].source) : []),
+    [dialog, pair],
   );
   const bytes = rows.reduce((n, r) => n + r.bytes, 0);
   const notice = imported
@@ -81,8 +81,7 @@ export function ComparePage({
               disabled={!pair}
             >
               <Glyph name="diff" />
-              {tr('View changes (')}
-              {changes.length})
+              {tr('Compare scripts')}
             </button>
             <button className="btn" onClick={() => b && void history.pin(b.id)} disabled={!b}>
               <Glyph name="pin" />
@@ -130,7 +129,9 @@ export function ComparePage({
                 (!a
                   ? tr('Start with a baseline')
                   : !b
-                    ? tr('Choose a second run')
+                    ? rows.length === 1
+                      ? tr('Run a second simulation')
+                      : tr('Choose a second run')
                     : tr('Loading comparison…'))}
             </h2>
             {!error && !b && (
@@ -140,9 +141,11 @@ export function ComparePage({
                     ? tr(
                         'Your first completed run becomes A. Change your build or rotation and run again to see the difference.',
                       )
-                    : tr(
-                        'Run another simulation with the same team, conditions and seeds, or choose an earlier run in B.',
-                      )}
+                    : rows.length === 1
+                      ? tr('Change a build or rotation. Keep the same team, conditions and seeds.')
+                      : tr(
+                          'Run another simulation with the same team, conditions and seeds, or choose an earlier run in B.',
+                        )}
                 </p>
                 <button className="btn" onClick={onSimulator}>
                   {tr('Open Simulator') + ' '}
@@ -175,8 +178,16 @@ export function ComparePage({
             <pre>
               {changes.map((line, i) => (
                 <span className={'side' + line.side} key={i}>
-                  {line.side} {line.number} {line.side === 'A' ? '−' : '+'} {line.value}
-                  {'\n'}
+                  {line.side} {line.number} {line.side === 'A' ? '−' : '+'}{' '}
+                  {line.range ? (
+                    <>
+                      {line.value.slice(0, line.range[0])}
+                      <mark>{line.value.slice(...line.range)}</mark>
+                      {line.value.slice(line.range[1])}
+                    </>
+                  ) : (
+                    line.value
+                  )}
                 </span>
               ))}
             </pre>

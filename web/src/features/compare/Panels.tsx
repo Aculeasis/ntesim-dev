@@ -9,7 +9,8 @@ import {
   type Measurement,
 } from '../../domain/reports/comparison';
 import { sourceLabel, resolveAbilityTitle } from '../../domain/reports/source-label';
-import { Avatar, Badge, Glyph, Segment, signed, percent, tone } from './parts';
+import { Segment, sourceModes } from '../../components/ui/Segment';
+import { Avatar, Badge, Glyph, signed, percent, tone } from './parts';
 
 type Pair = { a: Snapshot; b: Snapshot };
 const metrics = {
@@ -28,7 +29,7 @@ export function Metrics({ a, b }: Pair) {
           delta = bv - av;
         const [label, icon] = metrics[key];
         const unit = key === 'duration' ? 's' : '',
-          digits = unit ? 3 : key === 'hits' ? 1 : 0;
+          digits = unit ? 3 : key === 'hits' ? 1 : key === 'dps' ? 2 : 0;
         return (
           <section className="panel" key={key}>
             <div className="between row">
@@ -89,7 +90,12 @@ export function Characters({ a, b }: Pair) {
           {tr(modes[metric])}
           {' ' + tr('change by character')}
         </h2>
-        <Segment<CharacterMetric> options={modes} selected={metric} onChange={set} />
+        <Segment<CharacterMetric>
+          label={tr('Character metric')}
+          options={modes}
+          selected={metric}
+          onChange={set}
+        />
       </div>
       <div className="impact-list">
         {rows.map((x) => (
@@ -120,7 +126,7 @@ export function Characters({ a, b }: Pair) {
           {metric === 'dps' ? 'DPS' : tr(modes[metric]).toLowerCase()}
         </b>
         <span className={tone(total)}>
-          {signed(total, digits)}
+          {signed(total, metric === 'dps' ? 2 : digits)}
           {unit}
         </span>
       </div>
@@ -151,7 +157,8 @@ export function Sources({ a, b }: Pair) {
             ))}
           </select>
           <Segment<'full' | 'comp'>
-            options={{ full: tr('Full'), comp: tr('Comp') }}
+            label={tr('Source damage view mode')}
+            options={sourceModes}
             selected={mode}
             onChange={set}
           />
@@ -165,14 +172,14 @@ export function Sources({ a, b }: Pair) {
                 <th>{tr('Source')}</th>
                 <th>
                   <Badge side="A" />
-                  {' ' + tr('Baseline')}
+                  {' DPS'}
                 </th>
                 <th>
                   <Badge side="B" />
-                  {' ' + tr('Run B')}
+                  {' DPS'}
                 </th>
                 <th>{tr('Δ DPS')}</th>
-                <th>{tr('Change')}</th>
+                <th>Δ %</th>
                 <th className="bar-th">{tr('Impact')}</th>
               </tr>
             </thead>

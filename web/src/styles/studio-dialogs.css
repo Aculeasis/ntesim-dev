@@ -363,7 +363,16 @@ dialog input[type='search'] {
   visibility: visible;
 }
 
+#settings-dialog {
+  scroll-padding-bottom: 90px;
+  max-height: 85dvh;
+}
 .settings-actions {
+  position: sticky;
+  bottom: 0;
+  background: #302a33;
+  box-shadow: 0 22px #302a33;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;

@@ -2,7 +2,8 @@ import { plural, msg, tr, locale } from '../../domain/locale';
 import { useState } from 'react';
 import { format } from '../../components/ui/format';
 import type { Snapshot } from '../../domain/reports/comparison';
-import { Segment, signed } from './parts';
+import { Segment } from '../../components/ui/Segment';
+import { signed } from './parts';
 
 type Metric = 'dps' | 'damage';
 const labels = { dps: 'DPS', damage: msg('Damage') };
@@ -56,10 +57,16 @@ export function Distribution({ a, b }: { a: Snapshot; b: Snapshot }) {
       <div className="panel-top">
         <h2>
           {tr(labels[metric])}
-          {' ' + tr('difference')}
+          {' ' + tr('difference')} · B − A
         </h2>
-        <Segment<Metric> options={labels} selected={metric} onChange={select} />
+        <Segment<Metric>
+          label={tr('Distribution metric')}
+          options={labels}
+          selected={metric}
+          onChange={select}
+        />
       </div>
+      <div className="pair-axis">{tr('Seed pairs')}</div>
       <svg
         className="plot hist"
         role="img"
@@ -113,7 +120,7 @@ export function Distribution({ a, b }: { a: Snapshot; b: Snapshot }) {
           textAnchor="middle"
         >
           {tr('Mean') + ' '}
-          {signed(mean)}
+          {signed(mean, metric === 'dps' ? 2 : 0)}
         </text>
         {counts.map((_, i) => {
           const n = i - left;
@@ -130,8 +137,9 @@ export function Distribution({ a, b }: { a: Snapshot; b: Snapshot }) {
       <div className="outcomes">
         <div>
           <span className="sideA">
-            {tr('A higher') + ' '}
+            {tr('A higher in') + ' '}
             <b>{ratio(negative)}</b>
+            {' ' + tr('of pairs')}
           </span>
           {ties > 0 && (
             <span>
@@ -140,8 +148,9 @@ export function Distribution({ a, b }: { a: Snapshot; b: Snapshot }) {
             </span>
           )}
           <span className="sideB">
-            {tr('B higher') + ' '}
+            {tr('B higher in') + ' '}
             <b>{ratio(positive)}</b>
+            {' ' + tr('of pairs')}
           </span>
         </div>
         <div className="outcome-bar">

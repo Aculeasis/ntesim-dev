@@ -44,7 +44,7 @@ assert.deepEqual(universal.runSourceChunkBin(chunk, true), typed.runSourceChunkB
 for (const item of buildSearchItems('cartridges')) {
   const inspection =
     typed.inspectScript(`options duration=4; mint char lvl=80/80 awakening=0 talent=1;
-    ${item.code.replace('count=4', 'count=1')}
+    mint add cartridge=${item.code} count=1;
     target hp=100000000 def=0 resist%=0; active mint; mint attack;`);
   assert.deepEqual(inspection.diagnostics, [], item.name);
   assert.deepEqual(inspection.party.actors[0].set, { id: item.id, count: 1 });

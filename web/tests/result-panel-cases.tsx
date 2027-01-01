@@ -160,15 +160,9 @@ export function checkResultPanels(result: TrialResult) {
   assert.doesNotMatch(damage, /id="element-pie"/);
   assert.match(damage, /DPS by Field Time/);
   assert.match(damage, /Owner: Mint/);
-  assert.match(
-    damage,
-    /<div class="panel-title-group"><h2>Source DPS<\/h2><button[^>]*class="time-basis-toggle"[^>]*aria-label="Source damage view mode"[^>]*>full<\/button><\/div>/,
-  );
+  assert.match(damage, /aria-pressed="true"[^>]*>Detailed<\/button>/);
   const compactDamage = renderToStaticMarkup(<DamagePanels result={result} sourceMode="comp" />);
-  assert.match(
-    compactDamage,
-    /<div class="panel-title-group"><h2>Source DPS<\/h2><button[^>]*class="time-basis-toggle"[^>]*aria-label="Source damage view mode"[^>]*>comp<\/button><\/div>/,
-  );
+  assert.match(compactDamage, /aria-pressed="true"[^>]*>By ability<\/button>/);
   assert.doesNotMatch(compactDamage, /class="bar-error"/);
   assert.ok(
     damage.indexOf('Damage Timeline (absolute time)') < damage.indexOf('Cumulative Damage'),
