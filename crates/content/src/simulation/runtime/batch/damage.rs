@@ -97,7 +97,8 @@ impl DamageTotals {
         state: &crate::simulation::state::GameSimulatorState,
     ) -> bool {
         // Deducting all damage from the lowest cap, including Fadia's temporary
-        // MaxHP reductions, bounds HP from below at every hit.
+        // MaxHP reductions, bounds HP from below at every hit. Nightmare
+        // tightens the limit to cover independent cap reductions.
         self.by_target
             .chunks_exact(self.width)
             .zip(&state.targets)

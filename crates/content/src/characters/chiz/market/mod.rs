@@ -1,7 +1,7 @@
 //! Finite World-time investment, reserved transactions and repay-first exit.
 use crate::runtime_api::{CallbackContext, CastContext};
 use crate::simulation::{ExactFraction, GameEventReceipt};
-use ntesim_core::kernel::{rng::Rng, state::WidePool};
+use ntesim_core::kernel::{rng::Stream, state::WidePool};
 use num_traits::ToPrimitive;
 use std::collections::BTreeMap;
 mod ledger;
@@ -14,7 +14,7 @@ const BURST: &str = "GA_Chiichan073_UltraSkill";
 pub(crate) struct State {
     pub(crate) wallet: WidePool,
     pub(crate) session: Option<Session>,
-    rng: Rng,
+    rng: Stream,
     pub(super) generation: u64,
     pub(super) first_crit: bool,
 }
@@ -23,7 +23,7 @@ pub(crate) struct Session {
     pub(crate) ends_at_us: u64,
     prices: [i16; 14],
     index: usize,
-    pending: BTreeMap<usize, i16>,
+    pending: BTreeMap<usize, usize>,
     pub(crate) closing: bool,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -168,18 +168,16 @@ fn enter(ctx: &mut CallbackContext<'_>, owner: usize, command: usize) -> Result<
     let ends_at_us = now
         .checked_add(super::parameters::PARAMETERS.market_duration_us)
         .ok_or("Chiz expiry overflow")?;
-    let finance = ctx.state.actors[owner]
-        .character
-        .chiz_mut()?
+    let state = ctx.state.actors[owner].character.chiz_mut()?;
+    let finance = state
         .finance
         .as_mut()
         .ok_or("Chiz market finance missing")?;
-    finance.invest(
-        ctx.state.seed,
-        owner,
-        ctx.request.actors[owner].awakening.has_effect(3),
-        ends_at_us,
-    )?;
+    let a3 = ctx.request.actors[owner].awakening.has_effect(3);
+    finance.invest(ctx.state.seed, owner, a3, ends_at_us)?;
+    state.companions.update(finance, |lane| {
+        lane.finance.invest(lane.seed, owner, a3, ends_at_us).ok()
+    });
     let generation = finance.market.as_ref().unwrap().generation;
     let first_price = finance
         .market
@@ -230,4 +228,4 @@ fn enter(ctx: &mut CallbackContext<'_>, owner: usize, command: usize) -> Result<
     );
     super::finance::refresh(ctx, owner)
 }
-pub(crate) use transactions::{capture, exit, settle};
+pub(super) use transactions::{capture, exit, settle};

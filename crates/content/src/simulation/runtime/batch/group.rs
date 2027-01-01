@@ -1,6 +1,6 @@
 //! Compact trials within a chunk can share the live scheduler while control flow,
-//! resources and contact predicates are identical. Only crit draws, damage,
-//! target HP and excess healing may vary. Every lane starts from the same request.
+//! and contact predicates are identical. Variable resources and modifiers
+//! are tracked per seed until a combat decision requires a separate schedule.
 //! No trace or mutable state survives the group.
 use super::{DamageTotals, GameScenarioRequest, SettledHit};
 use crate::simulation::{
@@ -11,6 +11,8 @@ pub(super) struct Lane {
     pub(super) column: usize,
     pub(super) seed: u64,
     pub(super) healing: [f64; 3],
+    pub(super) events: usize,
+    pub(super) overcap_damage: std::collections::BTreeMap<usize, (u128, u128)>,
     divergent: bool,
     nova_choices: u64,
 }
@@ -23,13 +25,15 @@ pub(in crate::simulation) struct TrialGroup {
     actor_streams: Vec<Vec<crate::rng::Stream>>,
     scorch_streams: Vec<Vec<crate::rng::Stream>>,
     lanes: Vec<Lane>,
+    max_events: u64,
 }
 
 impl TrialGroup {
     pub(in crate::simulation::runtime) fn start(
         request: &GameScenarioRequest,
-        state: &GameSimulatorState,
+        state: &mut GameSimulatorState,
         companions: &[u64],
+        max_events: u64,
     ) -> Result<Option<Box<Self>>, String> {
         if companions.is_empty()
             || !state
@@ -37,13 +41,14 @@ impl TrialGroup {
                 .iter()
                 .zip(&request.actors)
                 .all(|(actor, config)| {
-                    actor
-                        .character
-                        .shares_hit_control(config, request.targets.len())
-                        && config
-                            .gear_procs
-                            .iter()
-                            .all(crate::gear::GearProcConfig::shares_hit_control)
+                    actor.character.shares_hit_control(
+                        config,
+                        request.targets.len(),
+                        request.actors.len() == 1,
+                    ) && config
+                        .gear_procs
+                        .iter()
+                        .all(crate::gear::GearProcConfig::shares_hit_control)
                 })
         {
             return Ok(None);
@@ -71,7 +76,13 @@ impl TrialGroup {
             actor_streams.push(streams(selector)?);
             scorch_streams.push(streams(ReactionRuntime::scorch_selector(slot))?);
         }
+        state.reactions.temperance =
+            crate::characters::adler::temperance::Group::start(request, companions)?;
+        if !crate::characters::chiz::grouped::start(state, companions) {
+            return Ok(None);
+        }
         Ok(Some(Box::new(Self {
+            max_events,
             event_damage: Vec::with_capacity(companions.len()),
             first_hit: 0,
             actor_streams,
@@ -83,6 +94,8 @@ impl TrialGroup {
                     column: index + 1,
                     seed,
                     healing: [0.; 3],
+                    events: 0,
+                    overcap_damage: Default::default(),
                     divergent: false,
                     nova_choices: 0,
                 })
@@ -106,6 +119,50 @@ impl TrialGroup {
             DamageRoll::Fixed => self
                 .event_damage
                 .resize(self.event_damage.len() + width, hit.rounded_damage),
+            DamageRoll::Variants {
+                damage,
+                draw,
+                overcap,
+            } => {
+                use crate::simulation::hit_history::VariantDraw;
+                if damage.len() != width {
+                    return None;
+                }
+                for (i, pair) in damage.into_iter().enumerate() {
+                    let critical = match draw {
+                        VariantDraw::Fixed(crit) => crit,
+                        VariantDraw::Actor(rate) => {
+                            self.actor_streams
+                                .get_mut(hit.actor_index)?
+                                .get_mut(i)?
+                                .uniform_value(rate.denominator)
+                                .ok()?
+                                < rate.numerator
+                        }
+                        VariantDraw::Scorch => {
+                            self.scorch_streams
+                                .get_mut(hit.actor_index)?
+                                .get_mut(i)?
+                                .uniform_value(2)
+                                .ok()?
+                                == 0
+                        }
+                    };
+                    let amount = pair[usize::from(critical)];
+                    if (amount == 0) != (hit.rounded_damage == 0) {
+                        return None;
+                    }
+                    if overcap && amount != hit.rounded_damage {
+                        let delta = self.lanes[i]
+                            .overcap_damage
+                            .entry(hit.actor_index)
+                            .or_default();
+                        delta.0 += u128::from(hit.rounded_damage);
+                        delta.1 += u128::from(amount);
+                    }
+                    self.event_damage.push(amount);
+                }
+            }
             DamageRoll::Actor { rate, damage } => {
                 let streams = self.actor_streams.get_mut(hit.actor_index)?;
                 if streams.len() != width {
@@ -186,7 +243,7 @@ impl TrialGroup {
         &self.event_damage[self.event_damage.len() - self.lanes.len()..]
     }
 
-    pub(super) fn damage(&self, index: usize) -> &[u64] {
+    pub(in crate::simulation) fn damage(&self, index: usize) -> &[u64] {
         let start = (index - self.first_hit) * self.lanes.len();
         &self.event_damage[start..start + self.lanes.len()]
     }
@@ -233,15 +290,33 @@ impl TrialGroup {
         self,
         damage: &DamageTotals,
         state: &GameSimulatorState,
+        events: usize,
         retry: &mut Vec<Vec<u64>>,
     ) -> Vec<Lane> {
         if !damage.safe_for_group(state) {
             return Vec::new();
         }
-        let mut buckets = std::collections::BTreeMap::<(Vec<u64>, u64), Vec<u64>>::new();
+        let mut buckets = std::collections::BTreeMap::<(Vec<u64>, u64, u64), Vec<u64>>::new();
         let mut arc_split = false;
         let mut lanes = self.lanes;
-        lanes.retain(|lane| {
+        lanes.retain_mut(|lane| {
+            let index = lane.column - 1;
+            if !crate::characters::chiz::grouped::matches(state, index) {
+                return false;
+            }
+            lane.events = events;
+            let mut break_split = 0;
+            if let Some(group) = &state.reactions.temperance {
+                if let Some(count) = group.finish(index, state.mode_clock.relative_us(), events) {
+                    if count as u64 > self.max_events {
+                        return false;
+                    }
+                    lane.events = count;
+                } else {
+                    break_split = group.break_choices(index);
+                    lane.divergent = true;
+                }
+            }
             let mut prefix = Vec::new();
             let mut matches = true;
             for (slot, actor) in state.actors.iter().enumerate() {
@@ -258,7 +333,7 @@ impl TrialGroup {
             arc_split |= !matches;
             if !matches || lane.divergent {
                 buckets
-                    .entry((prefix, lane.nova_choices))
+                    .entry((prefix, lane.nova_choices, break_split))
                     .or_default()
                     .push(lane.seed);
                 return false;
@@ -267,8 +342,9 @@ impl TrialGroup {
         });
         // A shared Arc prefix alone says nothing about Nova ownership.
         // Recheck each distinct set of choices against its own live primary.
-        for ((_, nova), seeds) in buckets {
-            if seeds.len() > 1 && (!lanes.is_empty() || arc_split || nova != 0) {
+        for ((_, nova, break_split), seeds) in buckets {
+            if seeds.len() > 1 && (!lanes.is_empty() || arc_split || nova != 0 || break_split != 0)
+            {
                 retry.push(seeds);
             }
         }

@@ -1,21 +1,20 @@
 //! Checked finite generator; signed hundredths preserve the source support.
-use ntesim_core::kernel::rng::{Rng, WORD_RANGE};
+use ntesim_core::kernel::rng::{Stream, WORD_RANGE};
 
 const RISE: [i16; 9] = [25, 38, 50, 14, 19, 6, 32, 25, 23];
 const FALL: [i16; 5] = [-8, -29, -28, -8, -32];
-const STREAM: &str = "chiz.market";
 
-pub(super) fn new(seed: u64, owner: usize) -> Result<Rng, String> {
-    Rng::new(seed, [(STREAM.into(), 1073 + owner as u64)].into())
+pub(super) fn new(seed: u64, owner: usize) -> Result<Stream, String> {
+    Stream::new(seed, 1073 + owner as u64)
 }
 
-pub(super) fn generate(rng: &mut Rng, a3: bool) -> Result<[i16; 14], String> {
+pub(super) fn generate(rng: &mut Stream, a3: bool) -> Result<[i16; 14], String> {
     let mut result = [0; 14];
     for price in &mut result {
-        let sign = u64::from(rng.draw(STREAM)?.value);
-        let index = u64::from(rng.draw(STREAM)?.value);
-        // Exactly two draws per price: compare/multiply rather than rejection
-        // sampling, following the selected floor(u*n) generator.
+        // The entire word range has no rejection. Consume exactly two words
+        // per price and retain the selected floor(u*n) generator.
+        let sign = rng.uniform_value(WORD_RANGE)?;
+        let index = rng.uniform_value(WORD_RANGE)?;
         *price = select(sign, index, a3);
     }
     Ok(result)
@@ -55,7 +54,7 @@ mod tests {
             [19, 50, 25, 38, 25, -32, 6, -8, 19, -32, 50, -29, -28, -32]
         );
         for _ in 0..28 {
-            reference.draw(STREAM).unwrap();
+            reference.uniform_value(WORD_RANGE).unwrap();
         }
         assert_eq!(rng, reference);
         let next = generate(&mut rng, true).unwrap();

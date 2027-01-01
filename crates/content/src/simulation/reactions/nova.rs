@@ -153,6 +153,10 @@ pub(in crate::simulation) fn settle(
                 .penetration("MENTAL")?,
         )?,
     )?;
+    if super::super::hit_history::ResistanceSplit::at(ctx.state, event.target_index).is_some() {
+        // A Nova snapshots its own delayed damage. Recompute it independently.
+        ctx.hits.group = None;
+    }
     let damage = base.mul(resistance)?;
     let metadata = cached_reaction_metadata(
         "ntesim.reaction.nova",

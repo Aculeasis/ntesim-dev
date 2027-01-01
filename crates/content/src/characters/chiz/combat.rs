@@ -41,6 +41,9 @@ pub(crate) fn deposit(
             .as_ref()
             .map_or_else(BigRational::zero, |debt| debt.current().clone());
         finance.acquire(cap)?;
+        state
+            .companions
+            .update(finance, |lane| lane.finance.acquire(cap).ok());
         let repaid = debt
             - finance
                 .debt

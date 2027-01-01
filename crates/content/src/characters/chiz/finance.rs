@@ -168,7 +168,8 @@ pub(crate) fn interest(
         return refresh(ctx, owner);
     }
     let now = ctx.state.current_time_us;
-    let Some(finance) = &mut ctx.state.actors[owner].character.chiz_mut()?.finance else {
+    let state = ctx.state.actors[owner].character.chiz_mut()?;
+    let Some(finance) = &mut state.finance else {
         return Ok(());
     };
     let debt = finance.in_debt();
@@ -186,8 +187,14 @@ pub(crate) fn interest(
     if basis.is_zero() {
         return Ok(());
     }
-    let amount = &basis * wide_fraction(super::parameters::PARAMETERS.surplus_interest)?;
+    let rate = wide_fraction(super::parameters::PARAMETERS.surplus_interest)?;
+    let amount = &basis * &rate;
     let (_, overflow) = finance.balance_mut().grant(amount.clone())?;
+    state.companions.update(finance, |lane| {
+        let amount = lane.finance.balance() * &rate;
+        lane.finance.balance_mut().grant(amount).ok()?;
+        Some(())
+    });
     ctx.trace.detail(|| crate::simulation::GameEventReceipt {
         time_us: now,
         phase: "ModePause".into(),

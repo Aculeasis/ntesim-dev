@@ -32,11 +32,16 @@ pub(crate) fn element_from_key(key: &str) -> Option<ntesim_data::constants::char
     })
 }
 
-pub(in crate::simulation) fn element_resistance(
+pub(super) struct ReactionResistance {
+    pub factor: ExactFraction,
+    pub alternate: Option<Result<ExactFraction, String>>,
+}
+
+pub(super) fn element_resistance(
     ctx: &EventContext<'_>,
     target_index: usize,
     snapshot: &ReactionSnapshot,
-) -> Result<ExactFraction, String> {
+) -> Result<ReactionResistance, String> {
     let element_key = snapshot.element_key.as_str();
     let target = &ctx.request.targets[target_index];
     let resistance = target
@@ -71,7 +76,14 @@ pub(in crate::simulation) fn element_resistance(
             .combat_modifiers
             .penetration(element_key)?,
     )?;
-    resistance_factor(ExactFraction::from_ratio(resistance)?, reduction)
+    let resistance = ExactFraction::from_ratio(resistance)?;
+    let alternate = super::super::hit_history::ResistanceSplit::at(ctx.state, target_index)
+        .filter(|_| element_from_key(element_key).is_some())
+        .map(|split| resistance_factor(resistance, split.alternate(reduction)?));
+    Ok(ReactionResistance {
+        factor: resistance_factor(resistance, reduction)?,
+        alternate,
+    })
 }
 
 pub(super) fn base_with_intensity(
@@ -334,6 +346,7 @@ pub(super) enum ReactionRoll {
     Scorch {
         critical: bool,
         sample: Option<crate::rng::Sample>,
+        alternate: Option<Result<ExactFraction, String>>,
     },
     Pending(Vec<ExactFraction>),
 }
@@ -354,26 +367,38 @@ pub(super) fn settle_damage(
         return Ok(());
     }
     let (target_hp_current, target_hp_max) = (target.hp_current, target.hp_max);
+    let mut alternate_damage = None;
     let (critical, crit_sample, crit_rate, pending) = match roll {
         ReactionRoll::Fixed => (false, None, crate::formula::Ratio::zero(), None),
-        ReactionRoll::Scorch { critical, sample } => (
+        ReactionRoll::Scorch {
             critical,
             sample,
-            crate::formula::Ratio {
-                numerator: 1,
-                denominator: 2,
-            },
-            None,
-        ),
+            alternate,
+        } => {
+            alternate_damage = alternate;
+            (
+                critical,
+                sample,
+                crate::formula::Ratio {
+                    numerator: 1,
+                    denominator: 2,
+                },
+                None,
+            )
+        }
         ReactionRoll::Pending(amounts) => {
             (false, None, crate::formula::Ratio::zero(), Some(amounts))
         }
     };
-    let crit_damage = if crit_rate.numerator == 0 {
-        non_crit_damage
+    let crit_multiplier = if crit_rate.numerator == 0 {
+        None
     } else {
         let bonus = super::scorch::live_crit_damage(ctx, snapshot.owner_index)?;
-        non_crit_damage.mul(ExactFraction::new(1, 1)?.add(bonus)?)?
+        Some(ExactFraction::new(1, 1)?.add(bonus)?)
+    };
+    let crit_damage = match crit_multiplier {
+        Some(multiplier) => non_crit_damage.mul(multiplier)?,
+        None => non_crit_damage,
     };
     let damage = if critical {
         crit_damage
@@ -420,7 +445,19 @@ pub(super) fn settle_damage(
         metadata,
         || {
             use crate::simulation::hit_history::DamageRoll;
-            Some(if let Some(amounts) = pending {
+            Some(if let Some(alternate) = alternate_damage {
+                use super::super::hit_history::{ResistanceSplit, VariantDraw};
+                let split = ResistanceSplit::at(ctx.state, target_index)?;
+                let normal = alternate.ok()?;
+                let crit = normal.mul(crit_multiplier?).ok()?;
+                DamageRoll::Variants {
+                    damage: split
+                        .amounts([non_crit_damage, crit_damage], [normal, crit])
+                        .ok()?,
+                    draw: VariantDraw::Scorch,
+                    overcap: false,
+                }
+            } else if let Some(amounts) = pending {
                 DamageRoll::Pending(amounts)
             } else if crit_rate.numerator == 0 {
                 DamageRoll::Fixed

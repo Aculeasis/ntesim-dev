@@ -96,13 +96,17 @@ pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
         "Baicang hitstop",
     )?;
     clock.current = Some(action);
-    project(
-        ctx.actor,
-        ctx.queue,
-        &mut clock,
-        ctx.actor_index,
-        ctx.time_us,
-    )?;
+    // Capture reads the deadlines already in the queue. Only a pause carried
+    // from another action can shift them before this action's first contact.
+    if !clock.tracker.windows().is_empty() {
+        project(
+            ctx.actor,
+            ctx.queue,
+            &mut clock,
+            ctx.actor_index,
+            ctx.time_us,
+        )?;
+    }
     ctx.actor.character.baicang_mut()?.clock = clock;
     Ok(())
 }

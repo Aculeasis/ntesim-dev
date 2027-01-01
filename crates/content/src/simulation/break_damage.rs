@@ -37,6 +37,7 @@ pub(crate) struct BreakPacket {
     pub actor_index: usize,
     pub target_index: usize,
     pub damage: F,
+    variants: Option<super::hit_history::VariantDamage>,
     pub contribution: GameBreakContribution,
     pub metadata: super::metadata::SharedPacketMetadata,
 }
@@ -146,11 +147,24 @@ pub(crate) fn schedule(
             .add(config.static_stats.combat_modifiers.penetration(name)?)?,
             special: F::new(1, 1)?,
         };
+        // A Break packet snapshots resistance when scheduled, even if a
+        // further Scorch application runs before settlement at this timestamp.
+        let variants = |request: &ntesim_core::combat::ExactBreakDamageRequest, amount| {
+            let split = super::hit_history::ResistanceSplit::at(state, target_index)?;
+            Some((|| {
+                let mut other = request.clone();
+                other.resistance_reduction = split.alternate(request.resistance_reduction)?;
+                let alternate = ntesim_core::combat::exact_break_damage(&other)?;
+                split.amounts([amount; 2], [alternate; 2])
+            })())
+        };
+        let damage = ntesim_core::combat::exact_break_damage(&damage_request)?;
         let packet = BreakPacket {
             trigger: trigger.clone(),
             actor_index,
             target_index,
-            damage: ntesim_core::combat::exact_break_damage(&damage_request)?,
+            damage,
+            variants: variants(&damage_request, damage),
             contribution: GameBreakContribution {
                 generation,
                 character_level: config.character_level,
@@ -167,6 +181,7 @@ pub(crate) fn schedule(
             damage_request.bonus = bonus.add(repeat.extra_bonus)?;
             extra.contribution.bonus = damage_request.bonus;
             extra.damage = ntesim_core::combat::exact_break_damage(&damage_request)?;
+            extra.variants = variants(&damage_request, extra.damage);
             repeats.extend(std::iter::repeat_n(extra, repeat.count as usize));
             if let Some((id, source)) = repeat.consumed_status {
                 consumed_statuses.push((actor_index, id, source));
@@ -247,7 +262,17 @@ pub(super) fn settle(
             applied_hp_loss: outcome.hp_lost,
         },
         &packet.metadata,
-        || Some(super::hit_history::DamageRoll::Fixed),
+        || {
+            use super::hit_history::{DamageRoll, VariantDraw};
+            Some(match packet.variants {
+                Some(variants) => DamageRoll::Variants {
+                    damage: variants.ok()?,
+                    draw: VariantDraw::Fixed(false),
+                    overcap: false,
+                },
+                None => DamageRoll::Fixed,
+            })
+        },
         || HitDetails {
             active_actor_index: ctx.state.active_actor_index,
             cast_instance: None,

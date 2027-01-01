@@ -9,6 +9,7 @@ use super::metadata::{
     ActionPacketMetadata, DamageElement, InputActionRole, MetadataProvenance, PacketMetadata,
 };
 use super::{GameEventPayload, GameEventReceipt, GameSwitchOrigin};
+use crate::characters::adler::temperance;
 use crate::execution::CausalPriority;
 use ntesim_core::buffs::dispatch::{
     BuffDefinition, BuffRecipient, BuffStackingScope, DecayPolicy, RefreshPolicy,
@@ -91,10 +92,8 @@ mod stain;
 pub(crate) use blossom::{BLOSSOM_PARTY_BUD_CAP, BudGeneration, PistilEvent};
 pub(super) use blossom::{create_blossom, launch_pistil, settle_pistil};
 pub(crate) use damage::{ReactionSnapshot, element_from_key};
-use damage::{base_with_intensity, settle_damage};
-pub(super) use damage::{
-    cached_reaction_metadata, element_resistance, fraction_greater, reaction_metadata,
-};
+use damage::{base_with_intensity, element_resistance, settle_damage};
+pub(super) use damage::{cached_reaction_metadata, fraction_greater, reaction_metadata};
 pub(super) use hexed::on_hp_damage as hexed_on_hp_damage;
 pub(super) use nova::{apply as apply_nova, end as end_nova, settle as settle_nova};
 pub(crate) use remora::STATUS_TAG as REMORA_STATUS_TAG;
@@ -175,6 +174,7 @@ pub(crate) struct ReactionRuntime {
     charge_ready_world_us: BTreeMap<usize, u64>,
     seed: u64,
     rng: Option<crate::rng::Rng>,
+    pub(crate) temperance: Option<Box<temperance::Group>>,
     next_id: u64,
     buds: Vec<BudGeneration>,
     pub(crate) scorch: BTreeMap<usize, ScorchGeneration>,
@@ -367,7 +367,7 @@ impl ReactionRuntime {
                 Self::SCORCH_STREAMS
                     .into_iter()
                     .map(|(name, selector)| (name.to_owned(), selector))
-                    .chain([(crate::characters::adler::temperance::RNG_STREAM.into(), 58)])
+                    .chain([(temperance::RNG_STREAM.into(), temperance::RNG_SELECTOR)])
                     .collect(),
             )?);
         }

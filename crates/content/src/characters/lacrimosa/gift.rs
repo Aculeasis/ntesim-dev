@@ -159,6 +159,12 @@ fn state(actor: &ActorRuntime) -> Option<&super::skill::State> {
     }
 }
 
+pub(crate) fn has_rider_window(actor: &ActorRuntime, now: u64) -> bool {
+    state(actor)
+        .and_then(|state| state.gift.rider.as_ref())
+        .is_some_and(|spin| now < spin.end_at)
+}
+
 pub(crate) fn is_slam(ability: &str, packet: &str) -> bool {
     ability == SKILL && packet == RIDER_SLAM
 }

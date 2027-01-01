@@ -142,7 +142,7 @@ impl FieldPolicy for Kit {
     fn on_defeat(&self, actor: &mut ActorRuntime) {
         if let Ok(state) = actor.character.lacrimosa_mut() {
             state.nightmare.clear();
-            state.a5.damage = 0;
+            state.a5.window = Default::default();
             state.gift = Default::default();
             state.next_normal = None;
         }
@@ -241,7 +241,7 @@ impl CharacterKit for Kit {
         hit: &crate::simulation::hit_history::ConnectedHit<'_>,
     ) -> Result<(), String> {
         if super::dot::is_blood_packet(hit.damage_effect_id) {
-            super::a5::observe(ctx, hit.hit)?;
+            super::a5::observe(ctx, hit.hit, hit.companion_damage)?;
         }
         Ok(())
     }

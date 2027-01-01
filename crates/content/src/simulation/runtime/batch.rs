@@ -93,6 +93,11 @@ impl Iterator for TrialRows {
         let mut row = remaining.common.clone();
         row.seed = lane.seed;
         row.healing = lane.healing;
+        row.events = lane.events;
+        for (actor, (shared, actual)) in lane.overcap_damage {
+            let stat = &mut row.crit_overcap[actor];
+            stat.over_damage = stat.over_damage - shared + actual;
+        }
         Some(
             remaining
                 .damage
@@ -376,7 +381,7 @@ impl BatchReceipts {
             return Err("hit count differs from settlement ledger".into());
         }
         let common = CompletedSourceTrial {
-            // Over-cap hits are guaranteed, so their damage is shared by all lanes.
+            // Over-cap counts are shared. Variable damage is adjusted per lane.
             crit_overcap: std::mem::take(&mut execution.hit_receipts.crit_overcap),
             rotation_warnings: std::mem::take(&mut execution.rotation_warnings),
             seed,
@@ -415,7 +420,7 @@ impl BatchReceipts {
             .hit_receipts
             .group
             .take()
-            .map(|group| group.finish(&self.damage, &execution.state, &mut retry))
+            .map(|group| group.finish(&self.damage, &execution.state, common.events, &mut retry))
             .unwrap_or_default();
         let (first, remaining) = if lanes.is_empty() {
             (self.damage.finish(0, &self.source_ids, common)?, None)

@@ -801,6 +801,19 @@ fn compact_groups_split_silent_garden_at_independent_selections() {
             .windows(2)
             .any(|pair| pair[1].seed > pair[0].seed + 1)
     );
+    // The next chunk can skip the speculative hits for other Arc sequences.
+    let hint = program.arc_hint.get().unwrap();
+    let buckets = hint.partition((43..93).collect());
+    let matching = buckets.iter().find(|seeds| seeds.contains(&43)).unwrap();
+    assert!(
+        matching
+            .iter()
+            .copied()
+            .eq(shared.iter().map(|row| row.seed))
+    );
+    // A three-seed chunk predicts only the first draw. The live run must
+    // still check later Arc choices before releasing any companion.
+    assert_independent_batches(&program, 43, 3);
     assert_independent_batches(&program, 43, 53);
 }
 
@@ -817,22 +830,75 @@ fn assert_independent_batches(program: &PreparedSourceScenario, first: u64, coun
     assert!(batches.next().is_none());
 }
 
+const LACRIMOSA_A5: &str = "options duration=6 crit=random;
+    lacrimosa char lvl=80/80 awakening=[5] talent=1;
+    lacrimosa add stats cr%=0.45;
+    target hp=100000000 def=0 resist%=0; target hp=200000000 def=0 resist%=0;
+    active lacrimosa; lacrimosa skill; wait(6);";
+
 #[test]
-fn lacrimosa_a5_runs_crit_dependent_caps_and_healing_independently() {
-    let source = "options duration=6 crit=random;
-        lacrimosa char lvl=80/80 awakening=[5] talent=1 start_hp%=0.5;
-        target hp=100000000 def=0 resist%=0; active lacrimosa; lacrimosa skill; wait(6);";
-    let program =
-        PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
-    assert_eq!(
-        program
-            .compact_trials(43, &[44, 45])
+fn lacrimosa_a5_groups_exact_nightmare_overheal_per_seed() {
+    for awakening in ["[5]", "5", "6"] {
+        let source = LACRIMOSA_A5.replace("[5]", awakening);
+        let program =
+            PreparedSourceScenario::new(&source, Default::default(), &Default::default()).unwrap();
+        let rows = program
+            .compact_trials(42, &[43, 44, 45, 46, 47])
             .unwrap()
-            .unwrap()
-            .len(),
-        1
-    );
-    assert_independent_batches(&program, 43, 3);
+            .unwrap();
+        assert_eq!(rows.len(), 6);
+        assert!(rows.iter().any(|row| row.healing != rows[0].healing));
+        for row in rows {
+            assert!(row.healing[0] > 0.);
+            assert_eq!(row.healing[0], row.healing[2]);
+            assert_eq!(
+                row,
+                program.compact_trials(row.seed, &[]).unwrap().unwrap()[0]
+            );
+        }
+    }
+}
+
+#[test]
+fn lacrimosa_a5_falls_back_on_different_hp_or_unsafe_cap() {
+    let prepare = |source: &str| {
+        PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap()
+    };
+    let seeds = [43, 44, 45, 46, 47];
+    let rows = prepare(LACRIMOSA_A5)
+        .compact_trials(42, &seeds)
+        .unwrap()
+        .unwrap();
+    let most = rows
+        .iter()
+        .map(|row| row.damage_by_target[0])
+        .max()
+        .unwrap();
+    // At exactly three times the largest damage above half HP, the strict
+    // bound fails. One more initial HP permits sharing.
+    let near_half = |margin: u128| {
+        LACRIMOSA_A5.replace(
+            "hp=100000000",
+            &format!("hp={} max_hp=100000000", 50_000_000 + margin),
+        )
+    };
+    let safe = prepare(&near_half(3 * most + 1));
+    assert_eq!(safe.compact_trials(42, &seeds).unwrap().unwrap(), rows);
+    for source in [
+        near_half(3 * most),
+        LACRIMOSA_A5.replace("talent=1", "talent=1 start_hp%=0.5"),
+        LACRIMOSA_A5.replace(
+            "lacrimosa char",
+            "mint char lvl=80/80 awakening=0 talent=1; lacrimosa char",
+        ),
+    ] {
+        let program = prepare(&source);
+        assert_eq!(
+            program.compact_trials(42, &seeds).unwrap().unwrap().len(),
+            1
+        );
+        assert_independent_batches(&program, 42, 6);
+    }
 }
 
 #[test]
@@ -965,6 +1031,111 @@ fn compact_groups_split_nova_choices_even_with_identical_arc_draws() {
 }
 
 #[test]
+fn compact_groups_keep_chiz_market_and_coin_amounts_per_seed() {
+    let held = "options stop=victory crit=random;
+        chiz char lvl=80/80 awakening=6 talent=8;
+        target hp=1000000000 lvl=80 resist%=0.2;
+        target hp=1000000000 lvl=80 resist%=0.2;
+        active chiz; chiz burst; chiz skill[hold=4s,stocks=2]; wait(10);";
+    for source in [
+        held,
+        include_str!("../../../../../presets/studio/solo-chiz.nte"),
+        include_str!("../../../../../presets/studio/chiz-charge.nte"),
+    ] {
+        let program =
+            PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
+        let rows = program
+            .compact_trials(42, &[43, 44, 45, 46, 47, 48, 49])
+            .unwrap()
+            .unwrap();
+        assert!(rows.len() > 1, "{source}");
+        for row in rows {
+            assert_eq!(
+                row,
+                program.compact_trials(row.seed, &[]).unwrap().unwrap()[0]
+            );
+        }
+    }
+}
+
+#[test]
+fn compact_groups_split_chiz_debt_and_fall_back_on_exact_balance_queries() {
+    // At A0 the investment consists entirely of borrowed principal. A loss
+    // leaves debt after withdrawal, while a gain leaves spendable Grain.
+    let source = "options stop=victory crit=fixed;
+        chiz char lvl=80/80 awakening=0 talent=8;
+        target hp=1000000000 lvl=80 resist%=0.2;
+        active chiz; chiz burst; chiz skill; wait(8); chiz skill; wait(2);";
+    let prepare = |source: &str| {
+        PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap()
+    };
+    let program = prepare(source);
+    let seeds = (43..58).collect::<Vec<_>>();
+    let rows = program.compact_trials(42, &seeds).unwrap().unwrap();
+    assert!(rows.len() > 1 && rows.len() <= seeds.len());
+    assert_independent_batches(&program, 42, 16);
+    for resource in ["grains", "loans"] {
+        let program = prepare(&format!(
+            "{source} if .chiz.res.{resource} > 0 {{ chiz attack; }}"
+        ));
+        assert_eq!(
+            program.compact_trials(42, &seeds).unwrap().unwrap().len(),
+            1
+        );
+        assert_independent_batches(&program, 42, 4);
+    }
+}
+
+#[test]
+fn compact_groups_share_temperance_until_a_break_transition_differs() {
+    // The first draws are resistance (0), attack (2) and Break (7).
+    // Leave 0.3 gauge after entry so Lacrimosa's 0.283 packet depletes
+    // only the third bar. A larger bar can share the different losses.
+    // The QTE applies Scorch at World 930483 us. Burst pauses the expiry
+    // clock, and the observation-only event counts at the exact endpoint.
+    for (gauge, duration, shared, extra) in [("0.3", 15_930_483, 2, 1), ("90", 15_930_482, 3, 0)] {
+        let source = format!(
+            "options duration={duration}us crit=fixed;
+            adler char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+            lacrimosa char lvl=80/80 awakening=0 talent=1;
+            target hp=100000000 def=1080 resist%=0.2 original_atk=1000
+                break_gauge=100 broken_duration=3;
+            active adler; lacrimosa swap; wait(2);
+            set target.t0.break_gauge={gauge}; lacrimosa attack; wait(1);
+            lacrimosa burst; wait(20);"
+        );
+        let program =
+            PreparedSourceScenario::new(&source, Default::default(), &Default::default()).unwrap();
+        let rows = program.compact_trials(0, &[2, 7]).unwrap().unwrap();
+        assert_eq!(rows.len(), shared);
+        assert!(rows[0].absolute_elapsed_us > duration);
+        assert_eq!(rows[1].events, rows[0].events + extra);
+        assert_ne!(rows[0].total_damage, rows[1].total_damage);
+        assert_independent_batches(&program, 0, 8);
+    }
+}
+
+#[test]
+fn compact_groups_match_independent_temperance_refreshes_during_bursts() {
+    for source in [
+        include_str!("../../../../../presets/studio/zankou-break.nte"),
+        include_str!("../../../../../presets/studio/baicang-scorch.nte"),
+    ] {
+        let program =
+            PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
+        let groups = program.grouped_rows((42..74).collect());
+        assert!(groups.iter().any(|rows| rows.len() > 1), "{source}");
+        for rows in groups {
+            for row in rows.skip(1) {
+                let row = row.unwrap();
+                let expected = program.compact_trials(row.seed, &[]).unwrap().unwrap();
+                assert_eq!(row, expected[0]);
+            }
+        }
+    }
+}
+
+#[test]
 fn compact_groups_fall_back_for_damage_dependent_control_and_independent_random_effects() {
     let injured = JIUYUAN_A2.replace(
         "active shinku;",
@@ -972,9 +1143,6 @@ fn compact_groups_fall_back_for_damage_dependent_control_and_independent_random_
     );
     for source in [
         injured.as_str(),
-        include_str!("../../../../../presets/studio/zankou-break.nte"),
-        include_str!("../../../../../presets/studio/baicang-scorch.nte"),
-        include_str!("../../../../../presets/studio/chiz-charge.nte"),
         "options stop=victory crit=random; exe char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; target hp=100000000 def=0 resist%=0; active exe; exe attack; wait(1);",
         "options stop=victory crit=random; mint char lvl=80/80 awakening=0 talent=1; target hp=100000000 def=0 resist%=0; active mint; mint attack; wait(1); if .target.hp > 100 { mint attack; }",
         "options duration=4 crit=random stop=victory; mint char lvl=80/80 awakening=0 talent=1; target hp=1 def=0 resist%=0; active mint; mint attack; wait(1);",
@@ -1080,5 +1248,74 @@ fn relaxed_energy_wait_requires_an_actual_scheduled_gain() {
         let block = &result.report.rotation_blocks[0];
         assert_eq!(block.skipped, !funded);
         assert_eq!(block.wait_us, if funded { 1_200_000 } else { 0 });
+    }
+}
+
+#[test]
+fn compact_groups_keep_dynamic_overcap_damage_only_when_recorded() {
+    // At A6 the domain grants another 30% CRIT Rate. Resistance varies
+    // independently, even when every actor-rate roll guarantees a crit.
+    for strict in [true, false] {
+        let source = format!(
+            "options strict={strict} duration=12 crit=random;
+            adler char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+            lacrimosa char lvl=80/80 awakening=0 talent=1;
+            baicang char lvl=80/80 awakening=[6] talent=8;
+            baicang add stats cr%=0.7;
+            target hp=100000000 def=1080 resist%=0.2 original_atk=1000;
+            active adler; lacrimosa swap; wait(2); baicang swap; wait(2); baicang burst; baicang attack:3; wait(8);"
+        );
+        let program =
+            PreparedSourceScenario::new(&source, Default::default(), &Default::default()).unwrap();
+        let rows = program.compact_trials(0, &[2, 7]).unwrap().unwrap();
+        assert_eq!(rows.len(), 3);
+        if strict {
+            assert!(rows.iter().all(|row| row.crit_overcap.is_empty()));
+        } else {
+            assert_ne!(
+                rows[0].crit_overcap[2].over_damage,
+                rows[1].crit_overcap[2].over_damage
+            );
+        }
+        assert_independent_batches(&program, 0, 8);
+        let guarded = format!("{source} if .baicang.res.words > 0 {{ baicang attack; }} wait(12);");
+        let guarded = guarded.replace("wait(8);", "wait(1);");
+        let program =
+            PreparedSourceScenario::new(&guarded, Default::default(), &Default::default()).unwrap();
+        assert_eq!(
+            program.compact_trials(0, &[2, 7]).unwrap().unwrap().len(),
+            1
+        );
+    }
+}
+
+#[test]
+fn compact_groups_recheck_input_windows_woken_by_temperance_expiry() {
+    // At 15.930483 s only seed 2 sees an ATK expiry. The extra probe
+    // selects Jump instead of Dash, or a Skill inside the Rider window.
+    for source in [
+        "options stop=victory crit=fixed stamina_capacity=100 initial_stamina=100
+            stamina_use_efficiency%=1 stamina_recovery_rate=10;
+        adler char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        lacrimosa char lvl=80/80 awakening=0 talent=1;
+        daffodil char lvl=80/80 awakening=0 talent=1;
+        target hp=100000000 def=1080 resist%=0.2 original_atk=1000;
+        active adler; lacrimosa swap; wait(3); daffodil swap; wait_until(14);
+        daffodil dash[critical=true]; daffodil attack;
+        if .daffodil.normal == 3 { daffodil jump; } else { daffodil dash; } wait(1);",
+        "options strict=false duration=20 crit=fixed;
+        adler char lvl=80/80 awakening=0 talent=1 start_cycle=100;
+        lacrimosa char lvl=80/80 awakening=0 talent=1 +params=[technique=rider];
+        target hp=100000000 def=1080 resist%=0.2 original_atk=1000;
+        active adler; lacrimosa swap; wait_until(15.33);
+        lacrimosa skill; lacrimosa skill; wait(4);",
+    ] {
+        let program =
+            PreparedSourceScenario::new(source, Default::default(), &Default::default()).unwrap();
+        for (primary, other) in [(0, 2), (2, 0)] {
+            let rows = program.compact_trials(primary, &[other]).unwrap().unwrap();
+            assert_eq!(rows.len(), 1);
+        }
+        assert_independent_batches(&program, 0, 8);
     }
 }

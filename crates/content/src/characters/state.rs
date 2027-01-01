@@ -144,23 +144,44 @@ fn roster_requires_the_complete_identifier() {
 }
 
 impl RuntimeState {
+    /// Integer replacement bases captured by the owner at settlement.
+    /// No slice means the primary base applies to all surviving lanes.
+    pub(crate) fn companion_damage_bases(
+        &self,
+        command: usize,
+        effect: &str,
+        packet_group: Option<&str>,
+    ) -> Option<&[u128]> {
+        match self {
+            Self::Chiz(state) => state
+                .pressed
+                .as_ref()?
+                .coin_bases(command, effect, packet_group),
+            _ => None,
+        }
+    }
+
     /// Review every owner for independent RNG, HP reads and damage feedback.
     /// The group verifies positive contact and target HP above half throughout.
     pub(crate) fn shares_hit_control(
         &self,
         config: &crate::simulation::GameActorConfig,
         targets: usize,
+        solo: bool,
     ) -> bool {
         match self {
-            Self::Generic | Self::Chiz(_) => false,
-            // Scorch drops the group on the first independent Temperance draw.
+            Self::Generic => false,
+            // Separate market ledgers guard debt, interest and Coin admission.
+            Self::Chiz(_) => true,
+            // Scorch checks Temperance eligibility when the effect first fires.
             Self::Adler(_) => true,
             // The Exe branch targets minimum HP. With one target and the
             // half-HP guard both targeting and execution are invariant.
             Self::Exe(_) => targets == 1,
             Self::Iroi(_) => !config.awakening.has_effect(2),
-            // Nightmare crit rolls determine both target caps and recovery.
-            Self::Lacrimosa(_) => !config.awakening.has_effect(5),
+            // A5 bounds proportional HP loss only in the absence of other
+            // owners' target cap changes and transfers.
+            Self::Lacrimosa(_) => solo || !config.awakening.has_effect(5),
             Self::Akane(_)
             | Self::Aurelia(_)
             | Self::Baicang(_)

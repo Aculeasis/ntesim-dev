@@ -89,6 +89,9 @@ pub(crate) fn grant_normal(
     }
     if let Some(finance) = &mut state.finance {
         finance.acquire(amount)?;
+        state
+            .companions
+            .update(finance, |lane| lane.finance.acquire(amount).ok());
     } else {
         state
             .grain

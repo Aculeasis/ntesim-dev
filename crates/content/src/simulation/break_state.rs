@@ -74,6 +74,15 @@ pub(super) fn admit_authored(
             .checked_add(1)
             .ok_or("target break generation overflow")?;
     }
+    if let Some(group) = &mut ctx.state.reactions.temperance {
+        group.update_gauges(
+            target_index,
+            ctx.state.mode_clock.relative_us(),
+            before,
+            after,
+            |gauge, _| (!after.try_cmp(gauge).ok()?.is_gt()).then_some(after),
+        );
+    }
     ctx.state.targets[target_index]
         .break_state
         .as_mut()
@@ -200,6 +209,103 @@ pub(crate) fn schedule_unbalance(
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+enum GaugeLoss {
+    Hit,
+    Discord,
+}
+
+impl GaugeLoss {
+    fn subtract(self, before: ExactFraction, loss: ExactFraction) -> Result<ExactFraction, String> {
+        let depleted = match self {
+            Self::Hit => {
+                let lhs = loss
+                    .numerator
+                    .checked_mul(before.denominator)
+                    .ok_or("break gauge comparison overflow")?;
+                let rhs = before
+                    .numerator
+                    .checked_mul(loss.denominator)
+                    .ok_or("break gauge comparison overflow")?;
+                lhs >= rhs
+            }
+            Self::Discord => !before
+                .try_cmp(loss)
+                .map_err(|error| error.to_string())?
+                .is_gt(),
+        };
+        if depleted {
+            ExactFraction::new(0, 1)
+        } else {
+            before.sub(loss)
+        }
+    }
+}
+
+struct Reduction {
+    before: ExactFraction,
+    after: ExactFraction,
+    loss: ExactFraction,
+    incoming_multiplier: ExactFraction,
+}
+
+fn reduce_gauge(
+    state: &mut GameSimulatorState,
+    target_index: usize,
+    raw: ExactFraction,
+    outgoing: ExactFraction,
+    kind: GaugeLoss,
+) -> Result<Reduction, String> {
+    let bar = state.targets[target_index].break_state.as_mut().unwrap();
+    let before = bar.gauge;
+    let now_us = state.mode_clock.relative_us();
+    let modifier = crate::runtime_api::target_stat_modifier(
+        &state.buffs,
+        target_index,
+        now_us,
+        "incoming_break_efficiency",
+    )?;
+    let incoming_multiplier = bar.incoming_efficiency_multiplier.add(modifier)?;
+    let base = raw.mul(outgoing)?;
+    let loss = base.mul(incoming_multiplier)?;
+    let after = kind.subtract(before, loss)?;
+    if let Some(group) = &mut state.reactions.temperance {
+        // Temperance is the only incoming Break modifier. Compute the other
+        // possible loss once, with the same multiplication order as the hit.
+        let alternate = || {
+            let bonus =
+                ExactFraction::from_ratio(crate::characters::adler::temperance::REDUCTION).ok()?;
+            let multiplier = if modifier.is_zero() {
+                bar.incoming_efficiency_multiplier.try_add(bonus).ok()?
+            } else if modifier == bonus {
+                bar.incoming_efficiency_multiplier
+            } else {
+                return None;
+            };
+            base.try_mul(multiplier).ok()
+        };
+        let mut other = None;
+        group.update_gauges(target_index, now_us, before, after, |gauge, differs| {
+            let amount = if differs {
+                (*other.get_or_insert_with(alternate))?
+            } else {
+                loss
+            };
+            if amount.is_zero() != loss.is_zero() {
+                return None;
+            }
+            kind.subtract(gauge, amount).ok()
+        });
+    }
+    bar.gauge = after;
+    Ok(Reduction {
+        before,
+        after,
+        loss,
+        incoming_multiplier,
+    })
+}
+
 pub(crate) fn apply_unbalance(
     request: &GameScenarioRequest,
     state: &mut GameSimulatorState,
@@ -245,34 +351,15 @@ pub(crate) fn apply_unbalance(
     )?
     .add(ExactFraction::from_ratio(break_efficiency)?)?;
     let multiplier = multiplier.add(owner_efficiency_bonus)?;
-    let incoming_multiplier = break_state.incoming_efficiency_multiplier.add(
-        crate::runtime_api::target_stat_modifier(
-            &state.buffs,
-            target_index,
-            state.mode_clock.relative_us(),
-            "incoming_break_efficiency",
-        )?,
-    )?;
-    let unbal_value = unbal_value.mul(multiplier)?.mul(incoming_multiplier)?;
+    let Reduction {
+        before,
+        after,
+        loss: unbal_value,
+        incoming_multiplier,
+    } = reduce_gauge(state, target_index, unbal_value, multiplier, GaugeLoss::Hit)?;
     if unbal_value.is_zero() {
         return Ok(false);
     }
-    let break_state = state.targets[target_index].break_state.as_mut().unwrap();
-    let before = break_state.gauge;
-    let lhs = unbal_value
-        .numerator
-        .checked_mul(before.denominator)
-        .ok_or("break gauge comparison overflow")?;
-    let rhs = before
-        .numerator
-        .checked_mul(unbal_value.denominator)
-        .ok_or("break gauge comparison overflow")?;
-    let after = if lhs >= rhs {
-        ExactFraction::new(0, 1)?
-    } else {
-        before.sub(unbal_value)?
-    };
-    break_state.gauge = after;
 
     trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
@@ -344,6 +431,15 @@ pub(crate) fn change_capacity(
     };
     break_state.capacity = capacity;
     if !is_broken {
+        if let Some(group) = &mut state.reactions.temperance {
+            group.update_gauges(
+                target_index,
+                state.mode_clock.relative_us(),
+                old_gauge,
+                new_gauge,
+                |gauge, _| gauge.try_div(old_capacity).ok()?.try_mul(capacity).ok(),
+            );
+        }
         break_state.gauge = new_gauge;
     }
     trace.detail(|| GameEventReceipt {
@@ -421,24 +517,18 @@ pub(crate) fn apply_discord_gauge_loss(
         });
         return Ok(false);
     }
-    let incoming_multiplier = break_state.incoming_efficiency_multiplier.add(
-        crate::runtime_api::target_stat_modifier(
-            &state.buffs,
-            target_index,
-            state.mode_clock.relative_us(),
-            "incoming_break_efficiency",
-        )?,
+    let Reduction {
+        before,
+        after,
+        loss,
+        ..
+    } = reduce_gauge(
+        state,
+        target_index,
+        original_capacity,
+        fraction,
+        GaugeLoss::Discord,
     )?;
-    let loss = original_capacity.mul(fraction)?.mul(incoming_multiplier)?;
-    let before = break_state.gauge;
-    let after = if before.try_cmp(loss).map_err(|error| error.to_string())?
-        != std::cmp::Ordering::Greater
-    {
-        ExactFraction::new(0, 1)?
-    } else {
-        before.sub(loss)?
-    };
-    break_state.gauge = after;
     trace.detail(|| GameEventReceipt {
         time_us: state.current_time_us,
         phase: "ReactionOrBreak".into(),

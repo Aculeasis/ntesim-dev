@@ -1,4 +1,5 @@
 //! Finite pressed Skill stocks, cast clocks and non-consuming Surplus Coin1.
+use super::grouped::Coin;
 use crate::runtime_api::{
     ActorHitContext, CallbackContext, CastContext, DamageContext, HitModifiers,
 };
@@ -77,12 +78,12 @@ struct Action {
     tracker: HitlagTracker,
     groups: BTreeMap<String, u64>,
     connected: BTreeSet<String>,
-    coin: Option<ExactFraction>,
+    coin: Option<Coin>,
     coin_market: Option<u64>,
     coin_force: bool,
     coin_group: String,
     hold: Option<held::Hold>,
-    loop_coins: BTreeMap<String, ExactFraction>,
+    loop_coins: BTreeMap<String, Coin>,
 }
 
 impl Action {
@@ -589,17 +590,21 @@ pub(crate) fn settle(
         .finance
         .as_ref()
         .ok_or("Chiz finance missing at press settlement")?;
-    let amount = if let Some((amount, _, _)) = market {
-        amount
-    } else if finance.in_debt() {
-        0
+    let (coin, force, generation) = if let Some((coin, force, generation)) = market {
+        (coin, force, Some(generation))
     } else {
-        finance
-            .wallet
-            .current()
-            .to_integer()
-            .to_u128()
-            .ok_or("Chiz settlement base exceeds u128")?
+        let savings = |ledger: &super::finance::State| {
+            if ledger.in_debt() {
+                Some(0)
+            } else {
+                ledger.wallet.current().to_integer().to_u128()
+            }
+        };
+        let amount = savings(finance).ok_or("Chiz settlement base exceeds u128")?;
+        let coin = state
+            .companions
+            .coin(finance, amount, |lane| savings(&lane.finance));
+        (coin, false, None)
     };
     let pressed = state
         .pressed
@@ -611,9 +616,10 @@ pub(crate) fn settle(
     if action.coin.is_some() {
         return Ok(());
     }
-    action.coin = Some(ExactFraction::new(amount, 1)?);
-    action.coin_market = market.map(|(_, _, generation)| generation);
-    action.coin_force = market.is_some_and(|(_, force, _)| force);
+    let amount = coin.amount;
+    action.coin = Some(coin);
+    action.coin_market = generation;
+    action.coin_force = force;
     if action.coin_force {
         let coin_group = &action.coin_group;
         let provenance = Some(crate::simulation::metadata::MetadataProvenance::Modeled);
@@ -741,6 +747,26 @@ pub(crate) fn pause(
     project(actor, owner, command, ctx.queue, now)
 }
 
+impl State {
+    pub(in crate::characters) fn coin_bases(
+        &self,
+        command: usize,
+        effect: &str,
+        group: Option<&str>,
+    ) -> Option<&[u128]> {
+        self.coin(command, effect, group)?.companions.as_deref()
+    }
+
+    fn coin(&self, command: usize, effect: &str, group: Option<&str>) -> Option<&Coin> {
+        let action = self.actions.get(&command)?;
+        match effect {
+            COIN => action.coin.as_ref(),
+            held::COIN => action.loop_coins.get(group?),
+            _ => None,
+        }
+    }
+}
+
 pub(crate) fn damage(
     ctx: &DamageContext<'_>,
     mut modifiers: HitModifiers,
@@ -755,19 +781,9 @@ pub(crate) fn damage(
         return Err("Chiz Coin1 requires an admitted financial Skill".into());
     };
     let base = pressed
-        .actions
-        .get(&ctx.command_index)
-        .and_then(|action| {
-            if ctx.damage_effect_id == COIN {
-                action.coin
-            } else {
-                ctx.packet_group_id
-                    .and_then(|group| action.loop_coins.get(group))
-                    .copied()
-            }
-        })
+        .coin(ctx.command_index, ctx.damage_effect_id, ctx.packet_group_id)
         .ok_or("Chiz Coin1 has no captured proceeds")?;
-    modifiers.damage_base_override = Some(base);
+    modifiers.damage_base_override = Some(ExactFraction::new(base.amount, 1)?);
     if ctx.config.awakening.has_effect(6) {
         modifiers = modifiers.add_damage(super::parameters::PARAMETERS.coin_damage_bonus)?;
     }

@@ -226,7 +226,11 @@ pub(in crate::simulation) fn settle_pistil(
             defense_ignore,
         )?;
         let resistance = element_resistance(ctx, target_index, &snapshot)?;
-        let damage = base.mul(defense)?.mul(resistance)?;
+        if resistance.alternate.is_some() {
+            // Blossom is outside the grouped Temperance kit set.
+            ctx.hits.group = None;
+        }
+        let damage = base.mul(defense)?.mul(resistance.factor)?;
         let trace_data = GameEventPayload {
             target_index: Some(target_index),
             bud_id: Some(event.bud_id),

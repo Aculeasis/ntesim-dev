@@ -1,5 +1,6 @@
 use crate::runtime_api::CallbackContext;
 use crate::simulation::{GameActorConfig, GearProcConfig};
+pub(crate) use crate::weapons::jingmotingyuan::arc::SelectionHint;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Arc {

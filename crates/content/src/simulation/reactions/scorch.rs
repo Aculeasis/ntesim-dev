@@ -194,7 +194,6 @@ fn apply_temperance(
     target_index: usize,
     expires_at_us: u64,
 ) -> Result<(), String> {
-    use crate::characters::adler::temperance;
     if let Some(effect) = temperance::on_scorch(
         ctx.request,
         &ctx.state.actors,
@@ -208,11 +207,20 @@ fn apply_temperance(
                 .uniform_value(stream, count)
         },
     )? {
-        // Spread callbacks use temporary hit histories. Invalidate sharing
-        // on the target as well, so the live ledger sees their first draw.
-        ctx.state.targets[target_index].group_damage_limit = 0;
-        ctx.hits.group = None;
-        if effect.track_attack_expiry {
+        // Spread callbacks use temporary hit histories. Keep the companion
+        // streams with the live reactions, and invalidate via the target
+        // when a draw has no corresponding companion state.
+        if let Some(group) = &mut ctx.state.reactions.temperance {
+            group.draw(
+                target_index,
+                ctx.state.mode_clock.relative_us(),
+                effect.outcome,
+            );
+        } else {
+            ctx.state.targets[target_index].group_damage_limit = 0;
+            ctx.hits.group = None;
+        }
+        if effect.outcome == 0 {
             // Report live target ATK even when its expiry falls in an idle gap.
             crate::runtime_api::increment_sequence(ctx.sequence)?;
             ctx.queue.push(ScheduledGameEvent {
@@ -377,11 +385,13 @@ pub(in crate::simulation) fn settle_scorch_tick(
         crate::characters::team::dot_final_bonus(ctx.request, ctx.state, event.target_index)?
             .unwrap_or(ExactFraction::new(0, 1)?),
     )?;
-    let damage = base
+    let raw = base
         .mul(ExactFraction::new(stacks.into(), 1)?)?
-        .mul(defense)?
-        .mul(resistance)?
-        .mul(scorch_final_multiplier)?;
+        .mul(defense)?;
+    let damage = raw.mul(resistance.factor)?.mul(scorch_final_multiplier)?;
+    let alternate = resistance
+        .alternate
+        .map(|factor| raw.mul(factor?)?.mul(scorch_final_multiplier));
     let (critical, sample) = ctx
         .state
         .reactions
@@ -418,6 +428,10 @@ pub(in crate::simulation) fn settle_scorch_tick(
             critical: Some(critical),
             ..Default::default()
         },
-        super::damage::ReactionRoll::Scorch { critical, sample },
+        super::damage::ReactionRoll::Scorch {
+            critical,
+            sample,
+            alternate,
+        },
     )
 }

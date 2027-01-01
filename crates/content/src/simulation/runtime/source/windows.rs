@@ -113,6 +113,7 @@ impl Trial<'_> {
             if runtime.hp == 0 {
                 break;
             }
+            self.unseal_at.set(u64::MAX);
             let mut exact_recheck = u64::MAX;
             let deadline = {
                 let full = crate::characters::source_choices::completion_deadline(
@@ -205,6 +206,26 @@ impl Trial<'_> {
             // A guard may select an exact interruption during a cinematic.
             // Revisit its condition without opening the automatic input gate.
             let next = event.unwrap_or(u64::MAX).min(released).min(exact_recheck);
+            // Black Tome can unseal and Rider can accept a second press
+            // between scheduled probes. A seed-specific ATK expiry inside
+            // that window may change the next input, even without damage.
+            let state = &self.execution.state;
+            if let Some(group) = &state.reactions.temperance {
+                let from = if crate::characters::lacrimosa::gift::has_rider_window(runtime, now) {
+                    now
+                } else {
+                    self.unseal_at.get()
+                };
+                if from <= next {
+                    let world = state.mode_clock.relative_us();
+                    if group.can_wake(
+                        world.saturating_add(from - now),
+                        world.saturating_add(next - now),
+                    ) {
+                        self.read_lane_state.set(true);
+                    }
+                }
+            }
             self.advance(next)?;
         }
         Ok(())

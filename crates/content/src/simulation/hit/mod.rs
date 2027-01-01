@@ -70,7 +70,7 @@ pub(super) fn settle(
     let mut preview = eligibility::prepare(ctx, &delivery)?;
     let trigger_hit_index = ctx.hits.len();
     let impact = calculate_impact(ctx, &delivery).and_then(|(calculated, rolled)| {
-        effects::apply_damage(ctx, &delivery, &mut preview, &calculated, rolled)
+        effects::apply_damage(ctx, &delivery, &mut preview, calculated, rolled)
     });
     // Calculation or HP settlement can fail before the contact decision.
     if let Some(preview) = preview {

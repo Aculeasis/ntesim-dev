@@ -92,6 +92,7 @@ pub struct PreparedSourceScenario {
     limits: ExecutionLimits,
     party: crate::simulation::state::PreparedParty,
     action_cache: resolution::ActionCache,
+    arc_hint: std::sync::OnceLock<crate::gear::arc::SelectionHint>,
 }
 
 impl PreparedSourceScenario {
@@ -183,6 +184,7 @@ impl PreparedSourceScenario {
             limits: *limits,
             party,
             action_cache,
+            arc_hint: Default::default(),
         })
     }
 
@@ -343,7 +345,10 @@ impl PreparedSourceScenario {
     // seeds together while sharing pays off, then leave any gaps to run_batch.
     fn grouped_rows(&self, seeds: Vec<u64>) -> Vec<super::batch::TrialRows> {
         let mut groups = Vec::new();
-        let mut pending = vec![seeds];
+        let mut pending = match self.arc_hint.get() {
+            Some(hint) => hint.partition(seeds),
+            None => vec![seeds],
+        };
         while let Some(seeds) = pending.pop() {
             if let [seed, companions @ ..] = seeds.as_slice()
                 && !companions.is_empty()
@@ -377,10 +382,23 @@ impl PreparedSourceScenario {
         if trial.diagnostic.is_some() {
             return Ok(None);
         }
-        if trial.read_target_hp.get() {
+        if trial.read_lane_state.get() {
             trial.execution.hit_receipts.group = None;
         }
-        trial.execution.into_batch(&trial.request, seed)
+        let hint = if trial.execution.hit_receipts.group.is_some() && self.arc_hint.get().is_none()
+        {
+            crate::gear::arc::SelectionHint::observed(&trial.execution.state.actors)
+        } else {
+            None
+        };
+        let rows = trial.execution.into_batch(&trial.request, seed)?;
+        // Only learn from a successful group with enough divergence to retry.
+        if let Some(hint) = hint
+            && rows.as_ref().is_some_and(|group| !group.retry.is_empty())
+        {
+            let _ = self.arc_hint.set(hint);
+        }
+        Ok(rows)
     }
 
     /// Cooperatively stop between complete authored inputs. Resume reconstructs
@@ -511,12 +529,17 @@ impl PreparedSourceScenario {
         }
         execution.live_source = true;
         if !companions.is_empty() && !self.config.has_stochastic_hurt() {
-            execution.hit_receipts.group =
-                super::TrialGroup::start(&request, &execution.state, companions)?;
+            execution.hit_receipts.group = super::TrialGroup::start(
+                &request,
+                &mut execution.state,
+                companions,
+                self.limits.max_events,
+            )?;
         }
         let mut trial = Trial {
             program: self,
-            read_target_hp: Default::default(),
+            read_lane_state: Default::default(),
+            unseal_at: std::cell::Cell::new(u64::MAX),
             request,
             execution,
             packets: Vec::new(),
@@ -586,7 +609,8 @@ impl PreparedSourceScenario {
 
 struct Trial<'a> {
     program: &'a PreparedSourceScenario,
-    read_target_hp: std::cell::Cell<bool>,
+    read_lane_state: std::cell::Cell<bool>,
+    unseal_at: std::cell::Cell<u64>,
     request: GameScenarioRequest,
     execution: PreparedExecution,
     packets: Vec<Option<crate::simulation::metadata::SharedPacketMetadata>>,
@@ -606,7 +630,8 @@ struct Trial<'a> {
 impl Trial<'_> {
     fn observation(&self) -> observation::Observation<'_> {
         observation::Observation {
-            read_target_hp: &self.read_target_hp,
+            read_lane_state: &self.read_lane_state,
+            unseal_at: &self.unseal_at,
             recheck_at_us: std::cell::Cell::new(u64::MAX),
             state: &self.execution.state,
             request: &self.request,

@@ -14,21 +14,18 @@ pub(crate) fn capture(ctx: &mut CastContext<'_>) -> Result<(), String> {
         if session.closing {
             return Err("Chiz market is closing; no new financial input admitted".into());
         }
-        session
-            .pending
-            .insert(ctx.command_index, session.prices[session.index]);
+        session.pending.insert(ctx.command_index, session.index);
     }
     Ok(())
 }
 
-pub(crate) fn settle(
+pub(in crate::characters::chiz) fn settle(
     ctx: &mut CallbackContext<'_>,
     owner: usize,
     command: usize,
-) -> Result<Option<(u128, bool, u64)>, String> {
-    let finance = ctx.state.actors[owner]
-        .character
-        .chiz_mut()?
+) -> Result<Option<(super::super::grouped::Coin, bool, u64)>, String> {
+    let state = ctx.state.actors[owner].character.chiz_mut()?;
+    let finance = state
         .finance
         .as_mut()
         .ok_or("Chiz settlement finance missing")?;
@@ -38,10 +35,15 @@ pub(crate) fn settle(
     let Some(session) = &mut market.session else {
         return Ok(None);
     };
-    let Some(price) = session.pending.remove(&command) else {
+    let Some(index) = session.pending.remove(&command) else {
         return Ok(None);
     };
+    let price = session.prices[index];
     let amount = finance.revalue(price)?;
+    let coin = state.companions.coin(finance, amount, |lane| {
+        let price = lane.finance.market.as_ref()?.session.as_ref()?.prices[index];
+        lane.finance.revalue(price).ok()
+    });
     let market = finance.market.as_mut().unwrap();
     let force = amount > 0 && market.first_crit;
     let generation = market.generation;
@@ -62,11 +64,12 @@ pub(crate) fn settle(
     if close {
         exit(ctx, owner, false)?;
     }
-    Ok(Some((amount, force, generation)))
+    Ok(Some((coin, force, generation)))
 }
 
 pub(crate) fn exit(ctx: &mut CallbackContext<'_>, owner: usize, death: bool) -> Result<(), String> {
-    let Some(finance) = &mut ctx.state.actors[owner].character.chiz_mut()?.finance else {
+    let state = ctx.state.actors[owner].character.chiz_mut()?;
+    let Some(finance) = &mut state.finance else {
         return Ok(());
     };
     let Some(market) = &mut finance.market else {
@@ -85,6 +88,9 @@ pub(crate) fn exit(ctx: &mut CallbackContext<'_>, owner: usize, death: bool) -> 
         return super::super::finance::refresh(ctx, owner);
     }
     finance.withdraw()?;
+    state
+        .companions
+        .update(finance, |lane| lane.finance.withdraw().ok());
     if let Some(clock) = &mut finance.interest {
         clock.source_alive = false;
         clock.next_due_us = None;

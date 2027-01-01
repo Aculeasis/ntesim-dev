@@ -8,6 +8,7 @@ use crate::simulation::metadata::{
 use crate::simulation::{ExactFraction, GameActorConfig, GameEventPayload, GameEventReceipt};
 use crate::{execution::CausalPriority, formula::Ratio};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, LazyLock};
 
 pub(crate) const ABILITY: &str = "weapon:fork_jingmotingyuan:arc";
 pub(crate) const HARSH: &str = "GE_Fork_serenity_Skill1_Damage1";
@@ -24,6 +25,50 @@ pub(crate) struct State {
 
 pub(crate) fn selector(index: usize) -> u64 {
     (1_u64 << 61) + index as u64
+}
+
+/// Remember only how many draws were used, never a seed's outcomes or stream.
+/// A different rotation can consume more or fewer draws, so this only chooses
+/// which seeds to try together. State::matches_selections checks the live run.
+pub(crate) struct SelectionHint {
+    actor: usize,
+    draws: usize,
+}
+
+impl SelectionHint {
+    pub(crate) fn observed(actors: &[crate::simulation::state::ActorRuntime]) -> Option<Self> {
+        actors.iter().enumerate().find_map(|(actor, owner)| {
+            let draws = owner
+                .equipment
+                .jingmotingyuan
+                .as_ref()?
+                .compact_outcomes
+                .len();
+            (draws > 0).then_some(Self { actor, draws })
+        })
+    }
+
+    pub(crate) fn partition(&self, seeds: Vec<u64>) -> Vec<Vec<u64>> {
+        // Bound both the speculative draws and bucket count by the chunk.
+        let bits = self
+            .draws
+            .min(seeds.len().checked_ilog2().unwrap_or(0) as usize);
+        let mut buckets = vec![Vec::new(); 1 << bits];
+        for &seed in &seeds {
+            let Ok(mut stream) = crate::rng::Stream::new(seed, selector(self.actor)) else {
+                return vec![seeds];
+            };
+            let mut prefix = 0;
+            for _ in 0..bits {
+                let Ok(draw) = stream.uniform_value(OUTCOMES) else {
+                    return vec![seeds];
+                };
+                prefix = (prefix << 1) | draw as usize;
+            }
+            buckets[prefix].push(seed);
+        }
+        buckets
+    }
 }
 
 impl State {
@@ -177,15 +222,19 @@ fn schedule_packets(
     parameters: Parameters,
     outcome: u64,
 ) -> Result<(), String> {
+    // The effect determines all metadata. Refinement only affects the
+    // coefficient carried separately by the delivery.
+    static PACKETS: LazyLock<[Arc<ActionPacketMetadata>; 3]> =
+        LazyLock::new(|| [HARSH, NAGGING, FINAL].map(|effect| Arc::new(metadata(effect))));
     let count = if outcome == 0 { 5 } else { 6 };
     for hit in 0..count {
         let final_hit = outcome == 1 && hit == 5;
-        let effect = if outcome == 0 {
-            HARSH
+        let packet = if outcome == 0 {
+            &PACKETS[0]
         } else if final_hit {
-            FINAL
+            &PACKETS[2]
         } else {
-            NAGGING
+            &PACKETS[1]
         };
         let mut rate = if outcome == 0 {
             parameters.harsh
@@ -209,10 +258,10 @@ fn schedule_packets(
                     actor_index,
                     target_index,
                     ability_id: ABILITY.into(),
-                    damage_effect_id: effect.into(),
+                    damage_effect_id: packet.packet.damage_effect_id.clone(),
                     atk_rate: rate,
                     scaling_stat: crate::simulation::NativeScalingStat::Atk,
-                    metadata: std::sync::Arc::new(metadata(effect)),
+                    metadata: packet.clone(),
                 },
             });
         }

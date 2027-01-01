@@ -14,7 +14,7 @@ pub(super) fn apply_damage(
     ctx: &mut EventContext<'_>,
     delivery: &HitDelivery,
     preview: &mut Option<ntesim_core::buffs::dispatch::BuffPreview>,
-    calculated: &CalculatedHit,
+    calculated: CalculatedHit,
     rolled: RolledHit,
 ) -> Result<HitOutcome, String> {
     let HitIdentity {
@@ -97,7 +97,20 @@ pub(super) fn apply_damage(
         metadata,
         || {
             use crate::simulation::hit_history::DamageRoll;
-            Some(if rolled.sampled {
+            Some(if let Some(variants) = calculated.variants {
+                use crate::simulation::hit_history::VariantDraw;
+                DamageRoll::Variants {
+                    damage: variants.ok()?,
+                    draw: if rolled.sampled {
+                        VariantDraw::Actor(rate)
+                    } else {
+                        VariantDraw::Fixed(critical)
+                    },
+                    overcap: request.relaxed_crit
+                        && rolled.uses_actor_rate
+                        && rate.numerator > rate.denominator,
+                }
+            } else if rolled.sampled {
                 DamageRoll::Actor {
                     rate,
                     damage: DamageRoll::alternatives(non_crit, crit_damage)?,
@@ -345,6 +358,11 @@ pub(super) fn after_damage(
             command_index,
             &ConnectedHit {
                 hit: &ctx.hits[outcome.hit_index],
+                companion_damage: ctx
+                    .hits
+                    .group
+                    .as_ref()
+                    .map_or(&[], |group| group.damage(outcome.hit_index)),
                 damage_effect_id: &delivery.damage_effect_id,
                 energy_group_id: delivery.metadata.binding.energy_group_id.as_deref(),
             },

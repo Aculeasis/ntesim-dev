@@ -36,6 +36,7 @@ impl SettledHit {
 /// A callback for the current packet can borrow its identifiers from delivery.
 pub(crate) struct ConnectedHit<'a> {
     pub hit: &'a SettledHit,
+    pub companion_damage: &'a [u64],
     pub damage_effect_id: &'a str,
     pub energy_group_id: Option<&'a str>,
 }
@@ -63,6 +64,11 @@ pub(super) struct HitDetails {
 /// event needs this information. Full reports and single trials skip it.
 pub(super) enum DamageRoll {
     Fixed,
+    Variants {
+        damage: Vec<[u64; 2]>,
+        draw: VariantDraw,
+        overcap: bool,
+    },
     Actor {
         rate: Ratio,
         damage: [u64; 2],
@@ -75,6 +81,12 @@ pub(super) enum DamageRoll {
         parent_damage: u64,
     },
     Pending(Vec<ExactFraction>),
+}
+
+pub(super) enum VariantDraw {
+    Fixed(bool),
+    Actor(Ratio),
+    Scorch,
 }
 
 impl DamageRoll {
@@ -203,4 +215,72 @@ impl std::ops::Deref for HitHistory {
     fn deref(&self) -> &Self::Target {
         &self.settled
     }
+}
+
+/// Only two resistance values can apply on a particular impact. The buff
+/// is either live or absent, independently of the lane's own critical draw.
+pub(super) struct ResistanceSplit<'a> {
+    active: bool,
+    deadlines: &'a [u64],
+    now: u64,
+}
+
+pub(super) type VariantDamage = Result<Vec<[u64; 2]>, String>;
+
+impl<'a> ResistanceSplit<'a> {
+    pub(super) fn at(state: &'a super::state::GameSimulatorState, target: usize) -> Option<Self> {
+        let now = state.mode_clock.relative_us();
+        let (active, deadlines) = state
+            .reactions
+            .temperance
+            .as_ref()?
+            .resistance(target, now)?;
+        Some(Self {
+            active,
+            deadlines,
+            now,
+        })
+    }
+
+    pub(super) fn alternate(&self, reduction: ExactFraction) -> Result<ExactFraction, String> {
+        let delta = ExactFraction::from_ratio(crate::characters::adler::temperance::REDUCTION)?;
+        if self.active {
+            reduction.sub(delta)
+        } else {
+            reduction.add(delta)
+        }
+    }
+
+    pub(super) fn amounts(
+        &self,
+        primary: [ExactFraction; 2],
+        alternate: [ExactFraction; 2],
+    ) -> VariantDamage {
+        let a = checked_pair(primary[0], primary)?;
+        let b = checked_pair(primary[0], alternate)?;
+        Ok(self
+            .deadlines
+            .iter()
+            .map(|&until| {
+                if (until > self.now) == self.active {
+                    a
+                } else {
+                    b
+                }
+            })
+            .collect())
+    }
+}
+
+/// A change in exact contact or rounded HP loss can change later callbacks.
+/// Reject the speculative group without propagating errors to the primary.
+pub(super) fn checked_pair(
+    primary: ExactFraction,
+    pair: [ExactFraction; 2],
+) -> Result<[u64; 2], String> {
+    if primary.is_zero() != pair[0].is_zero() {
+        return Err("group contact differs".into());
+    }
+    DamageRoll::alternatives(pair[0], pair[1])
+        .ok_or_else(|| "group damage alternatives differ in contact or exceed u64".into())
 }

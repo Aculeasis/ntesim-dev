@@ -7,6 +7,7 @@ pub(crate) struct State {
     pub(crate) hoarding_active: bool,
     pub(crate) clock: Option<Box<super::clock::Clock>>,
     pub(crate) finance: Option<Box<super::finance::State>>,
+    pub(super) companions: super::grouped::Ledgers,
     pub(crate) pressed: Option<Box<super::pressed::State>>,
     pub(crate) riposte_ready: bool,
     pub(crate) barren: super::barren::State,

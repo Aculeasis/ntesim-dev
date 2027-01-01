@@ -7,6 +7,7 @@ use ntesim_core::combat::exact::{
 };
 
 pub(super) struct CalculatedHit {
+    pub variants: Option<crate::simulation::hit_history::VariantDamage>,
     pub damage_base_override: Option<ExactFraction>,
     pub non_crit: ExactFraction,
     pub crit_damage: ExactFraction,
@@ -424,6 +425,7 @@ pub(super) fn evaluate(
     modifiers = crate::registry::damage_bonus(&damage_ctx, modifiers)?;
     if let Some(damage) = modifiers.resolved_damage {
         return Ok(CalculatedHit {
+            variants: None,
             damage_base_override: None,
             non_crit: damage,
             crit_damage: damage,
@@ -515,6 +517,42 @@ pub(super) fn evaluate(
         Some(actors) => actors[actor_index].evaluate(&inputs)?,
         None => evaluate_direct_damage(&inputs)?,
     };
+    let variants = hits.group.as_ref().and_then(|_| {
+        use crate::simulation::hit_history::{ResistanceSplit, checked_pair};
+        // Chiz and Temperance use disjoint grouping eligibility. Re-evaluate
+        // variable inputs before rounding, with the primary's exact formula.
+        if modifiers.damage_base_override.is_some()
+            && let Some(bases) = actor.character.companion_damage_bases(
+                command_index,
+                damage_effect_id,
+                damage_ctx.packet_group_id,
+            )
+        {
+            return Some(
+                bases
+                    .iter()
+                    .map(|&base| {
+                        let stat = ExactFraction::new(base, 1)?;
+                        let result =
+                            evaluate_direct_damage(&ExactDirectDamageRequest { stat, ..inputs })?;
+                        checked_pair(breakdown.non_crit, [result.non_crit, result.critical])
+                    })
+                    .collect(),
+            );
+        }
+        res_key?;
+        let split = ResistanceSplit::at(state, target_index)?;
+        Some((|| {
+            let other = evaluate_direct_damage(&ExactDirectDamageRequest {
+                resistance_reduction: split.alternate(inputs.resistance_reduction)?,
+                ..inputs
+            })?;
+            split.amounts(
+                [breakdown.non_crit, breakdown.critical],
+                [other.non_crit, other.critical],
+            )
+        })())
+    });
     let index = hits.len();
     if let Some(calculations) = &mut hits.calculations {
         // Break, reactions and owner-resolved damage can intervene between direct hits.
@@ -550,6 +588,7 @@ pub(super) fn evaluate(
             .map_err(|_| "crit-rate denominator exceeds supported u64 range")?,
     };
     Ok(CalculatedHit {
+        variants,
         damage_base_override: modifiers.damage_base_override,
         non_crit,
         crit_damage,

@@ -4,7 +4,8 @@ use crate::simulation::availability::AbilityAvailability;
 use crate::simulation::state::GameSimulatorState;
 
 pub(super) struct Observation<'a> {
-    pub read_target_hp: &'a std::cell::Cell<bool>,
+    pub unseal_at: &'a std::cell::Cell<u64>,
+    pub read_lane_state: &'a std::cell::Cell<bool>,
     pub recheck_at_us: std::cell::Cell<u64>,
     pub state: &'a GameSimulatorState,
     pub request: &'a GameScenarioRequest,
@@ -18,6 +19,23 @@ impl ExpressionContext for Observation<'_> {
     }
 
     fn field(&self, parts: &[String]) -> Result<Value, String> {
+        // An ATK expiry can wake a guarded input between its ordinary probes.
+        // Time-dependent fields can change without a combat transition.
+        if self.state.reactions.temperance.is_some()
+            && match parts {
+                [field] => field == "time",
+                [owner, field] => field == "normal" || (owner == "team" && field == "stamina"),
+                [_, group, field] => {
+                    group == "mods"
+                        || field == "cd"
+                        || (group == "res" && field == "words")
+                        || (group == "bloodfeast" && field == "active")
+                }
+                _ => false,
+            }
+        {
+            self.read_lane_state.set(true);
+        }
         match parts {
             [field] if field == "time" => seconds(self.state.mode_clock.relative_us()),
             [field] if field == "duration" => {
@@ -36,7 +54,7 @@ impl ExpressionContext for Observation<'_> {
             [name, field] => match (name.as_str(), field.as_str()) {
                 ("actor", "energy") => self.energy(self.state.active_actor_index),
                 ("target", "hp") => {
-                    self.read_target_hp.set(true);
+                    self.read_lane_state.set(true);
                     Ok(number(self.state.targets[0].hp_current))
                 }
                 ("team", field @ ("stamina" | "staminamax")) => {
@@ -66,6 +84,15 @@ impl ExpressionContext for Observation<'_> {
                 }
                 ("arc", "ready") => {
                     let index = self.actor_index(parts)?;
+                    if self.state.reactions.temperance.is_some() {
+                        let book = &self.state.actors[index].equipment.black_book;
+                        if book.chains_remaining == 0
+                            && book.unsealed_at_us > self.state.current_time_us
+                        {
+                            self.unseal_at
+                                .set(self.unseal_at.get().min(book.unsealed_at_us));
+                        }
+                    }
                     crate::simulation::availability::arc(self.request, self.state, index)
                         .map(|status| self.readiness(status))
                 }
@@ -83,6 +110,14 @@ impl Observation<'_> {
         let index = self.actor_index(path)?;
         let actor = &self.state.actors[index];
         let now = self.state.current_time_us;
+        // These values can vary without changing the combat schedule until
+        // the program observes them. Re-evaluate the script for each seed.
+        if matches!(
+            (kind, field),
+            ("res", "grains" | "loans") | ("state", "debt" | "surplus")
+        ) {
+            self.read_lane_state.set(true);
+        }
         let result = match kind {
             "res" if field == "cycle" => Ok(number(actor.cycle.current())),
             "res" => actor

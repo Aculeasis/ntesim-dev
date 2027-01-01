@@ -264,11 +264,7 @@ fn loop_entry(ctx: &mut CallbackContext<'_>, owner: usize, command: usize) -> Re
     }
     let now = ctx.state.current_time_us;
     let state = ctx.state.actors[owner].character.chiz_mut()?;
-    let available = state
-        .finance
-        .as_ref()
-        .ok_or("Chiz loop finance missing")?
-        .available();
+    let finance = state.finance.as_ref().ok_or("Chiz loop finance missing")?;
     let pressed = state.pressed.as_mut().ok_or("Chiz held loop missing")?;
     let Some(action) = pressed.actions.get_mut(&command) else {
         return Ok(());
@@ -277,7 +273,14 @@ fn loop_entry(ctx: &mut CallbackContext<'_>, owner: usize, command: usize) -> Re
     if hold.cost.is_some() {
         return Ok(());
     }
-    hold.cost = Some(available / BigRational::from_integer(16.into()));
+    let cost = |ledger: &super::super::finance::State| {
+        ledger.available() / BigRational::from_integer(16.into())
+    };
+    hold.cost = Some(cost(finance));
+    state.companions.update(finance, |lane| {
+        lane.costs.insert(command, cost(&lane.finance));
+        Some(())
+    });
     let natural_end = now.checked_add(LOOP_END).ok_or("Chiz loop end overflow")?;
     let end = hold.release_at.min(natural_end).max(now);
     // A cinematic can move the queued end without changing why the loop ends.
@@ -368,6 +371,21 @@ fn tick(
         hold.cost.clone().ok_or("Chiz loop cost not captured")?
     };
     let actual = finance.spend(maximum)?;
+    let base = actual
+        .to_integer()
+        .to_u128()
+        .ok_or("Chiz Coin2 spent base exceeds u128")?
+        .checked_mul(3)
+        .ok_or("Chiz Coin2 base overflow")?;
+    let coin = state.companions.coin(finance, base, |lane| {
+        let maximum = if terminal {
+            lane.finance.available()
+        } else {
+            lane.costs.get(&command)?.clone()
+        };
+        let actual = lane.finance.spend(maximum).ok()?;
+        actual.to_integer().to_u128()?.checked_mul(3)
+    });
     if terminal {
         hold.finished = true;
         if pressed.active == Some(command) {
@@ -382,12 +400,6 @@ fn tick(
     if !terminal {
         source.emit(ctx, owner, LOOP_PACKET)?;
     }
-    let base = actual
-        .to_integer()
-        .to_u128()
-        .ok_or("Chiz Coin2 spent base exceeds u128")?
-        .checked_mul(3)
-        .ok_or("Chiz Coin2 base overflow")?;
     if base > 0 {
         let group = source.emit(ctx, owner, COIN)?;
         ctx.state.actors[owner]
@@ -400,7 +412,7 @@ fn tick(
             .get_mut(&command)
             .unwrap()
             .loop_coins
-            .insert(group, ExactFraction::new(base, 1)?);
+            .insert(group, coin);
     }
     ctx.trace.try_detail(|| {
         Ok(crate::simulation::GameEventReceipt {

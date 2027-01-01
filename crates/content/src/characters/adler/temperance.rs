@@ -3,8 +3,16 @@ use crate::{formula::Ratio, simulation::GameScenarioRequest};
 use ntesim_core::buffs::dispatch::{BuffManager, BuffStackingScope, TargetEffect};
 use std::collections::BTreeMap;
 
+mod group;
+pub(crate) use group::Group;
+
 pub(crate) const RNG_STREAM: &str = "adler.temperance";
+pub(crate) const RNG_SELECTOR: u64 = 58;
 pub(crate) const DURATION_US: u64 = 15_000_000;
+pub(crate) const REDUCTION: Ratio = Ratio {
+    numerator: 1,
+    denominator: 10,
+};
 const SOURCE: &str = "character:1033";
 const OUTCOMES: [&str; 3] = [
     "adler.temperance_atk",
@@ -32,7 +40,7 @@ fn owner(request: &GameScenarioRequest, actors: &[ActorRuntime]) -> Result<Optio
 pub(crate) struct Application {
     pub owner: usize,
     pub buff_id: &'static str,
-    pub track_attack_expiry: bool,
+    pub outcome: u64,
 }
 
 pub(crate) fn on_scorch(
@@ -51,7 +59,7 @@ pub(crate) fn on_scorch(
     Ok(Some(Application {
         owner,
         buff_id,
-        track_attack_expiry: outcome == 0,
+        outcome,
     }))
 }
 
@@ -66,10 +74,6 @@ fn apply(
     // either the channel names or their modifier maps on each Scorch.
     static MODIFIERS: std::sync::LazyLock<[BTreeMap<String, Ratio>; 3]> =
         std::sync::LazyLock::new(|| {
-            let tenth = Ratio {
-                numerator: 1,
-                denominator: 10,
-            };
             [
                 BTreeMap::from([(
                     "atk_percent_reduction".into(),
@@ -89,9 +93,9 @@ fn apply(
                     "ECharacterElementType::CHARACTER_ELEMENT_TYPE_LAKSHANA",
                 ]
                 .into_iter()
-                .map(|channel| (format!("resistance_reduction:{channel}"), tenth))
+                .map(|channel| (format!("resistance_reduction:{channel}"), REDUCTION))
                 .collect(),
-                BTreeMap::from([("incoming_break_efficiency".into(), tenth)]),
+                BTreeMap::from([("incoming_break_efficiency".into(), REDUCTION)]),
             ]
         });
     let outcome = usize::try_from(outcome).map_err(|_| "invalid Adler Temperance outcome")?;
